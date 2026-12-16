@@ -386,8 +386,7 @@
     ]
   },
   "remaining": [
-    "Complete final fixed-source lyric reader interaction qualification; latest macOS26 attempt pending, cloud27 Vision failure recorded without product input",
-    "Broader lyric coverage, physical multi-display and public-release qualification remain separately tracked; no claim all historical issue conditions closed"
+    "Broader lyric coverage, physical multi-display, complete screenshot experience and public-release qualification remain separately tracked; no claim all historical issue conditions closed."
   ],
   "development_head_before_final_receipt": "c69c8b0f9a92fc7c7db59a77ed45d9bde84939a8",
   "complete_development": {
@@ -561,7 +560,7 @@
       },
       "lyric_reader": {
         "run": 49905799103,
-        "status": "AWAITING_FINAL_QUALIFICATION",
+        "status": "PASS_REAL_READER_AND_STRICT_CLIPBOARD",
         "runner_label": "macos-26",
         "product_source": "2c7a786bb0e71b0d455595897dca09b53a3ac444",
         "native_artifact": 17041868909,
@@ -604,11 +603,218 @@
             "scope": "Vision perform failed in cloud27.0.1; no specific GPU/model/VM cause inferred. Product interaction did not start."
           }
         },
-        "scope": "One return to the normal macOS26 ARM reader environment, with unchanged product/QA/strict assertions and existing PNG preflight"
+        "scope": "Fixed 2c7 original Stable engineering candidate, actual Apple Music with two synthetic local audio tracks and imported LRC; not online catalog coverage or the optimized Developer ID business qualification. Unchanged product, reviewed QA and strict actual clipboard assertions.",
+        "job": 153805142846,
+        "artifact": 17049412751,
+        "artifact_bytes": 8593514,
+        "artifact_sha256": "ab1b9e913fdbb521bf0afd361c75fd1e7bf398ea0e37420174e4043b2debc69d",
+        "os": "macOS26.7.3",
+        "architecture": "ARM64",
+        "xcode": "26.6",
+        "swift": "6.3.3",
+        "app_zip_sha256": "cfbd71eb8fdfa3dd19abe133bf6ad38ff5b60910245916f4c00181f9a5a99c28",
+        "signing": "ADHOC_ENGINEERING_ONLY",
+        "checks": {
+          "hostObservedBothTracks": true,
+          "realPlayerTrackTransition": true,
+          "hostPauseAndResume": true,
+          "fullLyrics": true,
+          "hostNextAndPrevious": true
+        },
+        "full_lyrics_checks": {
+          "pausedCurrentLineOnOpen": true,
+          "pausedCurrentLineAfterReturn": true,
+          "pausedCurrentLineAfterScrollReturn": true,
+          "navigationPreservesPausedPosition": true,
+          "nativeLyricLineSeek": true,
+          "seekPreservesPause": true,
+          "fullWindowPlaybackWithoutSidebar": true
+        },
+        "full_window_playback_checks": {
+          "sidebarContentUnmounted": true,
+          "buttonBoardRetained": true,
+          "liveViewportAdvanced": true,
+          "currentPlayingLineVisible": true,
+          "sameTrackStillPlaying": true,
+          "cleanupReturnedPaused": true
+        },
+        "transport": {
+          "method": "Actual CG mouse for pause, resume, next and previous; exact native window and AX ownership recorded",
+          "readbacks": [
+            {
+              "expected": "paused",
+              "hostDispatched": true,
+              "hostConfirmedByMusic": true
+            },
+            {
+              "expected": "playing",
+              "hostDispatched": true,
+              "hostConfirmedByMusic": true
+            }
+          ],
+          "actions": [
+            {
+              "pid": 1932,
+              "target": "lyric-playback-toggle",
+              "method": "CG mouse",
+              "point": [
+                904,
+                230
+              ],
+              "nativeWindow": {
+                "number": 28,
+                "frame": [
+                  784,
+                  31,
+                  240,
+                  240
+                ],
+                "layer": 3,
+                "pid": 1932
+              },
+              "posted": true
+            },
+            {
+              "pid": 1932,
+              "target": "lyric-playback-toggle",
+              "method": "CG mouse",
+              "point": [
+                904,
+                230
+              ],
+              "nativeWindow": {
+                "number": 28,
+                "frame": [
+                  784,
+                  31,
+                  240,
+                  240
+                ],
+                "layer": 3,
+                "pid": 1932
+              },
+              "posted": true
+            },
+            {
+              "pid": 1932,
+              "target": "forward.end.fill",
+              "method": "CG mouse",
+              "point": [
+                944,
+                230
+              ],
+              "nativeWindow": {
+                "number": 28,
+                "frame": [
+                  784,
+                  31,
+                  240,
+                  240
+                ],
+                "layer": 3,
+                "pid": 1932
+              },
+              "posted": true
+            },
+            {
+              "pid": 1932,
+              "target": "backward.end.fill",
+              "method": "CG mouse",
+              "point": [
+                856,
+                313
+              ],
+              "nativeWindow": {
+                "number": 28,
+                "frame": [
+                  784,
+                  31,
+                  240,
+                  328
+                ],
+                "layer": 3,
+                "pid": 1932
+              },
+              "posted": true
+            }
+          ]
+        },
+        "line_seek": {
+          "status": "OBSERVED",
+          "targetSeconds": 45,
+          "musicReadback": {
+            "exit": 0,
+            "channel": "Apple Music scripting readback",
+            "state": "paused",
+            "title": "NP-B-f6fb57",
+            "seconds": "45.0"
+          }
+        },
+        "clipboard_verifier": {
+          "status": "PASS",
+          "cues": [
+            45,
+            46
+          ],
+          "first": " LINE 45\nPATROL",
+          "forward": "TROL LINE 45\nPATROL LINE ",
+          "reselect": "TROL LINE ",
+          "edgeLengths": {
+            "down": 285,
+            "up": 285
+          }
+        },
+        "edge_readbacks": [
+          {
+            "direction": "down",
+            "posted": true,
+            "fixtureSubstring": true,
+            "length": 285,
+            "crossedInitialRange": true,
+            "music": {
+              "exit": 0,
+              "channel": "Apple Music scripting readback",
+              "state": "paused",
+              "title": "NP-B-f6fb57",
+              "seconds": "45.0"
+            }
+          },
+          {
+            "direction": "up",
+            "posted": true,
+            "fixtureSubstring": true,
+            "length": 285,
+            "crossedInitialRange": true,
+            "music": {
+              "exit": 0,
+              "channel": "Apple Music scripting readback",
+              "state": "paused",
+              "title": "NP-B-f6fb57",
+              "seconds": "45.0"
+            }
+          }
+        ],
+        "ocr": {
+          "status": "PASS",
+          "compileSeconds": 11.711,
+          "preservedImageReplaySeconds": 1.766,
+          "preservedImageRows": 34,
+          "actualScreenshotCount": 13,
+          "allExitZero": true,
+          "anyTimeout": false,
+          "maximumActualExecutionSeconds": 1.874,
+          "budgetSecondsPerImage": 35,
+          "tool": {
+            "binarySHA256": "caf5f062358c8db76c12dd723accd81b9f68d5b0001db90f1394bc04a6bb3078",
+            "sourceSHA256": "6f39b12d7371b8cf279fb83fdb8428eea448da1a8e1796060b393caa87d7fb5b"
+          }
+        },
+        "receipt_sha256": "b847b5b67036c28908891a786e003557c30ba388ba407047fe383e10cd0e3eae",
+        "cleanup_scope": "Full-window fixture confirmed return to paused. QA finally terminates only its created Music PID and temporary fixture files; no separate general cleanup-success flag is emitted."
       }
     },
     "delivery": {
-      "status": "SIGNED_NOTARIZED_CLEAN_INSTALL_AND_BOTH_UPGRADE_PATHS_PASS",
+      "status": "SIGNED_NOTARIZED_CLEAN_INSTALL_BOTH_UPGRADES_AND_SAME_SOURCE_NATIVE_READER_PASS",
       "published": false,
       "source": "2c7a786bb0e71b0d455595897dca09b53a3ac444",
       "version": "0.0.15",
@@ -673,6 +879,13 @@
           "bytes": 351829,
           "sha256": "96bf94c7e7e2b61bc22aceef2c5c3441feadceb9338f3404a4ec763d41ec51bf",
           "contents": "Unmodified original clean-install/on-quit/immediate and initial failed-immediate artifact ZIPs, original verifier receipt, and manifest; nested bytes and uploaded digest verified"
+        },
+        {
+          "name": "Nearpane-0.0.15-135-lyric-reader-evidence-2c7a786.zip",
+          "id": 892519652,
+          "bytes": 8593514,
+          "sha256": "ab1b9e913fdbb521bf0afd361c75fd1e7bf398ea0e37420174e4043b2debc69d",
+          "contents": "Unmodified original Actions artifact 17049412751; uploaded size and SHA256 verified"
         }
       ],
       "fresh_135_screenshot_module": {
