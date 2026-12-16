@@ -308,6 +308,7 @@ struct PanelResizeGripTests {
         let completed = window.frame
         try next(.leftMouseUp, 24)
         try next(.leftMouseUp, 24)
+        controller.hide()
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
         controller.place(on: main, primary: main.id, content: .toolsOnly)
