@@ -8,7 +8,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   capture:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -57,6 +57,7 @@ jobs:
               result = subprocess.run(["swift", "test", "--package-path", str(package)], stdout=log, stderr=subprocess.STDOUT, timeout=300)
           report = {"schema": 1, "head": os.environ["GITHUB_SHA"], "exitCode": result.returncode,
               "elapsedSeconds": round(time.monotonic() - started, 3), "productionHostBuilt": False,
+              "runnerArchitecture": os.environ.get("RUNNER_ARCH"), "runnerOSLabel": "macos-26-intel",
               "captureAdaptationSHA256": pin["filteredCapture"]["compiledSHA256"],
               "tests": ["WindowCaptureBackendTests", "FilteredScreenshotCaptureTests"],
               "scope": "real pinned Core/Capture modules; metadata/process fixtures and owned WindowServer hit fixtures; no desktop pixels"}
