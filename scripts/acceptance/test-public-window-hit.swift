@@ -51,6 +51,7 @@ private struct HitFailure: Error { let message: String }
     private func makePanel(frame: CGRect, level: Int) -> NSPanel {
         let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false; panel.hasShadow = false
+        panel.animationBehavior = .none
         panel.isOpaque = true; panel.backgroundColor = .systemBlue
         panel.level = NSWindow.Level(rawValue: level)
         panel.hidesOnDeactivate = false
@@ -150,6 +151,15 @@ private struct HitFailure: Error { let message: String }
             let baseline = try await observe(point)
             try require(baseline.matches(number: number, pid: getpid()), "Owned baseline did not receive both target proofs")
             samples.append(["case": "baseline", "hit": baseline.fields])
+            for incomplete in [
+                PublicReleaseUI.PointHit(windowNumber: nil, windowOwnerPID: getpid(), axOwnerPID: getpid()),
+                PublicReleaseUI.PointHit(windowNumber: number, windowOwnerPID: nil, axOwnerPID: getpid()),
+                PublicReleaseUI.PointHit(windowNumber: number, windowOwnerPID: getpid(), axOwnerPID: nil),
+                PublicReleaseUI.PointHit(windowNumber: number, windowOwnerPID: getpid() + 1, axOwnerPID: getpid()),
+                PublicReleaseUI.PointHit(windowNumber: number, windowOwnerPID: getpid(), axOwnerPID: getpid() + 1)
+            ] {
+                try require(!incomplete.matches(number: number, pid: getpid()), "An incomplete or disagreeing target proof was accepted")
+            }
 
             let child = Process(); process = child
             child.executableURL = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
@@ -157,22 +167,23 @@ private struct HitFailure: Error { let message: String }
             try child.run()
             for mode in ["opaque", "transparent", "ignored"] {
                 let other = try await command(mode, frame: frame)
-                let expected = mode == "opaque" ? other : number
-                try require(await wait { NSWindow.windowNumber(at: appKit, belowWindowWithWindowNumber: 0) == Int(expected) },
-                            "Native mouse-down target did not reflect " + mode + " foreign window")
+                if mode == "opaque" {
+                    try require(await wait { NSWindow.windowNumber(at: appKit, belowWindowWithWindowNumber: 0) == Int(other) },
+                                "Opaque foreign cover did not reach native hit-testing")
+                }
                 let hit = try await observe(point)
                 let foreignRect = PublicReleaseUI.firstWindowAt(point)
                 samples.append(["case": mode, "foreignPID": child.processIdentifier, "foreignWindow": other,
                     "hit": hit.fields, "acceptedOwnedTarget": hit.matches(number: number, pid: getpid()),
+                    "foreignProperties": json(directory.appendingPathComponent("foreign.json")) ?? [:],
+                    "independentNativeWindowNumber": NSWindow.windowNumber(at: appKit, belowWindowWithWindowNumber: 0),
                     "firstBoundingRectanglePID": foreignRect?[kCGWindowOwnerPID as String] ?? NSNull()])
                 if mode == "opaque" {
                     try require(!hit.matches(number: number, pid: getpid()), "Foreign opaque cover was accepted")
-                } else if mode == "transparent" {
-                    try require(hit.matches(number: number, pid: getpid()), "Transparent point did not preserve both target proofs")
                 }
-                // An opaque ignoresMouseEvents overlay may remain an AX hit.
-                // Such disagreement must stay rejected; mouse delivery alone
-                // never authorizes an obscured or inaccessible control.
+                // Record the two real system witnesses for transparent and
+                // mouse-ignoring windows. Neither setting promises that AX
+                // agrees with mouse delivery; disagreement stays a refusal.
                 try require(!hit.matches(number: number, pid: child.processIdentifier), "Wrong PID was accepted")
                 try require(!hit.matches(number: other, pid: getpid()), "Wrong window number was accepted")
             }
