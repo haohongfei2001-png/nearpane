@@ -23,7 +23,7 @@ jobs:
         ref: 2c7a786bb0e71b0d455595897dca09b53a3ac444
     - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       with:
-        ref: d91a1f6cdc656b45e7b9dabcc6cd83dae0eb8bd9
+        ref: 86279b36806c84053492d826c0e4d54605da767b
         path: qa
         sparse-checkout: audit
         persist-credentials: false
@@ -47,6 +47,7 @@ jobs:
             'checkout_revision': output('git', 'rev-parse', 'HEAD'),
             'diagnostic_workflow_revision': os.environ['GITHUB_SHA'],
             'validation_tool_revision': output('git', '-C', 'verification', 'rev-parse', 'HEAD'),
+            'qa_revision': output('git', '-C', 'qa', 'rev-parse', 'HEAD'),
             'validation_tool_sha256': hashlib.sha256(pathlib.Path('verification/scripts/acceptance/qualify-development-artifact.py').read_bytes()).hexdigest(),
             'original_run_id': 49886996934,
             'original_artifact_id': 17041868909,
@@ -61,6 +62,7 @@ jobs:
         assert value['validation_tool_revision'] == '64d7867f3a511432c4ed5bdae64771c6cb59f298'
         assert value['validation_tool_sha256'] == '7bbf34e91b0b26cbfca4699e2302461e00637761139fa9e80e7d18c6e13300fd'
         assert value['checkout_revision'] == value['source_revision']
+        assert value['qa_revision'] == '86279b36806c84053492d826c0e4d54605da767b'
         assert value['runner_arch'] == 'ARM64' and value['machine_arch'] == 'arm64'
         pathlib.Path('evidence/toolchain.json').write_text(json.dumps(value, indent=2) + '\n')
         print(json.dumps(value, indent=2))
@@ -77,10 +79,29 @@ jobs:
           --source "$SOURCE_SHA" --artifact-sha256 "$DIGEST" --output "$RUNNER_TEMP/package.zip" > evidence/qualification.json
         ditto -x -k "$RUNNER_TEMP/package.zip" "$RUNNER_TEMP/reader"
         codesign --verify --deep --strict "$RUNNER_TEMP/reader/Nearpane.app"
+    - name: Prepare native lyric OCR and replay the preserved input before interaction
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17045012525/zip" > "$RUNNER_TEMP/ocr-input.zip"
+        python3 - <<'PYIMAGE'
+        import hashlib, os, pathlib, zipfile
+        archive = pathlib.Path(os.environ['RUNNER_TEMP']) / 'ocr-input.zip'
+        assert hashlib.sha256(archive.read_bytes()).hexdigest() == '328acce02afb0fc9867bebfb230a8c35d788cdd0a89c2a93dba9936d226a445f'
+        with zipfile.ZipFile(archive) as source:
+            image = source.read('music/lyrics-first-paused.png')
+        assert hashlib.sha256(image).hexdigest() == '4e2eec83e21b65f226639ebc43cc3eced91a217aae2f45a0bc846719da297b0b'
+        pathlib.Path('evidence/ocr-input.png').write_bytes(image)
+        PYIMAGE
+        git -C qa rev-parse HEAD > evidence/qa-revision.txt
+        python3 qa/audit/prepare_lyric_ocr.py \
+          --binary "$RUNNER_TEMP/nearpane-lyric-ocr" --output "$PWD/evidence/ocr-preparation" \
+          --image "$PWD/evidence/ocr-input.png"
     - name: Exercise native seek, drag selection, both scroll edges and Copy in Apple Music
       env:
         NP_TEST_LYRIC_RANGE: '1'
         NP_TEST_LYRIC_EDGE: '1'
+        NP_LYRIC_OCR_BINARY: ${{ runner.temp }}/nearpane-lyric-ocr
       run: |
         export APP="$RUNNER_TEMP/reader/Nearpane.app"
         open "$APP"
@@ -98,4 +119,3 @@ jobs:
         if-no-files-found: error
     env:
       SOURCE_SHA: 2c7a786bb0e71b0d455595897dca09b53a3ac444
-
