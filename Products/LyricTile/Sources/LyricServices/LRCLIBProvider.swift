@@ -133,6 +133,33 @@ public actor LRCLIBProvider: LyricSourceProviding {
                 if candidates.contains(where: { matcher.mayAutomaticallyAccept($0.evidence) }) { break }
             }
         }
+        // The documented q search indexes keywords across title, artist
+        // and album rather than restricting each word to its own field.
+        // Use it only after the structured variants have no strong match.
+        // At most two distinct title/primary-artist keywords: original and
+        // (for Han metadata) one alternate script. Never relax identity.
+        if !candidates.contains(where: { matcher.mayAutomaticallyAccept($0.evidence) }) {
+            var seenKeywords = Set<String>()
+            var remainingKeywords = 2
+            for (queryTitle, queryArtist) in variants {
+                guard remainingKeywords > 0 else { break }
+                guard let queryArtist else { continue }
+                let primary = LyricMatcher.primaryArtistQuery(queryArtist) ?? queryArtist
+                let keyword = queryTitle + " " + primary
+                guard seenKeywords.insert(keyword).inserted else { continue }
+                remainingKeywords -= 1
+                let found = try await searchRecords(query: [.init(name: "q", value: keyword)],
+                                                   request: request, excluding: excluding)
+                for item in found {
+                    let evidence = item.evidence
+                    guard evidence.titleSimilarity == 1, evidence.mainArtistMatch == true,
+                          !evidence.mainArtistConflict, !evidence.versionConflict,
+                          evidence.durationDeltaMS.map({ $0 <= 5_000 }) ?? true else { continue }
+                    if seenRecords.insert(item.providerRecordID).inserted { candidates.append(item) }
+                }
+                if candidates.contains(where: { matcher.mayAutomaticallyAccept($0.evidence) }) { break }
+            }
+        }
         return candidates.sorted { rank($0) > rank($1) }
     }
 
@@ -140,7 +167,12 @@ public actor LRCLIBProvider: LyricSourceProviding {
                                excluding: Set<LyricContentRejection>) async throws -> [LyricDomain.Candidate] {
         var items = [URLQueryItem(name: "track_name", value: title)]
         if let artist { items.append(.init(name: "artist_name", value: artist)) }
-        let data = try await perform(path: "/api/search", query: items)
+        return try await searchRecords(query: items, request: request, excluding: excluding)
+    }
+
+    private func searchRecords(query: [URLQueryItem], request: LyricDomain.Request,
+                               excluding: Set<LyricContentRejection>) async throws -> [LyricDomain.Candidate] {
+        let data = try await perform(path: "/api/search", query: query)
         let records: [Record]
         do { records = try JSONDecoder().decode([Record].self, from: data) }
         catch { throw LyricDomain.SourceFailure.invalidServiceResponse }
