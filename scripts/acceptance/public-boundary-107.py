@@ -137,6 +137,27 @@ def recovery_buttons_visible(nodes):
     return True
 
 
+def recovery_tree_diagnostic(panel, returncode, tree):
+    """Preserve enough evidence to distinguish AX refusal from ownership or disabled controls.
+
+    Only include explicit recovery identifiers and window geometry, never unrelated AX content.
+    """
+    probe = {"window": panel["number"], "bounds": panel.get("bounds"), "returncode": returncode}
+    for key in ("ok", "reason", "truncated", "geometryWitness"):
+        if key in tree:
+            probe[key] = tree[key]
+    fields = ("identifier", "role", "enabled", "bounds", "actions", "unobstructed", "visibilityWitness")
+    nodes = tree.get("nodes", [])
+    if isinstance(nodes, list):
+        probe["recoveryNodes"] = [
+            {key: node[key] for key in fields if key in node}
+            for node in nodes if isinstance(node, dict) and (
+                node.get("identifier") == "np.quit.window-recovery" or
+                str(node.get("identifier", "")).startswith("np.quit.window-recovery."))
+        ]
+    return probe
+
+
 def journal_records(value, identity, window_ids):
     require(value.get("format") == 1 and isinstance(value.get("windows"), list), "Malformed production journal")
     result = {}
@@ -586,6 +607,8 @@ class Runner:
     def recovery_controls(self, label):
         base = [self.kit / "ui", self.host["pid"], self.host["bundleID"], self.host["bundlePath"]]
         deadline = time.monotonic() + 15
+        attempts, last_valid = {}, {}
+        listing = {"windows": []}
         while time.monotonic() < deadline:
             time.sleep(.25)
             listing = json.loads(self.command([*base, "windows"]).stdout)
@@ -593,19 +616,38 @@ class Runner:
                       and 405 <= w.get("bounds", [0]*4)[2] <= 450]
             matches = []
             for panel in panels:
-                result = subprocess.run([str(x) for x in [*base, "tree", panel["number"]]], env=self.env,
-                                        capture_output=True, text=True, timeout=6)
-                if result.returncode:
+                number = panel["number"]
+                try:
+                    result = subprocess.run([str(x) for x in [*base, "tree", number]], env=self.env,
+                                            capture_output=True, text=True, timeout=6)
+                    tree = json.loads(result.stdout)
+                    if not isinstance(tree, dict):
+                        tree = {"ok": False, "reason": "malformed-tree"}
+                except subprocess.TimeoutExpired:
+                    attempts[number] = recovery_tree_diagnostic(panel, None, {"ok": False, "reason": "tree-timeout"})
                     continue
-                tree = json.loads(result.stdout)
-                if tree.get("ok") and not tree.get("truncated") and recovery_buttons_visible(tree["nodes"]):
-                    matches.append((panel, tree))
-            require(len(matches) <= 1, "Ambiguous recovery panels", ScopeChanged)
+                except json.JSONDecodeError:
+                    attempts[number] = recovery_tree_diagnostic(panel, result.returncode, {"ok": False, "reason": "invalid-tree-json"})
+                    continue
+                receipt = recovery_tree_diagnostic(panel, result.returncode, tree)
+                attempts[number] = receipt
+                nodes = tree.get("nodes")
+                if (result.returncode == 0 and tree.get("ok") and not tree.get("truncated")
+                        and isinstance(nodes, list) and all(isinstance(node, dict) for node in nodes)):
+                    last_valid[number] = receipt
+                    if recovery_buttons_visible(nodes):
+                        matches.append((panel, tree))
+            if len(matches) > 1:
+                self.record(label + "-candidate-probes", {"lastAttempts": list(attempts.values()),
+                                                           "lastValidTrees": list(last_valid.values())})
+                raise ScopeChanged("Ambiguous recovery panels")
             if matches:
                 panel, tree = matches[0]
                 self.record(label, tree)
                 return base, panel["number"]
         self.record(label + "-windows", listing)
+        self.record(label + "-candidate-probes", {"lastAttempts": list(attempts.values()),
+                                                   "lastValidTrees": list(last_valid.values())})
         raise RuntimeError("No unobstructed, actionable recovery panel: " + label)
 
     def leave_owned_fullscreen(self):
@@ -652,6 +694,15 @@ class Runner:
                 break
             time.sleep(.4)
         require(self.journal()["windows"] == [], "Window recovery never settled")
+        if route == "return":
+            # Preserve the real owned AX/CG geometry even if the next recovery
+            # panel check fails. The strict post-retry geometry check remains.
+            try:
+                self.record("return-ordinary-geometry-before-retry", self.observe())
+            except ScopeChanged:
+                raise
+            except Exception as error:
+                self.record("return-ordinary-geometry-before-retry", {"error": str(error)})
         base, number = self.recovery_controls(route + "-recovery")
         if route == "return":
             self.normal_quit("retry-button", button=[*base, "press", number, "np.quit.window-recovery.retry"])
@@ -994,6 +1045,14 @@ def self_test():
     nodes = [{"identifier": "np.quit.window-recovery." + name, "role": "AXButton", "actions": ["AXPress"],
               "enabled": True, "unobstructed": True} for name in ("keep", "retry")]
     require(recovery_buttons_visible(nodes), "The visible controls must be recognized")
+    probe = recovery_tree_diagnostic({"number": 7, "bounds": [0, 0, 420, 126]}, 2,
+        {"ok": False, "reason": "AXWindowAmbiguousOrChanged", "geometryWitness": "geometry", "nodes":
+         [dict(nodes[0], title="unneeded", visibilityWitness={"topmostWindowMatches": True}),
+          {"identifier": "unrelated", "value": "must not be retained"}]})
+    require(probe["returncode"] == 2 and probe["reason"] == "AXWindowAmbiguousOrChanged"
+            and probe["geometryWitness"] == "geometry" and len(probe["recoveryNodes"]) == 1
+            and probe["recoveryNodes"][0]["visibilityWitness"]["topmostWindowMatches"]
+            and "title" not in probe["recoveryNodes"][0], "Scoped recovery diagnostics must retain refusal and hit evidence without unrelated content")
     for invalid in (nodes[:1], nodes + nodes, [nodes[0], dict(nodes[1], enabled=False)],
                     [nodes[0], dict(nodes[1], unobstructed=False)], [dict(nodes[0], actions=[]), nodes[1]]):
         require(not recovery_buttons_visible(invalid), "Incomplete or obstructed UI cannot pass")

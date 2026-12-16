@@ -11,7 +11,14 @@ import AppKit
 import ApplicationServices
 import Darwin
 
-private struct Refusal: Error { let reason: String; init(_ reason: String) { self.reason = reason } }
+private struct Refusal: Error {
+    let reason: String
+    let geometryWitness: String?
+    init(_ reason: String, geometryWitness: String? = nil) {
+        self.reason = reason
+        self.geometryWitness = geometryWitness
+    }
+}
 
 @main @MainActor struct PublicReleaseUI {
     struct Target {
@@ -92,23 +99,40 @@ private struct Refusal: Error { let reason: String; init(_ reason: String) { sel
         let matches = numbered.isEmpty ? windows.filter {
             attribute($0, "AXWindowNumber") == nil && frame($0) == bounds
         } : numbered
-        guard matches.count == 1, let match = matches.first, frame(match) == bounds else { throw Refusal("AXWindowAmbiguousOrChanged") }
+        guard matches.count == 1, let match = matches.first, frame(match) == bounds else {
+            let samples = windows.prefix(8).map { candidate in
+                let n = (attribute(candidate, "AXWindowNumber") as? NSNumber)?.stringValue ?? "unavailable"
+                let geometry = frame(candidate).map { String(describing: numbers($0)) } ?? "unavailable"
+                return "number=\(n),frame=\(geometry)"
+            }.joined(separator: "; ")
+            throw Refusal("AXWindowAmbiguousOrChanged",
+                          geometryWitness: "CG number=\(number),frame=\(numbers(bounds)); AX numbered=\(numbered.count),matched=\(matches.count),samples=[\(samples)]")
+        }
         return match
     }
 
-    static func ownsTopmostPoint(_ point: CGPoint, number: UInt32, target: Target) -> Bool {
+    static func firstWindowAt(_ point: CGPoint) -> [String: Any]? {
         guard let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-                as? [[String: Any]] else { return false }
+                as? [[String: Any]] else { return nil }
         // WindowServer returns front-to-back order. Do not move through an overlay
         // or a different window belonging to the same process.
         for row in rows {
             guard (row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue != 0,
                   let raw = row[kCGWindowBounds as String] as? NSDictionary,
                   let bounds = CGRect(dictionaryRepresentation: raw), bounds.contains(point) else { continue }
-            return (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == target.pid &&
-                (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value == number
+            return row
         }
-        return false
+        return nil
+    }
+
+    static func isTargetWindow(_ row: [String: Any]?, number: UInt32, target: Target) -> Bool {
+        guard let row else { return false }
+        return (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == target.pid &&
+            (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value == number
+    }
+
+    static func ownsTopmostPoint(_ point: CGPoint, number: UInt32, target: Target) -> Bool {
+        isTargetWindow(firstWindowAt(point), number: number, target: target)
     }
 
     static func hitOwner(_ point: CGPoint) -> pid_t? {
@@ -199,8 +223,30 @@ private struct Refusal: Error { let reason: String; init(_ reason: String) { sel
                 row["bounds"] = numbers(bounds)
                 if let id = row["identifier"] as? String, id.hasPrefix("np.quit.window-recovery.") {
                     let point = CGPoint(x: bounds.midX, y: bounds.midY)
-                    row["unobstructed"] = !bounds.isEmpty && selected.bounds.contains(bounds)
-                        && ownsTopmostPoint(point, number: number, target: target) && hitOwner(point) == target.pid
+                    let inside = !bounds.isEmpty && selected.bounds.contains(bounds)
+                    let first = firstWindowAt(point)
+                    let topmost = isTargetWindow(first, number: number, target: target)
+                    let owner = inside && topmost ? hitOwner(point) : nil
+                    row["unobstructed"] = inside && topmost && owner == target.pid
+                    // Distinguish stale AX/CG geometry, another window at the hit
+                    // point and an AX refusal without capturing another app's text.
+                    var witness: [String: Any] = [
+                        "panelContainsControl": inside, "topmostWindowMatches": topmost,
+                        "point": [Double(point.x), Double(point.y)]
+                    ]
+                    witness["axHitOwnerPID"] = owner.map { $0 as Any } ?? NSNull()
+                    if let first {
+                        var surface: [String: Any] = [:]
+                        for (key, field) in [(kCGWindowNumber as String, "windowID"),
+                                             (kCGWindowOwnerPID as String, "pid"),
+                                             (kCGWindowLayer as String, "level")] {
+                            if let value = first[key] as? NSNumber { surface[field] = value }
+                        }
+                        if let raw = first[kCGWindowBounds as String] as? NSDictionary,
+                           let frame = CGRect(dictionaryRepresentation: raw) { surface["bounds"] = numbers(frame) }
+                        witness["firstIntersectingWindow"] = surface
+                    }
+                    row["visibilityWitness"] = witness
                 }
             }
             if text(element, kAXSubroleAttribute) != "AXSecureTextField" {
@@ -260,8 +306,13 @@ private struct Refusal: Error { let reason: String; init(_ reason: String) { sel
         _ = NSApplication.shared.setActivationPolicy(.prohibited)
         let result: ([String: Any], Int32)
         do { result = try run(Array(CommandLine.arguments.dropFirst())) }
-        catch { result = (["schema": 1, "ok": false, "issued": false,
-            "reason": (error as? Refusal)?.reason ?? "nativeError"], 2) }
+        catch {
+            let refusal = error as? Refusal
+            var failure: [String: Any] = ["schema": 1, "ok": false, "issued": false,
+                                          "reason": refusal?.reason ?? "nativeError"]
+            if let witness = refusal?.geometryWitness { failure["geometryWitness"] = witness }
+            result = (failure, 2)
+        }
         if let bytes = try? JSONSerialization.data(withJSONObject: result.0, options: [.sortedKeys]) {
             FileHandle.standardOutput.write(bytes + Data("\n".utf8))
         }
