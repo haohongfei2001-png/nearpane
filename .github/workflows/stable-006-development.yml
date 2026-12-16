@@ -278,6 +278,10 @@ jobs:
         if: ${{ !cancelled() && github.ref_name == 'pro/stable-0.0.15-workflow' && hashFiles('build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 8
         run: |
+          xcrun swiftc -parse-as-library -D NEARPANE_PUBLIC_UI_LIBRARY \
+            scripts/acceptance/public-000-ui.swift scripts/acceptance/test-public-window-hit.swift \
+            -o "$RUNNER_TEMP/nearpane-public-window-hit-tests"
+          "$RUNNER_TEMP/nearpane-public-window-hit-tests" "$PWD/build/stable-development/fullscreen-recovery/hit-test.json"
           NEARPANE_TERMINATION_RECOVERY_DESKTOP=1 \
           NEARPANE_TERMINATION_RECOVERY_OUTPUT="$PWD/build/stable-development/fullscreen-recovery/component.json" \
             bash scripts/test-native-appkit.sh --skip-build --no-parallel --filter 'TerminationRecoveryDesktopTests'

@@ -360,14 +360,16 @@ private struct Surface {
     }
 
     private func ownAXHit(_ point: CGPoint) -> Fields {
+        let mouse = PublicReleaseUI.pointHit(point)
         let system = AXUIElementCreateSystemWide(); AXUIElementSetMessagingTimeout(system, 0.2)
         var node: AXUIElement?
         let status = AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &node)
         var pid: pid_t = 0, value: CFTypeRef?
         if let node { AXUIElementSetMessagingTimeout(node, 0.2); AXUIElementGetPid(node, &pid)
             AXUIElementCopyAttributeValue(node, kAXIdentifierAttribute as CFString, &value) }
-        let matches = status == .success && pid == getpid() && value as? String == identifier
-        return ["matchesOwnedControl": matches, "status": status.rawValue, "ownerPID": pid]
+        let matches = marker.windowNumber > 0 && mouse.matches(number: CGWindowID(marker.windowNumber), pid: getpid())
+            && status == .success && pid == getpid() && value as? String == identifier
+        return mouse.fields.merging(["matchesOwnedControl": matches, "status": status.rawValue, "ownerPID": pid]) { _, new in new }
     }
 
     private var fixedMarkerQuartzFrame: CGRect {
@@ -400,15 +402,14 @@ private struct Surface {
         return nil
     }
 
-    private func controlPoint(in frame: CGRect, inventory: [Surface]) -> CGPoint? {
-        let others = inventory.filter { $0.pid != getpid() && $0.layer >= 0 }
+    private func controlPoint(in frame: CGRect, id: CGWindowID) -> CGPoint? {
         let candidates = [(0.5, 0.5), (0.25, 0.5), (0.75, 0.5), (0.5, 0.25), (0.5, 0.75)].map {
             CGPoint(x: frame.minX + frame.width * CGFloat($0.0),
                     y: frame.minY + frame.height * CGFloat($0.1))
         }
         return candidates.first { point in
             display.contains(point) && frame.insetBy(dx: 8, dy: 8).contains(point) &&
-                !others.contains(where: { $0.frame.contains(point) })
+                PublicReleaseUI.pointHit(point).matches(number: id, pid: getpid())
         }
     }
 
@@ -420,12 +421,11 @@ private struct Surface {
         blockers.prefix(6).map { ["level": $0.layer, "frame": rect($0.frame)] }
     }
 
-    // A foreign window underneath our opaque canvas can still make the exact
-    // selector click unsafe. Move only this probe's cancel panel, and only
-    // towards a bounded interior point not occupied in the reported inventory.
-    // The projected location is never a click authorization: after each move
-    // use the real same-ID WindowServer frame and rerun coverage, AX, and point
-    // checks before letting the system selector start.
+    // Move only this probe's cancel panel to bounded interior locations. The
+    // inventory's rectangles remain diagnostic: they cannot distinguish a
+    // transparent Dock tracking surface from a real mouse-down target. After
+    // each move require the exact observed panel, native mouse hit and AX
+    // control, plus opaque display coverage, before starting the selector.
     private func positionOwnedControl(id: CGWindowID, result: inout Fields) async -> (Surface, CGPoint)? {
         var attempts: [Fields] = [], coveredLevels: Set<Int> = []
         defer {
@@ -455,9 +455,6 @@ private struct Surface {
             let blockers = controlBlockers(target, inventory: inventory)
             coveredLevels.formUnion(blockers.map(\.layer))
             attempt["foreignControlBounds"] = blockerGeometry(blockers)
-            guard controlPoint(in: target, inventory: inventory) != nil else {
-                attempt["reason"] = "projected-points-covered"; attempts.append(attempt); continue
-            }
             if !sameMarkerFrame(observed.frame, target) {
                 // Quartz window bounds are top-down while AppKit frames are
                 // bottom-up. Use the observed current origin rather than
@@ -486,10 +483,11 @@ private struct Surface {
             let actualBlockers = controlBlockers(real.frame, inventory: inventory)
             coveredLevels.formUnion(actualBlockers.map(\.layer))
             attempt["observedForeignControlBounds"] = blockerGeometry(actualBlockers)
-            guard let point = controlPoint(in: real.frame, inventory: inventory) else {
+            guard let point = controlPoint(in: real.frame, id: id) else {
                 attempt["reason"] = "observed-points-covered"; attempts.append(attempt); continue
             }
             let hit = ownAXHit(point)
+            attempt["pointOwnershipBeforeSelector"] = hit
             attempt["AXBeforeSelectorMatchesOwnedControl"] = hit["matchesOwnedControl"] as? Bool == true
             guard hit["matchesOwnedControl"] as? Bool == true else {
                 reason = "owned-control-AX-not-confirmed"; attempt["reason"] = reason
@@ -566,7 +564,7 @@ private struct Surface {
                       display.contains(point), real.frame.insetBy(dx: 8, dy: 8).contains(point) else { return false }
                 result["ownedControlFrameBeforeClick"] = rect(real.frame)
                 return !list.contains { $0.pid != getpid() && !uiIDs.contains($0.id) &&
-                    (($0.layer == 0 && $0.frame.intersects(display)) || ($0.layer >= 0 && $0.frame.contains(point))) }
+                    $0.layer == 0 && $0.frame.intersects(display) }
             } ?? false
             result["selectableSceneStillOwned"] = inputSceneSafe
             if child.isRunning, !ui.isEmpty, protected.0, inputSceneSafe, hit["matchesOwnedControl"] as? Bool == true,
