@@ -272,13 +272,14 @@ public struct LyricAuxiliaryView: View {
             } else if model.candidates.isEmpty {
                 ContentUnavailableView(localized("没有找到其他版本", "No other versions found"), systemImage: "text.magnifyingglass", description: Text(localized("可以重试，或为当前歌曲导入歌词文件。", "Try again or import a lyric file for this song.")))
             } else {
-                List(model.candidates, id: \.providerRecordID) { candidate in
+                List(model.candidates, id: \.self) { candidate in
                     Button { model.choose(candidate) } label: {
                         VStack(alignment: .leading, spacing: 5) {
                             Text(candidate.recording.title ?? localized("未命名歌曲", "Untitled track")).font(.system(size: 13, weight: .medium))
                             Text(candidate.recording.artists.joined(separator: "、")).font(.system(size: 11)).foregroundStyle(.secondary)
                             HStack {
-                                Text(candidate.recording.album ?? candidate.providerID)
+                                Text([candidate.recording.album, sourceName(candidate.providerID)]
+                                    .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                                 Spacer()
                                 Text(LyricPanelView.time(candidate.recording.durationMS))
                             }.font(.system(size: 10)).foregroundStyle(.secondary)
@@ -356,6 +357,7 @@ public struct LyricAuxiliaryView: View {
         switch provider {
         case "local": localized("本地导入", "Local import")
         case "lrclib": "LRCLIB"
+        case "netease": localized("网易云音乐", "NetEase Cloud Music")
         default: provider
         }
     }

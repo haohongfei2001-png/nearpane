@@ -19,14 +19,14 @@ public protocol LyricsHTTPTransport: Sendable {
 public struct URLSessionLyricsTransport: LyricsHTTPTransport {
     private let session: URLSession
     private let maximumResponseBytes: Int
-    public init(maximumResponseBytes: Int = 8 * 1024 * 1024) {
+    public init(maximumResponseBytes: Int = 8 * 1024 * 1024, resourceTimeout: TimeInterval = 20) {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpShouldSetCookies = false
         configuration.httpCookieAcceptPolicy = .never
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.timeoutIntervalForRequest = 12
-        configuration.timeoutIntervalForResource = 20
+        configuration.timeoutIntervalForResource = resourceTimeout.isFinite ? max(1, min(20, resourceTimeout)) : 20
         self.session = URLSession(configuration: configuration)
         self.maximumResponseBytes = max(1, maximumResponseBytes)
     }

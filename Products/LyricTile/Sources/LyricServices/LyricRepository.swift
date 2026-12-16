@@ -38,7 +38,8 @@ public struct LyricCachePolicy: Sendable {
 /// Release optimization does not change access: onlineEnabled is the user's explicit preference.
 public actor LyricRepository {
     private let storageURL: URL
-    private let provider: LRCLIBProvider
+    private let sources: [any ManagedLyricSource]
+    private let sourceCacheIdentity: String
     private let policy: LyricCachePolicy
     private let parser = LyricParser()
     private let matcher = LyricMatcher()
@@ -50,10 +51,26 @@ public actor LyricRepository {
     private var onlineRevision: UInt64 = 0
     private var cacheEpoch: UInt64 = 0
 
-    public init(storageURL: URL, onlineEnabled: Bool = true,
-                provider: LRCLIBProvider = LRCLIBProvider(), cachePolicy: LyricCachePolicy = .init()) {
+    public init(storageURL: URL, onlineEnabled: Bool = true, cachePolicy: LyricCachePolicy = .init()) {
         self.storageURL = storageURL; self.onlineEnabled = onlineEnabled
-        self.provider = provider; self.policy = cachePolicy
+        let sources: [any ManagedLyricSource] = [LRCLIBProvider(), NetEaseLyricsProvider()]
+        self.sources = sources; self.sourceCacheIdentity = sources.map(\.cacheIdentity).joined(separator: "|")
+        self.policy = cachePolicy
+    }
+
+    /// Explicit injection preserves the existing single-source contract and
+    /// never silently adds real network sources to a caller's test transport.
+    public init(storageURL: URL, onlineEnabled: Bool = true,
+                provider: LRCLIBProvider, cachePolicy: LyricCachePolicy = .init()) {
+        self.storageURL = storageURL; self.onlineEnabled = onlineEnabled
+        self.sources = [provider]; self.sourceCacheIdentity = provider.cacheIdentity; self.policy = cachePolicy
+    }
+
+    init(storageURL: URL, onlineEnabled: Bool = true,
+         sources: [any ManagedLyricSource], cachePolicy: LyricCachePolicy = .init()) {
+        self.storageURL = storageURL; self.onlineEnabled = onlineEnabled
+        self.sources = sources; self.sourceCacheIdentity = sources.map(\.cacheIdentity).joined(separator: "|")
+        self.policy = cachePolicy
     }
 
     public func setOnlineEnabled(_ enabled: Bool) {
@@ -93,17 +110,91 @@ public actor LyricRepository {
         // apply; only the earlier "not found" shortcut is bypassed.
         if !ignoringNegativeCache, let until = index.notFoundUntil[negativeKey], until > Date() { return .notFound }
         let state = networkRequestState
+        let request = LyricDomain.Request(requestID: UUID(), selection: selection)
+        var alternatives: [LyricDomain.Candidate] = []
+        var seen = Set<CandidateKey>()
+        var failure: (any Error)?
+        for source in lookupSources(for: selection.recording) {
+            try ensureNetworkCurrent(selection, state: state)
+            do {
+                let result = try await resolve(request, using: source, state: state)
+                try ensureNetworkCurrent(selection, state: state)
+                switch result {
+                case .document: return result
+                case .candidates(let candidates):
+                    for candidate in candidates where seen.insert(CandidateKey(candidate)).inserted {
+                        alternatives.append(candidate)
+                    }
+                case .notFound: break
+                }
+            } catch {
+                // A source outage, unusable payload or unresolved version must
+                // not hide a reliable result from another source. Selection,
+                // cancellation and the user's offline choice are global.
+                try ensureNetworkCurrent(selection, state: state)
+                if error is CancellationError { throw error }
+                if case LyricDomain.SourceFailure.staleGeneration = error { throw error }
+                failure = recoveryFailure(error, previous: failure)
+            }
+        }
+        if !alternatives.isEmpty { return .candidates(alternatives) }
+        if let failure { throw failure }
+        if sources.isEmpty { throw LyricDomain.SourceFailure.accessUnavailable }
+        if state.cacheEpoch == cacheEpoch, hasSearchMetadata(selection.recording) {
+            let previous = index.notFoundUntil
+            index.notFoundUntil[negativeKey] = Date().addingTimeInterval(5 * 60)
+            pruneNegativeEntries()
+            // Cache a miss only after every configured source completed. An
+            // unavailable source is retried when connectivity recovers.
+            do { try saveIndex() }
+            catch { index.notFoundUntil = previous }
+        }
+        return .notFound
+    }
+
+    private struct CandidateKey: Hashable {
+        let providerID: String
+        let recordID: String
+        init(_ candidate: LyricDomain.Candidate) {
+            providerID = candidate.providerID; recordID = candidate.providerRecordID
+        }
+    }
+
+    private func lookupSources(for recording: LyricDomain.RecordingIdentity) -> [any ManagedLyricSource] {
+        // Chinese catalogues should not wait behind several unsuccessful
+        // LRCLIB variants. Exact matching remains identical for both sources.
+        guard LyricMatcher.containsHan(recording.title ?? "") || recording.artists.contains(where: LyricMatcher.containsHan) else {
+            return sources
+        }
+        return sources.filter { $0 is NetEaseLyricsProvider } + sources.filter { !($0 is NetEaseLyricsProvider) }
+    }
+
+    private func recoveryFailure(_ error: any Error, previous: (any Error)?) -> any Error {
+        guard let previous else { return error }
+        // The playback model retries transient failures. An earlier refused
+        // or malformed source must not disable recovery of another source.
+        if case LyricDomain.SourceFailure.transportUnavailable = previous { return previous }
+        if case LyricDomain.SourceFailure.transportUnavailable = error { return error }
+        if case LyricDomain.SourceFailure.rateLimited(let next) = error {
+            if case LyricDomain.SourceFailure.rateLimited(let earlier) = previous, earlier <= next { return previous }
+            return error
+        }
+        return previous
+    }
+
+    private func resolve(_ request: LyricDomain.Request, using provider: any ManagedLyricSource,
+                         state: NetworkRequestState) async throws -> LyricResolution {
+        let selection = request.selection
         let descriptor = await provider.descriptor()
         try ensureNetworkCurrent(selection, state: state)
         guard descriptor.releaseDisposition != .disabled else { throw LyricDomain.SourceFailure.accessUnavailable }
-        let request = LyricDomain.Request(requestID: UUID(), selection: selection)
         var exactAlternative: LyricDomain.Candidate?
         var exactResponseWasUnusable = false
         do {
             if let exact = try await provider.exact(request, excluding: rejections(for: selection.recording)) {
                 try ensureNetworkCurrent(selection, state: state)
                 if matcher.mayAutomaticallyAccept(exact.evidence) {
-                    return .document(try await fetchAndCache(exact, state: state))
+                    return .document(try await fetchAndCache(exact, using: provider, state: state))
                 }
                 exactAlternative = exact
             }
@@ -116,31 +207,22 @@ public actor LyricRepository {
         try ensureNetworkCurrent(selection, state: state)
         var candidates = try await provider.search(request, excluding: rejections(for: selection.recording))
         try ensureNetworkCurrent(selection, state: state)
-        if let exactAlternative, !candidates.contains(where: { $0.providerRecordID == exactAlternative.providerRecordID }) {
+        if let exactAlternative, !candidates.contains(where: { CandidateKey($0) == CandidateKey(exactAlternative) }) {
             candidates.append(exactAlternative)
         }
         let accepted = candidates.filter { matcher.mayAutomaticallyAccept($0.evidence) }
-        if accepted.count == 1 { return .document(try await fetchAndCache(accepted[0], state: state)) }
+        if accepted.count == 1 { return .document(try await fetchAndCache(accepted[0], using: provider, state: state)) }
         // Duplicate catalogue entries should not force users into a manual
         // choice when one is uniquely supported by the actual playing album.
         let matchingAlbum = accepted.filter { $0.evidence.albumMatch == true }
-        if matchingAlbum.count == 1 { return .document(try await fetchAndCache(matchingAlbum[0], state: state)) }
+        if matchingAlbum.count == 1 { return .document(try await fetchAndCache(matchingAlbum[0], using: provider, state: state)) }
         if accepted.count > 1 {
             let equivalent = await provider.equivalentAutomaticCandidate(accepted)
             try ensureNetworkCurrent(selection, state: state)
-            if let equivalent { return .document(try await fetchAndCache(equivalent, state: state)) }
+            if let equivalent { return .document(try await fetchAndCache(equivalent, using: provider, state: state)) }
         }
         if !candidates.isEmpty { return .candidates(candidates) }
         if exactResponseWasUnusable { throw LyricDomain.SourceFailure.invalidServiceResponse }
-        if state.cacheEpoch == cacheEpoch, hasSearchMetadata(selection.recording) {
-            let previous = index.notFoundUntil
-            index.notFoundUntil[negativeKey] = Date().addingTimeInterval(5 * 60)
-            pruneNegativeEntries()
-            // A failed negative write must neither suppress the next lookup
-            // nor leave an oversized index blocking future user changes.
-            do { try saveIndex() }
-            catch { index.notFoundUntil = previous }
-        }
         return .notFound
     }
 
@@ -150,12 +232,26 @@ public actor LyricRepository {
         try loadIfNeeded()
         guard onlineEnabled else { throw LyricDomain.SourceFailure.accessUnavailable }
         let state = networkRequestState
-        let descriptor = await provider.descriptor()
-        try ensureNetworkCurrent(selection, state: state)
-        guard descriptor.releaseDisposition != .disabled else { throw LyricDomain.SourceFailure.accessUnavailable }
-        let candidates = try await provider.search(.init(requestID: UUID(), selection: selection),
-                                                    excluding: rejections(for: selection.recording))
-        try ensureNetworkCurrent(selection, state: state)
+        let request = LyricDomain.Request(requestID: UUID(), selection: selection)
+        var candidates: [LyricDomain.Candidate] = []
+        var seen = Set<CandidateKey>()
+        var failure: (any Error)?
+        for source in sources {
+            do {
+                let descriptor = await source.descriptor()
+                try ensureNetworkCurrent(selection, state: state)
+                guard descriptor.releaseDisposition != .disabled else { throw LyricDomain.SourceFailure.accessUnavailable }
+                let found = try await source.search(request, excluding: rejections(for: selection.recording))
+                try ensureNetworkCurrent(selection, state: state)
+                for candidate in found where seen.insert(CandidateKey(candidate)).inserted { candidates.append(candidate) }
+            } catch {
+                try ensureNetworkCurrent(selection, state: state)
+                if error is CancellationError { throw error }
+                if case LyricDomain.SourceFailure.staleGeneration = error { throw error }
+                failure = recoveryFailure(error, previous: failure)
+            }
+        }
+        if candidates.isEmpty, let failure { throw failure }
         return candidates
     }
 
@@ -164,7 +260,9 @@ public actor LyricRepository {
         guard onlineEnabled else { throw LyricDomain.SourceFailure.accessUnavailable }
         // A manual choice only becomes authoritative after bind succeeds.
         // Its download must not evict the previous automatic version.
-        return try await fetchDocument(candidate, state: networkRequestState)
+        let state = networkRequestState
+        let provider = try await source(for: candidate.providerID)
+        return try await fetchDocument(candidate, using: provider, state: state)
     }
 
     public func importLyrics(_ data: Data, format: LyricDomain.Format,
@@ -184,7 +282,7 @@ public actor LyricRepository {
 
     public func bind(_ document: LyricDomain.Document, to recording: LyricDomain.RecordingIdentity) async throws {
         try loadIfNeeded()
-        let raw = await provider.rawPayload(contentHash: document.contentHash)
+        let raw = await rawPayload(for: document)
         try Task.checkCancellation()
         guard !isRejected(document, for: recording) else { throw LyricContentError.rejected }
         try storeBinding(document, raw: raw, for: recording)
@@ -251,23 +349,53 @@ public actor LyricRepository {
             if FileManager.default.fileExists(atPath: automaticURL.path) { try FileManager.default.removeItem(at: automaticURL) }
             try createPrivateDirectory(automaticURL)
         } catch { throw LyricRepositoryError.storageUnavailable }
-        await provider.clearMemoryCache()
+        for source in sources { await source.clearMemoryCache() }
     }
 
-    public func sourceDescriptor() async -> LyricDomain.ProviderDescriptor { await provider.descriptor() }
+    public func sourceDescriptors() async -> [LyricDomain.ProviderDescriptor] {
+        var result: [LyricDomain.ProviderDescriptor] = []
+        for source in sources { result.append(await source.descriptor()) }
+        return result
+    }
 
-    private func fetchDocument(_ candidate: LyricDomain.Candidate, state: NetworkRequestState) async throws -> LyricDomain.Document {
+    public func sourceDescriptor() async -> LyricDomain.ProviderDescriptor {
+        // Keep the legacy primary-source accessor; provenance on every actual
+        // document identifies the source that supplied its words and timing.
+        if let first = sources.first { return await first.descriptor() }
+        return await LRCLIBProvider(configuration: .init(releaseDisposition: .disabled)).descriptor()
+    }
+
+    private func source(for providerID: String) async throws -> any ManagedLyricSource {
+        for source in sources {
+            let descriptor = await source.descriptor()
+            if descriptor.providerID == providerID, descriptor.releaseDisposition != .disabled { return source }
+        }
+        throw LyricDomain.SourceFailure.accessUnavailable
+    }
+
+    private func rawPayload(for document: LyricDomain.Document) async -> RawLyricPayload? {
+        guard let source = try? await source(for: document.source.providerID) else { return nil }
+        return await source.rawPayload(contentHash: document.contentHash)
+    }
+
+    private func fetchDocument(_ candidate: LyricDomain.Candidate, using provider: any ManagedLyricSource,
+                               state: NetworkRequestState) async throws -> LyricDomain.Document {
         let selection = candidate.request.selection
         try loadIfNeeded()
         try ensureNetworkCurrent(selection, state: state)
         let document = try await provider.fetch(candidate, excluding: rejections(for: selection.recording))
         try ensureNetworkCurrent(selection, state: state)
+        guard document.source.providerID == candidate.providerID,
+              document.source.providerRecordID == candidate.providerRecordID else {
+            throw LyricDomain.SourceFailure.invalidServiceResponse
+        }
         guard !isRejected(document, for: selection.recording) else { throw LyricContentError.rejected }
         return document
     }
 
-    private func fetchAndCache(_ candidate: LyricDomain.Candidate, state: NetworkRequestState) async throws -> LyricDomain.Document {
-        let document = try await fetchDocument(candidate, state: state)
+    private func fetchAndCache(_ candidate: LyricDomain.Candidate, using provider: any ManagedLyricSource,
+                               state: NetworkRequestState) async throws -> LyricDomain.Document {
+        let document = try await fetchDocument(candidate, using: provider, state: state)
         // A refreshed provider record may have different metadata from its
         // earlier search candidate. Recheck the playing recording before
         // presenting or caching an automatic result, including strict alias
@@ -445,7 +573,7 @@ public actor LyricRepository {
             guard document.schemaVersion == 1, document.recording.fingerprint == recording.fingerprint else {
                 throw LyricRepositoryError.corruptDocument
             }
-            if !protected, document.source.providerID == "lrclib" {
+            if !protected, document.source.providerID != "local" {
                 // Fingerprint reuse or metadata enrichment must not relabel an
                 // old automatic cache as the current song. User bindings remain
                 // explicit and are never invalidated by this automatic policy.
@@ -554,7 +682,7 @@ public actor LyricRepository {
         let identifiers = recording.platformIDs.map {
             "\($0.namespace):\($0.storefront ?? ""):\($0.value)"
         }.sorted().joined(separator: "\u{1f}")
-        var fields = [recording.fingerprint, RecordingText.normalize(recording.title ?? ""),
+        var fields = [sourceCacheIdentity, recording.fingerprint, RecordingText.normalize(recording.title ?? ""),
                       recording.artists.map(RecordingText.normalize).joined(separator: "\u{1f}"),
                       RecordingText.normalize(recording.album ?? ""),
                       recording.durationMS.map(String.init) ?? "unknown", identifiers]
