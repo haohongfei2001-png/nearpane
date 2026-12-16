@@ -281,7 +281,11 @@ jobs:
           xcrun swiftc -parse-as-library -D NEARPANE_PUBLIC_UI_LIBRARY \
             scripts/acceptance/public-000-ui.swift scripts/acceptance/test-public-window-hit.swift \
             -o "$RUNNER_TEMP/nearpane-public-window-hit-tests"
-          "$RUNNER_TEMP/nearpane-public-window-hit-tests" "$PWD/build/stable-development/fullscreen-recovery/hit-test.json"
+          python3 - <<'PY'
+          import os, pathlib, subprocess
+          subprocess.run([os.environ['RUNNER_TEMP'] + '/nearpane-public-window-hit-tests',
+              str(pathlib.Path('build/stable-development/fullscreen-recovery/hit-test.json').resolve())], check=True, timeout=45)
+          PY
           NEARPANE_TERMINATION_RECOVERY_DESKTOP=1 \
           NEARPANE_TERMINATION_RECOVERY_OUTPUT="$PWD/build/stable-development/fullscreen-recovery/component.json" \
             bash scripts/test-native-appkit.sh --skip-build --no-parallel --filter 'TerminationRecoveryDesktopTests'
