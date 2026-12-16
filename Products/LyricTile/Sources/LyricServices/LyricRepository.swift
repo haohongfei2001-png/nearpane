@@ -113,6 +113,10 @@ public actor LyricRepository {
         }
         let accepted = candidates.filter { matcher.mayAutomaticallyAccept($0.evidence) }
         if accepted.count == 1 { return .document(try await fetchAndCache(accepted[0], state: state)) }
+        // Duplicate catalogue entries should not force users into a manual
+        // choice when one is uniquely supported by the actual playing album.
+        let matchingAlbum = accepted.filter { $0.evidence.albumMatch == true }
+        if matchingAlbum.count == 1 { return .document(try await fetchAndCache(matchingAlbum[0], state: state)) }
         if !candidates.isEmpty { return .candidates(candidates) }
         if state.cacheEpoch == cacheEpoch, hasSearchMetadata(selection.recording) {
             let previous = index.notFoundUntil

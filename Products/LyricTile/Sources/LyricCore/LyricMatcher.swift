@@ -5,13 +5,14 @@ public struct LyricMatcher: LyricMatching {
 
     public func evidence(for candidate: LyricDomain.RecordingIdentity,
                          against recording: LyricDomain.RecordingIdentity) -> LyricDomain.MatchEvidence {
-        let leftTitle = candidate.title.map(RecordingText.normalize).flatMap { $0.isEmpty ? nil : $0 }
-        let rightTitle = recording.title.map(RecordingText.normalize).flatMap { $0.isEmpty ? nil : $0 }
-        let candidateArtists = Set(candidate.artists.map(RecordingText.normalize).filter { !$0.isEmpty })
-        let targetArtists = Set(recording.artists.map(RecordingText.normalize).filter { !$0.isEmpty })
+        let leftTitle = candidate.title.map(Self.identityText).flatMap { $0.isEmpty ? nil : $0 }
+        let rightTitle = recording.title.map(Self.identityText).flatMap { $0.isEmpty ? nil : $0 }
+        let candidateArtistNames = Self.artistNames(candidate.artists)
+        let targetArtistNames = Self.artistNames(recording.artists)
+        let candidateArtists = Set(candidateArtistNames)
+        let targetArtists = Set(targetArtistNames)
         let artistKnown = !candidateArtists.isEmpty && !targetArtists.isEmpty
-        let artistMatch = artistKnown ? candidate.artists.first.map(RecordingText.normalize)
-            == recording.artists.first.map(RecordingText.normalize) : nil
+        let artistMatch = artistKnown ? candidateArtistNames.first == targetArtistNames.first : nil
         let primaryConflict = artistKnown && candidateArtists.isDisjoint(with: targetArtists)
         let titleSimilarity = leftTitle.flatMap { left in rightTitle.map { right in
             if left != right, let lhs = localizedEdition(candidate.title),
@@ -21,7 +22,7 @@ public struct LyricMatcher: LyricMatching {
         let albumMatch: Bool? = {
             guard let left = candidate.album, let right = recording.album,
                   !left.isEmpty, !right.isEmpty else { return nil }
-            return RecordingText.normalize(left) == RecordingText.normalize(right)
+            return Self.identityText(left) == Self.identityText(right)
         }()
         let exactID = candidate.platformIDs.contains { left in
             recording.platformIDs.contains { right in
@@ -61,6 +62,35 @@ public struct LyricMatcher: LyricMatching {
               let delta = evidence.durationDeltaMS else { return false }
         if delta <= 2_000 { return true }
         return delta <= 5_000 && evidence.albumMatch == true && evidence.reasons.contains("same_isrc")
+    }
+
+    /// Metadata can vary in script between the playback platform and the lyric
+    /// catalogue. Keep this comparison separate from the stored display text.
+    public static func containsHan(_ value: String) -> Bool {
+        value.unicodeScalars.contains {
+            (0x3400...0x9FFF).contains($0.value) || (0xF900...0xFAFF).contains($0.value)
+                || (0x20000...0x323AF).contains($0.value)
+        }
+    }
+
+    private static func identityText(_ value: String) -> String {
+        let normalized = RecordingText.normalize(value)
+        guard containsHan(normalized) else { return normalized }
+        let simplified = normalized.applyingTransform(StringTransform(rawValue: "Traditional-Simplified"),
+                                                       reverse: false) ?? normalized
+        return RecordingText.normalize(simplified)
+    }
+
+    private static func artistNames(_ values: [String]) -> [String] {
+        values.flatMap { value in
+            // Only explicit list separators, never a slash inside an artist
+            // name. Preserve the order of the primary and collaborating artists.
+            let separated = ["、", "，", "／", " / ", " & ", " feat. ", " featuring "]
+                .reduce(value) { text, separator in
+                    text.replacingOccurrences(of: separator, with: "\u{1f}", options: .caseInsensitive)
+                }
+            return separated.components(separatedBy: "\u{1f}").map(identityText).filter { !$0.isEmpty }
+        }
     }
 
     private static let groups: [(String, [String])] = [
@@ -106,7 +136,7 @@ public struct LyricMatcher: LyricMatching {
         case "重制", "重制版", "重製", "重製版", "remaster", "remastered": tag = "remaster"
         default: return nil
         }
-        let base = RecordingText.normalize(String(value[..<index]))
+        let base = Self.identityText(String(value[..<index]))
         return base.isEmpty ? nil : (base, tag)
     }
 

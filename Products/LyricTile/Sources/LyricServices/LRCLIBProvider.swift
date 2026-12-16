@@ -63,7 +63,9 @@ public actor LRCLIBProvider: LyricSourceProviding {
                 let record = try decodeRecord(data)
                 guard record.id == id else { throw LyricDomain.SourceFailure.invalidServiceResponse }
                 remember(record)
-                if !record.isExcluded(by: excluding) { return candidate(record, request: request) }
+                if record.hasUsablePayload && !record.isExcluded(by: excluding) {
+                    return candidate(record, request: request)
+                }
             } catch LyricDomain.SourceFailure.notFound { /* Continue with full metadata. */ }
         }
         guard let title = recording.title, !title.isEmpty, let artist = recording.artists.first, !artist.isEmpty else { return nil }
@@ -76,7 +78,7 @@ public actor LRCLIBProvider: LyricSourceProviding {
             let data = try await perform(path: "/api/get", query: items)
             let record = try decodeRecord(data)
             remember(record)
-            return record.isExcluded(by: excluding) ? nil : candidate(record, request: request)
+            return record.hasUsablePayload && !record.isExcluded(by: excluding) ? candidate(record, request: request) : nil
         } catch LyricDomain.SourceFailure.notFound { return nil }
     }
 
@@ -87,16 +89,57 @@ public actor LRCLIBProvider: LyricSourceProviding {
     func search(_ request: LyricDomain.Request, excluding: Set<LyricContentRejection>) async throws -> [LyricDomain.Candidate] {
         let recording = request.selection.recording
         guard let title = recording.title, !title.isEmpty else { return [] }
+        let artist = recording.artists.first.flatMap { $0.isEmpty ? nil : $0 }
+        var candidates: [LyricDomain.Candidate] = []
+        var seenRecords = Set<String>()
+        var seenQueries = Set<[String]>()
+        let hasHan = LyricMatcher.containsHan(title) || LyricMatcher.containsHan(artist ?? "")
+        var variants = [(title, artist)]
+        if hasHan {
+            for transform in ["Traditional-Simplified", "Simplified-Traditional"] {
+                let script = StringTransform(rawValue: transform)
+                variants.append((title.applyingTransform(script, reverse: false) ?? title,
+                    artist.map { $0.applyingTransform(script, reverse: false) ?? $0 }))
+            }
+        }
+        // First ask for the normal full metadata. Only a miss merits further,
+        // bounded queries. Try alternate Chinese scripts before the broader
+        // title-only search, and still require strong recording evidence.
+        for (queryTitle, queryArtist) in variants {
+            guard seenQueries.insert([queryTitle, queryArtist ?? ""]).inserted else { continue }
+            let found = try await searchRecords(title: queryTitle, artist: queryArtist,
+                                               request: request, excluding: excluding)
+            for item in found where seenRecords.insert(item.providerRecordID).inserted { candidates.append(item) }
+            if candidates.contains(where: { matcher.mayAutomaticallyAccept($0.evidence) }) {
+                return candidates.sorted { rank($0) > rank($1) }
+            }
+        }
+        if hasHan && artist != nil {
+            for (queryTitle, _) in variants {
+                guard seenQueries.insert([queryTitle, ""]).inserted else { continue }
+                let found = try await searchRecords(title: queryTitle, artist: nil,
+                                                   request: request, excluding: excluding)
+                for item in found where item.evidence.titleSimilarity == 1 && !item.evidence.mainArtistConflict {
+                    if seenRecords.insert(item.providerRecordID).inserted { candidates.append(item) }
+                }
+                if candidates.contains(where: { matcher.mayAutomaticallyAccept($0.evidence) }) { break }
+            }
+        }
+        return candidates.sorted { rank($0) > rank($1) }
+    }
+
+    private func searchRecords(title: String, artist: String?, request: LyricDomain.Request,
+                               excluding: Set<LyricContentRejection>) async throws -> [LyricDomain.Candidate] {
         var items = [URLQueryItem(name: "track_name", value: title)]
-        if let artist = recording.artists.first, !artist.isEmpty { items.append(.init(name: "artist_name", value: artist)) }
+        if let artist { items.append(.init(name: "artist_name", value: artist)) }
         let data = try await perform(path: "/api/search", query: items)
         let records: [Record]
         do { records = try JSONDecoder().decode([Record].self, from: data) }
         catch { throw LyricDomain.SourceFailure.invalidServiceResponse }
-        return records.prefix(40).filter { !$0.isExcluded(by: excluding) }.map { record in
+        return records.prefix(40).filter { $0.hasUsablePayload && !$0.isExcluded(by: excluding) }.map { record in
             remember(record)
             return candidate(record, request: request)
-        }.sorted { rank($0) > rank($1) }
+        }
     }
 
     public func fetch(_ candidate: LyricDomain.Candidate) async throws -> LyricDomain.Document {
@@ -289,6 +332,11 @@ public actor LRCLIBProvider: LyricSourceProviding {
                 : [lyricsfile, syncedLyrics, plainLyrics].compactMap { $0 }.filter { !$0.isEmpty }
             return payloads.contains { text in
                 denied.contains(.init(providerID: "lrclib", recordID: String(id), contentHash: ContentDigest.sha256(Data(text.utf8))))
+            }
+        }
+        var hasUsablePayload: Bool {
+            instrumental || [lyricsfile, syncedLyrics, plainLyrics].contains {
+                $0?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
             }
         }
         var payloadBytes: Int {
