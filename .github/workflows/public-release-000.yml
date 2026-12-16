@@ -272,7 +272,7 @@ jobs:
 
   upgrade-smoke:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'upgrade-smoke' }}
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 25
     permissions:
       contents: write
@@ -295,6 +295,32 @@ jobs:
             --release-id "$FIXED_RELEASE_ID" --zip-asset-id "$FIXED_ZIP_ID" --zip-sha256 "$FIXED_ZIP_SHA" \
             --feed-asset-id "$FIXED_FEED_ID" --feed-sha256 "$FIXED_FEED_SHA" \
             --expected-source "$FIXED_SOURCE" --install-mode "$INSTALL_MODE" --output build/private-upgrade-evidence
+      - name: Record actual upgrade verification toolchain
+        if: always()
+        env:
+          FIXED_SOURCE: ${{ inputs.expected_source }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, platform, subprocess
+          def output(*args):
+              return subprocess.check_output(args, text=True, stderr=subprocess.STDOUT).strip()
+          receipt = {
+              "product_source_revision": os.environ["FIXED_SOURCE"],
+              "verifier_revision": os.environ["GITHUB_SHA"],
+              "checkout_revision": output("git", "rev-parse", "HEAD"),
+              "runner_label": "xcode-27",
+              "runner_arch": os.environ.get("RUNNER_ARCH"),
+              "machine_arch": platform.machine(),
+              "macos": output("sw_vers"),
+              "xcode": output("xcodebuild", "-version"),
+              "swift": output("xcrun", "swiftc", "--version"),
+              "macos_sdk": output("xcrun", "--show-sdk-version"),
+          }
+          assert receipt["checkout_revision"] == receipt["verifier_revision"]
+          target = pathlib.Path("build/private-upgrade-evidence/toolchain.json")
+          target.parent.mkdir(parents=True, exist_ok=True)
+          target.write_text(json.dumps(receipt, indent=2) + "\n")
+          PY
       - name: Preserve isolated upgrade evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
