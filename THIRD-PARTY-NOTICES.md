@@ -4,7 +4,7 @@ The StageGroup window engine includes mechanisms from [Stage Manager 1.9.1](http
 
 The screenshot and voice components retain their respective notices alongside their packaged resources. Their source locks and notice inventories are listed in [Dependencies](Dependencies/README.md).
 
-## Public 0.0.0 packaging
+## Public packaging
 
 The public package retains license notices for shared code even when its related
 experimental module is not enabled or downloadable. License inclusion does not
@@ -17,10 +17,11 @@ claim that an unreleased module is available.
 | Yams, revision `a27b21e0c81c5bf42049b897a62aaf387e80f279` | MIT; music module `Contents/Resources/MediaRemote/Yams-LICENSE`. The build checks the actual SwiftPM checkout revision before copying the original notice. |
 | libyaml | MIT; music module `Contents/Resources/MediaRemote/libyaml-LICENSE`. |
 | CPython private host helper | PSF license and component notices under Host `Contents/Resources/Automation/`; exact source and hash are pinned in `Dependencies/automation-runtime.json`. |
-| Sparkle 2.10.1 | MIT and bundled acknowledgements; Host `Contents/Resources/Updates/SPARKLE-LICENSE.txt`, `source.json` and the original embedded framework resources. Automatic updating is disabled in 0.0.0. |
+| Sparkle 2.10.1 | MIT and bundled acknowledgements; Host `Contents/Resources/Updates/SPARKLE-LICENSE.txt`, `source.json` and the original embedded framework resources. The production update channel verifies signed update archives. |
 | Shared window engine and inactive development domains | Existing pinned original notices remain in `Contents/Resources/Upstream/`; the public runtime does not expose the unreleased modules. |
 
-The music module uses the LRCLIB service to find optional online lyrics. Song
+The music module uses LRCLIB (https://lrclib.net) and NetEase Cloud Music
+(https://music.163.com) public endpoints to find optional online lyrics. Song
 metadata, artwork and lyrics remain subject to their respective rights; this
 software license does not grant rights to redistribute a song, recording, artwork
 or lyric. Public marketing material must have its own permitted source.
