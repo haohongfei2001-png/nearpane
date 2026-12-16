@@ -1,7 +1,7 @@
-name: Nearpane 134 signed archive retention
+name: Nearpane 134 signed screenshot attachment and music qualification
 on:
   push:
-    branches: [qa/0.0.14-retention-replay]
+    branches: [qa/0.0.14-final-business-replay]
     paths: ['scripts/acceptance/signed-stable-134-final-experience.py', '.github/workflows/qa-014-signed-experience.yml']
 permissions:
   contents: write
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [collection-retention]
+        scenario: [system-collection, music]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
