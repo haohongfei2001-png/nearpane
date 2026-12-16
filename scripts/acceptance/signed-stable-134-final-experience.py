@@ -359,6 +359,45 @@ class Collection(Business):
 
 
 
+
+class Retention(Collection):
+    """Exercise preservation of a real screenshot across module removal/reinstall."""
+    def deliver(self, seq, saved):
+        # No browser repeat: the identical signed package already passed that
+        # business path. Stop only our synthetic fixture before module UI work.
+        for p in reversed(self.owned):
+            if p.poll() is None:
+                p.terminate()
+                p.wait(timeout=8)
+        self.ctl("activate", self.host)
+        original = self.rows()
+        require(len(original) == 1 and original[0][1] == seq, "Unexpected archive identity")
+        before = digest(saved)
+        profile = self.profile()
+        choices = {x["id"]: x["enabled"] for x in profile["moduleChoices"]}
+        require(choices.get("com.holdsnow.nearpane.lyrictile") is True and
+                choices.get(SCREEN) is True, "Both actual module choices must be enabled")
+        self.receipt["coexistingModuleChoices"] = choices
+        self.receipt["checks"]["bothModuleChoicesEnabled"] = "PASS"
+        self.save()
+        self.uninstall_reinstall(profile)
+        after = self.rows()
+        require(len(after) == 1 and after[0][:3] == original[0][:3] and
+                saved.is_file() and digest(saved) == before and
+                json.loads(after[0][3])["sha256"] == before,
+                "Retained screenshot identity or bytes changed after reinstall")
+        final = self.profile()
+        require(final["active"] == profile["active"] and
+                final["musicArchiveSHA256"] == profile["musicArchiveSHA256"],
+                "Module reinstall changed the active profile or music archive")
+        self.show_tray(seq)
+        self.receipt["retainedMedia"] = {"id": after[0][0], "sequence": seq,
+                                        "sha256": before, "bytes": saved.stat().st_size}
+        self.receipt["checks"]["retainedScreenshotAfterModuleReinstall"] = "PASS"
+        self.save()
+
+
+
 class Music(Business):
     def prepare_audit(self, ref):
         # The exact same pinned native reader already passed the 134 lyric-reader
@@ -389,21 +428,25 @@ def validate_driver():
 def main():
     up.hosted()
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--mode",choices=("system-collection","music"),required=True)
+    p.add_argument("--mode",choices=("system-collection","music","collection-retention"),required=True)
     p.add_argument("--output",type=Path,required=True)
     a=p.parse_args()
     a.expected_source=SOURCE
     a.overlay=validate_driver()
-    smoke=Collection(a) if a.mode=="system-collection" else Music(a)
+    smoke={"system-collection":Collection,"music":Music,"collection-retention":Retention}[a.mode](a)
     if a.mode=="system-collection":
         smoke.receipt.update(scope="Exact signed 134 actual OS screenshot folder consent and genuine native local Chrome drop",
                              notTested=["host direct capture after screen recording authorization","external website single-click attachment",
                                         "physical multi-display","sleep recovery"])
+    if a.mode=="collection-retention":
+        smoke.receipt.update(scope="Exact signed 134 real screenshot archive retention through module lifecycle",
+                             notTested=["host direct capture after screen recording authorization",
+                                        "physical multi-display", "sleep recovery"])
     status=1
     try:
         smoke.execute()
         require(all(v=="PASS" for v in smoke.receipt["checks"].values()),"Incomplete scoped signed experience")
-        smoke.receipt["status"]="PASS_SIGNED_SYSTEM_COLLECTION" if a.mode=="system-collection" else "PASS_SIGNED_MUSIC"
+        smoke.receipt["status"]={"system-collection":"PASS_SIGNED_SYSTEM_COLLECTION","music":"PASS_SIGNED_MUSIC","collection-retention":"PASS_SIGNED_COLLECTION_RETENTION"}[a.mode]
         status=0
     except Exception as error:
         smoke.receipt.update(status="FAIL_OR_BLOCKED",reason=str(error))
