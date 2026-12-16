@@ -17,12 +17,13 @@ jobs:
       - name: Authenticate and compile only the real capture modules
         run: |
           python3 - <<'PY'
-          import importlib.util, json, os, pathlib, shutil, subprocess, time
+          import importlib.util, json, os, pathlib, shutil, subprocess, sys, time
           root = pathlib.Path.cwd()
           out = pathlib.Path(os.environ["RUNNER_TEMP"]) / "screenshot-native-hit"
           out.mkdir()
           spec = importlib.util.spec_from_file_location("domains", root / "scripts/prepare-domains.py")
           domains = importlib.util.module_from_spec(spec)
+          sys.path.insert(0, str(root / "scripts"))
           spec.loader.exec_module(domains)
           pin = json.loads((root / "Dependencies/domains.lock.json").read_text())["domains"]["riftlet"]
           domains.validate(pin)
