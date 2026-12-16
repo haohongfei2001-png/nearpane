@@ -43,7 +43,7 @@ struct WindowCaptureBackendTests {
         #expect(selected == 41 && below == [0, 90, 91])
         #expect(InteractiveScreenshotWindowHit.windowID(at: point, excluding: [90]) { _, _ in 90 } == nil)
         #expect(InteractiveScreenshotWindowHit.windowID(at: point, excluding: [90]) { _, _ in 0 } == nil)
-        #expect(InteractiveScreenshotWindowHit.windowID(at: CGPoint(x: .infinity, y: 1), excluding: []) { _, _ in
+        #expect(InteractiveScreenshotWindowHit.windowID(at: CGPoint(x: CGFloat.infinity, y: 1), excluding: []) { _, _ in
             Issue.record("Invalid coordinates must not reach WindowServer"); return 41
         } == nil)
     }
