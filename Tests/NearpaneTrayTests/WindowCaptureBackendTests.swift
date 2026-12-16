@@ -19,10 +19,106 @@ import UniformTypeIdentifiers
     func cancel() {}
 }
 
+@MainActor private final class WindowHitFixtureCapture: InteractiveScreenshotCapturing {
+    var requests: [InteractiveScreenshotRequest] = []
+    func capture(_ request: InteractiveScreenshotRequest, outputDirectory: URL) async throws -> InteractiveScreenshotFile {
+        requests.append(request)
+        throw CancellationError() // This fixture observes identity and never creates pixels.
+    }
+    func cancel() {}
+}
+
 /// Deterministic metadata/process regressions. Native selection and actual
 /// window pixels are separately checked by the disposable desktop harness.
 @MainActor @Suite(.serialized, .timeLimit(.minutes(1)))
 struct WindowCaptureBackendTests {
+    @Test func nativeHitSkipsOnlyOwnedWindowsAndStopsOnAnUnknownForeignWindow() {
+        let point = CGPoint(x: -300, y: 500)
+        var below: [Int] = []
+        let selected = InteractiveScreenshotWindowHit.windowID(at: point, excluding: [90, 91]) { value, previous in
+            #expect(value == point)
+            below.append(previous)
+            return previous == 0 ? 90 : previous == 90 ? 91 : 41
+        }
+        #expect(selected == 41 && below == [0, 90, 91])
+        #expect(InteractiveScreenshotWindowHit.windowID(at: point, excluding: [90]) { _, _ in 90 } == nil)
+        #expect(InteractiveScreenshotWindowHit.windowID(at: point, excluding: [90]) { _, _ in 0 } == nil)
+        #expect(InteractiveScreenshotWindowHit.windowID(at: CGPoint(x: .infinity, y: 1), excluding: []) { _, _ in
+            Issue.record("Invalid coordinates must not reach WindowServer"); return 41
+        } == nil)
+    }
+
+    @Test func windowSelectionUsesTheNativeHitWithoutFallingThroughToRectangleCandidates() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-window-hit-" + UUID().uuidString)
+        let display = InteractiveScreenshotDisplay(id: 1, frame: CGRect(x: 0, y: 0, width: 1000, height: 800),
+            quartzFrame: CGRect(x: 0, y: 0, width: 1000, height: 800), scale: 1)
+        let bounds = CGRect(x: 100, y: 100, width: 300, height: 200)
+        var windows = [InteractiveScreenshotWindow(id: 41, ownerPID: 700, rect: bounds),
+                       InteractiveScreenshotWindow(id: 42, ownerPID: 800, rect: bounds)]
+        var nativeHit: UInt32? = 42
+        let output = WindowHitFixtureCapture()
+        let controller = InteractiveScreenshotController(outputDirectory: root,
+            permission: WindowLevelFixturePermission(), capturer: output, displays: { [display] },
+            windows: { windows }, presentsPanels: false, windowHit: { _ in nativeHit })
+        controller.start(mode: .window)
+        defer { controller.cancel(); try? FileManager.default.removeItem(at: root) }
+        let point = CGPoint(x: 200, y: 200)
+        controller.pointerDown(at: point); controller.pointerUp(at: point)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while output.requests.isEmpty || controller.isCapturing, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(output.requests.count == 1 && output.requests.first?.target.window?.id == 42)
+        let missingHits: [UInt32?] = [nil, 99]
+        for hit in missingHits {
+            nativeHit = hit
+            controller.pointerDown(at: point); controller.pointerUp(at: point)
+            #expect(!controller.isCapturing)
+        }
+        nativeHit = 41; controller.pointerDown(at: point)
+        nativeHit = 42; controller.pointerUp(at: point)
+        #expect(!controller.isCapturing)
+        nativeHit = 41; controller.pointerDown(at: point)
+        windows[0] = .init(id: 41, ownerPID: 999, rect: bounds)
+        controller.pointerUp(at: point)
+        #expect(!controller.isCapturing && output.requests.count == 1)
+    }
+
+    @Test func nativeWindowServerHitSeesThroughTransparentAndMouseIgnoringOwnedFixtures() async throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.screens.first)
+        let frame = CGRect(x: screen.visibleFrame.midX - 70, y: screen.visibleFrame.midY - 50, width: 140, height: 100)
+        func makePanel(level: Int, color: NSColor) -> NSPanel {
+            let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            panel.level = NSWindow.Level(rawValue: level); panel.backgroundColor = color
+            panel.isOpaque = color.alphaComponent == 1; panel.hasShadow = false
+            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            panel.orderFrontRegardless(); panel.displayIfNeeded()
+            return panel
+        }
+        let base = makePanel(level: 100, color: .blue)
+        let front = makePanel(level: 101, color: .red)
+        let selector = makePanel(level: 102, color: .white)
+        defer { for panel in [selector, front, base] { panel.orderOut(nil); panel.close() } }
+        let point = CGPoint(x: frame.midX, y: frame.midY)
+        let excluded: Set<Int> = [selector.windowNumber]
+        func reaches(_ panel: NSWindow) async throws {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            while InteractiveScreenshotWindowHit.windowID(at: point, excluding: excluded) != UInt32(panel.windowNumber),
+                  ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(InteractiveScreenshotWindowHit.windowID(at: point, excluding: excluded) == UInt32(panel.windowNumber))
+        }
+        try await reaches(front)
+        front.ignoresMouseEvents = true
+        try await reaches(base)
+        front.ignoresMouseEvents = false
+        front.isOpaque = false; front.backgroundColor = .clear; front.displayIfNeeded()
+        try await reaches(base)
+        front.isOpaque = true; front.backgroundColor = .red; front.displayIfNeeded()
+        try await reaches(front)
+    }
+
     private func record(_ id: UInt32, pid: Int32 = 700, layer: Int = 0,
                         alpha: Double = 1, rect: CGRect) -> [String: Any] {
         [kCGWindowNumber as String: NSNumber(value: id),
