@@ -1,0 +1,323 @@
+{
+  "date": "2026-12-17",
+  "development_base": "af53f8e20a606e761b08898805ec4b26366769cb",
+  "development_head_before_receipt": "14f17bb85389f7802365d00b97f810c977ed1fc5",
+  "previous_cloud": {
+    "sha": "4b3bc75902f9f17aed6a146a21dbc5f9e64a1b6b",
+    "run": 49850301277,
+    "native_job": 153607426357,
+    "test_artifact": 17026606344,
+    "test_result": "FAILED",
+    "tests": 1986,
+    "suites": 281,
+    "failures": [
+      "FileBoardInputTests.swift:105 leavingOrOrderingOutTheBoardRetiresThePressWithoutActivation(orderOut: true): the abandoned press retires",
+      "StableNotebookIntegrationTests.swift:49 disabledHistoryReadsBothColdAndUnsavedContentsWithoutOpeningWorkspaces; partial recovery requires both disabled writing warnings"
+    ],
+    "passed_steps": [
+      "independent candidate assembly",
+      "offline module lifecycle",
+      "real workbench and main window navigation",
+      "notebook normal exit and recovery",
+      "native fullscreen and same-surface tools",
+      "ordinary window restoration",
+      "real browser fullscreen",
+      "settings and permission management",
+      "Stage Manager observation",
+      "workspace measurement"
+    ],
+    "recovery_artifact": 17026042867,
+    "recovery": "component tests 2/2 pass; external-return route native fullscreen controls visible and journal preserved; after leaving fullscreen journal emptied, same on-screen panel failed unobstructed/actionable check; cleanup normal exit; explicit retry not confirmed; target-close route not run",
+    "screenshot": "fixed regions and displays observed; two interactive cases NOT_RUN unowned-window-at-click-point coveredControlLevels [20], no events"
+  },
+  "fixes": [
+    {
+      "pr": 86,
+      "head": "7e14bb44bfd652a077c26eaffe72e1520d721419",
+      "merge": "03741bd4428f76a28527435cfb2adc8559398389",
+      "kind": "stale test corrected without changing production; fresh native run pending"
+    },
+    {
+      "pr": 88,
+      "head": "fe77b1db0f47bb9d93360f8e5550a3818446e003",
+      "merge": "678fa2ede6088dea89783b2e9d4000f846c19a9e",
+      "kind": "native input retirement fix",
+      "evidence": "Swift 6.4 exact CFRunLoop closure API typecheck, transparent nonactivating offscreen NSPanel mechanism test returned OBSERVER_RUNTIME_PASS; production FileBoardInput integration not yet run"
+    },
+    {
+      "pr": 87,
+      "head": "219308c770c1fd082e9d83b10209b02141afb7da",
+      "merge": "14f17bb85389f7802365d00b97f810c977ed1fc5",
+      "kind": "lyrics bounded q search fallback",
+      "verified": {
+        "environment": "macOS 27.0 arm64 / Swift 6.4 isolated module package with blob-verified files and pinned Yams",
+        "tests": 31,
+        "suites": 7,
+        "exit_code": 0,
+        "log_sha256": "8e0608a758541b0387cd7163c536d0920e99023150b8ab061ebd35b8fde337c1",
+        "unverified": "Expanded test with LyricContentRecoveryTests hit Swift CLT TestingMacros cross-import failure under swiftbuild; native build-system alternative lacked module Testing. The expanded test remains unrun, not counted as passed.",
+        "failed_build_log_sha256": [
+          "27b1454379833fde8435b35c7d022141dc52701e0256e05c9e67c9d927bec339",
+          "c9f4c9d083546703ff3e8b2fdec633e1da48ea8ba8c2ff8addcd7076cd8f90b1"
+        ]
+      }
+    }
+  ],
+  "source_probe": {
+    "description": "Real public LRCLIB search manually selected 14 tracks; matching original normalized title and artist, nonempty payload counts, no lyrics copied or real playback asserted.",
+    "original_nonempty": 12,
+    "original_synced": 10,
+    "generic_additional_direct_exact": 0,
+    "records": [
+      {
+        "title": "杀死那个石家庄人",
+        "artist": "万能青年旅店",
+        "structured_candidates": 14,
+        "structured_exact_nonempty": 12,
+        "structured_synced": 12,
+        "generic_candidates": 0,
+        "generic_exact_nonempty": 0,
+        "generic_synced": 0
+      },
+      {
+        "title": "奇妙能力歌",
+        "artist": "陈粒",
+        "structured_candidates": 20,
+        "structured_exact_nonempty": 18,
+        "structured_synced": 13,
+        "generic_candidates": 0,
+        "generic_exact_nonempty": 0,
+        "generic_synced": 0
+      },
+      {
+        "title": "逝去的歌",
+        "artist": "旅行团",
+        "structured_candidates": 0,
+        "structured_exact_nonempty": 0,
+        "structured_synced": 0,
+        "generic_candidates": 0,
+        "generic_exact_nonempty": 0,
+        "generic_synced": 0
+      },
+      {
+        "title": "公路之歌",
+        "artist": "痛仰",
+        "structured_candidates": 1,
+        "structured_exact_nonempty": 1,
+        "structured_synced": 0,
+        "generic_candidates": 0,
+        "generic_exact_nonempty": 0,
+        "generic_synced": 0
+      },
+      {
+        "title": "凄美地",
+        "artist": "郭顶",
+        "structured_candidates": 0,
+        "structured_exact_nonempty": 0,
+        "structured_synced": 0,
+        "generic_candidates": 1,
+        "generic_exact_nonempty": 0,
+        "generic_synced": 0
+      },
+      {
+        "title": "银河修理员",
+        "artist": "Dear Jane",
+        "structured_candidates": 2,
+        "structured_exact_nonempty": 2,
+        "structured_synced": 2,
+        "generic_candidates": 0,
+        "generic_exact_nonempty": 0,
+        "generic_synced": 0
+      },
+      {
+        "title": "奇洛李维斯回信",
+        "artist": "薛凯琪",
+        "structured_candidates": 10,
+        "structured_exact_nonempty": 10,
+        "structured_synced": 10,
+        "generic_candidates": 0,
+        "generic_exact_nonempty": 0,
+        "generic_synced": 0
+      },
+      {
+        "title": "葡萄成熟时",
+        "artist": "陈奕迅",
+        "structured_candidates": 20,
+        "structured_exact_nonempty": 20,
+        "structured_synced": 20,
+        "generic_candidates": 0,
+        "generic_exact_nonempty": 0,
+        "generic_synced": 0
+      },
+      {
+        "title": "Ciao",
+        "artist": "RubberBand",
+        "structured_candidates": 3,
+        "structured_exact_nonempty": 3,
+        "structured_synced": 3,
+        "generic_candidates": 0,
+        "generic_exact_nonempty": 0,
+        "generic_synced": 0
+      },
+      {
+        "title": "The Less I Know the Better",
+        "artist": "Tame Impala",
+        "structured_candidates": 20,
+        "structured_exact_nonempty": 20,
+        "structured_synced": 20,
+        "generic_candidates": 0,
+        "generic_exact_nonempty": 0,
+        "generic_synced": 0
+      },
+      {
+        "title": "Holocene",
+        "artist": "Bon Iver",
+        "structured_candidates": 20,
+        "structured_exact_nonempty": 19,
+        "structured_synced": 19,
+        "generic_candidates": 0,
+        "generic_exact_nonempty": 0,
+        "generic_synced": 0
+      },
+      {
+        "title": "Sweet Disposition",
+        "artist": "The Temper Trap",
+        "structured_candidates": 20,
+        "structured_exact_nonempty": 20,
+        "structured_synced": 20,
+        "generic_candidates": 0,
+        "generic_exact_nonempty": 0,
+        "generic_synced": 0
+      },
+      {
+        "title": "Silk Chiffon",
+        "artist": "MUNA feat. Phoebe Bridgers",
+        "structured_candidates": 10,
+        "structured_exact_nonempty": 4,
+        "structured_synced": 4,
+        "generic_candidates": 0,
+        "generic_exact_nonempty": 0,
+        "generic_synced": 0
+      },
+      {
+        "title": "Doses & Mimosas",
+        "artist": "Cherub",
+        "structured_candidates": 20,
+        "structured_exact_nonempty": 20,
+        "structured_synced": 0,
+        "generic_candidates": 0,
+        "generic_exact_nonempty": 0,
+        "generic_synced": 0
+      }
+    ],
+    "alternate_metadata_only": [
+      {
+        "label": "travel-title-only",
+        "count": 1,
+        "metadata": [
+          {
+            "title": "逝去的歌",
+            "artist": "The Life Journey",
+            "duration": 294,
+            "nonempty": true,
+            "synced": true
+          }
+        ]
+      },
+      {
+        "label": "travel-traditional",
+        "count": 0,
+        "metadata": []
+      },
+      {
+        "label": "travel-artist-title",
+        "count": 0,
+        "metadata": []
+      },
+      {
+        "label": "guo-traditional",
+        "count": 0,
+        "metadata": []
+      },
+      {
+        "label": "guo-traditional-2",
+        "count": 0,
+        "metadata": []
+      },
+      {
+        "label": "guo-title-only",
+        "count": 1,
+        "metadata": [
+          {
+            "title": "凄美地",
+            "artist": "Guo, Ding",
+            "duration": 251,
+            "nonempty": true,
+            "synced": true
+          }
+        ]
+      },
+      {
+        "label": "guo-traditional-title",
+        "count": 5,
+        "metadata": [
+          {
+            "title": "淒美地",
+            "artist": "Guo Ding",
+            "duration": 250,
+            "nonempty": true,
+            "synced": true
+          },
+          {
+            "title": "淒美地",
+            "artist": "郭顶",
+            "duration": 251,
+            "nonempty": true,
+            "synced": true
+          },
+          {
+            "title": "淒美地",
+            "artist": "郭顶",
+            "duration": 251,
+            "nonempty": true,
+            "synced": true
+          },
+          {
+            "title": "淒美地",
+            "artist": "Guo Ding",
+            "duration": 251,
+            "nonempty": true,
+            "synced": true
+          },
+          {
+            "title": "淒美地 - The Fog Space",
+            "artist": "Guo Ding",
+            "duration": 251,
+            "nonempty": true,
+            "synced": true
+          }
+        ]
+      },
+      {
+        "label": "guo-q-original",
+        "count": 1,
+        "metadata": [
+          {
+            "title": "郭顶",
+            "artist": "凄美地",
+            "duration": 251,
+            "nonempty": true,
+            "synced": true
+          }
+        ]
+      }
+    ]
+  },
+  "remaining": [
+    "P0 #82 exact return-recovery interaction and close-target route",
+    "production FileBoardInput and partial notebook integration retry",
+    "system Screenshot interactive cancellation and actual cross-screen use",
+    "licensed additional sources and verified cross-language artist aliases",
+    "full host source, release signatures, notarization, clean install and real upgrade"
+  ]
+}
