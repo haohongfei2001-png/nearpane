@@ -1,0 +1,84 @@
+name: Fullscreen geometry diagnostic
+on:
+  push:
+    branches: [test/015-fullscreen-geometry-baseline]
+    paths: ['.github/workflows/fullscreen-geometry-probe.yml']
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: macos-26
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Observe the same native target without Nearpane
+        run: |
+          python3 - <<'PY'
+          import argparse, importlib.util, json, os, pathlib, plistlib, subprocess, time
+          root = pathlib.Path.cwd()
+          source = root / "scripts/acceptance/public-boundary-107.py"
+          spec = importlib.util.spec_from_file_location("boundary", source)
+          module = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          args = argparse.Namespace(app=root/"Nearpane.app", output=root/"build/fullscreen-baseline",
+              engineering_candidate=True, temporarily_hide_other_apps=True, fullscreen_quit="return")
+          runner = module.Runner(args)
+          runner.receipt.update(scope="Native fullscreen baseline with owned target only; Nearpane Host never launched",
+              hostLaunched=False, sourceRevision=os.environ["GITHUB_SHA"])
+          try:
+              scripts = root / "scripts/acceptance"
+              runner.command(["xcrun", "swiftc", "-parse-as-library", scripts/"public-boundary-107-native.swift",
+                  "-o", runner.kit/"native"], timeout=90)
+              app = runner.kit/"NearpaneBoundaryTarget.app"
+              runner.target_binary = app/"Contents/MacOS/NearpaneBoundaryTarget"
+              runner.target_binary.parent.mkdir(parents=True)
+              (app/"Contents/Info.plist").write_bytes(plistlib.dumps({
+                  "CFBundleIdentifier": module.TARGET_ID, "CFBundleExecutable": "NearpaneBoundaryTarget",
+                  "CFBundleName": "Nearpane Boundary Acceptance", "CFBundlePackageType": "APPL",
+                  "CFBundleVersion":"1", "CFBundleShortVersionString":"1.0", "NSPrincipalClass":"NSApplication",
+                  "NSHighResolutionCapable":True, "NearpaneAcceptanceNonce":runner.nonce,
+                  "NearpaneAcceptanceSourceRevision":os.environ["GITHUB_SHA"]}))
+              runner.command(["xcrun", "swiftc", scripts/"public-boundary-107-target.swift",
+                  "-o", runner.target_binary], timeout=90)
+              runner.command(["/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", app])
+              runner.isolate_desktop()
+              with (runner.output/"target.log").open("wb") as log:
+                  runner.target = subprocess.Popen([str(runner.target_binary), str(runner.stage), runner.nonce],
+                      env=runner.env, stdout=log, stderr=subprocess.STDOUT)
+              deadline = time.monotonic()+15
+              while not runner.target_manifest.is_file() and runner.target.poll() is None and time.monotonic()<deadline:
+                  time.sleep(.1)
+              module.require(runner.target_manifest.is_file(), "Owned target did not start")
+              initial = runner.observe()
+              runner.target_identity = initial["target"]
+              runner.original = {w["windowID"]:w["axFrame"] for w in initial["windows"]}
+              module.observed_frames(initial, runner.original)
+              runner.record("baseline-initial", initial)
+              runner.fullscreen_transition(True)
+              runner.fullscreen_transition(False)
+              runner.await_ordinary()
+              samples = []
+              for i in range(4):
+                  result = runner.observe()
+                  samples.append({str(w["windowID"]):{"ax":w["axFrame"],"cg":w.get("cgFrame")} for w in result["windows"]})
+                  time.sleep(.4)
+              runner.receipt.update(status="OBSERVED", originalGeometry=runner.original, returnSamples=samples,
+                  comparison=[{"window":w, "before":before, "afterAX":samples[-1][str(w)]["ax"],
+                    "afterCG":samples[-1][str(w)]["cg"]} for w,before in runner.original.items()])
+          except Exception as error:
+              runner.receipt.update(status="FAILED_DIAGNOSTIC", error=repr(error))
+          finally:
+              runner.cleanup()
+          runner.save()
+          print(json.dumps({key:runner.receipt.get(key) for key in ["status","comparison","error","cleanup"]}))
+          if runner.receipt["status"] != "OBSERVED" or not runner.receipt["cleanup"].get("complete"):
+              raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: fullscreen-geometry-baseline
+          path: build/fullscreen-baseline
+          retention-days: 7
