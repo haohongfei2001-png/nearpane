@@ -123,7 +123,9 @@ def main():
                 }))
                 source = Path(__file__).with_suffix(".swift")
                 cursor_identity = source.parent / "native-spaces/pair-pointer-cursor.swift"
-                build = run_owned(["xcrun", "swiftc", "-parse-as-library", str(source), str(cursor_identity), "-o", str(binary)],
+                point_ownership = source.parent / "public-000-ui.swift"
+                build = run_owned(["xcrun", "swiftc", "-parse-as-library", "-D", "NEARPANE_PUBLIC_UI_LIBRARY",
+                                   str(source), str(cursor_identity), str(point_ownership), "-o", str(binary)],
                                   min(65, deadline - time.monotonic() - 16))
                 report["build"] = build
                 if build["returnCode"] != 0 or build["timedOut"]:
