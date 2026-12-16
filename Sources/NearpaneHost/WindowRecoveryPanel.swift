@@ -9,6 +9,8 @@ final class WindowRecoveryPanel: NSPanel {
 
     private var completion: (@MainActor (Choice) -> Void)?
     private let detail = NSTextField(wrappingLabelWithString: "")
+    private var detailHeightFloor: NSLayoutConstraint?
+    private var stableContentSize: NSSize?
     let retryButton = NSButton()
     let settingsButton = NSButton()
     private let readStatus: @MainActor () -> String
@@ -58,6 +60,9 @@ final class WindowRecoveryPanel: NSPanel {
         stack.spacing = 18
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 16, right: 20)
         detail.widthAnchor.constraint(equalToConstant: 380).isActive = true
+        let floor = detail.heightAnchor.constraint(greaterThanOrEqualToConstant: 0)
+        floor.isActive = true
+        detailHeightFloor = floor
         actions.widthAnchor.constraint(equalTo: detail.widthAnchor).isActive = true
         contentView = stack
         observeStatus()
@@ -71,8 +76,28 @@ final class WindowRecoveryPanel: NSPanel {
             Task { @MainActor in self?.observeStatus() }
         }
         guard detail.stringValue != message else { return }
+        // A recovering window or journal can change the message while the user
+        // is trying to press Retry. Keep the already displayed message area and
+        // action row stable on shorter updates, growing only when text needs it.
+        if let contentView, let floor = detailHeightFloor, stableContentSize != nil {
+            contentView.layoutSubtreeIfNeeded()
+            floor.constant = max(floor.constant, detail.frame.height)
+        }
         detail.stringValue = message
-        if let contentView { setContentSize(contentView.fittingSize) }
+        detail.invalidateIntrinsicContentSize()
+        if let contentView, let floor = detailHeightFloor {
+            let measured = contentView.fittingSize
+            guard measured.width.isFinite, measured.height.isFinite,
+                  measured.width > 0, measured.height > 0 else { return }
+            let next = NSSize(width: max(stableContentSize?.width ?? 0, measured.width),
+                              height: max(stableContentSize?.height ?? 0, measured.height))
+            if next != stableContentSize {
+                setContentSize(next)
+                stableContentSize = next
+            }
+            contentView.layoutSubtreeIfNeeded()
+            floor.constant = max(floor.constant, detail.frame.height)
+        }
     }
 
     override var canBecomeKey: Bool { true }
