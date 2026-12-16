@@ -57,9 +57,13 @@ def target_path(source):
 
 
 def validate_target(args, revision):
-    require(args.expected_source == revision and int(TARGET_BUILD) > int(BASE_BUILD),
-            "Run the isolated upgrade check on the exact candidate revision")
-    target_path(revision)
+    require(re.fullmatch(r"[0-9a-f]{40}", revision or "") and
+            subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() == revision,
+            "Run the isolated upgrade check on its exact verifier revision")
+    require(int(TARGET_BUILD) > int(BASE_BUILD), "The target must upgrade the public predecessor")
+    # A verifier-only correction must not relabel or rebuild the frozen signed product.
+    # prepare_assets binds this product revision to the draft, both pinned assets and App seal.
+    target_path(args.expected_source)
     require(all(type(i) is int and i > 0 for i in (args.release_id, args.zip_asset_id, args.feed_asset_id))
             and args.zip_asset_id != args.feed_asset_id,
             "Pin one draft and two distinct assets")
@@ -326,7 +330,10 @@ class Upgrade(install.Smoke):
         self.args.expected_source=BASE_SOURCE
         self.receipt.update(sourceRevision=self.target_source, scope=f"unmodified signed public {BASE_BUILD} to exact notarized draft {TARGET_BUILD} using real Sparkle; isolated runner-only HTTPS endpoint", status="RUNNING",
                             sourceBuild=int(BASE_BUILD),targetBuild=int(TARGET_BUILD),productionFeedChanged=False, signingPolicyChanged=False,
-                            installMode=args.install_mode, automaticRelaunchClaimed=False)
+                            installMode=args.install_mode, automaticRelaunchClaimed=False,
+                            productSourceRevision=self.target_source,
+                            upgradeDriverSHA256=digest(Path(__file__)),
+                            observerSourceSHA256=digest(HERE / "public-000-install-observe.swift"))
         self.controller=self.work/"native-control"
         self.updated=False
         self.baseline_profile=None
