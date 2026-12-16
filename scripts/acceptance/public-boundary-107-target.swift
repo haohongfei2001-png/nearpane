@@ -25,8 +25,11 @@ import Foundation
         let frames = [area, CGRect(x: area.minX + 70, y: area.minY + 90,
                                   width: area.width - 70, height: area.height - 160)]
         for index in 0..<2 {
-            let window = NSWindow(contentRect: frames[index],
-                styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+            // These are outer frames; AppKit must retain the matching initial content sizes.
+            let style: NSWindow.StyleMask = [.titled, .closable, .resizable, .miniaturizable]
+            let contentRect = NSWindow.contentRect(forFrameRect: frames[index], styleMask: style)
+            let window = NSWindow(contentRect: contentRect,
+                styleMask: style, backing: .buffered, defer: false)
             window.title = "Nearpane Boundary Acceptance \(index + 1)"
             window.setAccessibilityIdentifier("nearpane-boundary-owned-\(index)")
             window.isReleasedWhenClosed = false
