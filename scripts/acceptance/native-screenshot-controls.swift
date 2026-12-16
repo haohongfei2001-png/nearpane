@@ -71,6 +71,7 @@ private struct Surface {
     let receipt: URL, images: URL, budget: Double
     var report: Fields = [:], cases: [Fields] = []
     var windows: [NSWindow] = [], children: [Process] = []
+    var captureBirths: [pid_t: UInt64] = [:]
     var cover: NSWindow!, marker: ProbePanel!, control: CancelView!
     var display = CGRect.zero, region = CGRect.zero
     var fixedMarkerFrame = CGRect.zero
@@ -131,6 +132,25 @@ private struct Surface {
         }
     }
 
+    private func processBirth(_ pid: pid_t) -> UInt64? {
+        var value = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &value, size) == size,
+              value.pbi_pid == UInt32(pid), value.pbi_uid == getuid() else { return nil }
+        return value.pbi_start_tvsec * 1_000_000 + value.pbi_start_tvusec
+    }
+
+    private func ownedCaptureIdentity(_ pid: pid_t) -> Fields? {
+        guard let child = children.first(where: { $0.processIdentifier == pid && $0.isRunning }),
+              let birth = captureBirths[pid], processBirth(pid) == birth else { return nil }
+        var bytes = [UInt8](repeating: 0, count: Int(MAXPATHLEN) * 4)
+        guard proc_pidpath(pid, &bytes, UInt32(bytes.count)) > 0,
+              String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self) == "/usr/sbin/screencapture",
+              child.isRunning, processBirth(pid) == birth else { return nil }
+        return ["classification": "live-owned-capture-child", "ownerBirthMicroseconds": birth,
+                "ownerExecutable": "/usr/sbin/screencapture"]
+    }
+
     // Fixed, noninteractive CLI captures without -C exclude the cursor.
     // Admission captures nothing. Owned interactive cancellation recognizes
     // only an authenticated cursor whose small footprint contains the current
@@ -148,9 +168,18 @@ private struct Surface {
         let ids = Set(windows.map { CGWindowID($0.windowNumber) })
         let cursorLevel = Int(CGWindowLevelForKey(.cursorWindow))
         let currentPointer = cursorPolicy == .interactiveCancellation ? CGEvent(source: nil)?.location : nil
-        var blockers: [Surface] = [], systemCursors: [Fields] = []
+        var blockers: [Surface] = [], systemCursors: [Fields] = [], captureSurfaces: [Fields] = []
         for surface in list.prefix(index) where surface.frame.intersects(area) {
             if (ids.contains(surface.id) && surface.pid == getpid()) || allowingUI.contains(surface.id) { continue }
+            // The launched CLI can own a selector canvas in addition to the
+            // separate system UI process. Bind it to this live child and birth,
+            // never a window level, executable name or reused PID. This only
+            // admits the bounded no-image cancellation observation; the actual
+            // input still requires our exact window, PID and AX control.
+            if cursorPolicy == .interactiveCancellation, let identity = ownedCaptureIdentity(surface.pid) {
+                captureSurfaces.append(surface.fields.merging(identity) { _, new in new })
+                continue
+            }
             let pointerBound = currentPointer.map {
                 PairSystemCursor.footprint(surface.frame, cursor: $0, candidate: $0)
             } ?? false
@@ -178,6 +207,7 @@ private struct Surface {
         return (safe, ["safe": safe, "area": rect(area), "cover": background.fields,
                        "cursorPolicy": cursorPolicy.rawValue, "publicCursorLevel": cursorLevel,
                        "authenticatedSystemCursorCount": systemCursors.count, "authenticatedSystemCursors": systemCursors,
+                       "ownedCaptureSurfaceCount": captureSurfaces.count, "ownedCaptureSurfaces": captureSurfaces,
                        "foreignOccluderCount": blockers.count, "foreignOccluders": blockers.prefix(6).map(\.fields)])
     }
 
@@ -219,6 +249,7 @@ private struct Surface {
         child.arguments = args + [output.path]
         child.standardOutput = FileHandle.nullDevice; child.standardError = FileHandle.nullDevice
         try child.run(); children.append(child)
+        captureBirths[child.processIdentifier] = processBirth(child.processIdentifier)
         report["ownedCapturePIDs"] = children.map(\.processIdentifier); save()
         return child
     }
