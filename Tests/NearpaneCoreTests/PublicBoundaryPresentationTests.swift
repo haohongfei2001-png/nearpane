@@ -16,16 +16,16 @@ struct PublicBoundaryPresentationTests {
         switch edge {
         case .left:
             frame = .init(x: 100, y: 250, width: 240, height: 300)
-            expected = .init(x: 340, y: 30, width: 1100, height: 840)
+            expected = .init(x: 348, y: 30, width: 1092, height: 840)
         case .right:
             frame = .init(x: 1070, y: 250, width: 240, height: 300)
-            expected = .init(x: 0, y: 30, width: 1070, height: 840)
+            expected = .init(x: 0, y: 30, width: 1062, height: 840)
         case .top:
             frame = .init(x: 250, y: 500, width: 480, height: 180)
-            expected = .init(x: 0, y: 400, width: 1440, height: 470)
+            expected = .init(x: 0, y: 408, width: 1440, height: 462)
         case .bottom:
             frame = .init(x: 250, y: 140, width: 480, height: 180)
-            expected = .init(x: 0, y: 30, width: 1440, height: 550)
+            expected = .init(x: 0, y: 30, width: 1440, height: 542)
         }
         let reservations = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen],
             presentationFrames: [screen.id: frame])
@@ -53,8 +53,8 @@ struct PublicBoundaryPresentationTests {
         let current = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen],
             presentationFrames: [screen.id: rail])
         let reservation = try #require(current.first)
-        let expected = SurfaceRect(x: edge == .left ? 50 : 0, y: edge == .top ? 80 : 30,
-            width: edge.isHorizontal ? 1440 : 1390, height: edge.isHorizontal ? 790 : 840)
+        let expected = SurfaceRect(x: edge == .left ? 58 : 0, y: edge == .top ? 88 : 30,
+            width: edge.isHorizontal ? 1440 : 1382, height: edge.isHorizontal ? 782 : 840)
         #expect(reservation.ordinary == expected)
         #expect(try PublicBoundaryPolicy.correction(reservation.usable, reservations: current) == expected)
         #expect(try PublicBoundaryPolicy.correction(expected, reservations: current) == nil)
@@ -74,7 +74,7 @@ struct PublicBoundaryPresentationTests {
                 presentationFrames: [screen.id: panel])
             let target = try #require(try PublicBoundaryPolicy.adjustment(frame, record: journal,
                 reservations: reservations, minimum: minimum, visibleAreas: [usable]))
-            #expect(target == SurfaceRect(x: 0, y: 30, width: (1440 - width).rounded(.down), height: 840))
+            #expect(target == SurfaceRect(x: 0, y: 30, width: (1440 - width - DesktopWorkArea.avoidanceClearance).rounded(.down), height: 840))
             journal = .init(pid: 42, launch: 8, window: 7, bundle: "test.app", original: usable, applied: target)
             frame = target
             #expect(try PublicBoundaryPolicy.adjustment(frame, record: journal, reservations: reservations,
@@ -101,7 +101,7 @@ struct PublicBoundaryPresentationTests {
             minimum: minimum, visibleAreas: [usable]) == nil)
         let crossing = SurfaceRect(x: 900, y: 75, width: 540, height: 360)
         #expect(try PublicBoundaryPolicy.adjustment(crossing, record: record, reservations: reservations,
-            minimum: minimum, visibleAreas: [usable]) == SurfaceRect(x: 832, y: 75, width: 540, height: 360))
+            minimum: minimum, visibleAreas: [usable]) == SurfaceRect(x: 824, y: 75, width: 540, height: 360))
         #expect(try PublicBoundaryPolicy.adjustment(applied, record: record, reservations: [],
             minimum: minimum, visibleAreas: [usable]) == original)
     }
@@ -167,11 +167,12 @@ struct PublicBoundaryPresentationTests {
         var configuration = HostConfiguration()
         configuration.edge = edge
         configuration.surfaceMinimized = true
-        let depth = WorkbenchViewport.columnWidth + WorkbenchVisualPolicy.outerEdgeInset
+        let panelDepth = WorkbenchViewport.columnWidth + WorkbenchVisualPolicy.outerEdgeInset
+        let reservationDepth = panelDepth + DesktopWorkArea.avoidanceClearance
         let initial = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen], presentationFrames: [:])
-        let rail = SurfaceRect(x: edge == .left ? WorkbenchVisualPolicy.outerEdgeInset : 1440 - depth,
+        let rail = SurfaceRect(x: edge == .left ? WorkbenchVisualPolicy.outerEdgeInset : 1440 - panelDepth,
             y: 300, width: WorkbenchViewport.columnWidth, height: 240)
-        #expect(initial.first?.ordinary.width == 1440 - depth)
+        #expect(initial.first?.ordinary.width == 1440 - reservationDepth)
         #expect(try PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen],
             presentationFrames: [screen.id: rail]) == initial)
     }
@@ -192,7 +193,7 @@ struct PublicBoundaryPresentationTests {
         #expect(expanded.first(where: { $0.displayID == screen.id }) == baseline.first(where: { $0.displayID == screen.id }))
         let secondary = try #require(expanded.first(where: { $0.displayID == upperLeft.id }))
         #expect(secondary.usable == .init(x: -1600, y: -970, width: 1600, height: 940))
-        #expect(secondary.ordinary == .init(x: -1600, y: -970, width: 1600, height: 590))
+        #expect(secondary.ordinary == .init(x: -1600, y: -970, width: 1600, height: 582))
 
         configuration.displays[upperLeft.id]?.placement = .floating
         let floating = try PublicBoundaryPolicy.reservations(configuration: configuration, screens: screens,

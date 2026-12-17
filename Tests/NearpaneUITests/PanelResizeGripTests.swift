@@ -89,8 +89,9 @@ struct PanelResizeGripTests {
         let reservations = try presentation.reservations(configuration: host.configuration, screens: screens)
         #expect(reservations.map(\.displayID) == [screen.id])
         let boundary = try #require(reservations.first)
-        let inset = WorkbenchVisualPolicy.outerEdgeInset
-        let expected = host.configuration.edge.isHorizontal ? live.height + inset : live.width + inset
+        let inset = host.configuration.edge == .top ? 0 : WorkbenchVisualPolicy.outerEdgeInset
+        let expected = (host.configuration.edge.isHorizontal ? live.height + inset : live.width + inset)
+            + DesktopWorkArea.avoidanceClearance
         let actual = host.configuration.edge.isHorizontal
             ? boundary.usable.height - boundary.ordinary.height : boundary.usable.width - boundary.ordinary.width
         #expect(abs(expected - actual) <= 1)
@@ -232,5 +233,158 @@ struct PanelResizeGripTests {
         controller.place(on: other, primary: other.id, content: .toolsOnly)
         #expect(window.frame.width == width && window.frame.minX == rail.minX)
         #expect(!window.isVisible && !window.isKeyWindow)
+    }
+
+    @Test(arguments: [SurfaceEdge.left, .right])
+    func systemThumbnailsWaitForReleaseWhileTheGrabbedEdgeFollowsThePointer(_ edge: SurfaceEdge) async throws {
+        let (host, store, controller) = await fixture(edge)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        let window = try #require(controller.window)
+        let original = store.value
+        let initialWidth = window.frame.width
+        let drag = try gesture(window, edge)
+        try drag(.leftMouseDown, 0)
+        try drag(.leftMouseDragged, 20)
+        let held = window.frame
+        let obstacle = CGRect(x: edge == .left ? held.minX : held.maxX - 110,
+            y: held.maxY - 240, width: 110, height: 140)
+        for frames in [[obstacle], [], [obstacle]] {
+            controller.nativeStageThumbnailFrames = frames
+            controller.place(on: main, primary: main.id, content: .toolsOnly)
+            #expect(window.frame == held)
+        }
+        try drag(.leftMouseDragged, 12)
+        #expect(window.frame.width == initialWidth + 12)
+        #expect(window.frame.maxY == held.maxY)
+        #expect(edge == .left ? window.frame.minX == held.minX : window.frame.maxX == held.maxX)
+        #expect(store.value == original)
+        try drag(.leftMouseUp, 12)
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        #expect(controller.hasPlacement && !window.frame.intersects(obstacle))
+        #expect(window.frame.maxY == held.maxY)
+        #expect(store.value.displays[main.id]?.measures[.panelWidth] == Measure(Double(initialWidth) + 12))
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+    }
+
+    @Test func aChangedSafeAreaCancelsTheFrozenDragWithoutSavingItsPreview() async throws {
+        let (host, store, controller) = await fixture(.right)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        let window = try #require(controller.window)
+        let initial = window.frame
+        let original = store.value
+        let drag = try gesture(window, .right)
+        try drag(.leftMouseDown, 0)
+        try drag(.leftMouseDragged, 48)
+        let constrained = ScreenGeometry(id: main.id, frame: main.frame,
+            visibleFrame: .init(x: 0, y: 30, width: 224, height: 840), backingScale: main.backingScale)
+        controller.place(on: constrained, primary: main.id, content: .toolsOnly)
+        #expect(window.frame.minX >= 0 && window.frame.maxX <= 224)
+        try drag(.leftMouseUp, 48)
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        #expect(store.value == original)
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        #expect(window.frame == initial)
+    }
+
+    @Test(arguments: [SurfaceEdge.left, .right])
+    func resizingAConstrainedColumnCommitsItsVisibleWidthWithoutJumpingOnRelease(_ edge: SurfaceEdge) async throws {
+        let (host, store, controller) = await fixture(edge)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        #expect(await host.updateDisplaySettings(id: main.id) { $0.measures[.panelWidth] = Measure(420) })
+        #expect(await host.setSurfaceMinimized(true))
+        let screen = ScreenGeometry(id: main.id, frame: main.frame,
+            visibleFrame: .init(x: 0, y: 30, width: 430, height: 840), backingScale: main.backingScale)
+        controller.place(on: screen, primary: main.id, content: .toolsOnly)
+        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: screen, primary: main.id, content: .toolsOnly)
+        let window = try #require(controller.window)
+        let initial = window.frame
+        let original = store.value
+        #expect(initial.width == 402)
+        let click = try gesture(window, edge)
+        try click(.leftMouseDown, 0)
+        try click(.leftMouseUp, 0)
+        #expect(store.value == original && window.frame == initial)
+        let drag = try gesture(window, edge)
+        try drag(.leftMouseDown, 0)
+        try drag(.leftMouseDragged, -12)
+        let preview = window.frame
+        #expect(preview.width == initial.width - 12 && store.value == original)
+        try drag(.leftMouseUp, -12)
+        #expect(window.frame == preview)
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        #expect(window.frame == preview)
+        #expect(store.value.displays[main.id]?.measures[.panelWidth] == Measure(314))
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        #expect(window.frame.width == preview.width)
+    }
+
+    @Test func aTemporaryStageWidthUsesVisibleDragCoordinatesAndDoesNotSaveAnUnchangedResult() async throws {
+        let (host, store, controller) = await fixture(.right)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        #expect(await host.updateDisplaySettings(id: main.id) { $0.measures[.panelWidth] = Measure(420) })
+        #expect(await host.setSurfaceMinimized(true))
+        controller.nativeStageThumbnailFrames = [.init(x: 1098, y: 720, width: 90, height: 150)]
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        let window = try #require(controller.window)
+        let initial = window.frame
+        let original = store.value
+        try #require(Double(initial.width) == 168 + WorkbenchViewport.columnInset)
+        #expect(Double(initial.maxY) == main.visibleFrame.y + main.visibleFrame.height)
+        let drag = try gesture(window, .right)
+        try drag(.leftMouseDown, 0)
+        try drag(.leftMouseDragged, 8)
+        #expect(window.frame.width == initial.width + 8)
+        try drag(.leftMouseDragged, 0)
+        #expect(window.frame == initial)
+        try drag(.leftMouseUp, 0)
+        let limit = try gesture(window, .right)
+        try limit(.leftMouseDown, 0)
+        try limit(.leftMouseDragged, -12)
+        #expect(window.frame == initial)
+        try limit(.leftMouseUp, -12)
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        #expect(window.frame == initial && store.value == original)
+        controller.nativeStageThumbnailFrames = []
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        #expect(Double(window.frame.width) == 420 + WorkbenchViewport.columnInset)
+    }
+
+    @Test(arguments: [SurfaceEdge.left, .right])
+    func narrowExpandedColumnLeavesRealDesktopSpaceAndRestoresTheSavedWidth(_ edge: SurfaceEdge) async throws {
+        let (host, store, controller) = await fixture(edge)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        #expect(await host.updateDisplaySettings(id: main.id) { $0.measures[.panelWidth] = Measure(420) })
+        #expect(await host.setSurfaceMinimized(true))
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        let window = try #require(controller.window)
+        let expanded = window.frame
+        let original = store.value
+        #expect(Double(expanded.width) == 420 + WorkbenchViewport.columnInset)
+        for width in [224.0, 430.0] {
+            let screen = ScreenGeometry(id: main.id, frame: main.frame,
+                visibleFrame: .init(x: 0, y: 30, width: width, height: 840), backingScale: main.backingScale)
+            controller.place(on: screen, primary: main.id, content: .toolsOnly)
+            let frame = window.frame
+            #expect(frame.width + DesktopWorkArea.avoidanceClearance + PanelSizeMetrics.minimumSide <= width)
+            #expect(edge == .left ? frame.minX == 0 : Double(frame.maxX) == width)
+            var presentation = PublicBoundaryPresentation()
+            presentation.commit([main.id: .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)],
+                screens: [screen], configuration: host.configuration, fullscreenDisplays: [])
+            let reservation = try #require(presentation.reservations(configuration: host.configuration, screens: [screen]).first)
+            #expect(reservation.ordinary.width >= PanelSizeMetrics.minimumSide)
+            #expect(store.value == original)
+        }
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        #expect(window.frame == expanded)
+        #expect(store.value == original && controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
     }
 }

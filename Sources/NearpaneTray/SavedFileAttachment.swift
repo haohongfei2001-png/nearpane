@@ -6,6 +6,12 @@ import RiftletAdapters
 import RiftletCore
 import UniformTypeIdentifiers
 
+enum AttachmentAccessPrompt {
+    static func afterGrant(item: String) -> String {
+        "浏览器已授权。请回到目标草稿，再点一次\(item)。"
+    }
+}
+
 enum SavedFileAttachmentOutcome: Equatable, Sendable {
     case submitted, notSubmitted, rejected, unknown, permissionGranted
     var message: String {
@@ -14,12 +20,12 @@ enum SavedFileAttachmentOutcome: Equatable, Sendable {
         case .notSubmitted: "这次未能附加，请检查草稿后重试。"
         case .rejected: "草稿未能接收此文件，请查看草稿中的提示。"
         case .unknown: "暂未确认附加结果，请查看草稿；可再次点击重试。"
-        case .permissionGranted: "已允许浏览器附加，请再点一次文件。"
+        case .permissionGranted: AttachmentAccessPrompt.afterGrant(item: "文件")
         }
     }
 }
 
-enum SavedFileAttachmentError: Error { case fileUnavailable, fileTooLarge, permissionDenied }
+enum SavedFileAttachmentError: Error { case fileUnavailable, fileTooLarge, permissionDenied, permissionUnconfirmed }
 
 @MainActor protocol SavedFileAttaching: AnyObject {
     func prepare()
@@ -56,23 +62,50 @@ enum SavedFileAttachmentError: Error { case fileUnavailable, fileTooLarge, permi
         do { target = try executor.targetForUserClick(program: program, process: process, eventUptime: eventUptime) }
         catch let error as WebAdapterError where error == .nativeEventFailed(-1743) || error == .nativeEventFailed(-1744) {
             return Task {
+                try Task.checkCancellation()
                 let gate = AutomationPermissionGate(requiresChrome: true,
                     checker: NativeAutomationPermissionChecker(browsers: AttachmentBrowser.allCases))
                 let state = await gate.requestFromUserAction(expectedSession: process.session)
-                if state == .granted { return .permissionGranted }
-                throw SavedFileAttachmentError.permissionDenied
+                try Task.checkCancellation()
+                return try Self.permissionResult(state)
             }
         }
-        let executor = executor
-        return Task {
-            defer { target.cancel() }
-            let source = Task.detached(priority: .userInitiated) { try SavedFileAttachmentReader(file: file, root: root) }
-            let reader = try await withTaskCancellationHandler(operation: { try await source.value }, onCancel: { source.cancel() })
-            try Task.checkCancellation()
-            let lease = try await target.value
-            defer { executor.abandonFrozenTarget(lease, program: program) }
-            try Task.checkCancellation()
-            return try await SavedFileAttachmentTransport.send(reader, target: lease, executor: executor, program: program)
+        return Self.transfer(file, root: root, target: target, executor: executor, program: program)
+    }
+
+    static func permissionResult(_ state: AutomationPermissionState) throws -> SavedFileAttachmentOutcome {
+        switch state {
+        case .granted: return .permissionGranted
+        case .denied: throw SavedFileAttachmentError.permissionDenied
+        case .browserNotRunning, .browserNotInstalled: throw WebAdapterError.browserNotFrontmost
+        case .notRequested, .unavailable, .notNeeded: throw SavedFileAttachmentError.permissionUnconfirmed
+        }
+    }
+
+    /// The click already chose a specific draft. Prepare the file concurrently,
+    /// but take ownership of that draft before any file error can escape.
+    static func transfer(_ file: SavedTrayFile, root: URL, target: Task<TargetLease, Error>,
+                         executor: any WebClickTargetPinning, program: WebPageProgram)
+        -> Task<SavedFileAttachmentOutcome, Error> {
+        Task {
+            let source = Task.detached(priority: .userInitiated) {
+                try Task.checkCancellation()
+                return try SavedFileAttachmentReader(file: file, root: root)
+            }
+            return try await withTaskCancellationHandler {
+                // A rejected tab must not keep hashing a large file. A resolved
+                // tab must be retired even on a missing copy or cancelled click.
+                defer { source.cancel() }
+                let lease = try await target.value
+                defer { executor.abandonFrozenTarget(lease, program: program) }
+                try Task.checkCancellation()
+                let reader = try await source.value
+                try Task.checkCancellation()
+                return try await SavedFileAttachmentTransport.send(reader, target: lease, executor: executor, program: program)
+            } onCancel: {
+                source.cancel()
+                target.cancel()
+            }
         }
     }
 }

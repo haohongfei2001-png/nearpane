@@ -78,8 +78,25 @@ struct NotebookTextProjection {
         Self.difference(from: text, to: next)
     }
 
-    static func difference(from text: String, to next: String) -> NotebookTextChange {
+    static func difference(from text: String, to next: String, replacing target: NSRange? = nil) -> NotebookTextChange {
         let old = text as NSString, new = next as NSString
+        // A longest common prefix cannot distinguish inserting between two
+        // identical characters from appending one at the end of yesterday.
+        // Trust the IME's original range only if that one replacement explains
+        // the exact UTF-16 result. Compound edits still need a full diff.
+        if let target, NotebookTextChange(range: target, replacement: "").isValid(in: text) {
+            let length = new.length - old.length + target.length
+            let inserted = NSRange(location: target.location, length: length)
+            if NotebookTextChange(range: inserted, replacement: "").isValid(in: next) {
+                let replacement = new.substring(with: inserted)
+                if old.replacingCharacters(in: target, with: replacement).utf16.elementsEqual(next.utf16) {
+                    if old.substring(with: target).utf16.elementsEqual(replacement.utf16) {
+                        return NotebookTextChange(range: NSRange(location: target.location, length: 0), replacement: "")
+                    }
+                    return NotebookTextChange(range: target, replacement: replacement)
+                }
+            }
+        }
         var prefix = 0, suffix = 0
         while prefix < min(old.length, new.length), old.character(at: prefix) == new.character(at: prefix) {
             prefix += 1

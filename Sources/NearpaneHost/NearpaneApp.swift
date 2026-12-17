@@ -452,6 +452,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private let settingsPreview = SettingsPreviewExposure()
     private var settingsWindowOpen = false
     private var settingsConstraintPending = false
+    private var settingsFitAfterRelease = false
+    private var settingsPlacement: MainWindowPlacement?
     private var settings: NSWindowController?
     private var statusItem: NSStatusItem?
     private var pendingMainWindow = false
@@ -493,7 +495,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private var startupTask: Task<Void, Never>?
     private var terminationTask: Task<Void, Never>?
     private var terminationPreparation: ApplicationTerminationPreparation?
-    private var terminationFailureAlert: NSAlert?
+    private var terminationFailurePanel: NSPanel?
     private var terminationCommitted = false
     private var failedBeforeHostInitialization = false
     private var updater: ApplicationUpdater?
@@ -1010,6 +1012,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             }
             return .terminateLater
         }
+        // A fresh explicit Quit owns a new attempt; an old refusal must not
+        // leave a modal session blocking it after recovery becomes possible.
+        dismissTerminationFailure()
         let request = updater?.terminationGeneration
         let isCurrent: @MainActor () -> Bool = { [weak self] in
             request == nil || self?.updater?.terminationGeneration == request
@@ -1140,32 +1145,75 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }, operation: { modules?.prepareNotebookShutdown() != false })
     }
 
+    private func dismissTerminationFailure() {
+        let panel = terminationFailurePanel
+        terminationFailurePanel = nil
+        panel?.orderOut(nil)
+        panel?.contentView = nil
+        panel?.close()
+    }
+
     private func presentTerminationFailure(_ reason: String, installing: Bool = false,
                                            retry: (@MainActor () -> Bool)? = nil) {
-        guard passiveDisplayID == nil, terminationFailureAlert == nil else { return }
-        showSettings()
-        let alert = NSAlert()
-        alert.messageText = installing ? "更新安装已暂缓" : "暂时无法退出 Nearpane"
-        alert.informativeText = reason
-        alert.addButton(withTitle: "继续使用")
-        alert.addButton(withTitle: installing ? (retry == nil ? "查看更新" : "继续安装") : "重试退出")
-        terminationFailureAlert = alert
-        let completed: (NSApplication.ModalResponse) -> Void = { [weak self] response in
-            guard let self else { return }
-            terminationFailureAlert = nil
-            guard response == .alertSecondButtonReturn else { return }
-            if installing {
-                // Do not overlap a timed-out save or reuse an expired callback.
-                if terminationTask == nil, retry?() == true { return }
-                settingsNavigation.showApplicationServices()
-                showSettings()
-            } else { NSApp.terminate(nil) }
-        }
-        if let window = settings?.window, window.attachedSheet == nil {
-            alert.beginSheetModal(for: window, completionHandler: completed)
+        guard passiveDisplayID == nil, !terminationCommitted else { return }
+        // A sheet on the repository window may live on an ordinary Space
+        // while the user is in native fullscreen. A modal alert can also
+        // swallow the next explicit Quit even after the recovery journal clears.
+        // Keep the notice modeless, on the current Space, and never bypass
+        // prepareTermination or the durable window recovery checks.
+        dismissTerminationFailure()
+        let title = installing ? "更新安装已暂缓" : "暂时无法退出 Nearpane"
+        let action = installing ? (retry == nil ? "查看更新" : "继续安装") : "重试退出"
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 460, height: 180),
+                            styleMask: [.titled], backing: .buffered, defer: false)
+        panel.title = title
+        panel.identifier = .init("nearpane-termination-recovery")
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.isFloatingPanel = true
+        panel.level = .floating
+        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        let view = NSHostingView(rootView:
+            VStack(alignment: .leading, spacing: 16) {
+                Text(reason)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack {
+                    Spacer()
+                    Button("继续使用") { [weak self] in self?.dismissTerminationFailure() }
+                        .accessibilityIdentifier("termination-recovery-continue")
+                    Button(action) { [weak self] in
+                        guard let self else { return }
+                        dismissTerminationFailure()
+                        if installing {
+                            if terminationTask == nil, retry?() == true { return }
+                            settingsNavigation.showApplicationServices()
+                            showSettings()
+                        } else {
+                            NSApp.terminate(nil)
+                        }
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("termination-recovery-retry")
+                }
+            }
+            .padding(20)
+            .frame(width: 460)
+        )
+        panel.contentView = view
+        panel.setContentSize(view.fittingSize)
+        if let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main {
+            let rect = screen.visibleFrame
+            panel.setFrameOrigin(NSPoint(x: rect.midX - panel.frame.width / 2,
+                                         y: rect.midY - panel.frame.height / 2))
         } else {
-            completed(alert.runModal())
+            panel.center()
         }
+        terminationFailurePanel = panel
+        if NSApp.isHidden { NSApp.unhide(nil) }
+        panel.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        panel.orderFrontRegardless()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -1428,7 +1476,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         if settings == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 660),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
-            window.contentMinSize = NSSize(width: 740, height: 520)
+            window.contentMinSize = MainWindowGeometry.minimumContentSize
             window.title = "Nearpane"
             window.identifier = .init("nearpane-main-window")
             window.tabbingMode = .disallowed
@@ -1472,6 +1520,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     @objc private func settingsClosing(_ note: Notification) {
+        settingsFitAfterRelease = false
         modules?.permissions.setManagementRequirements(nil)
         modules?.permissions.dismissGuidance()
         #if canImport(SaytileKit)
@@ -1486,6 +1535,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         settings?.window?.contentView = nil
     }
     @objc private func settingsWithdrawing(_ note: Notification) {
+        settingsFitAfterRelease = false
         modules?.permissions.setManagementRequirements(nil)
         modules?.permissions.dismissGuidance()
         #if canImport(SaytileKit)
@@ -1514,21 +1564,30 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
     }
 
+    // A title-bar move can deliver its last didMove while the mouse is
+    // still held. Unlike resizing there is no didEndMove. The first AppKit
+    // update after release must use the user's final frame, never a snapshot.
+    func applicationDidUpdate(_ notification: Notification) {
+        guard settingsFitAfterRelease, NSEvent.pressedMouseButtons == 0 else { return }
+        settingsFitAfterRelease = false
+        if settingsWindowOpen { constrainSettingsWindow() }
+    }
+
     private func constrainSettingsWindow(afterLayout: Bool = true) {
         guard let window = settings?.window else { return }
         if afterLayout {
             guard !settingsConstraintPending else { return }
             settingsConstraintPending = true
-            // An open action can arrive while its initiating mouse button is
-            // still down. Keep one later opportunity without moving a window
-            // while the user is dragging or resizing it. Read the final panel
-            // frame after coalescing its content and placement changes.
+            // Coalesce content, sidebar and window notifications. Defer the
+            // final fit for the whole gesture, even across several event turns.
             DispatchQueue.main.async { [weak self, weak window] in
                 guard let self else { return }
                 self.settingsConstraintPending = false
                 guard let window, self.settings?.window === window,
-                      self.settingsWindowOpen, window.isVisible,
-                      !window.inLiveResize, NSEvent.pressedMouseButtons == 0 else { return }
+                      self.settingsWindowOpen, window.isVisible, !window.isMiniaturized,
+                      !window.inLiveResize, !window.styleMask.contains(.fullScreen) else { return }
+                self.settingsFitAfterRelease = NSEvent.pressedMouseButtons != 0
+                guard !self.settingsFitAfterRelease else { return }
                 window.contentView?.layoutSubtreeIfNeeded()
                 self.constrainSettingsWindow(afterLayout: false)
             }
@@ -1550,11 +1609,20 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         if target == nil { target = screens.first }
         guard let screen = target else { return }
         let workArea = settingsWorkArea(on: screen)
-        guard let fitted = MainWindowGeometry.fitting(window.frame, in: workArea) else { return }
+        let displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+        guard var placement = MainWindowPlacement(current: window.frame, displayID: displayID,
+            in: workArea, previous: settingsPlacement, minimumFrameSize: MainWindowGeometry.minimumFrameSize(of: window))
+        else { return }
         let availableContent = window.contentRect(forFrameRect: workArea).size
-        window.contentMinSize = NSSize(width: min(740, max(0, availableContent.width)),
-                                       height: min(520, max(0, availableContent.height)))
-        if window.frame != fitted { window.setFrame(fitted, display: window.isVisible) }
+        let minimum = MainWindowGeometry.minimumContentSize
+        let limit = NSSize(width: min(minimum.width, max(0, availableContent.width)),
+                           height: min(minimum.height, max(0, availableContent.height)))
+        if window.contentMinSize != limit { window.contentMinSize = limit }
+        placement.apply { fitted in
+            window.setFrame(fitted, display: window.isVisible)
+            return window.frame
+        }
+        settingsPlacement = placement
     }
 
     private func settingsWorkArea(on screen: NSScreen) -> CGRect {
@@ -1569,7 +1637,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
 
     func windowWillUseStandardFrame(_ window: NSWindow, defaultFrame newFrame: NSRect) -> NSRect {
         guard window === settings?.window, let screen = window.screen else { return newFrame }
-        return MainWindowGeometry.fitting(newFrame, in: settingsWorkArea(on: screen)) ?? newFrame
+        return MainWindowGeometry.fitting(newFrame, in: settingsWorkArea(on: screen),
+                                          minimumFrameSize: MainWindowGeometry.minimumFrameSize(of: window)) ?? newFrame
     }
 
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
@@ -1578,7 +1647,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         // only to shrink afterward. Final fitting still handles its origin.
         guard sender === settings?.window, sender.inLiveResize,
               !sender.styleMask.contains(.fullScreen), let screen = sender.screen else { return frameSize }
-        return MainWindowGeometry.liveResizeSize(frameSize, current: sender.frame, in: settingsWorkArea(on: screen))
+        return MainWindowGeometry.liveResizeSize(frameSize, current: sender.frame, in: settingsWorkArea(on: screen),
+                                                 minimumFrameSize: MainWindowGeometry.minimumFrameSize(of: sender))
     }
 
     func windowDidResize(_ notification: Notification) {
@@ -1594,6 +1664,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         guard let window = notification.object as? NSWindow, window === settings?.window else { return }
         // Native layout tools can set size and origin in separate calls. The
         // later move must use the same final-frame constraint as the resize.
+        constrainSettingsWindow()
+    }
+
+    func windowDidExitFullScreen(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === settings?.window else { return }
         constrainSettingsWindow()
     }
 

@@ -10,6 +10,87 @@ import NearpaneCore
 /// claim a click on the full application's navigation sidebar.
 @MainActor @Suite(.serialized)
 struct TaskPresentationContinuityTests {
+    @Test func aCompactBoardStillShowsOneCompleteTask() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let id = try #require(notebook.appendTaskBlock(body: "交材料"))
+        let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook)
+            .frame(width: 240, height: 68).environment(\.accessibilityEnabled, true))
+        let window = makeWindow(size: CGSize(width: 240, height: 68), title: "紧凑待办")
+        defer { window.close() }
+        window.contentView = host
+        window.orderFront(nil)
+        try await until(host, "task and add button are both visible") {
+            self.taskEditor(id, in: host) != nil && self.node("task-board-add", in: host) != nil
+        }
+        let outer = try #require(outerScroll(in: host))
+        #expect(outer.contentView.bounds.height >= 28)
+        #expect(visibleTaskIDs(in: host, scroll: outer) == [id])
+    }
+
+    @Test func sidebarRestoresItsOwnCompletedRowAndNativeUndoAfterSwitchingBoards() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let records = (1...30).map { SidebarNotebook.Record(body: "已完成 \($0)", kind: .task,
+            isCompleted: true, completedAt: Date()) }
+        try #require(notebook.edit { $0.records = records })
+        let session = TaskBoardSession()
+        func board() -> AnyView {
+            AnyView(TaskBoardCard(notebook: notebook, session: session)
+                .frame(width: 280, height: 260).environment(\.accessibilityEnabled, true))
+        }
+        let host = NSHostingView(rootView: board())
+        let window = makeWindow(size: CGSize(width: 280, height: 260), title: "待办切换")
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await until(host, "completed disclosure mounts") {
+            self.completedDisclosure(count: records.count, in: host) != nil
+        }
+        _ = press(try #require(completedDisclosure(count: records.count, in: host)))
+        try await until(host, "completed tasks expand") {
+            (self.outerScroll(in: host)?.documentView?.bounds.height ?? 0) > 800
+        }
+        let scroll = try #require(outerScroll(in: host))
+        try await scrollDown(scroll, in: window)
+        try await until(host, "a middle row is visible") { scroll.contentView.bounds.minY > 300 }
+        let visible = visibleTaskIDs(in: host, scroll: scroll)
+        let rows = records.filter { visible.contains($0.id) }
+        try #require(rows.count >= 3)
+        let row = rows[rows.count / 2]
+        let editor = try #require(taskEditor(row.id, in: host))
+        try #require(window.makeFirstResponder(editor))
+        editor.setSelectedRange(NSRange(location: 1, length: 0))
+        editor.insertText("改", replacementRange: editor.selectedRange())
+        let position = editor.selectedRange()
+        try await until(host, "edit is accepted") { notebook.record(row.id)?.body.contains("改") == true }
+        try #require(window.makeFirstResponder(nil))
+        host.rootView = AnyView(Color.clear.frame(width: 280, height: 260))
+        try await until(host, "task editor is detached") {
+            editor.delegate == nil && session.showsCompleted && session.scrollID != nil
+        }
+        let anchor = try #require(session.scrollID)
+        host.rootView = board()
+        try await until(host, "returning shows row \(row.id) from saved anchor \(anchor)") {
+            guard let restored = self.outerScroll(in: host) else { return false }
+            return self.visibleTaskIDs(in: host, scroll: restored).contains(row.id)
+        }
+        let returned = try #require(taskEditor(row.id, in: host))
+        #expect(returned === editor && returned.selectedRange() == position)
+        #expect(session.editor(for: row.id) !== TaskBoardSession().editor(for: row.id))
+        try #require(window.makeFirstResponder(returned))
+        returned.undo(nil)
+        try await until(host, "the same native undo restores the original text") {
+            notebook.record(row.id)?.body == row.body
+        }
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).record(row.id)?.body == row.body)
+    }
+
     @Test func libraryKeepsOneListAcrossDatesAndTheCompletionBoundary() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -241,7 +322,8 @@ struct TaskPresentationContinuityTests {
             return !intersection.isNull && intersection.height > 1
         })
     }
-    private func until(_ host: NSView, _ stage: String, _ ready: () -> Bool) async throws {
+    private func until(_ host: NSView, _ stage: String, sourceLocation: SourceLocation = #_sourceLocation,
+                       _ ready: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
         while !ready(), ContinuousClock.now < deadline {
             host.layoutSubtreeIfNeeded()
@@ -253,7 +335,7 @@ struct TaskPresentationContinuityTests {
                   "document=\(scroll?.documentView?.bounds.height ?? -1) viewport=\(scroll?.contentView.bounds.height ?? -1)")
             print("TASK_PRESENTATION_IDS " + taskIDs(in: host).map(\.uuidString).sorted().joined(separator: ","))
             for paper in views(host).compactMap({ $0 as? NSTextView }) {
-                print("TASK_PRESENTATION_EDITOR id=\(paper.accessibilityIdentifier() ?? "nil") " +
+                print("TASK_PRESENTATION_EDITOR id=\(paper.accessibilityIdentifier()) " +
                       "hidden=\(paper.isHiddenOrHasHiddenAncestor) frame=\(paper.frame) " +
                       "window=\(String(describing: paper.window?.windowNumber)) " +
                       "delegate=\(String(describing: paper.delegate)) body=\(paper.string.prefix(32))")
@@ -266,7 +348,7 @@ struct TaskPresentationContinuityTests {
                 }.joined(separator: " | "))
             }
         }
-        try #require(ready(), "Timed out: \(stage)")
+        try #require(ready(), "Timed out: \(stage)", sourceLocation: sourceLocation)
     }
 
     private func scrollDown(_ scroll: NSScrollView, in window: NSWindow) async throws {

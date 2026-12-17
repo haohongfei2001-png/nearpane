@@ -1,7 +1,7 @@
 name: Stable development
 on:
   push:
-    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface, fix/stable-009-maturity, feature/stable-010-experience, feature/continuous-workbench, feature/stable-012-continuity, feature/stable-013-adaptive]
+    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface, fix/stable-009-maturity, feature/stable-010-experience, feature/continuous-workbench, feature/stable-012-continuity, feature/stable-013-adaptive, pro/stable-0.0.14-continuity]
     paths:
       - 'Sources/**'
       - 'Tests/**'
@@ -43,12 +43,12 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: ${{ github.ref_name == 'feature/stable-013-adaptive' && 2 || 1 }}
+          fetch-depth: ${{ (github.ref_name == 'feature/stable-013-adaptive' || github.ref_name == 'pro/stable-0.0.14-continuity') && 2 || 1 }}
       - name: Identify changes to the lyrics reader
         id: reader_scope
-        if: github.ref_name == 'feature/stable-013-adaptive'
+        if: (github.ref_name == 'feature/stable-013-adaptive' || github.ref_name == 'pro/stable-0.0.14-continuity')
         run: |
-          if ! git diff --quiet HEAD^ HEAD -- Products/LyricTile/Sources/LyricUI Tests/NearpaneLyricsTests scripts/acceptance/verify-lyric-selection.py; then
+          if [[ "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" ]] || ! git diff --quiet HEAD^ HEAD -- Products/LyricTile/Sources/LyricUI Tests/NearpaneLyricsTests scripts/acceptance/verify-lyric-selection.py; then
             echo "check=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Record the actual native toolchain and source
@@ -97,7 +97,7 @@ jobs:
         run: |
           mkdir -p build/stable-development
           set -o pipefail
-          if [[ "${{ github.ref_name }}" == "feature/continuous-workbench" || "${{ github.ref_name }}" == "feature/stable-012-continuity" || "${{ github.ref_name }}" == "feature/stable-013-adaptive" ]]; then
+          if [[ "${{ github.ref_name }}" == "feature/continuous-workbench" || "${{ github.ref_name }}" == "feature/stable-012-continuity" || "${{ github.ref_name }}" == "feature/stable-013-adaptive" || "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" ]]; then
             xcrun swiftc -parse-as-library -swift-version 6 scripts/acceptance/stable-maturity/drop-fixture.swift -o build/stable-development/archive-drop-fixture
             export NEARPANE_ARCHIVE_DRAG_FIXTURE="$PWD/build/stable-development/archive-drop-fixture"
           fi
@@ -119,10 +119,10 @@ jobs:
             exit 1
           fi
       - name: Preserve native receipts before the independent application build
-        if: ${{ !cancelled() && (failure() || (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity' || github.ref_name == 'feature/stable-013-adaptive')) }}
+        if: ${{ !cancelled() && (failure() || (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity' || (github.ref_name == 'feature/stable-013-adaptive' || github.ref_name == 'pro/stable-0.0.14-continuity'))) }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-stable-test-${{ (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity' || github.ref_name == 'feature/stable-013-adaptive') && 'receipts' || 'failure' }}-${{ runner.arch }}-${{ github.sha }}
+          name: Nearpane-stable-test-${{ (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity' || (github.ref_name == 'feature/stable-013-adaptive' || github.ref_name == 'pro/stable-0.0.14-continuity')) && 'receipts' || 'failure' }}-${{ runner.arch }}-${{ github.sha }}
           path: |
             build/stable-development/tests.log
             build/stable-development/native-test-images
@@ -149,24 +149,35 @@ jobs:
         run: |
           set -o pipefail
           source_app=build/debug/Nearpane.app
-          if [[ "$GITHUB_REF_NAME" == "feature/stable-013-adaptive" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "feature/stable-013-adaptive" || "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" ]]; then
             python3 -B scripts/acceptance/development-modules.py
             source_app=build/stable-development/isolated/Nearpane.app
           fi
           python3 scripts/public-release.py prepare "$source_app" build/stable-development/package --identity - 2>&1 | tee build/stable-development/prepare.log
-          ditto -c -k --keepParent build/stable-development/package/Nearpane.app build/stable-development/Nearpane-Stable-development-only.zip
+          # Preserve the exact signed bytes recorded by prepare, including resource forks.
+          python3 - <<'PYTHON'
+          import json, pathlib, shutil
+          package = pathlib.Path("build/stable-development/package")
+          report = json.loads((package / "package-verification.json").read_bytes())
+          archive, = report["artifacts"]
+          shutil.copyfile(package / archive, package.parent / "Nearpane-Stable-development-only.zip")
+          PYTHON
       - name: Verify offline module install, launch checks, removal and reinstall
-        if: ${{ !cancelled() && github.ref_name == 'feature/stable-013-adaptive' && hashFiles('build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ !cancelled() && (github.ref_name == 'feature/stable-013-adaptive' || github.ref_name == 'pro/stable-0.0.14-continuity') && hashFiles('build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: |
           set -o pipefail
           export NEARPANE_DEVELOPMENT_APP="$PWD/build/stable-development/package/Nearpane.app"
           export NEARPANE_SIGNED_RIFTLET_132="$NEARPANE_DEVELOPMENT_APP/Contents/Resources/DevelopmentModules/Nearpane-0.0.12-132-riftlet.zip"
+          export NEARPANE_SIGNED_RIFTLET_133="$RUNNER_TEMP/Nearpane-0.0.13-133-riftlet.zip"
+          curl --proto '=https' -fsSL --retry 3 --max-time 60 -o "$NEARPANE_SIGNED_RIFTLET_133" \
+            https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.13-133/Nearpane-0.0.13-133-riftlet.zip
           binary_dir="$(cd .build/native/debug && pwd -P)"
           export NEARPANE_NATIVE_TEST_BUNDLE="$binary_dir/NearpanePackageTests.xctest/Contents/MacOS/NearpanePackageTests"
           "$binary_dir/nearpane-native-test-host" --no-parallel --filter 'DevelopmentModuleTests|SignedRiftletUpgradeTests' 2>&1 | tee build/stable-development/development-modules.log
           grep -Eq 'isolatedDevelopmentModulesKeepTheirPublishedSeals.* passed' build/stable-development/development-modules.log
           grep -Eq 'signed132CanStartOfflineAndAChangedResourceCannot.* passed' build/stable-development/development-modules.log
-          grep -Eq 'Test run with 2 tests .* passed' build/stable-development/development-modules.log
+          grep -Eq 'signed133CanStartOfflineAndAChangedResourceCannot.* passed' build/stable-development/development-modules.log
+          grep -Eq 'Test run with 3 tests .* passed' build/stable-development/development-modules.log
       - name: Save completed native compilation before GUI scenarios
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}
@@ -250,6 +261,13 @@ jobs:
         # Observation only: screenshots must establish actual thumbnail clearance.
         # Missing cloud Accessibility or a disabled system switch is NOT_RUN.
         run: python3 -B scripts/acceptance/stage-manager-coexistence.py
+      - name: Observe native Screenshot controls after all desktop scenarios
+        if: ${{ !cancelled() && github.ref_name == 'pro/stable-0.0.14-continuity' }}
+        timeout-minutes: 3
+        # Capability observation, not product acceptance. Run last because
+        # system-owned selector UI may outlive its CLI process; never let a
+        # later GUI fixture click through a residual system selection session.
+        run: python3 -B scripts/acceptance/native-screenshot-controls.py --output build/stable-development/native-screenshot-controls
       - name: Preserve scoped diagnostics and development candidate
         id: package
         if: always()
@@ -267,6 +285,7 @@ jobs:
             build/stable-development/fullscreen-browser
             build/stable-development/native-test-images
             build/stable-development/stage-manager
+            build/stable-development/native-screenshot-controls
             build/quick-notes-evidence
             build/unified-workbench-evidence
             build/stable-settings-evidence
@@ -316,7 +335,7 @@ jobs:
           export APP="$RUNNER_TEMP/reader/Nearpane.app"
           open "$APP"
           OUT="$PWD/evidence/startup/setup" bash qa/audit/ui.sh > evidence/setup.log
-          python3 qa/audit/music_use.py "$APP" evidence/music --expected-source "$GITHUB_SHA" --version 0.0.13 --build 133 --lyrics
+          python3 qa/audit/music_use.py "$APP" evidence/music --expected-source "$GITHUB_SHA" --version 0.0.14 --build 134 --lyrics
       - name: Compare native clipboard readbacks with the imported LRC
         if: ${{ !cancelled() && hashFiles('evidence/music/receipt.json') != '' }}
         run: python3 -I scripts/acceptance/verify-lyric-selection.py evidence/music/receipt.json

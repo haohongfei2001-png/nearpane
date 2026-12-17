@@ -80,17 +80,18 @@ public enum PublicBoundaryPolicy {
             var ordinary = usable
             if let presented = presentationFrames?[selected.id], presented.geometry.isValid,
                let overlap = quartz(presented).geometry.intersection(usable.geometry) {
+                let clearance = DesktopWorkArea.avoidanceClearance
                 switch edge {
                 case .left:
-                    ordinary.x = overlap.maxX
+                    ordinary.x = overlap.maxX + clearance
                     ordinary.width = usable.geometry.maxX - ordinary.x
                 case .right:
-                    ordinary.width = overlap.x - usable.x
+                    ordinary.width = overlap.x - usable.x - clearance
                 case .top:
-                    ordinary.y = overlap.maxY
+                    ordinary.y = overlap.maxY + clearance
                     ordinary.height = usable.geometry.maxY - ordinary.y
                 case .bottom:
-                    ordinary.height = overlap.y - usable.y
+                    ordinary.height = overlap.y - usable.y - clearance
                 }
             } else if !primary && presentationFrames != nil {
                 return nil
@@ -98,6 +99,7 @@ public enum PublicBoundaryPolicy {
                 // The first AX pass can run before the restored panel is on
                 // screen. Avoid reserving a full width then immediately shrinking.
                 let depth = WorkbenchViewport.columnWidth + settings.edgeInset(in: usable.width)
+                    + DesktopWorkArea.avoidanceClearance
                 if edge == .left { ordinary.x += depth }
                 ordinary.width -= depth
             } else {

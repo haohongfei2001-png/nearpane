@@ -11,20 +11,22 @@ public struct ProductPermissionGuidance: View {
 
     public var body: some View {
         if permissions.isGuidancePresented {
+            let missing = permissions.guidanceRequirements
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("允许需要的系统权限").font(.headline)
+                    Text(missing.count == 1 ? (missing.first?.guidanceTitle ?? "允许需要的系统权限") : "允许需要的系统权限")
+                        .font(.headline)
                     Spacer()
                     Button("稍后") { permissions.dismissGuidance() }
                         .buttonStyle(.plain).foregroundStyle(.secondary)
                         .accessibilityIdentifier("product-permission-guidance-close")
                 }.fixedSize(horizontal: false, vertical: true).layoutPriority(1)
-                Text("授权后会自动更新状态；暂不授权也可以继续使用其他功能。")
+                Text("可以先用其他功能。授权后，Nearpane 会自动更新状态。")
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true).layoutPriority(1)
                 ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: 16) {
-                        ForEach(permissions.guidanceRequirements) { requirement in
+                        ForEach(missing) { requirement in
                             HStack(alignment: .center, spacing: 16) {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(requirement.title).font(.callout.weight(.medium))
@@ -52,7 +54,7 @@ public struct ProductPermissionGuidance: View {
             .scrollIndicators(.never)
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: min(maximumHeight, 120 + CGFloat(permissions.guidanceRequirements.count) * 66), alignment: .top)
+            .frame(height: min(maximumHeight, 120 + CGFloat(missing.count) * 66), alignment: .top)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
             .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.primary.opacity(0.08), lineWidth: 1) }
             .shadow(color: .black.opacity(0.14), radius: 18, y: 8)

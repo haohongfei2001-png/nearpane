@@ -180,8 +180,12 @@ public final class EmbeddedModules {
         }
         #if canImport(NearpaneTray)
         tray.screenCapturePermissionRequired = { [weak self] in self?.permissions.guide(.screenCapture) }
-        tray.attachmentPermissionRequired = { [weak self] in self?.permissions.guide(moduleID: BuiltinCatalog.screenshots) }
-        fileTray.attachmentPermissionRequired = { [weak self] in self?.permissions.guide(moduleID: BuiltinCatalog.files) }
+        tray.attachmentPermissionRequired = { [weak self] in
+            self?.permissions.guide(moduleID: BuiltinCatalog.screenshots, forAttachment: true)
+        }
+        fileTray.attachmentPermissionRequired = { [weak self] in
+            self?.permissions.guide(moduleID: BuiltinCatalog.files, forAttachment: true)
+        }
         #endif
         permissions.start(presentAutomaticGuidance: presentAutomaticGuidance) { [weak self, weak host] in
             guard let self, let host, host.isRunning else { return [] }
@@ -197,31 +201,28 @@ public final class EmbeddedModules {
         permissionRequirements(host: host, management: true)
     }
 
-    func guidePermissionsForInstalledModule(_ id: String, host: HostSession) {
-        permissions.guide(moduleID: id, preparing: permissionRequirements(host: host, preparing: id))
-    }
-
-    private func permissionRequirements(host: HostSession, preparing moduleID: String? = nil,
+    private func permissionRequirements(host: HostSession,
                                         management: Bool = false) -> [ProductPermissionRequirement] {
-        var enabled = Set(host.registry.preferences.filter {
+        let enabled = Set(host.registry.preferences.filter {
             // Embedded file/notebook/task boards have no downloadable package.
             // Package integrity is checked once by the real module-start path;
             // permission UI refreshes must not rehash signed payloads on main.
             ($0.enabled || management) && (!PublicReleasePreset.moduleIDs.contains($0.id) ||
                 (installation?.isInstalled($0.id) ?? true))
         }.map(\.id))
-        if let moduleID, installation?.isInstalled(moduleID) == true { enabled.insert(moduleID) }
         var requirements: [ProductPermissionRequirement] = []
         let fullscreenEnabled = !management && SystemScreens.geometry().contains {
             (host.configuration.displays[$0.id] ?? DisplaySettings()).fullscreenTools.enabled
         }
         if management || boundary?.enabled == true || fullscreenEnabled {
             requirements.append(.init(.accessibility, title: "辅助功能",
-                purpose: "为侧栏避让普通窗口，并识别全屏时的工具栏位置。"))
+                purpose: "让普通窗口避开侧栏，并识别全屏时的工具栏位置。",
+                guidanceTitle: boundary?.enabled == true ? "让其他窗口为侧栏留出空间" : "全屏时在屏幕边缘显示工具"))
         }
         if enabled.contains(BuiltinCatalog.screenshots) {
             requirements.append(.init(.screenCapture, title: "屏幕录制",
-                purpose: "使用窗口、区域和全屏截图；不会自动录制或上传。", modules: [BuiltinCatalog.screenshots]))
+                purpose: "用于截取窗口、区域或全屏。不会自动录制或上传。", modules: [BuiltinCatalog.screenshots],
+                guidanceTitle: "允许 Nearpane 截图"))
         }
         // Both independent boards use the Host's click-to-attach transport.
         // Neither plain file dragging nor local intake needs browser access.

@@ -60,6 +60,7 @@ struct StageManagerPanelPlacementTests {
 
     @Test func clearanceYieldsBeforeTheAnchorOrACompleteButton() {
         let rail = CGRect(x: 1400, y: 700, width: 70, height: 147)
+        #expect(StageManagerPanelPlacement.anchoredVerticalBand(for: desired, in: visible, avoiding: [rail]) == nil)
         let result = StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: [rail], minimumHeight: 68)
         #expect(result.maxY == desired.maxY && result.height == 68)
         #expect(result.minY == rail.maxY)
@@ -68,6 +69,27 @@ struct StageManagerPanelPlacementTests {
         #expect(alternate.maxY == taller.minY - 8)
         #expect(alternate.minX == desired.minX && alternate.width == desired.width)
         #expect(StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: []) == desired)
+    }
+
+    @Test func aNarrowerViewportCanKeepItsAnchorBeforeFallingBelowAThumbnail() throws {
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let thumbnail = CGRect(x: 1080, y: 750, width: 90, height: 150)
+        let preferred = CGRect(x: 944, y: 0, width: 496, height: 900)
+        #expect(StageManagerPanelPlacement.anchoredVerticalBand(
+            for: preferred, in: screen, avoiding: [thumbnail]) == nil)
+        let fallback = StageManagerPanelPlacement.verticalBand(for: preferred, in: screen, avoiding: [thumbnail])
+        #expect(fallback.maxY == 742)
+
+        // The 186 pt workspace plus the unchanged 76 pt column allocation
+        // fits beside the thumbnail with the complete independent clearance.
+        let narrowed = CGRect(x: 1178, y: 0, width: 262, height: 900)
+        let anchored = try #require(StageManagerPanelPlacement.anchoredVerticalBand(
+            for: narrowed, in: screen, avoiding: [thumbnail]))
+        #expect(anchored == narrowed)
+        #expect(anchored.maxX == preferred.maxX && anchored.maxY == preferred.maxY)
+        // Keep numeric types equal: Swift Testing can otherwise select
+        // AnyHashable equality for CGFloat/Double (swiftlang/swift#91221).
+        #expect(Double(anchored.minX - thumbnail.maxX) == DesktopWorkArea.avoidanceClearance)
     }
 
     @Test func anEntirelyObstructedEdgeDoesNotInventAvailableSpace() {

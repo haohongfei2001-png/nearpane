@@ -11,16 +11,18 @@
 +    private let pointerLocation: @MainActor () -> CGPoint
 @@ -57,0 +63 @@
 +    private var windowHighlightTask: Task<Void, Never>?
-@@ -72 +78 @@
+@@ -66,0 +73 @@
++        var region: InteractiveScreenshotRegionDrag?
+@@ -72 +79 @@
 -                  capturer: InteractiveScreenshotSystemCapture(), displays: Self.currentDisplays,
 +                  capturer: InteractiveScreenshotFilteredCapture(pixelPolicy: .referenceDisplay), displays: Self.currentDisplays,
-@@ -80 +86 @@
+@@ -80 +87 @@
 -         isEnabled: Bool = true) {
 +         isEnabled: Bool = true, pointerLocation: @escaping @MainActor () -> CGPoint = { NSEvent.mouseLocation }) {
-@@ -84 +90 @@
+@@ -84 +91 @@
 -        self.isEnabled = isEnabled
 +        self.isEnabled = isEnabled; self.pointerLocation = pointerLocation
-@@ -118 +124,15 @@
+@@ -118 +125,15 @@
 -        if presentsPanels { rebuildPanels() }
 +        if presentsPanels {
 +            rebuildPanels()
@@ -37,13 +39,54 @@
 +                }
 +            }
 +        }
-@@ -151,0 +172 @@
+@@ -151,0 +173 @@
 +        refreshSelectionTarget()
-@@ -174,0 +196 @@
+@@ -174,0 +197 @@
 +        windowHighlightTask?.cancel(); windowHighlightTask = nil
-@@ -300,0 +323 @@
+@@ -213,5 +236,7 @@
+-            panel.selectionView.onDrag = { [weak self] point in
+-                guard let self, self.session.id == sessionID else { return }; self.pointerDragged(to: point)
+-            }
+-            panel.selectionView.onUp = { [weak self] point in
+-                guard let self, self.session.id == sessionID else { return }; self.pointerUp(at: point)
++            panel.selectionView.onDrag = { [weak self] point, modifiers, translating in
++                guard let self, self.session.id == sessionID else { return }
++                self.pointerDragged(to: point, modifiers: modifiers, translating: translating)
++            }
++            panel.selectionView.onUp = { [weak self] point, modifiers, translating in
++                guard let self, self.session.id == sessionID else { return }
++                self.pointerUp(at: point, modifiers: modifiers, translating: translating)
+@@ -276 +301,2 @@
+-                          display: display, window: targetWindow, topology: currentDisplays)
++                          display: display, window: targetWindow, topology: currentDisplays,
++                          region: session.mode == .region ? InteractiveScreenshotRegionDrag(start: point) : nil)
+@@ -281,2 +307,2 @@
+-    func pointerDragged(to point: CGPoint) {
+-        guard let gesture, gesture.revision == session.selectionRevision,
++    func pointerDragged(to point: CGPoint, modifiers: NSEvent.ModifierFlags = [], translating: Bool = false) {
++        guard var gesture, gesture.revision == session.selectionRevision,
+@@ -288,4 +314,7 @@
+-        setHighlight(InteractiveScreenshotGeometry.dragRect(from: gesture.start, to: point, displays: currentDisplays))
+-    }
+-
+-    func pointerUp(at point: CGPoint) {
++        guard var region = gesture.region else { return }
++        region.update(to: point, modifiers: modifiers, translating: translating, displays: currentDisplays)
++        gesture.region = region; self.gesture = gesture
++        setHighlight(region.rect(displays: currentDisplays))
++    }
++
++    func pointerUp(at point: CGPoint, modifiers: NSEvent.ModifierFlags = [], translating: Bool = false) {
+@@ -300,0 +330 @@
 +        var selectedWindow = selected.window
-@@ -308,2 +331,5 @@
+@@ -303 +333,5 @@
+-            guard let region = InteractiveScreenshotGeometry.dragRect(from: selected.start, to: point, displays: currentDisplays) else { setHighlight(nil); return }
++            // Commit the adjusted rectangle, not a new rectangle reconstructed
++            // from the initial press. The final mouse event may carry a delta.
++            guard var selection = selected.region else { setHighlight(nil); return }
++            selection.update(to: point, modifiers: modifiers, translating: translating, displays: currentDisplays)
++            guard let region = selection.rect(displays: currentDisplays) else { setHighlight(nil); return }
+@@ -308,2 +342,5 @@
 -                  current == original else { setHighlight(nil); return }
 -            rect = original.rect
 +                  current.id == original.id, current.ownerPID == original.ownerPID else { setHighlight(nil); return }
@@ -51,17 +94,30 @@
 +            // current bounds, never substitute the first window of its app.
 +            selectedWindow = current
 +            rect = current.rect
-@@ -321 +347 @@
+@@ -315,2 +352,10 @@
+-        let involved = [selected.display] + currentDisplays.filter { $0.id != selected.display.id && $0.frame.intersects(rect) }
+-        guard let reference = involved.first else { onError?(.noDisplay); return }
++        let overlapping = currentDisplays.filter {
++            let intersection = $0.frame.intersection(rect)
++            return !intersection.isNull && intersection.width > 0 && intersection.height > 0
++        }
++        // Space can move a region completely off the display where the press
++        // began. Only final intersecting displays define pixels and provenance.
++        guard let reference = overlapping.first(where: { $0.id == selected.display.id }) ?? overlapping.first else {
++            onError?(.noDisplay); return
++        }
++        let involved = [reference] + overlapping.filter { $0.id != reference.id }
+@@ -321 +366 @@
 -            window: selected.window, topology: currentDisplays))
 +            window: selectedWindow, topology: currentDisplays))
-@@ -327 +353,3 @@
+@@ -327 +372,3 @@
 -        setHighlight(nil)
 +        // A backend that excludes this process keeps selection feedback and
 +        // its cancel control visible while obtaining the original pixels.
 +        if !capturer.excludesHostWindows { setHighlight(nil) }
-@@ -352,0 +381 @@
+@@ -352,0 +400 @@
 +                defer { file.pendingOutput?.discardUnlessAcknowledged() }
-@@ -355 +384,9 @@
+@@ -355 +403,9 @@
 -                try self.validateTarget(request.target)
 +                // A completed PNG remains valid if its window closes after
 +                // exposure. Only an observed reuse by another process makes
@@ -72,7 +128,7 @@
 +                   current.ownerPID != selected.ownerPID {
 +                    throw InteractiveScreenshotError.selectedWindowUnavailable
 +                }
-@@ -367,2 +404,6 @@
+@@ -367,2 +423,6 @@
 -                self.onCapture?(result)
 -                if self.session.isActive && !self.interactionSuspended { self.presentPanels() }
 +                guard let onCapture = self.onCapture else { return }
@@ -81,25 +137,25 @@
 +                // provisional file; cancellation afterward retains this result.
 +                try file.pendingOutput?.acknowledge()
 +                onCapture(result)
-@@ -376 +416,0 @@
+@@ -376 +435,0 @@
 -                if self.session.isActive && !self.interactionSuspended { self.presentPanels() }
-@@ -390 +430 @@
+@@ -390 +449 @@
 -            guard windows().contains(selected) else {
 +            guard windows().contains(where: { $0.id == selected.id && $0.ownerPID == selected.ownerPID }) else {
-@@ -397 +437,4 @@
+@@ -397 +456,4 @@
 -        guard presentsPanels else { return [] }
 +        // ScreenCaptureKit excludes the host application, and its window path
 +        // captures only the selected window. Withdrawing our own overlays here
 +        // causes visible flashing and compositor waits without changing pixels.
 +        guard presentsPanels, !capturer.excludesHostWindows else { return [] }
-@@ -400 +443,2 @@
+@@ -400 +462,2 @@
 -        if request.mode != .window {
 +        let hideHost = request.mode != .window
 +        if hideHost {
-@@ -410 +454 @@
+@@ -410 +473 @@
 -        if request.mode != .window { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
 +        if hideHost { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
-@@ -443,0 +488,16 @@
+@@ -443,0 +507,16 @@
 +        refreshSelectionTarget()
 +    }
 +
@@ -116,7 +172,7 @@
 +        }) { setHighlight(nil); return }
 +        refreshWindowCache(force: true)
 +        pointerMoved(point)
-@@ -459,14 +519,2 @@
+@@ -459,14 +538,82 @@
 -        let ownPID = ProcessInfo.processInfo.processIdentifier
 -        return info.compactMap { value in
 -            guard let id = (value[kCGWindowNumber as String] as? NSNumber)?.uint32Value,
@@ -133,13 +189,149 @@
 -        }
 +        return InteractiveScreenshotWindowDiscovery.windows(from: info, primaryScreenTop: top,
 +            excludingPID: ProcessInfo.processInfo.processIdentifier)
-@@ -486 +533,0 @@
++    }
++}
++
++/// Optional precision controls within the ordinary drag-to-capture gesture.
++/// Space translates without resizing; Shift locks the already selected width
++/// or height; Option moves the opposite edge symmetrically about the center.
++/// Geometry is incremental so changing a modifier never snaps the selection
++/// back to the initial press. Releasing the mouse still captures immediately.
++struct InteractiveScreenshotRegionDrag {
++    private enum Axis: Equatable { case horizontal, vertical }
++    private var anchor: CGPoint
++    private var tip: CGPoint
++    private var previousPointer: CGPoint
++    private var lockedAxis: Axis?
++    private var wasTranslating = false
++    private var translationRemainder = CGPoint.zero
++
++    init(start: CGPoint) { anchor = start; tip = start; previousPointer = start }
++
++    func rect(displays: [InteractiveScreenshotDisplay]) -> CGRect? {
++        InteractiveScreenshotGeometry.dragRect(from: anchor, to: tip, displays: displays)
++    }
++
++    mutating func update(to point: CGPoint, modifiers: NSEvent.ModifierFlags,
++                         translating: Bool, displays: [InteractiveScreenshotDisplay]) {
++        guard point.x.isFinite, point.y.isFinite, let first = displays.first else { return }
++        let bounds = displays.dropFirst().reduce(first.frame) { $0.union($1.frame) }
++        guard bounds.minX.isFinite, bounds.maxX.isFinite, bounds.minY.isFinite, bounds.maxY.isFinite,
++              bounds.width > 0, bounds.height > 0 else { return }
++        var dx = point.x - previousPointer.x, dy = point.y - previousPointer.y
++        previousPointer = point
++        if translating {
++            lockedAxis = nil
++            if !wasTranslating, let visible = rect(displays: displays) {
++                // Match the capture backend's visible integral-point grid once.
++                // Fractional pointer movement must not grow/shrink the frame.
++                let forwardX = tip.x >= anchor.x, forwardY = tip.y >= anchor.y
++                anchor = CGPoint(x: forwardX ? visible.minX : visible.maxX,
++                                 y: forwardY ? visible.minY : visible.maxY)
++                tip = CGPoint(x: forwardX ? visible.maxX : visible.minX,
++                              y: forwardY ? visible.maxY : visible.minY)
++            }
++            wasTranslating = true
++            // Stop at the desktop boundary without shrinking the visible frame.
++            // Overshoot does not accumulate, so reversing is immediate.
++            let rawX = dx + translationRemainder.x, rawY = dy + translationRemainder.y
++            dx = clamp(rawX.rounded(), bounds.minX - min(anchor.x, tip.x), bounds.maxX - max(anchor.x, tip.x))
++            dy = clamp(rawY.rounded(), bounds.minY - min(anchor.y, tip.y), bounds.maxY - max(anchor.y, tip.y))
++            translationRemainder = CGPoint(x: abs(rawX - dx) <= 0.5 ? rawX - dx : 0,
++                                          y: abs(rawY - dy) <= 0.5 ? rawY - dy : 0)
++            anchor.x += dx; anchor.y += dy; tip.x += dx; tip.y += dy
++            return
++        }
++        wasTranslating = false; translationRemainder = .zero
++        if modifiers.contains(.shift) {
++            // A constraint locks an existing dimension. If Shift was already
++            // held before a rectangle existed, allow the first normal drag.
++            if lockedAxis == nil, rect(displays: displays) != nil, dx != 0 || dy != 0 {
++                lockedAxis = abs(dx) >= abs(dy) ? .horizontal : .vertical
++            }
++            if lockedAxis == .horizontal { dy = 0 }
++            if lockedAxis == .vertical { dx = 0 }
++        } else { lockedAxis = nil }
++        if modifiers.contains(.option) {
++            // Both ends stay inside the desktop. Limit each delta once, before
++            // applying it to opposite edges, so the center stays fixed.
++            dx = clamp(dx, max(anchor.x - bounds.maxX, bounds.minX - tip.x),
++                           min(anchor.x - bounds.minX, bounds.maxX - tip.x))
++            dy = clamp(dy, max(anchor.y - bounds.maxY, bounds.minY - tip.y),
++                           min(anchor.y - bounds.minY, bounds.maxY - tip.y))
++            anchor.x -= dx; anchor.y -= dy
++        } else {
++            dx = clamp(dx, bounds.minX - tip.x, bounds.maxX - tip.x)
++            dy = clamp(dy, bounds.minY - tip.y, bounds.maxY - tip.y)
++        }
++        tip.x += dx; tip.y += dy
++    }
++
++    private func clamp(_ value: CGFloat, _ lower: CGFloat, _ upper: CGFloat) -> CGFloat {
++        min(upper, max(lower, value))
+@@ -486 +632,0 @@
 -        level = InteractiveScreenshotController.selectionWindowLevel
-@@ -488,0 +536,3 @@
+@@ -488,0 +635,3 @@
 +        // AppKit resets a newly floating NSPanel to the floating level (3).
 +        // Assign the intended selection level after enabling that behavior.
 +        level = InteractiveScreenshotController.selectionWindowLevel
-@@ -536,0 +587,6 @@
+@@ -495 +644,3 @@
+-    var mode: ScreenshotMode = .window
++    var mode: ScreenshotMode = .window {
++        didSet { if mode != oldValue { translatesRegion = false; dragPoint = nil } }
++    }
+@@ -499,2 +650,2 @@
+-    var onDrag: ((CGPoint) -> Void)?
+-    var onUp: ((CGPoint) -> Void)?
++    var onDrag: ((CGPoint, NSEvent.ModifierFlags, Bool) -> Void)?
++    var onUp: ((CGPoint, NSEvent.ModifierFlags, Bool) -> Void)?
+@@ -502,0 +654,2 @@
++    private var translatesRegion = false
++    private var dragPoint: CGPoint?
+@@ -520,2 +673,5 @@
+-    override func resetCursorRects() { addCursorRect(bounds, cursor: mode == .region ? .crosshair : cameraCursor) }
+-    override func cursorUpdate(with event: NSEvent) { (mode == .region ? NSCursor.crosshair : cameraCursor).set() }
++    private var selectionCursor: NSCursor {
++        mode == .region ? (translatesRegion ? .closedHand : .crosshair) : cameraCursor
++    }
++    override func resetCursorRects() { addCursorRect(bounds, cursor: selectionCursor) }
++    override func cursorUpdate(with event: NSEvent) { selectionCursor.set() }
+@@ -524,4 +680,30 @@
+-    override func mouseDown(with event: NSEvent) { guard event.buttonNumber == 0 else { return }; onDown?(point(event)) }
+-    override func mouseDragged(with event: NSEvent) { onDrag?(point(event)) }
+-    override func mouseUp(with event: NSEvent) { guard event.buttonNumber == 0 else { return }; onUp?(point(event)) }
+-    override func keyDown(with event: NSEvent) { if event.keyCode == 53 { onCancel?() } }
++    override func mouseDown(with event: NSEvent) {
++        guard event.buttonNumber == 0 else { return }
++        dragPoint = point(event); onDown?(point(event))
++    }
++    override func mouseDragged(with event: NSEvent) {
++        dragPoint = point(event); onDrag?(point(event), event.modifierFlags, translatesRegion)
++    }
++    override func mouseUp(with event: NSEvent) {
++        guard event.buttonNumber == 0 else { return }
++        onUp?(point(event), event.modifierFlags, translatesRegion)
++        dragPoint = nil
++    }
++    override func keyDown(with event: NSEvent) {
++        if event.keyCode == 53 { onCancel?(); return }
++        if mode == .region, event.keyCode == 49, !event.isARepeat {
++            translatesRegion = true
++            if let dragPoint { onDrag?(dragPoint, event.modifierFlags, true) }
++            window?.invalidateCursorRects(for: self); selectionCursor.set()
++        }
++    }
++    override func keyUp(with event: NSEvent) {
++        if event.keyCode == 49 {
++            translatesRegion = false
++            if let dragPoint { onDrag?(dragPoint, event.modifierFlags, false) }
++            window?.invalidateCursorRects(for: self); selectionCursor.set()
++        }
++    }
++    override func flagsChanged(with event: NSEvent) {
++        if mode == .region, let dragPoint { onDrag?(dragPoint, event.modifierFlags, translatesRegion) }
++    }
+@@ -536,0 +719,6 @@
 +        if mode == .fullScreen {
 +            // WindowServer mouse-down hit testing skips fully transparent
 +            // pixels. Keep a neutral 8-bit-visible input surface inside the

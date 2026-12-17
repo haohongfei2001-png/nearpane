@@ -4,13 +4,56 @@ import NearpaneCore
 
 private typealias TaskBoardState<Value> = State<Value>
 
+/// One per surface. The visible list can contain thousands of records, but
+/// only the most recently focused native editor survives a board switch.
+@MainActor final class TaskBoardSession {
+    var showsCompleted = false
+    var scrollID: UUID?
+    private var lastEditor: (id: UUID, session: NotebookTextEditor.Session)?
+
+    func editor(for id: UUID) -> NotebookTextEditor.Session {
+        if let lastEditor, lastEditor.id == id { return lastEditor.session }
+        let session = NotebookTextEditor.Session()
+        session.onTaskFocus = { [weak self, weak session] in
+            if let session { self?.lastEditor = (id, session) }
+        }
+        return session
+    }
+}
+
 /// An independent board backed by the task domain, never by notebook paragraphs.
 struct TaskBoardCard: View {
     let notebook: SidebarNotebook
+    @TaskBoardState private var session: TaskBoardSession
     @TaskBoardState private var addedTaskID: UUID?
-    @TaskBoardState private var showsCompleted = false
+    @TaskBoardState private var showsCompleted: Bool
+    @TaskBoardState private var scrollID: UUID?
+
+    init(notebook: SidebarNotebook, session: TaskBoardSession = TaskBoardSession()) {
+        self.notebook = notebook
+        _session = State(initialValue: session)
+        _showsCompleted = State(initialValue: session.showsCompleted)
+    }
 
     var body: some View {
+        GeometryReader { bounds in
+            // Preserve a complete 28 pt task and the add/undo controls even
+            // in the smallest work area. Trim empty paper before content.
+            board.padding(.horizontal, 12)
+                .padding(.vertical, max(0, min(12, (bounds.size.height - 60) / 2)))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("task-board")
+        .background(TaskUndoContext(history: notebook.taskRecovery))
+        .onAppear { _ = notebook.activate(asynchronously: true) }
+        .onDisappear {
+            session.showsCompleted = showsCompleted
+            session.scrollID = scrollID
+        }
+    }
+
+    private var board: some View {
         VStack(alignment: .leading, spacing: 4) {
             if notebook.readable {
                 GeometryReader { geometry in
@@ -20,7 +63,8 @@ struct TaskBoardCard: View {
                                 ForEach(notebook.currentTasks) { task in
                                     TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width,
                                         focusRequest: addedTaskID == task.id ? 1 : 0,
-                                        onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } })
+                                        onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } },
+                                        editorSession: session.editor(for: task.id))
                                         .id(task.id)
                                 }
                                 if !notebook.completedTasks.isEmpty {
@@ -34,14 +78,28 @@ struct TaskBoardCard: View {
                                     }.buttonStyle(.plain).accessibilityIdentifier("task-board-completed")
                                     if showsCompleted {
                                         ForEach(notebook.completedTasks) { task in
-                                            TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width)
+                                            TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width,
+                                                editorSession: session.editor(for: task.id))
                                                 .id(task.id)
                                         }
                                     }
                                 }
                             }
+                            .scrollTargetLayout()
                         }
                         .scrollIndicators(.never)
+                        .scrollPosition(id: $scrollID, anchor: .top)
+                        .onAppear {
+                            // Before the first layout the completed rows do
+                            // not yet exist as scroll targets. Issue the jump
+                            // after this stack has mounted, only on entry.
+                            guard let id = session.scrollID, let row = notebook.record(id),
+                                  !row.isCompleted || showsCompleted else { return }
+                            DispatchQueue.main.async {
+                                guard addedTaskID == nil else { return }
+                                reader.scrollTo(id, anchor: .top)
+                            }
+                        }
                         .onChange(of: addedTaskID) { _, id in
                             guard let id else { return }
                             reader.scrollTo(id, anchor: .top)
@@ -62,15 +120,11 @@ struct TaskBoardCard: View {
                     .accessibilityLabel("添加待办")
                     .accessibilityIdentifier("task-board-add")
                 }
+                if notebook.issue != nil { NotebookSaveStatus(notebook: notebook) }
+            } else {
+                ScrollView { NotebookSaveStatus(notebook: notebook) }
             }
-            if notebook.issue != nil || !notebook.readable { NotebookSaveStatus(notebook: notebook) }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("task-board")
-        .background(TaskUndoContext(history: notebook.taskRecovery))
-        .onAppear { _ = notebook.activate(asynchronously: true) }
     }
 }
 
@@ -83,7 +137,7 @@ struct TaskBoardRow: View {
     var focusRequest = 0
     var onFocusAcquired: () -> Void = {}
     var onFocusChanged: (Bool) -> Void = { _ in }
-    @TaskBoardState private var editorSession = NotebookTextEditor.Session()
+    @SwiftUI.State var editorSession = NotebookTextEditor.Session()
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {

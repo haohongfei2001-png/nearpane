@@ -79,8 +79,18 @@ public final class EdgeWindowController: NSWindowController {
     private var autoCompact = false
     private var lastDomain: String?
     private var previewThickness: Double?
+    private var presentedResizeGeometry: WorkbenchResizeGeometry?
+    private var resizeGeometry: WorkbenchResizeGeometry?
+    private var resizePresentationFrame: CGRect?
     private var dragGeneration = UUID()
     private let resizeGrip = PanelResizeGrip()
+    var isResizing: Bool { resizeGrip.dragging }
+    /// Public desktop reservations follow the last committed native frame,
+    /// even when a periodic refresh samples the panel during a resize preview.
+    var committedPresentation: (display: String, frame: CGRect)? {
+        guard hasPlacement, let placement, let frame = resizePresentationFrame ?? window?.frame else { return nil }
+        return (placement.screen.id, frame)
+    }
     var temporaryRailMinimized: Bool? {
         guard hasPlacement, presentationAllowed, display.viewport?.column != nil else { return nil }
         return !temporarilyExpanded
@@ -145,7 +155,16 @@ public final class EdgeWindowController: NSWindowController {
         panel.contentView = surface
         super.init(window: panel)
         surface.addSubview(resizeGrip)
-        resizeGrip.changed = { [weak self] value, ended in self?.resize(to: value, ended: ended) }
+        resizeGrip.changed = { [weak self] value, start, ended in self?.resize(to: value, from: start, ended: ended) }
+        resizeGrip.activityChanged = { [weak self] active in
+            guard let self else { return }
+            resizeGeometry = active ? presentedResizeGeometry : nil
+            resizePresentationFrame = active ? window?.frame : nil
+            if !active {
+                previewThickness = nil
+                scheduleContentRefit()
+            }
+        }
         display.boardChanged = { [weak self] in self?.scheduleContentRefit() }
         display.selectionChanged = { [weak self] _ in self?.scheduleContentRefit() }
         display.updateMaterial = { [weak self] layout, notesHeight in
@@ -294,13 +313,17 @@ public final class EdgeWindowController: NSWindowController {
         }
         selection.setMinimized(userMinimized)
         let source = WorkbenchComposition(host: host, modules: modules, display: display, selection: selection)
+        let resizing = resizeGeometry.map {
+            WorkbenchResizeGeometry(band: $0.band, viewport: $0.viewport, thickness: previewThickness ?? $0.thickness)
+        }
         guard let presentation = WorkbenchPlacement(screen: screen, settings: config, edge: edge,
                 source: source, obstacles: nativeStageThumbnailFrames,
-                wasCompact: autoCompact, floating: floating, resizing: resizeGrip.dragging) else {
+                wasCompact: autoCompact, floating: floating, resizing: resizing) else {
             hasPlacement = false; hide(); return
         }
         let layout = presentation.layout
         let frame = presentation.frame
+        presentedResizeGeometry = presentation.resizeGeometry
         autoCompact = presentation.autoCompact
         if display.viewport != presentation.viewport { display.viewport = presentation.viewport }
         let column = presentation.viewport.column != nil
@@ -335,16 +358,18 @@ public final class EdgeWindowController: NSWindowController {
         window?.hasShadow = false
         if surface.layer?.cornerRadius != radius { surface.layer?.cornerRadius = radius }
         material.configure(size: size, layout: layout.content, settings: config)
-        resizeGrip.configure(size: size, screen: screen, edge: edge, thickness: edge.isHorizontal
-            ? WorkbenchVisualPolicy.height(in: screen.visibleFrame.height, settings: config)
-            : presentation.viewport.width, enabled: !floating && (!column || temporarilyExpanded))
+        // Drag in visible workspace points, including temporary narrow views.
+        // Only a final visible change may replace the saved preference.
+        resizeGrip.configure(size: size, screen: screen, edge: edge,
+            thickness: presentation.resizeGeometry.thickness, range: presentation.resizeRange,
+            enabled: !floating && (!column || temporarilyExpanded))
         hasPlacement = true
         if let window, window.isVisible, window.frame != previousFrame {
             placementDidChange?(screen.id, window.frame)
         }
     }
 
-    private func resize(to value: CGFloat, ended: Bool) {
+    private func resize(to value: CGFloat, from start: CGFloat, ended: Bool) {
         guard hasPlacement, let placement, let edge = display.presentationEdge else { return }
         let id = placement.screen.id
         let generation = UUID()
@@ -353,21 +378,22 @@ public final class EdgeWindowController: NSWindowController {
         let previousFrame = window?.frame
         place(on: placement.screen, primary: placement.primary, content: placement.content)
         guard ended else { return }
-        // The main window defers fitting while a mouse button is down. If
-        // release kept the last drag frame, place() sent no new placement.
-        // Request the deferred fit without publishing another AX reservation.
+        // Preview frames were not committed to desktop avoidance. If release
+        // kept the last drag frame, place() sent no change, so still publish
+        // the final reservation and let the main window finish its fit.
         if hasPlacement, let window, window.frame == previousFrame { placementDidSettle?() }
         let settings = host.panelPresentationSettings(on: id)
-        let original = edge.isHorizontal ? WorkbenchVisualPolicy.height(in: placement.screen.visibleFrame.height, settings: settings)
-            : WorkbenchVisualPolicy.width(in: placement.screen.visibleFrame.width, settings: settings)
-        if original.rounded() == value {
+        let original = settings.committedPanelThickness(in: edge.isHorizontal
+            ? placement.screen.visibleFrame.height : placement.screen.visibleFrame.width, edge: edge)
+        let committed = presentedResizeGeometry?.thickness ?? Double(value)
+        if value == start || committed.rounded() == start || original.rounded() == committed.rounded() {
             previewThickness = nil
             refreshGlass(on: id)
             return
         }
         let metric: DisplayMetric = edge.isHorizontal ? .panelHeight : .panelWidth
         Task { [weak self, host] in
-            _ = await host.updateDisplaySettings(id: id) { $0.measures[metric] = .init(value) }
+            _ = await host.updateDisplaySettings(id: id) { $0.measures[metric] = .init(committed) }
             guard let self, dragGeneration == generation else { return }
             previewThickness = nil
             refreshGlass(on: id)

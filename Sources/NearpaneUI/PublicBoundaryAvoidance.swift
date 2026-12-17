@@ -78,7 +78,6 @@ public final class PublicBoundaryAvoidance {
     @ObservationIgnored private var recoveryAttempt: UInt64 = 0
     @ObservationIgnored private let observation = PublicBoundaryObservation()
     @ObservationIgnored private var scheduledRefresh: Task<Void, Never>?
-    @ObservationIgnored private var resizeRefresh: Task<Void, Never>?
     @ObservationIgnored private var refreshInProgress = false
     @ObservationIgnored private var refreshRequested = false
     @ObservationIgnored private var observedReservations: [PublicBoundaryReservation]?
@@ -188,27 +187,13 @@ public final class PublicBoundaryAvoidance {
         guard !finishing, let host, let next = try? presentation.reservations(configuration: host.configuration, screens: screens),
               next != observedReservations else { return }
         observedReservations = next
-        if PanelResizePointer.dragging && enabled && !recoveringAfterQuit {
-            // Sample the newest committed frame once per interval. Debouncing
-            // every motion starved a long drag until the mouse was released.
-            guard resizeRefresh == nil else { return }
-            scheduledRefresh?.cancel()
-            scheduledRefresh = nil
-            resizeRefresh = Task { [weak self] in
-                do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
-                guard let self, !Task.isCancelled else { return }
-                self.resizeRefresh = nil
-                await self.refresh()
-            }
-            return
-        }
         if refreshInProgress, enabled, !recoveringAfterQuit {
             worker.setPreference(enabled: false, revision: preferenceRevision)
         }
         scheduleRefresh()
     }
 
-    /// Actual ordinary-panel frames, in AppKit global points. Fullscreen
+    /// Committed ordinary-panel frames, in AppKit global points. Fullscreen
     /// overlays never acquire a desktop reservation or replace a saved width.
     public func setPresentationFrames(_ frames: [String: SurfaceRect], screens: [ScreenGeometry],
                                       fullscreenDisplays: Set<String> = []) {
@@ -316,7 +301,6 @@ public final class PublicBoundaryAvoidance {
         recoveringAfterQuit = true
         worker.setPreference(enabled: false, revision: preferenceRevision)
         timer?.cancel(); timer = nil
-        resizeRefresh?.cancel(); resizeRefresh = nil
         scheduledRefresh?.cancel(); scheduledRefresh = nil
         observation.stop()
         let report = await worker.finish(processes: processes, visibleAreas: visibleAreas,

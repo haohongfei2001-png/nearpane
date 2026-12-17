@@ -110,6 +110,8 @@ struct FullscreenColumnTests {
                     let board = try #require(layout.buttonBoard)
                     #expect(column.bounds.contains(frame))
                     #expect(frame.width == (active == nil ? 68 : 316))
+                    #expect(column.side == .left ? frame.minX == screen.visibleFrame.x
+                        : frame.maxX == screen.visibleFrame.x + screen.visibleFrame.width)
                     let anchor = CGRect(x: frame.minX + board.x, y: frame.maxY - 68, width: 68, height: 68)
                     if let last { #expect(anchor == last) }
                     last = anchor

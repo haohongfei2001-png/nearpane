@@ -73,6 +73,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     /// their native history here.
     @MainActor final class Session {
         fileprivate let history = UndoManager()
+        var onTaskFocus: (() -> Void)?
         fileprivate var scroll: PaperScrollView?
         fileprivate var editorCoordinator: Coordinator?
         fileprivate var scrollOrigin = CGPoint.zero
@@ -103,9 +104,25 @@ struct NotebookTextEditor: NSViewRepresentable {
             return window.firstResponder !== editor
         }
 
+        /// A search/date action belongs to this paper. Another panel
+        /// can be the key window during a mouse or accessibility action.
+        func finishDocumentComposition() {
+            guard let editor = scroll?.documentView as? NSTextView, editor.hasMarkedText(),
+                  let coordinator = editorCoordinator, editor.delegate === coordinator,
+                  editor.window?.firstResponder === editor else { return }
+            NotebookTextEditor.finishNativeEditing(editor, coordinator: coordinator)
+        }
+
         func clearSearchSelection() {
+            guard let coordinator = editorCoordinator else { return }
+            // Closing Find may precede the queued native selection, including
+            // when an IME was holding it back. Retire that command now. Date
+            // jumps are insertion points, never nonempty search ranges.
+            if let range = coordinator.parent.scrollRange, range.length > 0 {
+                coordinator.lastScrollRequest = coordinator.parent.scrollRequest
+            }
             guard let editor = scroll?.documentView as? NSTextView, !editor.hasMarkedText(),
-                  let coordinator = editorCoordinator, let match = coordinator.searchSelection else { return }
+                  let match = coordinator.searchSelection else { return }
             coordinator.searchSelection = nil
             guard editor.selectedRanges.count == 1, editor.selectedRange() == match else { return }
             editor.setSelectedRange(NSRange(location: NSMaxRange(match), length: 0))
@@ -414,6 +431,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         var isProcessingNativeInput: Bool { nativeInputDepth > 0 }
         private var pendingFocusRequest = false
         private var ownsTaskFocus = false
+        fileprivate var taskBeforeEditing: String?
         fileprivate var isDismantling = false
 
         // Lazy rows can update before their native editor joins a window.
@@ -467,6 +485,9 @@ struct NotebookTextEditor: NSViewRepresentable {
             if detachedCompositionCoordinator == nil {
                 delegate = nil
                 if shouldFinishTask { endTaskEditing(coordinator) }
+                // Retained task sessions keep AppKit's text, caret and undo
+                // manager, never the old SwiftUI page and its callbacks.
+                if editingSession?.onTaskFocus != nil { editingSession?.editorCoordinator = nil }
             }
         }
 
@@ -507,6 +528,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             guard detachedCompositionCoordinator === coordinator else { return }
             detachedCompositionCoordinator = nil
             if delegate === coordinator { delegate = nil }
+            if editingSession?.onTaskFocus != nil { editingSession?.editorCoordinator = nil }
         }
 
         // A menu action or the first key after changing windows can arrive
@@ -676,12 +698,23 @@ struct NotebookTextEditor: NSViewRepresentable {
             super.scrollRangeToVisible(range)
         }
 
-        // The blank page shares its UTF-16 insertion point with yesterday's
-        // final character. AppKit's word/line/paragraph commands can delete
-        // directly, without ever going through deleteBackward(_:).
+        private var repeatingKey = false
+        override func keyDown(with event: NSEvent) {
+            repeatingKey = event.isARepeat
+            defer { repeatingKey = false }
+            super.keyDown(with: event)
+        }
+
+        // AppKit's word/line/paragraph commands can delete directly,
+        // without ever going through deleteBackward(_:).
         private var protectsHiddenHistory: Bool {
-            guard let rect = blankCaret else { return false }
-            return visibleRect.minY >= rect.minY - 1
+            writingPage?.revealPreviousLineIfNeeded(in: self, repeating: repeatingKey) == true
+        }
+
+        fileprivate func shouldRevealBeforeDeleting(_ range: NSRange) -> Bool {
+            guard commandUndoManager?.isUndoing != true, commandUndoManager?.isRedoing != true else { return false }
+            return writingPage?.revealPreviousLineIfNeeded(in: self, repeating: repeatingKey,
+                                                           proposedDeletion: range) == true
         }
 
         override func deleteBackward(_ sender: Any?) {
@@ -826,8 +859,11 @@ struct NotebookTextEditor: NSViewRepresentable {
             let accepted = super.becomeFirstResponder()
             if accepted {
                 ownsTaskFocus = (delegate as? Coordinator)?.parent.onEndTaskEditing != nil
+                if ownsTaskFocus { editingSession?.onTaskFocus?() }
                 if window?.isKeyWindow == true { documentHistory?.endTyping() }
                 synchronizeBeforeInput()
+                taskBeforeEditing = ownsTaskFocus && !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? string : nil
                 if blankInsertion != nil {
                     DispatchQueue.main.async { [weak self] in self?.updateBlankCursor() }
                 }
@@ -837,8 +873,14 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         override func cancelOperation(_ sender: Any?) {
-            guard !hasMarkedText(), (delegate as? Coordinator)?.parent.onEndTaskEditing != nil,
+            guard !hasMarkedText(), let owner = delegate as? Coordinator, owner.parent.onEndTaskEditing != nil,
                   let window, window.firstResponder === self else { super.cancelOperation(sender); return }
+            // Escape is explicit cancellation. Switching boards simply keeps
+            // the latest accepted text. Never undo a peer editor's newer work.
+            if let original = taskBeforeEditing, owner.parent.text.utf16.elementsEqual(string.utf16),
+               !original.utf16.elementsEqual(string.utf16) {
+                insertText(original, replacementRange: NSRange(location: 0, length: string.utf16.count))
+            }
             window.makeFirstResponder(nil)
         }
 
@@ -854,6 +896,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             }
             if accepted {
                 blankCursor?.displayMode = .hidden
+                taskBeforeEditing = nil
                 documentHistory?.endTyping(in: undoSource)
                 if !hasMarkedText(), ownsTaskFocus, let owner {
                     ownsTaskFocus = false
@@ -995,8 +1038,14 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         func scheduleDocumentNavigation(in editor: NSTextView) {
             let request = parent.scrollRequest
-            guard request > 0, request != lastScrollRequest, parent.scrollRange != nil,
-                  !editor.hasMarkedText() else { return }
+            guard request > 0, request != lastScrollRequest else { return }
+            // A date without a record is a completed lookup. It must not
+            // become a new jump when the first keystroke creates that day.
+            guard parent.scrollRange != nil else {
+                lastScrollRequest = request
+                return
+            }
+            guard !editor.hasMarkedText() else { return }
             DispatchQueue.main.async { [weak self, weak editor] in
                 guard let self, let editor, editor.delegate === self, !editor.hasMarkedText(),
                       request == self.parent.scrollRequest, request != self.lastScrollRequest,
@@ -1071,7 +1120,14 @@ struct NotebookTextEditor: NSViewRepresentable {
             } else { return false }
             reconcilingStorage = true
             defer { reconcilingStorage = false }
-            if changed { editor.string = value }
+            if changed {
+                editor.string = value
+                // A newer edit from another surface supersedes the old
+                // cancellation baseline without disturbing ordinary typing.
+                if let native = editor as? TextView, native.taskBeforeEditing != nil {
+                    native.taskBeforeEditing = value
+                }
+            }
             let count = (value as NSString).length
             let start = min(selection.location, count)
             editor.setSelectedRange(NSRange(location: start, length: min(selection.length, count - start)))
@@ -1140,6 +1196,8 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         func textView(_ textView: NSTextView, shouldChangeTextIn affectedCharRange: NSRange,
                       replacementString: String?) -> Bool {
+            if replacementString == "", let native = textView as? TextView,
+               native.shouldRevealBeforeDeleting(affectedCharRange) { return false }
             if replacementString != nil {
                 if pendingNativeRange != nil { ambiguousNativeEdit = true }
                 else {
@@ -1188,7 +1246,8 @@ struct NotebookTextEditor: NSViewRepresentable {
             if !accepted {
                 // Programmatic replacements and compound native edits retain the
                 // complete-text fallback; ordinary typing uses the exact range.
-                var change = NotebookTextProjection.difference(from: base ?? parent.text, to: value)
+                var change = NotebookTextProjection.difference(from: base ?? parent.text, to: value,
+                    replacing: anchor?.original)
                 change.baseText = base
                 // A repeated prefix can hide the location of an external
                 // insertion from a text diff. Prefer the actual native edit

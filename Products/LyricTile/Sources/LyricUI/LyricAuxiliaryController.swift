@@ -367,7 +367,7 @@ public struct LyricAuxiliaryView: View {
         }
     }
     private var fullLyrics: some View {
-        let currentID = model.currentCue?.id
+        let currentID = model.playbackCue?.id
         let selection = model.snapshot.selection
         let documentID = model.document?.id
         let canSeek = model.canSeek
@@ -378,7 +378,6 @@ public struct LyricAuxiliaryView: View {
                 if !model.leadCues.isEmpty, model.canAdjustTiming {
                     Button(localized("回到当前句", "Current line")) {
                         followsCurrentLine = true
-                        model.returnToCurrent()
                         fullLyricsReveal = UUID()
                     }
                     .font(.system(size: 11))
@@ -406,7 +405,6 @@ public struct LyricAuxiliaryView: View {
             }
             .onChange(of: documentID, initial: true) { _, _ in
                 followsCurrentLine = true
-                model.returnToCurrent()
                 fullLyricsReveal = UUID()
             }
         }

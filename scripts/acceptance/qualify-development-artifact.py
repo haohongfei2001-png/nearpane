@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Qualify a 133 Stable development artifact for *isolated* module use.
+"""Qualify a 134 Stable development artifact for *isolated* module use.
 
 The expected source and outer SHA-256 must come from the successful Actions
 run's metadata, not from a ZIP's own claims. This verifies recorded native
@@ -54,28 +54,29 @@ def qualify(path, source, expected_outer_sha, release_record):
         require(member(outer, PREFIX + 'source-revision.txt', 100).decode().strip() == source,
                 'Source revision mismatch')
         report = json.loads(member(outer, PREFIX + 'development-modules.json', 64 * 1024))
-        require((report['sourceRevision'], report['hostBuild'], report['fixtureBuild']) == (source, 133, 132),
+        require((report['sourceRevision'], report['hostBuild'], report['fixtureBuild']) == (source, 134, 132),
                 'Unexpected development module receipt identity')
         require(set(report['archives']) == set(MODULES), 'Missing or unexpected module receipt')
         package = json.loads(member(outer, PREFIX + 'package/package-verification.json', 128 * 1024))
         require((package['sourceRevision'], package['sourceState'], package['version'], package['build'],
                  package['signing'], package['decision']) ==
-                (source, 'clean', '0.0.13', 133, 'ADHOC_ENGINEERING_ONLY', 'HOLD'),
+                (source, 'clean', '0.0.14', 134, 'ADHOC_ENGINEERING_ONLY', 'HOLD'),
                 'Not the expected isolated engineering candidate')
         log = member(outer, PREFIX + 'development-modules.log', 1024 * 1024).decode()
         for test in ('isolatedDevelopmentModulesKeepTheirPublishedSeals',
-                     'signed132CanStartOfflineAndAChangedResourceCannot'):
+                     'signed132CanStartOfflineAndAChangedResourceCannot',
+                     'signed133CanStartOfflineAndAChangedResourceCannot'):
             require(re.search(r'(?m)^✔ Test ' + test + r'\(\) passed after ', log), 'No passing module test: ' + test)
-        require(re.search(r'(?m)^✔ Test run with 2 tests in 2 suites passed after ', log),
+        require(re.search(r'(?m)^✔ Test run with 3 tests in 2 suites passed after ', log),
                 'Module qualification did not complete')
         binary = member(outer, PREFIX + 'Nearpane-Stable-development-only.zip')
-        fact = package['artifacts']['Nearpane-0.0.13-133-arm64.zip']
+        fact = package['artifacts']['Nearpane-0.0.14-134-arm64.zip']
         require((len(binary), sha(binary)) == (fact['byteCount'], fact['sha256']), 'Inner app ZIP mismatch')
         with zipfile.ZipFile(io.BytesIO(binary)) as app:
             info = plistlib.loads(member(app, APP + 'Info.plist', 128 * 1024))
             require((info['CFBundleIdentifier'], info['CFBundleShortVersionString'], info['CFBundleVersion'],
                      info['NearpaneSourceRevision'], info['NearpaneSourceState']) ==
-                    ('com.holdsnow.nearpane.alpha', '0.0.13', '133', source, 'clean'), 'App identity mismatch')
+                    ('com.holdsnow.nearpane.alpha', '0.0.14', '134', source, 'clean'), 'App identity mismatch')
             executable = member(app, APP + 'MacOS/NearpaneHost')
             host_sha = sha(executable)
             require(host_sha == package['app']['executableSHA256'], 'Host executable mismatch')
@@ -92,7 +93,7 @@ def qualify(path, source, expected_outer_sha, release_record):
                 require((len(seed), sha(seed)) == (pin['byteCount'], pin['sha256']), 'Signed seed differs: ' + name)
                 verified[module] = {'archive': name, 'sha256': sha(seed), 'byteCount': len(seed)}
     return {'status': 'PASS', 'scope': 'recorded isolated DEBUG module qualification; not release approval',
-            'sourceRevision': source, 'version': '0.0.13', 'build': 133,
+            'sourceRevision': source, 'version': '0.0.14', 'build': 134,
             'fixtureBuild': 132, 'signing': 'ADHOC_ENGINEERING_ONLY',
             'artifactSHA256': expected_outer_sha, 'appZipSHA256': sha(binary),
             'appZipBytes': len(binary), 'hostSHA256': host_sha, 'modules': verified}, binary

@@ -30,7 +30,7 @@ struct DomainButtonBoardTests {
         #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
             requiresApplicationReplacement: false, hasBundledArchive: true) == .reinstallBundled)
         #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
-            requiresApplicationReplacement: false, hasBundledArchive: false) == .openModuleSettings)
+            requiresApplicationReplacement: false, hasBundledArchive: false) == .retryDownload)
         #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: true,
             requiresApplicationReplacement: false, hasBundledArchive: false) == .restart)
         #expect(ModuleRecoveryRoute.resolve(isPublicModule: false, isInstalled: false,
@@ -266,6 +266,31 @@ struct DomainButtonBoardTests {
         await modules.finishStopping()
     }
 
+    @Test func domainButtonsAreIconOnlyWithoutLosingVoiceOverNamesOrHitArea() async throws {
+        let selection = DualSurfaceSelection()
+        let panel = makePanel(selection: selection, preferences: [
+            .init(id: BuiltinCatalog.screenshots, enabled: true),
+            .init(id: BuiltinCatalog.memo, enabled: true)
+        ])
+        defer { panel.orderOut(nil); panel.close() }
+
+        let screenshot = try await requireNode("nearpane-domain-" + BuiltinCatalog.screenshots, in: panel)
+        let expectedName = ModulePresentation.title(try #require(
+            HostSession(store: MemoryConfigurationStore(), includeSampleModules: false)
+                .registry.manifests.first(where: { $0.id == BuiltinCatalog.screenshots })))
+        #expect(Self.value(screenshot, "accessibilityLabel") as? String == expectedName)
+        #expect(Self.value(screenshot, "accessibilityHelp") == nil)
+
+        #expect(Self.value(screenshot, "accessibilityRole") as? String == "AXButton")
+        let hitBounds = try #require(Self.accessibilityHitBounds(
+            "nearpane-domain-" + BuiltinCatalog.screenshots, in: panel))
+        #expect(abs(hitBounds.width - 56) <= 4 && abs(hitBounds.height - 56) <= 4)
+        #expect(!Self.nodes(in: panel).contains {
+            Self.value($0, "accessibilityRole") as? String == "AXStaticText" &&
+            Self.value($0, "accessibilityLabel") as? String == expectedName
+        })
+    }
+
     private func makePanel(selection: DualSurfaceSelection, host: HostSession? = nil,
         preferences: [ModulePreference]? = nil, modules: EmbeddedModules? = nil, width: Double = 240) -> NSPanel {
         _ = NSApplication.shared
@@ -344,6 +369,31 @@ struct DomainButtonBoardTests {
         return result
     }
 
+    private static func accessibilityHitBounds(_ identifier: String, in panel: NSPanel) -> CGRect? {
+        guard let content = panel.contentView else { return nil }
+        let visible = content.visibleRect.intersection(content.bounds)
+        guard !visible.isNull && !visible.isEmpty else { return nil }
+        var minX = CGFloat.infinity, minY = CGFloat.infinity
+        var maxX = -CGFloat.infinity, maxY = -CGFloat.infinity
+        var found = false
+        // Measure the real VoiceOver hit target rather than relying on optional
+        // AXFrame/AXSize attributes, which SwiftUI does not expose consistently.
+        // The root hit-test traverses its descendants; a 4 pt grid bounds work
+        // while measuring the fixed 56 pt target to within one sample interval.
+        for y in stride(from: visible.minY + 2, to: visible.maxY, by: 4) {
+            for x in stride(from: visible.minX + 2, to: visible.maxX, by: 4) {
+                let point = panel.convertPoint(toScreen: content.convert(CGPoint(x: x, y: y), to: nil))
+                guard let hit = content.accessibilityHitTest(point) as? NSObject,
+                      Self.identifier(hit) == identifier else { continue }
+                found = true
+                minX = min(minX, point.x); minY = min(minY, point.y)
+                maxX = max(maxX, point.x); maxY = max(maxY, point.y)
+            }
+        }
+        guard found else { return nil }
+        return CGRect(x: minX, y: minY, width: maxX - minX + 4, height: maxY - minY + 4)
+    }
+
     private static func nativeViews(_ view: NSView) -> [NSView] {
         [view] + view.subviews.flatMap { nativeViews($0) }
     }
@@ -383,11 +433,11 @@ struct DomainButtonBoardTests {
         if selection.overflowExpanded && preferences.count > DualSurfacePolicy.favorites(preferences).count {
             DomainButtonOverflowBoard(host: host, selection: selection, preferences: preferences,
                 edge: .right, thickness: thickness, settings: .init(), modules: modules,
-                captureSessionActive: false, openManagement: modules?.openManagementPage)
+                captureSessionActive: false)
         } else {
             DomainButtonBoard(host: host, selection: selection, preferences: preferences,
                 edge: .right, thickness: thickness, settings: .init(), modules: modules,
-                captureSessionActive: false, openManagement: modules?.openManagementPage)
+                captureSessionActive: false)
         }
     }
 }

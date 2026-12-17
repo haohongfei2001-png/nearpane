@@ -13,6 +13,7 @@ struct ModuleManagementView: View {
     let switches: ModuleSwitchCoordinator
     let open: (String) -> Void
     let canOpen: (String) -> Bool
+    var initialModuleID: String? = nil
     @ViewState private var historyIDs = Set<String>()
     @ViewState private var history: ModuleManifest?
 
@@ -48,6 +49,15 @@ struct ModuleManagementView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            moduleList.onChange(of: initialModuleID, initial: true) { _, id in
+                guard let id else { return }
+                proxy.scrollTo(id, anchor: .center)
+            }
+        }
+    }
+
+    private var moduleList: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 if let installation = modules?.installation {
@@ -128,6 +138,7 @@ struct ModuleManagementView: View {
                     ? { history = manifest } : nil)
             ModuleSwitchNotice(switches: switches, id: manifest.id, host: host, modules: modules)
         }
+        .id(manifest.id)
     }
 }
 

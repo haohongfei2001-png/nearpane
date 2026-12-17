@@ -112,7 +112,7 @@ struct PublicBoundaryPolicyTests {
         configuration.surfaceHidden = false
         let restored = try #require(try PublicBoundaryPolicy.reservations(configuration: configuration,
             screens: [screen], presentationFrames: cached).first)
-        #expect(restored.ordinary.width == 1200)
+        #expect(restored.ordinary.width == 1192)
     }
 
     @Test func allFourEdgesUseCommittedThicknessWithoutTilingSiblings() throws {

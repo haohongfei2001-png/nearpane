@@ -165,6 +165,17 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         private var suspendedAnchor: TrayWarehouseAnchor?
         private var lastViewport = CGSize.zero
         private var lastColumnGap: CGFloat = 0
+        private var pendingProjection = false
+
+        func pressEnded() {
+            guard pendingProjection else { return }
+            // Never dismantle the source inside mouseUp or between admission
+            // and beginDraggingSession. Coalesce arrivals to the newest value.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, pendingProjection, let value, let scroll else { return }
+                update(value, in: scroll)
+            }
+        }
 
         func cancelScrollInteraction() { settleTimer?.invalidate(); settleTimer = nil; wheelActive = false }
         func startedLiveScroll() { wheelActive = true; unfold() }
@@ -318,6 +329,23 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                 padding: value.padding, compactEntryHeight: unfolded ? nil : value.compactEntryHeight,
                 columns: value.columns)
             let changed = slots != projected
+            pendingProjection = false
+            // Appending in history already uses insertItems, preserving the
+            // source and exposing the arrival without waiting for mouse-up.
+            let extendsHistory = unfolded && !force && projected.starts(with: slots)
+            if changed, !extendsHistory,
+               let hit = value.module.pressedThumbnail, hit.enclosingScrollView === scroll,
+               hit.hasLivePress, let row = hit.row, slots.contains(.shot(row.id)),
+               value.slots.contains(.shot(row.id)),
+               value.module.warehouseRows.contains(where: {
+                   $0.image == row.image && $0.visibilityRevision == row.visibilityRevision
+               }) {
+                // A folded [A B C D] becomes [B C D E]. Both a departing A
+                // and a retained B would be recycled by reloadData. Keep just
+                // this collection still; storage and the other panels stay live.
+                pendingProjection = true
+                return
+            }
             let layoutChanged = force || changed || lastViewport != value.viewport || lastColumnGap != value.columnGap
                 || geometry.map { $0.cell != next.cell || $0.gap != next.gap || $0.padding != next.padding
                     || $0.compactEntryHeight != next.compactEntryHeight || $0.columns != next.columns } != false

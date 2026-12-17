@@ -1,8 +1,8 @@
 import Foundation
 
-/// The camera grows down from its configured cell. Following keys still flow
-/// in reading order, skipping just the two newly occupied cells. The host and
-/// the SwiftUI selector use the same measurements, including the More key.
+/// Every domain owns one stable 56 × 56 slot. Capture mode controls are
+/// composed inside the camera slot; an active screenshot session never grows
+/// the selector, moves later buttons or changes the panel's reserved extent.
 public struct WorkbenchButtonGrid: Equatable, Sendable {
     public let frames: [SurfaceRect]
     public let width: Double
@@ -12,25 +12,15 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
         let count = max(0, count)
         let columns = DualSurfacePolicy.buttonBoardColumns(count: count, horizontal: horizontal,
                                                             thickness: thickness)
-        let camera = captureIndex.flatMap { (0..<count).contains($0) ? $0 : nil }
-        var index = 0
-        var frames = [SurfaceRect]()
-        for key in 0..<count {
-            if let camera {
-                if index == camera + columns { index += 1 }
-                if index == camera + 2 * columns { index += 1 }
-            }
-            frames.append(SurfaceRect(x: 6 + Double(index % columns) * 60, y: 6 + Double(index / columns) * 60,
-                                      width: 56, height: key == camera ? 176 : 56))
-            index += 1
+        frames = (0..<count).map { index in
+            SurfaceRect(x: 6 + Double(index % columns) * 60,
+                        y: 6 + Double(index / columns) * 60,
+                        width: 56, height: 56)
         }
-        self.frames = frames
-        let end = max(index, camera.map { $0 + 2 * columns + 1 } ?? 0)
-        let rows = (end + columns - 1) / columns
+        let rows = (count + columns - 1) / columns
         width = count > 0 ? Double(columns) * 60 + 8 : 0
         height = count > 0 ? Double(rows) * 60 + 8 : 0
     }
-
 }
 
 /// Constraints are taken from the display, never from the last fitted panel.
@@ -55,10 +45,9 @@ public struct WorkbenchViewport: Equatable, Sendable {
                                    wasCompact: Bool, captureActive: Bool = false,
                                    extraShortcut: Bool = false, displayAspectRatio: Double = 16.0 / 9.0) -> Bool {
         let direct = DualSurfacePolicy.favorites(preferences)
-        let camera = direct.firstIndex { $0.id == BuiltinCatalog.screenshots } ?? (extraShortcut ? direct.count : nil)
-        let selector = WorkbenchButtonGrid(
-            count: direct.count + (extraShortcut ? 1 : 0) + (direct.count < preferences.count ? 1 : 0),
-            horizontal: false, thickness: width, captureIndex: captureActive ? camera : nil).height
+        let count = direct.count + (extraShortcut ? 1 : 0) + (direct.count < preferences.count ? 1 : 0)
+        let selector = WorkbenchButtonGrid(count: count, horizontal: false, thickness: width).height
+        let imageRow = 76.0
         let minimum = preferences.reduce(0.0) { current, item in
             let required: Double
             switch item.id {
@@ -68,15 +57,19 @@ public struct WorkbenchViewport: Equatable, Sendable {
                 required = WorkbenchVisualPolicy.spaceCardSize(thickness: width,
                     displayAspectRatio: displayAspectRatio, horizontal: false).height
             case BuiltinCatalog.voice: required = 144
-            case BuiltinCatalog.screenshots: required = 76
+            case BuiltinCatalog.screenshots: required = imageRow
             case BuiltinCatalog.memo, BuiltinCatalog.tasks: required = 128
-            case BuiltinCatalog.files: required = 76
+            case BuiltinCatalog.files: required = imageRow
             case BuiltinCatalog.clock: required = 32
             default: required = 104
             }
             return max(current, required)
         }
-        return height < selector + DualSurfacePolicy.boardGap + minimum + (wasCompact ? 24 : 0)
+        // Capture modes now occupy the camera's existing 56 × 56 slot.
+        // Starting or changing a mode cannot add selector rows or move the
+        // panel anchor; only the normal image viewport contributes to pressure.
+        let required = selector + minimum
+        return height < required + DualSurfacePolicy.boardGap + (wasCompact ? 24 : 0)
     }
 }
 

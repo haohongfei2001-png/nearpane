@@ -53,23 +53,27 @@ struct WorkbenchVisualPolicyTests {
             let work = try DesktopWorkArea(display: screen.id, screen: bounds, usable: bounds,
                 primary: true, settings: committed, fallbackEdge: edge).ordinary
             let thickness = edge.isHorizontal ? panel.height : panel.width
-            #expect((edge.isHorizontal ? bounds.height - work.height : bounds.width - work.width) == thickness + WorkbenchVisualPolicy.outerEdgeInset)
-            if edge == .right { #expect(work.geometry.maxX == panel.x) }
-            if edge == .left { #expect(work.x == panel.geometry.maxX) }
+            #expect((edge.isHorizontal ? bounds.height - work.height : bounds.width - work.width) == thickness + (edge == .top ? 0 : WorkbenchVisualPolicy.outerEdgeInset) + DesktopWorkArea.avoidanceClearance)
+            if edge == .right { #expect(work.geometry.maxX == panel.x - DesktopWorkArea.avoidanceClearance) }
+            if edge == .left { #expect(work.x == panel.geometry.maxX + DesktopWorkArea.avoidanceClearance) }
         }
     }
 
-    @Test func publicBoardsUseSeparateSafeTopAndOuterEdgeGaps() throws {
+    @Test func publicBoardsAnchorDirectlyToTheSystemUsableEdges() throws {
         let screen = ScreenGeometry(id: "retina", frame: .init(width: 1920, height: 1080),
             visibleFrame: .init(x: 0, y: 42, width: 1920, height: 1010), backingScale: 2)
         let settings = DisplaySettings().applyingWorkbenchVisualPolicy()
         let right = try #require(settings.panel(on: screen, fallbackEdge: .right, heightFraction: 0.3))
-        #expect(screen.visibleFrame.geometry.maxX - right.geometry.maxX == 6)
-        #expect(screen.visibleFrame.geometry.maxY - right.geometry.maxY == 4)
+        #expect(screen.visibleFrame.geometry.maxX - right.geometry.maxX == 0)
+        #expect(screen.visibleFrame.geometry.maxY - right.geometry.maxY == 0)
         #expect(right.width == 240)
         let left = try #require(settings.panel(on: screen, fallbackEdge: .left, heightFraction: 0.3))
-        #expect(left.x - screen.visibleFrame.x == 6)
+        #expect(left.x - screen.visibleFrame.x == 0)
         #expect(left.y == right.y && left.height == right.height)
+        let top = try #require(settings.panel(on: screen, fallbackEdge: .top, heightFraction: 0.3))
+        let bottom = try #require(settings.panel(on: screen, fallbackEdge: .bottom, heightFraction: 0.3))
+        #expect(top.geometry.maxY == screen.visibleFrame.geometry.maxY)
+        #expect(bottom.y == screen.visibleFrame.y)
     }
 
     @Test @MainActor func firstHorizontalThicknessSaveIsNotRetiredAsLegacyHeight() async {

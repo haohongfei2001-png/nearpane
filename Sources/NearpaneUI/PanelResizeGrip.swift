@@ -17,9 +17,6 @@ final class PanelResizePointer: @unchecked Sendable {
     static var currentPress: UInt32 {
         CGEventSource.counterForEventType(.combinedSessionState, eventType: .leftMouseDown)
     }
-    static var dragging: Bool {
-        CGEventSource.buttonState(.combinedSessionState, button: .left) && shared.owns(currentPress)
-    }
     static var otherDrag: Bool {
         let number = currentPress
         return CGEventSource.buttonState(.combinedSessionState, button: .left) &&
@@ -44,20 +41,20 @@ final class PanelResizePointer: @unchecked Sendable {
 /// A thin hit band inside the window. Use global pointer deltas:
 /// the window origin itself follows the pointer on the right and top edges.
 @MainActor final class PanelResizeGrip: PanelDragMargin {
-    var changed: ((CGFloat, Bool) -> Void)?
+    var changed: ((CGFloat, CGFloat, Bool) -> Void)?
+    var activityChanged: ((Bool) -> Void)?
     private var edge = SurfaceEdge.right
     private var range: ClosedRange<Double> = 0...0
     private var thickness: Double = 0
     private var moved = false
     private var drag: (point: CGPoint, start: Double, press: UInt32)?
 
-    func configure(size: CGSize, screen: ScreenGeometry, edge: SurfaceEdge, thickness: Double, enabled: Bool) {
+    func configure(size: CGSize, screen: ScreenGeometry, edge: SurfaceEdge, thickness: Double,
+                   range newRange: ClosedRange<Double>, enabled: Bool) {
         if self.edge != edge { cancelDrag() }
         self.edge = edge
         self.thickness = thickness
-        let safe = screen.visibleFrame
-        range = edge.isHorizontal ? WorkbenchVisualPolicy.heightRange(in: safe.height)
-                                  : WorkbenchVisualPolicy.widthRange(in: safe.width)
+        range = newRange
         isHidden = !enabled && drag == nil
         let band = 5.0
         let next: CGRect = edge.isHorizontal
@@ -75,8 +72,10 @@ final class PanelResizePointer: @unchecked Sendable {
 
     var dragging: Bool { drag != nil }
     func cancelDrag() {
-        if let drag { PanelResizePointer.shared.end(drag.press) }
-        drag = nil
+        guard let drag else { return }
+        PanelResizePointer.shared.end(drag.press)
+        self.drag = nil
+        activityChanged?(false)
     }
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         if newWindow !== window { cancelDrag() }
@@ -88,6 +87,7 @@ final class PanelResizePointer: @unchecked Sendable {
         let press = PanelResizePointer.currentPress
         drag = (window.convertPoint(toScreen: event.locationInWindow), thickness, press)
         PanelResizePointer.shared.begin(press)
+        activityChanged?(true)
     }
     override func mouseDragged(with event: NSEvent) { update(event, ended: false) }
     override func mouseUp(with event: NSEvent) { update(event, ended: true) }
@@ -100,6 +100,6 @@ final class PanelResizePointer: @unchecked Sendable {
         if ended { cancelDrag() }
         if delta != 0 { moved = true }
         guard moved && (ended || value != thickness) else { return }
-        changed?(value, ended)
+        changed?(value, drag.start, ended)
     }
 }

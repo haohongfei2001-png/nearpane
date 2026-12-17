@@ -8,6 +8,31 @@ import Testing
 /// expected search field. The window stays outside the visible desktop.
 @MainActor @Suite(.serialized)
 struct NotebookSearchFocusTests {
+    @Test func aMissingDateCannotAcquireTheCaretWhenWritingCreatesThatDay() async throws {
+        _ = NSApplication.shared
+        var text = "昨日"
+        let paper = NotebookTextEditor.TextView(frame: CGRect(x: 0, y: 0, width: 300, height: 180))
+        paper.string = text
+        let owner = NotebookTextEditor(text: Binding(get: { text }, set: { text = $0 }),
+            identifier: "notebook-editor-document").makeCoordinator()
+        paper.delegate = owner
+        owner.parent.scrollRequest = 1
+        owner.parent.scrollRange = nil
+        owner.scheduleDocumentNavigation(in: paper)
+        #expect(owner.lastScrollRequest == 1)
+        paper.setSelectedRange(NSRange(location: 2, length: 0))
+        paper.insertText("甲", replacementRange: paper.selectedRange())
+        owner.parent.scrollRange = NSRange(location: 2, length: 0)
+        owner.scheduleDocumentNavigation(in: paper)
+        await nextMainTurn()
+        paper.insertText("乙", replacementRange: paper.selectedRange())
+        #expect(paper.string == "昨日甲乙")
+        owner.parent.scrollRequest = 2
+        owner.scheduleDocumentNavigation(in: paper)
+        await nextMainTurn()
+        #expect(paper.selectedRange() == NSRange(location: 2, length: 0))
+    }
+
     @Test(arguments: [false, true])
     func returningToPaperAfterFindCompletesRetiresOnlyTheQueuedMatch(focusBeforeUpdate: Bool) async throws {
         _ = NSApplication.shared
@@ -117,6 +142,125 @@ struct NotebookSearchFocusTests {
         window.makeKeyAndOrderFront(nil)
         await nextMainTurn()
         #expect(window.firstResponder === paper)
+    }
+
+    @Test(arguments: [false, true])
+    func delayedSearchHonorsNewTypingOnlyInItsOwnWindow(typedInOtherWindow: Bool) async throws {
+        _ = NSApplication.shared
+        let window = makeWindow(), other = makeWindow()
+        defer { window.close(); other.close() }
+        let host = try #require(window.contentView)
+        let paper = NSTextView(frame: .init(x: 10, y: 10, width: 300, height: 180))
+        let peer = NSTextView(frame: paper.frame)
+        host.addSubview(paper)
+        other.contentView?.addSubview(peer)
+        let field = NativeSearchField.Field(frame: .init(x: 10, y: 220, width: 180, height: 28))
+        field.isEnabled = false
+        host.addSubview(field)
+        window.makeKeyAndOrderFront(nil)
+        try #require(window.makeFirstResponder(paper))
+        field.requestFocusWhenAttached()
+        if typedInOtherWindow {
+            other.makeKeyAndOrderFront(nil)
+            try #require(other.makeFirstResponder(peer))
+        }
+        let target = typedInOtherWindow ? other : window
+        let receiver = try #require(target.firstResponder as? NSTextView)
+        receiver.insertText("新", replacementRange: NSRange(location: NSNotFound, length: 0))
+        try #require(receiver.string == "新")
+        if typedInOtherWindow { window.makeKeyAndOrderFront(nil) }
+        try #require(window.isKeyWindow)
+        field.isEnabled = true
+        field.resumePendingFocus()
+        await nextMainTurn()
+        let recipient = try #require(window.firstResponder as? NSTextView)
+        if typedInOtherWindow {
+            try #require(recipient === field.currentEditor())
+        } else {
+            try #require(recipient === paper && field.currentEditor() == nil)
+        }
+        recipient.insertText("续", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(field.stringValue == (typedInOtherWindow ? "续" : ""))
+        #expect(paper.string == (typedInOtherWindow ? "" : "新续"))
+        #expect(peer.string == (typedInOtherWindow ? "新" : ""))
+    }
+
+    @Test func closingFindRetiresAnUnappliedMatchButNotADateJump() async throws {
+        _ = NSApplication.shared
+        var text = "今天明天"
+        let session = NotebookTextEditor.Session()
+        let host = NSHostingView(rootView: NotebookTextEditor(
+            text: Binding(get: { text }, set: { text = $0 }),
+            identifier: "notebook-editor-document", session: session))
+        let window = makeWindow()
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await settle(host) { nativeEditor(in: host) != nil }
+        let paper = try #require(nativeEditor(in: host))
+        let owner = try #require(paper.delegate as? NotebookTextEditor.Coordinator)
+        try #require(window.makeFirstResponder(paper))
+        let caret = NSRange(location: 4, length: 0)
+        paper.setSelectedRange(caret)
+        owner.parent.scrollRequest = 1
+        owner.parent.scrollRange = .init(location: 0, length: 2)
+        owner.scheduleDocumentNavigation(in: paper)
+        session.clearSearchSelection()
+        await nextMainTurn()
+        try #require(paper.selectedRange() == caret)
+        let recipient = try #require(window.firstResponder as? NSTextView)
+        recipient.insertText("。", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(text == "今天明天。")
+
+        owner.parent.scrollRequest = 2
+        owner.parent.scrollRange = .init(location: 2, length: 0)
+        owner.scheduleDocumentNavigation(in: paper)
+        session.clearSearchSelection()
+        await nextMainTurn()
+        #expect(paper.selectedRange() == NSRange(location: 2, length: 0))
+    }
+
+    @Test func navigatingAnInactiveSearchLeavesTheKeyPanelsCompositionIntact() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        try #require(notebook.updateContinuousText("甲乙甲"))
+        let navigation = SettingsNavigation()
+        navigation.rememberNotebookBookmark(.init(query: "甲", selectedDate: nil, targetBlockID: nil,
+            handledLinkRevision: nil), for: .memoArchive)
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes,
+            navigation: navigation).environment(\.accessibilityEnabled, true))
+        let window = makeWindow(), peer = makeWindow()
+        defer { window.close(); peer.close() }
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        let next = "notebook-search-next"
+        try await settle(host) { button(next, in: host)?.window === window }
+        let action = try #require(button(next, in: host))
+        let paper = try #require(nativeEditor(in: host))
+        var other = "另一窗口"
+        let composer = NotebookTextEditor.TextView(frame: CGRect(x: 0, y: 0, width: 320, height: 180))
+        composer.string = other
+        let owner = NotebookTextEditor(text: Binding(get: { other }, set: { other = $0 }),
+            identifier: "notebook-editor-sidebar").makeCoordinator()
+        composer.delegate = owner
+        defer { withExtendedLifetime(owner) {} }
+        peer.contentView?.addSubview(composer)
+        peer.makeKeyAndOrderFront(nil)
+        try #require(peer.makeFirstResponder(composer))
+        composer.setMarkedText("pin", selectedRange: .init(location: 3, length: 0),
+                               replacementRange: .init(location: 4, length: 0))
+        try #require(composer.hasMarkedText())
+        let marked = composer.markedRange()
+        try #require(action.accessibilityPerformPress())
+        try await settle(host) { paper.selectedRange() == NSRange(location: 2, length: 1) }
+        try #require(peer.firstResponder === composer)
+        #expect(composer.markedRange() == marked && other == "另一窗口")
+        composer.insertText("拼", replacementRange: marked)
+        #expect(other == "另一窗口拼" && notebook.continuousText == "甲乙甲")
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: root).continuousText == "甲乙甲")
     }
 
     @Test func closingSearchResetsTheNextQueryToItsFirstRealMatch() async throws {
@@ -354,14 +498,6 @@ struct NotebookSearchFocusTests {
         // The virtual AX element and a native view may have different coordinate
         // conventions offscreen. Use the real view for geometry, dispatch mouse
         // events through its window and independently require the search field.
-        func button(_ identifier: String, in view: NSView) -> NativeActionButton.Button? {
-            if let action = view as? NativeActionButton.Button,
-               action.accessibilityIdentifier() == identifier { return action }
-            for child in view.subviews {
-                if let target = button(identifier, in: child) { return target }
-            }
-            return nil
-        }
         for delta in [CGPoint.zero, CGPoint(x: 11, y: 0), CGPoint(x: -11, y: 0),
                       CGPoint(x: 0, y: 11), CGPoint(x: 0, y: -11)] {
             try await settle(host) { button("notebook-show-search", in: host)?.window === window }
@@ -506,6 +642,15 @@ struct NotebookSearchFocusTests {
         window.isReleasedWhenClosed = false
         window.hidesOnDeactivate = false
         return window
+    }
+
+    private func button(_ identifier: String, in view: NSView) -> NativeActionButton.Button? {
+        if let action = view as? NativeActionButton.Button,
+           action.accessibilityIdentifier() == identifier { return action }
+        for child in view.subviews {
+            if let target = button(identifier, in: child) { return target }
+        }
+        return nil
     }
 
     private func nativeEditor(in view: NSView) -> NotebookTextEditor.TextView? {

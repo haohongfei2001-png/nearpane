@@ -11,6 +11,9 @@ public extension SurfaceRect {
 
 /// Global Quartz logical points, after display rotation and conversion of the usable inset.
 public struct DesktopWorkArea: Equatable, Sendable {
+    /// Clear breathing room between the Nearpane reservation and ordinary windows.
+    /// Kept independent from the product's own edge inset and visual shadow.
+    public static let avoidanceClearance: Double = 8
     public enum ReservationError: LocalizedError, Equatable {
         case narrowerThanPanel
 
@@ -41,17 +44,21 @@ public struct DesktopWorkArea: Equatable, Sendable {
                 throw WorkspaceFailure.invalidLayout
             }
             let panelWidth = settings.committedPanelThickness(in: extent, edge: edge)
-            let sideInset = min(settings.edgeInset(in: extent), extent - panelWidth)
+            let sideInset = edge == .top ? 0 : min(settings.edgeInset(in: extent), extent - panelWidth)
             let occupied = panelWidth + sideInset
+            // A persisted reservation remains an explicit minimum contract:
+            // reject it if it cannot contain the panel and its edge inset.
+            // Breathing room is additional and must never silently rewrite it.
             if let reserved = settings.measures[.reservedWidth] {
                 guard reserved.valid else { throw WorkspaceFailure.invalidLayout }
-                width = reserved.points(in: extent)
-                guard width >= occupied else { throw ReservationError.narrowerThanPanel }
+                let points = reserved.points(in: extent)
+                guard points >= occupied else { throw ReservationError.narrowerThanPanel }
+                width = points + Self.avoidanceClearance
             } else {
-                width = occupied
+                width = occupied + Self.avoidanceClearance
             }
         }
-        guard width >= 0, width < extent else { throw WorkspaceFailure.minimumSize }
+        guard width >= 0, width <= extent - PanelSizeMetrics.minimumSide else { throw WorkspaceFailure.minimumSize }
         self.display = display
         self.screen = screen
         ordinary = SurfaceRect(

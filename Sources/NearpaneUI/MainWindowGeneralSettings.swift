@@ -9,6 +9,7 @@ private typealias ViewState<Value> = State<Value>
 struct MainWindowGeneralSettings: View {
     let host: HostSession
     let menuVisibilityChanged: (Bool) -> Void
+    let permissions: ProductPermissions?
     @ViewState private var loginStatus: SMAppService.Status?
     @ViewState private var loginRefresh = 0
     @ViewState private var loginChanging = false
@@ -21,7 +22,16 @@ struct MainWindowGeneralSettings: View {
                     .disabled(loginChanging || loginStatus == nil)
                     .accessibilityIdentifier("settings-login-item")
                 if loginStatus == .requiresApproval {
-                    Button("在系统设置中允许…") { SMAppService.openSystemSettingsLoginItems() }
+                    Button("在系统设置中允许…") {
+                        guard let permissions else { SMAppService.openSystemSettingsLoginItems(); return }
+                        permissions.openRelatedSystemSettings {
+                            SMAppService.openSystemSettingsLoginItems()
+                            // This API has no result. Only an observed activation
+                            // of System Settings can actually withdraw the panel.
+                            return true
+                        }
+                    }
+                    .accessibilityIdentifier("settings-login-item-approval")
                 }
                 if let loginIssue { Text(loginIssue).font(.caption).foregroundStyle(.secondary) }
             }

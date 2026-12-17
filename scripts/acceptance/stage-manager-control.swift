@@ -29,13 +29,13 @@ func descendants(_ roots: [AXUIElement]) -> [AXUIElement] {
     }
     return result
 }
-func settingsElements(_ application: NSRunningApplication) -> [AXUIElement] {
+func windowElements(_ application: NSRunningApplication) -> [AXUIElement] {
     let root = AXUIElementCreateApplication(application.processIdentifier)
     AXUIElementSetMessagingTimeout(root, 0.3)
     return descendants(attribute(root, kAXWindowsAttribute) as? [AXUIElement] ?? [])
 }
 func stageSwitch(_ application: NSRunningApplication) -> AXUIElement? {
-    let matches = settingsElements(application).filter {
+    let matches = windowElements(application).filter {
         attribute($0, kAXIdentifierAttribute) as? String == "stage-manager-on"
     }
     return matches.count == 1 ? matches[0] : nil
@@ -83,16 +83,27 @@ func mentionsStageManager(_ text: [String]) -> Bool {
 struct StageModal {
     let elements: [AXUIElement]
     let text: [String]
-    var facts: Facts { ["observedText": text, "elements": elements.map(nodeFacts)] }
+    var facts: Facts {
+        var pid: pid_t = 0
+        _ = AXUIElementGetPid(elements[0], &pid)
+        return ["pid": pid, "observedText": text, "elements": elements.map(nodeFacts)]
+    }
 }
 func stageModals(_ elements: [AXUIElement]) -> [StageModal] {
     var result: [StageModal] = []
     for element in elements {
         let role = attribute(element, kAXRoleAttribute) as? String
         let subrole = attribute(element, kAXSubroleAttribute) as? String
-        guard role == kAXSheetRole || subrole == kAXDialogSubrole || subrole == kAXSystemDialogSubrole
-                || attribute(element, kAXModalAttribute) as? Bool == true else { continue }
+        let modal = role == kAXSheetRole || subrole == kAXDialogSubrole || subrole == kAXSystemDialogSubrole
+            || attribute(element, kAXModalAttribute) as? Bool == true
+        guard modal || role == kAXWindowRole else { continue }
         let contents = descendants([element])
+        // The ordinary Desktop & Dock page itself mentions Stage Manager.
+        // A non-modal window must contain an explicit Stage Manager confirmation.
+        guard modal || contents.contains(where: {
+            attribute($0, kAXRoleAttribute) as? String == kAXButtonRole
+                && attribute($0, kAXTitleAttribute) as? String == "Turn On Stage Manager"
+        }) else { continue }
         let text = observedText(contents)
         guard mentionsStageManager(text) else { continue }
         result.append(StageModal(elements: contents, text: text))
@@ -103,6 +114,42 @@ func stageModals(_ elements: [AXUIElement]) -> [StageModal] {
             other.elements[0] != candidate.elements[0] && candidate.elements.contains(other.elements[0])
         }
     }
+}
+// A system-owned introduction window is not necessarily a descendant
+// of System Settings. Limit the search to the installed Apple UI hosts.
+func systemStageModals() -> [StageModal] {
+    var result: [StageModal] = []
+    for (id, name) in [("com.apple.WindowManager", "WindowManager"),
+                       ("com.apple.controlcenter", "ControlCenter"), ("com.apple.dock", "Dock")] {
+        for host in NSRunningApplication.runningApplications(withBundleIdentifier: id) {
+            guard host.bundleURL?.standardizedFileURL.path == "/System/Library/CoreServices/\(name).app" else { continue }
+            result.append(contentsOf: stageModals(windowElements(host)))
+        }
+    }
+    return result
+}
+
+// A frontmost Settings PID and a point inside AXFrame do not establish
+// that a physical click would reach the switch. Record the system hit,
+// without copying titles or text from any overlying window.
+func switchHit(_ control: AXUIElement, at point: CGPoint) -> Facts {
+    let root = AXUIElementCreateSystemWide()
+    AXUIElementSetMessagingTimeout(root, 0.3)
+    var hit: AXUIElement?
+    let status = AXUIElementCopyElementAtPosition(root, Float(point.x), Float(point.y), &hit)
+    var facts: Facts = ["axError": status.rawValue, "matches": false, "point": [point.x, point.y]]
+    guard status == .success, var element = hit else { return facts }
+    var pid: pid_t = 0
+    if AXUIElementGetPid(element, &pid) == .success { facts["hitPID"] = pid }
+    for _ in 0..<8 {
+        if CFEqual(element, control) {
+            facts["matches"] = true
+            break
+        }
+        guard let parent = attribute(element, kAXParentAttribute), CFGetTypeID(parent) == AXUIElementGetTypeID() else { break }
+        element = parent as! AXUIElement
+    }
+    return facts
 }
 func saveJSON(_ name: String, _ facts: Facts) {
     guard let path = ProcessInfo.processInfo.environment["NEARPANE_STAGE_MANAGER_DIAGNOSTICS"] else { return }
@@ -222,6 +269,12 @@ func clickStageSwitch(_ settings: NSRunningApplication, original: Bool) -> Facts
         facts["reason"] = "The pointer or latest visible Stage switch no longer matches the intended click"
         return facts
     }
+    let hit = switchHit(latest, at: point)
+    facts["hit"] = hit
+    guard hit["matches"] as? Bool == true else {
+        facts["reason"] = "The actual hit is not the unique Stage Manager switch"
+        return facts
+    }
     for event in [down, up] {
         event.flags = []
         event.setIntegerValueField(.mouseEventClickState, value: 1)
@@ -291,7 +344,7 @@ func revealStageSwitch(_ settings: NSRunningApplication) -> AXUIElement? {
     return nil
 }
 func diagnose(_ name: String, settings: NSRunningApplication?, details: Facts = [:]) {
-    let elements = settings.map(settingsElements) ?? []
+    let elements = settings.map(windowElements) ?? []
     let controls = elements.filter {
         let identifier = attribute($0, kAXIdentifierAttribute) as? String ?? ""
         return identifier.hasPrefix("stage-manager") || mentionsStageManager(observedText([$0]))
@@ -394,6 +447,11 @@ func controlStage() -> Int {
     let target = arguments[2] == "read" ? original : arguments[2] == "on"
     // Persist the original value before any action, including if the caller later times out.
     saveJSON("state.json", ["original": original, "requested": target, "settingsOriginallyOpen": originallyOpen])
+    guard diagnosticErrors.isEmpty else {
+        emit(["status": "FAIL", "original": original, "changed": false,
+              "reason": "Could not checkpoint the original Stage Manager setting"])
+        return 1
+    }
     diagnose("before", settings: settings, details: ["original": original, "requested": target])
     if original == target {
         emit(["status": "OK", "original": original, "current": original, "changed": false])
@@ -414,17 +472,33 @@ func controlStage() -> Int {
               "reason": "Stage Manager switch was not confirmed inside its scroll area and Settings window before interaction"])
         return 1
     }
+    guard !target || (stageModals(windowElements(settingsForReveal)).isEmpty && systemStageModals().isEmpty) else {
+        emit(["status": "NOT_RUN", "original": original, "changed": false,
+              "reason": "A Stage Manager prompt was already present before the fixture requested any change"])
+        return 0
+    }
     let switchAction: Facts
     let submitted: Bool
-    if CGPreflightPostEventAccess() {
-        // Choose one interaction. Never AXPress and then click a switch whose
-        // first request may still be in flight and toggle it back off.
+    if actionNames(visibleControl).names.contains("AXPress") {
+        // Prefer the advertised action on the exact AX element. The previous
+        // coordinate click could be posted without changing its value. A
+        // timeout is ambiguous: verify the readback, never toggle a second time.
+        let hit = switchHit(visibleControl, at: CGPoint(x: bounds.midX, y: bounds.midY))
+        let before = nodeFacts(visibleControl)
+        guard settingsForReveal.isActive, let fresh = stageSwitch(settingsForReveal),
+              frame(fresh) == bounds, stageViewport(fresh).visible?.contains(bounds) == true,
+              attribute(fresh, kAXEnabledAttribute) as? Bool == true,
+              (attribute(fresh, kAXValueAttribute) as? NSNumber)?.boolValue == original else {
+            emit(["status": "FAIL", "original": original, "changed": false,
+                  "reason": "System Settings lost focus or the switch changed before AXPress"])
+            return 1
+        }
+        let pressed = AXUIElementPerformAction(fresh, kAXPressAction as CFString)
+        switchAction = ["action": kAXPressAction, "axError": pressed.rawValue, "control": before, "hit": hit]
+        submitted = pressed == .success || pressed == .cannotComplete
+    } else {
         switchAction = clickStageSwitch(settingsForReveal, original: original)
         submitted = switchAction["posted"] as? Bool == true
-    } else {
-        let pressed = AXUIElementPerformAction(visibleControl, kAXPressAction as CFString)
-        switchAction = ["action": kAXPressAction, "axError": pressed.rawValue, "control": nodeFacts(visibleControl)]
-        submitted = pressed == .success
     }
     saveJSON("switch-action.json", switchAction)
     guard submitted else {
@@ -439,12 +513,13 @@ func controlStage() -> Int {
     var observedModal = false
     repeat {
         if let settings {
-            let elements = settingsElements(settings)
+            let elements = windowElements(settings)
             let switches = elements.filter { attribute($0, kAXIdentifierAttribute) as? String == "stage-manager-on" }
             lastReadback = switches.count == 1 ? (attribute(switches[0], kAXValueAttribute) as? NSNumber)?.boolValue : nil
-            let modals = stageModals(elements)
+            let modals = stageModals(elements) + (target ? systemStageModals() : [])
             if !modals.isEmpty, !observedModal {
                 observedModal = true
+                saveJSON("stage-confirmations.json", ["modals": modals.map(\.facts)])
                 diagnose("modal-observed", settings: settings)
             }
             if target, confirmation == nil, modals.count == 1 {
@@ -461,7 +536,7 @@ func controlStage() -> Int {
                     confirmation = ["observedText": modals[0].text, "button": button, "action": kAXPressAction,
                                     "axError": action.rawValue]
                     saveJSON("confirmation-action.json", confirmation!)
-                    if action != .success { break }
+                    if action != .success && action != .cannotComplete { break }
                     end = Date().addingTimeInterval(8)
                 }
             }

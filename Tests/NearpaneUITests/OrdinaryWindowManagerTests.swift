@@ -198,13 +198,16 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
         #expect(a.writes == 0 && b.writes == 0)
         for left in [false, true] {
             try await windows.place(drop(left, life: xLife), allowed: { true })
-            #expect((left ? a : b).frame == .init(width: 420, height: 800))
-            #expect((left ? b : a).frame == .init(x: 420, width: 420, height: 800))
+            #expect((left ? a : b).frame == .init(width: 416, height: 800))
+            #expect((left ? b : a).frame == .init(x: 416, width: 416, height: 800))
             #expect(manager.activeIDs.isEmpty && !manager.blocked && !FileManager.default.fileExists(atPath: env.journal.path))
             let stored = feed.groups.groups(on: try #require(UUID(uuidString: world.space.display)))
             let pair = try #require(stored.first { $0.members.count == 2 })
             #expect(Set(pair.members.map { $0.windowHint.number }) == [a.id.number, b.id.number])
-            #expect(pair.members.allSatisfy { $0.layout?.width == 0.42 })
+            #expect(pair.members.allSatisfy { member in
+                guard let width = member.layout?.width else { return false }
+                return abs(width - 0.42) < 0.005
+            })
             #expect(other.writes == 0 && other.frame == other.original)
         }
         world.sticky.insert(a.id.number)
@@ -315,12 +318,12 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
         try await manager.confirm(plan, context: env.context)
         try await manager.editPair(leftPercent: 60, swap: false, context: env.context)
         try await manager.placeSidebarPair(left: b, right: a, desktop: world.space, context: env.context, current: { true })
-        #expect(b.frame == .init(width: 504, height: 800) && a.frame == .init(x: 504, width: 336, height: 800))
+        #expect(b.frame == .init(width: 499, height: 800) && a.frame == .init(x: 499, width: 333, height: 800))
         let third = try await manager.prepare([c], context: env.context)
         try await manager.confirm(third, context: env.context)
         let frame = c.frame, writes = c.writes
         try await manager.placeSidebarPair(left: a, right: b, desktop: world.space, context: env.context, current: { true })
-        #expect(a.frame.width == 420 && b.frame.x == 420)
+        #expect(a.frame.width == 416 && b.frame.x == 416)
         #expect(c.frame == frame && c.writes == writes && Set(manager.activeIDs) == [a.id, b.id, c.id])
         try await manager.stop()
     }
@@ -351,12 +354,12 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
         #expect(a.writes == 0 && manager.activeIDs.isEmpty)
         await automation.start(choice)
         try await world.until { manager.verifiedIDs.contains(a.id) && !manager.busy }
-        #expect(a.frame == .init(width: 840, height: 800))
+        #expect(a.frame == .init(width: 832, height: 800))
         world.windows.append(b); feed.changed()
         try await world.until { manager.verifiedIDs.contains(b.id) && !manager.busy }
         try await world.until { automation.notice.contains("新窗口已在本桌面分屏") }
-        #expect(a.frame == .init(width: 420, height: 800))
-        #expect(b.frame == .init(x: 420, width: 420, height: 800))
+        #expect(a.frame == .init(width: 416, height: 800))
+        #expect(b.frame == .init(x: 416, width: 416, height: 800))
         let writes = [a.writes,b.writes]
         feed.observe(false); feed.changed()
         try await Task.sleep(for: .milliseconds(260))
@@ -384,7 +387,7 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
         #expect(status.contains("未授权") && manager.activeIDs == [sibling.id] && !manager.blocked)
         await manager.poll()
         #expect(moved.writes == oldWrites)
-        #expect(sibling.frame == .init(width: 840, height: 800))
+        #expect(sibling.frame == .init(width: 832, height: 800))
         try await manager.performUserAction { try await manager.stop() }
         #expect(moved.writes == oldWrites && sibling.frame == sibling.original)
     }
@@ -406,8 +409,8 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
         }
         #expect(notice.contains("等待核对"))
         try await world.until { manager.verifiedIDs.contains(arrival.id) && !manager.busy }
-        #expect(old.frame == .init(width: 420, height: 800))
-        #expect(arrival.frame == .init(x: 420, width: 420, height: 800))
+        #expect(old.frame == .init(width: 416, height: 800))
+        #expect(arrival.frame == .init(x: 416, width: 416, height: 800))
         #expect(!auto.notice.contains("创建"))
         try await manager.performUserAction { try await manager.stop() }
     }
@@ -567,9 +570,9 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
         s.context.settings.visualStyleRevision = 0
         s.context.settings.measures[.panelWidth] = .init(183.75)
         let review = try await manager.prepare([a, b, c], context: s.context)
-        #expect(review.proposed[c.id] == SurfaceRect(x: 0, y: 25, width: 643, height: 923))
-        #expect(review.proposed[a.id] == SurfaceRect(x: 643, y: 25, width: 643, height: 462))
-        #expect(review.proposed[b.id] == SurfaceRect(x: 643, y: 487, width: 643, height: 461))
+        #expect(review.proposed[c.id] == SurfaceRect(x: 0, y: 25, width: 639, height: 923))
+        #expect(review.proposed[a.id] == SurfaceRect(x: 639, y: 25, width: 639, height: 462))
+        #expect(review.proposed[b.id] == SurfaceRect(x: 639, y: 487, width: 639, height: 461))
         try await manager.confirm(review, context: s.context)
         let tile = a.frame
         var dragged = tile
@@ -686,10 +689,11 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
         anchor.nextCreation = eligible
         await manager.checkNewWindows()
         #expect(manager.activeIDs == [anchor.id, eligible.id] && eligible.writes == 1)
-        // A new V2.3 profile reserves 240pt plus the 6pt screen-edge inset.
-        // New-window admission divides the remaining 754pt equally.
-        #expect(anchor.frame == SurfaceRect(width: 377, height: 800))
-        #expect(eligible.frame == SurfaceRect(x: 377, width: 377, height: 800))
+        // The sidebar is flush to the edge. Divide the remaining 752 pt after
+        // its 240 pt width and the independent 8 pt avoidance clearance.
+        let half = (1000 - 240 - DesktopWorkArea.avoidanceClearance) / 2
+        #expect(anchor.frame == SurfaceRect(width: half, height: 800))
+        #expect(eligible.frame == SurfaceRect(x: half, width: half, height: 800))
         await manager.checkNewWindows()
         #expect(eligible.writes == 1)
         try manager.pause()

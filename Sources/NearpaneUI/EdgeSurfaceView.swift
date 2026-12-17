@@ -15,6 +15,7 @@ public struct EdgeSurfaceView: View {
     @ViewState private var scrollOffset = 0.0
     @ViewState private var localDomainSelection = DualSurfaceSelection()
     @ViewState private var localNotebookEditorSession = NotebookTextEditor.Session()
+    @ViewState private var localTaskBoardSession = TaskBoardSession()
     @ViewState private var fileDropTargeted = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -227,6 +228,18 @@ public struct EdgeSurfaceView: View {
             activeID == BuiltinCatalog.desktop && display.interactionVisible, on: id)
     }
 
+    /// In a shared-height column, point the keys at the same edge as the
+    /// panel. Fullscreen uses its own draggable top coordinate on every edge.
+    private var columnKeyAlignment: Alignment {
+        guard display?.isFullscreenPresentation != true else { return .top }
+        if selectedEdge.isHorizontal { return selectedEdge == .bottom ? .bottom : .top }
+        switch settings.anchor {
+        case .top: return .top
+        case .center: return .center
+        case .bottom: return .bottom
+        }
+    }
+
     private func moduleContents(composition: DualSurfaceLayout, preferences: [ModulePreference]) -> some View {
         let layout = composition.content
         let activeID = composition.activeModuleID
@@ -255,17 +268,38 @@ public struct EdgeSurfaceView: View {
                 DomainButtonBoard(host: host, selection: domainSelection, preferences: preferences,
                     edge: selectorEdge, thickness: selectorEdge.isHorizontal ? rect.height : rect.width,
                     settings: settings, modules: modules,
-                    captureSessionActive: captureActive, openManagement: openManagement)
+                    captureSessionActive: captureActive,
+                    keyAlignment: composition.column == nil ? .top : columnKeyAlignment)
                     .place(in: rect)
                     .opacity(showsOverflow ? 0 : 1)
                     .allowsHitTesting(!showsOverflow)
                     .accessibilityHidden(showsOverflow)
             }
+            if activeID == BuiltinCatalog.screenshots, !captureActive, !showsOverflow,
+               let board = composition.buttonBoard {
+                // The camera always starts capture. Only an idle image tray
+                // offers a separate way back to the buttons, at the seam.
+                let seam = TrayCollapsePlacement(board: board, column: composition.column,
+                                                  horizontal: layout.isHorizontal)
+                Button {
+                    guard !captureActive, domainSelection.activeModuleID == BuiltinCatalog.screenshots else { return }
+                    domainSelection.closeDomain()
+                } label: {
+                    Image(systemName: seam.symbol)
+                        .font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("收起截图板").accessibilityLabel("收起截图板")
+                .accessibilityIdentifier("tray-collapse-workspace")
+                .place(in: seam.rect)
+            }
             if let rect = composition.overflowBoard {
                 DomainButtonOverflowBoard(host: host, selection: domainSelection, preferences: preferences,
                     edge: selectorEdge, thickness: selectorEdge.isHorizontal ? rect.height : rect.width,
                     settings: settings, modules: modules,
-                    captureSessionActive: captureActive, openManagement: openManagement)
+                    captureSessionActive: captureActive)
                     .place(in: rect)
                     .zIndex(50)
             }
@@ -307,7 +341,9 @@ public struct EdgeSurfaceView: View {
                     EmptyView()
                     #endif
                 case BuiltinCatalog.tasks:
-                    if let notebook = modules?.notebook { TaskBoardCard(notebook: notebook) }
+                    if let notebook = modules?.notebook {
+                        TaskBoardCard(notebook: notebook, session: display?.taskBoardSession ?? localTaskBoardSession)
+                    }
                 case BuiltinCatalog.memo:
                     if let notebook = modules?.notebook { notes(notebook) }
                 case BuiltinCatalog.lyrics:
@@ -481,5 +517,27 @@ private extension View {
         frame(width: rect.width, height: rect.height, alignment: .topLeading)
             .clipped().offset(x: rect.x, y: rect.y)
             .accessibilitySortPriority(-rect.y - rect.x)
+    }
+}
+
+/// The eight-point gap and four points of padding on either side are
+/// independent of the active buttons, thumbnails and outer resize grip.
+struct TrayCollapsePlacement {
+    let rect: SurfaceRect
+    let symbol: String
+
+    init(board: SurfaceRect, column: SurfaceEdge?, horizontal: Bool) {
+        let gap = DualSurfacePolicy.boardGap
+        if column != nil || horizontal {
+            let right = column == .right
+            let x = right ? board.x - gap : board.x + board.width
+            rect = SurfaceRect(x: x - 4, y: board.y + (board.height - 40) / 2,
+                               width: gap + 8, height: 40)
+            symbol = right ? "chevron.right" : "chevron.left"
+        } else {
+            rect = SurfaceRect(x: board.x + (board.width - 40) / 2, y: board.y + board.height - 4,
+                               width: 40, height: gap + 8)
+            symbol = "chevron.up"
+        }
     }
 }

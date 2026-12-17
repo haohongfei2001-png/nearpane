@@ -142,6 +142,146 @@ struct TrayCaptureSessionTests {
         try #require(ready(), "Timed out waiting for \(stage). \(diagnostics())")
     }
 
+    @Test func systemCaptureUsesNativeScreenshotToolbarWithoutChangingOwnedWindowCapture() {
+        let output = URL(fileURLWithPath: "/tmp/nearpane-system-capture.png")
+        #expect(MacSystemCaptureProcess.arguments(output: output, ownedWindow: nil) ==
+            ["-i", "-U", "-t", "png", output.path])
+        #expect(MacSystemCaptureProcess.arguments(output: output, ownedWindow: 41) ==
+            ["-x", "-o", "-l", "41", "-t", "png", output.path])
+    }
+
+    @Test func ordinaryRegionDragStillCapturesOnReleaseWithoutAnotherAction() async throws {
+        let f = try CaptureFixture()
+        try await f.open()
+        f.controller.pointerDown(at: CGPoint(x: 100, y: 200))
+        f.controller.pointerDragged(to: CGPoint(x: 240, y: 290))
+        f.controller.pointerUp(at: CGPoint(x: 250, y: 300))
+        try await until { f.output.pending != nil }
+        #expect(f.output.requests.count == 1)
+        #expect(f.output.requests.first?.target.rect == CGRect(x: 100, y: 200, width: 150, height: 100))
+        #expect(f.output.requests.first?.target.quartzRect == CGRect(x: 100, y: 600, width: 150, height: 100))
+        try f.output.finish(in: f.root)
+        try await until { f.module.rows.count == 1 }
+        #expect(f.controller.isActive && f.module.captureSelection == .region)
+        await f.close()
+    }
+
+    @Test func regionPrecisionModifiersKeepTheVisibleFrameWhenPressedOrReleased() {
+        let display = InteractiveScreenshotDisplay(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            quartzFrame: CGRect(x: 0, y: 0, width: 1440, height: 900), scale: 2)
+        var drag = InteractiveScreenshotRegionDrag(start: CGPoint(x: 100, y: 100))
+        func update(_ point: CGPoint, _ flags: NSEvent.ModifierFlags = []) {
+            drag.update(to: point, modifiers: flags, translating: false, displays: [display])
+        }
+        update(CGPoint(x: 200, y: 150))
+        update(CGPoint(x: 230, y: 152), [.shift])
+        update(CGPoint(x: 235, y: 180), [.shift])
+        let constrained = CGRect(x: 100, y: 100, width: 135, height: 50)
+        #expect(drag.rect(displays: [display]) == constrained)
+        update(CGPoint(x: 235, y: 180))
+        update(CGPoint(x: 235, y: 180), [.option])
+        #expect(drag.rect(displays: [display]) == constrained)
+        update(CGPoint(x: 245, y: 185), [.option])
+        let centered = CGRect(x: 90, y: 95, width: 155, height: 60)
+        #expect(drag.rect(displays: [display]) == centered)
+        #expect(centered.midX == constrained.midX && centered.midY == constrained.midY)
+        update(CGPoint(x: 245, y: 185))
+        #expect(drag.rect(displays: [display]) == centered)
+    }
+
+    @Test func regionTranslationKeepsSizeAtFractionalCoordinatesAndDesktopEdges() {
+        let display = InteractiveScreenshotDisplay(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            quartzFrame: CGRect(x: 0, y: 0, width: 1440, height: 900), scale: 2)
+        var drag = InteractiveScreenshotRegionDrag(start: CGPoint(x: 10.25, y: 20.25))
+        drag.update(to: CGPoint(x: 110.25, y: 80.25), modifiers: [], translating: false, displays: [display])
+        #expect(drag.rect(displays: [display]) == CGRect(x: 10, y: 20, width: 101, height: 61))
+        for point in [CGPoint(x: 110.25, y: 80.25), CGPoint(x: 110.75, y: 80.75), CGPoint(x: 111.25, y: 81.25)] {
+            drag.update(to: point, modifiers: [], translating: true, displays: [display])
+            #expect(drag.rect(displays: [display])?.size == CGSize(width: 101, height: 61))
+        }
+        #expect(drag.rect(displays: [display]) == CGRect(x: 11, y: 21, width: 101, height: 61))
+        drag.update(to: CGPoint(x: 1511.25, y: 81.25), modifiers: [], translating: true, displays: [display])
+        #expect(drag.rect(displays: [display]) == CGRect(x: 1339, y: 21, width: 101, height: 61))
+        drag.update(to: CGPoint(x: 1501.25, y: 81.25), modifiers: [], translating: true, displays: [display])
+        #expect(drag.rect(displays: [display]) == CGRect(x: 1329, y: 21, width: 101, height: 61))
+    }
+
+    @Test func nativeRegionEventsCommitTheMovedAndConstrainedSelection() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-region-events-" + UUID().uuidString)
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let frame = CGRect(x: desktop.isNull ? 10_000 : desktop.maxX + 2048,
+                           y: desktop.isNull ? 10_000 : desktop.maxY + 2048, width: 600, height: 400)
+        let display = InteractiveScreenshotDisplay(id: 1, frame: frame,
+            quartzFrame: CGRect(x: frame.minX, y: 0, width: frame.width, height: frame.height), scale: 1)
+        let output = CaptureFixtureOutput(); output.excludesHostWindows = true
+        let controller = InteractiveScreenshotController(outputDirectory: root,
+            permission: CaptureFixturePermission(), capturer: output, displays: { [display] },
+            windows: { [] }, presentsPanels: true)
+        controller.start(mode: .region)
+        defer {
+            controller.cancel()
+            if let pending = output.pending { output.pending = nil; pending.resume(throwing: CancellationError()) }
+            try? FileManager.default.removeItem(at: root)
+        }
+        let number = try #require(controller.selectionWindowIDs.first)
+        let panel = try #require(NSApp.windows.first { $0.windowNumber == number })
+        let view = try #require(panel.contentView)
+        func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat,
+                   flags: NSEvent.ModifierFlags = []) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: y), modifierFlags: flags,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: number, context: nil,
+                eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
+        }
+        func space(_ type: NSEvent.EventType) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: number, context: nil,
+                characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49))
+        }
+        // Invoke the real AppKit handlers, including Space down/up. This catches
+        // a view that draws a moved rectangle but submits the initial endpoints.
+        view.mouseDown(with: try mouse(.leftMouseDown, 20, 20))
+        view.mouseDragged(with: try mouse(.leftMouseDragged, 120, 80))
+        view.keyDown(with: try space(.keyDown))
+        view.mouseDragged(with: try mouse(.leftMouseDragged, 140, 90))
+        view.keyUp(with: try space(.keyUp))
+        view.mouseDragged(with: try mouse(.leftMouseDragged, 160, 110, flags: [.shift]))
+        view.mouseUp(with: try mouse(.leftMouseUp, 160, 110, flags: [.shift]))
+        try await until { output.pending != nil }
+        #expect(output.requests.count == 1)
+        #expect(output.requests.first?.target.rect == CGRect(x: frame.minX + 40, y: frame.minY + 30, width: 120, height: 60))
+        #expect(output.requests.first?.target.quartzRect == CGRect(x: frame.minX + 40, y: 310, width: 120, height: 60))
+        #expect(panel.isVisible && controller.isActive)
+    }
+
+    @Test func movedRegionUsesItsFinalDisplayAndCoordinateScale() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-region-display-" + UUID().uuidString)
+        let left = InteractiveScreenshotDisplay(id: 2, frame: CGRect(x: -400, y: 0, width: 400, height: 900),
+            quartzFrame: CGRect(x: -400, y: 0, width: 400, height: 900), scale: 2)
+        let right = InteractiveScreenshotDisplay(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            quartzFrame: CGRect(x: 0, y: 0, width: 1440, height: 900), scale: 1)
+        let output = CaptureFixtureOutput()
+        let controller = InteractiveScreenshotController(outputDirectory: root,
+            permission: CaptureFixturePermission(), capturer: output, displays: { [left, right] },
+            windows: { [] }, presentsPanels: false)
+        controller.start(mode: .region)
+        defer {
+            controller.cancel()
+            if let pending = output.pending { output.pending = nil; pending.resume(throwing: CancellationError()) }
+            try? FileManager.default.removeItem(at: root)
+        }
+        controller.pointerDown(at: CGPoint(x: -250, y: 100))
+        controller.pointerDragged(to: CGPoint(x: -150, y: 160))
+        controller.pointerDragged(to: CGPoint(x: 100, y: 200), translating: true)
+        controller.pointerUp(at: CGPoint(x: 100, y: 200), translating: true)
+        try await until { output.pending != nil }
+        let target = try #require(output.requests.first?.target)
+        #expect(target.rect == CGRect(x: 0, y: 140, width: 100, height: 60))
+        #expect(target.quartzRect == CGRect(x: 0, y: 700, width: 100, height: 60))
+        #expect(target.displays == [right])
+        #expect(target.topology == [left, right])
+    }
+
     @Test func filteredCaptureKeepsSelectionVisibleAndRestoresStationaryPointerFeedback() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-continuous-capture-" + UUID().uuidString)
@@ -647,7 +787,7 @@ struct TrayCaptureSessionTests {
     }
 
     @Test(arguments: [false, true])
-    func boardModeColumnHasThreeFullSizedTargetsAndOneMovingExit(disableAnimations: Bool) async throws {
+    func boardModeColumnUsesOneFixedSlotForThreeIconOnlyTargets(disableAnimations: Bool) async throws {
         let f = try CaptureFixture(defaultMode: .window)
         try f.module.start()
         await f.module.connect()
@@ -661,40 +801,70 @@ struct TrayCaptureSessionTests {
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         panel.level = .floating
-        let view = NSHostingView(rootView: HStack(spacing: 8) {
-            TrayCaptureModeColumn(module: f.module).padding(6)
+        let view = NSHostingView(rootView: HStack(alignment: .top, spacing: 8) {
+            TrayCaptureModeColumn(module: f.module).frame(width: 56, height: 56)
             TraySurface(f.module, left: true, settings: .init(), imagesOnly: true)
                 .frame(width: 240, height: 144)
         }
-        .frame(width: size.width, height: size.height)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
         .environment(\.accessibilityEnabled, true)
         .transaction { $0.disablesAnimations = disableAnimations })
         panel.contentView = view
         panel.orderFront(nil)
         defer { panel.orderOut(nil); panel.close(); f.module.stop() }
+
         for (index, mode) in TrayCapture.menuCases.enumerated() {
             let id = "tray-capture-mode-" + String(describing: mode)
             if index > 0 {
                 let button = try #require(Self.accessibilityNode(id, in: panel))
                 #expect(Self.accessibilityPress(button))
             }
-            try await until("moving the active cover to its configured row") {
+            try await until("selecting a mode inside the fixed camera slot", diagnostics: {
+                let cover = Self.accessibilityNode("tray-capture-cancel", in: panel)
+                let frame = cover.map(Self.accessibilityFrame)
+                return "selection=\(String(describing: f.module.captureSelection)) active=\(f.module.captureSessionActive) " +
+                    "controller=\(f.controller.currentMode) level=\(panel.level.rawValue) " +
+                    "frame=\(String(describing: frame)) panel=\(panel.frame)"
+            }) {
                 view.layoutSubtreeIfNeeded()
                 guard let cancel = Self.accessibilityNode("tray-capture-cancel", in: panel) else { return false }
                 let frame = Self.accessibilityFrame(cancel)
-                return frame.width >= 56 && frame.height >= 56 && panel.frame.contains(frame)
-                    && abs(panel.frame.maxY - frame.midY - CGFloat(34 + 60 * index)) < 1
+                let expectedWidth = 56.0 / 3.0
+                let expectedMinX = panel.frame.minX + CGFloat(index) * expectedWidth
+                return abs(frame.width - expectedWidth) < 1 && abs(frame.height - 56) < 1
+                    && panel.frame.contains(frame)
+                    && abs(panel.frame.maxY - frame.midY - 28) < 1
+                    && abs(frame.minX - expectedMinX) < 1
+                    && f.module.captureSelection != nil
+                    && f.controller.isActive
                     && panel.level == InteractiveScreenshotController.controlsWindowLevel
             }
+            let activeCover = try #require(Self.accessibilityNode("tray-capture-cancel", in: panel))
+            let frame = Self.accessibilityFrame(activeCover)
+            let title = try #require(Self.objectValue(activeCover, "accessibilityLabel") as? String)
+            #expect(title.contains(mode.label) && title.contains("退出截图"))
             #expect(Self.accessibilityNode(id, in: panel) == nil)
             #expect(Self.accessibilityNode("tray-camera-entry", in: panel) == nil)
             #expect(Self.accessibilityNode("screenshot-capture-controls", in: panel) == nil)
             #expect(f.controller.currentMode == mode.mode && f.module.captureSelection == mode)
             #expect(f.module.defaultCapture == .window && f.output.requests.isEmpty)
+            #expect(abs(frame.minX - (panel.frame.minX + CGFloat(index) * (56.0 / 3.0))) < 1)
+            for other in TrayCapture.menuCases where other != mode {
+                let otherID = "tray-capture-mode-" + String(describing: other)
+                let otherButton = try #require(Self.accessibilityNode(otherID, in: panel))
+                #expect(Self.objectValue(otherButton, "accessibilityLabel") as? String == other.label)
+                #expect((Self.objectValue(otherButton, "accessibilityHelp") as? String ?? "").isEmpty)
+            }
+            #expect(!Self.accessibilityNodes(in: panel).contains { node in
+                Self.objectValue(node, "accessibilityRole") as? String == "AXStaticText" &&
+                TrayCapture.menuCases.contains { action in
+                    Self.objectValue(node, "accessibilityLabel") as? String == action.label
+                }
+            })
         }
         let cancel = try #require(Self.accessibilityNode("tray-capture-cancel", in: panel))
         #expect(Self.accessibilityPress(cancel))
-        try await until("releasing capture controls") { panel.level == .floating }
+        try await until("releasing fixed-slot capture controls") { panel.level == .floating }
         #expect(!f.controller.isActive && f.output.requests.isEmpty)
         #expect(!panel.isKeyWindow && !panel.isMainWindow)
         await f.close()

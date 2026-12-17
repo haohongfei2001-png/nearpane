@@ -52,7 +52,7 @@ enum UnifiedWorkbenchAcceptance {
             let active = try await cameraControls(.window, in: panel, modules: modules,
                                                   diagnostics: output, name: name)
             try check(name, active,
-                      detail: "One camera click must start the fresh profile's default window selection, expose the image tray and replace the button with three vertical targets. Screen capture preflight: \(CGPreflightScreenCaptureAccess()).",
+                      detail: "One camera click must start the fresh profile's default window selection, expose the image tray and partition the original 56 × 56 camera slot into three equal-width targets. Screen capture preflight: \(CGPreflightScreenCaptureAccess()).",
                       required: true)
         }
 
@@ -523,12 +523,14 @@ enum UnifiedWorkbenchAcceptance {
                     }
                     let thickness = side.isHorizontal ? frame.height : frame.width
                     let expectedThickness = side.isHorizontal ? 192.0 : 240.0
+                    let topAnchored = side == .bottom || abs(frame.maxY - visible.y - visible.height) <= 1
                     try check("sidebar-native-edge-" + side.rawValue,
-                              panel.isVisible && abs(clearance - WorkbenchVisualPolicy.outerEdgeInset) <= 1 && abs(thickness - expectedThickness) <= 1,
-                              detail: "Actual NSPanel frame \(frame); default edge clearance \(WorkbenchVisualPolicy.outerEdgeInset) pt and thickness \(expectedThickness) pt. Isolated content; no ordinary-window reservation qualification.")
+                              panel.isVisible && abs(clearance) <= 1 && topAnchored && abs(thickness - expectedThickness) <= 1,
+                              detail: "Actual NSPanel frame \(frame); docked outer edge touches visibleFrame, top anchors touch its upper boundary, and thickness is \(expectedThickness) pt. Isolated content; no ordinary-window reservation qualification.")
                     if side == .left {
                         let originalFrame = window.frame
                         let desktopFrame = NSRect(x: visible.x, y: visible.y, width: visible.width, height: visible.height)
+                        let minimumGap = CGFloat(DesktopWorkArea.avoidanceClearance)
                         defer { window.setFrame(originalFrame, display: window.isVisible) }
                         navigation.showModules()
                         window.makeKeyAndOrderFront(nil)
@@ -538,12 +540,18 @@ enum UnifiedWorkbenchAcceptance {
                             let overlap = main.intersection(sidebarFrame)
                             let clear = window.isVisible && panel.isVisible && singleMainWindow() &&
                                 window.windowNumber == originalNumber && !window.inLiveResize && NSEvent.pressedMouseButtons == 0 &&
-                                desktopFrame.insetBy(dx: -1, dy: -1).contains(main) && main.minX >= sidebarFrame.maxX - 1 &&
+                                desktopFrame.insetBy(dx: -1, dy: -1).contains(main) &&
+                                main.minX >= sidebarFrame.maxX + minimumGap - 1 &&
                                 (overlap.isNull || overlap.width <= 1 || overlap.height <= 1)
                             mainWindowGeometry.append([
                                 "phase": phase, "uptime": ProcessInfo.processInfo.systemUptime,
                                 "windowNumber": window.windowNumber, "mainFrame": NSStringFromRect(main),
+                                "contentSize": NSStringFromSize(window.contentRect(forFrameRect: main).size),
+                                "contentMinimum": NSStringFromSize(window.contentMinSize),
+                                "outerMinimum": NSStringFromSize(window.frameRect(forContentRect:
+                                    NSRect(origin: .zero, size: window.contentMinSize)).size),
                                 "sidebarFrame": NSStringFromRect(sidebarFrame), "visibleFrame": NSStringFromRect(desktopFrame),
+                                "clearance": main.minX - sidebarFrame.maxX, "minimumClearance": minimumGap,
                                 "requestedFrame": requested.map(NSStringFromRect) as Any? ?? NSNull(),
                                 "liveResize": window.inLiveResize, "pressedMouseButtons": NSEvent.pressedMouseButtons,
                                 "clear": clear
@@ -590,6 +598,25 @@ enum UnifiedWorkbenchAcceptance {
                         try check("main-window-resize-navigation-restored", navigation.selectedSectionIdentifier == "modules" && navigationConverged,
                                   detail: "A second physical click restores the existing module page, with the same main window still clear of the sidebar after its navigation layout settles.", required: true)
                         pictures.append(try await capture(window, name: "main-window-resize-clearance", to: output))
+
+                        // AX observations alternated between 550 and 552. Feed
+                        // the same outer size to the NSWindow twice, and check
+                        // both against the native content minimum independently.
+                        let fitted = window.frame
+                        let request = NSRect(x: fitted.minX, y: fitted.maxY - 550, width: 740, height: 550)
+                        let available = NSSize(width: desktopFrame.maxX - panel.frame.maxX - minimumGap, height: desktopFrame.height)
+                        let nativeMinimum = window.frameRect(forContentRect:
+                            NSRect(x: 0, y: 0, width: 740, height: 520)).size
+                        let expected = NSSize(width: min(available.width, max(request.width, nativeMinimum.width)),
+                                              height: min(available.height, max(request.height, nativeMinimum.height)))
+                        for attempt in 1...2 {
+                            window.setFrame(request, display: true)
+                            _ = observeMainWindow("minimum-request-\(attempt)", requested: request)
+                            let clear = try await waitForMainWindow("minimum-readback-\(attempt)")
+                            try check("main-window-native-minimum-\(attempt)", clear && window.frame.size == expected,
+                                      detail: "Requested \(request.size), native minimum \(nativeMinimum), available \(available), actual \(window.frame.size).",
+                                      required: true)
+                        }
                     }
                     pictures.append(try await capture(panel, name: "sidebar-native-" + side.rawValue, to: output))
                     if side == .bottom {
@@ -745,14 +772,33 @@ enum UnifiedWorkbenchAcceptance {
         guard !nativeSemanticFrames(in: panel).contains(where: { row in
             forbidden.contains(row.identifier) && row.frame.map { panel.frame.intersects($0) } == true
         }) else { return false }
-        let frames = controls.compactMap { nativeControlFrame($0, in: panel) }
-        guard frames.count == controls.count, frames.allSatisfy({ frame in
-            frame.width >= 55 && frame.height >= 55 && !frame.intersects(tray)
-        }) else { return false }
-        // NSAccessibility reports AppKit screen coordinates (Y grows up).
-        return zip(frames, frames.dropFirst()).allSatisfy { upper, lower in
-            abs(upper.midX - lower.midX) <= 1 && upper.minY >= lower.maxY - 1
+        let slot = mode.flatMap { captureSlotFrame($0, in: panel) }
+            ?? (mode == nil ? nativeControlFrame(cameraID, in: panel) : nil)
+        guard let slot else { return false }
+        return abs(slot.width - 56) <= 1 && abs(slot.height - 56) <= 1 &&
+            panel.frame.insetBy(dx: -1, dy: -1).contains(slot) && !slot.intersects(tray)
+    }
+
+    /// Reconstruct the fixed camera slot from live semantic hit areas, without
+    /// consulting the production layout. Rounded AX edges can differ by one
+    /// point, but all three adjacent targets must fit the same 56 × 56 square.
+    static func captureSlotFrame(_ mode: TrayCapture, in window: NSWindow) -> CGRect? {
+        let modes: [TrayCapture] = [.window, .region, .fullScreen]
+        let keys = modes.map { $0 == mode ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: $0) }
+        let frames = keys.compactMap { nativeControlFrame($0, in: window) }
+        guard frames.count == 3,
+              nativeControlFrame(cameraID, in: window) == nil,
+              nativeControlFrame("tray-capture-mode-" + String(describing: mode), in: window) == nil else { return nil }
+        let slot = frames.reduce(CGRect.null) { $0.union($1) }
+        guard abs(slot.width - 56) <= 1, abs(slot.height - 56) <= 1,
+              window.frame.insetBy(dx: -1, dy: -1).contains(slot) else { return nil }
+        for (index, frame) in frames.enumerated() {
+            guard abs(frame.width - 56 / 3.0) <= 1, abs(frame.height - 56) <= 1,
+                  abs(frame.minX - slot.minX - CGFloat(index) * 56 / 3) <= 1,
+                  abs(frame.minY - slot.minY) <= 1 else { return nil }
+            if index > 0, abs(frames[index - 1].maxX - frame.minX) > 1 { return nil }
         }
+        return slot
     }
 
     /// Observe the real selected workspace, excluding clipped or hidden native

@@ -7,14 +7,22 @@ import RiftletCore
 
 @MainActor @Suite(.serialized)
 struct TrayWarehouseTests {
+    @Test func aShortTrayReservesTheFullImageRowBeforeItsNotice() {
+        #expect(TrayLayout.noticeAtSide(height: 92, padding: 6, notice: 40))
+        #expect(TrayLayout.noticeAtSide(height: 114, padding: 6, notice: 40))
+        #expect(!TrayLayout.noticeAtSide(height: 115, padding: 6, notice: 40))
+        #expect(!TrayLayout.noticeAtSide(height: 68, padding: 6, notice: 0))
+    }
+
     private func image(_ index: Int, at date: Date, capturedAt: Date? = nil, importedAt: Date? = nil) -> ImportedAsset {
         .init(sourceKey: "warehouse-\(index)", fileName: "warehouse-\(index).png",
               sha256: String(repeating: "a", count: 64), byteCount: 10, pixelWidth: 40, pixelHeight: 20,
               mediaType: "image/png", capturedAt: capturedAt, firstSeenAt: date,
               importedAt: importedAt ?? date, origin: .synthetic)
     }
-    private func module(_ root: URL, store: QueueStore, files: (any TrayFileStorage)? = nil) -> TrayModule {
-        TrayModule(fileStore: files) { changed, report in
+    private func module(_ root: URL, store: QueueStore, files: (any TrayFileStorage)? = nil,
+                        productAttachments: Bool = false) -> TrayModule {
+        TrayModule(productAttachments: productAttachments, fileStore: files) { changed, report in
             TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
                       pin: { throw LibraryError.incompatible }, permission: { _, _ in .denied }, notify: changed, report: report)
         }
@@ -625,6 +633,100 @@ struct TrayWarehouseTests {
         #expect(!tray.browsingWarehouse && tray.warehouseScrollAnchor == nil)
         #expect(native.visibleItems() == ["camera"])
         tray.stop(); await tray.finishStopping()
+    }
+
+    @Test(arguments: [0, 1, 2])
+    func foldedArrivalKeepsTheActualPressedCellUntilRelease(_ index: Int) async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let now = Date()
+        let images = (0..<6).map { image($0, at: now.addingTimeInterval(Double($0) - 6)) }
+        for asset in images.prefix(4) { _ = try await store.importAsset(asset) }
+        let tray = module(root, store: store, productAttachments: index == 2)
+        tray.visibilityNow = { now }
+        try tray.start(); await tray.connect()
+        let native = NativeWarehouse(tray, imagesOnly: true, thumbnailInteractions: true)
+        defer { native.close(); tray.stop() }
+        native.window.setFrameOrigin(NSPoint(x: 10_000, y: 10_000))
+        native.window.orderFront(nil)
+        native.update()
+        func descendant(_ view: NSView) -> ThumbnailHit.HitView? {
+            if let hit = view as? ThumbnailHit.HitView { return hit }
+            for child in view.subviews { if let hit = descendant(child) { return hit } }
+            return nil
+        }
+        func current() -> ThumbnailHit.HitView? {
+            guard let item = native.collection.item(at: IndexPath(item: index, section: 0)) else { return nil }
+            item.view.needsLayout = true
+            item.view.layoutSubtreeIfNeeded()
+            return descendant(item.view)
+        }
+        func waitForCell(_ id: UUID, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+            // pressEnded defers the actual reload onto DispatchQueue.main.
+            // A nested RunLoop inside this MainActor turn can starve it.
+            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            while current()?.row?.id != id, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+                native.collection.layoutSubtreeIfNeeded()
+            }
+            let shown = current()?.row?.id
+            try #require(shown == id,
+                "Cell \(index), visible=\(native.visibleItems()), latest=\(tray.latestImageSlots)",
+                sourceLocation: sourceLocation)
+        }
+        try await waitForCell(images[index].id)
+        let hit = try #require(current())
+        hit.mouseButtonIsDown = { true }
+        hit.mouseReleaseCount = { 15 }
+        let point = hit.convert(NSPoint(x: hit.bounds.midX, y: hit.bounds.midY), to: nil)
+        func event(_ type: NSEvent.EventType, dx: CGFloat = 0) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: point.x + dx, y: point.y),
+                modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: native.window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        hit.mouseDown(with: try event(.leftMouseDown))
+        // Keep the original unavailable across both refreshes without racing
+        // a filesystem read or dispatching a real desktop drag.
+        hit.cancelOriginalPreparation()
+        hit.dragURL = nil
+        if index == 1 { hit.mouseDragged(with: try event(.leftMouseDragged, dx: 12)) }
+        try #require(hit.hasLivePress && hit.activeDrag == nil)
+        for asset in images.suffix(2) {
+            _ = try await store.importAsset(asset)
+            await tray.refresh(); native.update()
+            #expect(tray.latestImageSlots.last == .shot(asset.id))
+            #expect(current() === hit && hit.row?.id == images[index].id && hit.hasLivePress)
+        }
+        switch index {
+        case 0: hit.abort()
+        case 1: hit.mouseUp(with: try event(.leftMouseUp, dx: 12))
+        default:
+            // The screenshot remains mounted, but the release is delivered
+            // to another window. No further click or inventory change occurs.
+            try #require(hit.held != nil && tray.pointer.isHolding)
+            #expect(await tray.updateRequiresTrayToFinish())
+            let other = NSWindow(contentRect: NSRect(x: 10_500, y: 10_500, width: 60, height: 60),
+                                 styleMask: .borderless, backing: .buffered, defer: false)
+            other.isReleasedWhenClosed = false
+            other.orderFront(nil)
+            defer { other.orderOut(nil); other.close() }
+            let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: CGPoint(x: 15, y: 15),
+                modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: other.windowNumber, context: nil, eventNumber: 2, clickCount: 1, pressure: 0))
+            NSApplication.shared.sendEvent(up)
+        }
+        try await waitForCell(images[index + 2].id)
+        let expected = images.suffix(4).map { TrayContentSlot.shot($0.id) }
+        #expect(tray.latestImageSlots == expected)
+        #expect(native.visibleItems() == Set(expected.map { String(describing: $0) }))
+        #expect(tray.pressedThumbnail == nil && !tray.pointer.isHolding && hit.activeDrag == nil)
+        if index == 2 {
+            #expect(hit.held == nil && hit.downPoint == nil)
+            #expect(await !tray.updateRequiresTrayToFinish())
+        }
+        #expect(try await store.historySnapshot().allSatisfy { $0.operation == nil })
     }
 
     @Test func newCapturesPreserveTheActualHistoricalThumbnailAndItsHeldMouseDown() async throws {

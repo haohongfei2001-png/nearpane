@@ -27,6 +27,27 @@ def write(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
 
 
+def verify_observations(output, revision, targets):
+    # The test uses defer to preserve partial observations even on failure.
+    # File existence alone does not establish a complete A/B experiment.
+    observation = json.loads((output / "native-observations.json").read_bytes())
+    if observation.get("status") != "OBSERVED" or observation.get("sourceCommit") != revision:
+        raise RuntimeError("Unexpected native Stage Manager observation identity")
+    expected = {f"{surface}-{mode}-{t['label']}": t["pid"]
+                for surface in ("main-open", "sidebar-only")
+                for mode in ("join-all", "auxiliary") for t in targets}
+    for sample in observation["samples"]:
+        name = sample["name"]
+        pid = expected.pop(name, None)
+        if (not pid or sample.get("targetActivated") is not True or sample.get("targetPID") != pid
+                or sample.get("frontmostPID") != pid or sample.get("screenshot") != name + ".png"
+                or not (output / sample["screenshot"]).stat().st_size):
+            raise RuntimeError(f"Incomplete Stage Manager observation {name}")
+    if expected:
+        raise RuntimeError(f"Missing Stage Manager observations {sorted(expected)}")
+    return len(observation["samples"])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "build/stable-development/stage-manager")
@@ -111,7 +132,8 @@ def main():
                                     stdout=log, stderr=subprocess.STDOUT, timeout=120)
         if result.returncode != 0 or not (output / "native-observations.json").exists():
             raise RuntimeError("The production-panel observation fixture failed; see native-test.log")
-        receipt.update(status="OBSERVED",
+        count = verify_observations(output, compiled_revision, targets)
+        receipt.update(status="OBSERVED", sampleCount=count,
                        reason="Review native desktop images before choosing a production collection behavior")
     except NotRun as error:
         receipt.update(status="NOT_RUN", reason=str(error))

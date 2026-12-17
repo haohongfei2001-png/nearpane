@@ -164,20 +164,44 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         return minimum...max(minimum, safe - inset)
     }
 
-    public func panelExtentRange(for axis: DisplayMetric, on screen: ScreenGeometry) -> ClosedRange<Double> {
+    /// A docked panel must leave a non-zero ordinary desktop strip after
+    /// both its outer inset and the independent avoidance clearance.
+    private func panelThicknessRange(_ extent: Double, inset: Double) -> ClosedRange<Double> {
+        let safe = extent.isFinite ? max(0, extent) : 0
+        let minimum = min(PanelSizeMetrics.minimumSide, safe)
+        let maximum = max(minimum, safe - inset - PanelSizeMetrics.minimumSide)
+        return minimum...maximum
+    }
+
+    public func panelExtentRange(for axis: DisplayMetric, on screen: ScreenGeometry,
+                                  edge explicitEdge: SurfaceEdge? = nil) -> ClosedRange<Double> {
         let safe = screen.visibleFrame
+        let selectedEdge = explicitEdge ?? edge ?? .right
         switch axis {
         case .panelWidth:
-            return extentRange(safe.width, inset: points(.sideInset, in: safe.width))
+            let available = max(0, safe.width - edgeInset(in: safe.width)
+                - DesktopWorkArea.avoidanceClearance - PanelSizeMetrics.minimumSide)
+            let upper = min(WorkbenchVisualPolicy.widthRange(in: safe.width).upperBound, available)
+            return min(WorkbenchVisualPolicy.widthRange(in: safe.width).lowerBound, upper)...upper
         case .panelHeight:
-            return extentRange(safe.height, inset: points(.topInset, in: safe.height) + points(.bottomInset, in: safe.height))
+            if selectedEdge.isHorizontal {
+                let outerInset = selectedEdge == .top ? 0 : edgeInset(in: safe.height)
+                let available = max(0, safe.height - outerInset - DesktopWorkArea.avoidanceClearance
+                    - PanelSizeMetrics.minimumSide)
+                let policy = WorkbenchVisualPolicy.heightRange(in: safe.height)
+                let upper = min(policy.upperBound, available)
+                return min(policy.lowerBound, upper)...upper
+            }
+            let topInset = anchor == .top ? 0 : points(.topInset, in: safe.height)
+            return extentRange(safe.height, inset: topInset + points(.bottomInset, in: safe.height))
         default:
             preconditionFailure("Expected panelWidth or panelHeight")
         }
     }
 
     func committedPanelWidth(in available: Double) -> Double {
-        let range = extentRange(available, inset: points(.sideInset, in: available))
+        let range = panelThicknessRange(available, inset: edgeInset(in: available)
+            + DesktopWorkArea.avoidanceClearance)
         if visualStyleRevision >= WorkbenchVisualPolicy.revision {
             return min(range.upperBound, max(range.lowerBound, WorkbenchVisualPolicy.width(in: available, settings: self)))
         }
@@ -195,7 +219,8 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
     /// never changes the ordinary-window reservation along the chosen edge.
     public func committedPanelThickness(in available: Double, edge: SurfaceEdge) -> Double {
         if !edge.isHorizontal { return committedPanelWidth(in: available) }
-        let range = extentRange(available, inset: edgeInset(in: available))
+        let outerInset = edge == .top ? 0 : edgeInset(in: available)
+        let range = panelThicknessRange(available, inset: outerInset + DesktopWorkArea.avoidanceClearance)
         return min(range.upperBound, max(range.lowerBound, WorkbenchVisualPolicy.height(in: available, settings: self)))
     }
 
@@ -211,7 +236,10 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         let selectedEdge = edge ?? fallbackEdge
         if selectedEdge.isHorizontal {
             let h = committedPanelThickness(in: f.height, edge: selectedEdge)
-            let side = min(max(0, edgeInset(in: f.height)), max(0, f.height - h))
+            // The top edge is the workbench's fixed system anchor.
+            // Keep its outer edge flush; the bottom edge retains its inset.
+            let side = selectedEdge == .top ? 0
+                : min(max(0, edgeInset(in: f.height)), max(0, f.height - h))
             let margin = visualStyleRevision >= 2 ? min(WorkbenchVisualPolicy.outerEdgeInset, f.width / 4) : 0
             let available = max(0, f.width - 2 * margin)
             let w = min(available, max(min(PanelSizeMetrics.minimumSide, available), available * min(1, heightFraction)))
@@ -226,7 +254,10 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         let w = committedPanelWidth(in: f.width)
         let side = min(edgeInset(in: f.width), f.width - w)
         let heights = panelExtentRange(for: .panelHeight, on: screen)
-        let topRequest = measures[.topInset]?.points(in: f.height) ?? (visualStyleRevision >= 2 ? WorkbenchVisualPolicy.menuBarGap : 0)
+        // A top-anchored docked workbench touches the system usable edge.
+        // Menu-bar safety is already represented by NSScreen.visibleFrame.
+        let topRequest = anchor == .top ? 0
+            : (measures[.topInset]?.points(in: f.height) ?? (visualStyleRevision >= 2 ? WorkbenchVisualPolicy.menuBarGap : 0))
         let bottomRequest = measures[.bottomInset]?.points(in: f.height) ?? (visualStyleRevision >= 2 ? WorkbenchVisualPolicy.outerEdgeInset : 0)
         let available = max(heights.lowerBound, min(heights.upperBound, f.height - topRequest - bottomRequest))
         let top = min(topRequest, f.height - available)

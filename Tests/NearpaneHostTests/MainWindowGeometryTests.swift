@@ -5,18 +5,57 @@ import NearpaneCore
 @testable import NearpaneHost
 
 struct MainWindowGeometryTests {
+    @Test func temporarySidebarFitsRestoreThePreferredFrameUnlessAnotherActorTakesOver() throws {
+        let visible = CGRect(x: 0, y: 0, width: 1280, height: 800)
+        let initial = CGRect(x: 200, y: 60, width: 920, height: 680)
+        func fit(_ current: CGRect, width: CGFloat, previous: MainWindowPlacement?, display: UInt32 = 1) throws -> MainWindowPlacement {
+            let area = MainWindowGeometry.workArea(in: visible,
+                sidebarFrame: CGRect(x: width, y: 400, width: visible.width - width, height: 240), edge: .right)
+            var step = try #require(MainWindowPlacement(current: current, displayID: display, in: area, previous: previous))
+            step.apply { $0 }
+            return step
+        }
+        let minimized = try fit(initial, width: 1206, previous: nil)
+        let expanded = try fit(minimized.applied, width: 778, previous: minimized)
+        #expect(expanded.applied == CGRect(x: 0, y: 60, width: 770, height: 680))
+        let partial = try fit(expanded.applied, width: 960, previous: expanded)
+        #expect(partial.applied == CGRect(x: 32, y: 60, width: 920, height: 680))
+        let closed = try fit(partial.applied, width: 1206, previous: partial)
+        #expect(closed.applied == initial)
+        for manual in [CGRect(x: 10, y: 80, width: 740, height: 620), expanded.applied.offsetBy(dx: 0, dy: 15)] {
+            let kept = try fit(manual, width: 1206, previous: expanded)
+            #expect(kept.applied == manual)
+        }
+        let transferred = try fit(expanded.applied, width: 1206, previous: expanded, display: 2)
+        #expect(transferred.applied == expanded.applied)
+    }
+
+    @Test func roundedAppKitResultDoesNotCauseAResizeLoopOrForgetTheOriginal() throws {
+        let initial = CGRect(x: 40, y: 40, width: 920, height: 680)
+        let area = CGRect(x: 0, y: 0, width: 778.25, height: 800)
+        var step = try #require(MainWindowPlacement(current: initial, displayID: 1, in: area, previous: nil))
+        step.apply { CGRect(x: $0.minX, y: $0.minY, width: $0.width.rounded(), height: $0.height) }
+        var next = try #require(MainWindowPlacement(current: step.applied, displayID: 1, in: area, previous: step))
+        next.apply { frame in Issue.record("Repeated the same fractional frame request"); return frame }
+        var restored = try #require(MainWindowPlacement(current: next.applied, displayID: 1,
+            in: CGRect(x: 0, y: 0, width: 1206, height: 800), previous: next))
+        restored.apply { $0 }
+        #expect(restored.applied == initial)
+    }
+
     @Test func growingSidebarShiftedByTheSystemRailKeepsTheOpenMainWindowClear() throws {
         let screen = CGRect(x: 0, y: 0, width: 1470, height: 956)
         let main = CGRect(x: 172, y: 22, width: 1052, height: 878)
         let compact = CGRect(x: 1224, y: 851, width: 240, height: 68)
         let shifted = CGRect(x: 1104, y: 791, width: 240, height: 128)
         #expect(MainWindowGeometry.fitting(main,
-            in: MainWindowGeometry.workArea(in: screen, sidebarFrame: compact, edge: .right)) == main)
+            in: MainWindowGeometry.workArea(in: screen, sidebarFrame: compact, edge: .right)) == CGRect(x: 164, y: 22, width: 1052, height: 878))
         try #require(main.intersects(shifted))
         let available = MainWindowGeometry.workArea(in: screen, sidebarFrame: shifted, edge: .right)
         let fitted = try #require(MainWindowGeometry.fitting(main, in: available))
-        #expect(fitted == CGRect(x: 52, y: 22, width: 1052, height: 878))
+        #expect(fitted == CGRect(x: 44, y: 22, width: 1052, height: 878))
         #expect(!fitted.intersects(shifted) && fitted.size == main.size)
+        #expect(abs((shifted.minX - fitted.maxX) - DesktopWorkArea.avoidanceClearance) < 0.01)
         #expect(MainWindowGeometry.fitting(fitted, in: available) == fitted)
         #expect(MainWindowGeometry.fitting(fitted,
             in: MainWindowGeometry.workArea(in: screen, sidebarFrame: compact, edge: .right)) == fitted)
@@ -87,7 +126,7 @@ struct MainWindowGeometryTests {
         let available = MainWindowGeometry.workArea(in: screen, sidebarFrame: sidebar, edge: .right)
         let proposed = CGSize(width: 910, height: 635)
         let capped = MainWindowGeometry.liveResizeSize(proposed, current: current, in: available)
-        #expect(capped == CGSize(width: 778, height: 635))
+        #expect(capped == CGSize(width: 770, height: 635))
         #expect(MainWindowGeometry.fitting(CGRect(origin: current.origin, size: capped), in: available)?.size == capped)
         #expect(MainWindowGeometry.liveResizeSize(CGSize(width: 740, height: 560), current: current, in: available)
             == CGSize(width: 740, height: 560))
@@ -96,7 +135,42 @@ struct MainWindowGeometryTests {
         let top = CGRect(x: 10, y: 550, width: 1004, height: 188)
         let short = MainWindowGeometry.workArea(in: screen, sidebarFrame: top, edge: .top)
         #expect(MainWindowGeometry.liveResizeSize(proposed, current: current, in: short)
-            == CGSize(width: 910, height: 550))
+            == CGSize(width: 910, height: 542))
+    }
+
+    @Test(arguments: [CGFloat(28), CGFloat(30), CGFloat(32), CGFloat(48)])
+    func repeatedOuterResizeUsesLiveChromeAndKeepsTheTitleEdge(_ titleHeight: CGFloat) throws {
+        let area = CGRect(x: 0, y: 34, width: 778, height: 677)
+        let requested = CGRect(x: 0, y: 161, width: 740, height: 550)
+        let minimum = CGSize(width: 740, height: 520 + titleHeight)
+        let expectedHeight = max(requested.height, minimum.height)
+        let live = MainWindowGeometry.liveResizeSize(requested.size, current: area, in: area, minimumFrameSize: minimum)
+        #expect(live == CGSize(width: 740, height: expectedHeight))
+        var previous: MainWindowPlacement?
+        for _ in 0..<2 {
+            var placement = try #require(MainWindowPlacement(current: requested, displayID: 1, in: area,
+                                                            previous: previous, minimumFrameSize: minimum))
+            placement.apply { $0 }
+            #expect(placement.applied.maxY == requested.maxY)
+            #expect(placement.applied.size == live)
+            #expect(area.contains(placement.applied))
+            previous = placement
+        }
+    }
+
+    @Test func temporarySmallerWorkAreaCanShrinkBelowTheMinimumAndStillRestore() throws {
+        let room = CGRect(x: -1024, y: 30, width: 1024, height: 700)
+        let short = CGRect(x: -1024, y: 245, width: 712, height: 485)
+        let minimum = CGSize(width: 740, height: 552)
+        let preferred = CGRect(x: -960, y: 90, width: 810, height: 620)
+        var small = try #require(MainWindowPlacement(current: preferred, displayID: 5, in: short,
+                                                    previous: nil, minimumFrameSize: minimum))
+        small.apply { $0 }
+        #expect(small.applied == short)
+        var normal = try #require(MainWindowPlacement(current: small.applied, displayID: 5, in: room,
+                                                     previous: small, minimumFrameSize: minimum))
+        normal.apply { $0 }
+        #expect(normal.applied == preferred)
     }
 
     @Test func invalidScreenGeometryDoesNotProduceAWindowMutation() {

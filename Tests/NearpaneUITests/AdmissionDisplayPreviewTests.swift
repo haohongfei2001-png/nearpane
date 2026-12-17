@@ -39,7 +39,7 @@ import Testing
                                                     screens: [main,side], config: config, scenario: .current,
                                                     ratio: 0.5, swap: false, custom: false, recovery: true, exclusive: true)
         #expect(groups.map(\.id) == [main.id,side.id])
-        let expected = [SurfaceRect(x: 200, width: 800, height: 800), SurfaceRect(x: -800, width: 800, height: 1280)]
+        let expected = [SurfaceRect(x: 208, width: 792, height: 800), SurfaceRect(x: -800, width: 800, height: 1280)]
         for (group, rect) in zip(groups, expected) {
             let preview = WindowAdmissionPreview.evaluate(group.pairs, context: group.context, uptime: ProcessInfo.processInfo.systemUptime)
             #expect(preview.workRect == rect && Array(preview.proposed.values) == [rect])

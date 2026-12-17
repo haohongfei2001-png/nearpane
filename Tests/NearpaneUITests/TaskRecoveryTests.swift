@@ -4,7 +4,7 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor @Suite(.serialized) struct TaskRecoveryTests {
-    @Test func emptyDraftIsTransientAndClearingARealTaskPreservesUndoAndSearch() async throws {
+    @Test func emptyDraftIsTransientAndOnlyExplicitDeletionRemovesASavedTask() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let notebook = SidebarNotebook(directory: directory)
@@ -29,6 +29,9 @@ import Testing
         #expect(fresh != id)
         notebook.endTaskEditing(fresh)
         notebook.endTaskEditing(id)
+        #expect(notebook.record(id)?.body == "第一项")
+        #expect(!notebook.taskRecovery.canUndo)
+        try #require(notebook.taskRecovery.delete(id))
         #expect(notebook.record(id) == nil)
         notebook.taskRecovery.undo()
         #expect(notebook.record(id)?.body == "第一项")
@@ -41,6 +44,23 @@ import Testing
         #expect(reopened.record(id)?.body == "第一项")
         try #require(notebook.updateContinuousText("春风 秋风"))
         #expect(notebook.textRevision != revision)
+    }
+
+    @Test func shutdownDuringClearKeepsOrderIdentityAndCompletion() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let id = try #require(notebook.appendTaskBlock(body: "周五交材料"))
+        _ = try #require(notebook.appendTaskBlock(body: "打印回执"))
+        try #require(notebook.taskRecovery.toggleCompletion(id))
+        let original = notebook.taskRecords
+        try #require(notebook.updateRecord(id, body: "  ", asynchronously: true))
+        #expect(notebook.record(id)?.isEmpty == true)
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: directory)
+        #expect(reopened.taskRecords == original)
+        #expect(reopened.record(id)?.isCompleted == true)
+        #expect(reopened.taskDrafts.isEmpty)
     }
 
     @Test func completionHistoryCoexistsWithNewerTextAndDeletion() async throws {
