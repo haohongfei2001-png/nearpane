@@ -1,0 +1,21 @@
+name: Nearpane 136 public download integrity
+on:
+  push:
+    branches: [qa/015-public-asset-check]
+permissions:
+  contents: read
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Read anonymous download paths and check frozen hashes
+        run: |
+          set -eu
+          url=https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.15/Nearpane-0.0.15-136-arm64
+          for ext in dmg zip; do
+            curl -fsSL --retry 4 --retry-all-errors --max-time 90 "$url.$ext" -o "Nearpane.$ext"
+          done
+          echo 'e23d85486e8abd1f7675369390fb5bc5d97cd9f23ae339465c7d8254a9bd5f9c  Nearpane.dmg' | sha256sum -c -
+          echo '009daa09859ecd0a15dcf77dd9ffecba84decb5e54a4504a2fc38d610ed742a7  Nearpane.zip' | sha256sum -c -
+          unzip -tq Nearpane.zip
