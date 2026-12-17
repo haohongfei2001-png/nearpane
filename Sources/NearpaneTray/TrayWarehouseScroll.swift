@@ -152,9 +152,15 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             return button
         }()
         func setHistoryAvailable(_ available: Bool) {
-            if available, historyButton.superview == nil { addSubview(historyButton) }
-            historyButton.isHidden = !available
-            if available { positionHistoryButton() }
+            // AppKit can still expose hidden scroll view children through AXChildren.
+            guard available else {
+                historyButton.isHidden = true
+                if historyButton.superview != nil { historyButton.removeFromSuperview() }
+                return
+            }
+            if historyButton.superview == nil { addSubview(historyButton) }
+            historyButton.isHidden = false
+            positionHistoryButton()
         }
         private func positionHistoryButton() {
             let side = min(44, bounds.width, bounds.height)
