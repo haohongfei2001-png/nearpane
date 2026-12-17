@@ -481,17 +481,40 @@ private typealias ViewState<T> = State<T>
             select(entry, flags: ArchiveSelectionInput.currentModifiers())
         } label: {
             VStack(alignment: .leading, spacing: 3) {
-                ArchiveImage(module: module, session: session, entry: entry, pixels: 480,
+                ArchiveImage(module: module, session: session, entry: entry, pixels: 480, thumbnail: true,
                     selected: navigation.selection.ids.contains(entry.id))
                     .frame(height: 108).padding(.bottom, 2)
                     .overlay(alignment: .topTrailing) {
                         if navigation.selecting {
-                            Image(systemName: navigation.selection.ids.contains(entry.id) ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(.tint).padding(6)
+                            let checked = navigation.selection.ids.contains(entry.id)
+                            Image(systemName: checked ? "circle.fill" : "circle")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(checked ? Color.accentColor : Color.secondary)
+                                .background(.regularMaterial, in: Circle())
+                                .overlay {
+                                    if checked {
+                                        Image(systemName: "checkmark").font(.system(size: 9, weight: .bold))
+                                            .foregroundStyle(.white)
+                                    }
+                                }
+                                .padding(8)
                         }
                     }
-                Text(entry.date, format: .dateTime.hour().minute().second()).monospacedDigit()
-                Text(entry.attachment ?? entry.visibility)
+                let time = Text(entry.date, format: .dateTime.hour().minute().second())
+                    .monospacedDigit().fontWeight(.medium).foregroundStyle(.primary)
+                let status = Text(entry.attachment ?? entry.visibility)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        time
+                        Spacer(minLength: 0)
+                        status
+                    }.fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        time
+                        status.fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.horizontal, 3)
             }
             .foregroundStyle(.secondary).font(.caption).contentShape(Rectangle())
         }
@@ -678,7 +701,9 @@ private typealias ViewState<T> = State<T>
     let session: UUID
     let entry: ScreenshotArchiveEntry
     let pixels: Int
+    var thumbnail = false
     var selected = false
+    @Environment(\.displayScale) private var scale
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var colorScheme
     @ViewState private var image: CGImage?
@@ -693,15 +718,22 @@ private typealias ViewState<T> = State<T>
 
     var body: some View {
         ZStack {
-            let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+            let shape = RoundedRectangle(cornerRadius: thumbnail ? 9 : 6, style: .continuous)
             shape.fill(Color(nsColor: .controlBackgroundColor))
-                .overlay { shape.fill(Color.primary.opacity(colorScheme == .dark ? 0.035 : 0.018)) }
+                .overlay {
+                    let tint = selected ? Color.accentColor : Color.primary
+                    let opacity = selected ? 0.14 : (colorScheme == .dark ? 0.065 : 0.045)
+                    shape.fill(LinearGradient(colors: [tint.opacity(opacity * 0.45), tint.opacity(opacity)],
+                                              startPoint: .top, endPoint: .bottom))
+                }
                 .overlay {
                     shape.strokeBorder(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(contrast == .increased ? 0.55 : 0.15)),
-                                       lineWidth: selected || contrast == .increased ? 2 : 1)
+                                       lineWidth: selected || contrast == .increased ? 2 : 1 / max(1, scale))
                 }
             if let image, renderedAsset == entry.record.image {
-                Image(decorative: image, scale: 1).resizable().scaledToFit().padding(10)
+                Image(decorative: image, scale: 1).resizable().scaledToFit()
+                    .shadow(color: .black.opacity(thumbnail ? 0.13 : 0), radius: 2, y: 1)
+                    .padding(thumbnail ? 6 : 10)
             } else if loaded && renderedAsset == entry.record.image {
                 Label("图像不可用", systemImage: "photo").foregroundStyle(.secondary).font(.caption)
             }

@@ -761,6 +761,20 @@ enum SettingsModuleLifecycleAcceptance {
         evidence["destructiveButtonCount"] = destructive.count
         evidence["cancelButtonCount"] = cancel.count
         guard destructive.count == 1, cancel.count == 1 else { return evidence }
+        // A local mouseDown can reach the event monitor but only activate
+        // a background sheet. Acquire focus before the single click, then
+        // resolve the buttons again after any Space transition.
+        if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
+        if !sheet.isKeyWindow { sheet.makeKey() }
+        let ready = await waitUntil {
+            guard NSApp.isActive, sheet.isKeyWindow, sheet.isOnActiveSpace,
+                  confirmationWindow(main: owner) === sheet else { return false }
+            destructive = buttons(named: "卸载模块")
+            cancel = buttons(named: "取消")
+            return destructive.count == 1 && cancel.count == 1
+        }
+        evidence["keySheetOnActiveSpace"] = ready
+        guard ready, !expected() else { return evidence }
         let frame = (buttonTitle == "取消" ? cancel[0] : destructive[0]).frame
         evidence["buttonFrame"] = NSStringFromRect(frame)
         var delivered = false
