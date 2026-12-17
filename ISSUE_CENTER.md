@@ -1,13 +1,15 @@
 # Nearpane 当前问题中心
 
 **职责：** 本文件是唯一的当前状态、优先级和下一步工作入口；不再重复存放长篇巡检日志。
-**2026-12-13 · Stable 0.0.13 已发行**　[Release 0.0.13（133）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.13) 已发布；原 Stable 开发 [PR #75](https://github.com/haohongfei2001-png/nearpane/pull/75) 已合并。原有问题按本页第 0 节移交，保留优先级与待验条件。
-**已发行版本**　最新正式版为 [0.0.13（133）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.13)，标签目标锁定 `405fd899283e47745b845076f3f5529ff9565a0b`；公开 DMG SHA-256 `6eabfb0b5d411a293e067aa47c3273b0b8f2b1ba724d9823d1bbfa25446ed689`，公开 ZIP SHA-256 `6ef1d07ac8f8dcbb2eea01c78b57ca2f07ed328d151c51b801366abbadf1a346`。0.0.12（132）历史发行标签仍锁定 `8d66e76`。
+**当前正式版**　[0.0.15（136）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.15) 于 2026-12-17 发布，已通过线上「检查更新」从 134 完成升级。[发行验证](docs/release/0.0.15/VERIFIED.md) 记录精确产物和测试范围。#83 已验证两个来源的样本，曲库覆盖率仍待测量。下文 135 与更早候选的状态仅供追溯。
+
+**历史 · 2026-12-13 · Stable 0.0.13 已发行**　[Release 0.0.13（133）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.13) 已发布；原 Stable 开发 [PR #75](https://github.com/haohongfei2001-png/nearpane/pull/75) 已合并。原有问题按本页第 0 节移交，保留优先级与待验条件。
+**已发行版本**　历史版本为 [0.0.13（133）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.13)，标签目标锁定 `405fd899283e47745b845076f3f5529ff9565a0b`；公开 DMG SHA-256 `6eabfb0b5d411a293e067aa47c3273b0b8f2b1ba724d9823d1bbfa25446ed689`，公开 ZIP SHA-256 `6ef1d07ac8f8dcbb2eea01c78b57ca2f07ed328d151c51b801366abbadf1a346`。0.0.12（132）历史发行标签仍锁定 `8d66e76`。
 **完整证据：** [ISSUE_HISTORY.md](ISSUE_HISTORY.md) 保存原始 3,554 行问题中心、完整历史记录和原始证据链接。本次没有删除任何问题记录或证据。
 
-## 0.0.15 开发候选（135，2026-12-17）
+## 0.0.15 历史开发候选（135，2026-12-17）
 
-**当前产品源码：`2c7a786bb0e71b0d455595897dca09b53a3ac444`。** 本轮完整开发已集成截图、文件、连续记事本、四边尺寸协商、退出恢复、歌词检索与简体显示，并形成 Developer ID 签名及 Apple 公证的固定候选。候选身份、产物哈希和分层验收见[本版完整回执](docs/release/0.0.15/continuation-20261217.json)；面向使用者的变动见[版本说明](docs/release/0.0.15/RELEASE-NOTES.md)。[PR #81](https://github.com/haohongfei2001-png/nearpane/pull/81) 继续独立于 134 与 R4；后续验收工具、文档提交不改变已构建包的源码身份。
+**135 候选源码：`2c7a786bb0e71b0d455595897dca09b53a3ac444`。** 本轮完整开发已集成截图、文件、连续记事本、四边尺寸协商、退出恢复、歌词检索与简体显示，并形成 Developer ID 签名及 Apple 公证的固定候选。候选身份、产物哈希和分层验收见[本版完整回执](docs/release/0.0.15/continuation-20261217.json)；面向使用者的变动见[版本说明](docs/release/0.0.15/RELEASE-NOTES.md)。[PR #81](https://github.com/haohongfei2001-png/nearpane/pull/81) 继续独立于 134 与 R4；后续验收工具、文档提交不改变已构建包的源码身份。
 
 | 领域 | 当前实现及实际结果 | 保留的范围 |
 | --- | --- | --- |
