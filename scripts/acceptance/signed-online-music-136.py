@@ -242,8 +242,8 @@ def main():
         deadline = time.monotonic() + 20
         while True:
             try:
-                stdout, _ = process.communicate(timeout=.5)
-                require(process.returncode == 0, "Normal Music scripting command failed")
+                stdout, err = process.communicate(timeout=.5)
+                require(process.returncode == 0, "Normal Music scripting command failed: " + err.decode(errors="replace")[:350])
                 return stdout.decode().strip()
             except subprocess.TimeoutExpired:
                 consent()
@@ -276,11 +276,15 @@ def main():
                 press(args.host_pid, "id", guide)
         cover = scratch / "authored-cover.png"
         authored_cover(cover)
+        tagger = scratch / "tag-audio"
+        run(["xcrun","swiftc", HERE / "music-fixture-136.swift","-o",tagger],90)
         files = []
         for index, sample in enumerate(SAMPLES):
             path = scratch / ("NP136-authored-" + str(index) + "-" + uuid.uuid4().hex[:8] + ".wav")
             authored_audio(path, sample["durationMS"], 220 + 110 * index)
-            files.append(path)
+            audio = path.with_suffix(".m4a")
+            run([tagger,path,audio,cover,sample["title"],sample["artist"],sample["album"]],90)
+            files.append(audio)
         run(["/usr/bin/open", "-a", "Music"])
         music = wait(lambda: qa("apps", MUSIC), "Real Music did not launch")
         require(len(music) == 1, "Music process identity is not unique")
@@ -290,21 +294,14 @@ def main():
         for index, sample in enumerate(SAMPLES):
             path = files[index]
             tagged = script('''tell application id "com.apple.Music"
-set imported to add POSIX file ''' + quote(path) + '''
+set imported to add (POSIX file ''' + quote(path) + ''' as alias) to library playlist 1
 if class of imported is list then
 set t to item 1 of imported
 else
 set t to imported
 end if
-set name of t to ''' + quote(sample["title"]) + '''
-set artist of t to ''' + quote(sample["artist"]) + '''
-set album of t to ''' + quote(sample["album"]) + '''
-set artOK to false
-try
-set pictureBytes to read POSIX file ''' + quote(cover) + ''' as «class PNGf»
-set data of artwork 1 of t to pictureBytes
+if t is missing value then error "Music import returned no track"
 set artOK to (count of artworks of t) > 0
-end try
 play t
 return (persistent ID of t as text) & tab & (duration of t as text) & tab & (artOK as text)
 end tell''').split("\t")
@@ -390,7 +387,7 @@ end tell''').split("\t")
         require(report["permissionRecovery"].get("status") == "PASS", "Normal Music permission recovery did not qualify")
         # A normal quit of only this newly created Music process must remove the
         # old recording from the actual Host, while the standalone idle remains.
-        script('tell application id "com.apple.Music" to quit')
+        script('tell application id "com.apple.Music" to stop\ntell application id "com.apple.Music" to quit')
         wait(lambda: not qa("apps", MUSIC), "Owned Music did not quit normally", 15)
         music_pid = None
         def retired():
@@ -410,7 +407,7 @@ end tell''').split("\t")
     finally:
         if music_pid:
             try:
-                script('tell application id "com.apple.Music" to quit')
+                script('tell application id "com.apple.Music" to stop\ntell application id "com.apple.Music" to quit')
                 wait(lambda: not qa("apps", MUSIC), "Music cleanup did not finish", 10)
             except Exception as error:
                 report["cleanupIssue"] = str(error)

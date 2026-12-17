@@ -273,9 +273,24 @@ def exercise(host_pid, music_pid, app, output, qa, script):
         if not card.get("frame"):
             navigate("nearpane-domain-" + LYRICS)
             card = until(lambda: node("nearpane-lyrics-card"), "Mounted music card is unavailable")
-        qa("hover", *owned_point(host_pid, card, "nearpane-lyrics-card"))
+        # The card is an NSScrollView. Content and overlay controls may be AX siblings.
+        # Hover only over its verified Host surface. Re-read and hit-test the
+        # actual playback button independently before sending a click.
+        x,y,w,h = _frame(card)
+        hover = [x+w/2,y+h/2]
+        hit = qa("rowhit",*hover,"nearpane-lyrics-card")
+        require(hit.get("rc")==0 and hit.get("pid")==host_pid and hit.get("nativeWindow",{}).get("pid")==host_pid,
+                "Music hover is outside Host")
+        qa("hover", *hover)
         toggle = until(lambda: node("lyric-playback-toggle"), "Actual Host playback toggle is unavailable")
-        point = owned_point(host_pid, toggle, "lyric-playback-toggle")
+        def verified_toggle():
+            current = node("lyric-playback-toggle")
+            if not current or not current.get("frame"): return None
+            try: return owned_point(host_pid, current, "lyric-playback-toggle")
+            except Exception as error:
+                if "Pointer does not hit" in str(error): return None
+                raise
+        point = until(verified_toggle, "Pointer does not hit the exact Host playback control")
         require(qa("click", *point).get("posted") is True, "Host playback mouse click was not posted")
         event("Host physical playback click", stage=stage, identifier="lyric-playback-toggle", frame=toggle["frame"])
 
