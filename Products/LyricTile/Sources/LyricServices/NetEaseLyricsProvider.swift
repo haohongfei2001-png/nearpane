@@ -95,7 +95,11 @@ public actor NetEaseLyricsProvider: ManagedLyricSource {
                     guard !match.mainArtistConflict, (match.titleSimilarity ?? 0) >= 0.7 else { return nil }
                     return (song, rank(match))
                 }.sorted { $0.1 > $1.1 }
-                let ceiling = index == queries.count - 1 ? 8 : 6
+                // Reserve a fetch for each remaining spelling or credit.
+                // Otherwise a dense first page can starve every intermediate
+                // query, even if only that spelling returns the right song.
+                let remaining = queries.count - index - 1
+                let ceiling = 8 - max(remaining, index == 0 && remaining > 0 ? 2 : 0)
                 for (song, _) in ordered.prefix(max(0, ceiling - attempted.count)) {
                     attempted.insert(song.id)
                     do {

@@ -328,9 +328,13 @@ private func picture(_ index: Int) -> CGImage {
             window.hidesOnDeactivate = false
             window.setFrameOrigin(NSPoint(x: screen.visibleFrame.maxX - window.frame.width - 12,
                                           y: screen.visibleFrame.midY - window.frame.height / 2))
+            // This process only receives drops. Activating it races the
+            // source for key status and can switch Stage Manager groups.
+            window.orderFrontRegardless()
+        } else {
+            window.makeKeyAndOrderFront(nil)
+            NSApplication.shared.activate(ignoringOtherApps: true)
         }
-        window.makeKeyAndOrderFront(nil)
-        NSApplication.shared.activate(ignoringOtherApps: true)
         evidence.record("started", ["pid": ProcessInfo.processInfo.processIdentifier,
             "bundlePath": Bundle.main.bundleURL.path, "bundleIdentifier": Bundle.main.bundleIdentifier ?? ""])
         writeState()
@@ -371,7 +375,7 @@ private func picture(_ index: Int) -> CGImage {
             FileHandle.standardError.write(Data("usage: drop-fixture /absolute/output/directory\n".utf8)); exit(2)
         }
         let app = NSApplication.shared
-        app.setActivationPolicy(.regular)
+        app.setActivationPolicy(ProcessInfo.processInfo.environment["NEARPANE_ARCHIVE_TEST_RECEIVER"] == "1" ? .accessory : .regular)
         do {
             let fixture = try Fixture(output: URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true))
             app.delegate = fixture

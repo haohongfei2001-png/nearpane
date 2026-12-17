@@ -422,8 +422,9 @@ struct FileBoardInputTests {
     func systemDragReceiverCancellationAndContextClicksKeepTheOriginalFile() async throws {
         _ = NSApplication.shared
         try #require(CGPreflightPostEventAccess(), "Grant event posting to the actual nearpane-native-test-host before this opt-in run")
-        try #require(NSScreen.screens.count == 1 && NSEvent.pressedMouseButtons == 0,
-                     "This pointer fixture requires one isolated, idle display")
+        let primaryOnly = ProcessInfo.processInfo.environment["NEARPANE_FILE_BOARD_PRIMARY_ONLY"] == "1"
+        try #require((NSScreen.screens.count == 1 || primaryOnly) && NSEvent.pressedMouseButtons == 0,
+                     "Requires an idle single display or an explicit primary-only run")
         let screen = try #require(NSScreen.screens.first)
         let environment = ProcessInfo.processInfo.environment
         let binary = try #require(environment["NEARPANE_ARCHIVE_DRAG_FIXTURE"],
@@ -456,7 +457,8 @@ struct FileBoardInputTests {
             whileHeld: (@MainActor @Sendable () async throws -> Void)? = nil) async throws -> Int {
             var target: CGPoint?
             try await until("both native endpoints are exposed before this one gesture") {
-                guard process.isRunning, let area = receiver.area?.insetBy(dx: 18, dy: 18),
+                guard NSScreen.screens.first == screen, screen.visibleFrame.contains(point),
+                      process.isRunning, let area = receiver.area?.insetBy(dx: 18, dy: 18),
                       !area.isEmpty, screen.visibleFrame.contains(area),
                       NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == window.windowNumber else { return false }
                 let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]]
@@ -541,7 +543,8 @@ struct FileBoardInputTests {
                     endpointState = "appActive=\(NSApp.isActive) key=\(board.window.isKeyWindow) " +
                         "visible=\(board.window.isVisible) hitTarget=\(hitTarget) topWindow=\(topWindow) " +
                         "boardWindow=\(board.window.windowNumber) boardFrame=\(board.window.frame) targetAppKit=\(contextScreen)"
-                    guard NSApp.isActive, board.window.isKeyWindow, board.window.isVisible,
+                    guard NSScreen.screens.first == screen, screen.visibleFrame.contains(contextScreen),
+                          NSApp.isActive, board.window.isKeyWindow, board.window.isVisible,
                           input.window === board.window, input.visibleRect.height > 40, hitTarget,
                           topWindow == board.window.windowNumber else { return false }
                     target = (input, CGPoint(x: contextScreen.x, y: screen.frame.maxY - contextScreen.y))

@@ -7,7 +7,7 @@ actor NetEaseFixtureTransport: LyricsHTTPTransport {
     enum Reply: Sendable {
         case lyrics(String), uncollected, nolyric, absent, noResults
         case invalidJSON, missingResult, html, limited, cancelled, unavailable, denied
-        case variantRecovery, partialFailure, densePage, titleOnly, exhausted
+        case variantRecovery, partialFailure, densePage, titleOnly, exhausted, denseThenTraditional
     }
     var reply: Reply
     var detailTitle = "遠方的燈"
@@ -30,6 +30,16 @@ actor NetEaseFixtureTransport: LyricsHTTPTransport {
             if case .titleOnly = reply {
                 let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "s" }?.value
                 if query != "远方的灯" { return try json(["code": 200, "result": ["songCount": 0]]) }
+            }
+            if case .denseThenTraditional = reply {
+                let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "s" }?.value
+                let songs: [[String: Any]]
+                switch query {
+                case "远方的灯 示例歌手": songs = (10...15).map { song(id: Int64($0)) }
+                case "遠方的燈 示例歌手": songs = [song(id: 2718)]
+                default: songs = []
+                }
+                return try json(["code": 200, "result": ["songs": songs]])
             }
             if case .densePage = reply {
                 return try json(["code": 200, "result": ["songs": (1...5).map { song(id: Int64($0)) }]])
@@ -56,7 +66,7 @@ actor NetEaseFixtureTransport: LyricsHTTPTransport {
             case .nolyric: return try json(["code": 200, "nolyric": true])
             case .absent: return try json(["code": 200])
             case .exhausted: return try json(["code": 200, "uncollected": true])
-            case .densePage, .titleOnly:
+            case .densePage, .titleOnly, .denseThenTraditional:
                 if id != "5" && id != "2718" { return try json(["code": 200, "uncollected": true]) }
                 return try json(["code": 200, "lrc": ["lyric": "[00:00.00]远方亮着灯"]])
             case .variantRecovery:
@@ -204,6 +214,14 @@ struct NetEaseLyricsProviderTests {
             let candidates = try await provider(NetEaseFixtureTransport(mode)).search(request())
             #expect(candidates.map(\.providerRecordID) == [expected])
         }
+    }
+
+    @Test func sixMissingRecordingsLeaveRoomForAScriptOnlyHit() async throws {
+        let transport = NetEaseFixtureTransport(.denseThenTraditional)
+        let candidates = try await provider(transport).search(request())
+        #expect(candidates.map(\.providerRecordID) == ["2718"])
+        let urls = await transport.requests.compactMap(\.url).filter { $0.path == "/api/song/lyric" }
+        #expect(urls.count == 7 && Set(urls).count == 7)
     }
 
     @Test func denseMissUsesBoundedUniqueRequests() async throws {
