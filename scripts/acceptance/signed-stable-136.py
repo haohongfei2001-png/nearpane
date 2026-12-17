@@ -304,7 +304,12 @@ class SignedBusiness(install.Smoke):
             b = window["bounds"]
             x, y, width, height = b["X"], b["Y"], b["Width"], b["Height"]
             point = [x + width * .47, y + height * .78]
-            require(owns_point(self.qa("rowhit", *point, ""), child.pid), "Independent target is covered before capture")
+            (state / "command.json").write_text(json.dumps(dict(nonce=nonce,sequence=index+1,index=index,action="focus")))
+            def focused_target():
+                hit = self.qa("rowhit", *point, "")
+                self.write(mode+"-ownership.json", {k:hit.get(k) for k in ("pid","rc","nativeWindow","topWindow")})
+                return owns_point(hit, child.pid) and hit["nativeWindow"]["number"] == window_ids[index]
+            self.wait(focused_target, "Independent target is covered before capture")
             reference = self.output / ("reference-" + mode + ".png")
             self.run("capture_reference", ["/usr/sbin/screencapture", "-x", "-o", "-l", window_ids[index], reference])
             reference_info = self.inspect("image", reference)

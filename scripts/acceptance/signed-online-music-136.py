@@ -242,8 +242,8 @@ def main():
         deadline = time.monotonic() + 20
         while True:
             try:
-                stdout, _ = process.communicate(timeout=.5)
-                require(process.returncode == 0, "Normal Music scripting command failed")
+                stdout, err = process.communicate(timeout=.5)
+                require(process.returncode == 0, "Normal Music scripting command failed: " + err.decode(errors="replace")[:350])
                 return stdout.decode().strip()
             except subprocess.TimeoutExpired:
                 consent()
@@ -290,7 +290,7 @@ def main():
         for index, sample in enumerate(SAMPLES):
             path = files[index]
             tagged = script('''tell application id "com.apple.Music"
-set imported to add POSIX file ''' + quote(path) + '''
+set imported to add (POSIX file ''' + quote(path) + ''' as alias) to library playlist 1
 if class of imported is list then
 set t to item 1 of imported
 else
