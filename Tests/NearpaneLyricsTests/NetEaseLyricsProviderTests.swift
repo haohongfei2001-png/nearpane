@@ -224,6 +224,20 @@ struct NetEaseLyricsProviderTests {
         #expect(urls.count == 7 && Set(urls).count == 7)
     }
 
+    @Test func creditEquivalenceRequiresBothLabelsAndIdenticalTimedBody() {
+        let original = "[00:00.00] 作词 : 甲\n[00:01.00] 作曲 : 乙\n" +
+            (10...19).map { "[00:\($0).00]示例\($0)" }.joined(separator: "\n")
+        let alternate = original.replacingOccurrences(of: "甲", with: "丙")
+        #expect(NetEaseLyricsProvider.sameLyricsAfterCredits(original, alternate))
+        for changed in [alternate.replacingOccurrences(of: "作词", with: "正文"),
+                        alternate.replacingOccurrences(of: "作曲", with: "编曲"),
+                        alternate.replacingOccurrences(of: "示例12", with: "其他"),
+                        alternate.replacingOccurrences(of: "00:16", with: "00:17"),
+                        alternate.replacingOccurrences(of: "丙", with: "[00:03.00]另一个时间戳")] {
+            #expect(!NetEaseLyricsProvider.sameLyricsAfterCredits(original, changed))
+        }
+    }
+
     @Test func denseMissUsesBoundedUniqueRequests() async throws {
         let transport = NetEaseFixtureTransport(.exhausted)
         #expect(try await provider(transport).search(request()).isEmpty)

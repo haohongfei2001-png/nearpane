@@ -146,10 +146,34 @@ public actor NetEaseLyricsProvider: ManagedLyricSource {
         guard candidates.count > 1,
               let first = Int64(candidates[0].providerRecordID), let bytes = lyrics[first] else { return nil }
         guard candidates.allSatisfy({ candidate in
-            candidate.providerID == "netease" && matcher.mayAutomaticallyAccept(candidate.evidence)
-                && Int64(candidate.providerRecordID).flatMap({ lyrics[$0] }) == bytes
+            guard candidate.providerID == "netease", matcher.mayAutomaticallyAccept(candidate.evidence),
+                  let id = Int64(candidate.providerRecordID), let other = lyrics[id] else { return false }
+            if other == bytes { return true }
+            return candidate.request == candidates[0].request && candidates[0].evidence.albumMatch == true
+                && candidate.evidence.albumMatch == true && candidate.availableTiming == .line
+                && Self.sameLyricsAfterCredits(bytes, other)
         }) else { return nil }
         return candidates.first
+    }
+
+    /// Compare only, never rewrite the document or discard its author credits.
+    /// Both files must begin with the same two timed credit roles. Every
+    /// following character (including offset, timestamps and blanks) must agree.
+    static func sameLyricsAfterCredits(_ left: String, _ right: String) -> Bool {
+        func lines(_ text: String) -> [Substring] {
+            text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        }
+        let a = lines(left), b = lines(right)
+        guard a.count >= 10, a.count == b.count, a.dropFirst(2).elementsEqual(b.dropFirst(2)) else { return false }
+        for (index, label) in ["作词", "作曲"].enumerated() {
+            let pattern = #"^\[00:0[0-4](?:[.]\d{1,3})?\]\s*"# + label + #"\s*[:：]\s*"#
+            let x = String(a[index]), y = String(b[index])
+            guard let lhs = x.range(of: pattern, options: .regularExpression),
+                  let rhs = y.range(of: pattern, options: .regularExpression),
+                  x[lhs] == y[rhs], lhs.upperBound < x.endIndex, rhs.upperBound < y.endIndex,
+                  !x[lhs.upperBound...].contains("["), !y[rhs.upperBound...].contains("[") else { return false }
+        }
+        return a.dropFirst(2).prefix(8).allSatisfy { $0.first == "[" }
     }
 
     public func rawPayload(contentHash: String) -> RawLyricPayload? { payloads[contentHash] }

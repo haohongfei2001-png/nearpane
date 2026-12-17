@@ -1,7 +1,12 @@
 {
   "date": "2026-12-18",
-  "providerSHA256": "975ef632af74bc4bec01b161a4ecf63214f6494b6cdc80583f5fd23d4f3a50c3",
-  "scope": "Public catalog metadata, sequential cold run. Automatic retrieval only, no listening verification.",
+  "sourceSHA256": {
+    "LyricMatcher.swift": "df67a3ee13aff242139223178ef62805af87c72f0e5807f2cee8975209649624",
+    "LyricRepository.swift": "511db57867d4c0003a30236a27b3c3e832db4e8b2c9024a9b5b4558aedd0af06",
+    "LRCLIBProvider.swift": "ff84b70d0c6f01e067afb7b00097177d7881e7e400c8b3e98bb9484c26d7a9f5",
+    "NetEaseLyricsProvider.swift": "c2cd0a58be78dc56e9bab4d0d7e599f7358f2071495be38826ffea93618bf199"
+  },
+  "scope": "Sequential LyricRepository lookup from an empty cache. Offline replay uses a copied cache and onlineEnabled=false. The comparison covers provider, cue count, timing level, matched title and primary artist. No listening verification.",
   "records": [
     {
       "id": 1,
@@ -10,11 +15,13 @@
       "artist": "陳奕迅",
       "durationMS": 278133,
       "album": "Time Flies 2010 - EP",
-      "seconds": 2.74,
+      "seconds": 2.57,
       "provider": "lrclib",
+      "cues": 38,
       "timing": "line",
       "matchedTitle": "陀飛輪",
-      "matchedArtist": "陳奕迅"
+      "matchedArtist": "陳奕迅",
+      "offlineMetadataMatches": true
     },
     {
       "id": 2,
@@ -23,11 +30,13 @@
       "artist": "陳奕迅",
       "durationMS": 277040,
       "album": "U 87",
-      "seconds": 3.04,
+      "seconds": 2.94,
       "provider": "netease",
+      "cues": 50,
       "timing": "line",
       "matchedTitle": "葡萄成熟时",
-      "matchedArtist": "陈奕迅"
+      "matchedArtist": "陈奕迅",
+      "offlineMetadataMatches": true
     },
     {
       "id": 3,
@@ -36,11 +45,13 @@
       "artist": "陳奕迅",
       "durationMS": 207852,
       "album": "Live for Today",
-      "seconds": 3.41,
+      "seconds": 3.32,
       "provider": "netease",
+      "cues": 72,
       "timing": "line",
       "matchedTitle": "岁月如歌",
-      "matchedArtist": "陈奕迅"
+      "matchedArtist": "陈奕迅",
+      "offlineMetadataMatches": true
     },
     {
       "id": 4,
@@ -49,11 +60,13 @@
       "artist": "陳奕迅",
       "durationMS": 216760,
       "album": "我的快樂時代",
-      "seconds": 1.98,
+      "seconds": 1.97,
       "provider": "lrclib",
+      "cues": 38,
       "timing": "line",
       "matchedTitle": "我的快樂時代",
-      "matchedArtist": "陳奕迅"
+      "matchedArtist": "陳奕迅",
+      "offlineMetadataMatches": true
     },
     {
       "id": 5,
@@ -62,11 +75,13 @@
       "artist": "陳奕迅",
       "durationMS": 278640,
       "album": "The Key",
-      "seconds": 1.21,
+      "seconds": 1.11,
       "provider": "netease",
+      "cues": 88,
       "timing": "line",
       "matchedTitle": "任我行",
-      "matchedArtist": "陈奕迅"
+      "matchedArtist": "陈奕迅",
+      "offlineMetadataMatches": true
     },
     {
       "id": 6,
@@ -75,11 +90,13 @@
       "artist": "陳奕迅",
       "durationMS": 233560,
       "album": "Life Continues",
-      "seconds": 3.33,
+      "seconds": 3.23,
       "provider": "netease",
+      "cues": 78,
       "timing": "line",
       "matchedTitle": "最佳损友",
-      "matchedArtist": "陈奕迅"
+      "matchedArtist": "陈奕迅",
+      "offlineMetadataMatches": true
     },
     {
       "id": 7,
@@ -88,11 +105,13 @@
       "artist": "陳奕迅",
       "durationMS": 267107,
       "album": "What's Going On...? (Remastered 2019)",
-      "seconds": 3.41,
+      "seconds": 3.37,
       "provider": "netease",
+      "cues": 73,
       "timing": "line",
       "matchedTitle": "富士山下",
-      "matchedArtist": "陈奕迅"
+      "matchedArtist": "陈奕迅",
+      "offlineMetadataMatches": true
     },
     {
       "id": 8,
@@ -101,11 +120,13 @@
       "artist": "陳奕迅",
       "durationMS": 297613,
       "album": "與我常在",
-      "seconds": 2.36,
+      "seconds": 2.42,
       "provider": "netease",
+      "cues": 66,
       "timing": "line",
       "matchedTitle": "抱拥这分钟",
-      "matchedArtist": "陈奕迅"
+      "matchedArtist": "陈奕迅",
+      "offlineMetadataMatches": true
     },
     {
       "id": 9,
@@ -114,11 +135,13 @@
       "artist": "陳奕迅",
       "durationMS": 234770,
       "album": "我的最好時代",
-      "seconds": 3.33,
+      "seconds": 3.37,
       "provider": "netease",
+      "cues": 46,
       "timing": "line",
       "matchedTitle": "人来人往",
-      "matchedArtist": "陈奕迅"
+      "matchedArtist": "陈奕迅",
+      "offlineMetadataMatches": true
     },
     {
       "id": 10,
@@ -127,11 +150,13 @@
       "artist": "陳奕迅",
       "durationMS": 206117,
       "album": "我的最好時代",
-      "seconds": 3.31,
+      "seconds": 3.38,
       "provider": "netease",
+      "cues": 39,
       "timing": "line",
       "matchedTitle": "明年今日",
-      "matchedArtist": "陈奕迅"
+      "matchedArtist": "陈奕迅",
+      "offlineMetadataMatches": true
     },
     {
       "id": 11,
@@ -142,9 +167,11 @@
       "album": "Parachutes",
       "seconds": 0.43,
       "provider": "lrclib",
+      "cues": 44,
       "timing": "line",
       "matchedTitle": "Yellow",
-      "matchedArtist": "Coldplay"
+      "matchedArtist": "Coldplay",
+      "offlineMetadataMatches": true
     },
     {
       "id": 12,
@@ -153,11 +180,13 @@
       "artist": "Coldplay",
       "durationMS": 241445,
       "album": "Viva La Vida or Death and All His Friends",
-      "seconds": 0.81,
+      "seconds": 0.84,
       "provider": "lrclib",
+      "cues": 49,
       "timing": "token",
       "matchedTitle": "Viva La Vida",
-      "matchedArtist": "Coldplay"
+      "matchedArtist": "Coldplay",
+      "offlineMetadataMatches": true
     },
     {
       "id": 13,
@@ -166,11 +195,13 @@
       "artist": "Coldplay",
       "durationMS": 268466,
       "album": "Ghost Stories",
-      "seconds": 0.79,
+      "seconds": 0.81,
       "provider": "lrclib",
+      "cues": 21,
       "timing": "token",
       "matchedTitle": "A Sky Full of Stars",
-      "matchedArtist": "Coldplay"
+      "matchedArtist": "Coldplay",
+      "offlineMetadataMatches": true
     },
     {
       "id": 14,
@@ -181,9 +212,11 @@
       "album": "A Rush of Blood to the Head",
       "seconds": 0.75,
       "provider": "lrclib",
+      "cues": 28,
       "timing": "line",
       "matchedTitle": "The Scientist",
-      "matchedArtist": "Coldplay"
+      "matchedArtist": "Coldplay",
+      "offlineMetadataMatches": true
     },
     {
       "id": 15,
@@ -192,11 +225,13 @@
       "artist": "Coldplay",
       "durationMS": 306906,
       "album": "A Rush of Blood to the Head",
-      "seconds": 0.81,
+      "seconds": 0.91,
       "provider": "lrclib",
+      "cues": 29,
       "timing": "token",
       "matchedTitle": "Clocks",
-      "matchedArtist": "Coldplay"
+      "matchedArtist": "Coldplay",
+      "offlineMetadataMatches": true
     },
     {
       "id": 16,
@@ -205,11 +240,13 @@
       "artist": "Coldplay",
       "durationMS": 227094,
       "album": "Parachutes",
-      "seconds": 0.78,
+      "seconds": 0.81,
       "provider": "lrclib",
+      "cues": 25,
       "timing": "token",
       "matchedTitle": "Sparks",
-      "matchedArtist": "Coldplay"
+      "matchedArtist": "Coldplay",
+      "offlineMetadataMatches": true
     },
     {
       "id": 17,
@@ -218,11 +255,13 @@
       "artist": "Coldplay",
       "durationMS": 294992,
       "album": "X&Y",
-      "seconds": 0.81,
+      "seconds": 0.8,
       "provider": "lrclib",
+      "cues": 29,
       "timing": "token",
       "matchedTitle": "Fix You",
-      "matchedArtist": "Coldplay"
+      "matchedArtist": "Coldplay",
+      "offlineMetadataMatches": true
     },
     {
       "id": 18,
@@ -231,11 +270,13 @@
       "artist": "Coldplay",
       "durationMS": 277610,
       "album": "Mylo Xyloto",
-      "seconds": 0.72,
+      "seconds": 0.82,
       "provider": "lrclib",
+      "cues": 59,
       "timing": "line",
       "matchedTitle": "Paradise",
-      "matchedArtist": "Coldplay"
+      "matchedArtist": "Coldplay",
+      "offlineMetadataMatches": true
     },
     {
       "id": 19,
@@ -244,11 +285,13 @@
       "artist": "Coldplay",
       "durationMS": 258827,
       "album": "A Head Full of Dreams",
-      "seconds": 0.85,
+      "seconds": 0.83,
       "provider": "lrclib",
+      "cues": 50,
       "timing": "token",
       "matchedTitle": "Hymn for the Weekend",
-      "matchedArtist": "Coldplay"
+      "matchedArtist": "Coldplay",
+      "offlineMetadataMatches": true
     },
     {
       "id": 20,
@@ -257,11 +300,13 @@
       "artist": "Coldplay",
       "durationMS": 263787,
       "album": "A Head Full of Dreams",
-      "seconds": 0.77,
+      "seconds": 0.87,
       "provider": "lrclib",
+      "cues": 52,
       "timing": "token",
       "matchedTitle": "Adventure Of A Lifetime",
-      "matchedArtist": "Coldplay"
+      "matchedArtist": "Coldplay",
+      "offlineMetadataMatches": true
     },
     {
       "id": 21,
@@ -270,11 +315,13 @@
       "artist": "王菲",
       "durationMS": 256963,
       "album": "是名王菲 - EP",
-      "seconds": 0.74,
+      "seconds": 0.79,
       "provider": "netease",
+      "cues": 56,
       "timing": "line",
       "matchedTitle": "亲爱",
-      "matchedArtist": "王菲"
+      "matchedArtist": "王菲",
+      "offlineMetadataMatches": true
     },
     {
       "id": 22,
@@ -283,11 +330,13 @@
       "artist": "王菲",
       "durationMS": 243667,
       "album": "是名王菲 - EP",
-      "seconds": 0.98,
+      "seconds": 1.01,
       "provider": "netease",
+      "cues": 53,
       "timing": "line",
       "matchedTitle": "嗯",
-      "matchedArtist": "王菲"
+      "matchedArtist": "王菲",
+      "offlineMetadataMatches": true
     },
     {
       "id": 23,
@@ -296,11 +345,13 @@
       "artist": "王菲",
       "durationMS": 252325,
       "album": "是名王菲 - EP",
-      "seconds": 0.98,
+      "seconds": 1.07,
       "provider": "netease",
+      "cues": 55,
       "timing": "line",
       "matchedTitle": "雾",
-      "matchedArtist": "王菲"
+      "matchedArtist": "王菲",
+      "offlineMetadataMatches": true
     },
     {
       "id": 24,
@@ -309,11 +360,13 @@
       "artist": "王菲",
       "durationMS": 281477,
       "album": "是名王菲 - EP",
-      "seconds": 1.54,
+      "seconds": 1.61,
       "provider": "netease",
+      "cues": 42,
       "timing": "line",
       "matchedTitle": "尘埃",
-      "matchedArtist": "王菲"
+      "matchedArtist": "王菲",
+      "offlineMetadataMatches": true
     },
     {
       "id": 25,
@@ -322,11 +375,13 @@
       "artist": "王菲",
       "durationMS": 241563,
       "album": "是名王菲 - EP",
-      "seconds": 0.99,
+      "seconds": 1.08,
       "provider": "netease",
+      "cues": 37,
       "timing": "line",
       "matchedTitle": "不无非",
-      "matchedArtist": "王菲"
+      "matchedArtist": "王菲",
+      "offlineMetadataMatches": true
     },
     {
       "id": 26,
@@ -335,11 +390,13 @@
       "artist": "王菲",
       "durationMS": 252078,
       "album": "是名王菲 - EP",
-      "seconds": 0.94,
+      "seconds": 0.99,
       "provider": "netease",
+      "cues": 59,
       "timing": "line",
       "matchedTitle": "嘿",
-      "matchedArtist": "王菲"
+      "matchedArtist": "王菲",
+      "offlineMetadataMatches": true
     },
     {
       "id": 27,
@@ -348,11 +405,13 @@
       "artist": "王菲",
       "durationMS": 275440,
       "album": "王菲 89-97 32精選",
-      "seconds": 3.33,
+      "seconds": 3.82,
       "provider": "netease",
+      "cues": 60,
       "timing": "line",
       "matchedTitle": "季候风",
-      "matchedArtist": "王菲"
+      "matchedArtist": "王菲",
+      "offlineMetadataMatches": true
     },
     {
       "id": 28,
@@ -361,8 +420,13 @@
       "artist": "王菲",
       "durationMS": 267587,
       "album": "玩具 - EP",
-      "seconds": 5.4,
-      "choiceCount": 30
+      "seconds": 3.4,
+      "provider": "netease",
+      "cues": 35,
+      "timing": "line",
+      "matchedTitle": "约定",
+      "matchedArtist": "王菲",
+      "offlineMetadataMatches": true
     },
     {
       "id": 29,
@@ -371,11 +435,13 @@
       "artist": "王菲",
       "durationMS": 256027,
       "album": "唱遊",
-      "seconds": 1.52,
+      "seconds": 1.99,
       "provider": "netease",
+      "cues": 47,
       "timing": "line",
       "matchedTitle": "红豆",
-      "matchedArtist": "王菲"
+      "matchedArtist": "王菲",
+      "offlineMetadataMatches": true
     },
     {
       "id": 30,
@@ -384,11 +450,13 @@
       "artist": "王菲",
       "durationMS": 272000,
       "album": "王菲 89-97 32精選",
-      "seconds": 3.56,
+      "seconds": 3.68,
       "provider": "netease",
+      "cues": 51,
       "timing": "line",
       "matchedTitle": "爱与痛的边缘",
-      "matchedArtist": "王菲"
+      "matchedArtist": "王菲",
+      "offlineMetadataMatches": true
     },
     {
       "id": 31,
@@ -397,11 +465,13 @@
       "artist": "Adele",
       "durationMS": 285240,
       "album": "21",
-      "seconds": 0.58,
+      "seconds": 0.52,
       "provider": "lrclib",
+      "cues": 44,
       "timing": "line",
       "matchedTitle": "Someone Like You",
-      "matchedArtist": "Adele"
+      "matchedArtist": "Adele",
+      "offlineMetadataMatches": true
     },
     {
       "id": 32,
@@ -410,11 +480,13 @@
       "artist": "Adele",
       "durationMS": 242974,
       "album": "21",
-      "seconds": 0.82,
+      "seconds": 0.87,
       "provider": "lrclib",
+      "cues": 61,
       "timing": "line",
       "matchedTitle": "Set Fire To The Rain",
-      "matchedArtist": "Adele"
+      "matchedArtist": "Adele",
+      "offlineMetadataMatches": true
     },
     {
       "id": 33,
@@ -423,11 +495,13 @@
       "artist": "Adele",
       "durationMS": 228093,
       "album": "21",
-      "seconds": 0.83,
+      "seconds": 0.89,
       "provider": "lrclib",
+      "cues": 68,
       "timing": "token",
       "matchedTitle": "Rolling In The Deep",
-      "matchedArtist": "Adele"
+      "matchedArtist": "Adele",
+      "offlineMetadataMatches": true
     },
     {
       "id": 34,
@@ -436,11 +510,13 @@
       "artist": "Adele",
       "durationMS": 224695,
       "album": "30",
-      "seconds": 0.77,
+      "seconds": 0.79,
       "provider": "lrclib",
+      "cues": 36,
       "timing": "token",
       "matchedTitle": "Easy On Me",
-      "matchedArtist": "Adele"
+      "matchedArtist": "Adele",
+      "offlineMetadataMatches": true
     },
     {
       "id": 35,
@@ -449,11 +525,13 @@
       "artist": "Adele",
       "durationMS": 285935,
       "album": "25",
-      "seconds": 0.87,
+      "seconds": 0.86,
       "provider": "lrclib",
+      "cues": 39,
       "timing": "token",
       "matchedTitle": "Love In The Dark",
-      "matchedArtist": "Adele"
+      "matchedArtist": "Adele",
+      "offlineMetadataMatches": true
     },
     {
       "id": 36,
@@ -462,11 +540,13 @@
       "artist": "Adele",
       "durationMS": 290900,
       "album": "25",
-      "seconds": 0.82,
+      "seconds": 0.83,
       "provider": "lrclib",
+      "cues": 72,
       "timing": "line",
       "matchedTitle": "When We Were Young",
-      "matchedArtist": "Adele"
+      "matchedArtist": "Adele",
+      "offlineMetadataMatches": true
     },
     {
       "id": 37,
@@ -475,11 +555,13 @@
       "artist": "Adele",
       "durationMS": 295502,
       "album": "25",
-      "seconds": 0.83,
+      "seconds": 0.99,
       "provider": "lrclib",
+      "cues": 63,
       "timing": "token",
       "matchedTitle": "Hello",
-      "matchedArtist": "Adele"
+      "matchedArtist": "Adele",
+      "offlineMetadataMatches": true
     },
     {
       "id": 38,
@@ -488,11 +570,13 @@
       "artist": "Adele",
       "durationMS": 210507,
       "album": "19",
-      "seconds": 0.7,
+      "seconds": 0.73,
       "provider": "lrclib",
+      "cues": 39,
       "timing": "line",
       "matchedTitle": "Chasing Pavements",
-      "matchedArtist": "Adele"
+      "matchedArtist": "Adele",
+      "offlineMetadataMatches": true
     },
     {
       "id": 39,
@@ -501,11 +585,13 @@
       "artist": "Adele",
       "durationMS": 271800,
       "album": "25",
-      "seconds": 0.79,
+      "seconds": 0.77,
       "provider": "lrclib",
+      "cues": 43,
       "timing": "line",
       "matchedTitle": "All I Ask",
-      "matchedArtist": "Adele"
+      "matchedArtist": "Adele",
+      "offlineMetadataMatches": true
     },
     {
       "id": 40,
@@ -514,11 +600,13 @@
       "artist": "Adele",
       "durationMS": 212040,
       "album": "19",
-      "seconds": 0.83,
+      "seconds": 0.8,
       "provider": "lrclib",
+      "cues": 25,
       "timing": "token",
       "matchedTitle": "Make You Feel My Love",
-      "matchedArtist": "Adele"
+      "matchedArtist": "Adele",
+      "offlineMetadataMatches": true
     },
     {
       "id": 41,
@@ -527,11 +615,13 @@
       "artist": "周杰倫",
       "durationMS": 238133,
       "album": "七里香",
-      "seconds": 2.59,
+      "seconds": 2.72,
       "provider": "netease",
+      "cues": 66,
       "timing": "line",
       "matchedTitle": "搁浅",
-      "matchedArtist": "周杰伦"
+      "matchedArtist": "周杰伦",
+      "offlineMetadataMatches": true
     },
     {
       "id": 42,
@@ -540,11 +630,13 @@
       "artist": "周杰倫",
       "durationMS": 294240,
       "album": "11月的蕭邦",
-      "seconds": 3.67,
+      "seconds": 3.6,
       "provider": "netease",
+      "cues": 68,
       "timing": "line",
       "matchedTitle": "一路向北",
-      "matchedArtist": "周杰伦"
+      "matchedArtist": "周杰伦",
+      "offlineMetadataMatches": true
     },
     {
       "id": 43,
@@ -553,11 +645,13 @@
       "artist": "周杰倫",
       "durationMS": 269747,
       "album": "葉惠美",
-      "seconds": 2.93,
+      "seconds": 2.99,
       "provider": "lrclib",
+      "cues": 53,
       "timing": "line",
       "matchedTitle": "晴天",
-      "matchedArtist": "周杰倫"
+      "matchedArtist": "周杰倫",
+      "offlineMetadataMatches": true
     },
     {
       "id": 44,
@@ -566,11 +660,13 @@
       "artist": "周杰倫",
       "durationMS": 277027,
       "album": "11月的蕭邦",
-      "seconds": 2.9,
+      "seconds": 2.69,
       "provider": "lrclib",
+      "cues": 48,
       "timing": "line",
       "matchedTitle": "楓",
-      "matchedArtist": "周杰倫"
+      "matchedArtist": "周杰倫",
+      "offlineMetadataMatches": true
     },
     {
       "id": 45,
@@ -579,11 +675,13 @@
       "artist": "周杰倫",
       "durationMS": 247200,
       "album": "我很忙",
-      "seconds": 0.62,
+      "seconds": 0.64,
       "provider": "netease",
+      "cues": 36,
       "timing": "line",
       "matchedTitle": "蒲公英的约定",
-      "matchedArtist": "周杰伦"
+      "matchedArtist": "周杰伦",
+      "offlineMetadataMatches": true
     },
     {
       "id": 46,
@@ -592,11 +690,13 @@
       "artist": "周杰倫",
       "durationMS": 228773,
       "album": "11月的蕭邦",
-      "seconds": 4.0,
+      "seconds": 3.95,
       "provider": "netease",
+      "cues": 74,
       "timing": "line",
       "matchedTitle": "夜曲",
-      "matchedArtist": "周杰伦"
+      "matchedArtist": "周杰伦",
+      "offlineMetadataMatches": true
     },
     {
       "id": 47,
@@ -605,11 +705,13 @@
       "artist": "周杰倫",
       "durationMS": 256720,
       "album": "魔杰座",
-      "seconds": 2.64,
+      "seconds": 1.4,
       "provider": "netease",
+      "cues": 58,
       "timing": "line",
       "matchedTitle": "说好的幸福呢",
-      "matchedArtist": "周杰伦"
+      "matchedArtist": "周杰伦",
+      "offlineMetadataMatches": true
     },
     {
       "id": 48,
@@ -618,11 +720,13 @@
       "artist": "周杰倫",
       "durationMS": 260387,
       "album": "十二新作",
-      "seconds": 1.51,
+      "seconds": 3.13,
       "provider": "netease",
+      "cues": 56,
       "timing": "line",
       "matchedTitle": "明明就",
-      "matchedArtist": "周杰伦"
+      "matchedArtist": "周杰伦",
+      "offlineMetadataMatches": true
     },
     {
       "id": 49,
@@ -631,11 +735,13 @@
       "artist": "周杰倫",
       "durationMS": 256333,
       "album": "11月的蕭邦",
-      "seconds": 2.57,
+      "seconds": 2.85,
       "provider": "netease",
+      "cues": 71,
       "timing": "line",
       "matchedTitle": "珊瑚海",
-      "matchedArtist": "周杰伦"
+      "matchedArtist": "周杰伦",
+      "offlineMetadataMatches": true
     },
     {
       "id": 50,
@@ -644,11 +750,13 @@
       "artist": "周杰倫",
       "durationMS": 231467,
       "album": "八度空間",
-      "seconds": 3.29,
+      "seconds": 3.31,
       "provider": "netease",
+      "cues": 57,
       "timing": "line",
       "matchedTitle": "回到过去",
-      "matchedArtist": "周杰伦"
+      "matchedArtist": "周杰伦",
+      "offlineMetadataMatches": true
     },
     {
       "id": 51,
@@ -657,11 +765,13 @@
       "artist": "Ed Sheeran",
       "durationMS": 263400,
       "album": "÷ (Deluxe)",
-      "seconds": 0.49,
+      "seconds": 0.64,
       "provider": "lrclib",
+      "cues": 49,
       "timing": "line",
       "matchedTitle": "Perfect",
-      "matchedArtist": "Ed Sheeran"
+      "matchedArtist": "Ed Sheeran",
+      "offlineMetadataMatches": true
     },
     {
       "id": 52,
@@ -670,11 +780,13 @@
       "artist": "Ed Sheeran",
       "durationMS": 281560,
       "album": "x (Wembley Edition)",
-      "seconds": 0.81,
+      "seconds": 0.78,
       "provider": "lrclib",
+      "cues": 47,
       "timing": "token",
       "matchedTitle": "Thinking out Loud",
-      "matchedArtist": "Ed Sheeran"
+      "matchedArtist": "Ed Sheeran",
+      "offlineMetadataMatches": true
     },
     {
       "id": 53,
@@ -683,11 +795,13 @@
       "artist": "Ed Sheeran",
       "durationMS": 233713,
       "album": "÷ (Deluxe)",
-      "seconds": 0.82,
+      "seconds": 0.77,
       "provider": "lrclib",
+      "cues": 93,
       "timing": "line",
       "matchedTitle": "Shape of You",
-      "matchedArtist": "Ed Sheeran"
+      "matchedArtist": "Ed Sheeran",
+      "offlineMetadataMatches": true
     },
     {
       "id": 54,
@@ -696,11 +810,13 @@
       "artist": "Ed Sheeran",
       "durationMS": 207853,
       "album": "=",
-      "seconds": 0.85,
+      "seconds": 0.81,
       "provider": "lrclib",
+      "cues": 75,
       "timing": "line",
       "matchedTitle": "Shivers",
-      "matchedArtist": "Ed Sheeran"
+      "matchedArtist": "Ed Sheeran",
+      "offlineMetadataMatches": true
     },
     {
       "id": 55,
@@ -709,11 +825,13 @@
       "artist": "Ed Sheeran",
       "durationMS": 258987,
       "album": "x (Wembley Edition)",
-      "seconds": 0.95,
+      "seconds": 0.8,
       "provider": "lrclib",
+      "cues": 52,
       "timing": "token",
       "matchedTitle": "Photograph",
-      "matchedArtist": "Ed Sheeran"
+      "matchedArtist": "Ed Sheeran",
+      "offlineMetadataMatches": true
     },
     {
       "id": 56,
@@ -722,11 +840,13 @@
       "artist": "Ed Sheeran",
       "durationMS": 261154,
       "album": "÷ (Deluxe)",
-      "seconds": 0.75,
+      "seconds": 0.74,
       "provider": "lrclib",
+      "cues": 49,
       "timing": "line",
       "matchedTitle": "Castle on the Hill",
-      "matchedArtist": "Ed Sheeran"
+      "matchedArtist": "Ed Sheeran",
+      "offlineMetadataMatches": true
     },
     {
       "id": 57,
@@ -735,11 +855,13 @@
       "artist": "Ed Sheeran",
       "durationMS": 230747,
       "album": "Bad Habits - Single",
-      "seconds": 0.84,
+      "seconds": 0.87,
       "provider": "lrclib",
+      "cues": 53,
       "timing": "line",
       "matchedTitle": "Bad Habits",
-      "matchedArtist": "Ed Sheeran"
+      "matchedArtist": "Ed Sheeran",
+      "offlineMetadataMatches": true
     },
     {
       "id": 58,
@@ -748,11 +870,13 @@
       "artist": "Ed Sheeran",
       "durationMS": 238440,
       "album": "÷ (Deluxe)",
-      "seconds": 0.81,
+      "seconds": 0.78,
       "provider": "lrclib",
+      "cues": 51,
       "timing": "token",
       "matchedTitle": "Dive",
-      "matchedArtist": "Ed Sheeran"
+      "matchedArtist": "Ed Sheeran",
+      "offlineMetadataMatches": true
     },
     {
       "id": 59,
@@ -761,11 +885,13 @@
       "artist": "Ed Sheeran",
       "durationMS": 258373,
       "album": "+ (Deluxe Version)",
-      "seconds": 0.76,
+      "seconds": 0.74,
       "provider": "lrclib",
+      "cues": 76,
       "timing": "line",
       "matchedTitle": "The A Team",
-      "matchedArtist": "Ed Sheeran"
+      "matchedArtist": "Ed Sheeran",
+      "offlineMetadataMatches": true
     },
     {
       "id": 60,
@@ -774,11 +900,13 @@
       "artist": "Ed Sheeran",
       "durationMS": 207520,
       "album": "÷ (Deluxe)",
-      "seconds": 0.82,
+      "seconds": 0.8,
       "provider": "lrclib",
+      "cues": 32,
       "timing": "token",
       "matchedTitle": "Happier",
-      "matchedArtist": "Ed Sheeran"
+      "matchedArtist": "Ed Sheeran",
+      "offlineMetadataMatches": true
     },
     {
       "id": 61,
@@ -787,11 +915,13 @@
       "artist": "孫燕姿",
       "durationMS": 320400,
       "album": "未完成",
-      "seconds": 2.96,
+      "seconds": 3.02,
       "provider": "netease",
+      "cues": 102,
       "timing": "line",
       "matchedTitle": "我不难过",
-      "matchedArtist": "孙燕姿"
+      "matchedArtist": "孙燕姿",
+      "offlineMetadataMatches": true
     },
     {
       "id": 62,
@@ -800,11 +930,13 @@
       "artist": "孫燕姿",
       "durationMS": 289067,
       "album": "逆光",
-      "seconds": 1.07,
+      "seconds": 1.0,
       "provider": "netease",
+      "cues": 107,
       "timing": "line",
       "matchedTitle": "我怀念的",
-      "matchedArtist": "孙燕姿"
+      "matchedArtist": "孙燕姿",
+      "offlineMetadataMatches": true
     },
     {
       "id": 63,
@@ -813,11 +945,13 @@
       "artist": "孫燕姿",
       "durationMS": 209760,
       "album": "Your Song (2006 新歌+精選)",
-      "seconds": 3.81,
+      "seconds": 3.74,
       "provider": "lrclib",
+      "cues": 29,
       "timing": "line",
       "matchedTitle": "遇見",
-      "matchedArtist": "孫燕姿"
+      "matchedArtist": "孫燕姿",
+      "offlineMetadataMatches": true
     },
     {
       "id": 64,
@@ -826,11 +960,13 @@
       "artist": "孫燕姿",
       "durationMS": 294027,
       "album": "逆光",
-      "seconds": 0.67,
+      "seconds": 0.71,
       "provider": "netease",
+      "cues": 66,
       "timing": "line",
       "matchedTitle": "逆光",
-      "matchedArtist": "孙燕姿"
+      "matchedArtist": "孙燕姿",
+      "offlineMetadataMatches": true
     },
     {
       "id": 65,
@@ -839,8 +975,13 @@
       "artist": "孫燕姿",
       "durationMS": 271493,
       "album": "Your Song (2006 新歌+精選)",
-      "seconds": 4.2,
-      "choiceCount": 25
+      "seconds": 4.27,
+      "provider": "lrclib",
+      "cues": 29,
+      "timing": "line",
+      "matchedTitle": "開始懂了",
+      "matchedArtist": "孫燕姿",
+      "offlineMetadataMatches": true
     },
     {
       "id": 66,
@@ -849,11 +990,13 @@
       "artist": "孫燕姿",
       "durationMS": 233733,
       "album": "My Story (2006 新歌+精選)",
-      "seconds": 3.0,
+      "seconds": 2.9,
       "provider": "netease",
+      "cues": 52,
       "timing": "line",
       "matchedTitle": "天黑黑",
-      "matchedArtist": "孙燕姿"
+      "matchedArtist": "孙燕姿",
+      "offlineMetadataMatches": true
     },
     {
       "id": 67,
@@ -862,11 +1005,13 @@
       "artist": "孫燕姿",
       "durationMS": 223000,
       "album": "自選集",
-      "seconds": 4.0,
+      "seconds": 4.27,
       "provider": "lrclib",
+      "cues": 34,
       "timing": "line",
       "matchedTitle": "原来你什么都不要",
-      "matchedArtist": "孙燕姿"
+      "matchedArtist": "孙燕姿",
+      "offlineMetadataMatches": true
     },
     {
       "id": 68,
@@ -875,11 +1020,13 @@
       "artist": "孫燕姿",
       "durationMS": 241867,
       "album": "My Story (2006 新歌+精選)",
-      "seconds": 2.47,
+      "seconds": 2.6,
       "provider": "netease",
+      "cues": 60,
       "timing": "line",
       "matchedTitle": "雨天",
-      "matchedArtist": "孙燕姿"
+      "matchedArtist": "孙燕姿",
+      "offlineMetadataMatches": true
     },
     {
       "id": 69,
@@ -888,8 +1035,13 @@
       "artist": "孫燕姿",
       "durationMS": 257200,
       "album": "孫燕姿Stefanie同名專輯",
-      "seconds": 8.3,
-      "choiceCount": 6
+      "seconds": 3.29,
+      "provider": "netease",
+      "cues": 54,
+      "timing": "line",
+      "matchedTitle": "我也很想他",
+      "matchedArtist": "孙燕姿",
+      "offlineMetadataMatches": true
     },
     {
       "id": 70,
@@ -898,11 +1050,13 @@
       "artist": "孫燕姿",
       "durationMS": 261440,
       "album": "孫燕姿Stefanie同名專輯",
-      "seconds": 3.03,
+      "seconds": 3.45,
       "provider": "lrclib",
+      "cues": 25,
       "timing": "line",
       "matchedTitle": "我的愛",
-      "matchedArtist": "孫燕姿"
+      "matchedArtist": "孫燕姿",
+      "offlineMetadataMatches": true
     },
     {
       "id": 71,
@@ -911,11 +1065,13 @@
       "artist": "Taylor Swift",
       "durationMS": 225868,
       "album": "The Life of a Showgirl: The Encore",
-      "seconds": 0.89,
+      "seconds": 0.86,
       "provider": "lrclib",
+      "cues": 57,
       "timing": "token",
       "matchedTitle": "Patient Zero",
-      "matchedArtist": "Taylor Swift"
+      "matchedArtist": "Taylor Swift",
+      "offlineMetadataMatches": true
     },
     {
       "id": 72,
@@ -924,11 +1080,13 @@
       "artist": "Taylor Swift",
       "durationMS": 178186,
       "album": "I Knew It, I Knew You (From \"Toy Story 5\") - Single",
-      "seconds": 0.78,
+      "seconds": 0.75,
       "provider": "lrclib",
+      "cues": 58,
       "timing": "token",
       "matchedTitle": "I Knew It, I Knew You (From \"Toy Story 5\")",
-      "matchedArtist": "Taylor Swift"
+      "matchedArtist": "Taylor Swift",
+      "offlineMetadataMatches": true
     },
     {
       "id": 73,
@@ -937,11 +1095,13 @@
       "artist": "Taylor Swift",
       "durationMS": 231833,
       "album": "1989",
-      "seconds": 0.93,
+      "seconds": 0.79,
       "provider": "lrclib",
+      "cues": 85,
       "timing": "line",
       "matchedTitle": "Blank Space",
-      "matchedArtist": "Taylor Swift"
+      "matchedArtist": "Taylor Swift",
+      "offlineMetadataMatches": true
     },
     {
       "id": 74,
@@ -950,11 +1110,13 @@
       "artist": "Taylor Swift",
       "durationMS": 219209,
       "album": "1989",
-      "seconds": 0.75,
+      "seconds": 0.73,
       "provider": "lrclib",
+      "cues": 69,
       "timing": "line",
       "matchedTitle": "Shake It Off",
-      "matchedArtist": "Taylor Swift"
+      "matchedArtist": "Taylor Swift",
+      "offlineMetadataMatches": true
     },
     {
       "id": 75,
@@ -963,11 +1125,13 @@
       "artist": "Taylor Swift",
       "durationMS": 231147,
       "album": "Fearless (Platinum Edition)",
-      "seconds": 0.86,
+      "seconds": 0.8,
       "provider": "lrclib",
+      "cues": 45,
       "timing": "token",
       "matchedTitle": "You Belong With Me",
-      "matchedArtist": "Taylor Swift"
+      "matchedArtist": "Taylor Swift",
+      "offlineMetadataMatches": true
     },
     {
       "id": 76,
@@ -976,11 +1140,13 @@
       "artist": "Taylor Swift",
       "durationMS": 178426,
       "album": "Lover",
-      "seconds": 0.9,
+      "seconds": 0.75,
       "provider": "lrclib",
+      "cues": 59,
       "timing": "line",
       "matchedTitle": "Cruel Summer",
-      "matchedArtist": "Taylor Swift"
+      "matchedArtist": "Taylor Swift",
+      "offlineMetadataMatches": true
     },
     {
       "id": 77,
@@ -989,11 +1155,13 @@
       "artist": "Taylor Swift",
       "durationMS": 235280,
       "album": "Fearless (Platinum Edition)",
-      "seconds": 1.01,
+      "seconds": 0.8,
       "provider": "lrclib",
+      "cues": 49,
       "timing": "line",
       "matchedTitle": "Love Story",
-      "matchedArtist": "Taylor Swift"
+      "matchedArtist": "Taylor Swift",
+      "offlineMetadataMatches": true
     },
     {
       "id": 78,
@@ -1002,11 +1170,13 @@
       "artist": "Taylor Swift",
       "durationMS": 220433,
       "album": "1989",
-      "seconds": 0.8,
+      "seconds": 0.75,
       "provider": "lrclib",
+      "cues": 60,
       "timing": "line",
       "matchedTitle": "Wildest Dreams",
-      "matchedArtist": "Taylor Swift"
+      "matchedArtist": "Taylor Swift",
+      "offlineMetadataMatches": true
     },
     {
       "id": 79,
@@ -1015,11 +1185,13 @@
       "artist": "Taylor Swift",
       "durationMS": 221300,
       "album": "Lover",
-      "seconds": 0.91,
+      "seconds": 0.83,
       "provider": "lrclib",
+      "cues": 33,
       "timing": "token",
       "matchedTitle": "Lover",
-      "matchedArtist": "Taylor Swift"
+      "matchedArtist": "Taylor Swift",
+      "offlineMetadataMatches": true
     },
     {
       "id": 80,
@@ -1028,11 +1200,13 @@
       "artist": "Taylor Swift",
       "durationMS": 201107,
       "album": "Taylor Swift (Bonus Track Version)",
-      "seconds": 0.78,
+      "seconds": 0.83,
       "provider": "lrclib",
+      "cues": 51,
       "timing": "line",
       "matchedTitle": "Our Song",
-      "matchedArtist": "Taylor Swift"
+      "matchedArtist": "Taylor Swift",
+      "offlineMetadataMatches": true
     },
     {
       "id": 81,
@@ -1041,11 +1215,13 @@
       "artist": "五月天",
       "durationMS": 346282,
       "album": "自傳",
-      "seconds": 1.21,
+      "seconds": 1.18,
       "provider": "netease",
+      "cues": 60,
       "timing": "line",
       "matchedTitle": "后来的我们",
-      "matchedArtist": "五月天"
+      "matchedArtist": "五月天",
+      "offlineMetadataMatches": true
     },
     {
       "id": 82,
@@ -1054,11 +1230,13 @@
       "artist": "五月天",
       "durationMS": 265867,
       "album": "後 青春期的詩",
-      "seconds": 3.44,
+      "seconds": 3.36,
       "provider": "lrclib",
+      "cues": 32,
       "timing": "line",
       "matchedTitle": "突然好想你",
-      "matchedArtist": "五月天"
+      "matchedArtist": "五月天",
+      "offlineMetadataMatches": true
     },
     {
       "id": 83,
@@ -1067,11 +1245,13 @@
       "artist": "五月天",
       "durationMS": 299907,
       "album": "後 青春期的詩",
-      "seconds": 1.6,
+      "seconds": 1.58,
       "provider": "netease",
+      "cues": 68,
       "timing": "line",
       "matchedTitle": "你不是真正的快乐",
-      "matchedArtist": "五月天"
+      "matchedArtist": "五月天",
+      "offlineMetadataMatches": true
     },
     {
       "id": 84,
@@ -1080,11 +1260,13 @@
       "artist": "五月天",
       "durationMS": 261560,
       "album": "神的孩子都在跳舞",
-      "seconds": 2.92,
+      "seconds": 3.05,
       "provider": "netease",
+      "cues": 72,
       "timing": "line",
       "matchedTitle": "倔强",
-      "matchedArtist": "五月天"
+      "matchedArtist": "五月天",
+      "offlineMetadataMatches": true
     },
     {
       "id": 85,
@@ -1093,11 +1275,13 @@
       "artist": "五月天",
       "durationMS": 249957,
       "album": "自傳",
-      "seconds": 1.06,
+      "seconds": 1.08,
       "provider": "netease",
+      "cues": 47,
       "timing": "line",
       "matchedTitle": "派对动物",
-      "matchedArtist": "五月天"
+      "matchedArtist": "五月天",
+      "offlineMetadataMatches": true
     },
     {
       "id": 86,
@@ -1106,11 +1290,13 @@
       "artist": "五月天",
       "durationMS": 265667,
       "album": "第二人生 (末日版)",
-      "seconds": 2.34,
+      "seconds": 2.47,
       "provider": "netease",
+      "cues": 40,
       "timing": "line",
       "matchedTitle": "我不愿让你一个人",
-      "matchedArtist": "五月天"
+      "matchedArtist": "五月天",
+      "offlineMetadataMatches": true
     },
     {
       "id": 87,
@@ -1119,11 +1305,13 @@
       "artist": "五月天",
       "durationMS": 275680,
       "album": "步步自選作品輯 1999-2013",
-      "seconds": 2.43,
+      "seconds": 2.31,
       "provider": "lrclib",
+      "cues": 35,
       "timing": "line",
       "matchedTitle": "洋蔥",
-      "matchedArtist": "五月天"
+      "matchedArtist": "五月天",
+      "offlineMetadataMatches": true
     },
     {
       "id": 88,
@@ -1132,11 +1320,13 @@
       "artist": "五月天",
       "durationMS": 202388,
       "album": "自傳",
-      "seconds": 0.73,
+      "seconds": 0.68,
       "provider": "netease",
+      "cues": 56,
       "timing": "line",
       "matchedTitle": "如果我们不曾相遇",
-      "matchedArtist": "五月天"
+      "matchedArtist": "五月天",
+      "offlineMetadataMatches": true
     },
     {
       "id": 89,
@@ -1145,11 +1335,13 @@
       "artist": "五月天",
       "durationMS": 306573,
       "album": "自傳",
-      "seconds": 1.08,
+      "seconds": 1.06,
       "provider": "netease",
+      "cues": 63,
       "timing": "line",
       "matchedTitle": "终于结束的起点",
-      "matchedArtist": "五月天"
+      "matchedArtist": "五月天",
+      "offlineMetadataMatches": true
     },
     {
       "id": 90,
@@ -1158,11 +1350,13 @@
       "artist": "五月天",
       "durationMS": 215556,
       "album": "傷心的人別聽慢歌 (貫徹快樂) - Single",
-      "seconds": 1.06,
+      "seconds": 1.03,
       "provider": "netease",
+      "cues": 59,
       "timing": "line",
       "matchedTitle": "伤心的人别听慢歌(贯彻快乐)",
-      "matchedArtist": "五月天"
+      "matchedArtist": "五月天",
+      "offlineMetadataMatches": true
     },
     {
       "id": 91,
@@ -1171,11 +1365,13 @@
       "artist": "Imagine Dragons",
       "durationMS": 187145,
       "album": "Evolve",
-      "seconds": 0.51,
+      "seconds": 0.45,
       "provider": "lrclib",
+      "cues": 52,
       "timing": "token",
       "matchedTitle": "Thunder",
-      "matchedArtist": "Imagine Dragons"
+      "matchedArtist": "Imagine Dragons",
+      "offlineMetadataMatches": true
     },
     {
       "id": 92,
@@ -1184,11 +1380,13 @@
       "artist": "Imagine Dragons",
       "durationMS": 204345,
       "album": "Evolve",
-      "seconds": 0.82,
+      "seconds": 0.74,
       "provider": "lrclib",
+      "cues": 46,
       "timing": "line",
       "matchedTitle": "Believer",
-      "matchedArtist": "Imagine Dragons"
+      "matchedArtist": "Imagine Dragons",
+      "offlineMetadataMatches": true
     },
     {
       "id": 93,
@@ -1197,11 +1395,13 @@
       "artist": "Imagine Dragons",
       "durationMS": 186813,
       "album": "Night Visions",
-      "seconds": 0.83,
+      "seconds": 0.78,
       "provider": "lrclib",
+      "cues": 40,
       "timing": "token",
       "matchedTitle": "Radioactive",
-      "matchedArtist": "Imagine Dragons"
+      "matchedArtist": "Imagine Dragons",
+      "offlineMetadataMatches": true
     },
     {
       "id": 94,
@@ -1210,11 +1410,13 @@
       "artist": "Imagine Dragons",
       "durationMS": 177507,
       "album": "Night Visions",
-      "seconds": 0.87,
+      "seconds": 0.79,
       "provider": "lrclib",
+      "cues": 32,
       "timing": "token",
       "matchedTitle": "Demons",
-      "matchedArtist": "Imagine Dragons"
+      "matchedArtist": "Imagine Dragons",
+      "offlineMetadataMatches": true
     },
     {
       "id": 95,
@@ -1223,11 +1425,13 @@
       "artist": "Imagine Dragons",
       "durationMS": 201241,
       "album": "Evolve",
-      "seconds": 0.8,
+      "seconds": 0.79,
       "provider": "lrclib",
+      "cues": 71,
       "timing": "token",
       "matchedTitle": "Whatever It Takes",
-      "matchedArtist": "Imagine Dragons"
+      "matchedArtist": "Imagine Dragons",
+      "offlineMetadataMatches": true
     },
     {
       "id": 96,
@@ -1236,11 +1440,13 @@
       "artist": "Imagine Dragons",
       "durationMS": 165265,
       "album": "Bones - Single",
-      "seconds": 0.78,
+      "seconds": 0.89,
       "provider": "lrclib",
+      "cues": 49,
       "timing": "token",
       "matchedTitle": "Bones",
-      "matchedArtist": "Imagine Dragons"
+      "matchedArtist": "Imagine Dragons",
+      "offlineMetadataMatches": true
     },
     {
       "id": 97,
@@ -1249,11 +1455,13 @@
       "artist": "Imagine Dragons",
       "durationMS": 189467,
       "album": "Origins (Deluxe Edition)",
-      "seconds": 0.78,
+      "seconds": 0.86,
       "provider": "lrclib",
+      "cues": 55,
       "timing": "token",
       "matchedTitle": "Natural",
-      "matchedArtist": "Imagine Dragons"
+      "matchedArtist": "Imagine Dragons",
+      "offlineMetadataMatches": true
     },
     {
       "id": 98,
@@ -1262,11 +1470,13 @@
       "artist": "Imagine Dragons",
       "durationMS": 260770,
       "album": "Origins (Deluxe Edition)",
-      "seconds": 0.79,
+      "seconds": 0.8,
       "provider": "lrclib",
+      "cues": 41,
       "timing": "token",
       "matchedTitle": "Bad Liar",
-      "matchedArtist": "Imagine Dragons"
+      "matchedArtist": "Imagine Dragons",
+      "offlineMetadataMatches": true
     },
     {
       "id": 99,
@@ -1275,11 +1485,13 @@
       "artist": "Imagine Dragons & JID",
       "durationMS": 173381,
       "album": "Enemy (From Arcane: League of Legends) - Single",
-      "seconds": 0.82,
+      "seconds": 1.0,
       "provider": "lrclib",
+      "cues": 56,
       "timing": "token",
       "matchedTitle": "Enemy (From Arcane: League of Legends)",
-      "matchedArtist": "Imagine Dragons & JID"
+      "matchedArtist": "Imagine Dragons & JID",
+      "offlineMetadataMatches": true
     },
     {
       "id": 100,
@@ -1288,11 +1500,13 @@
       "artist": "Imagine Dragons",
       "durationMS": 240307,
       "album": "Night Visions",
-      "seconds": 0.79,
+      "seconds": 0.77,
       "provider": "lrclib",
+      "cues": 48,
       "timing": "token",
       "matchedTitle": "It's Time",
-      "matchedArtist": "Imagine Dragons"
+      "matchedArtist": "Imagine Dragons",
+      "offlineMetadataMatches": true
     },
     {
       "id": 101,
@@ -1301,11 +1515,13 @@
       "artist": "張學友",
       "durationMS": 287507,
       "album": "真情流露",
-      "seconds": 3.05,
+      "seconds": 3.03,
       "provider": "netease",
+      "cues": 45,
       "timing": "line",
       "matchedTitle": "分手总要在雨天",
-      "matchedArtist": "张学友"
+      "matchedArtist": "张学友",
+      "offlineMetadataMatches": true
     },
     {
       "id": 102,
@@ -1314,11 +1530,13 @@
       "artist": "張學友",
       "durationMS": 242120,
       "album": "過敏世界",
-      "seconds": 2.88,
+      "seconds": 2.93,
       "provider": "netease",
+      "cues": 71,
       "timing": "line",
       "matchedTitle": "离开以后",
-      "matchedArtist": "张学友"
+      "matchedArtist": "张学友",
+      "offlineMetadataMatches": true
     },
     {
       "id": 103,
@@ -1327,11 +1545,13 @@
       "artist": "張學友",
       "durationMS": 311800,
       "album": "傳奇 - 我與你",
-      "seconds": 2.46,
+      "seconds": 2.48,
       "provider": "lrclib",
+      "cues": 20,
       "timing": "token",
       "matchedTitle": "祗想一生跟你走",
-      "matchedArtist": "張學友"
+      "matchedArtist": "張學友",
+      "offlineMetadataMatches": true
     },
     {
       "id": 104,
@@ -1340,11 +1560,13 @@
       "artist": "張學友",
       "durationMS": 301533,
       "album": "Jacky Cheung 15",
-      "seconds": 1.63,
+      "seconds": 1.6,
       "provider": "netease",
+      "cues": 33,
       "timing": "line",
       "matchedTitle": "你的名字 我的姓氏",
-      "matchedArtist": "张学友"
+      "matchedArtist": "张学友",
+      "offlineMetadataMatches": true
     },
     {
       "id": 105,
@@ -1353,11 +1575,13 @@
       "artist": "張學友",
       "durationMS": 308627,
       "album": "真情流露",
-      "seconds": 3.41,
+      "seconds": 3.28,
       "provider": "netease",
+      "cues": 40,
       "timing": "line",
       "matchedTitle": "真情流露",
-      "matchedArtist": "张学友"
+      "matchedArtist": "张学友",
+      "offlineMetadataMatches": true
     },
     {
       "id": 106,
@@ -1366,11 +1590,13 @@
       "artist": "張學友",
       "durationMS": 320227,
       "album": "愛.火.花",
-      "seconds": 3.98,
+      "seconds": 3.88,
       "provider": "lrclib",
+      "cues": 76,
       "timing": "line",
       "matchedTitle": "還是覺得你最好",
-      "matchedArtist": "張學友"
+      "matchedArtist": "張學友",
+      "offlineMetadataMatches": true
     },
     {
       "id": 107,
@@ -1379,11 +1605,13 @@
       "artist": "張學友 & 梅豔芳 ",
       "durationMS": 223253,
       "album": "他在那裡",
-      "seconds": 3.01,
+      "seconds": 2.93,
       "provider": "netease",
+      "cues": 69,
       "timing": "line",
       "matchedTitle": "相爱很难",
-      "matchedArtist": "张学友"
+      "matchedArtist": "张学友",
+      "offlineMetadataMatches": true
     },
     {
       "id": 108,
@@ -1392,11 +1620,13 @@
       "artist": "張學友",
       "durationMS": 375733,
       "album": "過敏世界",
-      "seconds": 2.93,
+      "seconds": 2.86,
       "provider": "netease",
+      "cues": 86,
       "timing": "line",
       "matchedTitle": "这么近(那么远)",
-      "matchedArtist": "张学友"
+      "matchedArtist": "张学友",
+      "offlineMetadataMatches": true
     },
     {
       "id": 109,
@@ -1405,11 +1635,13 @@
       "artist": "張學友",
       "durationMS": 268307,
       "album": "有個人",
-      "seconds": 2.0,
+      "seconds": 2.05,
       "provider": "netease",
+      "cues": 36,
       "timing": "line",
       "matchedTitle": "我应该",
-      "matchedArtist": "张学友"
+      "matchedArtist": "张学友",
+      "offlineMetadataMatches": true
     },
     {
       "id": 110,
@@ -1418,11 +1650,13 @@
       "artist": "張學友",
       "durationMS": 281840,
       "album": "25週年: Smile",
-      "seconds": 3.89,
+      "seconds": 3.78,
       "provider": "lrclib",
+      "cues": 35,
       "timing": "line",
       "matchedTitle": "情已逝",
-      "matchedArtist": "張學友"
+      "matchedArtist": "張學友",
+      "offlineMetadataMatches": true
     },
     {
       "id": 111,
@@ -1433,9 +1667,11 @@
       "album": "The Romantic",
       "seconds": 0.79,
       "provider": "lrclib",
+      "cues": 27,
       "timing": "token",
       "matchedTitle": "Risk It All",
-      "matchedArtist": "Bruno Mars"
+      "matchedArtist": "Bruno Mars",
+      "offlineMetadataMatches": true
     },
     {
       "id": 112,
@@ -1444,11 +1680,13 @@
       "artist": "Lady Gaga & Bruno Mars",
       "durationMS": 251668,
       "album": "Die With A Smile - Single",
-      "seconds": 0.84,
+      "seconds": 0.77,
       "provider": "lrclib",
+      "cues": 50,
       "timing": "token",
       "matchedTitle": "Die With A Smile",
-      "matchedArtist": "Lady Gaga & Bruno Mars"
+      "matchedArtist": "Lady Gaga & Bruno Mars",
+      "offlineMetadataMatches": true
     },
     {
       "id": 113,
@@ -1457,11 +1695,13 @@
       "artist": "Bruno Mars",
       "durationMS": 220734,
       "album": "Doo-Wops & Hooligans (Deluxe)",
-      "seconds": 0.81,
+      "seconds": 0.87,
       "provider": "lrclib",
+      "cues": 54,
       "timing": "token",
       "matchedTitle": "Just the Way You Are",
-      "matchedArtist": "Bruno Mars"
+      "matchedArtist": "Bruno Mars",
+      "offlineMetadataMatches": true
     },
     {
       "id": 114,
@@ -1470,11 +1710,13 @@
       "artist": "Bruno Mars",
       "durationMS": 213827,
       "album": "Unorthodox Jukebox",
-      "seconds": 0.75,
+      "seconds": 1.01,
       "provider": "lrclib",
+      "cues": 30,
       "timing": "token",
       "matchedTitle": "When I Was Your Man",
-      "matchedArtist": "Bruno Mars"
+      "matchedArtist": "Bruno Mars",
+      "offlineMetadataMatches": true
     },
     {
       "id": 115,
@@ -1483,11 +1725,13 @@
       "artist": "Bruno Mars",
       "durationMS": 217867,
       "album": "Doo-Wops & Hooligans",
-      "seconds": 0.8,
+      "seconds": 0.74,
       "provider": "lrclib",
+      "cues": 30,
       "timing": "token",
       "matchedTitle": "Talking To The Moon",
-      "matchedArtist": "Bruno Mars"
+      "matchedArtist": "Bruno Mars",
+      "offlineMetadataMatches": true
     },
     {
       "id": 116,
@@ -1496,11 +1740,13 @@
       "artist": "Bruno Mars",
       "durationMS": 226917,
       "album": "24K Magic",
-      "seconds": 0.87,
+      "seconds": 0.8,
       "provider": "lrclib",
+      "cues": 87,
       "timing": "line",
       "matchedTitle": "24K Magic",
-      "matchedArtist": "Bruno Mars"
+      "matchedArtist": "Bruno Mars",
+      "offlineMetadataMatches": true
     },
     {
       "id": 117,
@@ -1509,11 +1755,13 @@
       "artist": "Bruno Mars",
       "durationMS": 222091,
       "album": "Doo-Wops & Hooligans",
-      "seconds": 0.78,
+      "seconds": 0.76,
       "provider": "lrclib",
+      "cues": 52,
       "timing": "line",
       "matchedTitle": "Grenade",
-      "matchedArtist": "Bruno Mars"
+      "matchedArtist": "Bruno Mars",
+      "offlineMetadataMatches": true
     },
     {
       "id": 118,
@@ -1522,11 +1770,13 @@
       "artist": "Bruno Mars",
       "durationMS": 212974,
       "album": "The Romantic",
-      "seconds": 0.76,
+      "seconds": 0.79,
       "provider": "lrclib",
+      "cues": 58,
       "timing": "line",
       "matchedTitle": "I Just Might",
-      "matchedArtist": "Bruno Mars"
+      "matchedArtist": "Bruno Mars",
+      "offlineMetadataMatches": true
     },
     {
       "id": 119,
@@ -1535,11 +1785,13 @@
       "artist": "Bruno Mars",
       "durationMS": 206697,
       "album": "24K Magic",
-      "seconds": 0.94,
+      "seconds": 0.84,
       "provider": "lrclib",
+      "cues": 91,
       "timing": "token",
       "matchedTitle": "That's What I Like",
-      "matchedArtist": "Bruno Mars"
+      "matchedArtist": "Bruno Mars",
+      "offlineMetadataMatches": true
     },
     {
       "id": 120,
@@ -1548,11 +1800,13 @@
       "artist": "Bruno Mars",
       "durationMS": 233478,
       "album": "Unorthodox Jukebox",
-      "seconds": 0.8,
+      "seconds": 0.79,
       "provider": "lrclib",
+      "cues": 73,
       "timing": "token",
       "matchedTitle": "Locked out of Heaven",
-      "matchedArtist": "Bruno Mars"
+      "matchedArtist": "Bruno Mars",
+      "offlineMetadataMatches": true
     },
     {
       "id": 121,
@@ -1561,11 +1815,13 @@
       "artist": "林俊傑",
       "durationMS": 298293,
       "album": "新地球",
-      "seconds": 2.1,
+      "seconds": 2.2,
       "provider": "netease",
+      "cues": 88,
       "timing": "line",
       "matchedTitle": "可惜没如果",
-      "matchedArtist": "林俊杰"
+      "matchedArtist": "林俊杰",
+      "offlineMetadataMatches": true
     },
     {
       "id": 122,
@@ -1574,11 +1830,13 @@
       "artist": "林俊傑",
       "durationMS": 287000,
       "album": "因你 而在",
-      "seconds": 3.33,
+      "seconds": 3.28,
       "provider": "lrclib",
+      "cues": 47,
       "timing": "line",
       "matchedTitle": "修煉愛情",
-      "matchedArtist": "林俊傑"
+      "matchedArtist": "林俊傑",
+      "offlineMetadataMatches": true
     },
     {
       "id": 123,
@@ -1587,11 +1845,13 @@
       "artist": "林俊傑",
       "durationMS": 318511,
       "album": "她說",
-      "seconds": 3.41,
+      "seconds": 3.19,
       "provider": "lrclib",
+      "cues": 56,
       "timing": "line",
       "matchedTitle": "她說",
-      "matchedArtist": "林俊傑"
+      "matchedArtist": "林俊傑",
+      "offlineMetadataMatches": true
     },
     {
       "id": 124,
@@ -1600,11 +1860,13 @@
       "artist": "林俊傑",
       "durationMS": 267947,
       "album": "第二天堂(江南)",
-      "seconds": 3.05,
+      "seconds": 3.17,
       "provider": "lrclib",
+      "cues": 35,
       "timing": "line",
       "matchedTitle": "江南",
-      "matchedArtist": "林俊傑"
+      "matchedArtist": "林俊傑",
+      "offlineMetadataMatches": true
     },
     {
       "id": 125,
@@ -1613,11 +1875,13 @@
       "artist": "林俊傑",
       "durationMS": 265990,
       "album": "和自己對話",
-      "seconds": 2.51,
+      "seconds": 2.67,
       "provider": "netease",
+      "cues": 83,
       "timing": "line",
       "matchedTitle": "不为谁而作的歌",
-      "matchedArtist": "林俊杰"
+      "matchedArtist": "林俊杰",
+      "offlineMetadataMatches": true
     },
     {
       "id": 126,
@@ -1626,11 +1890,13 @@
       "artist": "林俊傑",
       "durationMS": 249260,
       "album": "她說",
-      "seconds": 2.76,
+      "seconds": 2.82,
       "provider": "lrclib",
+      "cues": 48,
       "timing": "token",
       "matchedTitle": "當你",
-      "matchedArtist": "林俊傑"
+      "matchedArtist": "林俊傑",
+      "offlineMetadataMatches": true
     },
     {
       "id": 127,
@@ -1639,11 +1905,13 @@
       "artist": "林俊傑",
       "durationMS": 234891,
       "album": "100天",
-      "seconds": 2.48,
+      "seconds": 2.56,
       "provider": "netease",
+      "cues": 55,
       "timing": "line",
       "matchedTitle": "背对背拥抱",
-      "matchedArtist": "林俊杰"
+      "matchedArtist": "林俊杰",
+      "offlineMetadataMatches": true
     },
     {
       "id": 128,
@@ -1652,11 +1920,13 @@
       "artist": "林俊傑",
       "durationMS": 251533,
       "album": "她說",
-      "seconds": 1.56,
+      "seconds": 1.57,
       "provider": "netease",
+      "cues": 62,
       "timing": "line",
       "matchedTitle": "爱笑的眼睛",
-      "matchedArtist": "林俊杰"
+      "matchedArtist": "林俊杰",
+      "offlineMetadataMatches": true
     },
     {
       "id": 129,
@@ -1665,11 +1935,13 @@
       "artist": "林俊傑",
       "durationMS": 207814,
       "album": "和自己對話",
-      "seconds": 2.73,
+      "seconds": 2.78,
       "provider": "lrclib",
+      "cues": 25,
       "timing": "token",
       "matchedTitle": "關鍵詞",
-      "matchedArtist": "林俊傑"
+      "matchedArtist": "林俊傑",
+      "offlineMetadataMatches": true
     },
     {
       "id": 130,
@@ -1678,11 +1950,13 @@
       "artist": "林俊傑",
       "durationMS": 278448,
       "album": "林俊傑2003年-2010年作品精選集",
-      "seconds": 2.44,
+      "seconds": 2.65,
       "provider": "lrclib",
+      "cues": 50,
       "timing": "line",
       "matchedTitle": "醉赤壁",
-      "matchedArtist": "林俊傑"
+      "matchedArtist": "林俊傑",
+      "offlineMetadataMatches": true
     },
     {
       "id": 131,
@@ -1691,11 +1965,13 @@
       "artist": "Lady Gaga",
       "durationMS": 210198,
       "album": "A Star Is Born Soundtrack",
-      "seconds": 0.81,
+      "seconds": 0.82,
       "provider": "lrclib",
+      "cues": 37,
       "timing": "token",
       "matchedTitle": "Always Remember Us This Way",
-      "matchedArtist": "Lady Gaga"
+      "matchedArtist": "Lady Gaga",
+      "offlineMetadataMatches": true
     },
     {
       "id": 132,
@@ -1704,8 +1980,13 @@
       "artist": "Lady Gaga & Bradley Cooper",
       "durationMS": 215737,
       "album": "A Star Is Born Soundtrack",
-      "seconds": 3.29,
-      "choiceCount": 22
+      "seconds": 3.42,
+      "provider": "netease",
+      "cues": 34,
+      "timing": "line",
+      "matchedTitle": "Shallow",
+      "matchedArtist": "Lady Gaga",
+      "offlineMetadataMatches": true
     },
     {
       "id": 133,
@@ -1714,11 +1995,13 @@
       "artist": "Lady Gaga",
       "durationMS": 220537,
       "album": "The Fame Monster (Deluxe Edition)",
-      "seconds": 0.51,
+      "seconds": 0.47,
       "provider": "lrclib",
+      "cues": 86,
       "timing": "line",
       "matchedTitle": "Telephone (feat. Beyoncé)",
-      "matchedArtist": "Lady Gaga"
+      "matchedArtist": "Lady Gaga",
+      "offlineMetadataMatches": true
     },
     {
       "id": 134,
@@ -1727,11 +2010,13 @@
       "artist": "Lady Gaga & Ariana Grande",
       "durationMS": 189947,
       "album": "the eternal sunshine tour live",
-      "seconds": 0.77,
+      "seconds": 0.75,
       "provider": "lrclib",
+      "cues": 58,
       "timing": "line",
       "matchedTitle": "rain on me (live from the eternal sunshine tour)",
-      "matchedArtist": "Lady Gaga & Ariana Grande"
+      "matchedArtist": "Lady Gaga & Ariana Grande",
+      "offlineMetadataMatches": true
     },
     {
       "id": 135,
@@ -1740,11 +2025,13 @@
       "artist": "Lady Gaga",
       "durationMS": 242017,
       "album": "The Fame",
-      "seconds": 0.79,
+      "seconds": 0.78,
       "provider": "lrclib",
+      "cues": 83,
       "timing": "line",
       "matchedTitle": "Just Dance (Feat. Colby O'Donis)",
-      "matchedArtist": "Lady Gaga"
+      "matchedArtist": "Lady Gaga",
+      "offlineMetadataMatches": true
     },
     {
       "id": 136,
@@ -1753,11 +2040,13 @@
       "artist": "Lady Gaga",
       "durationMS": 274950,
       "album": "The Fame Monster (Deluxe Edition)",
-      "seconds": 0.85,
+      "seconds": 0.79,
       "provider": "lrclib",
+      "cues": 61,
       "timing": "token",
       "matchedTitle": "Alejandro",
-      "matchedArtist": "Lady Gaga"
+      "matchedArtist": "Lady Gaga",
+      "offlineMetadataMatches": true
     },
     {
       "id": 137,
@@ -1766,11 +2055,13 @@
       "artist": "Lady Gaga",
       "durationMS": 249071,
       "album": "Born This Way (Special Edition)",
-      "seconds": 0.83,
+      "seconds": 0.8,
       "provider": "lrclib",
+      "cues": 54,
       "timing": "token",
       "matchedTitle": "Judas",
-      "matchedArtist": "Lady Gaga"
+      "matchedArtist": "Lady Gaga",
+      "offlineMetadataMatches": true
     },
     {
       "id": 138,
@@ -1781,9 +2072,11 @@
       "album": "Joanne (Deluxe)",
       "seconds": 0.81,
       "provider": "lrclib",
+      "cues": 51,
       "timing": "token",
       "matchedTitle": "Million Reasons",
-      "matchedArtist": "Lady Gaga"
+      "matchedArtist": "Lady Gaga",
+      "offlineMetadataMatches": true
     },
     {
       "id": 139,
@@ -1792,11 +2085,13 @@
       "artist": "Lady Gaga",
       "durationMS": 260258,
       "album": "Born This Way (Special Edition)",
-      "seconds": 0.88,
+      "seconds": 0.84,
       "provider": "lrclib",
+      "cues": 62,
       "timing": "token",
       "matchedTitle": "Born This Way",
-      "matchedArtist": "Lady Gaga"
+      "matchedArtist": "Lady Gaga",
+      "offlineMetadataMatches": true
     },
     {
       "id": 140,
@@ -1805,11 +2100,13 @@
       "artist": "Lady Gaga",
       "durationMS": 216224,
       "album": "The Fame",
-      "seconds": 0.72,
+      "seconds": 0.73,
       "provider": "lrclib",
+      "cues": 75,
       "timing": "line",
       "matchedTitle": "LoveGame",
-      "matchedArtist": "Lady Gaga"
+      "matchedArtist": "Lady Gaga",
+      "offlineMetadataMatches": true
     },
     {
       "id": 141,
@@ -1818,11 +2115,13 @@
       "artist": "JOLIN蔡依林",
       "durationMS": 264010,
       "album": "花蝴蝶",
-      "seconds": 2.62,
+      "seconds": 2.47,
       "provider": "lrclib",
+      "cues": 42,
       "timing": "line",
       "matchedTitle": "妥協",
-      "matchedArtist": "JOLIN蔡依林"
+      "matchedArtist": "JOLIN蔡依林",
+      "offlineMetadataMatches": true
     },
     {
       "id": 142,
@@ -1831,11 +2130,13 @@
       "artist": "JOLIN蔡依林",
       "durationMS": 294600,
       "album": "看我72變",
-      "seconds": 2.6,
+      "seconds": 2.52,
       "provider": "netease",
+      "cues": 87,
       "timing": "line",
       "matchedTitle": "布拉格广场",
-      "matchedArtist": "蔡依林"
+      "matchedArtist": "蔡依林",
+      "offlineMetadataMatches": true
     },
     {
       "id": 143,
@@ -1846,9 +2147,11 @@
       "album": "J女神 (典藏精選)",
       "seconds": 7.23,
       "provider": "lrclib",
+      "cues": 42,
       "timing": "line",
       "matchedTitle": "倒帶",
-      "matchedArtist": "JOLIN蔡依林"
+      "matchedArtist": "JOLIN蔡依林",
+      "offlineMetadataMatches": true
     },
     {
       "id": 144,
@@ -1857,11 +2160,13 @@
       "artist": "JOLIN蔡依林",
       "durationMS": 226773,
       "album": "特務J",
-      "seconds": 2.03,
+      "seconds": 1.96,
       "provider": "netease",
+      "cues": 63,
       "timing": "line",
       "matchedTitle": "日不落",
-      "matchedArtist": "蔡依林"
+      "matchedArtist": "蔡依林",
+      "offlineMetadataMatches": true
     },
     {
       "id": 145,
@@ -1870,11 +2175,13 @@
       "artist": "JOLIN蔡依林",
       "durationMS": 226533,
       "album": "看我72變",
-      "seconds": 2.9,
+      "seconds": 2.85,
       "provider": "netease",
+      "cues": 75,
       "timing": "line",
       "matchedTitle": "说爱你",
-      "matchedArtist": "蔡依林"
+      "matchedArtist": "蔡依林",
+      "offlineMetadataMatches": true
     },
     {
       "id": 146,
@@ -1883,11 +2190,13 @@
       "artist": "JOLIN蔡依林",
       "durationMS": 191719,
       "album": "Ugly Beauty",
-      "seconds": 0.94,
+      "seconds": 0.91,
       "provider": "netease",
+      "cues": 61,
       "timing": "line",
       "matchedTitle": "玫瑰少年",
-      "matchedArtist": "蔡依林"
+      "matchedArtist": "蔡依林",
+      "offlineMetadataMatches": true
     },
     {
       "id": 147,
@@ -1896,11 +2205,13 @@
       "artist": "JOLIN蔡依林",
       "durationMS": 264760,
       "album": "1019",
-      "seconds": 2.43,
+      "seconds": 2.42,
       "provider": "netease",
+      "cues": 51,
       "timing": "line",
       "matchedTitle": "我知道你很难过",
-      "matchedArtist": "蔡依林"
+      "matchedArtist": "蔡依林",
+      "offlineMetadataMatches": true
     },
     {
       "id": 148,
@@ -1909,11 +2220,13 @@
       "artist": "JOLIN蔡依林",
       "durationMS": 193351,
       "album": "呸",
-      "seconds": 2.25,
+      "seconds": 2.34,
       "provider": "netease",
+      "cues": 61,
       "timing": "line",
       "matchedTitle": "Play我呸",
-      "matchedArtist": "蔡依林"
+      "matchedArtist": "蔡依林",
+      "offlineMetadataMatches": true
     },
     {
       "id": 149,
@@ -1924,9 +2237,11 @@
       "album": "舞孃",
       "seconds": 2.83,
       "provider": "netease",
+      "cues": 52,
       "timing": "line",
       "matchedTitle": "舞娘",
-      "matchedArtist": "蔡依林"
+      "matchedArtist": "蔡依林",
+      "offlineMetadataMatches": true
     },
     {
       "id": 150,
@@ -1935,11 +2250,13 @@
       "artist": "JOLIN蔡依林",
       "durationMS": 182344,
       "album": "Ugly Beauty",
-      "seconds": 3.02,
+      "seconds": 2.87,
       "provider": "lrclib",
+      "cues": 55,
       "timing": "line",
       "matchedTitle": "怪美的",
-      "matchedArtist": "JOLIN蔡依林"
+      "matchedArtist": "JOLIN蔡依林",
+      "offlineMetadataMatches": true
     },
     {
       "id": 151,
@@ -1948,11 +2265,13 @@
       "artist": "Billie Eilish",
       "durationMS": 261467,
       "album": "HIT ME HARD AND SOFT",
-      "seconds": 0.82,
+      "seconds": 0.78,
       "provider": "lrclib",
+      "cues": 41,
       "timing": "token",
       "matchedTitle": "WILDFLOWER",
-      "matchedArtist": "Billie Eilish"
+      "matchedArtist": "Billie Eilish",
+      "offlineMetadataMatches": true
     },
     {
       "id": 152,
@@ -1961,11 +2280,13 @@
       "artist": "Billie Eilish",
       "durationMS": 200379,
       "album": "dont smile at me",
-      "seconds": 0.81,
+      "seconds": 0.94,
       "provider": "lrclib",
+      "cues": 33,
       "timing": "token",
       "matchedTitle": "ocean eyes",
-      "matchedArtist": "Billie Eilish"
+      "matchedArtist": "Billie Eilish",
+      "offlineMetadataMatches": true
     },
     {
       "id": 153,
@@ -1974,11 +2295,13 @@
       "artist": "Billie Eilish",
       "durationMS": 210373,
       "album": "HIT ME HARD AND SOFT",
-      "seconds": 0.82,
+      "seconds": 0.78,
       "provider": "lrclib",
+      "cues": 48,
       "timing": "token",
       "matchedTitle": "BIRDS OF A FEATHER",
-      "matchedArtist": "Billie Eilish"
+      "matchedArtist": "Billie Eilish",
+      "offlineMetadataMatches": true
     },
     {
       "id": 154,
@@ -1987,11 +2310,13 @@
       "artist": "Billie Eilish & Khalid",
       "durationMS": 200187,
       "album": "lovely - Single",
-      "seconds": 0.75,
+      "seconds": 0.76,
       "provider": "lrclib",
+      "cues": 28,
       "timing": "token",
       "matchedTitle": "lovely",
-      "matchedArtist": "Billie Eilish & Khalid"
+      "matchedArtist": "Billie Eilish & Khalid",
+      "offlineMetadataMatches": true
     },
     {
       "id": 155,
@@ -2000,11 +2325,13 @@
       "artist": "Billie Eilish",
       "durationMS": 222370,
       "album": "What Was I Made For? (From The Motion Picture \"Barbie\") - Single",
-      "seconds": 0.78,
+      "seconds": 0.79,
       "provider": "lrclib",
+      "cues": 34,
       "timing": "token",
       "matchedTitle": "What Was I Made For? [From The Motion Picture \"Barbie\"]",
-      "matchedArtist": "Billie Eilish"
+      "matchedArtist": "Billie Eilish",
+      "offlineMetadataMatches": true
     },
     {
       "id": 156,
@@ -2013,11 +2340,13 @@
       "artist": "Billie Eilish",
       "durationMS": 196077,
       "album": "WHEN WE ALL FALL ASLEEP, WHERE DO WE GO?",
-      "seconds": 0.78,
+      "seconds": 0.8,
       "provider": "lrclib",
+      "cues": 21,
       "timing": "token",
       "matchedTitle": "when the party's over",
-      "matchedArtist": "Billie Eilish"
+      "matchedArtist": "Billie Eilish",
+      "offlineMetadataMatches": true
     },
     {
       "id": 157,
@@ -2026,11 +2355,13 @@
       "artist": "Billie Eilish",
       "durationMS": 194088,
       "album": "WHEN WE ALL FALL ASLEEP, WHERE DO WE GO?",
-      "seconds": 0.83,
+      "seconds": 0.76,
       "provider": "lrclib",
+      "cues": 49,
       "timing": "token",
       "matchedTitle": "bad guy",
-      "matchedArtist": "Billie Eilish"
+      "matchedArtist": "Billie Eilish",
+      "offlineMetadataMatches": true
     },
     {
       "id": 158,
@@ -2039,11 +2370,13 @@
       "artist": "Billie Eilish",
       "durationMS": 245426,
       "album": "everything i wanted - Single",
-      "seconds": 0.79,
+      "seconds": 0.81,
       "provider": "lrclib",
+      "cues": 48,
       "timing": "token",
       "matchedTitle": "everything i wanted",
-      "matchedArtist": "Billie Eilish"
+      "matchedArtist": "Billie Eilish",
+      "offlineMetadataMatches": true
     },
     {
       "id": 159,
@@ -2052,11 +2385,13 @@
       "artist": "Billie Eilish",
       "durationMS": 303440,
       "album": "HIT ME HARD AND SOFT",
-      "seconds": 0.8,
+      "seconds": 0.77,
       "provider": "lrclib",
+      "cues": 58,
       "timing": "token",
       "matchedTitle": "CHIHIRO",
-      "matchedArtist": "Billie Eilish"
+      "matchedArtist": "Billie Eilish",
+      "offlineMetadataMatches": true
     },
     {
       "id": 160,
@@ -2065,11 +2400,13 @@
       "artist": "Billie Eilish",
       "durationMS": 216448,
       "album": "Guitar Songs - Single",
-      "seconds": 0.81,
+      "seconds": 0.77,
       "provider": "lrclib",
+      "cues": 36,
       "timing": "token",
       "matchedTitle": "The 30th",
-      "matchedArtist": "Billie Eilish"
+      "matchedArtist": "Billie Eilish",
+      "offlineMetadataMatches": true
     },
     {
       "id": 161,
@@ -2080,9 +2417,11 @@
       "album": "STAR",
       "seconds": 3.64,
       "provider": "netease",
+      "cues": 55,
       "timing": "line",
       "matchedTitle": "如果你也听说",
-      "matchedArtist": "张惠妹"
+      "matchedArtist": "张惠妹",
+      "offlineMetadataMatches": true
     },
     {
       "id": 162,
@@ -2091,11 +2430,13 @@
       "artist": "張惠妹",
       "durationMS": 318333,
       "album": "BAD BOY",
-      "seconds": 1.96,
+      "seconds": 1.93,
       "provider": "netease",
+      "cues": 59,
       "timing": "line",
       "matchedTitle": "听海",
-      "matchedArtist": "张惠妹"
+      "matchedArtist": "张惠妹",
+      "offlineMetadataMatches": true
     },
     {
       "id": 163,
@@ -2104,8 +2445,13 @@
       "artist": "張惠妹",
       "durationMS": 333547,
       "album": "偷故事的人",
-      "seconds": 5.67,
-      "choiceCount": 3
+      "seconds": 5.59,
+      "provider": "lrclib",
+      "cues": 38,
+      "timing": "token",
+      "matchedTitle": "連名帶姓",
+      "matchedArtist": "a-mei",
+      "offlineMetadataMatches": true
     },
     {
       "id": 164,
@@ -2114,11 +2460,13 @@
       "artist": "張惠妹",
       "durationMS": 286240,
       "album": "真實",
-      "seconds": 2.62,
+      "seconds": 2.79,
       "provider": "netease",
+      "cues": 55,
       "timing": "line",
       "matchedTitle": "记得",
-      "matchedArtist": "张惠妹"
+      "matchedArtist": "张惠妹",
+      "offlineMetadataMatches": true
     },
     {
       "id": 165,
@@ -2127,11 +2475,13 @@
       "artist": "張惠妹",
       "durationMS": 288160,
       "album": "姊妹",
-      "seconds": 3.01,
+      "seconds": 2.97,
       "provider": "netease",
+      "cues": 51,
       "timing": "line",
       "matchedTitle": "原来你什么都不要",
-      "matchedArtist": "张惠妹"
+      "matchedArtist": "张惠妹",
+      "offlineMetadataMatches": true
     },
     {
       "id": 166,
@@ -2140,11 +2490,13 @@
       "artist": "張惠妹",
       "durationMS": 232853,
       "album": "我要快樂?",
-      "seconds": 6.13,
+      "seconds": 6.29,
       "provider": "lrclib",
+      "cues": 23,
       "timing": "token",
       "matchedTitle": "人質",
-      "matchedArtist": "A-Mei"
+      "matchedArtist": "A-Mei",
+      "offlineMetadataMatches": true
     },
     {
       "id": 167,
@@ -2155,9 +2507,11 @@
       "album": "勇敢",
       "seconds": 7.95,
       "provider": "lrclib",
+      "cues": 28,
       "timing": "line",
       "matchedTitle": "勇敢",
-      "matchedArtist": "aMEI"
+      "matchedArtist": "aMEI",
+      "offlineMetadataMatches": true
     },
     {
       "id": 168,
@@ -2166,11 +2520,13 @@
       "artist": "張惠妹",
       "durationMS": 284000,
       "album": "BAD BOY",
-      "seconds": 2.66,
+      "seconds": 2.57,
       "provider": "netease",
+      "cues": 51,
       "timing": "line",
       "matchedTitle": "哭不出来",
-      "matchedArtist": "张惠妹"
+      "matchedArtist": "张惠妹",
+      "offlineMetadataMatches": true
     },
     {
       "id": 169,
@@ -2179,11 +2535,13 @@
       "artist": "張惠妹",
       "durationMS": 284040,
       "album": "你在看我嗎",
-      "seconds": 3.15,
+      "seconds": 3.14,
       "provider": "netease",
+      "cues": 63,
       "timing": "line",
       "matchedTitle": "我最亲爱的",
-      "matchedArtist": "张惠妹"
+      "matchedArtist": "张惠妹",
+      "offlineMetadataMatches": true
     },
     {
       "id": 170,
@@ -2192,11 +2550,13 @@
       "artist": "張惠妹",
       "durationMS": 279560,
       "album": "真實",
-      "seconds": 2.89,
+      "seconds": 2.85,
       "provider": "netease",
+      "cues": 48,
       "timing": "line",
       "matchedTitle": "真实",
-      "matchedArtist": "张惠妹"
+      "matchedArtist": "张惠妹",
+      "offlineMetadataMatches": true
     },
     {
       "id": 171,
@@ -2207,9 +2567,11 @@
       "album": "The Platinum Collection",
       "seconds": 0.45,
       "provider": "lrclib",
+      "cues": 61,
       "timing": "line",
       "matchedTitle": "Bohemian Rhapsody",
-      "matchedArtist": "Queen"
+      "matchedArtist": "Queen",
+      "offlineMetadataMatches": true
     },
     {
       "id": 172,
@@ -2218,11 +2580,13 @@
       "artist": "Queen",
       "durationMS": 210333,
       "album": "The Platinum Collection",
-      "seconds": 0.89,
+      "seconds": 0.9,
       "provider": "lrclib",
+      "cues": 60,
       "timing": "token",
       "matchedTitle": "Don't Stop Me Now",
-      "matchedArtist": "Queen"
+      "matchedArtist": "Queen",
+      "offlineMetadataMatches": true
     },
     {
       "id": 173,
@@ -2231,11 +2595,13 @@
       "artist": "Queen",
       "durationMS": 122123,
       "album": "The Platinum Collection",
-      "seconds": 0.74,
+      "seconds": 0.73,
       "provider": "lrclib",
+      "cues": 26,
       "timing": "line",
       "matchedTitle": "We Will Rock You",
-      "matchedArtist": "Queen"
+      "matchedArtist": "Queen",
+      "offlineMetadataMatches": true
     },
     {
       "id": 174,
@@ -2244,11 +2610,13 @@
       "artist": "Queen",
       "durationMS": 214653,
       "album": "The Game (Deluxe Edition)",
-      "seconds": 0.85,
+      "seconds": 0.87,
       "provider": "lrclib",
+      "cues": 56,
       "timing": "token",
       "matchedTitle": "Another One Bites the Dust",
-      "matchedArtist": "Queen"
+      "matchedArtist": "Queen",
+      "offlineMetadataMatches": true
     },
     {
       "id": 175,
@@ -2257,11 +2625,13 @@
       "artist": "Queen",
       "durationMS": 297017,
       "album": "The Platinum Collection",
-      "seconds": 0.82,
+      "seconds": 0.79,
       "provider": "lrclib",
+      "cues": 74,
       "timing": "token",
       "matchedTitle": "Somebody to Love",
-      "matchedArtist": "Queen"
+      "matchedArtist": "Queen",
+      "offlineMetadataMatches": true
     },
     {
       "id": 176,
@@ -2270,11 +2640,13 @@
       "artist": "Queen",
       "durationMS": 246264,
       "album": "Hot Space (Deluxe Edition)",
-      "seconds": 0.79,
+      "seconds": 0.74,
       "provider": "lrclib",
+      "cues": 39,
       "timing": "token",
       "matchedTitle": "Under Pressure (feat. David Bowie)",
-      "matchedArtist": "Queen"
+      "matchedArtist": "Queen",
+      "offlineMetadataMatches": true
     },
     {
       "id": 177,
@@ -2283,11 +2655,13 @@
       "artist": "Queen",
       "durationMS": 180190,
       "album": "The Platinum Collection",
-      "seconds": 0.78,
+      "seconds": 0.77,
       "provider": "lrclib",
+      "cues": 36,
       "timing": "token",
       "matchedTitle": "We Are The Champions",
-      "matchedArtist": "Queen"
+      "matchedArtist": "Queen",
+      "offlineMetadataMatches": true
     },
     {
       "id": 178,
@@ -2296,11 +2670,13 @@
       "artist": "Queen",
       "durationMS": 203213,
       "album": "The Platinum Collection",
-      "seconds": 0.82,
+      "seconds": 0.8,
       "provider": "lrclib",
+      "cues": 37,
       "timing": "line",
       "matchedTitle": "Fat Bottomed Girls",
-      "matchedArtist": "Queen"
+      "matchedArtist": "Queen",
+      "offlineMetadataMatches": true
     },
     {
       "id": 179,
@@ -2311,9 +2687,11 @@
       "album": "The Works (Deluxe Edition)",
       "seconds": 0.78,
       "provider": "lrclib",
+      "cues": 30,
       "timing": "line",
       "matchedTitle": "I Want to Break Free",
-      "matchedArtist": "Queen"
+      "matchedArtist": "Queen",
+      "offlineMetadataMatches": true
     },
     {
       "id": 180,
@@ -2322,11 +2700,13 @@
       "artist": "Queen",
       "durationMS": 181024,
       "album": "The Platinum Collection",
-      "seconds": 0.84,
+      "seconds": 0.82,
       "provider": "lrclib",
+      "cues": 43,
       "timing": "token",
       "matchedTitle": "Killer Queen",
-      "matchedArtist": "Queen"
+      "matchedArtist": "Queen",
+      "offlineMetadataMatches": true
     },
     {
       "id": 181,
@@ -2337,9 +2717,11 @@
       "album": "别再为他流泪",
       "seconds": 1.24,
       "provider": "netease",
+      "cues": 85,
       "timing": "line",
       "matchedTitle": "情歌",
-      "matchedArtist": "梁静茹"
+      "matchedArtist": "梁静茹",
+      "offlineMetadataMatches": true
     },
     {
       "id": 182,
@@ -2348,11 +2730,13 @@
       "artist": "梁靜茹",
       "durationMS": 239293,
       "album": "勇氣",
-      "seconds": 2.41,
+      "seconds": 2.39,
       "provider": "netease",
+      "cues": 60,
       "timing": "line",
       "matchedTitle": "勇气",
-      "matchedArtist": "梁静茹"
+      "matchedArtist": "梁静茹",
+      "offlineMetadataMatches": true
     },
     {
       "id": 183,
@@ -2361,11 +2745,13 @@
       "artist": "梁靜茹",
       "durationMS": 272973,
       "album": "崇拜",
-      "seconds": 2.36,
+      "seconds": 2.44,
       "provider": "netease",
+      "cues": 60,
       "timing": "line",
       "matchedTitle": "会呼吸的痛",
-      "matchedArtist": "梁静茹"
+      "matchedArtist": "梁静茹",
+      "offlineMetadataMatches": true
     },
     {
       "id": 184,
@@ -2376,9 +2762,11 @@
       "album": "絲路",
       "seconds": 2.48,
       "provider": "netease",
+      "cues": 62,
       "timing": "line",
       "matchedTitle": "可惜不是你",
-      "matchedArtist": "梁静茹"
+      "matchedArtist": "梁静茹",
+      "offlineMetadataMatches": true
     },
     {
       "id": 185,
@@ -2387,11 +2775,13 @@
       "artist": "梁靜茹",
       "durationMS": 289604,
       "album": "我好嗎? - 太陽如常升起",
-      "seconds": 1.03,
+      "seconds": 1.05,
       "provider": "netease",
+      "cues": 38,
       "timing": "line",
       "matchedTitle": "慢冷",
-      "matchedArtist": "梁静茹"
+      "matchedArtist": "梁静茹",
+      "offlineMetadataMatches": true
     },
     {
       "id": 186,
@@ -2400,11 +2790,13 @@
       "artist": "梁靜茹",
       "durationMS": 267427,
       "album": "别再为他流泪",
-      "seconds": 1.98,
+      "seconds": 1.97,
       "provider": "lrclib",
+      "cues": 67,
       "timing": "line",
       "matchedTitle": "没有如果",
-      "matchedArtist": "梁靜茹"
+      "matchedArtist": "梁靜茹",
+      "offlineMetadataMatches": true
     },
     {
       "id": 187,
@@ -2413,11 +2805,13 @@
       "artist": "梁靜茹",
       "durationMS": 243160,
       "album": "親親",
-      "seconds": 1.17,
+      "seconds": 1.15,
       "provider": "netease",
+      "cues": 72,
       "timing": "line",
       "matchedTitle": "暖暖",
-      "matchedArtist": "梁静茹"
+      "matchedArtist": "梁静茹",
+      "offlineMetadataMatches": true
     },
     {
       "id": 188,
@@ -2426,11 +2820,13 @@
       "artist": "梁靜茹",
       "durationMS": 262733,
       "album": "戀愛的力量",
-      "seconds": 2.98,
+      "seconds": 3.32,
       "provider": "netease",
+      "cues": 53,
       "timing": "line",
       "matchedTitle": "无条件为你",
-      "matchedArtist": "梁静茹"
+      "matchedArtist": "梁静茹",
+      "offlineMetadataMatches": true
     },
     {
       "id": 189,
@@ -2439,11 +2835,13 @@
       "artist": "梁靜茹",
       "durationMS": 246560,
       "album": "親親",
-      "seconds": 2.01,
+      "seconds": 1.95,
       "provider": "netease",
+      "cues": 81,
       "timing": "line",
       "matchedTitle": "小手拉大手",
-      "matchedArtist": "梁静茹"
+      "matchedArtist": "梁静茹",
+      "offlineMetadataMatches": true
     },
     {
       "id": 190,
@@ -2452,11 +2850,13 @@
       "artist": "梁靜茹",
       "durationMS": 282040,
       "album": "戀愛的力量",
-      "seconds": 3.14,
+      "seconds": 3.02,
       "provider": "netease",
+      "cues": 49,
       "timing": "line",
       "matchedTitle": "如果有一天",
-      "matchedArtist": "梁静茹"
+      "matchedArtist": "梁静茹",
+      "offlineMetadataMatches": true
     },
     {
       "id": 191,
@@ -2465,11 +2865,13 @@
       "artist": "Rihanna",
       "durationMS": 267080,
       "album": "Good Girl Gone Bad: Reloaded",
-      "seconds": 0.53,
+      "seconds": 0.5,
       "provider": "lrclib",
+      "cues": 82,
       "timing": "token",
       "matchedTitle": "Don't Stop The Music",
-      "matchedArtist": "Rihanna"
+      "matchedArtist": "Rihanna",
+      "offlineMetadataMatches": true
     },
     {
       "id": 192,
@@ -2478,11 +2880,13 @@
       "artist": "Rihanna",
       "durationMS": 276136,
       "album": "Good Girl Gone Bad: Reloaded",
-      "seconds": 0.73,
+      "seconds": 0.75,
       "provider": "lrclib",
+      "cues": 82,
       "timing": "line",
       "matchedTitle": "Umbrella (Feat. Jay-Z)",
-      "matchedArtist": "Rihanna"
+      "matchedArtist": "Rihanna",
+      "offlineMetadataMatches": true
     },
     {
       "id": 193,
@@ -2491,11 +2895,13 @@
       "artist": "Rihanna",
       "durationMS": 235493,
       "album": "Loud (Deluxe)",
-      "seconds": 1.06,
+      "seconds": 0.83,
       "provider": "lrclib",
+      "cues": 59,
       "timing": "token",
       "matchedTitle": "Only Girl (In the World)",
-      "matchedArtist": "Rihanna"
+      "matchedArtist": "Rihanna",
+      "offlineMetadataMatches": true
     },
     {
       "id": 194,
@@ -2504,11 +2910,13 @@
       "artist": "Rihanna",
       "durationMS": 238627,
       "album": "Good Girl Gone Bad: Reloaded",
-      "seconds": 0.87,
+      "seconds": 0.8,
       "provider": "lrclib",
+      "cues": 72,
       "timing": "token",
       "matchedTitle": "Disturbia",
-      "matchedArtist": "Rihanna"
+      "matchedArtist": "Rihanna",
+      "offlineMetadataMatches": true
     },
     {
       "id": 195,
@@ -2517,11 +2925,13 @@
       "artist": "Rihanna",
       "durationMS": 229413,
       "album": "Good Girl Gone Bad: Reloaded",
-      "seconds": 0.81,
+      "seconds": 0.82,
       "provider": "lrclib",
+      "cues": 51,
       "timing": "line",
       "matchedTitle": "Take A Bow",
-      "matchedArtist": "Rihanna"
+      "matchedArtist": "Rihanna",
+      "offlineMetadataMatches": true
     },
     {
       "id": 196,
@@ -2530,11 +2940,13 @@
       "artist": "Rihanna",
       "durationMS": 215227,
       "album": "Talk That Talk (Deluxe)",
-      "seconds": 0.81,
+      "seconds": 0.76,
       "provider": "lrclib",
+      "cues": 31,
       "timing": "token",
       "matchedTitle": "We Found Love (feat. Calvin Harris)",
-      "matchedArtist": "Rihanna"
+      "matchedArtist": "Rihanna",
+      "offlineMetadataMatches": true
     },
     {
       "id": 197,
@@ -2543,11 +2955,13 @@
       "artist": "Rihanna",
       "durationMS": 225200,
       "album": "Diamonds - Single",
-      "seconds": 0.84,
+      "seconds": 0.8,
       "provider": "lrclib",
+      "cues": 54,
       "timing": "token",
       "matchedTitle": "Diamonds",
-      "matchedArtist": "Rihanna"
+      "matchedArtist": "Rihanna",
+      "offlineMetadataMatches": true
     },
     {
       "id": 198,
@@ -2556,11 +2970,13 @@
       "artist": "Rihanna",
       "durationMS": 240707,
       "album": "Unapologetic (Deluxe Version)",
-      "seconds": 0.78,
+      "seconds": 0.79,
       "provider": "lrclib",
+      "cues": 42,
       "timing": "line",
       "matchedTitle": "Stay (feat. Mikky Ekko)",
-      "matchedArtist": "Rihanna"
+      "matchedArtist": "Rihanna",
+      "offlineMetadataMatches": true
     },
     {
       "id": 199,
@@ -2571,9 +2987,11 @@
       "album": "A Girl Like Me (Bonus Track Version)",
       "seconds": 0.78,
       "provider": "lrclib",
+      "cues": 65,
       "timing": "line",
       "matchedTitle": "Unfaithful",
-      "matchedArtist": "Rihanna"
+      "matchedArtist": "Rihanna",
+      "offlineMetadataMatches": true
     },
     {
       "id": 200,
@@ -2582,11 +3000,13 @@
       "artist": "Rihanna",
       "durationMS": 247116,
       "album": "Music of the Sun",
-      "seconds": 0.8,
+      "seconds": 0.82,
       "provider": "lrclib",
+      "cues": 88,
       "timing": "line",
       "matchedTitle": "Pon De Replay",
-      "matchedArtist": "Rihanna"
+      "matchedArtist": "Rihanna",
+      "offlineMetadataMatches": true
     }
   ]
 }

@@ -99,6 +99,35 @@ public struct LyricMatcher: LyricMatching {
         }
     }
 
+    /// Packaging text is weaker than an actual album match. Use it only
+    /// after normal acceptance, never to establish artist or edition identity.
+    public func albumTieBreaker(_ choices: [LyricDomain.Candidate]) -> LyricDomain.Candidate? {
+        guard choices.count > 1, let first = choices.first,
+              let album = first.request.selection.recording.album,
+              choices.allSatisfy({ $0.request == first.request && $0.evidence.albumMatch != true
+                  && mayAutomaticallyAccept($0.evidence) }) else { return nil }
+        let original = Self.identityText(album)
+        let base: String
+        if let suffix = album.range(of: #"\s+[-–—]\s*EP\s*$"#, options: [.regularExpression, .caseInsensitive]) {
+            base = Self.identityText(String(album[..<suffix.lowerBound]))
+        } else if let suffix = album.range(of: #"\s*[(（](19|20)[0-9]{2}\s*新歌\s*[+＋]\s*精[選选][)）]\s*$"#,
+                                           options: .regularExpression) {
+            base = Self.identityText(String(album[..<suffix.lowerBound]))
+        } else if original.hasSuffix("同名专辑"),
+                  let artist = Self.artistNames(first.request.selection.recording.artists).first,
+                  Self.containsHan(artist), original.hasPrefix(artist) {
+            base = String(original.dropFirst(artist.count).dropLast(4)).trimmingCharacters(in: .whitespaces)
+        } else { return nil }
+        guard base.count >= 2, base != original else { return nil }
+        let matches = choices.filter {
+            guard let name = $0.recording.album, $0.evidence.titleSimilarity == 1,
+                  $0.evidence.mainArtistMatch == true, let delta = $0.evidence.durationDeltaMS,
+                  delta <= 1_000 else { return false }
+            return Self.identityText(name) == base
+        }
+        return matches.count == 1 ? matches.first : nil
+    }
+
     private static func sameAlbumAndTime(_ a: LyricDomain.RecordingIdentity, _ b: LyricDomain.RecordingIdentity) -> Bool {
         guard let x = a.album, let y = b.album, !identityText(x).isEmpty,
               identityText(x) == identityText(y), let t = a.durationMS, let u = b.durationMS,

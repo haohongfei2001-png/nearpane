@@ -217,7 +217,10 @@ public actor LyricRepository {
         let matchingAlbum = accepted.filter { $0.evidence.albumMatch == true }
         if matchingAlbum.count == 1 { return .document(try await fetchAndCache(matchingAlbum[0], using: provider, state: state)) }
         if accepted.count > 1 {
-            let equivalent = await provider.equivalentAutomaticCandidate(accepted)
+            if let unique = matcher.albumTieBreaker(accepted) {
+                return .document(try await fetchAndCache(unique, using: provider, state: state))
+            }
+            let equivalent = await provider.equivalentAutomaticCandidate(matchingAlbum.isEmpty ? accepted : matchingAlbum)
             try ensureNetworkCurrent(selection, state: state)
             if let equivalent { return .document(try await fetchAndCache(equivalent, using: provider, state: state)) }
         }
