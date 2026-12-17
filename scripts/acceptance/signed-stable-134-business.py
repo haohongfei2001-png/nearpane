@@ -291,6 +291,9 @@ class Business(transfer.SignedTransfer):
             return r.journal().get("windows")==[]
         try:
             r.build()
+            # Already verified exact signed distribution bytes. Use the runner’s existing child launch mechanism, keeping the real host permission check.
+            r.args.engineering_candidate=True
+            r.receipt.update(launchScope="original-notarized-host-via-runner-child",launchSourceProcess=dict(pid=os.getpid(),method="Popen"))
             r.command(["xcrun","clang","-fobjc-arc","-framework","Cocoa","-framework","Carbon","-framework","ApplicationServices",
                        HERE/"stable-maturity/native-control.m","-o",r.kit/"control"],timeout=90)
             r.isolate_desktop()
@@ -331,7 +334,7 @@ class Business(transfer.SignedTransfer):
             r.receipt["error"]=str(e)
         finally:
             # Only the owned synthetic target may end; keep failures visible.
-            if r.target and r.target.poll() is None and not r.host_exited:
+            if r.target and r.target.poll() is None and not r.host_exited and r.receipt["hostAccessibility"]["state"]=="granted":
                 try:finish_target()
                 except Exception as e:r.receipt["fixtureCleanupError"]=str(e)
             r.cleanup()

@@ -1,7 +1,7 @@
 name: Nearpane 134 signed native fullscreen quit recovery
 on:
   push:
-    branches: [qa/0.0.14-fullscreen-quit-replay]
+    branches: [qa/0.0.14-fullscreen-host-child]
     paths: ['scripts/acceptance/**', '.github/workflows/qa-014-signed-*.yml']
 permissions:
   contents: write
