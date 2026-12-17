@@ -224,6 +224,7 @@ struct SurfaceGlass: View {
 /// wrapper lets previews and native render verification exercise this same view
 /// without writing read-only accessibility environment values or OS preferences.
 struct SurfaceGlassRendering: View {
+    @Environment(\.displayScale) private var displayScale
     var radius: Double = 16
     var settings = PanelGlassSettings()
     var role: SurfaceGlassRole = .tool
@@ -254,10 +255,10 @@ struct SurfaceGlassRendering: View {
                 } else {
                     // One directional, neutral rim replaces the two uniform
                     // stacked outlines; its lower edge recedes into the desk.
-                    shape.strokeBorder(rim, lineWidth: 0.7)
+                    shape.strokeBorder(rim, lineWidth: 1 / max(1, displayScale))
                 }
             }
-            .shadow(color: .black.opacity((dark ? 0.14 : 0.08) * edgeStrength), radius: 4, y: 2)
+            .shadow(color: .black.opacity((dark ? 0.12 : 0.065) * edgeStrength), radius: 5, y: 2)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

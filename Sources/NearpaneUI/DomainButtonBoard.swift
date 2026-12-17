@@ -294,14 +294,49 @@ private struct DomainButtonCell: View {
                 .foregroundStyle(selected ? host.configuration.accent.color : Color(nsColor: SidebarTextColor.secondary))
                 .frame(width: 56, height: 56)
                 .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .background(selected ? host.configuration.accent.color.opacity(0.12) : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DomainKeyStyle(selected: selected, accent: host.configuration.accent.color))
         .allowsWindowActivationEvents()
         .accessibilityLabel(ModulePresentation.title(manifest))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("nearpane-domain-" + manifest.id)
+    }
+}
+
+/// Motion stays inside the key. Hit testing and board geometry never move.
+private struct DomainKeyStyle: ButtonStyle {
+    let selected: Bool
+    let accent: Color
+    @BoardState private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.displayScale) private var displayScale
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
+        let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
+        let ink = selected ? accent : Color.primary
+        let depth = selected ? 0.15 : 0.0
+        let level = depth + (pressed ? 0.12 : hovered ? 0.065 : 0)
+        let edge = contrast == .increased ? 0.82 : (selected ? 0.28 : 0.12)
+        configuration.label
+            .scaleEffect(pressed && !reduceMotion ? 0.94 : 1)
+            .background {
+                shape.fill(LinearGradient(colors: [ink.opacity(level), ink.opacity(level * 0.60)],
+                                          startPoint: .top, endPoint: .bottom))
+                    .overlay {
+                        if selected || pressed || hovered {
+                            shape.strokeBorder(ink.opacity(edge),
+                                lineWidth: contrast == .increased ? 1.5 : 1 / max(1, displayScale))
+                        }
+                    }
+                    .allowsHitTesting(false)
+            }
+            .frame(width: 56, height: 56)
+            .contentShape(shape)
+            .onHover { hovered = $0 }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.09), value: pressed)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: selected)
     }
 }

@@ -244,6 +244,31 @@ struct WindowCaptureBackendTests {
         #expect(windows.first(where: { $0.rect.contains(CGPoint(x: 200, y: 900)) })?.id == 41)
     }
 
+    @Test func regionAndDisplayNeverEnumerateWindowsAndRightClickCancels() throws {
+        _ = NSApplication.shared
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let rect = CGRect(x: desktop.isNull ? 10_000 : desktop.maxX + 2048, y: 100, width: 320, height: 200)
+        let display = InteractiveScreenshotDisplay(id: 1, frame: rect, quartzFrame: rect, scale: 1)
+        var enumerations = 0
+        let controller = InteractiveScreenshotController(outputDirectory: FileManager.default.temporaryDirectory,
+            permission: WindowLevelFixturePermission(), capturer: WindowLevelFixtureCapture(),
+            displays: { [display] }, windows: { enumerations += 1; return [] }, presentsPanels: true)
+        controller.start(mode: .region)
+        defer { controller.cancel() }
+        controller.updateMode(.fullScreen)
+        controller.updateMode(.region)
+        let number = try #require(controller.selectionWindowIDs.first)
+        let view = try #require(NSApp.windows.first { $0.windowNumber == number }?.contentView)
+        controller.pointerDown(at: CGPoint(x: rect.minX + 10, y: rect.minY + 15))
+        controller.pointerDragged(to: CGPoint(x: rect.maxX - 10, y: rect.maxY - 15))
+        #expect(enumerations == 0)
+        let event = try #require(NSEvent.mouseEvent(with: .rightMouseDown, location: .zero,
+            modifierFlags: [], timestamp: 0, windowNumber: number, context: nil, eventNumber: 1,
+            clickCount: 1, pressure: 1))
+        view.rightMouseDown(with: event)
+        #expect(controller.selectionWindowIDs.isEmpty)
+    }
+
     @Test func actualSelectionPanelRetainsItsLevelAndFullScreenInputPixels() async throws {
         _ = NSApplication.shared
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }

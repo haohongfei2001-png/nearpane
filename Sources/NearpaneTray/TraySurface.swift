@@ -281,7 +281,9 @@ public struct TrayCaptureModeColumn: View {
                     ZStack {
                         if selected {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color.accentColor.opacity(0.14))
+                                .fill(LinearGradient(colors: [Color.accentColor.opacity(0.23),
+                                                              Color.accentColor.opacity(0.11)],
+                                                     startPoint: .top, endPoint: .bottom))
                                 .matchedGeometryEffect(id: "capture-cover", in: cover)
                                 .allowsHitTesting(false)
                         }
@@ -293,8 +295,12 @@ public struct TrayCaptureModeColumn: View {
                             .offset(y: -3)
                         if selected {
                             Image(systemName: "xmark")
-                                .font(.system(size: 10, weight: .bold))
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundStyle(Color(nsColor: .labelColor))
+                                .frame(width: 14, height: 14)
+                                .background(.primary.opacity(0.12), in: Circle())
                                 .offset(y: 15)
+                                .allowsHitTesting(false)
                         }
                     }
                     .frame(width: segment, height: slot)
@@ -317,6 +323,8 @@ public struct TrayCaptureModeColumn: View {
 }
 
 private struct CaptureSegmentStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
     let selected: Bool
     @ViewState private var hovered = false
     @Environment(\.colorSchemeContrast) private var contrast
@@ -329,11 +337,14 @@ private struct CaptureSegmentStyle: ButtonStyle {
             .background(shape.fill(Color.primary.opacity(emphasis)))
             .overlay {
                 if selected || hovered || configuration.isPressed {
-                    shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.68 : 0.25))
+                    shape.strokeBorder((selected ? Color.accentColor : Color.primary)
+                        .opacity(contrast == .increased ? 0.90 : 0.36),
+                        lineWidth: contrast == .increased ? 1.5 : 1 / max(1, displayScale))
                         .allowsHitTesting(false)
                 }
             }
             .onHover { hovered = $0 }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)
     }
 }
 

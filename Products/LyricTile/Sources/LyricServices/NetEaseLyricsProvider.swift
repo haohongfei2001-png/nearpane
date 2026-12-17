@@ -7,7 +7,7 @@ public struct NetEaseLyricsConfiguration: Sendable {
     public var rights: LyricDomain.RightsEvidence
     public var releaseDisposition: LyricDomain.ProviderReleaseDisposition
 
-    public init(userAgent: String = "Nearpane/0.0.15 (https://github.com/haohongfei2001-png/nearpane)",
+    public init(userAgent: String = "Nearpane/0.0.16 (https://github.com/haohongfei2001-png/nearpane)",
                 minimumRequestIntervalMS: Int64 = 350,
                 rights: LyricDomain.RightsEvidence? = nil,
                 releaseDisposition: LyricDomain.ProviderReleaseDisposition = .approvedPublicDefault) {
@@ -75,22 +75,29 @@ public actor NetEaseLyricsProvider: ManagedLyricSource {
         var invalidPayload = false
         // A matching catalogue entry without usable words is not a successful
         // lookup. Try the remaining script/credit variants within one budget.
-        for query in queries {
+        for (index, query) in queries.enumerated() {
             do {
                 let bytes = try await perform(path: "/api/search/get", query: [
                     .init(name: "s", value: query), .init(name: "type", value: "1"),
-                    .init(name: "limit", value: "20"), .init(name: "offset", value: "0")], deadline: deadline)
+                    .init(name: "limit", value: "40"), .init(name: "offset", value: "0")], deadline: deadline)
                 let response: SearchResponse = try decode(bytes)
                 try checkCode(response.code)
                 guard let result = response.result, result.songs != nil || result.songCount == 0 else {
                     throw LyricDomain.SourceFailure.invalidServiceResponse
                 }
-                let ordered = (result.songs ?? []).filter { song in
+                // Score once per distinct recording. A dense first page of
+                // covers must not starve a later script or artist variant.
+                var page = Set<Int64>()
+                let ordered = (result.songs ?? []).compactMap { song -> (Song, Double)? in
+                    guard song.id > 0, !song.name.isEmpty, !attempted.contains(song.id),
+                          page.insert(song.id).inserted else { return nil }
                     let match = evidence(song, request)
-                    return song.id > 0 && !song.name.isEmpty && !attempted.contains(song.id)
-                        && !match.mainArtistConflict && (match.titleSimilarity ?? 0) >= 0.7
-                }.sorted { rank($0, request) > rank($1, request) }
-                for song in ordered.prefix(max(0, 4 - attempted.count)) where attempted.insert(song.id).inserted {
+                    guard !match.mainArtistConflict, (match.titleSimilarity ?? 0) >= 0.7 else { return nil }
+                    return (song, rank(match))
+                }.sorted { $0.1 > $1.1 }
+                let ceiling = index == queries.count - 1 ? 8 : 6
+                for (song, _) in ordered.prefix(max(0, ceiling - attempted.count)) {
+                    attempted.insert(song.id)
                     do {
                         if let candidate = try await usableCandidate(song, request: request,
                             excluding: excluding, deadline: deadline) { candidates.append(candidate) }
@@ -104,7 +111,7 @@ public actor NetEaseLyricsProvider: ManagedLyricSource {
                 if !candidates.isEmpty { return candidates }
                 throw error
             }
-            if candidates.contains(where: { matcher.mayAutomaticallyAccept($0.evidence) }) || attempted.count >= 4 { break }
+            if candidates.contains(where: { matcher.mayAutomaticallyAccept($0.evidence) }) || attempted.count >= 8 { break }
         }
         if candidates.isEmpty, invalidPayload { throw LyricDomain.SourceFailure.invalidServiceResponse }
         return candidates
@@ -228,6 +235,9 @@ public actor NetEaseLyricsProvider: ManagedLyricSource {
         }
         if let primary = LyricMatcher.primaryArtistQuery(artist) { variants.append((title, primary)) }
         if let alias = LyricMatcher.verifiedArtistQuery(artist) { variants.append((title, alias)) }
+        // A combined query may fail on platform-specific credits. The
+        // returned recording must still pass the full original identity check.
+        if !artist.isEmpty { variants.append((title, "")) }
         var seen = Set<String>()
         return Array(variants.compactMap { title, artist in
             let query = [title, artist].filter { !$0.isEmpty }.joined(separator: " ")
@@ -239,8 +249,7 @@ public actor NetEaseLyricsProvider: ManagedLyricSource {
         matcher.evidence(for: song.identity, against: request.selection.recording)
     }
 
-    private func rank(_ song: Song, _ request: LyricDomain.Request) -> Double {
-        let e = evidence(song, request)
+    private func rank(_ e: LyricDomain.MatchEvidence) -> Double {
         return (matcher.mayAutomaticallyAccept(e) ? 100 : 0) + (e.titleSimilarity ?? 0) * 20
             + (e.mainArtistMatch == true ? 10 : 0) + (e.albumMatch == true ? 3 : 0)
             - (e.versionConflict || e.mainArtistConflict ? 100 : 0)
