@@ -224,9 +224,9 @@ class SignedBusiness(install.Smoke):
             "productionTransport": True, "bundleSHA256": up.inventory(path / item["bundleName"])})
         if self.node("product-permission-guidance-close"):
             self.press("product-permission-guidance-close")
-        if self.node("module-enabled-" + SCREEN).get("value") in (0, "0", False):
+        if self.wait(lambda: self.node("module-enabled-" + SCREEN), "Module control did not return after refresh").get("value") in (0, "0", False):
             self.physical("module-enabled-" + SCREEN)
-        self.wait(lambda: self.node("module-enabled-" + SCREEN).get("value") in (1, "1", True), "Screenshot module did not enable")
+        self.wait(lambda: (self.node("module-enabled-" + SCREEN) or {}).get("value") in (1, "1", True), "Screenshot module did not enable")
         self.receipt["checks"]["productionModuleDownloadInstall"] = "PASS"
         self.save()
 
@@ -268,6 +268,10 @@ class SignedBusiness(install.Smoke):
         return rows, files
 
     def capture(self):
+        if self.node("main-nav-modules"):
+            code, result = self.control("press",identifier="AXCloseButton")
+            require(code == 0, "Management window close action failed: "+str(result))
+            self.wait(lambda: not self.node("main-nav-modules"), "Management window still covers capture targets")
         source = HERE / "independent-stage/fixture.m"
         frozen = self.run("frozen_fixture", ["git", "show", self.args.expected_source + ":scripts/acceptance/independent-stage/fixture.m"], log=False).stdout
         require(source.read_bytes() == frozen, "Independent target differs from frozen checkout")
@@ -304,7 +308,12 @@ class SignedBusiness(install.Smoke):
             b = window["bounds"]
             x, y, width, height = b["X"], b["Y"], b["Width"], b["Height"]
             point = [x + width * .47, y + height * .78]
-            require(owns_point(self.qa("rowhit", *point, ""), child.pid), "Independent target is covered before capture")
+            (state / "command.json").write_text(json.dumps(dict(nonce=nonce,sequence=index+1,index=index,action="focus")))
+            def focused_target():
+                hit = self.qa("rowhit", *point, "")
+                self.write(mode+"-ownership.json", {k:hit.get(k) for k in ("pid","rc","nativeWindow","topWindow")})
+                return owns_point(hit, child.pid) and hit["nativeWindow"]["number"] == window_ids[index]
+            self.wait(focused_target, "Independent target is covered before capture")
             reference = self.output / ("reference-" + mode + ".png")
             self.run("capture_reference", ["/usr/sbin/screencapture", "-x", "-o", "-l", window_ids[index], reference])
             reference_info = self.inspect("image", reference)
@@ -465,9 +474,9 @@ class SignedBusiness(install.Smoke):
 
     def reinstall(self, originals):
         self.modules()
-        if self.node("module-enabled-" + SCREEN).get("value") in (1, "1", True):
+        if self.wait(lambda: self.node("module-enabled-" + SCREEN), "Module control did not return after refresh").get("value") in (1, "1", True):
             self.physical("module-enabled-" + SCREEN)
-        self.wait(lambda: self.node("module-enabled-" + SCREEN).get("value") in (0, "0", False), "Module did not disable")
+        self.wait(lambda: (self.node("module-enabled-" + SCREEN) or {}).get("value") in (0, "0", False), "Module did not disable")
         anchor = self.node("module-actions-" + SCREEN)
         require(anchor is not None, "Observed module action menu unavailable")
         self.physical("module-actions-" + SCREEN)
