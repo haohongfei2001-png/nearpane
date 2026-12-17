@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "product": "Nearpane",
-  "version": "0.0.13",
-  "build": 133,
+  "version": "0.0.14",
+  "build": 134,
   "status": "GO",
-  "publishedAt": "2026-12-13T02:48:07Z",
-  "sourceCommit": "405fd899283e47745b845076f3f5529ff9565a0b",
+  "publishedAt": "2026-12-17T13:32:56Z",
+  "sourceCommit": "155bafa29a4e2842da0077021394c45cd884503f",
   "minimumMacOS": "26.0",
   "architecture": "arm64",
-  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.13",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.14",
   "download": {
-    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.13/Nearpane-0.0.13-133-arm64.dmg",
-    "bytes": 29898926,
-    "sha256": "6eabfb0b5d411a293e067aa47c3273b0b8f2b1ba724d9823d1bbfa25446ed689"
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.14/Nearpane-0.0.14-134-arm64.dmg",
+    "bytes": 30880832,
+    "sha256": "4a2d9e2f50a0ebfa6abc38fe0b50764fc93e0492152a558f87f4348d84d179a2"
   },
   "verification": {
     "signed": true,
@@ -38,6 +38,6 @@
   },
   "acceptanceScope": {
     "result": "GO",
-    "limitation": "Signed build 133 on macOS 26.7.3. Clean installation, restart, two real Sparkle 132 to 133 paths on an isolated feed with data preservation, Apple Music local playback and timed lyrics, system screenshot collection and byte-identical native drag into a local Chrome draft. The compatibility table includes earlier releases. Direct capture after granting Screen Recording, external website single-click attachment, physical multi-display use and sleep recovery were not requalified."
+    "limitation": "Build 134. Signed clean installation and restart, immediate and on-quit Sparkle 133 to 134 on an isolated feed with data retention, cancellation and recovery, native fullscreen quit and restoration, Apple Music playback, and byte-identical system screenshot drag to a local Chrome draft. Compatibility includes historical evidence. Direct capture with Screen Recording, external one-click attachment, all edge and theme combinations, physical multi-display transitions and sleep recovery were not fully requalified."
   }
 }
