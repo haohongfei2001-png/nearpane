@@ -957,9 +957,13 @@ public struct FileTraySurface: View {
                     guard module.active, new.end > 0 || files.count <= 4 else { return }
                     restoredViewport = true
                     var y = new.y
+                    // As the import notice collapses, SwiftUI may report
+                    // the new offset against the previous (40 pt shorter)
+                    // viewport. Only a user scroll should open history here.
+                    if session.anchor == nil, projection.showingImportProgress,
+                       !position.isPositionedByUser { return }
                     if entering || revised {
-                        // The latest end follows SwiftUI's bottom anchor. A
-                        // history session instead restores its own partial row,
+                        // A history session restores its own partial row,
                         // even when inventory or padding changed while away.
                         guard session.anchor != nil else { return }
                         if let restored = session.restoredOffset(in: files, padding: new.padding) {

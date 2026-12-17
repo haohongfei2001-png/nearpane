@@ -108,11 +108,14 @@ public struct LyricMatcher: LyricMatching {
                   && mayAutomaticallyAccept($0.evidence) }) else { return nil }
         let original = Self.identityText(album)
         let base: String
-        if let suffix = album.range(of: #"\s+[-–—]\s*EP\s*$"#, options: [.regularExpression, .caseInsensitive]) {
+        if let suffix = album.range(of: #"\s+[-–—]\s*(?:EP|Single)\s*$"#, options: [.regularExpression, .caseInsensitive]) {
             base = Self.identityText(String(album[..<suffix.lowerBound]))
         } else if let suffix = album.range(of: #"\s*[(（](19|20)[0-9]{2}\s*新歌\s*[+＋]\s*精[選选][)）]\s*$"#,
                                            options: .regularExpression) {
             base = Self.identityText(String(album[..<suffix.lowerBound]))
+        } else if let artist = Self.artistNames(first.request.selection.recording.artists).first,
+                  Self.containsHan(artist), original == artist + "单曲合辑" {
+            base = artist + "单曲集"
         } else if original.hasSuffix("同名专辑"),
                   let artist = Self.artistNames(first.request.selection.recording.artists).first,
                   Self.containsHan(artist), original.hasPrefix(artist) {
