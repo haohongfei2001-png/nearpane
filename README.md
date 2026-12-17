@@ -4,8 +4,8 @@ Nearpane 是 macOS 桌面伴随式工作台。它把截图、文件、音乐、�
 
 ## 当前开发与发行状态
 
-- **最新公开 Stable 正式版为 [0.0.13（133）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.13)**，适用于 Apple 芯片 Mac 和 macOS 26 或更高版本。[官网下载](https://nearpane.com/#download) · [使用说明](docs/release/0.0.13/INSTALL.md) · [版本说明](docs/release/0.0.13/RELEASE-NOTES.md)
-- [PR #75](https://github.com/haohongfei2001-png/nearpane/pull/75) 已合并。该版本对应的应用源码为 [405fd899](https://github.com/haohongfei2001-png/nearpane/commit/405fd899283e47745b845076f3f5529ff9565a0b)。已安装旧版可从菜单栏选择「检查更新」。
+- **最新公开 Stable 正式版为 [0.0.15（136）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.15)**，适用于 Apple 芯片 Mac 和 macOS 26 或更高版本。[官网下载](https://nearpane.com/#download) · [使用说明](https://nearpane.com/help.html) · [版本说明](docs/release/0.0.15/RELEASE-NOTES.md)
+- [PR #81](https://github.com/haohongfei2001-png/nearpane/pull/81) 和[更新源 PR #105](https://github.com/haohongfei2001-png/nearpane/pull/105) 已合并。安装包对应[源码 d8027518](https://github.com/haohongfei2001-png/nearpane/commit/d80275188a53067c27cdc23252908cd3d6a4cab9)。已安装旧版可从菜单栏选择「检查更新」。[发行验证](docs/release/0.0.15/VERIFIED.md)
 - **Beta R4：** 由 [PR #16](https://github.com/haohongfei2001-png/nearpane/pull/16) 独立推进，尚未正式发行。R4 的工程候选和未完成能力不属于 Stable 正式版。
 
 候选构建、签名/公证、安装升级验收和公开发行是不同阶段。不得把工程构建或 PR 状态描述成已公开发行。
