@@ -518,6 +518,32 @@ struct TrayWarehouseTests {
     }
 
     @Test(arguments: [1, 2])
+    func emptyCurrentTrayOffersHistoryWithoutReactivatingExpiredShots(columns: Int) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-reveal-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let asset = image(0, at: Date().addingTimeInterval(-600))
+        _ = try await store.importAsset(asset)
+        let tray = module(root, store: store)
+        try tray.start(); await tray.connect()
+        let native = NativeWarehouse(tray, imagesOnly: true)
+        defer { native.close(); tray.stop() }
+        native.update(columns: columns)
+        let button = native.scroll.historyButton
+        #expect(!button.isHidden && button.frame.height >= 32)
+        #expect(button.accessibilityIdentifier() == "tray-reveal-history")
+        native.update(captureActive: true, columns: columns)
+        #expect(button.isHidden)
+        native.update(captureActive: false, columns: columns)
+        button.performClick(nil)
+        native.update(columns: columns)
+        #expect(button.isHidden && tray.browsingWarehouse && tray.visibleIDs.isEmpty)
+        #expect(native.visibleItems() == [String(describing: TrayContentSlot.shot(asset.id))])
+        try native.wheel(-30)
+        #expect(serviceNativeScroll(until: { !tray.browsingWarehouse && !button.isHidden }))
+    }
+
+    @Test(arguments: [1, 2])
     func imageOnlyDomainKeepsExpiredHistoryReachableThroughNativeScrolling(columns: Int) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-image-domain-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
