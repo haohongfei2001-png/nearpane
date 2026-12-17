@@ -242,8 +242,8 @@ def main():
         deadline = time.monotonic() + 20
         while True:
             try:
-                stdout, _ = process.communicate(timeout=.5)
-                require(process.returncode == 0, "Normal Music scripting command failed")
+                stdout, err = process.communicate(timeout=.5)
+                require(process.returncode == 0, "Normal Music scripting command failed: " + err.decode(errors="replace")[:350])
                 return stdout.decode().strip()
             except subprocess.TimeoutExpired:
                 consent()
@@ -280,7 +280,9 @@ def main():
         for index, sample in enumerate(SAMPLES):
             path = scratch / ("NP136-authored-" + str(index) + "-" + uuid.uuid4().hex[:8] + ".wav")
             authored_audio(path, sample["durationMS"], 220 + 110 * index)
-            files.append(path)
+            audio = path.with_suffix(".m4a")
+            run(["/usr/bin/afconvert", "-f", "m4af", "-d", "aac@44100", str(path), str(audio)], 60)
+            files.append(audio)
         run(["/usr/bin/open", "-a", "Music"])
         music = wait(lambda: qa("apps", MUSIC), "Real Music did not launch")
         require(len(music) == 1, "Music process identity is not unique")
@@ -290,12 +292,15 @@ def main():
         for index, sample in enumerate(SAMPLES):
             path = files[index]
             tagged = script('''tell application id "com.apple.Music"
-set imported to add POSIX file ''' + quote(path) + '''
+set imported to add (POSIX file ''' + quote(path) + ''' as alias) to library playlist 1
 if class of imported is list then
 set t to item 1 of imported
 else
 set t to imported
 end if
+if t is missing value then error "Music import returned no track"
+set tid to database ID of t
+set t to first file track of library playlist 1 whose database ID is tid
 set name of t to ''' + quote(sample["title"]) + '''
 set artist of t to ''' + quote(sample["artist"]) + '''
 set album of t to ''' + quote(sample["album"]) + '''
