@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "product": "Nearpane",
-  "version": "0.0.14",
-  "build": 134,
+  "version": "0.0.15",
+  "build": 136,
   "status": "GO",
-  "publishedAt": "2026-12-17T13:32:56Z",
-  "sourceCommit": "155bafa29a4e2842da0077021394c45cd884503f",
+  "publishedAt": "2026-12-17T14:49:11Z",
+  "sourceCommit": "d80275188a53067c27cdc23252908cd3d6a4cab9",
   "minimumMacOS": "26.0",
   "architecture": "arm64",
-  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.14",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.15",
   "download": {
-    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.14/Nearpane-0.0.14-134-arm64.dmg",
-    "bytes": 30880832,
-    "sha256": "4a2d9e2f50a0ebfa6abc38fe0b50764fc93e0492152a558f87f4348d84d179a2"
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.15/Nearpane-0.0.15-136-arm64.dmg",
+    "bytes": 31155234,
+    "sha256": "e23d85486e8abd1f7675369390fb5bc5d97cd9f23ae339465c7d8254a9bd5f9c"
   },
   "verification": {
     "signed": true,
@@ -38,6 +38,6 @@
   },
   "acceptanceScope": {
     "result": "GO",
-    "limitation": "Build 134. Signed clean installation and restart, immediate and on-quit Sparkle 133 to 134 on an isolated feed with data retention, cancellation and recovery, native fullscreen quit and restoration, Apple Music playback, and byte-identical system screenshot drag to a local Chrome draft. Compatibility includes historical evidence. Direct capture with Screen Recording, external one-click attachment, all edge and theme combinations, physical multi-display transitions and sleep recovery were not fully requalified."
+    "limitation": "Build 136. Verified signed clean install, restart, private Sparkle 134 to 136 on normal exit, notebook retention, Apple Music playback, online Chinese and English lyric display with authored test audio, and system screenshot drag to a local Chrome draft. Compatibility includes historical results. Coverage varies by provider. External one-click attachment, all display configurations and permission recovery were not fully requalified."
   }
 }
