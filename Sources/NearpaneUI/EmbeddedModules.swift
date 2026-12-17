@@ -428,12 +428,12 @@ public final class EmbeddedModules {
     @discardableResult public func prepareStageWindowShutdown() async -> Bool {
         windowShutdownIssue = nil
         if let boundary, !(await boundary.finish()) {
-            windowShutdownIssue = boundary.status
+            windowShutdownIssue = boundary.recoverySummary ?? boundary.status
             return false
         }
         guard let engine = windowPreviews.currentDesktop?.stageEngine else { return true }
         let restored = await engine.prepareForShutdown()
-        if !restored { windowShutdownIssue = "工作组窗口尚未恢复，请在窗口管理中完成恢复后重试退出。" }
+        if !restored { windowShutdownIssue = "工作组窗口尚未恢复，请在窗口管理中完成恢复后重试。" }
         return restored
     }
 

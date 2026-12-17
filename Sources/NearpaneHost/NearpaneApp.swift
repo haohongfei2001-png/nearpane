@@ -1084,7 +1084,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
 
     private func prepareTermination(_ preparation: ApplicationTerminationPreparation, installation: UInt64?,
                                     stoppedHost: inout HostSession?) async -> Bool {
-        guard await preparation.check(.startup, reason: { "启动任务尚未结束，请稍后重试退出。" }, operation: {
+        guard await preparation.check(.startup, reason: { "启动任务尚未结束，请稍后重试。" }, operation: {
             // A refused quit must leave startup able to finish wiring the same
             // Host's updater, panels and menu. The preparation deadline bounds
             // this request without cancelling accepted initialization work.
@@ -1092,21 +1092,21 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             return true
         }) else { return false }
         guard await preparation.check(.notebook, reason: {
-            "记事本或待办还有未保存的内容。请在仓库中恢复保存后重试退出。"
+            "记事本或待办还有未保存的内容。请在仓库中恢复保存后重试。"
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
         guard await preparation.check(.update, reason: {
-            updater?.status ?? "更新尚未准备完成，请稍后重试退出。"
+            updater?.status ?? "更新尚未准备完成，请稍后重试。"
         }, operation: { await updater?.permitsTermination(for: installation) != false }) else { return false }
         #if canImport(SaytileKit)
         guard await preparation.check(.feedback, reason: {
-            feedback?.draftSaveIssue ?? feedback?.notice ?? "反馈尚未保存，请完成当前操作后重试退出。"
+            feedback?.draftSaveIssue ?? feedback?.notice ?? "反馈尚未保存，请完成当前操作后重试。"
         }, operation: { await feedback?.prepareForTermination() != false }) else { return false }
         #endif
         guard await preparation.check(.update, reason: {
-            updater?.status ?? "更新尚未准备完成，请稍后重试退出。"
+            updater?.status ?? "更新尚未准备完成，请稍后重试。"
         }, operation: { await updater?.permitsTermination(for: installation) != false }) else { return false }
         #if canImport(SaytileKit)
-        guard await preparation.check(.profile, reason: { "资料切换尚未完成，请稍后重试退出。" }, operation: {
+        guard await preparation.check(.profile, reason: { "资料切换尚未完成，请稍后重试。" }, operation: {
             if let profileSwitch { _ = await profileSwitch.result }
             return true
         }) else { return false }
@@ -1114,13 +1114,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         // Every awaited step can yield to an editor. Save again before window
         // restoration, then close the final editing race in the committing turn.
         guard await preparation.check(.notebook, reason: {
-            "最新的记事本或待办内容尚未保存，请恢复保存后重试退出。"
+            "最新的记事本或待办内容尚未保存，请恢复保存后重试。"
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
         guard await preparation.check(.windows, reason: {
-            modules?.windowShutdownIssue ?? "窗口尚未恢复。已恢复的窗口会保持原位，请稍后重试退出。"
+            modules?.windowShutdownIssue ?? "窗口尚未恢复。已恢复的窗口会保持原位，请稍后重试。"
         }, operation: { await modules?.prepareStageWindowShutdown() != false }) else { return false }
         guard await preparation.check(.configuration, reason: {
-            "设置尚未保存。当前选择已保留，请恢复存储条件后重试退出。"
+            "设置尚未保存。当前选择已保留，请恢复存储条件后重试。"
         }, operation: {
             guard let host else { return true }
             let wasRunning = host.isRunning
@@ -1130,19 +1130,19 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             if wasRunning { stoppedHost = host }
             return true
         }) else { return false }
-        guard await preparation.check(.modules, reason: { "模块收尾尚未完成，请稍后重试退出。" }, operation: {
+        guard await preparation.check(.modules, reason: { "模块收尾尚未完成，请稍后重试。" }, operation: {
             await modules?.finishStopping(restoreWindows: false, retiringServices: false)
             return true
         }) else { return false }
-        guard await preparation.check(.desktop, reason: { "桌面观察尚未结束，请稍后重试退出。" }, operation: {
+        guard await preparation.check(.desktop, reason: { "桌面观察尚未结束，请稍后重试。" }, operation: {
             await host?.waitForDesktopStop()
             return true
         }) else { return false }
         guard await preparation.check(.notebook, reason: {
-            "最新的记事本或待办内容尚未保存，请恢复保存后重试退出。"
+            "最新的记事本或待办内容尚未保存，请恢复保存后重试。"
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
         return await preparation.check(.notebook, reason: {
-            "最后的编辑尚未保存，请在仓库中恢复保存后重试退出。"
+            "最后的编辑尚未保存，请在仓库中恢复保存后重试。"
         }, operation: { modules?.prepareNotebookShutdown() != false })
     }
 
@@ -1152,7 +1152,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         terminationFailurePanel?.invalidate()
         let boundary = modules?.boundary
         let followsBoundary = failure.stage == .windows && !failure.timedOut && boundary?.recoveringAfterQuit == true
-            && boundary?.status == failure.reason
+            && boundary?.recoverySummary == failure.reason
         let detailsTitle: String?
         switch failure.stage {
         case .notebook: detailsTitle = "查看记事本"
@@ -1163,7 +1163,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         let panel = WindowRecoveryPanel(installing: installing, canResumeInstall: retry != nil,
                                        detailsTitle: detailsTitle, status: {
-            if followsBoundary, let boundary, boundary.recoveringAfterQuit { return boundary.status }
+            if followsBoundary, let boundary {
+                if !boundary.recoveringAfterQuit { return "窗口设置已更改。重试时将重新检查窗口状态。" }
+                return boundary.recoverySummary ?? boundary.status
+            }
             return failure.reason
         }) { [weak self] choice in
             guard let self else { return }
