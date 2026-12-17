@@ -1,0 +1,24 @@
+{
+  "cleanup" : {
+    "activationPolicyRestored" : true,
+    "nativeExitConfirmed" : true,
+    "ownedWindowsClosed" : true,
+    "previousForegroundRestored" : true
+  },
+  "error" : "ExpectationFailedError(expectation: Testing.Expectation(evaluatedExpression: rows.firstIndex { number($0) == panel.windowNumber && ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid }, mismatchedErrorDescription: nil, differenceDescription: nil, mismatchedExitConditionDescription: nil, isPassing: false, isRequired: true, sourceLocation: NearpaneHostTests\/TerminationRecoveryDesktopTests.swift:152:25))",
+  "interaction" : "NSButton.performClick, not physical input",
+  "pid" : 63284,
+  "schema" : 1,
+  "scope" : "Production WindowRecoveryPanel with a same-process owned native fullscreen window. No Host quit, recovery journal or signed update qualification.",
+  "status" : "FAIL",
+  "transitions" : {
+    "entered" : 1,
+    "events" : [
+      "willEnterFullScreen",
+      "didEnterFullScreen",
+      "willExitFullScreen",
+      "didExitFullScreen"
+    ],
+    "exited" : 1
+  }
+}

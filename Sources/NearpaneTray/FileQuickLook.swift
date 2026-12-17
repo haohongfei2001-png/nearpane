@@ -88,9 +88,13 @@ private struct FilePreviewPage: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Text(file.url.lastPathComponent)
-                    .font(.headline).lineLimit(1).truncationMode(.middle)
-                    .accessibilityIdentifier("file-quick-look-name")
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(file.url.lastPathComponent)
+                        .font(.headline).lineLimit(1).truncationMode(.middle)
+                        .accessibilityIdentifier("file-quick-look-name")
+                    Text(file.collectionDescription).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).accessibilityIdentifier("file-quick-look-collected")
+                }
                 Spacer(minLength: 8)
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").frame(width: 24, height: 24)

@@ -3,6 +3,29 @@ import Testing
 @testable import NearpaneTray
 
 struct FileOriginTests {
+    @Test func collectionTimeIdentifiesDifferentYearsWithoutChangingTheRecord() {
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        let first = SavedTrayFile(id: UUID(), url: URL(fileURLWithPath: "/saved/report.txt"), savedAt: date)
+        let nextYear = SavedTrayFile(id: UUID(), url: first.url, savedAt: date.addingTimeInterval(366 * 24 * 60 * 60))
+        #expect(first.boardImportTime(precise: false) != nextYear.boardImportTime(precise: false))
+        #expect(first.collectionDescription.hasPrefix("收录时间："))
+        #expect(first.savedAt == date && first.importedFrom == nil)
+    }
+
+    @Test func sameSecondVersionsKeepTheirDistinctCodesBesideHumanMetadata() async throws {
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        let source = URL(fileURLWithPath: "/source/report.txt")
+        let files = [0.1, 0.8, 2.0].map {
+            SavedTrayFile(id: UUID(), url: source, savedAt: date.addingTimeInterval($0), importedFrom: source)
+        }
+        let snapshot = try await FileArchiveIndex().snapshot(files: files, revision: 1, query: "")
+        #expect(snapshot.preciseTimestampIDs == Set(files.map(\.id)))
+        #expect(snapshot.ambiguousTimestampIDs == [files[0].id, files[1].id])
+        #expect(files[0].boardImportTime(precise: true) != files[2].boardImportTime(precise: true))
+        let codes = files.compactMap { $0.visibleRecordCode(in: snapshot.originHints[$0.id]) }
+        #expect(Set(codes).count == 3)
+    }
+
     @Test func compactOriginSeparatesTheExactDisplayedCodeFromDirectoryText() throws {
         let id = try #require(UUID(uuidString: "A8F40000-0000-0000-0000-0000000000B3"))
         let file = SavedTrayFile(id: id, url: URL(fileURLWithPath: "/saved/report.txt"),

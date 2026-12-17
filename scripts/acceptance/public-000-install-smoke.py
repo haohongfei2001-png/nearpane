@@ -180,7 +180,7 @@ class Smoke:
     def preflight(self):
         self.build_observers()
         observed = self.observe("fresh-runner", preflight=True)
-        require(observed["osMajor"] == 26 and platform.machine() == "arm64", "Expected an actual macOS 26 Apple silicon runner")
+        require(observed["osMajor"] in (26, 27) and platform.machine() == "arm64", "Expected an actual macOS 26 or 27 Apple silicon runner")
         require(Path(os.environ["HOME"]).resolve() == Path(observed["home"]).resolve(), "Runner home mismatch")
         require(observed["cleanProductState"] is True, "Runner already has product data, applications or GUI processes")
         # NSWorkspace omits non-GUI helpers. Read executable names only, not user

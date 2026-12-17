@@ -94,11 +94,13 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         var notebookFilter = "all"
         var notebookRecordID: UUID?
         var notebookLinkRevision: UInt64?
+        var displayID: String?
 
         static func == (lhs: Self, rhs: Self) -> Bool {
             // Repeating a link refocuses the record without adding a Back step.
             lhs.page == rhs.page && lhs.moduleID == rhs.moduleID && lhs.lyricsPage == rhs.lyricsPage
                 && lhs.notebookFilter == rhs.notebookFilter && lhs.notebookRecordID == rhs.notebookRecordID
+                && lhs.displayID == rhs.displayID
         }
     }
     struct NotebookBookmark {
@@ -139,6 +141,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     public private(set) var notebookNavigationRevision: UInt64 = 0
     public var routeID: String { page.rawValue }
     public var selectedPageIdentifier: String { page.rawValue }
+    var selectedDisplayID: String? { page == .displays ? destination.displayID : nil }
     public var selectedSectionIdentifier: String { section.rawValue }
     public var canGoBack: Bool { !history.isEmpty }
     public var backTitle: String? { history.last.map { title(for: $0) } }
@@ -256,6 +259,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
     public func showAppearance() { navigate(Destination(page: .dimensions)) }
     public func showDisplays() { navigate(Destination(page: .displays)) }
+    public func showDisplays(on displayID: String) { navigate(Destination(page: .displays, displayID: displayID)) }
     public func showVoiceArchive() { navigate(Destination(page: .voiceArchive)) }
     public func showScreenshotArchive() { navigate(Destination(page: .screenshotArchive)) }
     public func showFileArchive() { navigate(Destination(page: .fileArchive)) }

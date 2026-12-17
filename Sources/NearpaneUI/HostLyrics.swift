@@ -416,12 +416,18 @@ struct HostLyricsSettings: View {
                 }
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("nearpane-lyrics-text-size")
+                Picker("中文歌词字形",
+                       selection: Binding(get: { model.settings.chineseScript }, set: { model.settings.chineseScript = $0 })) {
+                    Text("简体优先").tag(LyricChineseScript.simplified)
+                    Text("保留原文").tag(LyricChineseScript.original)
+                }
+                .accessibilityIdentifier("nearpane-lyrics-chinese-script")
                 Toggle("显示翻译", isOn: $model.settings.showTranslation)
                     .accessibilityIdentifier("nearpane-lyrics-translation")
                 Toggle("在线查找歌词", isOn: $model.settings.onlineLyrics)
                     .accessibilityIdentifier("nearpane-lyrics-online")
                 if model.settings.onlineLyrics {
-                    Text("向 LRCLIB 发送歌曲名、歌手、专辑和时长。")
+                    Text("在线查找会向 LRCLIB、网易云音乐发送歌曲名和歌手等信息，用于匹配歌词。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

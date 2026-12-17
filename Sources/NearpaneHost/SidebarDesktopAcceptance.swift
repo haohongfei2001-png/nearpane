@@ -107,6 +107,11 @@ import SaytileKit
     static func run(session: NativeAcceptanceSession, host: HostSession,
                     modules: EmbeddedModules, window: NSWindow) async throws {
         let fullDesktop = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true"
+        let studyIdentity = ProcessInfo.processInfo.environment["NEARPANE_WORKSPACE_STUDY"]
+        guard studyIdentity == nil || studyIdentity == session.directory.lastPathComponent else {
+            throw Failure("Workspace study fixture identity mismatch.")
+        }
+        let workspaceStudy = studyIdentity != nil
         guard let screen = SystemScreens.geometry().first, !fullDesktop || NSScreen.screens.count == 1 else {
             throw Failure("Full-desktop CI evidence requires one isolated display.")
         }
@@ -127,7 +132,18 @@ import SaytileKit
             }
         defer { native.stop() }
         window.orderOut(nil)
-        guard native.seedNotes() else { throw Failure("The isolated notebook fixture could not be saved.") }
+        let noteBody = workspaceStudy
+            ? (1...24).map { "观察 \($0)：记录桌面上的想法，继续阅读和编辑同一份长笔记。" }.joined(separator: "\n")
+            : "让工作留一点呼吸的空间。"
+        guard native.seedNotes(body: noteBody) else { throw Failure("The isolated notebook fixture could not be saved.") }
+        if workspaceStudy {
+            // Preserve the same three imported images throughout this short
+            // measurement run; expiry is verified by its own acceptance tool.
+            modules.tray.setScreenshotDisplaySeconds(600)
+            guard modules.tray.screenshotDisplaySeconds == 600 else {
+                throw Failure("The isolated study screenshot lifetime was not saved.")
+            }
+        }
         var pictures: [[String: Any]] = []
         var currentScene = "setup"
         var failureDiagnostics: [String: Any] = [:]
@@ -143,8 +159,10 @@ import SaytileKit
             var groupMemberCounts: [Int]? = nil
             var checkCaptureMenu = false
             var checkGroupScroll = false
+            var selectedTool: String? = nil
 
             var domain: String {
+                if let selectedTool { return selectedTool }
                 if count > 0 { return BuiltinCatalog.desktop }
                 if independentTasks { return BuiltinCatalog.tasks }
                 if edge.isHorizontal { return BuiltinCatalog.voice }
@@ -152,7 +170,7 @@ import SaytileKit
                 return BuiltinCatalog.screenshots
             }
         }
-        let scenes = [
+        var scenes = [
             Scene(name: "01-daily-three-spaces-light", count: 3, dark: false, edge: .right, modules: daily, lyrics: "playing"),
             Scene(name: "02-daily-three-spaces-dark", count: 3, dark: true, edge: .right, modules: daily, lyrics: "playing"),
             Scene(name: "03-lightweight-tools", count: 0, dark: false, edge: .right, modules: daily, lyrics: "playing"),
@@ -208,14 +226,32 @@ import SaytileKit
             Scene(name: "30-dynamic-three-returned", count: 3, dark: false, edge: .right, modules: full, lyrics: "playing",
                   documentLayout: "group-halves", groupMemberCounts: [1, 2, 2])
         ]
+        if workspaceStudy {
+            scenes = []
+            for domain in [BuiltinCatalog.memo, BuiltinCatalog.screenshots] {
+                let order = [domain] + full.filter { $0 != domain }
+                for count in [1, 3, 5] {
+                    for dark in [false, true] {
+                        let name = "study-\(domain)-\(count)-" + (dark ? "dark" : "light")
+                        scenes.append(Scene(name: name, count: 0, dark: dark, edge: .right,
+                            modules: Array(order.prefix(count)), lyrics: "playing", selectedTool: domain))
+                    }
+                }
+            }
+        }
         func writeReceipt(_ status: String, error: String? = nil) {
             var receipt: [String: Any] = ["schema": 2, "status": status, "screenshots": pictures,
+                "study": workspaceStudy ? "workspace-area" : "desktop-gallery",
+                "fixtureSession": session.directory.lastPathComponent,
                 "platform": ProcessInfo.processInfo.operatingSystemVersionString,
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
                 "display": ["width": screen.frame.width, "height": screen.frame.height, "scale": screen.backingScale],
+                "visibleDisplayFrame": ["x": screen.visibleFrame.x, "y": screen.visibleFrame.y,
+                    "width": screen.visibleFrame.width, "height": screen.visibleFrame.height],
                 "fullDesktopCaptured": fullDesktop,
                 "reducesTransparency": NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
                 "increasesContrast": NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast,
+                "reducesMotion": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
                 "pixels": "Raw WindowServer captures; no image retouching or cacheDisplay fallback",
                 "materials": "Production per-panel behind-window native material, real desktop backdrop, app-only appearance override",
                 "content": "Separately signed native AppKit document fixture; original sample text; actual captured window pixels",
@@ -248,6 +284,11 @@ import SaytileKit
                       records.contains(where: { $0.kind == "task" }) == scene.independentTasks else {
                     throw Failure("The visual fixture did not contain its declared separate notebook and task content.")
                 }
+                if workspaceStudy {
+                    guard records.filter({ $0.kind == "note" }).map(\.body) == [noteBody] else {
+                        throw Failure("The long-note fixture changed within the workspace study.")
+                    }
+                }
                 NSApp.appearance = NSAppearance(named: scene.dark ? .darkAqua : .aqua)
                 var settings: [String: Any] = ["edge": scene.edge.rawValue, "dark": scene.dark,
                     "count": scene.groupMemberCounts.map { max(1, $0.reduce(0, +)) } ?? scene.documentCount ?? max(3, scene.count),
@@ -266,9 +307,11 @@ import SaytileKit
                 }
                 for module in full + [BuiltinCatalog.tasks, BuiltinCatalog.desktop] { _ = await host.moveModule(module, before: nil) }
                 await modules.voice.waitForTransition()
-                let activeVoice = scene.name != "09a-horizontal-paused-voice"
-                guard await modules.setDesktopVisualVoice(active: activeVoice) else {
-                    throw Failure("The strictly scoped, non-microphone voice fixture was unavailable.")
+                let activeVoice = !workspaceStudy && scene.name != "09a-horizontal-paused-voice"
+                if enabled.contains(BuiltinCatalog.voice) {
+                    guard await modules.setDesktopVisualVoice(active: activeVoice) else {
+                        throw Failure("The strictly scoped, non-microphone voice fixture was unavailable.")
+                    }
                 }
                 if scene.name == "26-dynamic-tools-before" {
                     // Compare the same tool content across the group sequence.
@@ -291,6 +334,14 @@ import SaytileKit
                     productionReaderOrder = try await native.verifyPackagedReaderOrder()
                 }
                 let beforeCapture = try native.validateCaptureState()
+                if workspaceStudy && scene.domain == BuiltinCatalog.screenshots {
+                    guard modules.tray.visibleIDs.count == 3 else {
+                        throw Failure("The study must retain the same three imported screenshot samples.")
+                    }
+                }
+                let beforeMeasurement = workspaceStudy
+                    ? try workspaceMeasurement(in: panel, domain: scene.domain, enabledModules: scene.modules)
+                    : nil
                 let panelURL = output.appendingPathComponent(scene.name + "-sidebar.png")
                 try capture(arguments: ["-x", "-o", "-l", String(panel.windowNumber), panelURL.path], target: panelURL)
                 var result = try imageReceipt(panelURL)
@@ -301,8 +352,9 @@ import SaytileKit
                     : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification"
                 result.merge(native.layoutMetrics) { _, observed in observed }
                 result["appearance"] = panel.effectiveAppearance.name.rawValue
+                result["requestedAppearance"] = scene.dark ? "dark" : "light"
                 result["voiceCaptureSimulated"] = true
-                result["voiceFixtureState"] = activeVoice ? "speaking" : "paused"
+                result["voiceFixtureState"] = enabled.contains(BuiltinCatalog.voice) ? (activeVoice ? "speaking" : "paused") : "disabled"
                 result["independentTaskBoard"] = scene.independentTasks
                 result["trayVisibleIDs"] = modules.tray.visibleIDs.map(\.uuidString)
                 result["trayRows"] = modules.tray.imageRowCount
@@ -328,6 +380,18 @@ import SaytileKit
                 }
                 result["captureBoundary"] = ["passed": true, "before": beforeCapture,
                     "after": try native.validateCaptureState()]
+                if let beforeMeasurement {
+                    let after = try workspaceMeasurement(in: panel, domain: scene.domain, enabledModules: scene.modules)
+                    let beforeData = try JSONSerialization.data(withJSONObject: beforeMeasurement, options: .sortedKeys)
+                    let afterData = try JSONSerialization.data(withJSONObject: after, options: .sortedKeys)
+                    guard beforeData == afterData else {
+                        throw Failure("Native workspace geometry or accessibility settings changed during its screenshot.")
+                    }
+                    result["workspaceMeasurement"] = beforeMeasurement
+                    result["measurementStableAcrossCapture"] = true
+                    result["noteFixtureLineCount"] = noteBody.components(separatedBy: "\n").count
+                    result["noteFixtureSHA256"] = SHA256.hash(data: Data(noteBody.utf8)).map { String(format: "%02x", $0) }.joined()
+                }
                 if scene.count > 0 && (scene.independentTasks || scene.name == "04-full-one-space") {
                     let board = scene.independentTasks ? BuiltinCatalog.tasks : BuiltinCatalog.memo
                     result["writingBoard"] = try await native.visitTool(board, edge: scene.edge, spaceCount: scene.count) { tool in
@@ -379,6 +443,10 @@ import SaytileKit
                 pictures.append(result)
                 writeReceipt("RUNNING")
             }
+            if workspaceStudy {
+                writeReceipt("PASS")
+                return
+            }
             guard let before = pictures.first(where: { $0["scene"] as? String == "26-dynamic-tools-before" }),
                   let restored = pictures.first(where: { $0["scene"] as? String == "29-dynamic-tools-restored" }),
                   let beforeFrame = before["panelFrame"] as? [String: Double],
@@ -403,7 +471,7 @@ import SaytileKit
         } catch {
             // Preserve the rejected state for diagnosis without admitting it as
             // a passing scene. These raw screenshots may contain transitional
-            // or missing pixels; they never count toward the 36-scene evidence.
+            // or missing pixels; they never count as accepted scene evidence.
             failureDiagnostics = ["passed": false, "scene": currentScene,
                 "gallery": native.metrics, "layout": native.layoutMetrics,
                 "scope": "Rejected native state, for diagnosis only; not accepted screenshot evidence"]
@@ -427,6 +495,80 @@ import SaytileKit
     }
 
     private static var camera: String { "nearpane-domain-" + BuiltinCatalog.screenshots }
+
+    /// Observe actual mounted native view/AX frames. No dimensions are taken
+    /// from WorkbenchComposition, and no view is moved to fit an expectation.
+    private static func workspaceMeasurement(in panel: NSWindow, domain: String,
+                                             enabledModules: [String]) throws -> [String: Any] {
+        func frame(_ rect: NSRect) -> [String: Double] {
+            ["x": Double(rect.minX), "y": Double(rect.minY),
+             "width": Double(rect.width), "height": Double(rect.height)]
+        }
+        func shown(_ rect: NSRect) -> Bool {
+            rect.minX.isFinite && rect.minY.isFinite && rect.width.isFinite && rect.height.isFinite
+                && rect.width > 1 && rect.height > 1 && panel.frame.insetBy(dx: -1, dy: -1).contains(rect)
+        }
+        guard panel.isVisible,
+              let workspace = UnifiedWorkbenchAcceptance.visibleDomainFrame(domain, in: panel),
+              shown(workspace), let root = panel.contentView else {
+            throw Failure("The study workspace has no independently observed native frame.")
+        }
+        let scroll: NSScrollView?
+        if domain == BuiltinCatalog.memo {
+            scroll = UnifiedWorkbenchAcceptance.nativeTextEditor("quick-notes-editor", in: panel)?.enclosingScrollView
+        } else {
+            var views = [root]
+            var found: NSScrollView?
+            while let view = views.popLast() {
+                guard !view.isHiddenOrHasHiddenAncestor, view.alphaValue > 0 else { continue }
+                views.append(contentsOf: view.subviews)
+                if let candidate = view as? NSScrollView,
+                   candidate.identifier?.rawValue == "nearpane-screenshot-scroll",
+                   candidate.documentView is NSCollectionView {
+                    found = candidate
+                    break
+                }
+            }
+            scroll = found
+        }
+        guard let scroll, scroll.window === panel, !scroll.isHiddenOrHasHiddenAncestor else {
+            throw Failure("The selected board has no visible native content viewport.")
+        }
+        let clip = scroll.contentView
+        let viewport = panel.convertToScreen(clip.convert(clip.visibleRect.intersection(clip.bounds), to: nil))
+        guard shown(viewport) else { throw Failure("The native content viewport is clipped or unavailable.") }
+        var entries: [[String: Any]] = []
+        var entryBounds: NSRect?
+        for module in enabledModules {
+            guard let button = UnifiedWorkbenchAcceptance.nativeControlFrame("nearpane-domain-" + module, in: panel),
+                  shown(button) else { throw Failure("The expected direct entry has no native control frame: " + module) }
+            entries.append(["module": module, "frame": frame(button)])
+            entryBounds = entryBounds.map { $0.union(button) } ?? button
+        }
+        guard let entryBounds else { throw Failure("The study has no observed direct entries.") }
+        let boards = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: panel).filter {
+            $0.identifier == "nearpane-domain-button-board"
+        }.compactMap { $0.frame }
+        let board = boards.first { candidate in
+            let overlap = candidate.intersection(workspace)
+            return shown(candidate) && candidate.insetBy(dx: -1, dy: -1).contains(entryBounds)
+                && (overlap.isNull || overlap.width <= 1 || overlap.height <= 1)
+        }
+        return ["schema": 1, "domain": domain, "enabledModules": enabledModules,
+            "contentKind": domain == BuiltinCatalog.memo ? "notebook" : "screenshots",
+            "enabledEntryCount": entries.count, "panelFrame": frame(panel.frame),
+            "workspaceFrame": frame(workspace), "contentViewportFrame": frame(viewport),
+            "buttonBoardFrame": board.map { frame($0) as Any } ?? NSNull(),
+            "buttonControlUnionFrame": frame(entryBounds), "entryFrames": entries,
+            "buttonBoardObservation": board == nil ? "AX container unavailable; only actual control bounds are retained" : "Native AX container",
+            "workspaceObservation": "Native AX workspace container, or existing mounted native viewport fallback",
+            "contentViewportObservation": "Mounted NSScrollView contentView visibleRect in screen coordinates",
+            "settings": "Default product dimensions and glass; right edge; automatic fit remains production behavior",
+            "reduceTransparency": NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
+            "increaseContrast": NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast,
+            "reduceMotion": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+            "scope": "Observed geometry and pixels only; no task completion, misclick, readability or compact-mode qualification"]
+    }
 
     private static func startAndExitCamera(in panel: NSWindow, modules: EmbeddedModules, output: URL) async throws {
         let original = panel.windowNumber

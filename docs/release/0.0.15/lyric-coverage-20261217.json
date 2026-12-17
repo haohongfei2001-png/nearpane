@@ -1,0 +1,164 @@
+{
+  "issue": "NP-015-LYRICS-COVERAGE-001",
+  "github_issue": 83,
+  "source_commit": "080a8363ddbdc0db62e4c43643b552cd104f485c",
+  "base_pr": 81,
+  "repair_pr": 84,
+  "date": "2026-12-17",
+  "verification": {
+    "scope": "isolated production LyricCore, LyricServices, ChineseLyricCoverageTests, LyricSourceIdentityTests; no full Host or GUI",
+    "toolchain": "Apple Swift 6.4 (swiftlang-6.4.0.34.1)",
+    "os": "macOS 27.0 (26A428), arm64",
+    "exact_git_blob_count": 16,
+    "changed_git_blobs": {
+      "LRCLIBProvider": "8fe935a447b0b5b494afe5463605e3804d6d83e0",
+      "LyricRepository": "136cda1bfdb440d58e3ad9f0ce63da9136e6d27f",
+      "ChineseLyricCoverageTests": "08ecfb914e022f4931f01886e35599ada6ca6871"
+    },
+    "yams_revision": "a27b21e0c81c5bf42049b897a62aaf387e80f279",
+    "yams_archive_sha256": "e23de46509bdb3673117b5af1981b4a04e06345a53abb3fec92b7e96c746c6de",
+    "tests_passed": 10,
+    "suites_passed": 2,
+    "failures": 0,
+    "new_tests": 5,
+    "existing_tests": 5,
+    "log_sha256": "d3d5f4456c8c0292ab552e25d84ae5e73a4a45c8bf56feeb8f4a47b571a20fe3",
+    "test_elapsed_seconds": 0.01,
+    "build_elapsed_seconds": 1.69,
+    "linker_warnings": "Nonexistent CommandLineTools developer framework/library search paths in isolated harness; linked and test process completed."
+  },
+  "catalog_probe": {
+    "provider": "LRCLIB",
+    "method": "public API structured search track_name + artist_name, fallback to manually supplied traditional spelling only if no usable exact metadata record. Count matching names and nonblank lyrics fields without retaining text; no album, duration, recording, legal or timing correctness validation.",
+    "sample_size": 10,
+    "original_query_usable": 9,
+    "alternate_script_recovered": 1,
+    "any_usable": 10,
+    "sample": [
+      {
+        "title": "晴天",
+        "artist": "周杰伦",
+        "original": {
+          "records": 20,
+          "metadata_match": 20,
+          "usable": 20,
+          "synced": 20
+        },
+        "alternate": null
+      },
+      {
+        "title": "遇见",
+        "artist": "孙燕姿",
+        "original": {
+          "records": 0,
+          "metadata_match": 0,
+          "usable": 0,
+          "synced": 0
+        },
+        "alternate": {
+          "title": "遇見",
+          "artist": "孫燕姿",
+          "records": 20,
+          "metadata_match": 20,
+          "usable": 20,
+          "synced": 20
+        }
+      },
+      {
+        "title": "红豆",
+        "artist": "王菲",
+        "original": {
+          "records": 20,
+          "metadata_match": 20,
+          "usable": 20,
+          "synced": 20
+        },
+        "alternate": null
+      },
+      {
+        "title": "富士山下",
+        "artist": "陈奕迅",
+        "original": {
+          "records": 20,
+          "metadata_match": 20,
+          "usable": 20,
+          "synced": 20
+        },
+        "alternate": null
+      },
+      {
+        "title": "海阔天空",
+        "artist": "Beyond",
+        "original": {
+          "records": 20,
+          "metadata_match": 20,
+          "usable": 20,
+          "synced": 20
+        },
+        "alternate": null
+      },
+      {
+        "title": "消愁",
+        "artist": "毛不易",
+        "original": {
+          "records": 20,
+          "metadata_match": 20,
+          "usable": 20,
+          "synced": 20
+        },
+        "alternate": null
+      },
+      {
+        "title": "平凡之路",
+        "artist": "朴树",
+        "original": {
+          "records": 20,
+          "metadata_match": 20,
+          "usable": 20,
+          "synced": 20
+        },
+        "alternate": null
+      },
+      {
+        "title": "杀死那个石家庄人",
+        "artist": "万能青年旅店",
+        "original": {
+          "records": 14,
+          "metadata_match": 12,
+          "usable": 12,
+          "synced": 12
+        },
+        "alternate": null
+      },
+      {
+        "title": "蓝莲花",
+        "artist": "许巍",
+        "original": {
+          "records": 20,
+          "metadata_match": 20,
+          "usable": 20,
+          "synced": 20
+        },
+        "alternate": null
+      },
+      {
+        "title": "恰似你的温柔",
+        "artist": "蔡琴",
+        "original": {
+          "records": 20,
+          "metadata_match": 20,
+          "usable": 20,
+          "synced": 16
+        },
+        "alternate": null
+      }
+    ],
+    "limitations": "Convenience sample of mostly popular songs; not representative of user's listening history or full Chinese catalogue. Presence of synced text is not proof of a correct match or actual sidebar display."
+  },
+  "remaining": [
+    "full source suite and signed app/module verification",
+    "real playing metadata / duration / album correspondence and actual sidebar display",
+    "broader held-out Chinese tracks, source-absence breakdown, source authorization/availability, measured correct match and timing rate",
+    "preserve user manual bindings and reject incorrect versions; do not close issue merely because local fixture tests pass"
+  ]
+}

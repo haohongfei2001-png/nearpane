@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Exercise the isolated recovery HTTP fixture, without macOS or a product process.
+
+These checks qualify fault injection and its evidence only. Actual Cancel,
+error UI, data preservation and upgrade recovery require the native smoke run.
+"""
+import hashlib
+import http.client
+import http.server
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import threading
+import time
+import unittest
+
+spec = importlib.util.spec_from_file_location("private_upgrade", Path(__file__).with_name("private-upgrade-smoke.py"))
+upgrade = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(upgrade)
+
+
+class RecoveryTransportTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="nearpane-recovery-http-")
+        self.work = Path(self.temp.name)
+        self.feed = b"<rss><channel>fixed signed feed fixture</channel></rss>"
+        self.archive = bytes(range(256)) * (16 * 1024)
+        (self.work / "appcast.xml").write_bytes(self.feed)
+        (self.work / upgrade.TARGET_NAME).write_bytes(self.archive)
+        self.archive_path = upgrade.target_path("a" * 40)
+        self.set_mode("normal")
+        work, route = self.work, self.archive_path
+        class Handler(upgrade.UpgradeRequestHandler):
+            fixture_work = work
+            archive_path = route
+            slow_chunk_seconds = .003
+            slow_limit_seconds = 3
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": .01})
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=3)
+        self.temp.cleanup()
+
+    def set_mode(self, mode):
+        pending = self.work / "transfer-mode.pending"
+        pending.write_text(json.dumps({"mode": mode}))
+        pending.replace(self.work / "transfer-mode.json")
+
+    def request(self, route=None, **headers):
+        conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=4)
+        conn.request("GET", route or self.archive_path, headers={"Host": upgrade.HOSTNAME, **headers})
+        return conn, conn.getresponse()
+
+    def finished(self, mode):
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            path = self.work / "requests.jsonl"
+            rows = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+            matches = [row for row in rows if row.get("event") == "finished" and row.get("mode") == mode
+                       and row["path"] == self.archive_path]
+            if matches:
+                return matches[-1]
+            time.sleep(.01)
+        self.fail("No final transfer observation for " + mode)
+
+    def assert_originals(self):
+        self.assertEqual((self.work / "appcast.xml").read_bytes(), self.feed)
+        self.assertEqual((self.work / upgrade.TARGET_NAME).read_bytes(), self.archive)
+
+    def test_normal_transfer_returns_original_bytes_and_matching_digest(self):
+        conn, response = self.request()
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.read(), self.archive)
+        conn.close()
+        row = self.finished("normal")
+        self.assertTrue(row["complete"])
+        self.assertEqual(row["byteCount"], len(self.archive))
+        self.assertEqual(row["sha256"], hashlib.sha256(self.archive).hexdigest())
+        self.assertFalse(row["clientDisconnected"])
+        self.assert_originals()
+
+    def test_http503_changes_only_archive_transport_and_retry_returns_original_bytes(self):
+        self.set_mode("unavailable")
+        conn, response = self.request()
+        self.assertEqual(response.status, 503)
+        self.assertNotEqual(response.read(), self.archive)
+        conn.close()
+        self.assertEqual(self.finished("unavailable")["status"], 503)
+        conn, response = self.request(upgrade.FEED_PATH)
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.read(), self.feed)
+        conn.close()
+        self.set_mode("normal")
+        conn, response = self.request(Range="bytes=8192-")
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.read(), self.archive)
+        conn.close()
+        self.assert_originals()
+
+    def test_client_cancellation_is_observed_as_disconnected_incomplete_transfer(self):
+        self.set_mode("slow")
+        conn, response = self.request()
+        self.assertEqual(response.read(8192), self.archive[:8192])
+        response.close()
+        conn.close()
+        row = self.finished("slow")
+        self.assertFalse(row["complete"])
+        self.assertTrue(row["clientDisconnected"])
+        self.assertGreater(row["byteCount"], 0)
+        self.assertLess(row["byteCount"], len(self.archive))
+        self.assertNotIn("stoppedByFixture", row)
+        self.assert_originals()
+
+    def test_fixture_mode_change_cannot_masquerade_as_user_cancellation(self):
+        self.set_mode("slow")
+        conn, response = self.request()
+        response.read(8192)
+        self.set_mode("unavailable")
+        with self.assertRaises(http.client.IncompleteRead):
+            response.read()
+        conn.close()
+        row = self.finished("slow")
+        self.assertFalse(row["complete"])
+        self.assertFalse(row["clientDisconnected"])
+        self.assertEqual(row["stoppedByFixture"], "mode_changed")
+        self.assert_originals()
+
+    def test_fixture_serves_no_unpinned_path_host_or_query(self):
+        for path, headers in [("/missing", {}), (self.archive_path, {"Host": "example.invalid"}),
+                              (self.archive_path + "?other=1", {})]:
+            with self.subTest(path=path, headers=headers):
+                conn, response = self.request(path, **headers)
+                self.assertEqual(response.status, 404)
+                response.read()
+                conn.close()
+
+    def test_unrecognized_fault_mode_is_rejected(self):
+        self.set_mode("replace-archive")
+        with self.assertRaisesRegex(ValueError, "Unknown isolated transfer mode"):
+            upgrade.transfer_mode(self.work)
+
+
+if __name__ == "__main__":
+    unittest.main()

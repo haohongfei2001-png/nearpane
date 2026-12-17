@@ -58,10 +58,24 @@ struct TraySequence {
     }
 
     mutating func retainAfterFailure(_ id: UUID, chronology: [UUID], eligible: Set<UUID>) {
-        guard eligible.contains(id) else { return }
-        let retained = Set(defaultIDs).union([id])
-        defaultIDs = Array(chronology.filter { retained.contains($0) }.suffix(Self.defaultCapacity))
-        if displaced == id { displaced = nil; restoreAfter = nil }
+        retainAfterFailures([id], chronology: chronology, eligible: eligible)
+    }
+
+    mutating func retainAfterFailures(_ ids: Set<UUID>, chronology: [UUID], eligible: Set<UUID>) {
+        let restored = ids.intersection(eligible)
+        guard !restored.isEmpty else { return }
+        let retained = Set(defaultIDs).union(restored)
+        // A lazy prefix of four still traverses the whole history when
+        // only one or two items are eligible. Stop once all survivors are found.
+        let limit = min(Self.defaultCapacity, retained.count)
+        var newest: [UUID] = []
+        newest.reserveCapacity(limit)
+        for id in chronology.reversed() where retained.contains(id) {
+            newest.append(id)
+            if newest.count == limit { break }
+        }
+        defaultIDs = Array(newest.reversed())
+        if let id = displaced, restored.contains(id) { displaced = nil; restoreAfter = nil }
     }
 
     mutating func reset() { self = Self() }

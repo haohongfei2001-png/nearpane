@@ -87,10 +87,12 @@ struct TrayBehaviorSettings: View {
     }
 }
 
+private typealias FileSettingsState<Value> = State<Value>
+
 struct FileBehaviorSettings: View {
     let module: FileTrayModule
     let permissions: ProductPermissions
-    @SwiftUI.State private var settingsOpenFailed = false
+    @FileSettingsState private var settingsOpenFailed = false
     var body: some View {
         Form {
             Section {

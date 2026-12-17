@@ -10,7 +10,8 @@ from pathlib import Path
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-BRANCH = "feature/stable-007-core-experience"
+SUPPORTED_BRANCHES = {"feature/stable-007-core-experience", "pro/stable-0.0.15-workflow"}
+BRANCH = os.environ.get("GITHUB_REF_NAME", "")
 STABLE_WORKFLOW = ".github/workflows/stable-006-development.yml"
 SOURCE_STEP = "Verify shared host and module behavior"
 DRIVERS = {"scripts/acceptance/stage-manager-coexistence.py", "scripts/acceptance/stage-manager-control.swift"}
@@ -59,6 +60,9 @@ def select(current, candidates):
             record["rejected"] = "Revision is unavailable in this checkout"
             continue
         record["changedInputs"] = blocked
+        if BRANCH == "pro/stable-0.0.15-workflow" and blocked:
+            record["rejected"] = "Current Stable observation requires matching compiled inputs"
+            continue
         jobs = api(f"actions/runs/{run['id']}/jobs", filter="latest", per_page=100)["jobs"]
         passed = any(step.get("name") == SOURCE_STEP and step.get("status") == "completed"
                      and step.get("conclusion") == "success"
@@ -79,8 +83,8 @@ def main():
     try:
         current = git("rev-parse", "HEAD").strip()
         report["driverRevision"] = current
-        if os.environ.get("GITHUB_REF") != "refs/heads/" + BRANCH:
-            raise RuntimeError("Stage-only cache selection is restricted to " + BRANCH)
+        if BRANCH not in SUPPORTED_BRANCHES or os.environ.get("GITHUB_REF") != "refs/heads/" + BRANCH:
+            raise RuntimeError("Stage-only cache selection requires a supported branch")
         report.update(select(current, report["candidates"]))
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
             output.write("validated_revision=" + report["validatedRevision"] + "\n")

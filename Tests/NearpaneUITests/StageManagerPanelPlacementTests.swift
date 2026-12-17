@@ -58,12 +58,12 @@ struct StageManagerPanelPlacementTests {
         #expect(center.minX == desired.minX && center.width == desired.width)
     }
 
-    @Test func clearanceYieldsBeforeTheAnchorOrACompleteButton() {
+    @Test func aCompleteButtonNeverConsumesTheRequiredClearance() {
         let rail = CGRect(x: 1400, y: 700, width: 70, height: 147)
         #expect(StageManagerPanelPlacement.anchoredVerticalBand(for: desired, in: visible, avoiding: [rail]) == nil)
         let result = StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: [rail], minimumHeight: 68)
-        #expect(result.maxY == desired.maxY && result.height == 68)
-        #expect(result.minY == rail.maxY)
+        #expect(result.maxY == rail.minY - 8 && result.height >= 68)
+        #expect(rail.minY - result.maxY == 8)
         let taller = rail.insetBy(dx: 0, dy: -2)
         let alternate = StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: [taller])
         #expect(alternate.maxY == taller.minY - 8)

@@ -4,6 +4,19 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct MainWindowNavigationTests {
+    @Test func sidebarRecoveryTargetsItsDisplayAndBackKeepsThePreviousSettingsLocation() {
+        let navigation = SettingsNavigation()
+        navigation.showAppearance()
+        navigation.showDisplays(on: "blocked-display")
+        #expect(navigation.page == .displays && navigation.selectedDisplayID == "blocked-display")
+        navigation.showDisplays(on: "other-display")
+        #expect(navigation.selectedDisplayID == "other-display")
+        navigation.goBack()
+        #expect(navigation.page == .displays && navigation.selectedDisplayID == "blocked-display")
+        navigation.goBack()
+        #expect(navigation.page == .dimensions && navigation.selectedDisplayID == nil)
+    }
+
     @Test func installingFromScreenshotPreferencesTargetsTheRowAndPreservesTheReturnRoute() {
         let navigation = SettingsNavigation()
         let camera = BuiltinCatalog.screenshots
@@ -23,14 +36,14 @@ import NearpaneCore
             ModuleSettingsAction(id: BuiltinCatalog.screenshots, installation: state, enabled: enabled)
         }
         #expect(action(.notInstalled).status == "未安装")
-        #expect(action(.notInstalled).title == "在模块中下载")
+        #expect(action(.notInstalled).title == "在模块中安装")
         #expect(action(.downloading).title == "查看进度")
         #expect(action(.verifying).title == "查看进度")
         #expect(action(.failed("离线")).status == "安装未完成")
         #expect(action(.installed(version: "1")).title == "在模块中启用")
         #expect(action(.installed(version: "1"), enabled: true).status == nil)
         #expect(ModuleSettingsAction(id: BuiltinCatalog.lyrics, installation: .notInstalled,
-            enabled: false).title == "在模块中重新安装")
+            enabled: false).title == "在模块中安装")
     }
 
     @Test func visualControlsHaveOneOwnerAndExposeOnlyWidthAndBoundedTypography() {

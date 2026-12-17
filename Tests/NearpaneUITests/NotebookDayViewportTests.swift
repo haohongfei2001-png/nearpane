@@ -158,6 +158,40 @@ struct NotebookDayViewportTests {
         #expect(moved.range == NSRange(location: 2, length: 1) && moved.replacement == "啊")
     }
 
+    @Test func nativeCopySeparatesOnlyCrossedDaysWithoutChangingStorageOrSelection() async throws {
+        for (yesterday, today, expected) in [
+            ("到账500🧪", "下午开会", "500🧪\n下午"),
+            ("到账500🧪\r\n", "下午开会", "500🧪\r\n下午"),
+            ("到账500🧪", "\n下午开会", "500🧪\n下午")
+        ] {
+            let fixture = try Fixture(yesterday, at: Date().addingTimeInterval(-172_800))
+            defer { fixture.close() }
+            let (paper, _) = try await fixture.editor()
+            try await fixture.settle { paper.blankInsertion != nil }
+            try #require(fixture.window.makeFirstResponder(paper))
+            let boundary = (yesterday as NSString).length
+            paper.insertText(today, replacementRange: NSRange(location: boundary, length: 0))
+            try await fixture.settle { fixture.notebook.days.count == 2 }
+            let revision = fixture.notebook.textRevision
+            let board = NSPasteboard.withUniqueName()
+            defer { board.releaseGlobally() }
+            let end = ((yesterday + today) as NSString).range(of: "开会").location
+            for (selection, value) in [
+                (NSRange(location: 2, length: end - 2), expected),
+                (NSRange(location: 0, length: boundary), yesterday),
+                (NSRange(location: boundary, length: (today as NSString).length), today)
+            ] {
+                paper.setSelectedRange(selection)
+                try #require(paper.writeSelection(to: board, types: paper.writablePasteboardTypes))
+                #expect(board.string(forType: .string) == value)
+                #expect(paper.selectedRange() == selection)
+            }
+            #expect(fixture.notebook.textRevision == revision)
+            #expect(fixture.notebook.continuousText == yesterday + today)
+            #expect(fixture.notebook.notebookRecords.map(\.body) == [yesterday, today])
+        }
+    }
+
     @Test func deletionOnWrittenPaperRevealsHistoryBeforeEditingIt() async throws {
         let fixture = try Fixture("到账500", at: Date().addingTimeInterval(-172_800))
         defer { fixture.close() }

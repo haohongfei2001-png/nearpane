@@ -4,20 +4,29 @@ import NearpaneCore
 
 private typealias TaskBoardState<Value> = State<Value>
 
-/// One per surface. The visible list can contain thousands of records, but
-/// only the most recently focused native editor survives a board switch.
+/// Only keep editors the user actually worked in. An independent, small
+/// per-surface history lets a group of tasks survive a trip to another board
+/// without retaining an editor for every item in a long list.
 @MainActor final class TaskBoardSession {
     var showsCompleted = false
     var scrollID: UUID?
-    private var lastEditor: (id: UUID, session: NotebookTextEditor.Session)?
+    private var recent: [(id: UUID, session: NotebookTextEditor.Session)] = []
+    private static let limit = 4
 
     func editor(for id: UUID) -> NotebookTextEditor.Session {
-        if let lastEditor, lastEditor.id == id { return lastEditor.session }
+        if let existing = recent.first(where: { $0.id == id }) { return existing.session }
         let session = NotebookTextEditor.Session()
         session.onTaskFocus = { [weak self, weak session] in
-            if let session { self?.lastEditor = (id, session) }
+            guard let self, let session else { return }
+            recent.removeAll { $0.id == id }
+            recent.append((id, session))
+            if recent.count > Self.limit { recent.removeFirst() }
         }
         return session
+    }
+
+    func discardMissing(in notebook: SidebarNotebook) {
+        recent.removeAll { notebook.record($0.id) == nil }
     }
 }
 
@@ -50,6 +59,7 @@ struct TaskBoardCard: View {
         .onDisappear {
             session.showsCompleted = showsCompleted
             session.scrollID = scrollID
+            session.discardMissing(in: notebook)
         }
     }
 
@@ -137,7 +147,7 @@ struct TaskBoardRow: View {
     var focusRequest = 0
     var onFocusAcquired: () -> Void = {}
     var onFocusChanged: (Bool) -> Void = { _ in }
-    @SwiftUI.State var editorSession = NotebookTextEditor.Session()
+    @TaskBoardState var editorSession = NotebookTextEditor.Session()
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {

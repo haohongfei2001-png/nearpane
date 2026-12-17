@@ -20,6 +20,7 @@ public struct WorkspaceDisplaySettings: View {
     let host: HostSession, screens: [ScreenGeometry], request: (String) -> Void, dismiss: (String) -> Void
     let stillCurrent: (ScreenGeometry) -> Bool
     let scope: DisplaySettingsScope
+    let previewExposure: SettingsPreviewExposure?
     @ViewState private var chosen = ""
 
     // Historical acceptance callers remain source-compatible; old element-size
@@ -31,6 +32,7 @@ public struct WorkspaceDisplaySettings: View {
                 trayRows: Int = 0, lyricsHeight: Double = 0, scope: DisplaySettingsScope = .global) {
         self.host = host; self.screens = screens; self.request = request; self.dismiss = dismiss
         self.stillCurrent = stillCurrent; self.scope = scope
+        self.previewExposure = previewExposure
     }
 
     public var body: some View {
@@ -40,7 +42,15 @@ public struct WorkspaceDisplaySettings: View {
                 if let screen = selectedScreen {
                     Section("侧栏材质") {
                         PanelGlassEditor(saved: (host.configuration.displays[screen.id] ?? .init()).glass,
-                            apply: { glass in update(screen) { $0.glass = glass } })
+                            withdrawal: previewExposure?.glassWithdrawal ?? 0,
+                            preview: { glass in
+                                if let previewExposure { previewExposure.previewGlass(glass, host: host, display: screen.id) }
+                                else { host.previewGlass(glass, on: screen.id) }
+                            }, apply: { glass in
+                                guard stillCurrent(screen) else { return }
+                                await host.updateDisplaySettings(id: screen.id) { $0.glass = glass }
+                            })
+                            .id(screen.id)
                     }
                 }
             }.formStyle(.grouped).controlSize(.small)
@@ -53,10 +63,6 @@ public struct WorkspaceDisplaySettings: View {
         screens.first(where: { $0.id == host.configuration.preferredDisplayID }) ?? screens.first
     }
 
-    private func update(_ screen: ScreenGeometry, _ change: @escaping @MainActor (inout DisplaySettings) -> Void) {
-        guard stillCurrent(screen) else { return }
-        Task { await host.updateDisplaySettings(id: screen.id, change) }
-    }
 }
 
 /// A bounded typography choice belongs to the module whose text it changes.

@@ -63,7 +63,7 @@ public actor LRCLIBProvider: LyricSourceProviding {
                 let record = try decodeRecord(data)
                 guard record.id == id else { throw LyricDomain.SourceFailure.invalidServiceResponse }
                 remember(record)
-                if !record.isExcluded(by: excluding) { return candidate(record, request: request) }
+                if let candidate = try usableCandidate(record, request: request, excluding: excluding) { return candidate }
             } catch LyricDomain.SourceFailure.notFound { /* Continue with full metadata. */ }
         }
         guard let title = recording.title, !title.isEmpty, let artist = recording.artists.first, !artist.isEmpty else { return nil }
@@ -76,7 +76,7 @@ public actor LRCLIBProvider: LyricSourceProviding {
             let data = try await perform(path: "/api/get", query: items)
             let record = try decodeRecord(data)
             remember(record)
-            return record.isExcluded(by: excluding) ? nil : candidate(record, request: request)
+            return try usableCandidate(record, request: request, excluding: excluding)
         } catch LyricDomain.SourceFailure.notFound { return nil }
     }
 
@@ -87,16 +87,136 @@ public actor LRCLIBProvider: LyricSourceProviding {
     func search(_ request: LyricDomain.Request, excluding: Set<LyricContentRejection>) async throws -> [LyricDomain.Candidate] {
         let recording = request.selection.recording
         guard let title = recording.title, !title.isEmpty else { return [] }
+        let artist = recording.artists.first.flatMap { $0.isEmpty ? nil : $0 }
+        var candidates: [LyricDomain.Candidate] = []
+        var hadUnusablePayload = false
+        var seenRecords = Set<String>()
+        var seenQueries = Set<[String]>()
+        let hasHan = LyricMatcher.containsHan(title) || LyricMatcher.containsHan(artist ?? "")
+        var variants = [(title, artist)]
+        if hasHan {
+            for transform in ["Traditional-Simplified", "Simplified-Traditional"] {
+                let script = StringTransform(rawValue: transform)
+                variants.append((title.applyingTransform(script, reverse: false) ?? title,
+                    artist.map { $0.applyingTransform(script, reverse: false) ?? $0 }))
+            }
+        }
+        // Registered artists can be combined in one playback credit while
+        // the lyrics catalogue indexes the primary artist alone. Try that
+        // explicit credit before resorting to title-only discovery.
+        let primaryVariants = variants.compactMap { queryTitle, queryArtist -> (String, String?)? in
+            guard let queryArtist, let primary = LyricMatcher.primaryArtistQuery(queryArtist) else { return nil }
+            return (queryTitle, primary)
+        }
+        variants.append(contentsOf: primaryVariants)
+        // First ask for the normal full metadata. Only a miss merits further,
+        // bounded queries. Try alternate scripts and primary artist credits
+        // before the broader title-only search, still checking identity.
+        for (queryTitle, queryArtist) in variants {
+            guard seenQueries.insert([queryTitle, queryArtist ?? ""]).inserted else { continue }
+            let found = try await searchRecords(title: queryTitle, artist: queryArtist,
+                                               request: request, excluding: excluding)
+            hadUnusablePayload = hadUnusablePayload || found.hadUnusablePayload
+            for item in found.candidates where seenRecords.insert(item.providerRecordID).inserted { candidates.append(item) }
+            if candidates.contains(where: { matcher.mayAutomaticallyAccept($0.evidence) }) {
+                return candidates.sorted { rank($0) > rank($1) }
+            }
+        }
+        // The offline alias table contains only reviewed, exact artist names.
+        // A single targeted query before broad title-only discovery can find
+        // records whose catalogue credit uses a different language. Identity
+        // matching still requires independent recording evidence.
+        if let artist, let alias = LyricMatcher.verifiedArtistQuery(artist),
+           seenQueries.insert([title, alias]).inserted {
+            let found = try await searchRecords(title: title, artist: alias,
+                                               request: request, excluding: excluding)
+            hadUnusablePayload = hadUnusablePayload || found.hadUnusablePayload
+            for item in found.candidates {
+                let evidence = item.evidence
+                guard evidence.titleSimilarity == 1, evidence.mainArtistMatch == true,
+                      !evidence.mainArtistConflict, !evidence.versionConflict,
+                      evidence.durationDeltaMS.map({ $0 <= 5_000 }) ?? true else { continue }
+                if seenRecords.insert(item.providerRecordID).inserted { candidates.append(item) }
+            }
+            if candidates.contains(where: { matcher.mayAutomaticallyAccept($0.evidence) }) {
+                return candidates.sorted { rank($0) > rank($1) }
+            }
+        }
+        if artist != nil {
+            for (queryTitle, _) in variants {
+                guard seenQueries.insert([queryTitle, ""]).inserted else { continue }
+                let found = try await searchRecords(title: queryTitle, artist: nil,
+                                                   request: request, excluding: excluding)
+                hadUnusablePayload = hadUnusablePayload || found.hadUnusablePayload
+                for item in found.candidates where item.evidence.titleSimilarity == 1 && !item.evidence.mainArtistConflict {
+                    if seenRecords.insert(item.providerRecordID).inserted { candidates.append(item) }
+                }
+                if candidates.contains(where: { matcher.mayAutomaticallyAccept($0.evidence) }) { break }
+            }
+        }
+        // The documented q search indexes keywords across title, artist
+        // and album rather than restricting each word to its own field.
+        // Use it only after the structured variants have no strong match.
+        // At most two distinct title/primary-artist keywords: original and
+        // (for Han metadata) one alternate script. Never relax identity.
+        if !candidates.contains(where: { matcher.mayAutomaticallyAccept($0.evidence) }) {
+            var seenKeywords = Set<String>()
+            var remainingKeywords = 2
+            for (queryTitle, queryArtist) in variants {
+                guard remainingKeywords > 0 else { break }
+                guard let queryArtist else { continue }
+                let primary = LyricMatcher.primaryArtistQuery(queryArtist) ?? queryArtist
+                let keyword = queryTitle + " " + primary
+                guard seenKeywords.insert(keyword).inserted else { continue }
+                remainingKeywords -= 1
+                let found = try await searchRecords(query: [.init(name: "q", value: keyword)],
+                                                   request: request, excluding: excluding)
+                hadUnusablePayload = hadUnusablePayload || found.hadUnusablePayload
+                for item in found.candidates {
+                    let evidence = item.evidence
+                    guard evidence.titleSimilarity == 1, evidence.mainArtistMatch == true,
+                          !evidence.mainArtistConflict, !evidence.versionConflict,
+                          evidence.durationDeltaMS.map({ $0 <= 5_000 }) ?? true else { continue }
+                    if seenRecords.insert(item.providerRecordID).inserted { candidates.append(item) }
+                }
+                if candidates.contains(where: { matcher.mayAutomaticallyAccept($0.evidence) }) { break }
+            }
+        }
+        // Malformed lyrics are not evidence that a recording has no lyrics.
+        // Try all existing, bounded metadata fallbacks before reporting this
+        // source problem, and do not let the repository negative-cache it.
+        if candidates.isEmpty, hadUnusablePayload { throw LyricDomain.SourceFailure.invalidServiceResponse }
+        return candidates.sorted { rank($0) > rank($1) }
+    }
+
+    private func searchRecords(title: String, artist: String?, request: LyricDomain.Request,
+                               excluding: Set<LyricContentRejection>) async throws
+        -> (candidates: [LyricDomain.Candidate], hadUnusablePayload: Bool) {
         var items = [URLQueryItem(name: "track_name", value: title)]
-        if let artist = recording.artists.first, !artist.isEmpty { items.append(.init(name: "artist_name", value: artist)) }
-        let data = try await perform(path: "/api/search", query: items)
+        if let artist { items.append(.init(name: "artist_name", value: artist)) }
+        return try await searchRecords(query: items, request: request, excluding: excluding)
+    }
+
+    private func searchRecords(query: [URLQueryItem], request: LyricDomain.Request,
+                               excluding: Set<LyricContentRejection>) async throws
+        -> (candidates: [LyricDomain.Candidate], hadUnusablePayload: Bool) {
+        let data = try await perform(path: "/api/search", query: query)
         let records: [Record]
         do { records = try JSONDecoder().decode([Record].self, from: data) }
         catch { throw LyricDomain.SourceFailure.invalidServiceResponse }
-        return records.prefix(40).filter { !$0.isExcluded(by: excluding) }.map { record in
-            remember(record)
-            return candidate(record, request: request)
-        }.sorted { rank($0) > rank($1) }
+        var candidates: [LyricDomain.Candidate] = []
+        var hadUnusablePayload = false
+        for record in records.prefix(40) {
+            try Task.checkCancellation()
+            do {
+                guard let candidate = try usableCandidate(record, request: request, excluding: excluding) else { continue }
+                remember(record)
+                candidates.append(candidate)
+            } catch LyricDomain.SourceFailure.invalidServiceResponse {
+                hadUnusablePayload = true
+            }
+        }
+        return (candidates, hadUnusablePayload)
     }
 
     public func fetch(_ candidate: LyricDomain.Candidate) async throws -> LyricDomain.Document {
@@ -122,10 +242,26 @@ public actor LRCLIBProvider: LyricSourceProviding {
             throw LyricDomain.SourceFailure.invalidServiceResponse
         }
         remember(record)
+        return try document(record, for: candidate.request.selection.recording)
+    }
+
+    // Catalogue metadata can match perfectly while its nonempty lyric body
+    // is malformed. Use the same parser during discovery and final fetch so
+    // such a record cannot stop a later usable search result or appear as a
+    // manual choice that is already known to be unreadable.
+    private func usableCandidate(_ record: Record, request: LyricDomain.Request,
+                                 excluding: Set<LyricContentRejection>) throws -> LyricDomain.Candidate? {
+        guard record.hasUsablePayload, !record.isExcluded(by: excluding) else { return nil }
+        _ = try document(record, for: request.selection.recording)
+        return candidate(record, request: request)
+    }
+
+    private func document(_ record: Record, for target: LyricDomain.RecordingIdentity) throws -> LyricDomain.Document {
+        try Task.checkCancellation()
+        let id = record.id
         let source = LyricDomain.SourceProvenance(providerID: "lrclib", providerRecordID: String(id),
             sourceURL: URL(string: "https://lrclib.net/api/get/\(id)"), fetchedAt: Date(), revisionOrETag: nil,
             contributorCredit: nil, rights: configuration.rights)
-        let target = candidate.request.selection.recording
         if record.instrumental {
             let raw = Data("lrclib:\(id):instrumental".utf8)
             return .init(id: UUID(), schemaVersion: 1, contentHash: ContentDigest.sha256(raw),
@@ -157,6 +293,22 @@ public actor LRCLIBProvider: LyricSourceProviding {
         }
         if lastFailure != nil { throw LyricDomain.SourceFailure.invalidServiceResponse }
         throw LyricDomain.SourceFailure.notFound
+    }
+
+    /// Multiple catalogue IDs can publish exactly the same lyric payload for
+    /// an otherwise strongly matched recording. Choosing identical bytes is
+    /// not a version guess; different payloads remain an explicit choice.
+    func equivalentAutomaticCandidate(_ candidates: [LyricDomain.Candidate]) -> LyricDomain.Candidate? {
+        guard candidates.count > 1,
+              let firstID = Int64(candidates[0].providerRecordID),
+              let first = recordCache[firstID] else { return nil }
+        guard candidates.allSatisfy({ candidate in
+            guard candidate.providerID == "lrclib", matcher.mayAutomaticallyAccept(candidate.evidence),
+                  let id = Int64(candidate.providerRecordID), let record = recordCache[id] else { return false }
+            return record.instrumental == first.instrumental && record.lyricsfile == first.lyricsfile
+                && record.syncedLyrics == first.syncedLyrics && record.plainLyrics == first.plainLyrics
+        }) else { return nil }
+        return candidates.max { rank($0) < rank($1) }
     }
 
     public func rawPayload(contentHash: String) -> RawLyricPayload? { payloads[contentHash] }
@@ -291,6 +443,11 @@ public actor LRCLIBProvider: LyricSourceProviding {
                 denied.contains(.init(providerID: "lrclib", recordID: String(id), contentHash: ContentDigest.sha256(Data(text.utf8))))
             }
         }
+        var hasUsablePayload: Bool {
+            instrumental || [lyricsfile, syncedLyrics, plainLyrics].contains {
+                $0?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+            }
+        }
         var payloadBytes: Int {
             (lyricsfile?.utf8.count ?? 0) + (syncedLyrics?.utf8.count ?? 0) + (plainLyrics?.utf8.count ?? 0)
         }
@@ -305,3 +462,4 @@ public actor LRCLIBProvider: LyricSourceProviding {
         }
     }
 }
+

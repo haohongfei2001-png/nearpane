@@ -82,6 +82,15 @@ struct SavedTrayFile: Identifiable, Equatable, Sendable {
         importedFrom.map { ($0.path as NSString).abbreviatingWithTildeInPath }
     }
 
+    var collectionDescription: String {
+        "收录时间：" + savedAt.formatted(.dateTime.year().month().day().hour().minute().second())
+    }
+
+    func boardImportTime(precise: Bool) -> String {
+        precise ? savedAt.formatted(.dateTime.year(.twoDigits).month(.twoDigits).day(.twoDigits).hour().minute().second())
+            : savedAt.formatted(.dateTime.year(.twoDigits).month(.twoDigits).day(.twoDigits).hour().minute())
+    }
+
     func accessibleOrigin(_ hint: String) -> String {
         let version = hint.hasPrefix("#") ? String(hint.prefix { $0 != " " }) + "，" : ""
         guard let originDescription else { return hint }

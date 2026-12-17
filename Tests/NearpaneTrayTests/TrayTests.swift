@@ -3,6 +3,20 @@ import Testing
 @testable import NearpaneTray
 
 struct TrayLayoutTests {
+    @Test func batchRecoveryKeepsTheNewestEligibleOriginalsAndDoesNotRefillFromExpiredHistory() {
+        let history = (0..<10_000).map { _ in UUID() }
+        let newest = history[9_999]
+        var sequence = TraySequence()
+        sequence.update(chronology: history, eligible: [newest])
+        let eligible: Set<UUID> = [history[3], history[9_990], history[9_991], history[9_995], newest]
+        sequence.retainAfterFailures(Set(history.dropLast()), chronology: history, eligible: eligible)
+        #expect(sequence.defaultIDs == [history[9_990], history[9_991], history[9_995], newest])
+        #expect(sequence.displayOrder(chronology: history) == history)
+        sequence.update(chronology: history, eligible: [newest])
+        sequence.retainAfterFailures([history[3]], chronology: history, eligible: [newest])
+        #expect(sequence.defaultIDs == [newest])
+    }
+
     @Test func captureModesKeepUsableTargetsInBothPressuredBoardDirections() {
         // The real two-column tray leaves 6pt outside and between cells. At
         // minimum horizontal width, four actions in one cell were only 17pt

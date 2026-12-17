@@ -15,7 +15,23 @@ public final class EdgePanel: NSPanel {
     fileprivate var draggingFloating: Bool { floatDrag != nil }
     fileprivate func cancelFloatingDrag() { floatDrag = nil }
     private var floatDrag: (origin:NSPoint, pointer:NSPoint)?
+    private var contentPress: UInt32?
+    fileprivate var inputDidSettle: (() -> Void)?
+    fileprivate var hasActiveContentInteraction: Bool {
+        if (firstResponder as? NSTextInputClient)?.hasMarkedText() == true { return true }
+        return contentPress == PanelResizePointer.currentPress &&
+            CGEventSource.buttonState(.combinedSessionState, button: .left)
+    }
+    fileprivate func cancelContentInteraction() { contentPress = nil }
+    public override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        let changed = super.makeFirstResponder(responder)
+        if changed { inputDidSettle?() }
+        return changed
+    }
     public override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown { contentPress = PanelResizePointer.currentPress }
+        if event.type == .leftMouseUp { contentPress = nil }
+        defer { inputDidSettle?() }
         if let bounds = floatBounds {
             if event.type == .leftMouseDown, event.modifierFlags.contains(.option) {
                 floatDrag = (frame.origin,convertPoint(toScreen:event.locationInWindow)); return
@@ -64,6 +80,8 @@ public final class EdgeWindowController: NSWindowController {
     }
     var exposureDidChange: (() -> Void)?
     public private(set) var hasPlacement = false
+    public private(set) var placementNeedsRecovery = false
+    public var unavailablePlacementDisplayID: String? { placementNeedsRecovery ? placement?.screen.id : nil }
     public private(set) var requestedFrame: NSRect?
     private var placedFrame: NSRect?
     private let surface = NSView()
@@ -78,6 +96,7 @@ public final class EdgeWindowController: NSWindowController {
     private var contentRefitPending = false
     private var autoCompact = false
     private var lastDomain: String?
+    private var appliedDomain: String?
     private var previewThickness: Double?
     private var presentedResizeGeometry: WorkbenchResizeGeometry?
     private var resizeGeometry: WorkbenchResizeGeometry?
@@ -97,6 +116,10 @@ public final class EdgeWindowController: NSWindowController {
     }
     private var interactionHidden: Bool?
     var nativeStageThumbnailFrames: [CGRect] = []
+    var ordinaryWindowThicknessLimit: Double?
+    private var appliedOrdinaryWindowThicknessLimit: Double?
+    private var appliedStageThumbnailFrames: [CGRect] = []
+    private var deferredAutomaticLayout = false
     var placementDidChange: ((String, CGRect) -> Void)?
     var placementDidSettle: (() -> Void)?
     private(set) var temporarilyExpanded = false
@@ -154,6 +177,10 @@ public final class EdgeWindowController: NSWindowController {
         ])
         panel.contentView = surface
         super.init(window: panel)
+        panel.inputDidSettle = { [weak self, weak panel] in
+            guard let self, deferredAutomaticLayout, panel?.hasActiveContentInteraction == false else { return }
+            scheduleContentRefit()
+        }
         surface.addSubview(resizeGrip)
         resizeGrip.changed = { [weak self] value, start, ended in self?.resize(to: value, from: start, ended: ended) }
         resizeGrip.activityChanged = { [weak self] active in
@@ -219,6 +246,7 @@ public final class EdgeWindowController: NSWindowController {
     }
 
     func removePlacement() {
+        if let placement { host.reportSidebarPlacement(nil, on: placement.screen.id) }
         guard placement != nil || window?.isVisible == true else {
             updateInteraction(hidden: true)
             return
@@ -226,6 +254,7 @@ public final class EdgeWindowController: NSWindowController {
         endPlacementInteractions()
         if window?.isVisible == true { window?.orderOut(nil) }
         hasPlacement = false
+        placementNeedsRecovery = false
         temporarilyExpanded = false
         placement = nil
         display.content = .hidden
@@ -239,10 +268,12 @@ public final class EdgeWindowController: NSWindowController {
 
     private func cancelPlacementGestures() {
         placementGeneration += 1
+        deferredAutomaticLayout = false
         resizeGrip.cancelDrag()
         previewThickness = nil
         dragGeneration = UUID()
         if let panel = window as? EdgePanel {
+            panel.cancelContentInteraction()
             panel.cardPointer.cancel()
             panel.cancelFloatingDrag()
             panel.floatBounds = nil
@@ -274,6 +305,7 @@ public final class EdgeWindowController: NSWindowController {
     }
     public func place(on screen: ScreenGeometry, primary: String, content: PanelContent) {
         if let placement, placement.screen != screen || placement.primary != primary {
+            if placement.screen.id != screen.id { host.reportSidebarPlacement(nil, on: placement.screen.id) }
             let sameDisplay = placement.primary == primary && placement.screen.id == screen.id &&
                 placement.screen.frame == screen.frame && placement.screen.backingScale == screen.backingScale &&
                 placement.screen.rotationDegrees == screen.rotationDegrees
@@ -288,6 +320,8 @@ public final class EdgeWindowController: NSWindowController {
         }
         var config = host.panelPresentationSettings(on: screen.id)
         let edge = config.edge ?? host.configuration.edge
+        let samePlacement = placement?.screen == screen && placement?.primary == primary &&
+            placement?.content == content && display.presentationEdge == edge
         if display.id != screen.id || display.presentationEdge != edge {
             autoCompact = false
             previewThickness = nil
@@ -316,18 +350,38 @@ public final class EdgeWindowController: NSWindowController {
         let resizing = resizeGeometry.map {
             WorkbenchResizeGeometry(band: $0.band, viewport: $0.viewport, thickness: previewThickness ?? $0.thickness)
         }
+        // Delay automatic space changes during a live content gesture.
+        // Explicit selection, edge and topology changes still apply.
+        // Resize already has its own fixed viewport and commit-on-release path.
+        deferredAutomaticLayout = resizing == nil && samePlacement && source.activeID == appliedDomain &&
+            (nativeStageThumbnailFrames != appliedStageThumbnailFrames || ordinaryWindowThicknessLimit != appliedOrdinaryWindowThicknessLimit) &&
+            (window as? EdgePanel)?.hasActiveContentInteraction == true
+        let obstacles = deferredAutomaticLayout ? appliedStageThumbnailFrames : nativeStageThumbnailFrames
+        let thicknessLimit = deferredAutomaticLayout ? appliedOrdinaryWindowThicknessLimit : ordinaryWindowThicknessLimit
         guard let presentation = WorkbenchPlacement(screen: screen, settings: config, edge: edge,
-                source: source, obstacles: nativeStageThumbnailFrames,
-                wasCompact: autoCompact, floating: floating, resizing: resizing) else {
+                source: source, obstacles: obstacles,
+                wasCompact: autoCompact, floating: floating, resizing: resizing, maximumPanelThickness: thicknessLimit) else {
+            let blocked = !nativeStageThumbnailFrames.isEmpty && !source.preferences.isEmpty
+            placementNeedsRecovery = blocked
+            host.reportSidebarPlacement(blocked
+                ? "系统缩略图占满了当前边缘，侧栏暂时无法显示。请在此选择其他停靠位置；原有宽度与资料已保留。"
+                : nil, on: screen.id)
             hasPlacement = false; hide(); return
         }
+        host.reportSidebarPlacement(presentation.constraintMessage, on: screen.id)
+        surface.toolTip = presentation.constraintMessage
+        surface.setAccessibilityHelp(presentation.constraintMessage)
+        placementNeedsRecovery = presentation.viewport.workspaceSuppressed
+        appliedStageThumbnailFrames = obstacles
+        appliedOrdinaryWindowThicknessLimit = thicknessLimit
+        appliedDomain = source.activeID
         let layout = presentation.layout
         let frame = presentation.frame
         presentedResizeGeometry = presentation.resizeGeometry
         autoCompact = presentation.autoCompact
         if display.viewport != presentation.viewport { display.viewport = presentation.viewport }
         let column = presentation.viewport.column != nil
-        temporarilyExpanded = column && source.activeID != nil
+        temporarilyExpanded = column && layout.activeModuleID != nil
         if let active = source.activeID { lastDomain = active }
         if let panel = window as? EdgePanel {
             let safe = screen.visibleFrame
@@ -385,7 +439,13 @@ public final class EdgeWindowController: NSWindowController {
         let settings = host.panelPresentationSettings(on: id)
         let original = settings.committedPanelThickness(in: edge.isHorizontal
             ? placement.screen.visibleFrame.height : placement.screen.visibleFrame.width, edge: edge)
-        let committed = presentedResizeGeometry?.thickness ?? Double(value)
+        // A user's requested thickness and the room temporarily lent to another
+        // application are different values. Release may already reapply the
+        // ordinary-window budget; never save that automatic result instead.
+        let requestedOuterThickness = Double(value) + (!edge.isHorizontal && display.viewport?.column != nil ? WorkbenchViewport.columnInset : 0)
+        let ordinaryThicknessLimited = ordinaryWindowThicknessLimit.map { $0 < requestedOuterThickness } == true
+        let committed = ordinaryThicknessLimited
+            ? Double(value) : (presentedResizeGeometry?.thickness ?? Double(value))
         if value == start || committed.rounded() == start || original.rounded() == committed.rounded() {
             previewThickness = nil
             refreshGlass(on: id)
@@ -441,6 +501,9 @@ public final class EdgeWindowController: NSWindowController {
         }
     }
     public func hide() {
+        // A hidden surface no longer owns a resize gesture. Retire it before
+        // orderOut so a queued release cannot save the abandoned preview.
+        resizeGrip.cancelDrag()
         (window as? EdgePanel)?.cancelFloatingDrag()
         updateInteraction(hidden: true)
         if window?.isVisible == true { window?.orderOut(nil) }

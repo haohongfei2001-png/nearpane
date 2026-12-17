@@ -6,6 +6,7 @@ import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location(
     "public_install_smoke", Path(__file__).parent / "acceptance/public-000-install-smoke.py")
@@ -23,9 +24,15 @@ class SignedUpgradeCandidateAdmission(unittest.TestCase):
     def setUp(self):
         self.args = SimpleNamespace(expected_source="a" * 40, release_id=42, zip_asset_id=10,
                                     feed_asset_id=11, zip_sha256="b" * 64, feed_sha256="c" * 64)
+        self.verifier = "d" * 40
+        checkout = patch.object(upgrade.subprocess, "check_output", return_value=self.verifier + "\n")
+        self.checkout = checkout.start()
+        self.addCleanup(checkout.stop)
 
-    def test_qualification_uses_the_checked_out_candidate(self):
-        upgrade.validate_target(self.args, self.args.expected_source)
+    def test_target_identity_is_independent_of_checked_out_verifier(self):
+        upgrade.validate_target(self.args, self.verifier)
+        self.checkout.assert_called_once_with(["git", "rev-parse", "HEAD"], text=True)
+        self.assertNotEqual(self.args.expected_source, self.verifier)
         self.assertEqual(upgrade.target_path(self.args.expected_source),
                          f"/updates/nearpane/qualification-aaaaaaa/Nearpane-{smoke.VERSION}-{smoke.BUILD}-arm64.zip")
         self.assertEqual(upgrade.FEED_NAME, f"private-upgrade-{upgrade.BASE_BUILD}-to-{smoke.BUILD}-appcast.xml")
@@ -53,13 +60,17 @@ class SignedUpgradeCandidateAdmission(unittest.TestCase):
         for mode in ("immediateInstallAndAutomaticRelaunch", "automaticDownloadOrdinaryQuitAndManualReopen"):
             self.assertEqual(sparkle["productionHTTPS"][mode]["result"], "PASS")
 
-    def test_mismatched_revision_and_incomplete_or_aliased_assets_stop_before_install(self):
-        for key, value in [("expected_source", "c" * 40), ("release_id", 0), ("zip_asset_id", 11),
+    def test_mismatched_verifier_stops_before_install(self):
+        with self.assertRaisesRegex(ValueError, "exact verifier revision"):
+            upgrade.validate_target(self.args, "e" * 40)
+
+    def test_invalid_target_and_incomplete_or_aliased_assets_stop_before_install(self):
+        for key, value in [("expected_source", "c" * 39), ("release_id", 0), ("zip_asset_id", 11),
                            ("feed_asset_id", -1), ("zip_sha256", "f" * 63), ("feed_sha256", "b" * 64)]:
             args = copy.copy(self.args)
             setattr(args, key, value)
             with self.subTest(key=key), self.assertRaises(ValueError):
-                upgrade.validate_target(args, "a" * 40)
+                upgrade.validate_target(args, self.verifier)
 
 
 class InstallationCandidateAdmission(unittest.TestCase):

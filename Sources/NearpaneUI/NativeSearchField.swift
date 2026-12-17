@@ -144,6 +144,14 @@ struct NativeSearchField: NSViewRepresentable {
 
         private func transferFocus() {
             guard pendingFocus, isEnabled, let window, window.isKeyWindow, window.attachedSheet == nil else { return }
+            // A new composition can precede the first text-change notification.
+            // Do not make a delayed search request commit another editor's
+            // candidate or take its next keystroke. A new click can try again.
+            if let active = window.firstResponder as? NSTextView, active !== currentEditor(),
+               active.hasMarkedText() {
+                cancelPendingFocus()
+                return
+            }
             // The field being visible or accepting makeFirstResponder does
             // not establish where the first keystroke will go. AppKit edits
             // an NSTextField through the window's shared field editor.

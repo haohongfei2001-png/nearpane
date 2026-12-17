@@ -83,6 +83,91 @@ struct FileArchiveContinuityTests {
         #expect(offset.id == files[7].id && offset.leadingSpace && offset.row == 2)
     }
 
+    @Test func fileBoardSessionsKeepTheirOwnPartialRowUntilReturningToLatest() throws {
+        var files = (0..<20).reversed().map {
+            SavedTrayFile(id: UUID(), url: URL(fileURLWithPath: "/file-\($0)"),
+                          savedAt: Date(timeIntervalSinceReferenceDate: Double($0)))
+        }
+        let first = FileBoardSession(), second = FileBoardSession()
+        first.remember(files, y: 215.25, end: 550, padding: 6, leadingSpace: false)
+        let held = try #require(first.anchor)
+        files.insert(.init(id: UUID(), url: URL(fileURLWithPath: "/new"),
+                           savedAt: Date(timeIntervalSinceReferenceDate: 100)), at: 0)
+        #expect(first.anchor?.id == held.id)
+        #expect(first.restoredOffset(in: files, padding: 6) == CGFloat(215.25))
+        #expect(first.restoredOffset(in: files, padding: 10) == CGFloat(219.25))
+        #expect(second.anchor == nil && second.restoredOffset(in: files, padding: 6) == nil)
+        second.remember(files, y: 83.5, end: 620, padding: 6, leadingSpace: true)
+        #expect(first.anchor?.id == held.id && first.anchor != second.anchor)
+        first.remember(files, y: 620, end: 620, padding: 6, leadingSpace: false)
+        #expect(first.anchor == nil && first.restoredOffset(in: files, padding: 6) == nil)
+        #expect(second.restoredOffset(in: files, padding: 6) == CGFloat(83.5))
+    }
+
+    @Test func fileBoardReturnsToTheSamePartialHistoryRowAfterReplacementAndArrival() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let sources = (0..<20).map { root.appendingPathComponent("history-\($0).txt") }
+        for source in sources { try Data(source.lastPathComponent.utf8).write(to: source) }
+        let receiver = BoardAttachments()
+        let module = FileTrayModule(store: TrayFileStore(root: root.appendingPathComponent("saved")),
+                                    attachmentService: receiver)
+        try module.start()
+        defer { module.stop() }
+        await module.importFiles(sources)
+        let session = FileBoardSession()
+        let size = CGSize(width: 248, height: 144)
+        func board() -> AnyView {
+            AnyView(FileTraySurface(module, session: session).frame(width: size.width, height: size.height)
+                .environment(\.accessibilityEnabled, true).transaction { $0.disablesAnimations = true })
+        }
+        let frame = CGRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: frame, styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.orderOut(nil); window.close() }
+        let hosting = NSHostingView(rootView: board())
+        hosting.sizingOptions = []; hosting.frame = frame
+        window.contentView = hosting
+        window.center(); window.orderFront(nil)
+        func scroll() -> NSScrollView? {
+            hosting.layoutSubtreeIfNeeded()
+            return views(hosting).compactMap { $0 as? NSScrollView }.first
+        }
+        try await until("file history starts at the latest end") {
+            guard let scroll = scroll(), let document = scroll.documentView else { return false }
+            return document.bounds.height > 600 && abs(document.bounds.maxY - scroll.documentVisibleRect.maxY) < 2
+        }
+        let oldScroll = try #require(scroll())
+        try await scrollDown(oldScroll, in: window, delta: 23)
+        try await until("the file board records its partial history position") { session.anchor != nil }
+        let savedY = oldScroll.documentVisibleRect.minY
+        let held = try #require(session.anchor)
+        let clip = oldScroll.contentView
+        let viewport = clip.convert(clip.bounds, to: nil)
+        let point = CGPoint(x: viewport.minX + viewport.width * 0.25, y: viewport.maxY - 32)
+        try click(point, in: window)
+        try await until("the history tile receives the first click") { receiver.ids.count == 1 && module.attachments == 0 }
+        let original = receiver.ids[0]
+        try #require(window.makeFirstResponder(window))
+        let responder = window.firstResponder
+        hosting.rootView = AnyView(Color.clear.frame(width: size.width, height: size.height))
+        try await until("the old file board unmounts") { hosting.layoutSubtreeIfNeeded(); return oldScroll.window == nil }
+        let later = root.appendingPathComponent("later.txt")
+        try Data("later".utf8).write(to: later)
+        await module.importFiles([later])
+        hosting.rootView = board()
+        try await until("returning restores the same file and partial row") {
+            guard let current = scroll(), current !== oldScroll else { return false }
+            return session.anchor?.id == held.id && abs(current.documentVisibleRect.minY - savedY) < 1
+        }
+        #expect(window.firstResponder === responder)
+        try click(point, in: window)
+        try await until("the same point still acts on the original file") { receiver.ids.count == 2 && module.attachments == 0 }
+        #expect(receiver.ids == [original, original])
+    }
+
     @Test func fifthFileScrollsInPlaceOnVerticalAndHorizontalHosts() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

@@ -495,7 +495,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private var startupTask: Task<Void, Never>?
     private var terminationTask: Task<Void, Never>?
     private var terminationPreparation: ApplicationTerminationPreparation?
-    private var terminationFailurePanel: NSPanel?
+    private var terminationFailurePanel: WindowRecoveryPanel?
     private var terminationCommitted = false
     private var failedBeforeHostInitialization = false
     private var updater: ApplicationUpdater?
@@ -919,6 +919,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         panels.setSuspended(sessionUnavailable)
         panels.refresh = { [weak self] in self?.updatePanels() }
         panels.primaryPlacementChanged = { [weak self] in self?.constrainSettingsWindow() }
+        panels.sidebarPlacementRecoveryRequested = { [weak self] displayID in
+            guard let self else { return }
+            settingsNavigation.showDisplays(on: displayID)
+            showSettings()
+        }
         panels.topologyChanged = { [weak modules] displays in
             let ids = displays.compactMap { UUID(uuidString: $0)?.uuidString }.sorted()
             modules?.workRect?.send((["topology"] + ids).joined(separator: " "))
@@ -1007,14 +1012,14 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         // waiting for our reply can bypass the remaining work.
         guard terminationTask == nil else {
             if let failure = terminationPreparation?.failure {
-                presentTerminationFailure("\(failure.stage.rawValue)仍在收尾，请完成后重试退出。资料和窗口恢复任务会继续保留。")
+                if let terminationFailurePanel { terminationFailurePanel.present() }
+                else { presentTerminationFailure(failure) }
                 return .terminateCancel
             }
             return .terminateLater
         }
-        // A fresh explicit Quit owns a new attempt; an old refusal must not
-        // leave a modal session blocking it after recovery becomes possible.
-        dismissTerminationFailure()
+        terminationFailurePanel?.invalidate()
+        terminationFailurePanel = nil
         let request = updater?.terminationGeneration
         let isCurrent: @MainActor () -> Bool = { [weak self] in
             request == nil || self?.updater?.terminationGeneration == request
@@ -1025,12 +1030,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             Logger(subsystem: "com.holdsnow.nearpane.alpha", category: "Termination")
                 .error("Quit refused stage=\(failure.stage.rawValue, privacy: .public) timeout=\(failure.timedOut, privacy: .public) reason=\(failure.reason)")
             sender.reply(toApplicationShouldTerminate: false)
-            switch failure.stage {
-            case .notebook: settingsNavigation.showNotebookLibrary()
-            case .update, .feedback: settingsNavigation.showApplicationServices()
-            case .startup, .profile, .windows, .configuration, .modules, .desktop: settingsNavigation.showGeneral()
-            }
-            presentTerminationFailure(failure.reason, installing: request != nil, retry: retry)
+            presentTerminationFailure(failure, installing: request != nil, retry: retry)
         }
         terminationPreparation = preparation
         terminationTask = Task {
@@ -1038,6 +1038,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             defer {
                 terminationTask = nil
                 terminationPreparation = nil
+                terminationFailurePanel?.preparationDidFinish()
                 DesktopOverviewShortcut.shared.refreshOwnership()
             }
             let ready = await prepareTermination(preparation, installation: request, stoppedHost: &stoppedHost)
@@ -1145,75 +1146,46 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }, operation: { modules?.prepareNotebookShutdown() != false })
     }
 
-    private func dismissTerminationFailure() {
-        let panel = terminationFailurePanel
-        terminationFailurePanel = nil
-        panel?.orderOut(nil)
-        panel?.contentView = nil
-        panel?.close()
-    }
-
-    private func presentTerminationFailure(_ reason: String, installing: Bool = false,
-                                           retry: (@MainActor () -> Bool)? = nil) {
+    private func presentTerminationFailure(_ failure: ApplicationTerminationPreparation.Failure,
+                                           installing: Bool = false, retry: (@MainActor () -> Bool)? = nil) {
         guard passiveDisplayID == nil, !terminationCommitted else { return }
-        // A sheet on the repository window may live on an ordinary Space
-        // while the user is in native fullscreen. A modal alert can also
-        // swallow the next explicit Quit even after the recovery journal clears.
-        // Keep the notice modeless, on the current Space, and never bypass
-        // prepareTermination or the durable window recovery checks.
-        dismissTerminationFailure()
-        let title = installing ? "更新安装已暂缓" : "暂时无法退出 Nearpane"
-        let action = installing ? (retry == nil ? "查看更新" : "继续安装") : "重试退出"
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 460, height: 180),
-                            styleMask: [.titled], backing: .buffered, defer: false)
-        panel.title = title
-        panel.identifier = .init("nearpane-termination-recovery")
-        panel.isReleasedWhenClosed = false
-        panel.hidesOnDeactivate = false
-        panel.isFloatingPanel = true
-        panel.level = .floating
-        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-        let view = NSHostingView(rootView:
-            VStack(alignment: .leading, spacing: 16) {
-                Text(reason)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                HStack {
-                    Spacer()
-                    Button("继续使用") { [weak self] in self?.dismissTerminationFailure() }
-                        .accessibilityIdentifier("termination-recovery-continue")
-                    Button(action) { [weak self] in
-                        guard let self else { return }
-                        dismissTerminationFailure()
-                        if installing {
-                            if terminationTask == nil, retry?() == true { return }
-                            settingsNavigation.showApplicationServices()
-                            showSettings()
-                        } else {
-                            NSApp.terminate(nil)
-                        }
-                    }
-                    .keyboardShortcut(.defaultAction)
-                    .accessibilityIdentifier("termination-recovery-retry")
+        terminationFailurePanel?.invalidate()
+        let boundary = modules?.boundary
+        let followsBoundary = failure.stage == .windows && !failure.timedOut && boundary?.recoveringAfterQuit == true
+            && boundary?.status == failure.reason
+        let detailsTitle: String?
+        switch failure.stage {
+        case .notebook: detailsTitle = "查看记事本"
+        case .update, .feedback:
+            // Without an install callback the retry action already opens this page.
+            detailsTitle = installing && retry == nil ? nil : (failure.stage == .update ? "查看更新" : "查看反馈")
+        default: detailsTitle = "查看设置"
+        }
+        let panel = WindowRecoveryPanel(installing: installing, canResumeInstall: retry != nil,
+                                       detailsTitle: detailsTitle, status: {
+            if followsBoundary, let boundary, boundary.recoveringAfterQuit { return boundary.status }
+            return failure.reason
+        }) { [weak self] choice in
+            guard let self else { return }
+            terminationFailurePanel = nil
+            switch choice {
+            case .keepWorking: break
+            case .settings:
+                switch failure.stage {
+                case .notebook: settingsNavigation.showNotebookLibrary()
+                case .update, .feedback: settingsNavigation.showApplicationServices()
+                case .startup, .profile, .windows, .configuration, .modules, .desktop: settingsNavigation.showGeneral()
                 }
+                showSettings()
+            case .retry:
+                guard terminationTask == nil else { return }
+                if installing {
+                    if retry?() != true { settingsNavigation.showApplicationServices(); showSettings() }
+                } else { NSApp.terminate(nil) }
             }
-            .padding(20)
-            .frame(width: 460)
-        )
-        panel.contentView = view
-        panel.setContentSize(view.fittingSize)
-        if let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main {
-            let rect = screen.visibleFrame
-            panel.setFrameOrigin(NSPoint(x: rect.midX - panel.frame.width / 2,
-                                         y: rect.midY - panel.frame.height / 2))
-        } else {
-            panel.center()
         }
         terminationFailurePanel = panel
-        if NSApp.isHidden { NSApp.unhide(nil) }
-        panel.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        panel.orderFrontRegardless()
+        panel.present()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -1274,6 +1246,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        if let settings = menu.items.first(where: { $0.action == #selector(showGeneralSettings) }) {
+            let issue = modules?.boundary?.actionableAdjustmentIssue
+            settings.toolTip = issue.map { $0 + " 可在「设置 → 侧栏」中处理。" }
+            settings.image = issue == nil ? nil : NSImage(systemSymbolName: "exclamationmark.triangle",
+                accessibilityDescription: "窗口避让需要处理，请查看侧栏设置")
+        }
         guard let entry = menu.items.first(where: { $0.action == #selector(toggleSurface) }) else { return }
         entry.title = panels?.isSidebarMinimized == true ? "恢复侧栏" : "侧栏最小化"
         entry.isEnabled = host?.isRunning == true

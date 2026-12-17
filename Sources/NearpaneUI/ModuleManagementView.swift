@@ -1,10 +1,28 @@
 import NearpaneCore
 import SwiftUI
+import AppKit
 #if canImport(NearpaneTray)
 import NearpaneTray
 #endif
 
 private typealias ViewState<Value> = State<Value>
+
+enum ModuleOrderMove {
+    case up, down
+    struct Destination: Equatable { let before: String? }
+
+    func destination(for id: String, in ids: [String]) -> Destination? {
+        guard let index = ids.firstIndex(of: id) else { return nil }
+        switch self {
+        case .up:
+            guard index > 0 else { return nil }
+            return .init(before: ids[index - 1])
+        case .down:
+            guard index + 1 < ids.count else { return nil }
+            return .init(before: index + 2 < ids.count ? ids[index + 2] : nil)
+        }
+    }
+}
 
 /// Management lives here, leaving the desktop surface entirely about its content.
 struct ModuleManagementView: View {
@@ -160,6 +178,31 @@ private struct ModuleManagementRow: View {
     private var showsFavoriteChoice: Bool {
         enabled && DualSurfacePolicy.enabled(host.registry.preferences).count > DualSurfacePolicy.directEntryLimit
     }
+    private var orderedEnabledIDs: [String] {
+        host.registry.preferences.filter {
+            $0.enabled && (!PublicReleasePreset.moduleIDs.contains($0.id) ||
+                (modules?.installation?.isInstalled($0.id) ?? true))
+        }.map(\.id)
+    }
+
+    private func canMove(_ direction: ModuleOrderMove) -> Bool {
+        movable && direction.destination(for: manifest.id, in: orderedEnabledIDs) != nil
+    }
+
+    private func move(_ direction: ModuleOrderMove) {
+        guard movable else { return }
+        Task { @MainActor in
+            // Resolve against the live order, including a preceding keyboard move.
+            guard let destination = direction.destination(for: manifest.id, in: orderedEnabledIDs),
+                  await host.moveModule(manifest.id, before: destination.before) else { return }
+            if NSWorkspace.shared.isVoiceOverEnabled,
+               let index = orderedEnabledIDs.firstIndex(of: manifest.id) {
+                NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
+                    userInfo: [.announcement: "\(ModulePresentation.title(manifest))已移至第\(index + 1)位，共\(orderedEnabledIDs.count)项",
+                               .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+            }
+        }
+    }
 
     var body: some View {
         HStack(spacing: 14) {
@@ -221,16 +264,39 @@ private struct ModuleManagementRow: View {
         } isTargeted: { targeted = movable && $0 }
     }
 
-    @ViewBuilder private var detail: some View {
-        if hasDestination {
-            Button { open(manifest.id) } label: { detailLabel }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("module-open-" + manifest.id)
-                .help(destinationHelp)
-        } else {
-            detailLabel
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("module-info-" + manifest.id)
+    private var detail: some View {
+        Group {
+            if hasDestination {
+                Button { open(manifest.id) } label: { detailLabel }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("module-open-" + manifest.id)
+            } else {
+                detailLabel
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("module-info-" + manifest.id)
+                    .focusable(movable)
+            }
+        }
+        .help(movable ? (hasDestination ? destinationHelp + "；" : "") + "按 ⌘⌥↑ 或 ⌘⌥↓ 调整顺序"
+                     : (hasDestination ? destinationHelp : ""))
+        .contextMenu {
+            if movable {
+                Button("上移") { move(.up) }.disabled(!canMove(.up))
+                Button("下移") { move(.down) }.disabled(!canMove(.down))
+            }
+        }
+        .accessibilityActions {
+            if canMove(.up) {
+                Button("上移" + ModulePresentation.title(manifest)) { move(.up) }
+            }
+            if canMove(.down) {
+                Button("下移" + ModulePresentation.title(manifest)) { move(.down) }
+            }
+        }
+        .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+            guard movable, press.modifiers == [.command, .option] else { return .ignored }
+            move(press.key == .upArrow ? .up : .down)
+            return .handled
         }
     }
 
@@ -288,7 +354,8 @@ struct OfficialModuleControls: View {
                     Button("继续清理") { switches.remove(id, host: host, modules: modules) }
                         .accessibilityIdentifier("module-cleanup-retry-" + id)
                 }
-                Button(installation.hasBundledArchive(id) ? "重新安装" : "下载") { switches.download(id, host: host, modules: modules) }
+                Button(installation.hasBundledArchive(id) ? "安装" : "下载并安装") { switches.download(id, host: host, modules: modules) }
+                    .accessibilityLabel("安装" + moduleTitle)
                     .accessibilityIdentifier("module-download-" + id)
             case .downloading:
                 ProgressView("正在下载…").controlSize(.small)
@@ -305,7 +372,7 @@ struct OfficialModuleControls: View {
                 Text(message).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: 200).fixedSize(horizontal: false, vertical: true)
             case .installed:
                 HStack(spacing: 10) {
-                    Toggle("启用模块", isOn: Binding(get: {
+                    Toggle("启用" + moduleTitle, isOn: Binding(get: {
                         host.registry.preferences.first(where: { $0.id == id })?.enabled == true
                     }, set: { value in Task { await switches.setEnabled(id, value, host: host, modules: modules) } }))
                     .labelsHidden().toggleStyle(.switch).controlSize(.small)
@@ -320,8 +387,8 @@ struct OfficialModuleControls: View {
                             .contentShape(Rectangle())
                     }
                     .menuStyle(.borderlessButton)
-                    .help("模块操作")
-                    .accessibilityLabel("模块操作")
+                    .help(moduleTitle + "操作")
+                    .accessibilityLabel(moduleTitle + "操作")
                     .accessibilityIdentifier("module-actions-" + id)
                 }
             }

@@ -8,7 +8,7 @@ enum StageManagerPanelPlacement {
     private static let clearance = CGFloat(DesktopWorkArea.avoidanceClearance)
 
     /// Try the original anchor with the complete avoidance gap. Callers can
-    /// try a narrower viewport before accepting the compatibility fallback.
+    /// try a narrower viewport before choosing another usable edge slot.
     static func anchoredVerticalBand(for desired: CGRect, in visible: CGRect, avoiding thumbnails: [CGRect],
                                      anchor: PanelAnchor = .top, minimumHeight: CGFloat = 68) -> CGRect? {
         guard valid(desired), valid(visible), desired.height >= max(1, minimumHeight) else { return nil }
@@ -26,25 +26,21 @@ enum StageManagerPanelPlacement {
         let minimum = min(desired.height, max(1, minimumHeight))
         let origin = reference(desired, anchor: anchor)
 
-        // Preserve the configured anchor, even if that costs visible rows.
-        // Relax cosmetic clearance before sacrificing a complete hit target.
+        // Clearance is part of the usable geometry, not cosmetic padding.
+        // A target that only fits with zero clearance is not an available slot.
         let spaced = gaps(in: desired, rails: rails, clearance: clearance)
         if let band = anchoredBand(in: spaced, for: desired, anchor: anchor, minimumHeight: minimumHeight) { return band }
-        let tight = gaps(in: desired, rails: rails, clearance: 0)
-        if let band = anchoredBand(in: tight, for: desired, anchor: anchor, minimumHeight: minimumHeight) { return band }
 
         // Only an obstruction *at the anchor* can require a different slot.
         // Stay on the same edge, prefer the nearest usable gap, and restore
         // directly from the original settings when that obstruction goes away.
-        for slots in [spaced, tight] {
-            let usable = slots.filter { $0.height >= minimum }
-            if let closest = usable.min(by: {
-                abs(reference($0, anchor: anchor) - origin) < abs(reference($1, anchor: anchor) - origin)
-            }) {
-                return closest
-            }
+        let usable = spaced.filter { $0.height >= minimum }
+        if let closest = usable.min(by: {
+            abs(reference($0, anchor: anchor) - origin) < abs(reference($1, anchor: anchor) - origin)
+        }) {
+            return closest
         }
-        return tight.max { $0.height < $1.height }
+        return spaced.max { $0.height < $1.height }
             ?? CGRect(x: desired.minX, y: origin, width: desired.width, height: 0)
     }
 

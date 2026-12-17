@@ -4,7 +4,7 @@ import Foundation
 
 /// The only fixture-owned windows. After their initial placement this process
 /// never sets their geometry: only the normal Host may restore it. Commands are
-/// limited to activation, standard miniaturize/deminiaturize, and normal exit.
+/// limited to activation, standard miniaturize/fullscreen transitions and normal exit.
 @MainActor final class BoundaryTarget: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let directory: URL
     let nonce: String
@@ -13,6 +13,8 @@ import Foundation
     private var commandID = ""
     private var events: [[String: Any]] = []
     private var ready = false
+    private var fullscreenTransition: String?
+    private var exitAfterFullscreenEntry = false
 
     init(directory: URL, nonce: String) { self.directory = directory; self.nonce = nonce }
 
@@ -23,8 +25,11 @@ import Foundation
         let frames = [area, CGRect(x: area.minX + 70, y: area.minY + 90,
                                   width: area.width - 70, height: area.height - 160)]
         for index in 0..<2 {
-            let window = NSWindow(contentRect: frames[index],
-                styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+            // These are outer frames; AppKit must retain the matching initial content sizes.
+            let style: NSWindow.StyleMask = [.titled, .closable, .resizable, .miniaturizable]
+            let contentRect = NSWindow.contentRect(forFrameRect: frames[index], styleMask: style)
+            let window = NSWindow(contentRect: contentRect,
+                styleMask: style, backing: .buffered, defer: false)
             window.title = "Nearpane Boundary Acceptance \(index + 1)"
             window.setAccessibilityIdentifier("nearpane-boundary-owned-\(index)")
             window.isReleasedWhenClosed = false
@@ -68,6 +73,17 @@ import Foundation
                 windows.last?.makeKeyAndOrderFront(nil)
             case "minimize-first": windows.first?.miniaturize(nil)
             case "deminimize-first": windows.first?.deminiaturize(nil)
+            case "enter-fullscreen":
+                if let window = windows.last, !window.styleMask.contains(.fullScreen) {
+                    NSApp.activate(ignoringOtherApps: true)
+                    window.makeKeyAndOrderFront(nil)
+                    window.toggleFullScreen(nil)
+                }
+            case "leave-fullscreen":
+                if fullscreenTransition == "entering" { exitAfterFullscreenEntry = true }
+                else if fullscreenTransition == nil, let window = windows.last, window.styleMask.contains(.fullScreen) {
+                    window.toggleFullScreen(nil)
+                }
             case "finish":
                 record("normal-exit-request")
                 NSApp.terminate(nil)
@@ -92,7 +108,8 @@ import Foundation
              "identifier": "nearpane-boundary-owned-\(index)",
              "title": window.title, "frameAppKit": Self.rect(window.frame),
              "minimized": window.isMiniaturized, "visible": window.isVisible,
-             "nativeFullscreen": window.styleMask.contains(.fullScreen)]
+             "onActiveSpace": window.isOnActiveSpace, "nativeFullscreen": window.styleMask.contains(.fullScreen),
+             "fullscreenTransition": window === windows.last ? fullscreenTransition as Any? ?? NSNull() : NSNull()]
         }
     }
 
@@ -125,6 +142,21 @@ import Foundation
 
     private static func rect(_ frame: CGRect) -> [Double] { [frame.minX, frame.minY, frame.width, frame.height] }
     func windowDidMove(_ notification: Notification) { record("windowDidMove") }
+    func windowWillEnterFullScreen(_ notification: Notification) { fullscreenTransition = "entering" }
+    func windowWillExitFullScreen(_ notification: Notification) { fullscreenTransition = "exiting" }
+    func windowDidEnterFullScreen(_ notification: Notification) {
+        fullscreenTransition = nil
+        record("didEnterFullScreen")
+        if exitAfterFullscreenEntry {
+            exitAfterFullscreenEntry = false
+            windows.last?.toggleFullScreen(nil)
+        }
+    }
+    func windowDidExitFullScreen(_ notification: Notification) {
+        fullscreenTransition = nil
+        exitAfterFullscreenEntry = false
+        record("didExitFullScreen")
+    }
     func windowDidResize(_ notification: Notification) { record("windowDidResize") }
     func windowDidMiniaturize(_ notification: Notification) { record("windowDidMiniaturize") }
     func windowDidDeminiaturize(_ notification: Notification) { record("windowDidDeminiaturize") }

@@ -5,6 +5,63 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct PanelGlassSettingsTests {
+    @Test func draggingGlassPreviewsReversalsAndCommitsOnlyTheReleasedValue() async {
+        let store = MemoryConfigurationStore()
+        let host = HostSession(store: store)
+        await host.start()
+        defer { host.stop() }
+        let edit = PanelGlassEditSession()
+        let exposure = SettingsPreviewExposure()
+        exposure.update(visible: true, miniaturized: false, appHidden: false, sessionUnavailable: false)
+        let preview: (PanelGlassSettings?) -> Void = { exposure.previewGlass($0, host: host, display: "right") }
+        var saves = 0
+        let apply: @MainActor (PanelGlassSettings) async -> Void = { value in
+            saves += 1
+            await host.updateDisplaySettings(id: "right") { $0.glass = value }
+        }
+        for value in [30.0, 60, 90, 45] {
+            var glass = PanelGlassSettings(); glass.overallTransparency = value
+            edit.change(glass, preview: preview)
+            #expect(host.panelPresentationSettings(on: "right").glass == glass)
+            #expect(host.panelPresentationSettings(on: "left").glass == .init())
+            #expect(saves == 0 && store.value.displays["right"] == nil)
+        }
+        let commit = edit.commit(saved: .init(), preview: preview, apply: apply)
+        #expect(edit.commit(saved: .init(), preview: preview, apply: apply) == nil)
+        await commit?.value
+        #expect(saves == 1 && store.value.displays["right"]?.glass.overallTransparency == 45)
+        #expect(edit.draft == nil)
+
+        var cancelled = PanelGlassSettings(); cancelled.overallTransparency = 80
+        edit.change(cancelled, preview: preview)
+        exposure.withdraw()
+        edit.withdraw(preview: preview)
+        #expect(edit.commit(saved: cancelled, preview: preview, apply: apply) == nil)
+        #expect(host.panelPresentationSettings(on: "right").glass.overallTransparency == 45)
+        #expect(store.value.displays["right"]?.glass.overallTransparency == 45 && saves == 1)
+    }
+
+    @Test func anOlderGlassSaveCannotClearANewerUnsignedPreview() async throws {
+        let edit = PanelGlassEditSession()
+        var visible: PanelGlassSettings?
+        let preview: (PanelGlassSettings?) -> Void = { visible = $0 }
+        var release: CheckedContinuation<Void, Never>?
+        var first = PanelGlassSettings(); first.overallTransparency = 40
+        edit.change(first, preview: preview)
+        let save = edit.commit(saved: .init(), preview: preview) { _ in
+            await withCheckedContinuation { release = $0 }
+        }
+        for _ in 0..<100 where release == nil { await Task.yield() }
+        let completion = try #require(release)
+        var second = PanelGlassSettings(); second.overallTransparency = 70
+        edit.change(second, preview: preview)
+        completion.resume()
+        await save?.value
+        #expect(visible == second && edit.draft == second)
+        edit.withdraw(preview: preview)
+        #expect(visible == nil && edit.draft == nil)
+    }
+
     @Test func enteringUnifiedTransparencyKeepsBothPanelRolesContinuous() {
         for dark in [false, true] {
             var custom = PanelGlassSettings()

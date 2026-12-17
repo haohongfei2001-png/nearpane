@@ -24,7 +24,7 @@ struct DevelopmentModuleTests {
         try original.write(to: personal)
         let music = BuiltinCatalog.lyrics, capture = BuiltinCatalog.screenshots
         let first = OfficialModuleStore(root: root, bundle: app)
-        #expect(first.catalog?.hostBuild == 134)
+        #expect(first.catalog?.hostBuild == PublicReleasePreset.build)
         #expect(first.hasBundledArchive(music))
         try #require(first.hasBundledArchive(capture))
         await first.prepare()
@@ -1018,6 +1018,11 @@ struct SignedRiftletUpgradeTests {
         try await verifyOfflineUpgrade(from: 133)
     }
 
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_134"] != nil))
+    func signed134CanStartOfflineAndAChangedResourceCannot() async throws {
+        try await verifyOfflineUpgrade(from: 134)
+    }
+
     private func verifyOfflineUpgrade(from previousBuild: Int) async throws {
         let version = ModuleInstallFixture.publishedVersion(previousBuild)
         let path = try #require(ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_\(previousBuild)"])
@@ -1034,6 +1039,9 @@ struct SignedRiftletUpgradeTests {
         let receipt: [String: Any] = ["format": 1, "id": item.id, "archiveSHA256": sha,
                                       "version": version, "installedAt": Date().timeIntervalSinceReferenceDate]
         try JSONSerialization.data(withJSONObject: receipt).write(to: fixture.receipt(item))
+        let originalReceipt = try Data(contentsOf: fixture.receipt(item))
+        let manifest = fixture.installed(item).appendingPathComponent("Contents/Info.plist")
+        let originalManifest = try Data(contentsOf: manifest)
         let personal = fixture.userData.appendingPathComponent("my-file")
         try Data([42]).write(to: personal)
         func reopen() async -> OfficialModuleStore {
@@ -1049,6 +1057,9 @@ struct SignedRiftletUpgradeTests {
         let store = await reopen()
         try #require(store.state(item.id) == .installed(version: version))
         try #require(await store.permitsStart(item.id))
+        #expect(try Data(contentsOf: fixture.receipt(item)) == originalReceipt)
+        #expect(try Data(contentsOf: manifest) == originalManifest)
+        #expect(store.resources(for: item.id) == fixture.installed(item).appendingPathComponent("Contents/Resources", isDirectory: true))
         let resource = fixture.installed(item).appendingPathComponent("Contents/Resources/Upstream/riftlet/source.json")
         let original = try Data(contentsOf: resource)
         try (original + Data([0x20])).write(to: resource, options: .atomic)
@@ -1057,6 +1068,8 @@ struct SignedRiftletUpgradeTests {
         try original.write(to: resource, options: .atomic)
         let restored = await reopen()
         try #require(await restored.permitsStart(item.id))
+        #expect(try Data(contentsOf: fixture.receipt(item)) == originalReceipt)
+        #expect(try Data(contentsOf: manifest) == originalManifest)
         try await restored.remove(item.id)
         let removed = await reopen()
         #expect(removed.state(item.id) == .notInstalled)
@@ -1066,7 +1079,7 @@ struct SignedRiftletUpgradeTests {
 }
 
 private struct ModuleInstallFixture: Sendable {
-    static let recentArchiveSizes: [Int: Int64] = [123: 284_777, 127: 284_774, 129: 284_769, 130: 284_765, 131: 284_765, 132: 284_766, 133: 284_775]
+    static let recentArchiveSizes: [Int: Int64] = [123: 284_777, 127: 284_774, 129: 284_769, 130: 284_765, 131: 284_765, 132: 284_766, 133: 284_775, 134: 284_770]
     static let publishedBuilds = [101, 103, 105, 107, 113, 115, 116, 118, 120] + recentArchiveSizes.keys.sorted()
     static let published101SHA = "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81"
     static let published103SHA = "9c975413786db66ebba675ee88539d817adf2e185e388995aa19d7701c76d464"
@@ -1089,6 +1102,7 @@ private struct ModuleInstallFixture: Sendable {
         case 131: "3683e9de32a8929d7914c26965accc8583e93348e981f513aaad183766af3735"
         case 132: "8fa6e43931b4d9adc4cb2c35a9cf89b6b08577d2c8158a91907bb03095ffb93f"
         case 133: "81f47636a61967915bb50ea6e9e4f213fe40b615018539356a5d761dc924abdf"
+        case 134: "98124a697da4c1c2e450fe5e11f7407acb9d4cfb33afc0022b4f93c1b6fcf142"
         default: preconditionFailure("Unknown release archive")
         }
     }
@@ -1106,6 +1120,7 @@ private struct ModuleInstallFixture: Sendable {
         case 131: "0.0.11"
         case 132: "0.0.12"
         case 133: "0.0.13"
+        case 134: "0.0.14"
         default: preconditionFailure("Unknown release version")
         }
     }

@@ -1,5 +1,8 @@
 import SwiftUI
 import NearpaneCore
+#if canImport(NearpaneTray)
+import NearpaneTray
+#endif
 
 private typealias ViewState<T> = State<T>
 
@@ -16,6 +19,9 @@ private typealias ViewState<T> = State<T>
     var domainSelection = DualSurfaceSelection()
     let notebookEditorSession = NotebookTextEditor.Session()
     let taskBoardSession = TaskBoardSession()
+    #if canImport(NearpaneTray)
+    let fileBoardSession = FileBoardSession()
+    #endif
     var isFullscreenPresentation = false
     var content: PanelContent = .full
     var secondary = false

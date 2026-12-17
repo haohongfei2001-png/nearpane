@@ -151,7 +151,8 @@ public struct LyricPanelView: View {
     }
 
     private func lyrics(width: CGFloat) -> some View {
-        let supplement = model.translationText ?? model.backgroundText
+        let feedback = model.playbackFeedback
+        let supplement = feedback?.summary ?? model.translationText ?? model.backgroundText
             ?? (model.document?.timingLevel == .some(.none) ? LyricLocalization.text("未同步歌词", "Unsynced lyrics") : nil)
         let hasSupplement = supplement != nil
         let font: CGFloat = model.settings.largeText ? 22 : width <= 184 ? 18 : 20
@@ -172,7 +173,12 @@ public struct LyricPanelView: View {
                     Text(supplement).font(.system(size: 11)).foregroundStyle(secondary)
                         .multilineTextAlignment(.center)
                         .lineLimit(1).frame(maxWidth: .infinity, alignment: .center)
-                        .frame(height: 13).help(supplement)
+                        .frame(height: 13).help(feedback?.detail ?? supplement)
+                        .accessibilityLabel(feedback?.detail ?? supplement)
+                        .accessibilityIdentifier(feedback == nil ? "lyric-reading-supplement" : "lyric-playback-feedback")
+                        .background {
+                            if feedback != nil { LyricAuxiliaryLayoutMarker(id: "lyric-playback-feedback") }
+                        }
                         .opacity(model.controlsVisible ? 0 : 1)
                         .accessibilityHidden(model.controlsVisible)
                 }
@@ -283,9 +289,15 @@ public struct LyricPanelView: View {
                     Text(model.title).font(.system(size: 12, weight: .medium)).foregroundStyle(primary)
                         .lineLimit(1).help(model.title)
                 }
+                if let feedback = model.playbackFeedback {
+                    Text(feedback.summary).font(.system(size: 11)).foregroundStyle(primary)
+                        .lineLimit(1).help(feedback.detail)
+                        .accessibilityLabel(feedback.detail)
+                        .accessibilityIdentifier("lyric-playback-feedback")
+                        .background(LyricAuxiliaryLayoutMarker(id: "lyric-playback-feedback"))
                 // The sidebar owns import. Keep its failure readable in the
                 // existing secondary row even when no artist was supplied.
-                if inheritsHostAppearance, let message = model.actionMessage, message == model.lyricFailure {
+                } else if inheritsHostAppearance, let message = model.actionMessage, message == model.lyricFailure {
                     Text(message).font(.system(size: 11)).foregroundStyle(primary)
                         .lineLimit(1).help(message)
                         .accessibilityIdentifier("lyric-action-feedback")

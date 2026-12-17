@@ -113,7 +113,7 @@ public final class OfficialModuleStore {
     @ObservationIgnored private var mutations: [String: UInt64] = [:]
 
     #if DEBUG
-    // Unpublished build 134 has no public downloads. Only its isolated test
+    // An unpublished build has no public downloads. Only its isolated test
     // package carries these two reviewed archives. Never relabel their signed
     // manifests, change the Host catalog or admit an ad-hoc module signature.
     @ObservationIgnored private var developmentArchives: [String: OfficialModuleArtifact] = [:]
@@ -136,7 +136,7 @@ public final class OfficialModuleStore {
         let catalog = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(OfficialModuleCatalog.self, from: $0) }
         let build = Int(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
         #if DEBUG
-        if build == 134, PublicReleasePreset.version == "0.0.14",
+        if build == PublicReleasePreset.build, PublicReleasePreset.version == "0.0.15",
            let directory = bundle.resourceURL?.appendingPathComponent("DevelopmentModules"),
            FileManager.default.fileExists(atPath: directory.path) {
             self.init(root: root, catalog: catalog, hostBuild: build, bundledDirectory: directory)
@@ -444,9 +444,12 @@ public final class OfficialModuleStore {
             // Released 132, module asset 866728367. The resource adapter
             // inputs are unchanged in 133; keep the original signed manifest.
             (132, "0.0.12", 284_766, "8fa6e43931b4d9adc4cb2c35a9cf89b6b08577d2c8158a91907bb03095ffb93f"),
-            // Released 133, asset 872700039. The 134 tray changes are in
+            // Released 133, asset 872700039. The 135 tray changes are in
             // the Host. The eight bundled adapter resources are unchanged.
             (133, "0.0.13", 284_775, "81f47636a61967915bb50ea6e9e4f213fe40b615018539356a5d761dc924abdf"),
+            // Released 134, asset 886567814. Its eight adapter resource hashes
+            // match the 135 pinned inputs; retain the original signed bounds.
+            (134, "0.0.14", 284_770, "98124a697da4c1c2e450fe5e11f7407acb9d4cfb33afc0022b4f93c1b6fcf142"),
         ]
         guard let pin = reviewed.first(where: {
             $0.build < hostBuild && $0.sha256 == receipt.archiveSHA256 && $0.version == receipt.version

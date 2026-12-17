@@ -33,6 +33,7 @@ public final class LyricAppModel: ObservableObject {
     // Never derive this fallback from a playing anchor or use it to authorize seeking.
     private var retainedPausedPositionMS: Int64?
     @Published public var actionMessage: String?
+    @Published public private(set) var playbackFeedback: LyricPlaybackFeedback?
     @Published public var lyricFailure: String?
     @Published public var presentation: LyricAuxiliaryPage?
     @Published public var controlsVisible = false
@@ -77,6 +78,7 @@ public final class LyricAppModel: ObservableObject {
     private var lyricRequestKind = LyricRequestKind.automatic
     private var timelineTask: Task<Void, Never>?
     private var commandTask: Task<Void, Never>?
+    private var playbackFeedbackTask: Task<Void, Never>?
     private var browseTask: Task<Void, Never>?
     private var artworkTask: Task<Void, Never>?
     private var startBarrier: Task<Bool, Never>?
@@ -86,6 +88,11 @@ public final class LyricAppModel: ObservableObject {
     private var lastArtworkData: Data?
     private var artworkToken = UUID()
     private var leadCueCache: [LyricDomain.Cue] = []
+    private var displayLaneCache: [LyricDomain.Lane] = []
+    private var projectedSourceDocumentID: UUID?
+    // A script change updates the native full reader even though the saved
+    // source document identity and timing adjustment are deliberately unchanged.
+    private(set) var displayDocumentID: UUID?
     private var cueBoundaryCache: [Int64] = []
     // Keep controls under the pointer while a paused song receives its lyrics.
     // This is presentation-only: the repository result is still accepted normally.
@@ -167,6 +174,7 @@ public final class LyricAppModel: ObservableObject {
         guard ownsSession || startBarrier != nil else { return }
         stopping = true
         runID = UUID()
+        clearPlaybackFeedback()
         let task = Task { @MainActor [weak self] in
             guard let self else { return }
             defer { stopBarrier = nil; stopping = false }
@@ -230,7 +238,7 @@ public final class LyricAppModel: ObservableObject {
     }
     public var translationText: String? {
         guard settings.showTranslation, let cue = currentCue else { return nil }
-        let translations = document?.lanes.filter { $0.kind == .translation }.flatMap(\.cues) ?? []
+        let translations = displayLaneCache.filter { $0.kind == .translation }.flatMap(\.cues)
         if let linked = translations.first(where: { $0.linkedCueID == cue.id }) { return linked.text }
         guard let start = cue.sourceStartMS, leadCues.filter({ $0.sourceStartMS == start }).count == 1 else { return nil }
         return translations.first { $0.linkedCueID == nil && $0.sourceStartMS == start }?.text
@@ -238,7 +246,7 @@ public final class LyricAppModel: ObservableObject {
     public var backgroundText: String? {
         guard browsedCueIndex == nil else { return nil }
         let ids = Set(frame.presentedCues.map(\.cueID))
-        if let background = document?.lanes.filter({ $0.kind == .background }).flatMap(\.cues)
+        if let background = displayLaneCache.filter({ $0.kind == .background }).flatMap(\.cues)
             .first(where: { ids.contains($0.id) }) { return background.text }
         let focus = currentCue?.id
         return leadCues.first { ids.contains($0.id) && $0.id != focus }?.text
@@ -282,6 +290,7 @@ public final class LyricAppModel: ObservableObject {
     }
     public func reconnect() {
         guard ownsSession, !stopping, !isPerformingCommand else { return }
+        clearPlaybackFeedback()
         let reconnectRun = runID
         isPerformingCommand = true
         actionMessage = nil
@@ -344,16 +353,51 @@ public final class LyricAppModel: ObservableObject {
     }
     public func perform(_ command: TransportCommand) {
         guard ownsSession, !stopping, !isPerformingCommand, let expected = snapshot.selection else { return }
+        clearPlaybackFeedback()
+        let commandRun = runID
         isPerformingCommand = true; actionMessage = nil
         commandTask = Task { [weak self, playback] in
             do { try await playback.perform(command, expected: expected) }
-            catch { if let self, self.isCurrent(expected) { self.actionMessage = error.localizedDescription } }
+            catch {
+                if let self, !Task.isCancelled, self.ownsSession, self.runID == commandRun {
+                    self.recordPlaybackFailure(error, for: expected)
+                }
+            }
             guard let self else { return }
             self.isPerformingCommand = false
             self.seekPreviewMS = nil
             self.commandTask = nil
             self.refreshFrame()
         }
+    }
+
+    /// Consume a real command result only for its original song/session. Later
+    /// lyrics work may update actionMessage without erasing this local result.
+    func recordPlaybackFailure(_ error: any Error, for expected: LyricDomain.Selection) {
+        guard !(error is CancellationError), isCurrent(expected) else { return }
+        clearPlaybackFeedback()
+        let feedback = LyricPlaybackFeedback(error: error, selection: expected)
+        actionMessage = feedback.detail
+        playbackFeedback = feedback
+        if isVisible, NSWorkspace.shared.isVoiceOverEnabled {
+            NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
+                userInfo: [.announcement: feedback.detail, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        }
+        playbackFeedbackTask = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(8)) } catch { return }
+            self?.expirePlaybackFeedback(feedback.id)
+        }
+    }
+
+    func expirePlaybackFeedback(_ id: UUID) {
+        guard playbackFeedback?.id == id else { return }
+        clearPlaybackFeedback()
+    }
+
+    private func clearPlaybackFeedback() {
+        playbackFeedbackTask?.cancel(); playbackFeedbackTask = nil
+        if let feedback = playbackFeedback, actionMessage == feedback.detail { actionMessage = nil }
+        playbackFeedback = nil
     }
     public func togglePlayback() { perform(snapshot.state == .playing ? .pause : .play) }
     public func beginSeek() {
@@ -539,6 +583,7 @@ public final class LyricAppModel: ObservableObject {
     func receive(_ update: PlaybackSnapshot) {
         let metadataChanged = snapshot.selection != update.selection
         let changed = !Self.sameSession(snapshot.selection, update.selection)
+        if changed || snapshot.state != update.state { clearPlaybackFeedback() }
         if changed || update.state != .paused {
             pausedPanelContent = nil
         } else if snapshot.state == .playing, isVisible,
@@ -628,7 +673,13 @@ public final class LyricAppModel: ObservableObject {
         }
     }
     private func rebuildLeadCues() {
-        let cues = (document?.lanes.filter { $0.kind == .lead }.flatMap(\.cues) ?? [])
+        let projected = LyricScriptPresentation.lanes(document?.lanes ?? [], script: settings.chineseScript)
+        if projectedSourceDocumentID != document?.id || displayLaneCache != projected {
+            projectedSourceDocumentID = document?.id
+            displayDocumentID = document.map { _ in UUID() }
+        }
+        displayLaneCache = projected
+        let cues = displayLaneCache.filter { $0.kind == .lead }.flatMap(\.cues)
             .filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         let timedCues = document?.lanes.filter { $0.kind == .lead || $0.kind == .background }.flatMap(\.cues) ?? []
         cueBoundaryCache = Array(Set(timedCues.flatMap {
@@ -823,6 +874,11 @@ public final class LyricAppModel: ObservableObject {
     }
     private func settingsChanged(from previous: LyricSettings) {
         settings.save(to: defaults)
+        if settings.chineseScript != previous.chineseScript {
+            rebuildLeadCues()
+            pausedPanelContent = nil
+        }
+        if settings.preferredPlayer != previous.preferredPlayer { clearPlaybackFeedback() }
         if settings.onlineLyrics != previous.onlineLyrics {
             let enabled = settings.onlineLyrics
             if !enabled {

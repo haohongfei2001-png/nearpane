@@ -17,6 +17,13 @@ public struct PublicBoundaryReservation: Equatable, Sendable {
         frame.geometry.intersection(strip.geometry) != nil
     }
 
+    public var edge: SurfaceEdge {
+        if ordinary.x > usable.x + 1 { return .left }
+        if ordinary.geometry.maxX < usable.geometry.maxX - 1 { return .right }
+        if ordinary.y > usable.y + 1 { return .top }
+        return .bottom
+    }
+
     fileprivate var strip: SurfaceRect {
         if ordinary.x > usable.x + 1 {
             return .init(x: usable.x, y: usable.y, width: ordinary.x - usable.x, height: usable.height)
@@ -30,6 +37,87 @@ public struct PublicBoundaryReservation: Equatable, Sendable {
                           width: usable.width, height: usable.y + usable.height - ordinary.y - ordinary.height)
         }
     }
+}
+
+/// A temporary cross-axis budget, in points, beside ordinary windows.
+/// Independent of the current reservation: a successful fit must not
+/// immediately expand the workbench and recreate the same conflict.
+public struct PublicBoundaryThicknessConstraint: Equatable, Sendable {
+    public let displayID: String
+    public let screen: SurfaceRect
+    public let usable: SurfaceRect
+    public let edge: SurfaceEdge
+    public fileprivate(set) var maximumThickness: Double
+
+    public init?(reservation: PublicBoundaryReservation, minimumWindowThickness: Double) {
+        guard minimumWindowThickness.isFinite, minimumWindowThickness > 1 else { return nil }
+        displayID = reservation.displayID; screen = reservation.screen; usable = reservation.usable
+        edge = reservation.edge
+        let available = edge.isHorizontal ? usable.height : usable.width
+        maximumThickness = max(0, floor(available - minimumWindowThickness - DesktopWorkArea.avoidanceClearance))
+    }
+
+    public func matches(_ reservation: PublicBoundaryReservation) -> Bool {
+        displayID == reservation.displayID && screen == reservation.screen && usable == reservation.usable && edge == reservation.edge
+    }
+}
+
+/// Live minimum-size evidence, never a recovery record or saved preference.
+/// Learn both axes independently from explicit minima or identity-verified
+/// readback of an attempted size reduction, never from a failed translation.
+public struct PublicBoundaryWindowMinimum: Sendable {
+    public private(set) var frame: SurfaceRect
+
+    private struct Floor: Sendable {
+        var declared: Double?
+        var refused: Double?
+        var minimum: Double { max(declared ?? 1, refused ?? 1) }
+
+        mutating func observe(_ size: Double, declared: Double?) {
+            if let declared, declared.isFinite, declared >= 0 {
+                // Explicitly lifting a declared limit does not invalidate a
+                // separately observed refusal. Missing readings retain both.
+                self.declared = declared > 0 ? min(size, declared) : nil
+            }
+            if let value = self.declared { self.declared = min(value, size) }
+            if let value = refused { refused = min(value, size) }
+        }
+
+        mutating func observeRefusal(previous: Double, target: Double, actual: Double) {
+            if target < previous - 1, actual > target + 1, actual <= previous + 1 {
+                refused = max(refused ?? 1, actual)
+            }
+        }
+    }
+
+    private var width = Floor()
+    private var height = Floor()
+
+    public init(frame: SurfaceRect, declared: SurfaceRect? = nil) {
+        self.frame = frame
+        observe(frame: frame, declared: declared)
+    }
+
+    public var minimum: SurfaceRect { .init(width: width.minimum, height: height.minimum) }
+
+    public func minimumThickness(for edge: SurfaceEdge) -> Double {
+        edge.isHorizontal ? height.minimum : width.minimum
+    }
+
+    public mutating func observe(frame: SurfaceRect, declared: SurfaceRect?) {
+        self.frame = frame
+        width.observe(frame.width, declared: declared?.width)
+        height.observe(frame.height, declared: declared?.height)
+    }
+
+    public mutating func observeRefusal(target: SurfaceRect, actual: SurfaceRect) {
+        guard actual.geometry.isValid else { return }
+        width.observeRefusal(previous: frame.width, target: target.width, actual: actual.width)
+        height.observeRefusal(previous: frame.height, target: target.height, actual: actual.height)
+        observe(frame: actual, declared: nil)
+    }
+
+    public mutating func retry() { width.refused = nil; height.refused = nil }
 }
 
 public enum PublicBoundaryPolicy {
@@ -55,7 +143,8 @@ public enum PublicBoundaryPolicy {
     /// its default .docked preference alone must not manufacture a blank strip.
     public static func reservations(configuration: HostConfiguration, screens: [ScreenGeometry],
                                     presentationFrames: [String: SurfaceRect]? = nil,
-                                    fullscreenDisplays: Set<String> = []) throws -> [PublicBoundaryReservation] {
+                                    fullscreenDisplays: Set<String> = [],
+                                    unavailableDisplays: Set<String> = []) throws -> [PublicBoundaryReservation] {
         // Explicit withdrawal is different from a missing transient frame
         // during a capture or Space transition.
         guard !configuration.surfaceHidden, let first = screens.first else { return [] }
@@ -66,7 +155,7 @@ public enum PublicBoundaryPolicy {
         }
         // Explicit optional element type keeps the throwing compactMap result unambiguous.
         let resolved: [PublicBoundaryReservation] = try screens.compactMap { selected -> PublicBoundaryReservation? in
-            guard !fullscreenDisplays.contains(selected.id) else { return nil }
+            guard !fullscreenDisplays.contains(selected.id), !unavailableDisplays.contains(selected.id) else { return nil }
             let screen = quartz(selected.frame), usable = quartz(selected.visibleFrame)
             let settings = (configuration.displays[selected.id] ?? .init()).applyingWorkbenchVisualPolicy()
             let primary = selected.id == primaryID
@@ -127,6 +216,30 @@ public enum PublicBoundaryPolicy {
     public static func close(_ a: SurfaceRect, _ b: SurfaceRect, tolerance: Double = 1) -> Bool {
         abs(a.x - b.x) <= tolerance && abs(a.y - b.y) <= tolerance &&
             abs(a.width - b.width) <= tolerance && abs(a.height - b.height) <= tolerance
+    }
+
+    /// A legal cross-display window can leave more space on this edge than
+    /// a single-display minimum permits. An owned adjustment uses its original
+    /// geometry so success alone cannot release and recreate the same budget.
+    public static func thicknessConstraint(for frame: SurfaceRect, record: PublicBoundaryRecord?,
+                                           reservation: PublicBoundaryReservation, reservations: [PublicBoundaryReservation],
+                                           minimumWindowThickness: Double, visibleAreas: [SurfaceRect]) -> PublicBoundaryThicknessConstraint? {
+        guard var result = PublicBoundaryThicknessConstraint(reservation: reservation,
+                minimumWindowThickness: minimumWindowThickness) else { return nil }
+        let basis = record.flatMap { $0.owns(frame) ? $0.original : nil } ?? frame
+        let center = WindowGeometryCore.Point(basis.x + basis.width / 2, basis.y + basis.height / 2)
+        guard !reservations.contains(where: { $0.overlapsReservedStrip(basis) }),
+              visibleAreas.contains(where: { !$0.geometry.contains(center) && $0.geometry.intersection(basis.geometry) != nil }) else { return result }
+        // Public boundary coordinates use the screen's downward y-axis.
+        let free: Double
+        switch reservation.edge {
+        case .left: free = basis.x - reservation.usable.x
+        case .right: free = reservation.usable.geometry.maxX - basis.geometry.maxX
+        case .top: free = basis.y - reservation.usable.y
+        case .bottom: free = reservation.usable.geometry.maxY - basis.geometry.maxY
+        }
+        result.maximumThickness = max(result.maximumThickness, floor(free - DesktopWorkArea.avoidanceClearance))
+        return result
     }
 
     public static func correction(_ frame: SurfaceRect, reservation: PublicBoundaryReservation,

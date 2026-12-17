@@ -102,6 +102,7 @@ public final class ProductPermissions {
     public private(set) var requirements: [ProductPermissionRequirement] = []
     public private(set) var states: [ProductPermission: ProductPermissionState] = [:]
     public private(set) var requesting = Set<ProductPermission>()
+    public private(set) var applicationOpeningIssues: [ProductPermission: String] = [:]
     public private(set) var isGuidancePresented = false
     @ObservationIgnored public var changed: ((Set<ProductPermission>) -> Void)?
     @ObservationIgnored public var openGuidance: (() -> Void)?
@@ -153,6 +154,8 @@ public final class ProductPermissions {
     @ObservationIgnored private let read: @MainActor (ProductPermission) async -> ProductPermissionState
     @ObservationIgnored private let requestAccess: @MainActor (ProductPermission) async -> Void
     @ObservationIgnored private let openSettings: @MainActor (ProductPermission) -> Void
+    @ObservationIgnored private let isApplicationInstalled: @MainActor (String) -> Bool
+    @ObservationIgnored private let launchApplication: @MainActor (String) async -> Bool
     @ObservationIgnored private let initialGuideWasShown: () -> Bool
     @ObservationIgnored private let markInitialGuideShown: () -> Void
     @ObservationIgnored private var source: (() -> [ProductPermissionRequirement])?
@@ -183,9 +186,14 @@ public final class ProductPermissions {
          request: @escaping @MainActor (ProductPermission) async -> Void,
          open: @escaping @MainActor (ProductPermission) -> Void,
          initialGuideWasShown: @escaping () -> Bool = { true },
-         markInitialGuideShown: @escaping () -> Void = {}) {
+         markInitialGuideShown: @escaping () -> Void = {},
+         isApplicationInstalled: @escaping @MainActor (String) -> Bool = {
+             NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil
+         },
+         launchApplication: @escaping @MainActor (String) async -> Bool = ProductPermissions.launchTargetApplication) {
         self.read = read; requestAccess = request; openSettings = open
         self.initialGuideWasShown = initialGuideWasShown; self.markInitialGuideShown = markInitialGuideShown
+        self.isApplicationInstalled = isApplicationInstalled; self.launchApplication = launchApplication
     }
 
     public func state(for permission: ProductPermission) -> ProductPermissionState {
@@ -194,6 +202,27 @@ public final class ProductPermissions {
 
     public func authorizationActionTitle(for permission: ProductPermission) -> String {
         state(for: permission) == .denied || requested.contains(permission) ? "打开系统设置" : "允许…"
+    }
+
+    public func canOpenTargetApplication(for permission: ProductPermission) -> Bool {
+        guard state(for: permission) == .targetNotRunning, case .automation(let bundle) = permission else { return false }
+        return isApplicationInstalled(bundle)
+    }
+
+    /// Opening a stopped target is an explicit recovery action, not a grant or
+    /// a request to execute the pending browser/player operation.
+    public func openTargetApplication(for permission: ProductPermission) async {
+        guard source != nil, case .automation(let bundle) = permission,
+              canOpenTargetApplication(for: permission), !requesting.contains(permission),
+              let requirement = actionableRequirement(permission) else { return }
+        let currentLifecycle = lifecycle
+        requesting.insert(permission)
+        applicationOpeningIssues[permission] = nil
+        defer { if lifecycle == currentLifecycle { requesting.remove(permission) } }
+        let opened = await launchApplication(bundle)
+        guard lifecycle == currentLifecycle else { return }
+        if !opened { applicationOpeningIssues[permission] = "暂时无法打开" + requirement.title + "，请重试。" }
+        await refresh()
     }
 
     public var guidanceRequirements: [ProductPermissionRequirement] {
@@ -253,6 +282,7 @@ public final class ProductPermissions {
         dismissGuidance()
         requirements.removeAll(); states.removeAll()
         requested.removeAll(); requesting.removeAll(); authorizationRequirements.removeAll()
+        applicationOpeningIssues.removeAll()
         runtimeRequirementIDs.removeAll()
     }
 
@@ -360,6 +390,8 @@ public final class ProductPermissions {
         guidanceKeys.formIntersection(runtimeIDs)
         if requirements != next { requirements = next }
         if states != snapshot { states = snapshot }
+        let openingIssues = applicationOpeningIssues.filter { snapshot[$0.key] == .targetNotRunning }
+        if applicationOpeningIssues != openingIssues { applicationOpeningIssues = openingIssues }
         requested.formIntersection(Set(snapshot.keys))
         requested.subtract(Set(snapshot.filter { $0.value == .granted }.map(\.key)))
         authorizationRequirements = authorizationRequirements.filter { requested.contains($0.key) }
@@ -444,6 +476,17 @@ public final class ProductPermissions {
             authorizationRequirements.removeAll()
             followup = nil
             scheduleRefresh()
+        }
+    }
+
+    static func launchTargetApplication(_ bundle: String) async -> Bool {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return false }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        return await withCheckedContinuation { continuation in
+            NSWorkspace.shared.openApplication(at: url, configuration: configuration) { application, error in
+                continuation.resume(returning: application != nil && error == nil)
+            }
         }
     }
 

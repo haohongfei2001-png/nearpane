@@ -1044,7 +1044,7 @@ public final class TrayModule: HostModule {
         }
     }
 
-    func recomputeVisibleScreenshots() {
+    func recomputeVisibleScreenshots(restoring returned: Set<UUID> = []) {
         screenshotExpiry?.cancel(); screenshotExpiry = nil
         guard active, connected else { return }
         let now = visibilityNow()
@@ -1052,7 +1052,11 @@ public final class TrayModule: HostModule {
         let ids = Set(current.map(\.id))
         rows = (current + exitingRows.filter { swallowing.contains($0.id) && !ids.contains($0.id) })
             .sorted(by: Self.newerCapture)
-        sequence.update(chronology: warehouseRows.reversed().map(\.id), eligible: Set(rows.map(\.id)))
+        let chronology = warehouseRows.reversed().map(\.id)
+        sequence.update(chronology: chronology, eligible: Set(rows.map(\.id)))
+        if !returned.isEmpty {
+            sequence.retainAfterFailures(returned, chronology: chronology, eligible: ids)
+        }
         guard let duration = displayPreferences.screenshotSeconds else { return }
         let next = rows.map { $0.image.importedAt.addingTimeInterval(duration) }.min()
         // A bounded wall-clock refresh also catches time-zone/manual clock changes.
@@ -1855,17 +1859,22 @@ public final class TrayModule: HostModule {
                 }
             }
             warehouseReadIssue = nil
-            acceptedRows = Dictionary(uniqueKeysWithValues: next.filter { $0.visibility == .visible }
-                .map { ($0.id, $0.visibilityRevision) })
+            // The admission index still describes the previous snapshot. Reuse
+            // it before publishing the new one so a batch restore only scans
+            // history once, even when thousands of items are user-restored.
+            var visible: [UUID: Int64] = [:]
+            var returned = Set<UUID>()
+            for row in next where row.visibility == .visible {
+                visible[row.id] = row.visibilityRevision
+                if row.visibilityReason == .userRestored, acceptedRows[row.id] == nil {
+                    returned.insert(row.id)
+                }
+            }
+            acceptedRows = visible
             exitingRows = rows.filter { starts.contains($0.id) }
-            let returned = next.filter { row in
-                row.visibility == .visible && row.visibilityReason == .userRestored &&
-                warehouseRows.first(where: { $0.id == row.id })?.visibility != .visible
-            }.map(\.id)
             warehouseRows = next
             settle?.cancel(); swallowing = starts
-            recomputeVisibleScreenshots()
-            returned.forEach(retainAfterFailedAttachment)
+            recomputeVisibleScreenshots(restoring: returned)
             prepareAttachments()
             if !starts.isEmpty {
                 // A proven upload START may animate; its old target has already
