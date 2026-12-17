@@ -137,7 +137,7 @@ public actor LyricRepository {
                 failure = recoveryFailure(error, previous: failure)
             }
         }
-        if !alternatives.isEmpty { return .candidates(alternatives) }
+        if !alternatives.isEmpty { return .candidates(orderedChoices(alternatives)) }
         if let failure { throw failure }
         if sources.isEmpty { throw LyricDomain.SourceFailure.accessUnavailable }
         if state.cacheEpoch == cacheEpoch, hasSearchMetadata(selection.recording) {
@@ -252,7 +252,20 @@ public actor LyricRepository {
             }
         }
         if candidates.isEmpty, let failure { throw failure }
-        return candidates
+        return orderedChoices(candidates)
+    }
+
+    /// Compare across catalogues rather than listing one service's entire
+    /// page before an exact match from the next. Never discard manual choices.
+    private func orderedChoices(_ items: [LyricDomain.Candidate]) -> [LyricDomain.Candidate] {
+        func rank(_ item: LyricDomain.Candidate) -> (Int, Int, Int, Int, Int64) {
+            let e = item.evidence
+            let compatible = !e.mainArtistConflict && !e.versionConflict && e.titleSimilarity == 1
+            return (matcher.mayAutomaticallyAccept(e) ? 0 : compatible ? 1 : 2,
+                    e.albumMatch == true ? 0 : 1, e.mainArtistMatch == true ? 0 : 1,
+                    item.availableTiming == .none ? 1 : 0, e.durationDeltaMS ?? .max)
+        }
+        return items.sorted { rank($0) < rank($1) }
     }
 
     public func fetch(_ candidate: LyricDomain.Candidate) async throws -> LyricDomain.Document {

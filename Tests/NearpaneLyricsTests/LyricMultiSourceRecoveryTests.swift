@@ -271,6 +271,16 @@ struct LyricMultiSourceRecoveryTests {
         #expect(try await resolved(store, song).source.providerID == recovering.providerID)
     }
 
+    @Test func manualChoicesPreferTheMatchingSourceWithoutHidingOtherVersions() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let live = MultisourceFixtureProvider("fixture.live", metadata: .liveEdition)
+        let original = MultisourceFixtureProvider("fixture.original")
+        let store = LyricRepository(storageURL: root, sources: [live, original])
+        let choices = try await store.searchCandidates(for: selection())
+        #expect(choices.map(\.providerID) == ["fixture.original", "fixture.live"])
+    }
+
     @Test func duplicateNumericIDsRemainSeparateChoicesAndBindingKeepsTheChosenProvidersRawPayload() async throws {
         let root = temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }

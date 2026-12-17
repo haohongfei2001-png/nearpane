@@ -226,6 +226,7 @@ public actor NetEaseLyricsProvider: ManagedLyricSource {
         guard let title = recording.title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { return [] }
         let artist = recording.artists.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         var variants = [(title, artist)]
+        if let base = LyricMatcher.featureBase(title) { variants.append((base, artist)) }
         if LyricMatcher.containsHan(title) || LyricMatcher.containsHan(artist) {
             for transform in ["Traditional-Simplified", "Simplified-Traditional"] {
                 let script = StringTransform(rawValue: transform)

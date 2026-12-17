@@ -265,7 +265,7 @@ public struct LyricAuxiliaryView: View {
                 .font(.system(size: 11)).foregroundStyle(.secondary)
             if !model.settings.onlineLyrics {
                 ContentUnavailableView(localized("在线查找已关闭", "Online lookup is off"), systemImage: "network.slash")
-            } else if model.isSearchingCandidates {
+            } else if model.isSearchingCandidates && model.candidates.isEmpty {
                 HStack { ProgressView().controlSize(.small); Text(localized("正在查找版本…", "Finding versions…")).font(.system(size: 12)) }
             } else if model.candidateFailure != nil && model.candidates.isEmpty {
                 ContentUnavailableView(localized("暂时无法查找版本", "Could not search for versions"), systemImage: "exclamationmark.triangle")
@@ -275,7 +275,16 @@ public struct LyricAuxiliaryView: View {
                 List(model.candidates, id: \.self) { candidate in
                     Button { model.choose(candidate) } label: {
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(candidate.recording.title ?? localized("未命名歌曲", "Untitled track")).font(.system(size: 13, weight: .medium))
+                            HStack(spacing: 8) {
+                                Text(candidate.recording.title ?? localized("未命名歌曲", "Untitled track"))
+                                    .font(.system(size: 13, weight: .medium)).lineLimit(2)
+                                Spacer(minLength: 2)
+                                Text(candidate.availableTiming == .token ? localized("逐字", "Word")
+                                    : candidate.availableTiming == .line ? localized("逐行", "Line") : localized("纯文本", "Plain"))
+                                    .font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                                    .padding(.horizontal, 6).padding(.vertical, 3)
+                                    .background(.primary.opacity(0.06), in: Capsule()).fixedSize()
+                            }
                             Text(candidate.recording.artists.joined(separator: "、")).font(.system(size: 11)).foregroundStyle(.secondary)
                             HStack {
                                 Text([candidate.recording.album, sourceName(candidate.providerID)]

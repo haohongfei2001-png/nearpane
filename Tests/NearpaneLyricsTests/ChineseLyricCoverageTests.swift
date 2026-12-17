@@ -55,6 +55,22 @@ struct ChineseLyricCoverageTests {
         .init(fingerprint: "synthetic:chinese-coverage", platformIDs: [], isrc: nil, title: title,
               artists: artists, album: album, durationMS: duration, versionTags: [])
     }
+    @Test func guestCreditRequiresMatchingGuestOrIndependentAlbumAndTime() {
+        let matcher = LyricMatcher()
+        let player = recording("珊瑚海 (feat. 梁心頤)", artists: ["周杰倫"])
+        func accepts(_ names: [String], _ album: String = "归途", _ title: String = "珊瑚海") -> Bool {
+            matcher.mayAutomaticallyAccept(matcher.evidence(for: recording(title, artists: names, album: album), against: player))
+        }
+        #expect(accepts(["周杰伦", "梁心颐"]))
+        #expect(accepts(["Jay Chou"]))
+        #expect(!accepts(["周杰伦", "另一位"]))
+        #expect(!accepts(["周杰伦"], "其他专辑"))
+        #expect(!accepts(["周杰伦"], "归途", "珊瑚海 (Live)"))
+        #expect(!accepts(["周杰伦"], "归途", "珊瑚海 (feat. 其他人)"))
+        #expect(LyricMatcher.verifiedArtistQuery("JOLIN蔡依林") == "蔡依林")
+        #expect(LyricMatcher.verifiedArtistQuery("JOLIN") == nil)
+    }
+
     private func selection() -> LyricDomain.Selection {
         .init(playerBundleID: "test.lyric.chinese", sessionID: UUID(), generation: 1, recording: recording())
     }

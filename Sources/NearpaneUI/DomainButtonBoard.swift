@@ -275,7 +275,7 @@ private struct DomainButtons: View {
             .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
         .buttonStyle(.plain)
-        .allowsWindowActivationEvents()
+        .boardActivationEvents()
         .accessibilityLabel(overflow ? "收起更多功能" : "显示更多功能")
         .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-close" : "nearpane-domain-more")
     }
@@ -296,7 +296,7 @@ private struct DomainButtonCell: View {
                 .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
         .buttonStyle(DomainKeyStyle(selected: selected, accent: host.configuration.accent.color))
-        .allowsWindowActivationEvents()
+        .boardActivationEvents()
         .accessibilityLabel(ModulePresentation.title(manifest))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("nearpane-domain-" + manifest.id)
@@ -338,5 +338,12 @@ private struct DomainKeyStyle: ButtonStyle {
             .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.09), value: pressed)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: selected)
+    }
+}
+
+private extension View {
+    @ViewBuilder func boardActivationEvents() -> some View {
+        if #available(macOS 15.0, *) { allowsWindowActivationEvents() }
+        else { self }
     }
 }

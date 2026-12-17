@@ -115,8 +115,7 @@ public struct TraySurface: View {
                         case .file(let id):
                             if let file = module.files.first(where: { $0.id == id }) {
                                 VStack(spacing: 2) {
-                                    Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
-                                        .resizable().scaledToFit().frame(width: 24, height: 24)
+                                    SavedFileIcon(url: file.url, size: 24)
                                     Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
                                 }
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)

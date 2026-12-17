@@ -337,7 +337,7 @@ public final class PublicBoundaryAvoidance {
         if recoveringAfterQuit {
             status = report.pending > 0 || report.recoveryBlocked
                 ? "正在恢复窗口；已恢复窗口保持原位。" + report.message + "稍后请重试退出 Nearpane。"
-                : "窗口已恢复；已恢复窗口保持原位。请重试退出 Nearpane。"
+                : "窗口已恢复。请重试退出 Nearpane。"
         } else { status = report.message }
     }
 

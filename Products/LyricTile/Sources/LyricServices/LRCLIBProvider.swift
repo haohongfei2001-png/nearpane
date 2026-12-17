@@ -94,6 +94,7 @@ public actor LRCLIBProvider: LyricSourceProviding {
         var seenQueries = Set<[String]>()
         let hasHan = LyricMatcher.containsHan(title) || LyricMatcher.containsHan(artist ?? "")
         var variants = [(title, artist)]
+        if let base = LyricMatcher.featureBase(title) { variants.append((base, artist)) }
         if hasHan {
             for transform in ["Traditional-Simplified", "Simplified-Traditional"] {
                 let script = StringTransform(rawValue: transform)
