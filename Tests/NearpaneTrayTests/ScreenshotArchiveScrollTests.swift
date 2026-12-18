@@ -584,7 +584,7 @@ struct ScreenshotArchiveScrollTests {
             "screenshot-archive-select-all": ["全选已载入"],
             "screenshot-archive-delete-selected": ["删除所选截图", "正在删除"]
         ][identifier] ?? []
-        var matchingButtons: [CGRect: NSObject] = [:]
+        var matchingButtons: [String: NSObject] = [:]
         var visited = Set<ObjectIdentifier>()
         while let object = pending.popLast(), visited.count < 1000 {
             guard !(object is NSApplication), visited.insert(ObjectIdentifier(object)).inserted,
@@ -598,7 +598,7 @@ struct ScreenshotArchiveScrollTests {
                              property(value, "accessibilityValue")].compactMap { $0 as? String }
                 let bounds = frame(value)
                 if names.contains(where: namedButton.contains), !bounds.isEmpty, window.frame.contains(bounds) {
-                    matchingButtons[bounds] = value
+                    matchingButtons[NSStringFromRect(bounds)] = value
                 }
             }
             for (name, attribute) in [("accessibilityChildren", "AXChildren"), ("accessibilityContents", "AXContents"),
