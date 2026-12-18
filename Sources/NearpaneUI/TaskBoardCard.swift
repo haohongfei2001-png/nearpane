@@ -63,31 +63,36 @@ struct TaskBoardCard: View {
         }
     }
 
+    // Read once per render so the empty cue, scroll region and action label
+    // agree when the first draft is added or the last one disappears.
     private var board: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let current = notebook.currentTasks
+        let completed = notebook.completedTasks
+        let isEmpty = current.isEmpty && completed.isEmpty
+        return VStack(alignment: .leading, spacing: 4) {
             if notebook.readable {
                 GeometryReader { geometry in
                     ScrollViewReader { reader in
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 6) {
-                                ForEach(notebook.currentTasks) { task in
+                                ForEach(current) { task in
                                     TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width,
                                         focusRequest: addedTaskID == task.id ? 1 : 0,
                                         onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } },
                                         editorSession: session.editor(for: task.id))
                                         .id(task.id)
                                 }
-                                if !notebook.completedTasks.isEmpty {
+                                if !completed.isEmpty {
                                     Button { showsCompleted.toggle() } label: {
                                         HStack(spacing: 6) {
                                             Image(systemName: showsCompleted ? "chevron.down" : "chevron.right")
-                                            Text("已完成 \(notebook.completedTasks.count)")
+                                            Text("已完成 \(completed.count)")
                                             Spacer(minLength: 0)
                                         }.font(.caption).foregroundStyle(.secondary).frame(minHeight: 28)
                                             .contentShape(Rectangle())
                                     }.buttonStyle(.plain).accessibilityIdentifier("task-board-completed")
                                     if showsCompleted {
-                                        ForEach(notebook.completedTasks) { task in
+                                        ForEach(completed) { task in
                                             TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width,
                                                 editorSession: session.editor(for: task.id))
                                                 .id(task.id)
@@ -116,6 +121,17 @@ struct TaskBoardCard: View {
                         }
                     }
                 }
+                .overlay(alignment: .center) {
+                    if isEmpty {
+                        Text("还没有待办")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                            .accessibilityIdentifier("task-board-empty")
+                            .allowsHitTesting(false)
+                    }
+                }
                 HStack {
                     Spacer(minLength: 0)
                     TaskRecoveryNotice(notebook: notebook)
@@ -123,8 +139,18 @@ struct TaskBoardCard: View {
                         NotebookTextEditor.finishMarkedText()
                         addedTaskID = notebook.appendTaskBlock(asynchronously: true)
                     } label: {
-                        Image(systemName: "plus").font(.system(size: 13))
-                            .frame(width: 28, height: 28).contentShape(Rectangle())
+                        HStack(spacing: 5) {
+                            Image(systemName: "plus").font(.system(size: 13, weight: .medium))
+                            if isEmpty {
+                                Text("添加待办").font(.callout.weight(.medium)).lineLimit(1)
+                            }
+                        }
+                        .padding(.horizontal, isEmpty ? 9 : 0)
+                        .frame(minWidth: 28, minHeight: 28)
+                        .background {
+                            if isEmpty { Capsule().fill(.primary.opacity(0.08)) }
+                        }
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("添加待办")
