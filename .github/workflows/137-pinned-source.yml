@@ -1,0 +1,51 @@
+name: Nearpane 137 pinned source receipt
+on:
+  push:
+    branches: [qa/0.0.16-unified-profile-continuity]
+    paths: [.github/workflows/137-pinned-source.yml]
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SOURCE: b451e23e9d92eca19fac89d5342b73dbd5e771aa
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: b451e23e9d92eca19fac89d5342b73dbd5e771aa
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Package tracked source and genuine Git objects without config
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          test -f .git/shallow
+          test -z "$(git ls-files --stage | awk '$1 == 160000')"
+          out="$RUNNER_TEMP/pinned-source"
+          rehearsal="$RUNNER_TEMP/verify-pinned-source"
+          mkdir -p "$out" "$rehearsal"
+          # Explicit allowlist: no Git config, remotes, hooks, reflogs, or credentials.
+          { git ls-files -z; printf '%s\0' .git/HEAD .git/index .git/objects .git/shallow; } |
+            tar --no-recursion --null -T - -cf "$RUNNER_TEMP/base.tar"
+          # Objects can contain pack files in subdirectories.
+          tar --append -f "$RUNNER_TEMP/base.tar" .git/objects
+          gzip -c "$RUNNER_TEMP/base.tar" > "$out/nearpane-137-source.tar.gz"
+          tar -xzf "$out/nearpane-137-source.tar.gz" -C "$rehearsal"
+          mkdir -p "$rehearsal/.git/refs"
+          test ! -e "$rehearsal/.git/config"
+          test "$(git -C "$rehearsal" rev-parse HEAD)" = "$SOURCE"
+          git -C "$rehearsal" fsck --no-reflogs
+          test -z "$(git -C "$rehearsal" status --porcelain=v1 --untracked-files=all)"
+          cd "$out"
+          sha256sum nearpane-137-source.tar.gz > SHA256SUMS
+          printf '%s\n' "$SOURCE" > SOURCE_REVISION
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-0.0.16-137-pinned-git-source
+          path: ${{ runner.temp }}/pinned-source
+          retention-days: 3
+          if-no-files-found: error
