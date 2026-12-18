@@ -8,7 +8,7 @@ import Testing
 /// the application or post global keyboard events.
 @MainActor @Suite(.serialized)
 struct TaskAdditionFocusTests {
-    @Test func emptyNarrowBoardGuidesTheFirstTaskAndRestoresTheCueAfterCancel() async throws {
+    @Test func emptyNarrowBoardKeepsOneAddActionAndRestoresItsWidthAfterCancel() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -20,18 +20,29 @@ struct TaskAdditionFocusTests {
         defer { panel.close() }
         panel.contentView = host
         panel.makeKeyAndOrderFront(nil)
-        try await settle(host) { accessibilityNode(host, identifier: "task-board-empty") != nil }
+        func actionWidth() -> CGFloat? {
+            guard let action = accessibilityNode(host, identifier: "task-board-add") else { return nil }
+            if let frame = legacyValue(action, "AXFrame") as? NSValue { return frame.rectValue.width }
+            return (action as? any NSAccessibilityProtocol)?.accessibilityFrame().width
+        }
+        try await settle(host) { (actionWidth() ?? 0) > 44 }
+        let initialWidth = try #require(actionWidth())
         let add = try #require(accessibilityNode(host, identifier: "task-board-add"))
+        let names = [objectValue(add, "accessibilityLabel") as? String, objectValue(add, "accessibilityTitle") as? String,
+                     legacyValue(add, "AXDescription") as? String, legacyValue(add, "AXTitle") as? String]
+        #expect(names.contains("添加待办"))
+        #expect(accessibilityNode(host, identifier: "task-board-empty") == nil)
         _ = performPress(add)
         try await settle(host) {
             guard let id = notebook.taskDrafts.first?.id else { return false }
             return (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == "task-board-editor-" + id.uuidString
-                && accessibilityNode(host, identifier: "task-board-empty") == nil
+                && (actionWidth() ?? initialWidth) < initialWidth - 12
         }
         let draft = try #require(panel.firstResponder as? NotebookTextEditor.TextView)
         draft.cancelOperation(nil)
         try await settle(host) {
-            notebook.taskDrafts.isEmpty && accessibilityNode(host, identifier: "task-board-empty") != nil
+            guard notebook.taskDrafts.isEmpty, let width = actionWidth() else { return false }
+            return abs(width - initialWidth) <= 1 && accessibilityNode(host, identifier: "task-board-empty") == nil
         }
         #expect(notebook.taskRecords.isEmpty)
     }

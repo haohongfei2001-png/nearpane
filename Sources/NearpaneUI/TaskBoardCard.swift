@@ -63,8 +63,8 @@ struct TaskBoardCard: View {
         }
     }
 
-    // Read once per render so the empty cue, scroll region and action label
-    // agree when the first draft is added or the last one disappears.
+    // The empty board changes only the existing add action, not its paper
+    // or its controls. The label contracts when the first draft appears.
     private var board: some View {
         let current = notebook.currentTasks
         let completed = notebook.completedTasks
@@ -119,17 +119,6 @@ struct TaskBoardCard: View {
                             guard let id else { return }
                             reader.scrollTo(id, anchor: .top)
                         }
-                    }
-                }
-                .overlay(alignment: .center) {
-                    if isEmpty {
-                        Text("还没有待办")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                            .accessibilityIdentifier("task-board-empty")
-                            .allowsHitTesting(false)
                     }
                 }
                 HStack {
