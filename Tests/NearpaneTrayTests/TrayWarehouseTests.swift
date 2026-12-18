@@ -94,6 +94,26 @@ struct TrayWarehouseTests {
         }
     }
 
+    @Test func nativeDragRegistrationKeepsTheCollectionStableAndAppliesTheLatestLayout() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-drag-layout-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let tray = module(root, store: try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation))
+        let native = NativeWarehouse(tray)
+        defer { native.close() }
+        native.update(height: 144, columns: 2)
+        #expect(native.scroll.frame.width == 240)
+
+        // Drive actual collection updates from inside the same registration
+        // boundary used by the thumbnail. We do not post desktop mouse events.
+        native.coordinator.registerNativeDrag {
+            native.update(height: 76, columns: 1)
+            #expect(native.scroll.frame.size == CGSize(width: 240, height: 144))
+            native.update(height: 90, columns: 1)
+            #expect(native.scroll.frame.size == CGSize(width: 240, height: 144))
+        }
+        #expect(serviceNativeScroll(until: { native.scroll.frame.size == CGSize(width: 126, height: 90) }))
+    }
+
     @Test func changingColumnCountPreservesTheHistoricalImageAnchor() throws {
         let shots = (0..<7).map { _ in TrayContentSlot.shot(UUID()) } + [.camera]
         let pair = TrayWarehouseScrollGeometry(slots: shots, cell: .init(width: 114, height: 63),

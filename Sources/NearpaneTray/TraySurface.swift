@@ -964,7 +964,11 @@ struct ThumbnailHit: NSViewRepresentable {
             draggingLifetime = self
             let item = NSDraggingItem(pasteboardWriter: dragURL as NSURL)
             item.setDraggingFrame(frame, contents: preview)
-            startDragging(item, event: downEvent)
+            if let coordinator = (enclosingScrollView as? TrayWarehouseScroll.CaptureAwareScrollView)?.coordinator {
+                coordinator.registerNativeDrag { startDragging(item, event: downEvent) }
+            } else {
+                startDragging(item, event: downEvent)
+            }
         }
 
         /// A single-pixel strip from a long capture can fit into a fraction

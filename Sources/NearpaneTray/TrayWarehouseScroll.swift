@@ -215,6 +215,19 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         private var lastViewport = CGSize.zero
         private var lastColumnGap: CGFloat = 0
         private var pendingProjection = false
+        private var registeringNativeDrag = false
+
+        /// AppKit can request layout during drag admission. Keep the existing
+        /// native source cell until registration returns, not until the drop.
+        func registerNativeDrag(_ register: () -> Void) {
+            let wasRegistering = registeringNativeDrag
+            registeringNativeDrag = true
+            defer {
+                registeringNativeDrag = wasRegistering
+                if !wasRegistering { pressEnded() }
+            }
+            register()
+        }
 
         func pressEnded() {
             guard pendingProjection else { return }
@@ -361,6 +374,10 @@ struct TrayWarehouseScroll: NSViewRepresentable {
 
         private func apply(_ value: TrayWarehouseScroll, in scroll: CaptureAwareScrollView,
                            anchor: TrayWarehouseAnchor?, force: Bool) {
+            if registeringNativeDrag {
+                pendingProjection = true
+                return
+            }
             guard let collection = scroll.documentView as? NSCollectionView,
                   let layout = collection.collectionViewLayout as? NSCollectionViewFlowLayout else { return }
             updating = true
