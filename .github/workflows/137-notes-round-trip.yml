@@ -3,6 +3,9 @@ on:
   push:
     branches: [qa/0.0.16-unified-profile-continuity]
     paths: [.github/workflows/137-notes-round-trip.yml]
+concurrency:
+  group: synthetic-notebook-136-137-round-trip
+  cancel-in-progress: true
 permissions:
   contents: read
   actions: read
@@ -54,7 +57,8 @@ jobs:
                         {"id": "44444444-4444-4444-8444-444444444444", "title": "已经完成的旧事项", "done": True}],
               "words": [{"id": "55555555-5555-4555-8555-555555555555", "source": "idea", "translation": "想法", "language": "zh-Hans"}],
           }
-          expected = json.dumps(fixture, ensure_ascii=False).encode()
+          original = json.dumps(fixture, ensure_ascii=False).encode()
+          expected = original
           for i, (repo, build) in enumerate([(old, "136"), (candidate, "137"), (old, "136"), (candidate, "137")], 1):
               app = repo / "build/debug/Nearpane.app"
               info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
@@ -74,6 +78,10 @@ jobs:
               note = session / "support/Nearpane/sidebar-notebook.json"
               with note.open("xb") as handle:
                   handle.write(expected)
+              backup = note.with_name("sidebar-notebook.v1-backup.json")
+              if i > 1:
+                  with backup.open("xb") as handle:
+                      handle.write(original)
               run("--native-settings-readback", "open")
               receipt = session / "quick-notes/migration/native-quick-notes-receipt.json"
               native = json.loads(receipt.read_text())
@@ -82,8 +90,7 @@ jobs:
               actual = note.read_bytes()
               if i > 1:
                   assert actual == expected, "Opening the migrated notebook changed text, task order/state, or any other bytes"
-              else:
-                  assert note.with_name("sidebar-notebook.v1-backup.json").read_bytes() == expected
+              assert backup.read_bytes() == original
               expected = actual
               rounds.append(dict(build=build, executableSHA256=sha, noteSHA256=hashlib.sha256(actual).hexdigest()))
               (out / "rounds.json").write_text(json.dumps({"rounds": rounds, "scope": "synthetic exact-source debug apps; not Gatekeeper or signed private install"}, indent=2))
