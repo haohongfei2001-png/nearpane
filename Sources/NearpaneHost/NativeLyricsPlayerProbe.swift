@@ -9,7 +9,7 @@ import LyricUI
 /// real. No standalone lyric application or auxiliary window is constructed.
 @MainActor
 enum NativeLyricsPlayerProbe {
-    private struct Input: Decodable { let playerPID: Int32; let expectedTitle: String }
+    private struct Input: Decodable { let playerPID: Int32; let expectedTitle: String; let alternateTitle: String }
     private struct Failure: LocalizedError {
         let errorDescription: String?
         init(_ message: String) { errorDescription = message }
@@ -118,6 +118,20 @@ enum NativeLyricsPlayerProbe {
             let playConfirmed = await confirmed("play")
             try await record("production-resume-readback", resumed && playConfirmed)
 
+            guard input.alternateTitle != input.expectedTitle, !input.alternateTitle.isEmpty,
+                  let beforeSwitch = observations.snapshot.selection else { throw Failure("No distinct second-track fixture.") }
+            let switchStart = ProcessInfo.processInfo.systemUptime
+            try await controller.perform(.next, expected: beforeSwitch)
+            let switched = await wait(10) {
+                observations.snapshot.player == .appleMusic && observations.snapshot.state == .playing &&
+                    observations.snapshot.selection?.recording.title == input.alternateTitle &&
+                    observations.snapshot.selection?.generation != beforeSwitch.generation
+            }
+            let switchConfirmed = await confirmed("next")
+            try await record("production-next-reads-new-track", switched && switchConfirmed)
+            checks[checks.count - 1]["elapsedMilliseconds"] =
+                Int((ProcessInfo.processInfo.systemUptime - switchStart) * 1000)
+
             // Only the process launched for this fixture is terminated. The
             // runner also performs bounded cleanup if the adapter is blocked.
             guard let current = NSRunningApplication(processIdentifier: input.playerPID),
@@ -134,7 +148,7 @@ enum NativeLyricsPlayerProbe {
         await controller.stop()
         var receipt: [String: Any] = ["schema": 1, "status": status,
             "scope": "Production PlaybackController and lyric visibility policy with the real Apple Music process",
-            "audio": "original generated local WAV; no account or commercial music catalog",
+            "audio": "two original generated local WAVs; no account or commercial music catalog",
             "physicalPointerTest": false, "sidebarRenderingTest": "separate native-workbench receipt",
             "qqMusicAndNetEase": "NOT_RUN", "observedSnapshots": observations.count, "checks": checks]
         if let reason { receipt["reason"] = reason }

@@ -47,7 +47,8 @@ def main() -> int:
         binary = app / "Contents/MacOS/NearpaneHost"
         native = session / "native-player"
         native.mkdir(parents=True)
-        audio = native / "Nearpane original native playback.wav"
+        audio = native / "Nearpane original native playback A.wav"
+        alternate = native / "Nearpane original native playback B.wav"
         rate, seconds = 22_050, 90
         # Quiet original three-note arpeggio, created here; no downloaded content.
         samples = array("h")
@@ -63,6 +64,9 @@ def main() -> int:
         with wave.open(str(audio), "wb") as stream:
             stream.setparams((1, 2, rate, 0, "NONE", "not compressed"))
             stream.writeframes(samples.tobytes())
+        with wave.open(str(alternate), "wb") as stream:
+            stream.setparams((1, 2, rate, 0, "NONE", "not compressed"))
+            stream.writeframes(samples[:-rate].tobytes())
         script = """on run argv
 tell application "Music"
     log "NEARPANE_STAGE launch:start"
@@ -70,7 +74,14 @@ tell application "Music"
     log "NEARPANE_STAGE launch:complete volume:start"
     set sound volume to 0
     log "NEARPANE_STAGE volume:complete add:start"
-    set added to add (POSIX file (item 1 of argv))
+    set fixtureList to make new user playlist with properties {name:"Nearpane disposable native switch fixture"}
+    set added to add (POSIX file (item 1 of argv)) to fixtureList
+    set alternateAdded to add (POSIX file (item 2 of argv)) to fixtureList
+    if class of alternateAdded is list then
+        set alternateTrack to item 1 of alternateAdded
+    else
+        set alternateTrack to alternateAdded
+    end if
     log "NEARPANE_STAGE add:complete"
     if class of added is list then
         set fixtureTrack to item 1 of added
@@ -78,17 +89,21 @@ tell application "Music"
         set fixtureTrack to added
     end if
     log "NEARPANE_STAGE play:start"
-    play fixtureTrack
+    if (count of tracks of fixtureList) is not 2 then error "Expected exactly two fixture tracks"
+    set shuffle enabled to false
+    set song repeat to off
+    play fixtureList
     log "NEARPANE_STAGE play:complete readback:start"
     delay 1
-    return (name of current track as text) & linefeed & (player state as text)
+    if (name of current track as text) is not (name of fixtureTrack as text) then error "Unexpected first track"
+    return (name of current track as text) & linefeed & (name of alternateTrack as text) & linefeed & (player state as text)
 end tell
 end run
 """
         script_file = native / "play-local.applescript"
         script_file.write_text(script)
         try:
-            started = subprocess.run(["/usr/bin/osascript", str(script_file), str(audio)], capture_output=True,
+            started = subprocess.run(["/usr/bin/osascript", str(script_file), str(audio), str(alternate)], capture_output=True,
                                      text=True, timeout=30)
         except subprocess.TimeoutExpired as error:
             def decoded(value: bytes | str | None) -> str:
@@ -114,13 +129,13 @@ end run
         if started.returncode:
             raise RuntimeError("Apple Music local playback setup failed: " + started.stderr.strip())
         rows = started.stdout.strip().splitlines()
-        if len(rows) < 2 or rows[-1] != "playing" or len(owned) != 1:
+        if len(rows) != 3 or rows[0] == rows[1] or rows[-1] != "playing" or len(owned) != 1:
             raise RuntimeError("Apple Music did not confirm the original local file was playing")
-        title = "\n".join(rows[:-1])
+        title, alternate_title, _ = rows
         player_pid = next(iter(owned))
-        (native / "input.json").write_text(json.dumps({"playerPID": player_pid, "expectedTitle": title}))
+        (native / "input.json").write_text(json.dumps({"playerPID": player_pid, "expectedTitle": title, "alternateTitle": alternate_title}))
         result["musicPlaybackConfirmed"] = True
-        result["originalAudioSeconds"] = seconds
+        result["originalAudioSeconds"] = [seconds, seconds - 1]
         result["physicalInputTest"] = False
         env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(repo))
         with (output / "native-player.log").open("w") as log:
