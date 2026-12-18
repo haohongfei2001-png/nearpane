@@ -1,73 +1,97 @@
-name: Stable settings experience
+# Isolated QA branch variant of the registered stable-settings workflow.
+# Do not merge this scratch-only replacement into the product branch.
+name: Stable 137 native desktop round trip
+run-name: Stable 137 desktop A-B-A from build ${{ inputs.candidate_run }}
 on:
-  push:
-    branches: [feature/stable-settings]
-    paths:
-      - Package.swift
-      - Sources/**
-      - Products/**
-      - Tests/**
-      - Dependencies/**
-      - scripts/acceptance/stable-settings/**
-      - .github/workflows/stable-settings.yml
   workflow_dispatch:
+    inputs:
+      candidate_run:
+        description: Actions run ID with the source-matched engineering-only artifact
+        required: true
+        type: string
+        default: '50303552634'
 permissions:
+  actions: read
   contents: read
-concurrency:
-  group: stable-settings-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  native:
+  ordinary-desktops:
+    if: github.ref_name == 'qa/0.0.16-spaces-137'
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 12
+    env:
+      RUNNER_ENVIRONMENT: ${{ runner.environment }}
+      USAGE_SOURCE: 056e3b755ee437189023010e00af6669e1be493c
+      USAGE_VERSION: '0.0.16'
+      USAGE_BUILD: '137'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
-        id: native-cache
-        with:
-          path: |
-            .build/native
-            .build/app-native
-            .build/cache
-            .build/domain-cache-v1
-            .build/update-runtime
-            .build/window-engine
-            .build/helper-runtime
-          key: stable-settings-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: |
-            stable-settings-${{ runner.os }}-${{ runner.arch }}-
-            experience-v24-${{ runner.os }}-${{ runner.arch }}-
-            workbench-v1-${{ runner.os }}-${{ runner.arch }}-
-      - name: Prepare pinned native dependencies
-        run: CARGO_HOME="$PWD/.build/window-engine/cargo-home" cargo fetch --manifest-path Engine/nearpane-window-engine/Cargo.toml --locked
-      - name: Verify navigation and durable preferences
+      - name: Bind and verify the existing engineering build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN: ${{ inputs.candidate_run }}
         run: |
-          mkdir -p build/stable-settings-evidence
-          set -o pipefail
-          bash scripts/test.sh --no-parallel --filter 'SettingsExperienceTests|SettingsPreferencePersistenceTests|SettingsPlacementPersistenceTests|MainWindowNavigationTests|PanelGlassSettingsTests|FullscreenToolSettingsTests|StableNotebookIntegrationTests|ConfigurationTests|arrivalsExpiryAndHeightChangesPreserveTheActualHistoricalImageOffset|restartRestoresOnlyTheSelectedSystemFolderAndStopRevokesConsent|liveDirectoryChangePausesUntilOriginalPickerGrantCanBeRechecked|unsupportedScreenshotReportsTheFileIssueAndKeepsTheDirectoryWatch' 2>&1 | tee build/stable-settings-evidence/tests.log
-      - name: Build an isolated native candidate
+          set -euo pipefail
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$(uname -m)" == arm64 && "$CANDIDATE_RUN" =~ ^[1-9][0-9]+$ ]]
+          mkdir -p evidence
+          base="repos/$GITHUB_REPOSITORY/actions"
+          gh api "$base/runs/$CANDIDATE_RUN" > "$RUNNER_TEMP/candidate-run.json"
+          jq -e --arg source "$USAGE_SOURCE" '.head_sha == $source and .status == "completed" and .conclusion == "success"' "$RUNNER_TEMP/candidate-run.json" >/dev/null
+          gh api "$base/runs/$CANDIDATE_RUN/artifacts?per_page=100" > "$RUNNER_TEMP/candidate-artifacts.json"
+          jq -e '.artifacts | map(select(.name == "Nearpane-0.0.16-137-engineering-only" and .expired == false)) | if length == 1 then .[0] else error("Expected one unexpired 137 engineering artifact") end | {id, name, digest, size_in_bytes}' "$RUNNER_TEMP/candidate-artifacts.json" > evidence/artifact.json
+          id="$(jq -er '.id' evidence/artifact.json)"
+          digest="$(jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))' evidence/artifact.json)"
+          gh api "$base/artifacts/$id/zip" > "$RUNNER_TEMP/candidate.zip"
+          python3 -B audit/qualify-137.py "$RUNNER_TEMP/candidate.zip" "$USAGE_SOURCE" "$digest" "$RUNNER_TEMP/package.zip" > evidence/candidate.json
+          ditto -x -k "$RUNNER_TEMP/package.zip" "$RUNNER_TEMP/probe-app"
+          app="$RUNNER_TEMP/probe-app/Nearpane.app"
+          codesign --verify --strict --deep "$app" > evidence/code-seal.txt 2>&1
+          echo "APP=$app" >> "$GITHUB_ENV"
+      - name: Switch actual ordinary desktops and click the same product board
         run: |
-          set -o pipefail
-          bash scripts/build-app.sh debug 2>&1 | tee build/stable-settings-evidence/build.log
-          python3 -B scripts/verify-packages.py build/debug/Nearpane.app | tee build/stable-settings-evidence/packages.log
-      - name: Exercise settings controls and capture native pages
-        run: python3 -B scripts/acceptance/stable-settings/run.py build/debug/Nearpane.app
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
-        if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}
-        with:
-          path: |
-            .build/native
-            .build/app-native
-            .build/cache
-            .build/domain-cache-v1
-            .build/update-runtime
-            .build/window-engine
-            .build/helper-runtime
-          key: ${{ steps.native-cache.outputs.cache-primary-key }}
+          set -euo pipefail
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted ]]
+          xcrun swiftc -swift-version 5 audit/spaces-137.swift -o "$RUNNER_TEMP/spaces-137" > evidence/compile.log 2>&1
+          /usr/bin/open -g "$APP"
+          sleep 2
+          unset NP_SPACE_NOTE
+          rc=0
+          "$RUNNER_TEMP/spaces-137" "$APP" "$PWD/evidence/native" > evidence/observer.log 2>&1 || rc=$?
+          python3 - "$rc" <<'PY'
+          import json, sys
+          from pathlib import Path
+          out = Path("evidence")
+          file = out / "native/summary.json"
+          raw = json.loads(file.read_text()) if file.exists() else {}
+          candidate = json.loads((out / "candidate.json").read_text())
+          witness = "VERIFIED_BY_TWO_MARKERS_AND_CLOSED_OVERVIEW"
+          memo = "nearpane-domain-com.holdsnow.nearpane.memo"
+          round_trip = raw.get("spaceStatus") == raw.get("returnStatus") == witness
+          asserted = (raw.get("source"), raw.get("version"), raw.get("build"))
+          matching = asserted == (candidate["sourceRevision"], candidate["version"], candidate["build"])
+          on_each = {k: memo in raw.get(k, []) for k in ("controlsOnA", "controlsOnB", "controlsAfterReturn")}
+          clicked = raw.get("domainAfterReturn") == "NOTEBOOK_OPENED_IN_SAME_PANEL" and raw.get("clickedControl") == memo
+          ready = matching and round_trip and int(sys.argv[1]) == 0
+          if not ready or raw.get("domainAfterReturn") == "NOTEBOOK_ALREADY_OPEN_BASELINE":
+              status = "NOT_VERIFIED"
+          elif all(on_each.values()) and clicked:
+              status = "PASS"
+          else:
+              status = "FAIL"
+          result = {"status": status, "sourceRevision": candidate["sourceRevision"],
+                    "observerExit": int(sys.argv[1]), "nativeSummaryPresent": file.exists(),
+                    "matchingCandidate": matching, "verifiedRoundTrip": round_trip,
+                    "notebookButtonVisible": on_each, "openedNotebookInSamePanel": clicked,
+                    "reason": raw.get("reason"), "scope": "one hosted ordinary desktop round trip and real click; not fullscreen, multiple displays, or soak"}
+          (out / "spaces-verdict.json").write_text(json.dumps(result, indent=2) + "\n")
+          print(json.dumps(result))
+          sys.exit(0 if status == "PASS" else 1)
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: Nearpane-stable-settings-${{ github.sha }}
-          path: build/stable-settings-evidence
+          name: Nearpane-137-ordinary-desktop-round-trip
+          path: evidence
+          retention-days: 7
+          if-no-files-found: ignore
