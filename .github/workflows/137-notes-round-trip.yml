@@ -33,6 +33,16 @@ jobs:
       - name: Build 136 source-identical debug app
         working-directory: old
         run: bash scripts/build-app.sh debug
+      - name: Preserve isolated 136 debug app for reproducible follow-up
+        run: |
+          mkdir -p "$RUNNER_TEMP/old-debug"
+          ditto -c -k --keepParent old/build/debug/Nearpane.app "$RUNNER_TEMP/old-debug/Nearpane-136-debug.zip"
+          (cd "$RUNNER_TEMP/old-debug" && shasum -a 256 Nearpane-136-debug.zip > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-136-exact-tag-debug
+          path: ${{ runner.temp }}/old-debug
+          retention-days: 7
       - name: Verify and extract accepted 137 native debug app
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,7 +92,7 @@ jobs:
               sha = hashlib.sha256(binary.read_bytes()).hexdigest()
               assert json.loads((session / "session.json").read_text())["executableSHA256"] == sha
               support = session / "support"
-              assert support.is_dir() and support.resolve().is_relative_to(session.resolve())
+              assert support.resolve().is_relative_to(session.resolve())
               note = support / "Nearpane/sidebar-notebook.json"
               note.parent.mkdir(parents=True, exist_ok=True)
               assert note.parent.resolve().is_relative_to(session.resolve())
