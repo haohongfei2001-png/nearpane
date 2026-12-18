@@ -268,10 +268,15 @@ public actor NetEaseLyricsProvider: ManagedLyricSource {
         // returned recording must still pass the full original identity check.
         if !artist.isEmpty { variants.append((title, "")) }
         var seen = Set<String>()
-        return Array(variants.compactMap { title, artist in
+        let distinct = variants.compactMap { title, artist -> String? in
             let query = [title, artist].filter { !$0.isEmpty }.joined(separator: " ")
             return seen.insert(query).inserted ? query : nil
-        }.prefix(4))
+        }
+        guard distinct.count > 4, !artist.isEmpty else { return Array(distinct.prefix(4)) }
+        // Reserve one of the four requests for title-only recovery. Mixed
+        // scripts and platform-specific credits can otherwise exhaust all
+        // slots with artist-qualified queries. The full identity gate stays.
+        return Array(distinct.filter { $0 != title }.prefix(3)) + [title]
     }
 
     private func evidence(_ song: Song, _ request: LyricDomain.Request) -> LyricDomain.MatchEvidence {

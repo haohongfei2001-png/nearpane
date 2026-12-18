@@ -29,7 +29,7 @@ actor NetEaseFixtureTransport: LyricsHTTPTransport {
             if case .noResults = reply { return try json(["code": 200, "result": ["songCount": 0]]) }
             if case .titleOnly = reply {
                 let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "s" }?.value
-                if query != "远方的灯" { return try json(["code": 200, "result": ["songCount": 0]]) }
+                if query != "远方的灯" && query != "远方的燈" { return try json(["code": 200, "result": ["songCount": 0]]) }
             }
             if case .denseThenTraditional = reply {
                 let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "s" }?.value
@@ -214,6 +214,23 @@ struct NetEaseLyricsProviderTests {
             let candidates = try await provider(NetEaseFixtureTransport(mode)).search(request())
             #expect(candidates.map(\.providerRecordID) == [expected])
         }
+    }
+
+    @Test func mixedScriptAndCombinedCreditsLeaveOneBoundedTitleOnlyQuery() async throws {
+        let transport = NetEaseFixtureTransport(.titleOnly)
+        let lookup = request(title: "远方的燈", artist: "示例歌手 / 合作者")
+        let results = try await provider(transport).search(lookup)
+        let candidate = try #require(results.first)
+        #expect(candidate.providerRecordID == "2718")
+        #expect(LyricMatcher().mayAutomaticallyAccept(candidate.evidence))
+        let requests = await transport.requests
+        let queries = requests.compactMap { request -> String? in
+            guard let url = request.url, url.path == "/api/search/get" else { return nil }
+            return URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "s" }?.value
+        }
+        #expect(queries.count <= 4 && Set(queries).count == queries.count)
+        #expect(queries.last == "远方的燈")
     }
 
     @Test func sixMissingRecordingsLeaveRoomForAScriptOnlyHit() async throws {
