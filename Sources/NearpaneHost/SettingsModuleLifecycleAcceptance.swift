@@ -468,7 +468,7 @@ enum SettingsModuleLifecycleAcceptance {
         }
     }
 
-    private static func waitUntil(_ condition: () -> Bool) async -> Bool {
+    static func waitUntil(_ condition: () -> Bool) async -> Bool {
         for _ in 0..<40 {
             if condition() { return true }
             try? await Task.sleep(for: .milliseconds(50))
@@ -603,7 +603,8 @@ enum SettingsModuleLifecycleAcceptance {
     }
 
     private static let searchPlaceholders = ["notebook-search": "搜索记事本",
-        "tasks-search": "搜索待办", "file-archive-search": "搜索文件名、来源或编号"]
+        "tasks-search": "搜索待办", "file-archive-search": "搜索文件名、来源或编号",
+        "screenshot-archive-search": "搜索截图"]
 
     /// Keep retained lazy-row objects in diagnostics, but distinguish them from
     /// actual visible editors using the native view's hidden state and clipping.
@@ -648,14 +649,14 @@ enum SettingsModuleLifecycleAcceptance {
         return matches.count == 1 ? matches[0] : nil
     }
 
-    private static func enterSearch(_ text: String, identifier: String, in window: NSWindow, output: URL) async throws -> Bool {
+    static func enterSearch(_ text: String, identifier: String, in window: NSWindow, output: URL, evidenceSuffix: String = "") async throws -> Bool {
         var evidence: Facts = ["identifier": identifier, "placeholder": searchPlaceholders[identifier] ?? "",
             "method": "Unique native NSTextField placeholder, AppKit mouse events and NSTextInputClient.insertText",
             "directModelWrite": false, "textReadback": false]
         defer {
             evidence["nodesAfter"] = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
             if let data = try? JSONSerialization.data(withJSONObject: evidence, options: [.prettyPrinted, .sortedKeys]) {
-                try? data.write(to: output.appendingPathComponent("lifecycle-search-" + identifier + ".json"), options: .atomic)
+                try? data.write(to: output.appendingPathComponent("lifecycle-search-" + identifier + evidenceSuffix + ".json"), options: .atomic)
             }
         }
         guard let field = nativeSearchField(identifier, in: window) else { return false }
