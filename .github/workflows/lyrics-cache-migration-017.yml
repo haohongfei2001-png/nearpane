@@ -1,0 +1,32 @@
+name: Lyrics legacy cache migration regression
+on:
+  push:
+    branches: [fix/0.0.17-lyrics-cache-migration-ci]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 5
+      - name: Prepare pinned native dependencies
+        run: CARGO_HOME="$PWD/.build/window-engine/cargo-home" cargo fetch --manifest-path Engine/nearpane-window-engine/Cargo.toml --locked
+      - name: Run production repository regression
+        run: bash scripts/test.sh --no-parallel --filter 'oldAutomaticInstrumentalCache|oldInstrumentalCache|explicitInstrumentalBinding'
+      - name: Confirm the old repository fails the new regression
+        run: |
+          old=a7cb9347150bafe90e96a5cf3d3e0b901793b827
+          file=Products/LyricTile/Sources/LyricServices/LyricRepository.swift
+          git show "$old:$file" > "$file"
+          if bash scripts/test.sh --no-parallel --filter oldAutomaticInstrumentalCacheSurvivesOfflineThenPromotesVerifiedWordsOnNextLaunch > "$RUNNER_TEMP/nearpane-instrumental-red.log" 2>&1; then
+            cat "$RUNNER_TEMP/nearpane-instrumental-red.log"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/nearpane-instrumental-red.log"
+          grep -E 'Expectation failed|Issue recorded' "$RUNNER_TEMP/nearpane-instrumental-red.log"
+          grep -E 'oldAutomaticInstrumentalCacheSurvivesOfflineThenPromotesVerifiedWordsOnNextLaunch.*failed' "$RUNNER_TEMP/nearpane-instrumental-red.log"
