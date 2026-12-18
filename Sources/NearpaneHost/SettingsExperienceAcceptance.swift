@@ -220,6 +220,19 @@ enum SettingsExperienceAcceptance {
             try await input("screenshot-archive-select", "enter-screenshot-batch-selection", expected: {
                 contentVisible("screenshot-archive-select-all")
             })
+            let searchID = "screenshot-archive-search"
+            let noMatch = try await SettingsModuleLifecycleAcceptance.enterSearch(
+                "np-test-unmatched-screenshot-8d42", identifier: searchID, in: window, output: output)
+            let filtered = await SettingsModuleLifecycleAcceptance.waitUntil {
+                UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window).contains { row in
+                    ["label", "title", "value"].contains { (row[$0] as? String) == "没有匹配的截图" }
+                }
+            }
+            check("screenshot-search-filters-in-batch", noMatch && filtered,
+                  "Mouse focus and native text input produce the empty filtered screenshot view.")
+            let cleared = try await SettingsModuleLifecycleAcceptance.enterSearch(
+                "", identifier: searchID, in: window, output: output, evidenceSuffix: "-clear")
+            check("screenshot-search-clears-in-batch", cleared, "Native keyboard editing restores the empty query.")
             try await input("screenshot-archive-select-all", "select-loaded-screenshots", expected: {
                 UnifiedWorkbenchAcceptance.nativeControlObservations("screenshot-archive-delete-selected",
                     named: ["删除所选截图"], roles: ["AXButton"], in: window)
