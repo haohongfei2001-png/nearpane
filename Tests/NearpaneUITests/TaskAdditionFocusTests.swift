@@ -8,6 +8,34 @@ import Testing
 /// the application or post global keyboard events.
 @MainActor @Suite(.serialized)
 struct TaskAdditionFocusTests {
+    @Test func emptyNarrowBoardGuidesTheFirstTaskAndRestoresTheCueAfterCancel() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let size = CGSize(width: 168, height: 90)
+        let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook)
+            .frame(width: size.width, height: size.height).environment(\.accessibilityEnabled, true))
+        let panel = makePanel(size: size)
+        defer { panel.close() }
+        panel.contentView = host
+        panel.makeKeyAndOrderFront(nil)
+        try await settle(host) { accessibilityNode(host, identifier: "task-board-empty") != nil }
+        let add = try #require(accessibilityNode(host, identifier: "task-board-add"))
+        _ = performPress(add)
+        try await settle(host) {
+            guard let id = notebook.taskDrafts.first?.id else { return false }
+            return (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == "task-board-editor-" + id.uuidString
+                && accessibilityNode(host, identifier: "task-board-empty") == nil
+        }
+        let draft = try #require(panel.firstResponder as? NotebookTextEditor.TextView)
+        draft.cancelOperation(nil)
+        try await settle(host) {
+            notebook.taskDrafts.isEmpty && accessibilityNode(host, identifier: "task-board-empty") != nil
+        }
+        #expect(notebook.taskRecords.isEmpty)
+    }
+
     @Test func escapeCancelsAnExistingTaskRewriteButNeverRollsBackANewerPeerEdit() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
