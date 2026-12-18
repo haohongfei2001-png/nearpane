@@ -112,6 +112,7 @@ public actor LyricRepository {
         let state = networkRequestState
         let request = LyricDomain.Request(requestID: UUID(), selection: selection)
         var untimedFallback: (LyricDomain.Document, any ManagedLyricSource)?
+        var instrumentalFallback: (LyricDomain.Document, any ManagedLyricSource)?
         var alternatives: [LyricDomain.Candidate] = []
         var seen = Set<CandidateKey>()
         var failure: (any Error)?
@@ -122,13 +123,17 @@ public actor LyricRepository {
                 try ensureNetworkCurrent(selection, state: state)
                 switch result {
                 case .document(let document):
-                    if document.timingLevel != .none || (document.instrumental && untimedFallback == nil) {
+                    if document.instrumental {
+                        // A catalogue can mark a matching record instrumental
+                        // even when another catalogue has the actual lyrics.
+                        if instrumentalFallback == nil { instrumentalFallback = (document, source) }
+                    } else if document.timingLevel != .none {
                         try await cacheAutomatic(document, using: source, for: selection, state: state)
                         return result
+                    } else if untimedFallback == nil {
+                        // Prefer synchronized words, but keep reliable plain text.
+                        untimedFallback = (document, source)
                     }
-                    // A reliable plain-text result remains usable, but should
-                    // not hide a synchronized result from a later catalogue.
-                    if !document.instrumental && untimedFallback == nil { untimedFallback = (document, source) }
                 case .candidates(let candidates):
                     for candidate in candidates where seen.insert(CandidateKey(candidate)).inserted {
                         alternatives.append(candidate)
@@ -150,6 +155,16 @@ public actor LyricRepository {
             return .document(document)
         }
         if !alternatives.isEmpty { return .candidates(orderedChoices(alternatives)) }
+        if let (document, source) = instrumentalFallback {
+            // A temporary outage is not confirmation that no words exist.
+            // Keep the currently usable status without persisting that guess.
+            if failure == nil {
+                try await cacheAutomatic(document, using: source, for: selection, state: state)
+            }
+            try ensureNetworkCurrent(selection, state: state)
+            guard !isRejected(document, for: selection.recording) else { throw LyricContentError.rejected }
+            return .document(document)
+        }
         if let failure { throw failure }
         if sources.isEmpty { throw LyricDomain.SourceFailure.accessUnavailable }
         if state.cacheEpoch == cacheEpoch, hasSearchMetadata(selection.recording) {
