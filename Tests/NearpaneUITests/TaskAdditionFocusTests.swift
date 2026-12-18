@@ -36,6 +36,32 @@ struct TaskAdditionFocusTests {
         #expect(notebook.taskRecords.isEmpty)
     }
 
+    @Test func longTaskUsesTheActualEditorWidthOnANarrowNativePanel() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let body = "把需要发送的材料全部检查一遍再提交最终版本"
+        let id = try #require(notebook.appendTaskBlock(body: body))
+        let size = CGSize(width: 150, height: 210)
+        let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook)
+            .frame(width: size.width, height: size.height))
+        let panel = makePanel(size: size)
+        defer { panel.close() }
+        panel.contentView = host
+        panel.makeKeyAndOrderFront(nil)
+        let identifier = "task-board-editor-" + id.uuidString
+        try await settle(host) { editor(in: host, id: identifier)?.enclosingScrollView != nil }
+        let text = try #require(editor(in: host, id: identifier))
+        let viewport = try #require(text.enclosingScrollView)
+        let actualWidth = viewport.frame.width
+        try #require(actualWidth > 0 && actualWidth < 80)
+        let expected = SidebarNotebook.taskRowHeight(body, width: actualWidth, isSidebar: true)
+        let previous = SidebarNotebook.taskRowHeight(body, width: 80, isSidebar: true)
+        try #require(expected > previous)
+        #expect(abs(viewport.frame.height - expected) <= 1)
+    }
+
     @Test func escapeCancelsAnExistingTaskRewriteButNeverRollsBackANewerPeerEdit() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

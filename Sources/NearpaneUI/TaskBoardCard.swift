@@ -200,7 +200,7 @@ struct TaskBoardRow: View {
                 },
                 revision: notebook.taskRevision, session: editorSession,
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
-                .frame(height: SidebarNotebook.taskRowHeight(task.body, width: max(80, width - 60), isSidebar: isSidebar))
+                .frame(height: SidebarNotebook.taskRowHeight(task.body, width: max(1, width - 60), isSidebar: isSidebar))
                 .opacity(task.isCompleted && !completedOnly ? 0.5 : 1)
             NativeActionButton(symbol: "trash", label: "删除待办",
                 identifier: "task-board-delete-" + task.id.uuidString, symbolSize: 12,
