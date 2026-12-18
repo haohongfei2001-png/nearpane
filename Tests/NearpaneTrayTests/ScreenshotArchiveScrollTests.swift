@@ -580,6 +580,11 @@ struct ScreenshotArchiveScrollTests {
                 }
             }
         }
+        let namedButton = [
+            "screenshot-archive-select-all": ["全选已载入"],
+            "screenshot-archive-delete-selected": ["删除所选截图", "正在删除"]
+        ][identifier] ?? []
+        var matchingButtons: [CGRect: NSObject] = [:]
         var visited = Set<ObjectIdentifier>()
         while let object = pending.popLast(), visited.count < 1000 {
             guard !(object is NSApplication), visited.insert(ObjectIdentifier(object)).inserted,
@@ -587,6 +592,15 @@ struct ScreenshotArchiveScrollTests {
             if let other = value as? NSWindow, other !== window { continue }
             if (property(value, "accessibilityIdentifier") as? String
                 ?? legacyProperty(value, "AXIdentifier") as? String) == identifier { return value }
+            if !namedButton.isEmpty,
+               (property(value, "accessibilityRole") as? String ?? legacyProperty(value, "AXRole") as? String) == "AXButton" {
+                let names = [property(value, "accessibilityLabel"), property(value, "accessibilityTitle"),
+                             property(value, "accessibilityValue")].compactMap { $0 as? String }
+                let bounds = frame(value)
+                if names.contains(where: namedButton.contains), !bounds.isEmpty, window.frame.contains(bounds) {
+                    matchingButtons[bounds] = value
+                }
+            }
             for (name, attribute) in [("accessibilityChildren", "AXChildren"), ("accessibilityContents", "AXContents"),
                 ("accessibilityVisibleChildren", "AXVisibleChildren"),
                 ("accessibilityChildrenInNavigationOrder", "AXChildrenInNavigationOrder")] {
@@ -594,7 +608,7 @@ struct ScreenshotArchiveScrollTests {
                     ?? legacyProperty(value, attribute) as? [AnyObject] { pending.append(contentsOf: children) }
             }
         }
-        return nil
+        return matchingButtons.count == 1 ? matchingButtons.values.first : nil
     }
 
     private func property(_ object: NSObject, _ name: String) -> AnyObject? {
