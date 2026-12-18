@@ -176,6 +176,10 @@ struct TaskBoardRow: View {
     @TaskBoardState var editorSession = NotebookTextEditor.Session()
 
     var body: some View {
+        let editorWidth = max(1, width - 60)
+        let shownHeight = SidebarNotebook.taskRowHeight(task.body, width: editorWidth, isSidebar: isSidebar)
+        let hasMoreText = isSidebar && !task.isEmpty
+            && SidebarNotebook.taskRowHeight(task.body, width: editorWidth, isSidebar: false) > shownHeight
         HStack(alignment: .top, spacing: 6) {
             NativeActionButton(symbol: task.isCompleted ? "checkmark.circle" : "circle",
                 label: task.isCompleted ? "取消完成" : "完成待办",
@@ -200,7 +204,7 @@ struct TaskBoardRow: View {
                 },
                 revision: notebook.taskRevision, session: editorSession,
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
-                .frame(height: SidebarNotebook.taskRowHeight(task.body, width: max(1, width - 60), isSidebar: isSidebar))
+                .frame(height: shownHeight)
                 .opacity(task.isCompleted && !completedOnly ? 0.5 : 1)
             NativeActionButton(symbol: "trash", label: "删除待办",
                 identifier: "task-board-delete-" + task.id.uuidString, symbolSize: 12,
@@ -215,6 +219,19 @@ struct TaskBoardRow: View {
                     return notebook.taskRecovery.delete(task.id)
                 })
                 .frame(width: 24, height: 28)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if hasMoreText {
+                // Use the existing action gutter so the cue neither covers
+                // the editable text nor changes the compact row height.
+                Text("…")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24)
+                    .accessibilityLabel("还有内容，可在待办内滚动查看")
+                    .accessibilityIdentifier("task-board-text-overflow-" + task.id.uuidString)
+                    .allowsHitTesting(false)
+            }
         }
     }
 

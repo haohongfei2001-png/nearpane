@@ -361,6 +361,14 @@ struct TaskPresentationContinuityTests {
         #expect(visibleTaskIDs(in: sidebar, scroll: sidebarScroll) == pendingIDs)
         let shortPaper = try #require(taskEditor(long.id, in: sidebar)?.enclosingScrollView)
         #expect(shortPaper.contentView.bounds.height <= 80 && shortPaper.contentView.bounds.height < viewportHeight)
+        let overflowIdentifier = "task-board-text-overflow-" + long.id.uuidString
+        let overflow = try #require(node(overflowIdentifier, in: sidebar))
+        #expect((value(overflow, "accessibilityLabel", legacy: "AXDescription") as? String) == "还有内容，可在待办内滚动查看"
+            || (value(overflow, "accessibilityTitle", legacy: "AXTitle") as? String) == "还有内容，可在待办内滚动查看")
+        for id in pendingIDs where id != long.id {
+            #expect(node("task-board-text-overflow-" + id.uuidString, in: sidebar) == nil)
+        }
+        #expect(node(overflowIdentifier, in: host) == nil)
 
         var samples: [[String: Any]] = []
         if let path = ProcessInfo.processInfo.environment["NEARPANE_VISUAL_V2_SAMPLE_DIR"] {
