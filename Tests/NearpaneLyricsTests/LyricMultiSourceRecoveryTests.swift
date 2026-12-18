@@ -43,11 +43,13 @@ actor MultisourceFixtureProvider: ManagedLyricSource {
     func setResponse(_ value: Response) { response = value }
     func lookupCalls() -> [String] { calls }
     func suspendNextLookup() { pauseNext = true }
+    func hasSuspendedLookup() -> Bool { paused != nil }
     func waitUntilSuspended() async {
         if paused != nil { return }
         await withCheckedContinuation { observers.append($0) }
     }
     func resumeLookup() {
+        pauseNext = false
         paused?.resume()
         paused = nil
     }
@@ -368,6 +370,59 @@ struct LyricMultiSourceRecoveryTests {
             #expect(model.playbackCue?.text == expected)
             #expect(model.frame.phase == .syncedLine)
         }
+    }
+
+    /// The app model must retire the previous visible text while the new
+    /// recording's lookup is deliberately held. No real player or network.
+    @Test @MainActor func switchingTracksClearsVisibleLyricsBeforeTheNextLookupCompletes() async throws {
+        let root = temporaryRoot()
+        let suite = "nearpane-lyric-pending-switch-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let source = MultisourceFixtureProvider("fixture.pending-switch",
+            text: "[00:00.00]Authored lyrics for track A only\n[00:05.00]Still track A only")
+        let repository = LyricRepository(storageURL: root, sources: [source])
+        let model = LyricAppModel(repository: repository, defaults: defaults)
+        defer { model.receive(.empty) }
+        let session = UUID()
+        func snapshot(generation: UInt64, title: String) -> PlaybackSnapshot {
+            let recording = LyricDomain.RecordingIdentity(fingerprint: "fixture:pending-switch:\(generation)",
+                platformIDs: [], isrc: nil, title: title, artists: ["Fixture Artist"], album: "Fixture Album",
+                durationMS: 180_000, versionTags: [])
+            let selection = LyricDomain.Selection(playerBundleID: PlayerID.appleMusic.bundleID,
+                sessionID: session, generation: generation, recording: recording)
+            let anchor = LyricDomain.PlaybackAnchor(selection: selection, positionMS: 1_000,
+                observedAt: PlaybackClock.now(), playbackRate: 0, state: .paused,
+                quality: .verifiedSourceAnchor, expectedErrorMS: 0)
+            return .init(player: .appleMusic, selection: selection, anchor: anchor, state: .paused)
+        }
+        model.receive(snapshot(generation: 1, title: "Synthetic Multisource Song"))
+        await model.lyricTask?.value
+        #expect(model.playbackCue?.text == "Authored lyrics for track A only")
+        await source.suspendNextLookup()
+        model.receive(snapshot(generation: 2, title: "A Distinct Track without a Matching Lyric"))
+        let lookup = model.lyricTask
+        #expect(lookup != nil)
+        #expect(model.snapshot.selection?.generation == 2)
+        #expect(model.isResolving)
+        #expect(model.document == nil)
+        #expect(model.playbackCue == nil)
+        #expect(model.frame.presentedCues.isEmpty)
+        // The production request itself has gone to the provider. Use a
+        // bounded observer instead of leaving a test stalled on a continuation.
+        for _ in 0..<100 {
+            if await source.hasSuspendedLookup() { break }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await source.hasSuspendedLookup())
+        #expect(model.isResolving && model.frame.presentedCues.isEmpty)
+        await source.resumeLookup()
+        await lookup?.value
+        #expect(!model.isResolving)
+        #expect(model.document == nil && model.playbackCue == nil)
     }
 
     @Test func timedSameRecordingWinsOverPlainTextAndIsTheOnlyCachedChoice() async throws {
