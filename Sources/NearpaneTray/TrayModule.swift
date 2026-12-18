@@ -132,6 +132,10 @@ public final class TrayModule: HostModule {
     @ObservationIgnored var warehouseScrollAnchor: TrayWarehouseAnchor?
     private(set) var browsingWarehouse = false
     public private(set) var captureSessionActive = false
+    /// Presentation-only query; automatic board changes cannot cancel a capture or drag.
+    public var blocksAutomaticBoardPresentation: Bool {
+        captureSessionActive || pendingBoardCapture != nil || pointer.isHolding || !dragOriginalUses.isEmpty
+    }
     @ObservationIgnored private var pendingBoardCapture: Task<Void, Never>?
     private var reattachmentIntents: [UUID: (revision: Int64, operationID: UUID)] = [:]
     private(set) var files: [SavedTrayFile] = []

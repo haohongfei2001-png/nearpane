@@ -594,7 +594,8 @@ public final class FileTrayModule: HostModule {
         return drag.origin.matches(count: providers.count, revision: NSPasteboard(name: .drag).changeCount)
     }
 
-    @discardableResult public func importDroppedFiles(_ providers: [NSItemProvider], alreadyPresented: Bool = false) -> Bool {
+    @discardableResult public func importDroppedFiles(_ providers: [NSItemProvider], alreadyPresented: Bool = false,
+        onFirstSaved: (@MainActor () -> Void)? = nil) -> Bool {
         guard active else { return false }
         let providers = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
         guard !providers.isEmpty else { return false }
@@ -611,9 +612,13 @@ public final class FileTrayModule: HostModule {
                     // Preserve the batch's drag order even if URL providers
                     // answer in reverse order. Never delay an available copy.
                     let date = admitted.addingTimeInterval(Double(index - providers.count) / 1_000_000)
+                    let hadSavedFile = !imported.isEmpty
                     if let failure = await save(url, admittedAt: date, request: request, acceptedGeneration: token,
-                               expected: reply.fingerprint, announce: !alreadyPresented, imported: &imported) {
+                               expected: reply.fingerprint, announce: !alreadyPresented && onFirstSaved == nil, imported: &imported) {
                         failures.append((index, failure))
+                    }
+                    if !hadSavedFile, !imported.isEmpty, active, generation == token, importRevision == request {
+                        onFirstSaved?()
                     }
                 case .failed(let message):
                     failures.append((index, message))
@@ -848,6 +853,8 @@ private struct FileBoardScrollSample: Equatable {
     private(set) var interaction: (key: UUID, projection: FileBoardProjection)?
 
     public init() {}
+
+    public var hasActiveInteraction: Bool { interaction != nil }
 
     func beginInteraction(_ key: UUID, projection: FileBoardProjection) {
         interaction = (key, projection)
