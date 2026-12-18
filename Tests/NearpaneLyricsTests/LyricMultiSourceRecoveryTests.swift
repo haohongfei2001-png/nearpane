@@ -217,6 +217,84 @@ struct LyricMultiSourceRecoveryTests {
         #expect(try await resolved(offline, song).instrumental)
     }
 
+    private func setLegacyInstrumentalRetry(in root: URL, to value: Double? = nil) throws {
+        // Model the previous index precisely: this optional field does not
+        // exist, while the persisted instrumental envelope remains untouched.
+        let url = root.appendingPathComponent("index-v1.json")
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var automatic = try #require(json["automatic"] as? [String: [String: Any]])
+        let key = try #require(automatic.keys.first)
+        if let value { automatic[key]?["instrumentalRecheckAfter"] = value }
+        else { automatic[key]?.removeValue(forKey: "instrumentalRecheckAfter") }
+        json["automatic"] = automatic
+        try JSONSerialization.data(withJSONObject: json).write(to: url, options: .atomic)
+    }
+
+    @Test func oldAutomaticInstrumentalCacheSurvivesOfflineThenPromotesVerifiedWordsOnNextLaunch() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let instrumental = MultisourceFixtureProvider("fixture.instrumental", instrumental: true)
+        let words = MultisourceFixtureProvider("fixture.vocal")
+        let song = selection()
+        let prior = LyricRepository(storageURL: root, sources: [instrumental])
+        #expect(try await resolved(prior, song).instrumental)
+        try setLegacyInstrumentalRetry(in: root)
+        let offline = LyricRepository(storageURL: root, onlineEnabled: false, sources: [instrumental, words])
+        #expect(try await resolved(offline, song).instrumental)
+        #expect(await words.lookupCalls().isEmpty)
+        let upgraded = LyricRepository(storageURL: root, sources: [instrumental, words])
+        #expect(try await resolved(upgraded, song).source.providerID == "fixture.vocal")
+        let nextLaunch = LyricRepository(storageURL: root, onlineEnabled: false, sources: [instrumental, words])
+        #expect(try await resolved(nextLaunch, song).source.providerID == "fixture.vocal")
+        #expect(await words.lookupCalls() == ["exact", "fetch"])
+    }
+
+    @Test func oldInstrumentalCacheBacksOffAcrossRestartsAndRechecksOnceWhenDue() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let instrumental = MultisourceFixtureProvider("fixture.instrumental", instrumental: true)
+        let laterSource = MultisourceFixtureProvider("fixture.other", response: .transportFailure)
+        let song = selection()
+        let prior = LyricRepository(storageURL: root, sources: [instrumental])
+        #expect(try await resolved(prior, song).instrumental)
+        try setLegacyInstrumentalRetry(in: root)
+        let upgraded = LyricRepository(storageURL: root, sources: [instrumental, laterSource])
+        #expect(try await resolved(upgraded, song).instrumental)
+        #expect(await laterSource.lookupCalls() == ["exact"])
+        let withinBackoff = LyricRepository(storageURL: root, sources: [instrumental, laterSource])
+        #expect(try await resolved(withinBackoff, song).instrumental)
+        #expect(await laterSource.lookupCalls() == ["exact"])
+        try setLegacyInstrumentalRetry(in: root, to: 0)
+        await laterSource.setResponse(.miss)
+        let due = LyricRepository(storageURL: root, sources: [instrumental, laterSource])
+        #expect(try await resolved(due, song).instrumental)
+        #expect(await laterSource.lookupCalls() == ["exact", "exact", "search"])
+        let confirmed = LyricRepository(storageURL: root, sources: [instrumental, laterSource])
+        #expect(try await resolved(confirmed, song).instrumental)
+        #expect(await laterSource.lookupCalls() == ["exact", "exact", "search"])
+    }
+
+    @Test func explicitInstrumentalBindingWinsOverLegacyAutomaticRecheck() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let instrumental = MultisourceFixtureProvider("fixture.instrumental", instrumental: true)
+        let words = MultisourceFixtureProvider("fixture.vocal")
+        let song = selection()
+        let prior = LyricRepository(storageURL: root, sources: [instrumental])
+        let document = try await resolved(prior, song)
+        try await prior.bind(document, to: song.recording)
+        try setLegacyInstrumentalRetry(in: root)
+        let upgraded = LyricRepository(storageURL: root, sources: [instrumental, words])
+        let result = try await upgraded.resolveForPlayback(song, ignoringNegativeCache: true)
+        #expect(result.isBound)
+        guard case let .document(value) = result.resolution else {
+            Issue.record("Bound instrumental document was not returned")
+            return
+        }
+        #expect(value.instrumental)
+        #expect(await words.lookupCalls().isEmpty)
+    }
+
     @Test func sameTitleAndDurationDoNotMakeCleanAndRadioEditsInterchangeable() {
         func song(_ album: String) -> LyricDomain.RecordingIdentity {
             .init(fingerprint: album, platformIDs: [], isrc: nil, title: "Synthetic Multisource Song",
