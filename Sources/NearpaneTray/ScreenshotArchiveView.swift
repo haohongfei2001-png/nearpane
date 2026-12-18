@@ -226,6 +226,7 @@ private typealias ViewState<T> = State<T>
                     .accessibilityHidden(true)
                 TextField("搜索截图", text: $navigation.query)
                     .textFieldStyle(.plain)
+                    .accessibilityLabel("搜索截图")
                     .accessibilityIdentifier("screenshot-archive-search")
                 if !navigation.query.isEmpty {
                     Button { navigation.query = "" } label: {
