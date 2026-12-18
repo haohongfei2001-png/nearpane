@@ -630,7 +630,7 @@ enum SettingsModuleLifecycleAcceptance {
     /// Plain SwiftUI TextField can expose a real NSTextField / AXTextField with
     /// no accessibility identifier. Match its exact public placeholder instead;
     /// never select an arbitrary text field or write its backing SwiftUI state.
-    private static func nativeSearchField(_ identifier: String, in window: NSWindow) -> NSTextField? {
+    static func nativeSearchField(_ identifier: String, in window: NSWindow) -> NSTextField? {
         guard let placeholder = searchPlaceholders[identifier], window.isVisible,
               let content = window.contentView else { return nil }
         var pending = [content]
