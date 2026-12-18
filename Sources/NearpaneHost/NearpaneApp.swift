@@ -1756,6 +1756,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         // Construct the window through the same path used by the menu and module
         // deep links, including its retained controller and close notifications.
         session.traceStartup("show-settings-begin")
+        let settingsOpenStarted = ContinuousClock().now
         showSettings()
         session.traceStartup("show-settings-end")
         guard let window = settings?.window else { throw CocoaError(.validationMissingMandatoryProperty) }
@@ -1766,7 +1767,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 try await BrowserFullscreenAcceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
             } else if settingsExperience {
                 try await SettingsExperienceAcceptance.run(session: session, host: host, modules: embedded,
-                    navigation: settingsNavigation, window: window, openMainWindow: { [self] in
+                    navigation: settingsNavigation, window: window, initialOpenStarted: settingsOpenStarted,
+                    openMainWindow: { [self] in
                         showSettings()
                         return settings?.window
                     })

@@ -1,5 +1,6 @@
 #if DEBUG && canImport(SaytileKit) && canImport(RiftletCore)
 import AppKit
+import CoreGraphics
 import Foundation
 import NearpaneCore
 import NearpaneUI
@@ -15,7 +16,8 @@ enum SettingsExperienceAcceptance {
 
     static func run(session: NativeAcceptanceSession, host: HostSession,
                     modules: EmbeddedModules, navigation: SettingsNavigation,
-                    window: NSWindow, openMainWindow: () -> NSWindow?) async throws {
+                    window: NSWindow, initialOpenStarted: ContinuousClock.Instant,
+                    openMainWindow: () -> NSWindow?) async throws {
         let output = session.directory.appendingPathComponent("settings-experience", isDirectory: true)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         let originalNumber = window.windowNumber
@@ -75,6 +77,43 @@ enum SettingsExperienceAcceptance {
             }
             return UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier(id, in: window)
         }
+        func measureOpen(_ name: String, from start: ContinuousClock.Instant,
+                         control: String, expectedContext: () -> Bool) async throws {
+            let clock = ContinuousClock()
+            let deadline = start.advanced(by: .seconds(2))
+            let pid = ProcessInfo.processInfo.processIdentifier
+            var inWindowServer = false
+            var controls: [[String: Any]] = []
+            var ready = false
+            var samples = 0
+            repeat {
+                samples += 1
+                controls = []
+                let number = window.windowNumber
+                let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                                                      kCGNullWindowID) as? [[String: Any]]
+                inWindowServer = number > 0 && rows?.contains {
+                    ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == number
+                        && ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid
+                } == true
+                if inWindowServer && window.isVisible && !window.isMiniaturized && expectedContext() {
+                    let identity = controlIdentity(control)
+                    controls = UnifiedWorkbenchAcceptance.nativeControlObservations(control,
+                        named: identity?.titles ?? [], roles: identity?.roles ?? [], in: window)
+                    ready = controls.contains { $0["visible"] as? Bool == true && $0["enabled"] as? Bool == true }
+                }
+                if ready || clock.now >= deadline { break }
+                try await Task.sleep(for: .milliseconds(25))
+            } while true
+            let elapsed = start.duration(to: clock.now).components
+            let milliseconds = Double(elapsed.seconds) * 1_000
+                + Double(elapsed.attoseconds) / 1_000_000_000_000_000
+            checks.append(["check": name, "passed": ready && milliseconds <= 2_000,
+                "elapsedMilliseconds": milliseconds, "observationLimitMilliseconds": 2_000,
+                "samples": samples, "windowNumber": window.windowNumber, "ownerPID": pid,
+                "windowServerOnScreen": inWindowServer, "identifier": control, "controlMatches": controls,
+                "detail": "Time from production showSettings entry to the same on-screen native window and a visible, enabled control. Includes observation cost; not process cold start or menu event delivery."])
+        }
         func receipt(_ status: String, error: String? = nil) {
             var value: [String: Any] = ["schema": 1, "status": status,
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
@@ -90,6 +129,8 @@ enum SettingsExperienceAcceptance {
         }
 
         do {
+            try await measureOpen("first-settings-window-usable", from: initialOpenStarted,
+                                  control: "settings-nav-general", expectedContext: singleWindow)
             check("stable-catalog", host.isPublicRelease && Set(host.registry.manifests.map(\.id)).isSubset(of: PublicReleasePreset.hostModuleIDs),
                   "This fixture uses the Stable product catalog and does not qualify or display Beta modules.")
             // New Stable profiles intentionally leave these modules disabled.
@@ -255,7 +296,13 @@ enum SettingsExperienceAcceptance {
             }
             window.performClose(nil)
             check("close-hides-window", !window.isVisible, "Native close completed.")
+            let reopenStarted = ContinuousClock().now
             let reopened = openMainWindow()
+            try await measureOpen("reopened-settings-page-usable", from: reopenStarted,
+                                  control: "settings-file-duration", expectedContext: {
+                reopened === window && singleWindow() && navigation.selectedPageIdentifier == page
+                    && navigation.moduleID == module
+            })
             check("reopen-retains-context", reopened === window && window.isVisible && singleWindow()
                   && navigation.selectedPageIdentifier == page && navigation.moduleID == module,
                   "Closing and reopening preserves the selected file settings page and the same window controller.")
@@ -283,6 +330,7 @@ enum SettingsExperienceAcceptance {
     private static func controlIdentity(_ identifier: String) -> (titles: [String], roles: Set<String>)? {
         let toggle: Set<String> = ["AXButton", "AXCheckBox", "AXSwitch"]
         switch identifier {
+        case "settings-nav-general": return (["通用"], ["AXButton", "AXRadioButton"])
         case "settings-login-item": return (["登录时打开 Nearpane"], toggle)
         case "settings-menu-bar-icon": return (["显示 Nearpane 图标"], toggle)
         case "nearpane-accent": return (["强调色"], ["AXPopUpButton"])
