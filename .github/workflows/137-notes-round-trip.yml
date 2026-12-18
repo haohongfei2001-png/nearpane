@@ -1,0 +1,96 @@
+name: Nearpane synthetic Notes and Tasks cross-version
+on:
+  push:
+    branches: [qa/0.0.16-unified-profile-continuity]
+    paths: [.github/workflows/137-notes-round-trip.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  round-trip:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d80275188a53067c27cdc23252908cd3d6a4cab9
+          path: old
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: b451e23e9d92eca19fac89d5342b73dbd5e771aa
+          path: candidate
+          persist-credentials: false
+      - name: Build 136 source-identical debug app
+        working-directory: old
+        run: bash scripts/build-app.sh debug
+      - name: Verify and extract accepted 137 native debug app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="repos/$GITHUB_REPOSITORY/actions"
+          gh api "$base/runs/50363076374" | jq -e '.head_sha == "b451e23e9d92eca19fac89d5342b73dbd5e771aa" and .conclusion == "success"'
+          gh api "$base/artifacts/17257679043" | jq -e '.name == "Nearpane-quick-notes-candidate" and .expired == false and .workflow_run.id == 50363076374 and .workflow_run.head_sha == "b451e23e9d92eca19fac89d5342b73dbd5e771aa"'
+          gh api "$base/artifacts/17257679043/zip" > "$RUNNER_TEMP/candidate.zip"
+          test "$(shasum -a 256 "$RUNNER_TEMP/candidate.zip" | cut -d ' ' -f 1)" = bb3821500be54e67074393b24f4fed55814012b3968dd4832c1bdf9d0e2f5a9c
+          unzip -q "$RUNNER_TEMP/candidate.zip" -d "$RUNNER_TEMP/accepted"
+          ditto -x -k "$RUNNER_TEMP/accepted/Nearpane-quick-notes-candidate.zip" "$GITHUB_WORKSPACE/candidate/build/debug"
+      - name: Open independently isolated note and tasks in 136 137 136 137
+        shell: bash
+        run: |
+          mkdir -p continuity-evidence
+          python3 - <<'PY'
+          import hashlib, json, os, plistlib, subprocess, uuid
+          from pathlib import Path
+
+          out = Path("continuity-evidence").resolve()
+          old = Path("old").resolve()
+          candidate = Path("candidate").resolve()
+          rounds = []
+          fixture = {
+              "memo": "原来的便签\n第二行仍然在。", "calculation": "(7 - 2) * 3",
+              "tasks": [{"id": "33333333-3333-4333-8333-333333333333", "title": "尚未完成的旧事项", "done": False},
+                        {"id": "44444444-4444-4444-8444-444444444444", "title": "已经完成的旧事项", "done": True}],
+              "words": [{"id": "55555555-5555-4555-8555-555555555555", "source": "idea", "translation": "想法", "language": "zh-Hans"}],
+          }
+          expected = json.dumps(fixture, ensure_ascii=False).encode()
+          for i, (repo, build) in enumerate([(old, "136"), (candidate, "137"), (old, "136"), (candidate, "137")], 1):
+              app = repo / "build/debug/Nearpane.app"
+              info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+              assert str(info["CFBundleVersion"]) == build
+              binary = app / "Contents/MacOS" / info["CFBundleExecutable"]
+              session_id = str(uuid.uuid4())
+              session = repo / "build/native-acceptance" / session_id
+              def run(argument, step):
+                  with (out / f"{i}-{build}-{step}.log").open("w") as log:
+                      subprocess.run([str(binary), "--verify-bundled-resources", argument, session_id],
+                                     cwd=repo, env=dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(repo),
+                                                       NEARPANE_QUICK_NOTES_ACCEPTANCE="migration"),
+                                     stdout=log, stderr=subprocess.STDOUT, timeout=100, check=True)
+              run("--native-acceptance-prepare", "prepare")
+              sha = hashlib.sha256(binary.read_bytes()).hexdigest()
+              assert json.loads((session / "session.json").read_text())["executableSHA256"] == sha
+              note = session / "support/Nearpane/sidebar-notebook.json"
+              with note.open("xb") as handle:
+                  handle.write(expected)
+              run("--native-settings-readback", "open")
+              receipt = session / "quick-notes/migration/native-quick-notes-receipt.json"
+              native = json.loads(receipt.read_text())
+              (out / f"{i}-{build}-native.json").write_text(receipt.read_text())
+              assert native["status"] == "PASS" and native["checks"] and all(c.get("passed") is True for c in native["checks"])
+              actual = note.read_bytes()
+              if i > 1:
+                  assert actual == expected, "Opening the migrated notebook changed text, task order/state, or any other bytes"
+              else:
+                  assert note.with_name("sidebar-notebook.v1-backup.json").read_bytes() == expected
+              expected = actual
+              rounds.append(dict(build=build, executableSHA256=sha, noteSHA256=hashlib.sha256(actual).hexdigest()))
+              (out / "rounds.json").write_text(json.dumps({"rounds": rounds, "scope": "synthetic exact-source debug apps; not Gatekeeper or signed private install"}, indent=2))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Nearpane-synthetic-notebook-136-137-round-trip
+          path: continuity-evidence
+          retention-days: 7
