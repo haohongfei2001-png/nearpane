@@ -90,6 +90,8 @@ public struct EdgeSurfaceView: View {
             guard self.domainSelection === selection,
                   self.presentDomain(BuiltinCatalog.files, automatic: true, preservingIntent: revision) else { return }
             selection.adoptCurrentDomain(BuiltinCatalog.files)
+            // The compact selector retains a transient Files key, while
+            // removing the More overlay leaves the new workspace usable.
             selection.collapseOverflow()
         }) else { return false }
         fileDropTargeted = false

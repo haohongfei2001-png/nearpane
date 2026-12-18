@@ -175,6 +175,27 @@ struct AdaptiveWorkbenchTests {
         #expect(state.presentAutomatically(BuiltinCatalog.files, favoriteIDs: []))
     }
 
+    @Test @MainActor func aConfirmedDropKeepsTheNonfavoriteFilesKeyWithAnUncoveredWorkspace() {
+        let favoriteIDs = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]
+        let all = favoriteIDs + [BuiltinCatalog.voice, BuiltinCatalog.files]
+        let preferences = all.map { ModulePreference(id: $0, enabled: true, pinned: favoriteIDs.contains($0)) }
+        let state = DualSurfaceSelection()
+        #expect(state.presentAutomatically(BuiltinCatalog.files, favoriteIDs: Set(favoriteIDs)))
+        #expect(state.overflowExpanded)
+        state.adoptCurrentDomain(BuiltinCatalog.files)
+        state.collapseOverflow()
+
+        let transientKey = DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: state.activeModuleID)
+        #expect(transientKey == BuiltinCatalog.files)
+        #expect(!DualSurfacePolicy.favorites(preferences).contains { $0.id == BuiltinCatalog.files })
+        let layout = DualSurfaceLayout(width: 248, height: 700, enabledModuleIDs: all,
+            favoriteButtonCount: favoriteIDs.count, activeModuleID: state.activeModuleID,
+            overflowExpanded: state.overflowExpanded, showsActiveOverflowButton: transientKey != nil, fileRows: 1)
+        #expect(layout.overflowBoard == nil)
+        #expect(layout.content.frame(for: BuiltinCatalog.files) != nil)
+        #expect(state.activeModuleID == BuiltinCatalog.files && state.manuallySelected)
+    }
+
     @Test @MainActor func explicitMinimizationIgnoresBackgroundArrivals() {
         let state = DualSurfaceSelection(activeModuleID: BuiltinCatalog.memo)
         state.setMinimized(true)
