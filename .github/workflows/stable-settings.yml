@@ -22,7 +22,6 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 12
     env:
-      RUNNER_ENVIRONMENT: ${{ runner.environment }}
       USAGE_SOURCE: ${{ inputs.candidate_source }}
       USAGE_VERSION: '0.0.16'
       USAGE_BUILD: '137'
@@ -32,6 +31,7 @@ jobs:
           persist-credentials: false
       - name: Bind and verify the existing engineering build
         env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
           GH_TOKEN: ${{ github.token }}
           CANDIDATE_RUN: ${{ inputs.candidate_run }}
         run: |
@@ -52,6 +52,8 @@ jobs:
           codesign --verify --strict --deep "$app" > evidence/code-seal.txt 2>&1
           echo "APP=$app" >> "$GITHUB_ENV"
       - name: Switch actual ordinary desktops and click the same product board
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           set -euo pipefail
           [[ "$RUNNER_ENVIRONMENT" == github-hosted ]]
