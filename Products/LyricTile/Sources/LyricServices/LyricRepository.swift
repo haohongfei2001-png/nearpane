@@ -111,6 +111,7 @@ public actor LyricRepository {
         if !ignoringNegativeCache, let until = index.notFoundUntil[negativeKey], until > Date() { return .notFound }
         let state = networkRequestState
         let request = LyricDomain.Request(requestID: UUID(), selection: selection)
+        var untimedFallback: (LyricDomain.Document, any ManagedLyricSource)?
         var alternatives: [LyricDomain.Candidate] = []
         var seen = Set<CandidateKey>()
         var failure: (any Error)?
@@ -120,7 +121,14 @@ public actor LyricRepository {
                 let result = try await resolve(request, using: source, state: state)
                 try ensureNetworkCurrent(selection, state: state)
                 switch result {
-                case .document: return result
+                case .document(let document):
+                    if document.timingLevel != .none || (document.instrumental && untimedFallback == nil) {
+                        try await cacheAutomatic(document, using: source, for: selection, state: state)
+                        return result
+                    }
+                    // A reliable plain-text result remains usable, but should
+                    // not hide a synchronized result from a later catalogue.
+                    if !document.instrumental && untimedFallback == nil { untimedFallback = (document, source) }
                 case .candidates(let candidates):
                     for candidate in candidates where seen.insert(CandidateKey(candidate)).inserted {
                         alternatives.append(candidate)
@@ -136,6 +144,10 @@ public actor LyricRepository {
                 if case LyricDomain.SourceFailure.staleGeneration = error { throw error }
                 failure = recoveryFailure(error, previous: failure)
             }
+        }
+        if let (document, source) = untimedFallback {
+            try await cacheAutomatic(document, using: source, for: selection, state: state)
+            return .document(document)
         }
         if !alternatives.isEmpty { return .candidates(orderedChoices(alternatives)) }
         if let failure { throw failure }
@@ -194,7 +206,7 @@ public actor LyricRepository {
             if let exact = try await provider.exact(request, excluding: rejections(for: selection.recording)) {
                 try ensureNetworkCurrent(selection, state: state)
                 if matcher.mayAutomaticallyAccept(exact.evidence) {
-                    return .document(try await fetchAndCache(exact, using: provider, state: state))
+                    return .document(try await fetchAutomaticDocument(exact, using: provider, state: state))
                 }
                 exactAlternative = exact
             }
@@ -211,18 +223,18 @@ public actor LyricRepository {
             candidates.append(exactAlternative)
         }
         let accepted = candidates.filter { matcher.mayAutomaticallyAccept($0.evidence) }
-        if accepted.count == 1 { return .document(try await fetchAndCache(accepted[0], using: provider, state: state)) }
+        if accepted.count == 1 { return .document(try await fetchAutomaticDocument(accepted[0], using: provider, state: state)) }
         // Duplicate catalogue entries should not force users into a manual
         // choice when one is uniquely supported by the actual playing album.
         let matchingAlbum = accepted.filter { $0.evidence.albumMatch == true }
-        if matchingAlbum.count == 1 { return .document(try await fetchAndCache(matchingAlbum[0], using: provider, state: state)) }
+        if matchingAlbum.count == 1 { return .document(try await fetchAutomaticDocument(matchingAlbum[0], using: provider, state: state)) }
         if accepted.count > 1 {
             if let unique = matcher.albumTieBreaker(accepted) {
-                return .document(try await fetchAndCache(unique, using: provider, state: state))
+                return .document(try await fetchAutomaticDocument(unique, using: provider, state: state))
             }
             let equivalent = await provider.equivalentAutomaticCandidate(matchingAlbum.isEmpty ? accepted : matchingAlbum)
             try ensureNetworkCurrent(selection, state: state)
-            if let equivalent { return .document(try await fetchAndCache(equivalent, using: provider, state: state)) }
+            if let equivalent { return .document(try await fetchAutomaticDocument(equivalent, using: provider, state: state)) }
         }
         if !candidates.isEmpty { return .candidates(candidates) }
         if exactResponseWasUnusable { throw LyricDomain.SourceFailure.invalidServiceResponse }
@@ -409,7 +421,7 @@ public actor LyricRepository {
         return document
     }
 
-    private func fetchAndCache(_ candidate: LyricDomain.Candidate, using provider: any ManagedLyricSource,
+    private func fetchAutomaticDocument(_ candidate: LyricDomain.Candidate, using provider: any ManagedLyricSource,
                                state: NetworkRequestState) async throws -> LyricDomain.Document {
         let document = try await fetchDocument(candidate, using: provider, state: state)
         // A refreshed provider record may have different metadata from its
@@ -421,14 +433,20 @@ public actor LyricRepository {
                   against: candidate.request.selection.recording)) else {
             throw LyricDomain.SourceFailure.invalidServiceResponse
         }
+        return document
+    }
+
+    private func cacheAutomatic(_ document: LyricDomain.Document, using provider: any ManagedLyricSource,
+                                for selection: LyricDomain.Selection, state: NetworkRequestState) async throws {
         let raw = await provider.rawPayload(contentHash: document.contentHash)
-        try ensureNetworkCurrent(candidate.request.selection, state: state)
+        try ensureNetworkCurrent(selection, state: state)
+        // Rejection may have occurred while asking the provider for raw bytes.
+        guard !isRejected(document, for: selection.recording) else { throw LyricContentError.rejected }
         if state.cacheEpoch == cacheEpoch {
             // Playback can still use a verified network response when the
             // optional offline cache cannot commit it.
             try? storeAutomatic(document, raw: raw)
         }
-        return document
     }
 
     private func activate(_ selection: LyricDomain.Selection) throws {

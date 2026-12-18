@@ -237,7 +237,7 @@ public struct LyricMatcher: LyricMatching {
             ("live", [" live ", "现场", "現場", "演唱会", "演唱會", "ライブ"]),
             ("cover", [" cover ", "翻唱"]), ("remix", [" remix ", "混音"]), ("acoustic", [" acoustic ", " unplugged ", "不插电", "不插電"]),
             ("instrumental", [" instrumental ", " karaoke ", "伴奏", "纯音乐", "純音樂"]),
-            ("clean", [" clean ", " radio edit "]), ("explicit", [" explicit "]),
+            ("clean", [" clean "]), ("radio_edit", [" radio edit "]), ("explicit", [" explicit "]),
             ("sped_up", [" sped up ", " speed up ", " nightcore ", "加速"]),
             ("slowed", [" slowed ", " slow version ", "减速", "慢速"]),
             ("rerecorded", [" re recorded ", " rerecorded ", " taylor s version ", "重录", "重錄"]),

@@ -16,6 +16,7 @@ actor MultisourceFixtureProvider: ManagedLyricSource {
     nonisolated let providerID: String
     nonisolated let cacheIdentity: String
     nonisolated let raw: Data
+    private let format: LyricDomain.Format
     private var response: Response
     private let metadata: Metadata
     private var calls: [String] = []
@@ -24,12 +25,13 @@ actor MultisourceFixtureProvider: ManagedLyricSource {
     private var observers: [CheckedContinuation<Void, Never>] = []
 
     init(_ providerID: String, response: Response = .available, metadata: Metadata = .matching,
-         text: String = "[00:00.00]我們一起走過安靜的街道\n[00:05.00]這是自己寫下的測試歌詞\n[00:10.00]遠方的燈光還在等待\n[00:15.00]願每一次相遇都留下溫暖") {
+         format: LyricDomain.Format = .lrc, text: String = "[00:00.00]我們一起走過安靜的街道\n[00:05.00]這是自己寫下的測試歌詞\n[00:10.00]遠方的燈光還在等待\n[00:15.00]願每一次相遇都留下溫暖") {
         self.providerID = providerID
         self.cacheIdentity = providerID + ":fixture-v1"
         self.response = response
         self.metadata = metadata
         self.raw = Data(text.utf8)
+        self.format = format
     }
 
     func setResponse(_ value: Response) { response = value }
@@ -86,12 +88,12 @@ actor MultisourceFixtureProvider: ManagedLyricSource {
         let identity = recording()
         return .init(request: request, providerID: providerID, providerRecordID: "1", recording: identity,
                      evidence: LyricMatcher().evidence(for: identity, against: request.selection.recording),
-                     availableTiming: .line)
+                     availableTiming: format == .plainText ? .none : .line)
     }
     private func document(for request: LyricDomain.Request, changed: Bool = false) throws -> LyricDomain.Document {
         let source = LyricDomain.SourceProvenance(providerID: providerID, providerRecordID: "1",
             sourceURL: nil, fetchedAt: Date(), revisionOrETag: nil, contributorCredit: nil, rights: rights)
-        let parsed = try LyricParser().parse(raw, format: .lrc, recording: request.selection.recording, source: source)
+        let parsed = try LyricParser().parse(raw, format: format, recording: request.selection.recording, source: source)
         return .init(id: parsed.id, schemaVersion: parsed.schemaVersion, contentHash: parsed.contentHash,
                      recording: parsed.recording, source: source, originalFormat: parsed.originalFormat,
                      timingLevel: parsed.timingLevel, sourceTiming: parsed.sourceTiming,
@@ -124,7 +126,7 @@ actor MultisourceFixtureProvider: ManagedLyricSource {
     }
     func equivalentAutomaticCandidate(_ candidates: [LyricDomain.Candidate]) -> LyricDomain.Candidate? { nil }
     func rawPayload(contentHash: String) -> RawLyricPayload? {
-        contentHash == ContentDigest.sha256(raw) ? .init(format: .lrc, bytes: raw) : nil
+        contentHash == ContentDigest.sha256(raw) ? .init(format: format, bytes: raw) : nil
     }
     func clearMemoryCache() {}
 }
@@ -162,6 +164,54 @@ struct LyricMultiSourceRecoveryTests {
         let cold = LyricRepository(storageURL: root, onlineEnabled: false, sources: [first, second])
         #expect(try await resolved(cold, song).source == document.source)
         #expect(await second.lookupCalls() == ["exact", "fetch"])
+    }
+
+    @Test func sameTitleAndDurationDoNotMakeCleanAndRadioEditsInterchangeable() {
+        func song(_ album: String) -> LyricDomain.RecordingIdentity {
+            .init(fingerprint: album, platformIDs: [], isrc: nil, title: "Synthetic Multisource Song",
+                  artists: ["Fixture Artist"], album: album, durationMS: 180_000, versionTags: [])
+        }
+        let matcher = LyricMatcher()
+        let clean = song("Fixture Album (Clean)")
+        let radio = song("Fixture Album (Radio Edit)")
+        let conflicting = matcher.evidence(for: clean, against: radio)
+        #expect(conflicting.versionConflict)
+        #expect(!matcher.mayAutomaticallyAccept(conflicting))
+        #expect(matcher.mayAutomaticallyAccept(matcher.evidence(for: radio, against: radio)))
+    }
+
+    @Test func timedSameRecordingWinsOverPlainTextAndIsTheOnlyCachedChoice() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = MultisourceFixtureProvider("fixture.plain", format: .plainText, text: "沒有時間標記")
+        let second = MultisourceFixtureProvider("fixture.timed")
+        let sources: [any ManagedLyricSource] = [first, second]
+        let song = selection()
+        let document = try await resolved(LyricRepository(storageURL: root, sources: sources), song)
+        #expect(document.source.providerID == "fixture.timed")
+        #expect(document.timingLevel == .line)
+        #expect(document.lanes.flatMap(\.cues).map(\.sourceStartMS) == [0, 5_000, 10_000, 15_000])
+        let offline = LyricRepository(storageURL: root, onlineEnabled: false, sources: sources)
+        #expect(try await resolved(offline, song).contentHash == document.contentHash)
+        #expect(await first.lookupCalls() == ["exact", "fetch"])
+        #expect(await second.lookupCalls() == ["exact", "fetch"])
+    }
+
+    @Test(arguments: [MultisourceFixtureProvider.Response.miss, .transportFailure, .invalidResponse])
+    func reliablePlainTextRemainsAvailableWhenLaterSourcesCannotProvideTiming(
+        _ secondResponse: MultisourceFixtureProvider.Response
+    ) async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = MultisourceFixtureProvider("fixture.plain", format: .plainText, text: "沒有時間標記")
+        let second = MultisourceFixtureProvider("fixture.later", response: secondResponse)
+        let sources: [any ManagedLyricSource] = [first, second]
+        let song = selection()
+        let document = try await resolved(LyricRepository(storageURL: root, sources: sources), song)
+        #expect(document.source.providerID == "fixture.plain")
+        #expect(document.timingLevel == .none)
+        let offline = LyricRepository(storageURL: root, onlineEnabled: false, sources: sources)
+        #expect(try await resolved(offline, song).contentHash == document.contentHash)
     }
 
     @Test(arguments: [MultisourceFixtureProvider.Response.unreadableFetch, .changedFetchMetadata])
