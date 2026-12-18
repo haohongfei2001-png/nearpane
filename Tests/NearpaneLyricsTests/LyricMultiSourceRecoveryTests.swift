@@ -18,6 +18,7 @@ actor MultisourceFixtureProvider: ManagedLyricSource {
     nonisolated let providerID: String
     nonisolated let cacheIdentity: String
     nonisolated let raw: Data
+    private let instrumental: Bool
     private let format: LyricDomain.Format
     private let album: String
     private var response: Response
@@ -28,13 +29,14 @@ actor MultisourceFixtureProvider: ManagedLyricSource {
     private var observers: [CheckedContinuation<Void, Never>] = []
 
     init(_ providerID: String, response: Response = .available, metadata: Metadata = .matching,
-         format: LyricDomain.Format = .lrc, album: String = "Fixture Album", text: String = "[00:00.00]我們一起走過安靜的街道\n[00:05.00]這是自己寫下的測試歌詞\n[00:10.00]遠方的燈光還在等待\n[00:15.00]願每一次相遇都留下溫暖") {
+         format: LyricDomain.Format = .lrc, album: String = "Fixture Album", instrumental: Bool = false, text: String = "[00:00.00]我們一起走過安靜的街道\n[00:05.00]這是自己寫下的測試歌詞\n[00:10.00]遠方的燈光還在等待\n[00:15.00]願每一次相遇都留下溫暖") {
         self.providerID = providerID
         self.cacheIdentity = providerID + ":fixture-v1"
         self.response = response
         self.metadata = metadata
         self.raw = Data(text.utf8)
         self.format = format
+        self.instrumental = instrumental
         self.album = album
     }
 
@@ -92,7 +94,7 @@ actor MultisourceFixtureProvider: ManagedLyricSource {
         let identity = recording()
         return .init(request: request, providerID: providerID, providerRecordID: "1", recording: identity,
                      evidence: LyricMatcher().evidence(for: identity, against: request.selection.recording),
-                     availableTiming: format == .plainText ? .none : .line)
+                     availableTiming: instrumental || format == .plainText ? .none : .line)
     }
     private func document(for request: LyricDomain.Request, changed: Bool = false) throws -> LyricDomain.Document {
         let source = LyricDomain.SourceProvenance(providerID: providerID, providerRecordID: "1",
@@ -100,8 +102,9 @@ actor MultisourceFixtureProvider: ManagedLyricSource {
         let parsed = try LyricParser().parse(raw, format: format, recording: request.selection.recording, source: source)
         return .init(id: parsed.id, schemaVersion: parsed.schemaVersion, contentHash: parsed.contentHash,
                      recording: parsed.recording, source: source, originalFormat: parsed.originalFormat,
-                     timingLevel: parsed.timingLevel, sourceTiming: parsed.sourceTiming,
-                     lanes: parsed.lanes, instrumental: parsed.instrumental, matchedRecording: recording(changed: changed))
+                     timingLevel: instrumental ? .none : parsed.timingLevel, sourceTiming: parsed.sourceTiming,
+                     lanes: instrumental ? [] : parsed.lanes, instrumental: instrumental || parsed.instrumental,
+                     matchedRecording: recording(changed: changed))
     }
     private func excluded(_ exclusions: Set<LyricContentRejection>) -> Bool {
         exclusions.contains(.init(providerID: providerID, recordID: "1", contentHash: ContentDigest.sha256(raw)))
@@ -168,6 +171,50 @@ struct LyricMultiSourceRecoveryTests {
         let cold = LyricRepository(storageURL: root, onlineEnabled: false, sources: [first, second])
         #expect(try await resolved(cold, song).source == document.source)
         #expect(await second.lookupCalls() == ["exact", "fetch"])
+    }
+
+    @Test(arguments: [LyricDomain.Format.lrc, .plainText])
+    func verifiedWordsBeatAnEarlierInstrumentalFlag(_ format: LyricDomain.Format) async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = MultisourceFixtureProvider("fixture.instrumental", instrumental: true)
+        let words = MultisourceFixtureProvider("fixture.vocal", format: format,
+            text: format == .lrc ? "[00:01.00]來自另一個來源" : "來自另一個來源")
+        let song = selection()
+        let store = LyricRepository(storageURL: root, sources: [first, words])
+        let document = try await resolved(store, song)
+        #expect(!document.instrumental)
+        #expect(document.source.providerID == "fixture.vocal")
+        #expect(document.timingLevel == (format == .lrc ? .line : .none))
+        #expect(await words.lookupCalls() == ["exact", "fetch"])
+        let offline = LyricRepository(storageURL: root, onlineEnabled: false, sources: [first, words])
+        #expect(try await resolved(offline, song).source.providerID == "fixture.vocal")
+    }
+
+    @Test func anInstrumentalFlagIsNotCachedDuringAnotherCatalogueOutage() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = MultisourceFixtureProvider("fixture.instrumental", instrumental: true)
+        let words = MultisourceFixtureProvider("fixture.vocal", response: .transportFailure)
+        let song = selection()
+        let store = LyricRepository(storageURL: root, sources: [first, words])
+        #expect(try await resolved(store, song).instrumental)
+        await words.setResponse(.available)
+        let fresh = LyricRepository(storageURL: root, sources: [first, words])
+        #expect(try await resolved(fresh, song).source.providerID == "fixture.vocal")
+    }
+
+    @Test func anInstrumentalResultCanStillBeUsedOfflineAfterOtherSourcesMiss() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = MultisourceFixtureProvider("fixture.instrumental", instrumental: true)
+        let missing = MultisourceFixtureProvider("fixture.missing", response: .miss)
+        let song = selection()
+        let store = LyricRepository(storageURL: root, sources: [first, missing])
+        #expect(try await resolved(store, song).instrumental)
+        #expect(await missing.lookupCalls() == ["exact", "search"])
+        let offline = LyricRepository(storageURL: root, onlineEnabled: false, sources: [first, missing])
+        #expect(try await resolved(offline, song).instrumental)
     }
 
     @Test func sameTitleAndDurationDoNotMakeCleanAndRadioEditsInterchangeable() {
