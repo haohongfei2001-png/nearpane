@@ -216,7 +216,11 @@ enum SettingsExperienceAcceptance {
 
             navigation.showScreenshotArchive()
             try await picture("10-screenshot-library")
-            visible("screenshot-archive-search", "screenshot-search-stays-available")
+            let exposedSearch = SettingsModuleLifecycleAcceptance.nativeSearchField("screenshot-archive-search", in: window)
+            check("screenshot-search-stays-available",
+                  exposedSearch?.accessibilityIdentifier() == "screenshot-archive-search"
+                  && exposedSearch?.accessibilityLabel() == "搜索截图",
+                  "The real visible AppKit field exposes its precise accessibility identity and label.")
             try await input("screenshot-archive-select", "enter-screenshot-batch-selection", expected: {
                 contentVisible("screenshot-archive-select-all")
             })
@@ -232,7 +236,13 @@ enum SettingsExperienceAcceptance {
                   "Mouse focus and native text input produce the empty filtered screenshot view.")
             let cleared = try await SettingsModuleLifecycleAcceptance.enterSearch(
                 "", identifier: searchID, in: window, output: output, evidenceSuffix: "-clear")
-            check("screenshot-search-clears-in-batch", cleared, "Native keyboard editing restores the empty query.")
+            let restored = await SettingsModuleLifecycleAcceptance.waitUntil {
+                UnifiedWorkbenchAcceptance.nativeControlObservations("screenshot-archive-select-all",
+                    named: ["全选已载入"], roles: ["AXButton"], in: window)
+                    .contains { $0["visible"] as? Bool == true && $0["enabled"] as? Bool == true }
+            }
+            check("screenshot-search-clears-in-batch", cleared && restored,
+                  "Clearing via the native editor restores a selectable result set without leaving batch mode.")
             try await input("screenshot-archive-select-all", "select-loaded-screenshots", expected: {
                 UnifiedWorkbenchAcceptance.nativeControlObservations("screenshot-archive-delete-selected",
                     named: ["删除所选截图"], roles: ["AXButton"], in: window)
