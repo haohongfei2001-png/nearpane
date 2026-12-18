@@ -9,7 +9,10 @@ on:
         description: Actions run ID with the source-matched engineering-only artifact
         required: true
         type: string
-        default: '50303552634'
+      candidate_source:
+        description: Exact full source SHA from the verified build run
+        required: true
+        type: string
 permissions:
   actions: read
   contents: read
@@ -20,7 +23,7 @@ jobs:
     timeout-minutes: 12
     env:
       RUNNER_ENVIRONMENT: ${{ runner.environment }}
-      USAGE_SOURCE: 056e3b755ee437189023010e00af6669e1be493c
+      USAGE_SOURCE: ${{ inputs.candidate_source }}
       USAGE_VERSION: '0.0.16'
       USAGE_BUILD: '137'
     steps:
@@ -33,7 +36,7 @@ jobs:
           CANDIDATE_RUN: ${{ inputs.candidate_run }}
         run: |
           set -euo pipefail
-          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$(uname -m)" == arm64 && "$CANDIDATE_RUN" =~ ^[1-9][0-9]+$ ]]
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$(uname -m)" == arm64 && "$CANDIDATE_RUN" =~ ^[1-9][0-9]+$ && "$USAGE_SOURCE" =~ ^[0-9a-f]{40}$ ]]
           mkdir -p evidence
           base="repos/$GITHUB_REPOSITORY/actions"
           gh api "$base/runs/$CANDIDATE_RUN" > "$RUNNER_TEMP/candidate-run.json"
