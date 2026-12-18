@@ -179,7 +179,11 @@ public struct LyricMatcher: LyricMatching {
         // "JOLIN" and "蔡依林" credits in one artist field.
         (mbid: "3033ce2b-2fb2-408e-8c5a-aea48592d7bc", names: ["蔡依林", "Jolin Tsai", "JOLIN蔡依林"]),
         (mbid: "a223958d-5c56-4b2c-a30a-87e357bc121b", names: ["周杰倫", "Jay Chou"]),
-        (mbid: "aeacef89-e4f3-415e-ac9b-0864f438e6a3", names: ["張惠妹", "A-Mei", "aMEI"])
+        (mbid: "aeacef89-e4f3-415e-ac9b-0864f438e6a3", names: ["張惠妹", "A-Mei", "aMEI"]),
+        // https://musicbrainz.org/artist/4ca94925-d3f1-4126-92da-c069c9f309b4
+        // Apple Music track 6813529292 credits 容祖兒 in HK catalogue metadata
+        // and Joey Yung in its US listing for the same track and single.
+        (mbid: "4ca94925-d3f1-4126-92da-c069c9f309b4", names: ["容祖兒", "Joey Yung"])
     ]
 
     private static func verifiedGroup(for normalizedName: String) -> (mbid: String, names: [String])? {
