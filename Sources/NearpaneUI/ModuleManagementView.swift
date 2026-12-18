@@ -24,6 +24,16 @@ enum ModuleOrderMove {
     }
 }
 
+enum ModuleManagementSection: Hashable {
+    case enabled, available, disabled
+
+    static func order(publicRelease: Bool) -> [Self] {
+        // Stable's camera is installed on demand. Put the working install entry
+        // above optional tools without inserting a nonfunctional sidebar button.
+        publicRelease ? [.enabled, .available, .disabled] : [.enabled, .disabled, .available]
+    }
+}
+
 /// Management lives here, leaving the desktop surface entirely about its content.
 struct ModuleManagementView: View {
     let host: HostSession
@@ -83,40 +93,47 @@ struct ModuleManagementView: View {
                         Label(issue, systemImage: "exclamationmark.circle").font(.callout)
                     }
                 }
-                VStack(alignment: .leading, spacing: 7) {
-                    sectionHeader("已启用", count: enabled.count, detail: enabled.count > 1 ? "拖动调整按钮顺序" : nil, resetOrder: enabled.count > 1)
-                    if enabled.isEmpty {
-                        MainWindowEmptyState(symbol: "rectangle.righthalf.inset.filled", title: "选择你的第一个工具",
-                                             message: host.isPublicRelease ? "从下方启用需要的模块，侧栏会随内容自然展开。" : "从下方启用语音、截图或歌词，侧栏会随内容自然展开。")
-                            .frame(height: 134)
-                    } else {
-                        VStack(spacing: 0) {
-                            ForEach(enabled) { manifest in
-                                row(manifest, enabled: true, movable: true)
-                            }
-                            Color.clear.frame(height: 12)
-                                .contentShape(Rectangle())
-                                .dropDestination(for: String.self) { ids, _ in
-                                    guard let id = ids.first, enabled.contains(where: { $0.id == id }) else { return false }
-                                    Task { await host.moveModule(id, before: nil) }
-                                    return true // The drop is accepted; its save result remains asynchronous.
+                ForEach(ModuleManagementSection.order(publicRelease: host.isPublicRelease), id: \.self) { section in
+                    switch section {
+                    case .enabled:
+                        VStack(alignment: .leading, spacing: 7) {
+                            sectionHeader("已启用", count: enabled.count, detail: enabled.count > 1 ? "拖动调整按钮顺序" : nil, resetOrder: enabled.count > 1)
+                            if enabled.isEmpty {
+                                MainWindowEmptyState(symbol: "rectangle.righthalf.inset.filled", title: "选择你的第一个工具",
+                                                     message: host.isPublicRelease ? "从下方启用需要的模块，侧栏会随内容自然展开。" : "从下方启用语音、截图或歌词，侧栏会随内容自然展开。")
+                                    .frame(height: 134)
+                            } else {
+                                VStack(spacing: 0) {
+                                    ForEach(enabled) { manifest in
+                                        row(manifest, enabled: true, movable: true)
+                                    }
+                                    Color.clear.frame(height: 12)
+                                        .contentShape(Rectangle())
+                                        .dropDestination(for: String.self) { ids, _ in
+                                            guard let id = ids.first, enabled.contains(where: { $0.id == id }) else { return false }
+                                            Task { await host.moveModule(id, before: nil) }
+                                            return true // The drop is accepted; its save result remains asynchronous.
+                                        }
+                                        .accessibilityIdentifier("module-order-end")
                                 }
-                                .accessibilityIdentifier("module-order-end")
+                            }
                         }
-                    }
-                }
-                if !disabled.isEmpty {
-                    VStack(alignment: .leading, spacing: 7) {
-                        sectionHeader("未启用", count: disabled.count, detail: "随时添加")
-                        VStack(spacing: 0) {
-                            ForEach(disabled) { manifest in row(manifest, enabled: false, movable: false) }
+                    case .available:
+                        if !available.isEmpty {
+                            VStack(alignment: .leading, spacing: 7) {
+                                sectionHeader("可安装", count: available.count, detail: "按需添加")
+                                ForEach(available) { manifest in row(manifest, enabled: false, movable: false) }
+                            }
                         }
-                    }
-                }
-                if !available.isEmpty {
-                    VStack(alignment: .leading, spacing: 7) {
-                        sectionHeader("可安装", count: available.count, detail: "按需添加")
-                        ForEach(available) { manifest in row(manifest, enabled: false, movable: false) }
+                    case .disabled:
+                        if !disabled.isEmpty {
+                            VStack(alignment: .leading, spacing: 7) {
+                                sectionHeader("未启用", count: disabled.count, detail: "随时添加")
+                                VStack(spacing: 0) {
+                                    ForEach(disabled) { manifest in row(manifest, enabled: false, movable: false) }
+                                }
+                            }
+                        }
                     }
                 }
             }.padding(.horizontal, 28).padding(.bottom, 28)

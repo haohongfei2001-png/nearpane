@@ -7,17 +7,25 @@ import Testing
         let music = PublicPresetModule(), tray = PublicPresetModule(), notebook = PublicPresetModule()
         let unreleased = PublicPresetModule()
         var unreleasedFactories = 0
+        var installationChecks: [String] = []
         let host = HostSession(store: store, includeSampleModules: false, coreFactories: [
             BuiltinCatalog.lyrics: { music },
             BuiltinCatalog.screenshots: { tray },
             BuiltinCatalog.memo: { notebook },
             BuiltinCatalog.voice: { unreleasedFactories += 1; return unreleased },
             BuiltinCatalog.desktop: { unreleasedFactories += 1; return unreleased }
-        ], publicRelease: true, moduleMayStart: { $0 != BuiltinCatalog.screenshots })
+        ], publicRelease: true, moduleMayStart: { id in
+            installationChecks.append(id)
+            return id != BuiltinCatalog.screenshots
+        })
         await host.start()
         #expect(Set(host.registry.manifests.map(\.id)) == PublicReleasePreset.hostModuleIDs)
         #expect(PublicReleasePreset.moduleIDs == Set([BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]))
         #expect(music.starts == 1 && tray.starts == 0 && notebook.starts == 1 && unreleasedFactories == 0)
+        #expect(store.value.modules.map(\.id) == [BuiltinCatalog.screenshots, BuiltinCatalog.files,
+                                                  BuiltinCatalog.memo, BuiltinCatalog.lyrics, BuiltinCatalog.tasks])
+        #expect(DualSurfacePolicy.enabled(host.registry.preferences).map(\.id) == [BuiltinCatalog.memo, BuiltinCatalog.lyrics])
+        #expect(installationChecks == [BuiltinCatalog.lyrics])
         #expect(await host.handle(.setEnabled(BuiltinCatalog.lyrics, false)) == .accepted)
         host.stop()
         await host.start()
@@ -26,6 +34,24 @@ import Testing
         #expect(host.registry.preferences.first { $0.id == BuiltinCatalog.memo }?.enabled == true)
         #expect(unreleasedFactories == 0)
         host.stop()
+    }
+
+    @Test func firstRunOrderDoesNotMoveAnExistingUsersToolsOrChangeTheirChoices() async {
+        var configuration = HostConfiguration()
+        configuration.modules = [
+            .init(id: BuiltinCatalog.lyrics, enabled: true, pinned: true),
+            .init(id: BuiltinCatalog.tasks, enabled: true, pinned: false),
+            .init(id: BuiltinCatalog.memo, enabled: false, pinned: true),
+            .init(id: BuiltinCatalog.files, enabled: true, pinned: false),
+            .init(id: BuiltinCatalog.screenshots, enabled: false, pinned: false)
+        ]
+        let store = MemoryConfigurationStore(configuration)
+        let host = HostSession(store: store, includeSampleModules: false,
+            coreFactories: [BuiltinCatalog.lyrics: { PublicPresetModule() }], publicRelease: true)
+        await host.start()
+        defer { host.stop() }
+        #expect(host.registry.preferences == configuration.modules)
+        #expect(store.value.modules == configuration.modules)
     }
 
     @Test func installedGateIsCheckedBeforeAnyRuntimeIsConstructed() async {

@@ -95,8 +95,13 @@ public final class HostSession {
             registry?.permissionRevoked(key.moduleID)
             diagnostics?.record(.permissionChanged, moduleID: key.moduleID)
         }
-        for manifest in includeSampleModules ? BuiltinCatalog.manifests : BuiltinCatalog.productManifests {
-            guard !publicRelease || PublicReleasePreset.hostModuleIDs.contains(manifest.id) else { continue }
+        let catalog = includeSampleModules ? BuiltinCatalog.manifests : BuiltinCatalog.productManifests
+        // Stable gives quick writing the first enabled slot on a clean profile.
+        // ModuleRegistry.restore keeps a saved profile's entire relative order.
+        let manifests = publicRelease ? PublicReleasePreset.hostModuleOrder.compactMap { id in
+            catalog.first { $0.id == id }
+        } : catalog
+        for manifest in manifests {
             // The optional lyrics module is never represented by synthetic content.
             guard manifest.id != BuiltinCatalog.lyrics || coreFactories[manifest.id] != nil else { continue }
             // Static catalog registration failures are programmer errors caught by the catalog tests.
