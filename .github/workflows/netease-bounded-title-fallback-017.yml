@@ -1,0 +1,29 @@
+name: NetEase bounded title fallback
+on:
+  push:
+    branches: [fix/0.0.17-lyrics-bounded-title-fallback-ci]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 4
+      - name: Prepare pinned native dependencies
+        run: CARGO_HOME="$PWD/.build/window-engine/cargo-home" cargo fetch --manifest-path Engine/nearpane-window-engine/Cargo.toml --locked
+      - name: Verify original code misses the title-only fixture
+        run: |
+          git show '7409db504f1e7893ceee46ceb05d8937f6cd64f8:Products/LyricTile/Sources/LyricServices/NetEaseLyricsProvider.swift' > 'Products/LyricTile/Sources/LyricServices/NetEaseLyricsProvider.swift'
+          if bash scripts/test.sh --no-parallel --filter mixedScriptAndCombinedCreditsLeaveOneBoundedTitleOnlyQuery > "$RUNNER_TEMP/red.log" 2>&1; then
+            cat "$RUNNER_TEMP/red.log"
+            exit 1
+          fi
+          grep -E 'mixedScriptAndCombinedCreditsLeaveOneBoundedTitleOnlyQuery.*failed' "$RUNNER_TEMP/red.log"
+          grep 'Expectation failed' "$RUNNER_TEMP/red.log"
+          git restore -- 'Products/LyricTile/Sources/LyricServices/NetEaseLyricsProvider.swift'
+      - name: Exercise new fix and existing provider behavior
+        run: bash scripts/test.sh --no-parallel --filter NetEaseLyricsProviderTests
