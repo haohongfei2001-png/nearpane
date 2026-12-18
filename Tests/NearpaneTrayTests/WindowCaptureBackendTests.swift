@@ -124,13 +124,25 @@ struct WindowCaptureBackendTests {
             front.backgroundColor = phase == "clear" ? .clear : .red
             front.displayIfNeeded()
             let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            // WindowServer can still report the previous phase immediately
+            // after displayIfNeeded. Settle the fixture before measuring a
+            // single down/up. Never retry the actual capture or its assertions.
             var observed = 0
+            var stable = 0
             repeat {
-                observed = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: selector.windowNumber)
-                if windows.contains(where: { Int($0.id) == observed }), !controller.isCapturing { break }
-                try await Task.sleep(for: .milliseconds(10))
+                let hit = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: selector.windowNumber)
+                let opaque = phase == "opaque" || phase == "restored"
+                if !controller.isCapturing, windows.contains(where: { Int($0.id) == hit }),
+                   !opaque || hit == front.windowNumber {
+                    stable = hit == observed ? stable + 1 : 1
+                } else {
+                    stable = 0
+                }
+                observed = hit
+                if stable >= 5 { break }
+                try await Task.sleep(for: .milliseconds(16))
             } while ContinuousClock.now < deadline
-            try #require(windows.contains(where: { Int($0.id) == observed }), "Native fixture point is unavailable: \(phase), \(observed)")
+            try #require(stable >= 5, "Native fixture point did not settle: \(phase), \(observed)")
             // Do not assume that assigning a clear background makes every
             // NSPanel mouse-transparent on every macOS build. The actual
             // native mouse-down result defines this phase's expected target.
@@ -242,6 +254,45 @@ struct WindowCaptureBackendTests {
         #expect(windows.map(\.id) == [83, 41, 42, 43])
         #expect(queried == [900, 700])
         #expect(windows.first(where: { $0.rect.contains(CGPoint(x: 200, y: 900)) })?.id == 41)
+    }
+
+    @Test func sizeBadgeSurvivesAGapBetweenOffsetDisplays() {
+        let left = CGRect(x: -800, y: 400, width: 800, height: 600)
+        let right = CGRect(x: 0, y: 0, width: 1200, height: 800)
+        let gap = CGRect(x: -500, y: 20, width: 600, height: 460)
+        let frames = [left, right]
+        #expect(!frames.contains { $0.contains(CGPoint(x: gap.midX, y: gap.midY)) })
+        #expect(InteractiveScreenshotController.labelDisplay(for: gap, frames: frames) == 1)
+        #expect(InteractiveScreenshotController.labelDisplay(for: gap, frames: [right, left]) == 0)
+        #expect(InteractiveScreenshotController.labelDisplay(for: CGRect(x: -20, y: 500, width: 40, height: 60),
+                                                             frames: frames) == 1)
+        #expect(InteractiveScreenshotController.labelDisplay(for: CGRect(x: -200, y: 80, width: 60, height: 60),
+                                                             frames: frames) == nil)
+    }
+
+    @Test func regionAndDisplayNeverEnumerateWindowsAndRightClickCancels() throws {
+        _ = NSApplication.shared
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let rect = CGRect(x: desktop.isNull ? 10_000 : desktop.maxX + 2048, y: 100, width: 320, height: 200)
+        let display = InteractiveScreenshotDisplay(id: 1, frame: rect, quartzFrame: rect, scale: 1)
+        var enumerations = 0
+        let controller = InteractiveScreenshotController(outputDirectory: FileManager.default.temporaryDirectory,
+            permission: WindowLevelFixturePermission(), capturer: WindowLevelFixtureCapture(),
+            displays: { [display] }, windows: { enumerations += 1; return [] }, presentsPanels: true)
+        controller.start(mode: .region)
+        defer { controller.cancel() }
+        controller.updateMode(.fullScreen)
+        controller.updateMode(.region)
+        let number = try #require(controller.selectionWindowIDs.first)
+        let view = try #require(NSApp.windows.first { $0.windowNumber == number }?.contentView)
+        controller.pointerDown(at: CGPoint(x: rect.minX + 10, y: rect.minY + 15))
+        controller.pointerDragged(to: CGPoint(x: rect.maxX - 10, y: rect.maxY - 15))
+        #expect(enumerations == 0)
+        let event = try #require(NSEvent.mouseEvent(with: .rightMouseDown, location: .zero,
+            modifierFlags: [], timestamp: 0, windowNumber: number, context: nil, eventNumber: 1,
+            clickCount: 1, pressure: 1))
+        view.rightMouseDown(with: event)
+        #expect(controller.selectionWindowIDs.isEmpty)
     }
 
     @Test func actualSelectionPanelRetainsItsLevelAndFullScreenInputPixels() async throws {

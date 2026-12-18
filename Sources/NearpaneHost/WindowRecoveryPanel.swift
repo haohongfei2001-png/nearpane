@@ -103,6 +103,7 @@ final class WindowRecoveryPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
     func present() {
+        guard completion != nil else { return }
         if let frame = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })?.visibleFrame {
             setFrameOrigin(NSPoint(x: frame.midX - self.frame.width / 2, y: frame.midY - self.frame.height / 2))
         } else { center() }

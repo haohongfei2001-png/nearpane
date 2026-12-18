@@ -48,7 +48,7 @@ struct ArchiveNativeTransferTests {
 
     // NSDraggingSession runs its own event tracking loop. Post the entire
     // gesture from outside that loop, including mouse-up on cancellation.
-    private nonisolated static func drag(from start: CGPoint, to target: CGPoint,
+    private nonisolated static func drag(from start: CGPoint, to target: CGPoint, state: URL, run: String, round: Int,
         beforeThreshold: (@MainActor @Sendable () async throws -> Void)?) async throws {
         let source = CGEventSource(stateID: .hidSystemState)
         func post(_ type: CGEventType, _ point: CGPoint) {
@@ -77,7 +77,19 @@ struct ArchiveNativeTransferTests {
             try await Task.sleep(for: .milliseconds(23))
         }
         release = target
-        try await Task.sleep(for: .milliseconds(170))
+        // Keep mouse-up independent of the source's tracking loop. A cold
+        // original may start CoreDrag several events into this gesture.
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while ContinuousClock.now < deadline {
+            if let data = try? Data(contentsOf: state),
+               let info = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               info["run"] as? String == run, info["rounds"] as? Int == round {
+                try await Task.sleep(for: .milliseconds(120))
+                return
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        Issue.record("Independent receiver did not observe the held drag")
     }
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_ARCHIVE_DRAG_FIXTURE"] != nil &&
@@ -85,6 +97,9 @@ struct ArchiveNativeTransferTests {
     func realArchiveDragsToIndependentAppKitReceiver() async throws {
         let environment = ProcessInfo.processInfo.environment
         let screen = try #require(NSScreen.screens.first, "Archive drag fixture needs a desktop")
+        try #require(NSEvent.pressedMouseButtons == 0)
+        let savedPointer = CGEvent(source: nil)?.location
+        defer { if let savedPointer { CGWarpMouseCursorPosition(savedPointer) } }
         let fixture = try #require(environment["NEARPANE_ARCHIVE_DRAG_FIXTURE"])
         let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
             .appendingPathComponent("Nearpane-archive-desktop-" + UUID().uuidString)
@@ -114,7 +129,7 @@ struct ArchiveNativeTransferTests {
             return CGRect(x: x.doubleValue, y: y.doubleValue, width: w.doubleValue, height: h.doubleValue)
                 .insetBy(dx: 16, dy: 16).intersection(screen.visibleFrame)
         }
-        let rect = CGRect(x: screen.visibleFrame.minX + 12, y: screen.visibleFrame.midY - 190, width: 560, height: 380)
+        let rect = CGRect(x: screen.visibleFrame.minX + max(12, (screen.visibleFrame.width / 2 - 560) / 2), y: screen.visibleFrame.midY - 190, width: 560, height: 380)
         let receiverFrame = try #require(details["windowAppKit"] as? [String: NSNumber])
         let receiverLeft = try #require(receiverFrame["x"]).doubleValue
         try #require(screen.visibleFrame.contains(rect) && rect.maxX < receiverLeft,
@@ -142,9 +157,24 @@ struct ArchiveNativeTransferTests {
         let control = ControlSource(frame: CGRect(origin: .zero, size: rect.size))
         control.urls = records.map(\.url)
         window.contentView = control
-        window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        try await wait("control active") { window.isKeyWindow }
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+        // Stage Manager can reposition a newly keyed window. Resolve its
+        // live center only after the window server agrees on the target.
+        var stableFrame = window.frame
+        var stableSince = ContinuousClock.now
+        try await wait("control active") {
+            let frame = window.frame
+            let center = CGPoint(x: frame.midX, y: frame.midY)
+            guard window.isKeyWindow, frame == stableFrame,
+                  NSWindow.windowNumber(at: center, belowWindowWithWindowNumber: 0) == window.windowNumber else {
+                stableFrame = frame
+                stableSince = .now
+                return false
+            }
+            return stableSince.duration(to: .now) >= .milliseconds(250)
+        }
         var round = 0
         @MainActor func trial(_ label: String, from point: CGPoint, expected: [String],
             verifySource: (@MainActor () -> Bool)? = nil,
@@ -200,7 +230,7 @@ struct ArchiveNativeTransferTests {
             // Keep the testing task's issue recorder across the actor hop.
             // The nonisolated sender runs outside AppKit's tracking loop.
             try await Self.drag(from: CGPoint(x: point.x, y: top - point.y),
-                to: CGPoint(x: target.x, y: top - target.y), beforeThreshold: beforeThreshold)
+                to: CGPoint(x: target.x, y: top - target.y), state: state, run: run, round: round + 1, beforeThreshold: beforeThreshold)
             round += 1
             let receipt = output.appendingPathComponent(String(format: "drop-%@-%04d.json", run, round))
             try await wait("receiver round \(round) \(label) from \(point) to \(target)") {

@@ -115,8 +115,7 @@ public struct TraySurface: View {
                         case .file(let id):
                             if let file = module.files.first(where: { $0.id == id }) {
                                 VStack(spacing: 2) {
-                                    Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
-                                        .resizable().scaledToFit().frame(width: 24, height: 24)
+                                    SavedFileIcon(url: file.url, size: 24)
                                     Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
                                 }
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -281,7 +280,9 @@ public struct TrayCaptureModeColumn: View {
                     ZStack {
                         if selected {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color.accentColor.opacity(0.14))
+                                .fill(LinearGradient(colors: [Color.accentColor.opacity(0.23),
+                                                              Color.accentColor.opacity(0.11)],
+                                                     startPoint: .top, endPoint: .bottom))
                                 .matchedGeometryEffect(id: "capture-cover", in: cover)
                                 .allowsHitTesting(false)
                         }
@@ -293,8 +294,12 @@ public struct TrayCaptureModeColumn: View {
                             .offset(y: -3)
                         if selected {
                             Image(systemName: "xmark")
-                                .font(.system(size: 10, weight: .bold))
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundStyle(Color(nsColor: .labelColor))
+                                .frame(width: 14, height: 14)
+                                .background(.primary.opacity(0.12), in: Circle())
                                 .offset(y: 15)
+                                .allowsHitTesting(false)
                         }
                     }
                     .frame(width: segment, height: slot)
@@ -317,6 +322,8 @@ public struct TrayCaptureModeColumn: View {
 }
 
 private struct CaptureSegmentStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
     let selected: Bool
     @ViewState private var hovered = false
     @Environment(\.colorSchemeContrast) private var contrast
@@ -329,11 +336,14 @@ private struct CaptureSegmentStyle: ButtonStyle {
             .background(shape.fill(Color.primary.opacity(emphasis)))
             .overlay {
                 if selected || hovered || configuration.isPressed {
-                    shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.68 : 0.25))
+                    shape.strokeBorder((selected ? Color.accentColor : Color.primary)
+                        .opacity(contrast == .increased ? 0.90 : 0.36),
+                        lineWidth: contrast == .increased ? 1.5 : 1 / max(1, displayScale))
                         .allowsHitTesting(false)
                 }
             }
             .onHover { hovered = $0 }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)
     }
 }
 
@@ -954,7 +964,11 @@ struct ThumbnailHit: NSViewRepresentable {
             draggingLifetime = self
             let item = NSDraggingItem(pasteboardWriter: dragURL as NSURL)
             item.setDraggingFrame(frame, contents: preview)
-            startDragging(item, event: downEvent)
+            if let coordinator = (enclosingScrollView as? TrayWarehouseScroll.CaptureAwareScrollView)?.coordinator {
+                coordinator.registerNativeDrag { startDragging(item, event: downEvent) }
+            } else {
+                startDragging(item, event: downEvent)
+            }
         }
 
         /// A single-pixel strip from a long capture can fit into a fraction

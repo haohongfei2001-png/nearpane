@@ -85,6 +85,15 @@ struct FileBoardInputTests {
             hosting.layoutSubtreeIfNeeded()
             return views(hosting).compactMap { $0 as? FileBoardInput.HitView }.first { $0.file?.id == id }
         }
+        // During SwiftUI layout visibleRect can span the whole parent while
+        // the tile center is still outside its window. Wait for real geometry
+        // before computing the event. Hit ownership remains a separate check.
+        func tileIsVisible(_ id: UUID) -> Bool {
+            guard let tile = input(id), tile.window === window else { return false }
+            let frame = tile.convert(tile.bounds, to: hosting)
+            return hosting.bounds.contains(CGPoint(x: frame.midX, y: frame.midY))
+                && hosting.bounds.intersection(frame).height > 40 && tile.visibleRect.height > 40
+        }
         func point(_ input: NSView) -> CGPoint { input.convert(CGPoint(x: input.bounds.midX, y: input.bounds.midY), to: nil) }
         func event(_ type: NSEvent.EventType, at point: CGPoint, flags: NSEvent.ModifierFlags = []) throws -> NSEvent {
             try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: flags,
@@ -94,7 +103,8 @@ struct FileBoardInputTests {
         func send(_ type: NSEvent.EventType, at point: CGPoint) throws { NSApp.sendEvent(try event(type, at: point)) }
         func requireTarget(_ input: FileBoardInput.HitView, at point: CGPoint) throws {
             let location = hosting.superview?.convert(point, from: nil) ?? point
-            try #require(hosting.hitTest(location) === input, "The production native overlay must own this point")
+            let hit = hosting.hitTest(location)
+            try #require(hit === input, "Expected native overlay at \(point), visible=\(input.visibleRect), hit=\(String(describing: hit))")
             try #require(input.window === window && input.visibleRect.height > 40)
         }
     }
@@ -110,7 +120,7 @@ struct FileBoardInputTests {
         let board = try await Board(size: size)
         defer { board.close() }
         let file = try #require(board.module.archivedFiles.last)
-        try await until("fourth file is mounted") { board.input(file.id)?.visibleRect.height ?? 0 > 40 }
+        try await until("fourth file is mounted") { board.tileIsVisible(file.id) }
         let input = try #require(board.input(file.id))
         let point = board.point(input)
         try board.requireTarget(input, at: point)
@@ -156,7 +166,7 @@ struct FileBoardInputTests {
         #expect(!input.isHoldingPointer && board.module.archivedFiles.count == 6)
         let latest = try #require(board.module.archivedFiles.first)
         try await until("the new latest file is visible after release") {
-            board.input(latest.id)?.visibleRect.height ?? 0 > 40
+            board.tileIsVisible(latest.id)
         }
     }
 
@@ -165,7 +175,7 @@ struct FileBoardInputTests {
         let board = try await Board()
         defer { board.close() }
         let file = try #require(board.module.archivedFiles.last)
-        try await until("copy is mounted") { board.input(file.id) != nil }
+        try await until("copy is mounted") { board.tileIsVisible(file.id) }
         let input = try #require(board.input(file.id))
         let point = board.point(input)
         try board.requireTarget(input, at: point)
@@ -194,7 +204,7 @@ struct FileBoardInputTests {
         let board = try await Board()
         defer { board.close() }
         let file = try #require(board.module.archivedFiles.last)
-        try await until("copy is mounted") { board.input(file.id) != nil }
+        try await until("copy is mounted") { board.tileIsVisible(file.id) }
         let input = try #require(board.input(file.id))
         let point = board.point(input)
         try board.requireTarget(input, at: point)
@@ -214,7 +224,11 @@ struct FileBoardInputTests {
         await board.module.importFiles(Array(board.sources.suffix(2)))
         board.mount(); board.window.orderFront(nil)
         let latest = try #require(board.module.archivedFiles.first)
-        try await until("returning observes arrivals") { board.input(latest.id)?.visibleRect.height ?? 0 > 40 }
+        try await until("returning observes arrivals", diagnostics: {
+            let scroll = board.views(board.hosting).compactMap { $0 as? NSScrollView }.first
+            let tile = board.input(latest.id)
+            return "history=\(board.session.anchor != nil), viewport=\(String(describing: scroll?.documentVisibleRect)), content=\(String(describing: scroll?.documentView?.bounds)), tile=\(String(describing: tile.map { $0.convert($0.bounds, to: board.hosting) })), hosted=\(board.hosting.bounds)"
+        }) { board.tileIsVisible(latest.id) }
         try board.send(.leftMouseUp, at: point)
         #expect(board.receiver.ids.isEmpty && board.session.interaction == nil)
 
@@ -238,7 +252,7 @@ struct FileBoardInputTests {
         let board = try await Board()
         defer { board.close() }
         let file = try #require(board.module.archivedFiles.last)
-        try await until("menu source is mounted") { board.input(file.id) != nil }
+        try await until("menu source is mounted") { board.tileIsVisible(file.id) }
         let input = try #require(board.input(file.id))
         let point = board.point(input)
         try board.requireTarget(input, at: point)
@@ -422,8 +436,9 @@ struct FileBoardInputTests {
     func systemDragReceiverCancellationAndContextClicksKeepTheOriginalFile() async throws {
         _ = NSApplication.shared
         try #require(CGPreflightPostEventAccess(), "Grant event posting to the actual nearpane-native-test-host before this opt-in run")
-        try #require(NSScreen.screens.count == 1 && NSEvent.pressedMouseButtons == 0,
-                     "This pointer fixture requires one isolated, idle display")
+        let primaryOnly = ProcessInfo.processInfo.environment["NEARPANE_FILE_BOARD_PRIMARY_ONLY"] == "1"
+        try #require((NSScreen.screens.count == 1 || primaryOnly) && NSEvent.pressedMouseButtons == 0,
+                     "Requires an idle single display or an explicit primary-only run")
         let screen = try #require(NSScreen.screens.first)
         let environment = ProcessInfo.processInfo.environment
         let binary = try #require(environment["NEARPANE_ARCHIVE_DRAG_FIXTURE"],
@@ -456,7 +471,8 @@ struct FileBoardInputTests {
             whileHeld: (@MainActor @Sendable () async throws -> Void)? = nil) async throws -> Int {
             var target: CGPoint?
             try await until("both native endpoints are exposed before this one gesture") {
-                guard process.isRunning, let area = receiver.area?.insetBy(dx: 18, dy: 18),
+                guard NSScreen.screens.first == screen, screen.visibleFrame.contains(point),
+                      process.isRunning, let area = receiver.area?.insetBy(dx: 18, dy: 18),
                       !area.isEmpty, screen.visibleFrame.contains(area),
                       NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == window.windowNumber else { return false }
                 let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]]
@@ -541,7 +557,8 @@ struct FileBoardInputTests {
                     endpointState = "appActive=\(NSApp.isActive) key=\(board.window.isKeyWindow) " +
                         "visible=\(board.window.isVisible) hitTarget=\(hitTarget) topWindow=\(topWindow) " +
                         "boardWindow=\(board.window.windowNumber) boardFrame=\(board.window.frame) targetAppKit=\(contextScreen)"
-                    guard NSApp.isActive, board.window.isKeyWindow, board.window.isVisible,
+                    guard NSScreen.screens.first == screen, screen.visibleFrame.contains(contextScreen),
+                          NSApp.isActive, board.window.isKeyWindow, board.window.isVisible,
                           input.window === board.window, input.visibleRect.height > 40, hitTarget,
                           topWindow == board.window.windowNumber else { return false }
                     target = (input, CGPoint(x: contextScreen.x, y: screen.frame.maxY - contextScreen.y))
@@ -594,7 +611,7 @@ struct FileBoardInputTests {
                 try await verifyDelivery(round, file: file)
                 board.window.contentView = board.hosting; board.mount()
             }
-            try await until("the fourth production tile is visible") { (board.input(file.id)?.visibleRect.height ?? 0) > 40 }
+            try await until("the fourth production tile is visible") { board.tileIsVisible(file.id) }
             let input = try #require(board.input(file.id))
             let local = board.point(input)
             try board.requireTarget(input, at: local)

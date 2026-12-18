@@ -20,6 +20,15 @@ public struct LyricMatcher: LyricMatching {
         let titleSimilarity = leftTitle.flatMap { left in rightTitle.map { right in
             if left != right, let lhs = localizedEdition(candidate.title),
                let rhs = localizedEdition(recording.title), lhs == rhs { return 1.0 }
+            // Some players keep a guest in the title while a catalogue
+            // moves it into artist credits. Never collapse two different guests.
+            if let credit = Self.feature(recording.title), Self.identityText(credit.base) == left,
+               Self.featureBase(candidate.title) == nil {
+                let guests = candidateArtistNames.dropFirst()
+                if guests.contains(credit.guest) || (guests.isEmpty && Self.sameAlbumAndTime(candidate, recording)) {
+                    return 1.0
+                }
+            }
             return similarity(left, right)
         } }
         let albumMatch: Bool? = {
@@ -90,6 +99,59 @@ public struct LyricMatcher: LyricMatching {
         }
     }
 
+    /// Packaging text is weaker than an actual album match. Use it only
+    /// after normal acceptance, never to establish artist or edition identity.
+    public func albumTieBreaker(_ choices: [LyricDomain.Candidate]) -> LyricDomain.Candidate? {
+        guard choices.count > 1, let first = choices.first,
+              let album = first.request.selection.recording.album,
+              choices.allSatisfy({ $0.request == first.request && $0.evidence.albumMatch != true
+                  && mayAutomaticallyAccept($0.evidence) }) else { return nil }
+        let original = Self.identityText(album)
+        let base: String
+        if let suffix = album.range(of: #"\s+[-–—]\s*(?:EP|Single)\s*$"#, options: [.regularExpression, .caseInsensitive]) {
+            base = Self.identityText(String(album[..<suffix.lowerBound]))
+        } else if let suffix = album.range(of: #"\s*[(（](19|20)[0-9]{2}\s*新歌\s*[+＋]\s*精[選选][)）]\s*$"#,
+                                           options: .regularExpression) {
+            base = Self.identityText(String(album[..<suffix.lowerBound]))
+        } else if let artist = Self.artistNames(first.request.selection.recording.artists).first,
+                  Self.containsHan(artist), original == artist + "单曲合辑" {
+            base = artist + "单曲集"
+        } else if original.hasSuffix("同名专辑"),
+                  let artist = Self.artistNames(first.request.selection.recording.artists).first,
+                  Self.containsHan(artist), original.hasPrefix(artist) {
+            base = String(original.dropFirst(artist.count).dropLast(4)).trimmingCharacters(in: .whitespaces)
+        } else { return nil }
+        guard base.count >= 2, base != original else { return nil }
+        let matches = choices.filter {
+            guard let name = $0.recording.album, $0.evidence.titleSimilarity == 1,
+                  $0.evidence.mainArtistMatch == true, let delta = $0.evidence.durationDeltaMS,
+                  delta <= 1_000 else { return false }
+            return Self.identityText(name) == base
+        }
+        return matches.count == 1 ? matches.first : nil
+    }
+
+    private static func sameAlbumAndTime(_ a: LyricDomain.RecordingIdentity, _ b: LyricDomain.RecordingIdentity) -> Bool {
+        guard let x = a.album, let y = b.album, !identityText(x).isEmpty,
+              identityText(x) == identityText(y), let t = a.durationMS, let u = b.durationMS,
+              t > 0, u > 0 else { return false }
+        return abs(t - u) <= 1_000
+    }
+
+    /// Strip only a trailing, explicitly marked featured-artist credit.
+    /// Other parentheticals (live, remix, language, etc.) remain part of the title.
+    private static func feature(_ title: String?) -> (base: String, guest: String)? {
+        guard let title, title.last == ")", let start = title.lastIndex(of: "(") else { return nil }
+        let suffix = title[title.index(after: start)...].dropLast()
+        guard let prefix = ["feat. ", "ft. ", "featuring "].first(where: { suffix.lowercased().hasPrefix($0) }) else { return nil }
+        let base = title[..<start].trimmingCharacters(in: .whitespaces)
+        let guest = identityText(String(suffix.dropFirst(prefix.count)))
+        guard !base.isEmpty, !guest.isEmpty else { return nil }
+        return (base, guest)
+    }
+
+    public static func featureBase(_ title: String?) -> String? { feature(title)?.base }
+
     private static func identityText(_ value: String) -> String {
         let normalized = RecordingText.normalize(value)
         guard containsHan(normalized) else { return normalized }
@@ -112,7 +174,12 @@ public struct LyricMatcher: LyricMatching {
         // Canonical name and Guo, Ding sort name; bilingual identity corroborated
         // by https://www.iq.com/actor-info/%E9%83%AD%E9%A1%B6-guo-ding-214742405?lang=zh_cn
         (mbid: "9603c124-915d-4d64-809a-0814bdfab741",
-         names: ["郭顶", "Guo, Ding", "Guo Ding"])
+         names: ["郭顶", "Guo, Ding", "Guo Ding"]),
+        // MusicBrainz artist aliases. Apple HK also joins the exact
+        // "JOLIN" and "蔡依林" credits in one artist field.
+        (mbid: "3033ce2b-2fb2-408e-8c5a-aea48592d7bc", names: ["蔡依林", "Jolin Tsai", "JOLIN蔡依林"]),
+        (mbid: "a223958d-5c56-4b2c-a30a-87e357bc121b", names: ["周杰倫", "Jay Chou"]),
+        (mbid: "aeacef89-e4f3-415e-ac9b-0864f438e6a3", names: ["張惠妹", "A-Mei", "aMEI"])
     ]
 
     private static func verifiedGroup(for normalizedName: String) -> (mbid: String, names: [String])? {
@@ -136,7 +203,7 @@ public struct LyricMatcher: LyricMatching {
         let key = identityText(primary)
         guard let group = verifiedGroup(for: key) else { return nil }
         return group.names.first { name in
-            guard identityText(name) != key, containsHan(name) != containsHan(primary),
+            guard identityText(name) != key, (containsHan(name) != containsHan(primary) || name == "蔡依林"),
                   let other = verifiedGroup(for: identityText(name)) else { return false }
             return other.mbid == group.mbid
         }
@@ -170,7 +237,7 @@ public struct LyricMatcher: LyricMatching {
             ("live", [" live ", "现场", "現場", "演唱会", "演唱會", "ライブ"]),
             ("cover", [" cover ", "翻唱"]), ("remix", [" remix ", "混音"]), ("acoustic", [" acoustic ", " unplugged ", "不插电", "不插電"]),
             ("instrumental", [" instrumental ", " karaoke ", "伴奏", "纯音乐", "純音樂"]),
-            ("clean", [" clean ", " radio edit "]), ("explicit", [" explicit "]),
+            ("clean", [" clean "]), ("radio_edit", [" radio edit "]), ("explicit", [" explicit "]),
             ("sped_up", [" sped up ", " speed up ", " nightcore ", "加速"]),
             ("slowed", [" slowed ", " slow version ", "减速", "慢速"]),
             ("rerecorded", [" re recorded ", " rerecorded ", " taylor s version ", "重录", "重錄"]),

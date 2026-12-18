@@ -136,7 +136,7 @@ public final class OfficialModuleStore {
         let catalog = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(OfficialModuleCatalog.self, from: $0) }
         let build = Int(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
         #if DEBUG
-        if build == PublicReleasePreset.build, PublicReleasePreset.version == "0.0.15",
+        if build == PublicReleasePreset.build, PublicReleasePreset.version == "0.0.16",
            let directory = bundle.resourceURL?.appendingPathComponent("DevelopmentModules"),
            FileManager.default.fileExists(atPath: directory.path) {
             self.init(root: root, catalog: catalog, hostBuild: build, bundledDirectory: directory)
@@ -450,6 +450,7 @@ public final class OfficialModuleStore {
             // Released 134, asset 886567814. Its eight adapter resource hashes
             // match the 135 pinned inputs; retain the original signed bounds.
             (134, "0.0.14", 284_770, "98124a697da4c1c2e450fe5e11f7407acb9d4cfb33afc0022b4f93c1b6fcf142"),
+            (136, "0.0.15", 284_772, "335945430b768a7eaa5ec367c40d944e55407db9589ec850ad62baae5630ae5b"),
         ]
         guard let pin = reviewed.first(where: {
             $0.build < hostBuild && $0.sha256 == receipt.archiveSHA256 && $0.version == receipt.version

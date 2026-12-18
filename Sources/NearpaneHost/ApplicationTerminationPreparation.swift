@@ -38,7 +38,7 @@ final class ApplicationTerminationPreparation {
         deadline = Task { [weak self] in
             do { try await Task.sleep(for: timeout) } catch { return }
             guard let self else { return }
-            refuse(reason: "本次退出等待\(stage.rawValue)超时，已取消退出。保存和恢复任务会继续，完成后可重试退出。", timedOut: true)
+            refuse(reason: "等待\(stage.rawValue)超时。保存和恢复任务会继续，完成后可重试。", timedOut: true)
         }
     }
 

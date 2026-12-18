@@ -275,7 +275,7 @@ private struct DomainButtons: View {
             .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
         .buttonStyle(.plain)
-        .allowsWindowActivationEvents()
+        .boardActivationEvents()
         .accessibilityLabel(overflow ? "收起更多功能" : "显示更多功能")
         .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-close" : "nearpane-domain-more")
     }
@@ -286,6 +286,7 @@ private struct DomainButtonCell: View {
     let manifest: ModuleManifest
     let selected: Bool
     let action: () -> Void
+    @BoardState private var hovered = false
 
     var body: some View {
         Button(action: action) {
@@ -293,15 +294,50 @@ private struct DomainButtonCell: View {
                 .font(.system(size: 20, weight: selected ? .semibold : .regular))
                 .foregroundStyle(selected ? host.configuration.accent.color : Color(nsColor: SidebarTextColor.secondary))
                 .frame(width: 56, height: 56)
+                .background {
+                    DomainKeyFinish(selected: selected, hovered: hovered, accent: host.configuration.accent.color)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
                 .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .background(selected ? host.configuration.accent.color.opacity(0.12) : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
         .buttonStyle(.plain)
-        .allowsWindowActivationEvents()
+        .onHover { hovered = $0 }
+        .boardActivationEvents()
         .accessibilityLabel(ModulePresentation.title(manifest))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("nearpane-domain-" + manifest.id)
+    }
+}
+
+/// Only the paint animates. A parent layout change must never interpolate
+/// the button's event target away from the anchored point on the desktop.
+private struct DomainKeyFinish: View {
+    let selected: Bool
+    let hovered: Bool
+    let accent: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
+        let ink = selected ? accent : Color.primary
+        let level = (selected ? 0.15 : 0.0) + (hovered ? 0.065 : 0)
+        let edge = contrast == .increased ? 0.82 : (selected ? 0.28 : 0.12)
+        shape.fill(LinearGradient(colors: [ink.opacity(level), ink.opacity(level * 0.60)],
+                                  startPoint: .top, endPoint: .bottom))
+            .overlay {
+                shape.strokeBorder(ink.opacity(selected || hovered ? edge : 0),
+                                   lineWidth: contrast == .increased ? 1.5 : 1 / max(1, displayScale))
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
+    }
+}
+
+private extension View {
+    @ViewBuilder func boardActivationEvents() -> some View {
+        if #available(macOS 15.0, *) { allowsWindowActivationEvents() }
+        else { self }
     }
 }

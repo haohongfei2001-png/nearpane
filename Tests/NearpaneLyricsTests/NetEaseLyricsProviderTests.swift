@@ -7,7 +7,7 @@ actor NetEaseFixtureTransport: LyricsHTTPTransport {
     enum Reply: Sendable {
         case lyrics(String), uncollected, nolyric, absent, noResults
         case invalidJSON, missingResult, html, limited, cancelled, unavailable, denied
-        case variantRecovery, partialFailure
+        case variantRecovery, partialFailure, densePage, titleOnly, exhausted, denseThenTraditional
     }
     var reply: Reply
     var detailTitle = "遠方的燈"
@@ -27,6 +27,26 @@ actor NetEaseFixtureTransport: LyricsHTTPTransport {
         case "/api/search/get":
             if case .missingResult = reply { return try json(["code": 200]) }
             if case .noResults = reply { return try json(["code": 200, "result": ["songCount": 0]]) }
+            if case .titleOnly = reply {
+                let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "s" }?.value
+                if query != "远方的灯" { return try json(["code": 200, "result": ["songCount": 0]]) }
+            }
+            if case .denseThenTraditional = reply {
+                let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "s" }?.value
+                let songs: [[String: Any]]
+                switch query {
+                case "远方的灯 示例歌手": songs = (10...15).map { song(id: Int64($0)) }
+                case "遠方的燈 示例歌手": songs = [song(id: 2718)]
+                default: songs = []
+                }
+                return try json(["code": 200, "result": ["songs": songs]])
+            }
+            if case .densePage = reply {
+                return try json(["code": 200, "result": ["songs": (1...5).map { song(id: Int64($0)) }]])
+            }
+            if case .exhausted = reply {
+                return try json(["code": 200, "result": ["songs": (1...20).map { song(id: Int64($0)) }]])
+            }
             if case .variantRecovery = reply {
                 let searches = requests.filter { $0.url?.path == "/api/search/get" }.count
                 return try json(["code": 200, "result": ["songs": [song(id: searches == 1 ? 2718 : 3141)]]])
@@ -45,6 +65,10 @@ actor NetEaseFixtureTransport: LyricsHTTPTransport {
             case .uncollected: return try json(["code": 200, "uncollected": true, "lrc": ["lyric": "[00:00.00]暂无歌词"]])
             case .nolyric: return try json(["code": 200, "nolyric": true])
             case .absent: return try json(["code": 200])
+            case .exhausted: return try json(["code": 200, "uncollected": true])
+            case .densePage, .titleOnly, .denseThenTraditional:
+                if id != "5" && id != "2718" { return try json(["code": 200, "uncollected": true]) }
+                return try json(["code": 200, "lrc": ["lyric": "[00:00.00]远方亮着灯"]])
             case .variantRecovery:
                 if id == "2718" { return try json(["code": 200, "uncollected": true]) }
                 return try json(["code": 200, "lrc": ["lyric": "[00:00.00]The next script query recovered this fixture"]])
@@ -183,5 +207,41 @@ struct NetEaseLyricsProviderTests {
         #expect(requests.count > 1 && requests.count <= 4)
         #expect(queries.count == Set(queries).count)
         #expect(requests.allSatisfy { $0.url?.path == "/api/search/get" && $0.httpBody == nil })
+    }
+
+    @Test func fifthRecordingAndTitleOnlyFallbackRetainIdentity() async throws {
+        for (mode, expected) in [(NetEaseFixtureTransport.Reply.densePage, "5"), (.titleOnly, "2718")] {
+            let candidates = try await provider(NetEaseFixtureTransport(mode)).search(request())
+            #expect(candidates.map(\.providerRecordID) == [expected])
+        }
+    }
+
+    @Test func sixMissingRecordingsLeaveRoomForAScriptOnlyHit() async throws {
+        let transport = NetEaseFixtureTransport(.denseThenTraditional)
+        let candidates = try await provider(transport).search(request())
+        #expect(candidates.map(\.providerRecordID) == ["2718"])
+        let urls = await transport.requests.compactMap(\.url).filter { $0.path == "/api/song/lyric" }
+        #expect(urls.count == 7 && Set(urls).count == 7)
+    }
+
+    @Test func creditEquivalenceRequiresBothLabelsAndIdenticalTimedBody() {
+        let original = "[00:00.00] 作词 : 甲\n[00:01.00] 作曲 : 乙\n" +
+            (10...19).map { "[00:\($0).00]示例\($0)" }.joined(separator: "\n")
+        let alternate = original.replacingOccurrences(of: "甲", with: "丙")
+        #expect(NetEaseLyricsProvider.sameLyricsAfterCredits(original, alternate))
+        for changed in [alternate.replacingOccurrences(of: "作词", with: "正文"),
+                        alternate.replacingOccurrences(of: "作曲", with: "编曲"),
+                        alternate.replacingOccurrences(of: "示例12", with: "其他"),
+                        alternate.replacingOccurrences(of: "00:16", with: "00:17"),
+                        alternate.replacingOccurrences(of: "丙", with: "[00:03.00]另一个时间戳")] {
+            #expect(!NetEaseLyricsProvider.sameLyricsAfterCredits(original, changed))
+        }
+    }
+
+    @Test func denseMissUsesBoundedUniqueRequests() async throws {
+        let transport = NetEaseFixtureTransport(.exhausted)
+        #expect(try await provider(transport).search(request()).isEmpty)
+        let urls = await transport.requests.compactMap(\.url).filter { $0.path == "/api/song/lyric" }
+        #expect(urls.count == 8 && Set(urls).count == 8)
     }
 }

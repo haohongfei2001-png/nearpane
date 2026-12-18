@@ -294,6 +294,8 @@ struct PublicBoundaryRecoveryTests {
         #expect(boundary.pendingRecoveryCount == 0 && boundary.recoveringAfterQuit)
         #expect(boundary.status.contains("恢复记录尚未确认保存"))
         #expect(!boundary.status.hasPrefix("窗口已恢复"))
+        #expect(boundary.recoverySummary?.contains("恢复记录尚未确认保存") == true)
+        #expect(boundary.recoverySummary?.contains("重试退出") == false)
         #expect(!(await boundary.finish(processes: [], visibleAreas: [], trusted: true)))
 
         await worker.setJournalBlocked(false)
@@ -301,6 +303,7 @@ struct PublicBoundaryRecoveryTests {
         #expect(boundary.enabled && boundary.recoveringAfterQuit)
         #expect(boundary.pendingRecoveryCount == 0 && !boundary.needsPermission)
         #expect(boundary.status.contains("请重试退出"))
+        #expect(boundary.recoverySummary == "窗口已恢复。")
         #expect(await worker.readback().adjustments == 0)
         #expect(try Data(contentsOf: preference) == saved)
         #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: true))

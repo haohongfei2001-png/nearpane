@@ -366,8 +366,15 @@ struct ScreenshotArchiveScrollTests {
         navigation.query = "arrival-27.png"
         #expect(navigation.queryGeneration == sameQuery)
         navigation.query = "arrival-28.png"
-        try await until("search detaches the previous grid before publishing matches", diagnostics: diagnostics) {
-            tile(arrival) == nil && node("screenshot-archive-delete-selected", in: window) == nil
+        try await until("search detaches the previous grid and disables destructive actions", diagnostics: {
+            let delete = node("screenshot-archive-delete-selected", in: window)
+            return diagnostics() + ", oldTile=\(tile(arrival) != nil), deleteEnabled=\(String(describing: delete.flatMap(isAXEnabled)))"
+        }) {
+            guard tile(arrival) == nil else { return false }
+            // Batch mode now survives empty results. Its trash control can
+            // remain visible, but it must not act on the retired snapshot.
+            guard let delete = node("screenshot-archive-delete-selected", in: window) else { return true }
+            return isAXEnabled(delete) == false
         }
         if let all = node("screenshot-archive-select-all", in: window) { _ = press(all) }
         #expect(navigation.selection.ids.isEmpty)
@@ -580,6 +587,11 @@ struct ScreenshotArchiveScrollTests {
                 }
             }
         }
+        let namedButton = [
+            "screenshot-archive-select-all": ["全选已载入"],
+            "screenshot-archive-delete-selected": ["删除所选截图", "正在删除"]
+        ][identifier] ?? []
+        var matchingButtons: [String: NSObject] = [:]
         var visited = Set<ObjectIdentifier>()
         while let object = pending.popLast(), visited.count < 1000 {
             guard !(object is NSApplication), visited.insert(ObjectIdentifier(object)).inserted,
@@ -587,6 +599,15 @@ struct ScreenshotArchiveScrollTests {
             if let other = value as? NSWindow, other !== window { continue }
             if (property(value, "accessibilityIdentifier") as? String
                 ?? legacyProperty(value, "AXIdentifier") as? String) == identifier { return value }
+            if !namedButton.isEmpty,
+               (property(value, "accessibilityRole") as? String ?? legacyProperty(value, "AXRole") as? String) == "AXButton" {
+                let names = [property(value, "accessibilityLabel"), property(value, "accessibilityTitle"),
+                             property(value, "accessibilityValue")].compactMap { $0 as? String }
+                let bounds = frame(value)
+                if names.contains(where: namedButton.contains), !bounds.isEmpty, window.frame.contains(bounds) {
+                    matchingButtons[NSStringFromRect(bounds)] = value
+                }
+            }
             for (name, attribute) in [("accessibilityChildren", "AXChildren"), ("accessibilityContents", "AXContents"),
                 ("accessibilityVisibleChildren", "AXVisibleChildren"),
                 ("accessibilityChildrenInNavigationOrder", "AXChildrenInNavigationOrder")] {
@@ -594,7 +615,7 @@ struct ScreenshotArchiveScrollTests {
                     ?? legacyProperty(value, attribute) as? [AnyObject] { pending.append(contentsOf: children) }
             }
         }
-        return nil
+        return matchingButtons.count == 1 ? matchingButtons.values.first : nil
     }
 
     private func property(_ object: NSObject, _ name: String) -> AnyObject? {
@@ -613,6 +634,14 @@ struct ScreenshotArchiveScrollTests {
         guard object.responds(to: selector) else { return .zero }
         typealias Frame = @convention(c) (AnyObject, Selector) -> CGRect
         return unsafeBitCast(object.method(for: selector), to: Frame.self)(object, selector)
+    }
+
+    private func isAXEnabled(_ object: NSObject) -> Bool? {
+        if let enabled = legacyProperty(object, "AXEnabled") as? NSNumber { return enabled.boolValue }
+        let selector = NSSelectorFromString("isAccessibilityEnabled")
+        guard object.responds(to: selector) else { return nil }
+        typealias Enabled = @convention(c) (AnyObject, Selector) -> Bool
+        return unsafeBitCast(object.method(for: selector), to: Enabled.self)(object, selector)
     }
 
     private func press(_ object: NSObject) -> Bool {

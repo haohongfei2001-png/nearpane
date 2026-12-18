@@ -433,7 +433,12 @@ public final class LyricAppModel: ObservableObject {
     public func show(_ page: LyricAuxiliaryPage) {
         guard page != .candidates || settings.onlineLyrics else { return }
         presentation = page
-        if page == .candidates { searchCandidates() }
+        // Opening an already resolved list should not blank it and repeat
+        // two network searches. Explicit refresh always starts a new request.
+        if page == .candidates, !isSearchingCandidates,
+           candidates.isEmpty || candidates.contains(where: { $0.request.selection != snapshot.selection }) {
+            searchCandidates()
+        }
     }
     public func retryLyrics() {
         if let selection = snapshot.selection { resolve(selection, ignoringNegativeCache: true) }

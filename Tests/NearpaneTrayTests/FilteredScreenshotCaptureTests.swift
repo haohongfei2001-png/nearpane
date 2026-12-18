@@ -69,6 +69,24 @@ struct FilteredScreenshotCaptureTests {
             try #require(plan.tiles[1].destination.maxX == CGFloat(plan.width), "The complete selection must survive either parameter")
         }
     }
+    @Test func mixedScaleSelectionPreservesOffsetsAcrossAStaggeredSeamInEitherDirection() throws {
+        let left = InteractiveScreenshotDisplay(id: 1, frame: CGRect(x: -100, y: 980, width: 100, height: 100),
+            quartzFrame: CGRect(x: -100, y: 0, width: 100, height: 100), scale: 1)
+        let right = InteractiveScreenshotDisplay(id: 2, frame: CGRect(x: 0, y: 955, width: 100, height: 100),
+            quartzFrame: CGRect(x: 0, y: 25, width: 100, height: 100), scale: 2)
+        let selection = CGRect(x: -30, y: 10, width: 90, height: 41)
+        let directions: [([InteractiveScreenshotDisplay], CGFloat)] = [([left, right], 1), ([right, left], 2)]
+        for (displays, scale) in directions {
+            let plan = try FilteredScreenshotPlan(target: target(selection, displays: displays), policy: .referenceDisplay)
+            let leftTile = try #require(plan.tiles.first { $0.displayID == left.id })
+            let rightTile = try #require(plan.tiles.first { $0.displayID == right.id })
+            #expect(plan.width == Int(90 * scale) && plan.height == Int(41 * scale))
+            #expect(leftTile.sourceRect == CGRect(x: 70, y: 10, width: 30, height: 41))
+            #expect(rightTile.sourceRect == CGRect(x: 0, y: 0, width: 60, height: 26))
+            #expect(leftTile.destination == CGRect(x: 0, y: 0, width: 30 * scale, height: 41 * scale))
+            #expect(rightTile.destination == CGRect(x: 30 * scale, y: 15 * scale, width: 60 * scale, height: 26 * scale))
+        }
+    }
     @Test func gapsAndBadGeometry() throws {
         let a = InteractiveScreenshotDisplay(id: 1, frame: CGRect(x: -100, y: 0, width: 100, height: 100),
             quartzFrame: CGRect(x: -100, y: 0, width: 100, height: 100), scale: 2)

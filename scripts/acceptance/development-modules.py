@@ -18,8 +18,8 @@ def stage():
     source = ROOT / "build/debug/Nearpane.app"
     output = ROOT / "build/stable-development"
     isolated = output / "isolated/Nearpane.app"
-    require(release.VERSION == "0.0.15" and not isolated.exists(),
-            "Expected a new isolated 0.0.15 development input")
+    require(release.VERSION == "0.0.16" and not isolated.exists(),
+            "Expected a new isolated 0.0.16 development input")
     record = json.loads((ROOT / "docs/release/0.0.12/UPDATE-RELEASE.json").read_bytes())
     published = next(item for item in record["publicReleases"] if item["tag"] == "nearpane-modules-0.0.12-132")
     resources = source / "Contents/Resources"

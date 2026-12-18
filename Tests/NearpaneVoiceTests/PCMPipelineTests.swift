@@ -29,7 +29,8 @@ struct PCMPipelineTests {
         var states = [CaptureState]()
         let observation = controller.$state.sink { states.append($0) }
         defer { observation.cancel() }
-        for frames in [0, 3_200] {
+        // Cross the one-second device poll with no active microphone.
+        for frames in [0, 3_200, 19_200] {
             let url = root.appendingPathComponent("silence-" + String(frames) + ".wav")
             do {
                 let format = try #require(AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16_000,

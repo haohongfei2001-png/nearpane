@@ -94,6 +94,7 @@ public actor LRCLIBProvider: LyricSourceProviding {
         var seenQueries = Set<[String]>()
         let hasHan = LyricMatcher.containsHan(title) || LyricMatcher.containsHan(artist ?? "")
         var variants = [(title, artist)]
+        if let base = LyricMatcher.featureBase(title) { variants.append((base, artist)) }
         if hasHan {
             for transform in ["Traditional-Simplified", "Simplified-Traditional"] {
                 let script = StringTransform(rawValue: transform)
@@ -256,7 +257,7 @@ public actor LRCLIBProvider: LyricSourceProviding {
         return candidate(record, request: request)
     }
 
-    private func document(_ record: Record, for target: LyricDomain.RecordingIdentity) throws -> LyricDomain.Document {
+    private func document(_ record: Record, for target: LyricDomain.RecordingIdentity, retainPayload: Bool = true) throws -> LyricDomain.Document {
         try Task.checkCancellation()
         let id = record.id
         let source = LyricDomain.SourceProvenance(providerID: "lrclib", providerRecordID: String(id),
@@ -284,7 +285,7 @@ public actor LRCLIBProvider: LyricSourceProviding {
                     originalFormat: parsed.originalFormat, timingLevel: parsed.timingLevel,
                     sourceTiming: parsed.sourceTiming, lanes: parsed.lanes, instrumental: parsed.instrumental,
                     matchedRecording: record.identity)
-                remember(payload: .init(format: format, bytes: bytes), hash: document.contentHash)
+                if retainPayload { remember(payload: .init(format: format, bytes: bytes), hash: document.contentHash) }
                 return document
             } catch {
                 if error is CancellationError || Task.isCancelled { throw CancellationError() }
@@ -295,18 +296,26 @@ public actor LRCLIBProvider: LyricSourceProviding {
         throw LyricDomain.SourceFailure.notFound
     }
 
-    /// Multiple catalogue IDs can publish exactly the same lyric payload for
-    /// an otherwise strongly matched recording. Choosing identical bytes is
-    /// not a version guess; different payloads remain an explicit choice.
+    /// Some catalogues differ only in unused fallback fields or file headers.
+    /// Compare the actual rendered lanes without changing the payload cache.
     func equivalentAutomaticCandidate(_ candidates: [LyricDomain.Candidate]) -> LyricDomain.Candidate? {
         guard candidates.count > 1,
               let firstID = Int64(candidates[0].providerRecordID),
               let first = recordCache[firstID] else { return nil }
+        var reference: LyricDomain.Document?
         guard candidates.allSatisfy({ candidate in
             guard candidate.providerID == "lrclib", matcher.mayAutomaticallyAccept(candidate.evidence),
                   let id = Int64(candidate.providerRecordID), let record = recordCache[id] else { return false }
-            return record.instrumental == first.instrumental && record.lyricsfile == first.lyricsfile
-                && record.syncedLyrics == first.syncedLyrics && record.plainLyrics == first.plainLyrics
+            if record.instrumental == first.instrumental && record.lyricsfile == first.lyricsfile
+                && record.syncedLyrics == first.syncedLyrics && record.plainLyrics == first.plainLyrics { return true }
+            guard candidates.count <= 8, candidates[0].evidence.albumMatch == true,
+                  candidate.evidence.albumMatch == true, candidate.request == candidates[0].request else { return false }
+            let target = candidate.request.selection.recording
+            if reference == nil { reference = try? document(first, for: target, retainPayload: false) }
+            guard let original = reference, !original.instrumental, original.timingLevel != .none,
+                  !original.lanes.isEmpty, let other = try? document(record, for: target, retainPayload: false) else { return false }
+            return original.timingLevel == other.timingLevel && original.sourceTiming == other.sourceTiming
+                && original.lanes == other.lanes
         }) else { return nil }
         return candidates.max { rank($0) < rank($1) }
     }

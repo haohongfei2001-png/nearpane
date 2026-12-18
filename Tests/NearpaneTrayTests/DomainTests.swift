@@ -927,11 +927,17 @@ extension TrayDomainTests {
         let end = try #require(child.ended)
         owner.cancelCapture(); owner.cancelCapture()
         #expect(child.terminations == 1 && owner.hasPendingWork && owner.activeCapture == nil)
-        try makePNG(try #require(child.output))
+        let target = try #require(child.output)
+        let sibling = target.deletingLastPathComponent().appendingPathComponent("previous.png")
+        try makePNG(sibling)
+        let original = try Data(contentsOf: sibling)
+        try makePNG(target)
         await end(0); await end(0)
         await owner.finishWork()
         #expect(!owner.hasPendingWork && reports == 0)
         #expect(try await store.assets().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: target.path))
+        #expect(try Data(contentsOf: sibling) == original)
         owner.close()
     }
 
@@ -1017,7 +1023,8 @@ extension TrayDomainTests {
         }
         try module.start(); await module.connect(); current?.capture(.system)
         let end = try #require(child.ended)
-        try makePNG(try #require(child.output))
+        let pendingPNG = try #require(child.output)
+        try makePNG(pendingPNG)
         module.disconnect()
         let waiter = Task { await module.finishStopping(); drained = true }
         let reconnect = Task { await module.connect() }
@@ -1027,6 +1034,7 @@ extension TrayDomainTests {
         child.ended = nil
         await end(0); await waiter.value; await reconnect.value
         #expect(drained && opens == 2 && module.connected)
+        #expect(!FileManager.default.fileExists(atPath: pendingPNG.path))
         await end(0)
         #expect(try await store.assets().isEmpty)
         module.stop(); await module.finishStopping()

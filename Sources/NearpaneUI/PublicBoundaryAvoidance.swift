@@ -64,7 +64,18 @@ struct PublicBoundaryPresentation {
 public final class PublicBoundaryAvoidance {
     public private(set) var enabled = true
     public private(set) var needsPermission = false
-    public private(set) var status = "为侧栏留出桌面边缘；可在这里关闭。"
+    // A refusal may belong to Sparkle or an ordinary quit. The caller
+    // supplies the action, and settings retains the ordinary quit guidance.
+    private struct Notice: Equatable {
+        let text: String
+        var summary: String?
+    }
+    private var notice = Notice(text: "为侧栏留出桌面边缘；可在这里关闭。")
+    public var recoverySummary: String? { recoveringAfterQuit ? notice.summary : nil }
+    public private(set) var status: String {
+        get { notice.text }
+        set { notice = Notice(text: newValue) }
+    }
     public private(set) var managedCount = 0
     public private(set) var pendingRecoveryCount = 0
     public private(set) var recoveringAfterQuit = false
@@ -335,9 +346,10 @@ public final class PublicBoundaryAvoidance {
         }
         if report.recoveryBlocked && enabled && !recoveringAfterQuit { adjustmentIssue = report.message }
         if recoveringAfterQuit {
-            status = report.pending > 0 || report.recoveryBlocked
-                ? "正在恢复窗口；已恢复窗口保持原位。" + report.message + "稍后请重试退出 Nearpane。"
-                : "窗口已恢复；已恢复窗口保持原位。请重试退出 Nearpane。"
+            let pending = report.pending > 0 || report.recoveryBlocked
+            let summary = pending ? "正在恢复窗口。已恢复窗口保持原位。" + report.message : "窗口已恢复。"
+            notice = Notice(text: summary + (pending ? "稍后请重试退出 Nearpane。" : "请重试退出 Nearpane。"),
+                            summary: summary)
         } else { status = report.message }
     }
 

@@ -468,7 +468,7 @@ enum SettingsModuleLifecycleAcceptance {
         }
     }
 
-    private static func waitUntil(_ condition: () -> Bool) async -> Bool {
+    static func waitUntil(_ condition: () -> Bool) async -> Bool {
         for _ in 0..<40 {
             if condition() { return true }
             try? await Task.sleep(for: .milliseconds(50))
@@ -603,7 +603,8 @@ enum SettingsModuleLifecycleAcceptance {
     }
 
     private static let searchPlaceholders = ["notebook-search": "搜索记事本",
-        "tasks-search": "搜索待办", "file-archive-search": "搜索文件名、来源或编号"]
+        "tasks-search": "搜索待办", "file-archive-search": "搜索文件名、来源或编号",
+        "screenshot-archive-search": "搜索截图"]
 
     /// Keep retained lazy-row objects in diagnostics, but distinguish them from
     /// actual visible editors using the native view's hidden state and clipping.
@@ -629,7 +630,7 @@ enum SettingsModuleLifecycleAcceptance {
     /// Plain SwiftUI TextField can expose a real NSTextField / AXTextField with
     /// no accessibility identifier. Match its exact public placeholder instead;
     /// never select an arbitrary text field or write its backing SwiftUI state.
-    private static func nativeSearchField(_ identifier: String, in window: NSWindow) -> NSTextField? {
+    static func nativeSearchField(_ identifier: String, in window: NSWindow) -> NSTextField? {
         guard let placeholder = searchPlaceholders[identifier], window.isVisible,
               let content = window.contentView else { return nil }
         var pending = [content]
@@ -648,14 +649,14 @@ enum SettingsModuleLifecycleAcceptance {
         return matches.count == 1 ? matches[0] : nil
     }
 
-    private static func enterSearch(_ text: String, identifier: String, in window: NSWindow, output: URL) async throws -> Bool {
+    static func enterSearch(_ text: String, identifier: String, in window: NSWindow, output: URL, evidenceSuffix: String = "") async throws -> Bool {
         var evidence: Facts = ["identifier": identifier, "placeholder": searchPlaceholders[identifier] ?? "",
             "method": "Unique native NSTextField placeholder, AppKit mouse events and NSTextInputClient.insertText",
             "directModelWrite": false, "textReadback": false]
         defer {
             evidence["nodesAfter"] = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
             if let data = try? JSONSerialization.data(withJSONObject: evidence, options: [.prettyPrinted, .sortedKeys]) {
-                try? data.write(to: output.appendingPathComponent("lifecycle-search-" + identifier + ".json"), options: .atomic)
+                try? data.write(to: output.appendingPathComponent("lifecycle-search-" + identifier + evidenceSuffix + ".json"), options: .atomic)
             }
         }
         guard let field = nativeSearchField(identifier, in: window) else { return false }
@@ -761,6 +762,20 @@ enum SettingsModuleLifecycleAcceptance {
         evidence["destructiveButtonCount"] = destructive.count
         evidence["cancelButtonCount"] = cancel.count
         guard destructive.count == 1, cancel.count == 1 else { return evidence }
+        // A local mouseDown can reach the event monitor but only activate
+        // a background sheet. Acquire focus before the single click, then
+        // resolve the buttons again after any Space transition.
+        if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
+        if !sheet.isKeyWindow { sheet.makeKey() }
+        let ready = await waitUntil {
+            guard NSApp.isActive, sheet.isKeyWindow, sheet.isOnActiveSpace,
+                  confirmationWindow(main: owner) === sheet else { return false }
+            destructive = buttons(named: "卸载模块")
+            cancel = buttons(named: "取消")
+            return destructive.count == 1 && cancel.count == 1
+        }
+        evidence["keySheetOnActiveSpace"] = ready
+        guard ready, !expected() else { return evidence }
         let frame = (buttonTitle == "取消" ? cancel[0] : destructive[0]).frame
         evidence["buttonFrame"] = NSStringFromRect(frame)
         var delivered = false

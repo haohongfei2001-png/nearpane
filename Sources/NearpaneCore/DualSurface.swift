@@ -8,6 +8,8 @@ public final class DualSurfaceSelection {
     public private(set) var activeModuleID: String?
     public private(set) var overflowExpanded = false
     public private(set) var manuallySelected = false
+    public private(set) var manualIntentRevision: UInt64 = 0
+    private var manuallyExpandedOverflow = false
 
     public private(set) var prefersColumn = false
     public private(set) var lastSelection: String?
@@ -20,9 +22,12 @@ public final class DualSurfaceSelection {
             lastSelection = activeModuleID
             closeDomain()
             collapseOverflow()
-        } else if restore, activeModuleID == nil, let lastSelection {
-            activeModuleID = lastSelection
-            manuallySelected = true
+        } else {
+            manualIntentRevision &+= 1
+            if restore, activeModuleID == nil, let lastSelection {
+                activeModuleID = lastSelection
+                manuallySelected = true
+            }
         }
     }
 
@@ -33,17 +38,12 @@ public final class DualSurfaceSelection {
 
     /// A direct repeat closes the current domain; another button replaces it.
     public func toggle(_ moduleID: String, favoriteIDs: Set<String>) {
-        if activeModuleID == moduleID {
-            activeModuleID = nil
-            manuallySelected = false
-            return
-        }
-        activeModuleID = moduleID
-        manuallySelected = true
-        if !favoriteIDs.contains(moduleID) { overflowExpanded = true }
+        if activeModuleID == moduleID { closeDomain() }
+        else { selectManually(moduleID, favoriteIDs: favoriteIDs) }
     }
 
     public func selectManually(_ moduleID: String, favoriteIDs: Set<String>) {
+        manualIntentRevision &+= 1
         activeModuleID = moduleID
         manuallySelected = true
         if !favoriteIDs.contains(moduleID) { overflowExpanded = true }
@@ -54,14 +54,18 @@ public final class DualSurfaceSelection {
     /// domain after the original workspace has been replaced or removed.
     public func adoptCurrentDomain(_ moduleID: String) {
         guard activeModuleID == moduleID, !manuallySelected else { return }
+        manualIntentRevision &+= 1
         manuallySelected = true
     }
 
     /// Automatic arrivals may replace another automatic presentation, but never
     /// interrupt a domain the user has explicitly selected.
     @discardableResult
-    public func presentAutomatically(_ moduleID: String, favoriteIDs: Set<String>) -> Bool {
-        guard !prefersColumn else { return false }
+    public func presentAutomatically(_ moduleID: String, favoriteIDs: Set<String>,
+                                     interactionInProgress: Bool = false,
+                                     preservingIntent revision: UInt64? = nil) -> Bool {
+        guard !prefersColumn, !interactionInProgress, !manuallyExpandedOverflow,
+              revision == nil || revision == manualIntentRevision else { return false }
         guard !manuallySelected || activeModuleID == moduleID else { return false }
         if manuallySelected, activeModuleID == moduleID { return true }
         activeModuleID = moduleID
@@ -70,16 +74,24 @@ public final class DualSurfaceSelection {
         return true
     }
 
-    public func closeDomain() { activeModuleID = nil; manuallySelected = false }
-    public func toggleOverflow() { overflowExpanded.toggle() }
-    public func collapseOverflow() { overflowExpanded = false }
+    public func closeDomain() {
+        manualIntentRevision &+= 1
+        activeModuleID = nil
+        manuallySelected = false
+    }
+    public func toggleOverflow() {
+        manualIntentRevision &+= 1
+        overflowExpanded.toggle()
+        manuallyExpandedOverflow = overflowExpanded
+    }
+    public func collapseOverflow() { overflowExpanded = false; manuallyExpandedOverflow = false }
 
     /// A removed or disabled module cannot leave a stale selected domain behind.
     /// Presentation filtering never changes module lifecycle or saved preferences.
     public func reconcile(availableModuleIDs: Set<String>) {
         if let lastSelection, !availableModuleIDs.contains(lastSelection) { self.lastSelection = nil }
         if let activeModuleID, !availableModuleIDs.contains(activeModuleID) { closeDomain() }
-        if availableModuleIDs.count <= DualSurfacePolicy.directEntryLimit { overflowExpanded = false }
+        if availableModuleIDs.count <= DualSurfacePolicy.directEntryLimit { collapseOverflow() }
     }
 }
 

@@ -37,6 +37,12 @@ struct NotebookLibraryView: View {
     @ViewState private var filteredAdditionID: UUID?
     @ViewState private var localTaskSession = TaskBoardSession()
     @ViewState private var localEditorSession = NotebookTextEditor.Session()
+    @Environment(\.displayScale) private var displayScale
+
+    // Keep the editing measure readable on large displays, and align the
+    // document toolbar to the page rather than the enclosing window.
+    private let readingColumnWidth: CGFloat = 720
+    private let documentInset: CGFloat = 20
 
     private var editorSession: NotebookTextEditor.Session {
         navigation?.notebookEditorSession ?? localEditorSession
@@ -100,8 +106,8 @@ struct NotebookLibraryView: View {
     }
 
     private var timeline: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 5) {
                 if showsSearch {
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -139,8 +145,13 @@ struct NotebookLibraryView: View {
                         .frame(width: 28, height: 28)
                     }
                     .padding(.leading, 10).padding(.trailing, 2).padding(.vertical, 2)
-                    .frame(maxWidth: 260)
-                    .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+                    .frame(maxWidth: 218)
+                    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 8)
+                            .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1 / max(1, displayScale))
+                            .allowsHitTesting(false)
+                    }
                 }
                 Spacer(minLength: 0)
                 NotebookExportButton(notebook: notebook)
@@ -178,11 +189,13 @@ struct NotebookLibraryView: View {
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("notebook-jump-today")
             }
-            .frame(height: 32)
+            .frame(height: 34)
+            .padding(.horizontal, documentInset)
 
-            if !searchRequest.query.isEmpty { searchResults }
+            if !searchRequest.query.isEmpty { searchResults.padding(.horizontal, documentInset) }
             if selectedDate != nil, searchNavigation == .inactive, documentNavigationRange == nil {
                 Text("这一天没有记录").font(.caption).foregroundStyle(.secondary)
+                    .padding(.horizontal, documentInset)
             }
 
             NotebookTextEditor(
@@ -197,13 +210,21 @@ struct NotebookLibraryView: View {
                 scrollRequest: focusRevision, scrollRange: documentNavigationRange,
                 isAutomaticSearch: searchNavigation == .automatic,
                 onTextEdit: { [notebook] in notebook.acceptContinuousEdit($0, text: $1) })
-                .frame(maxWidth: 820, maxHeight: .infinity)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                .padding(.horizontal, documentInset).padding(.vertical, 14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12)
+                        .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1 / max(1, displayScale))
+                        .allowsHitTesting(false)
+                }
                 .accessibilityIdentifier("notebook-continuous-timeline")
                 .onAppear { _ = notebook.activate(asynchronously: true) }
 
-            if notebook.issue != nil { NotebookSaveStatus(notebook: notebook) }
+            if notebook.issue != nil { NotebookSaveStatus(notebook: notebook).padding(.horizontal, documentInset) }
         }
+        .frame(maxWidth: readingColumnWidth)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .task(id: searchRequest) { await updateSearch() }
     }
 

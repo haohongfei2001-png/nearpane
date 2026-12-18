@@ -1,4 +1,5 @@
 import CryptoKit
+import Darwin
 import AppKit
 import RiftletCore
 import RiftletUI
@@ -341,9 +342,19 @@ final class TrayOwner {
                             self.systemCapture = nil; job.owner = nil; self.endWork()
                             self.activeCapture = nil
                         }
+                        if !self.cancelled { self.exposureChanged(false) }
+                        if job.cancelRequested {
+                            // The child can finish its write after terminate(). Only
+                            // unlink this request's unadmitted PNG after child exit.
+                            // Never recurse into a directory or follow a replaced parent.
+                            guard output.standardizedFileURL == output.resolvingSymlinksInPath(),
+                                  unlink(target.path) == 0 || errno == ENOENT else {
+                                if !self.cancelled { self.publishCaptureIssue("截图已取消，但未能清理临时文件。") }
+                                return
+                            }
+                            return
+                        }
                         guard !self.cancelled else { return }
-                        self.exposureChanged(false)
-                        guard !job.cancelRequested else { return }
                         guard status == 0, FileManager.default.fileExists(atPath: target.path) else {
                             self.publishCaptureIssue("未取得截图，队列保持不变。")
                             return
