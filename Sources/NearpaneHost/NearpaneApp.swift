@@ -1757,7 +1757,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         // deep links, including its retained controller and close notifications.
         session.traceStartup("show-settings-begin")
         let settingsOpenStarted = ContinuousClock().now
-        showSettings()
+        if settingsExperience { showGeneralSettings() } else { showSettings() }
         session.traceStartup("show-settings-end")
         guard let window = settings?.window else { throw CocoaError(.validationMissingMandatoryProperty) }
         window.appearance = NSAppearance(named: .aqua)
