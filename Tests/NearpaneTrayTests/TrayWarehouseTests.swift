@@ -94,7 +94,7 @@ struct TrayWarehouseTests {
         }
     }
 
-    @Test func nativeDragRegistrationKeepsTheCollectionStableAndAppliesTheLatestLayout() throws {
+    @Test func nativeDragRegistrationKeepsTheCollectionStableAndAppliesTheLatestLayout() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-drag-layout-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let tray = module(root, store: try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation))
@@ -111,7 +111,14 @@ struct TrayWarehouseTests {
             native.update(height: 90, columns: 1)
             #expect(native.scroll.frame.size == CGSize(width: 240, height: 144))
         }
-        #expect(serviceNativeScroll(until: { native.scroll.frame.size == CGSize(width: 126, height: 90) }))
+        let expected = CGSize(width: 126, height: 90)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(1))
+        // The deferred projection is on the main dispatch queue. Suspend this
+        // MainActor fixture so that queue can actually run its next turn.
+        while native.scroll.frame.size != expected && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(native.scroll.frame.size == expected)
     }
 
     @Test func changingColumnCountPreservesTheHistoricalImageAnchor() throws {
