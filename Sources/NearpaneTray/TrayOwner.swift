@@ -469,7 +469,13 @@ final class TrayOwner {
                 arrived?(.init(id: row.id, ready: ProcessInfo.processInfo.systemUptime, source: .selected(source)))
             }
             await notify()
-        } catch { publishCaptureIssue("未能收录截图；原文件已保留。") }
+        } catch {
+            // Importing an admitted PNG is independent of the selector. Its
+            // failure must not replace a later mode/retry/permission result.
+            if !cancelled, captureIssueRevision == issueRevision {
+                publishCaptureIssue("未能收录截图；原文件已保留。")
+            }
+        }
     }
 }
 

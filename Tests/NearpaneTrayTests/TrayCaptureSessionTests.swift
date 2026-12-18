@@ -672,6 +672,43 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func lateImportFailureDoesNotHidePermissionNeededForTheNextCapture() async throws {
+        let f = try CaptureFixture()
+        var granted = true
+        var issue: String?
+        var permissionRequests = 0
+        let owner = TrayOwner(store: f.store, root: f.root, adapter: NoCaptureAttachment(),
+            policy: .init(), captureEntry: true, makeInteractiveCapture: { _ in f.controller },
+            screenCaptureAccess: { granted }, pin: { throw CancellationError() },
+            permission: { _, _ in .denied }, notify: {}, report: { issue = $0 })
+        owner.captureIssueChanged = { issue = $0 }
+        owner.capturePermissionRequired = { permissionRequests += 1 }
+        owner.capture(.region)
+        let handoff = try #require(f.controller.onCapture)
+        f.controller.onCapture = { image in
+            handoff(image)
+            // Replace the output with a missing-file condition before the
+            // importer runs. The next click occurs ahead of that old failure.
+            try? FileManager.default.removeItem(at: image.sourceURL)
+            granted = false
+            owner.capture(.window, replacingPending: true)
+        }
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"))
+        try await until { permissionRequests == 1 && !owner.hasPendingWork }
+        #expect(issue == "需要屏幕录制权限才能截图，可在 Nearpane 的权限引导中授权。")
+        #expect(try await f.store.assets().isEmpty)
+
+        // Once authorized, retrying enters a real new mode and clears the old
+        // status without changing the user's default capture preference.
+        granted = true
+        owner.capture(.window)
+        #expect(f.controller.isActive && f.controller.currentMode == .window && issue == nil)
+        owner.cancelCapture()
+        await f.close()
+    }
+
     @Test func exitDuringCountdownPreventsExposureAndPreservesSavedDefault() async throws {
         let f = try CaptureFixture(); try await f.open()
         f.controller.updateOptions(.init(delay: 20))
