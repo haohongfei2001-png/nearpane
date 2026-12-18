@@ -130,7 +130,9 @@ enum SettingsExperienceAcceptance {
 
         do {
             try await measureOpen("first-settings-window-usable", from: initialOpenStarted,
-                                  control: "settings-nav-general", expectedContext: singleWindow)
+                                  control: "settings-menu-bar-icon", expectedContext: {
+                                      singleWindow() && navigation.selectedPageIdentifier == "general"
+                                  })
             check("stable-catalog", host.isPublicRelease && Set(host.registry.manifests.map(\.id)).isSubset(of: PublicReleasePreset.hostModuleIDs),
                   "This fixture uses the Stable product catalog and does not qualify or display Beta modules.")
             // New Stable profiles intentionally leave these modules disabled.
