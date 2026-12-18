@@ -1222,7 +1222,10 @@ public final class TrayModule: HostModule {
         // governed by module/session state, never the legacy menu-expanded bit.
         guard active, !hidden, captureEntry else { return }
         if captureSelection == action { collapseMenu() }
-        else { dismissBoardAttachmentFeedback(); owner?.capture(action) }
+        else {
+            dismissBoardAttachmentFeedback()
+            owner?.capture(action, replacingPending: true)
+        }
     }
     /// An explicitly opened compact tool uses the same source, process barrier and import queue.
     /// The ordinary tray can remain suppressed throughout the full-screen interaction.

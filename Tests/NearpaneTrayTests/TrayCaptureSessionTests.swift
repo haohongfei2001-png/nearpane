@@ -780,7 +780,8 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
-    @Test func boardModeSwitchRejectsLateExposureWithoutLosingTheNewSelector() async throws {
+    @Test(arguments: [false, true])
+    func captureModeSwitchRejectsLateExposureWithoutLosingTheNewSelector(compactControls: Bool) async throws {
         let f = try CaptureFixture()
         try f.module.start()
         await f.module.connect()
@@ -788,7 +789,10 @@ struct TrayCaptureSessionTests {
         let oldSession = try #require(f.controller.activeSessionID)
         f.controller.submitSelection(f.target)
         try await until { f.output.pending != nil }
-        f.module.pressBoardMode(.fullScreen)
+        // The fixed board and compact/tool surface share the same cancellation
+        // contract, even though they present the controls differently.
+        if compactControls { f.module.capture(.fullScreen) }
+        else { f.module.pressBoardMode(.fullScreen) }
         #expect(f.controller.isActive && f.controller.activeSessionID != oldSession)
         #expect(f.output.cancellations == 1 && !f.controller.isCapturing)
         try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
