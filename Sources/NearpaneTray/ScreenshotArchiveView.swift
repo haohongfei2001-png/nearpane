@@ -301,6 +301,11 @@ private typealias ViewState<T> = State<T>
                 .accessibilityIdentifier("screenshot-archive-delete-selected")
             }
         }
+        // Compact batch actions use the system label color rather than a
+        // small accent-blue label on the blue-tinted dark control fill.
+        // Keep native buttons, focus, enabled states and the destructive role.
+        .buttonStyle(.bordered)
+        .tint(.primary)
         .controlSize(.small)
         .padding(.horizontal, 10).padding(.vertical, 5)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 9))
