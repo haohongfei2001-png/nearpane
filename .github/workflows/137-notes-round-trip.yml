@@ -24,6 +24,12 @@ jobs:
           ref: b451e23e9d92eca19fac89d5342b73dbd5e771aa
           path: candidate
           persist-credentials: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            old/.build/native
+            old/.build/app-native
+          key: notebook-roundtrip-136-d8027518-macos26-${{ runner.arch }}
       - name: Build 136 source-identical debug app
         working-directory: old
         run: bash scripts/build-app.sh debug
@@ -75,7 +81,11 @@ jobs:
               run("--native-acceptance-prepare", "prepare")
               sha = hashlib.sha256(binary.read_bytes()).hexdigest()
               assert json.loads((session / "session.json").read_text())["executableSHA256"] == sha
-              note = session / "support/Nearpane/sidebar-notebook.json"
+              support = session / "support"
+              assert support.is_dir() and support.resolve().is_relative_to(session.resolve())
+              note = support / "Nearpane/sidebar-notebook.json"
+              note.parent.mkdir(parents=True, exist_ok=True)
+              assert note.parent.resolve().is_relative_to(session.resolve())
               with note.open("xb") as handle:
                   handle.write(expected)
               backup = note.with_name("sidebar-notebook.v1-backup.json")
