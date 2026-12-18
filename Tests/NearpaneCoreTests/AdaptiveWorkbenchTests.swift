@@ -143,6 +143,38 @@ struct AdaptiveWorkbenchTests {
         }
     }
 
+    @Test @MainActor func automaticRevealRequiresIdleAndCannotReplayAnOlderDropAfterExplicitSelection() {
+        let state = DualSurfaceSelection()
+        let favorites = Set(ids)
+        let atDrop = state.manualIntentRevision
+        #expect(!state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites, interactionInProgress: true))
+        #expect(state.activeModuleID == nil)
+        state.selectManually(BuiltinCatalog.memo, favoriteIDs: favorites)
+        #expect(!state.presentAutomatically(BuiltinCatalog.files, favoriteIDs: favorites))
+        state.closeDomain()
+        #expect(!state.presentAutomatically(BuiltinCatalog.files, favoriteIDs: favorites, preservingIntent: atDrop))
+        #expect(state.activeModuleID == nil)
+        #expect(state.presentAutomatically(BuiltinCatalog.files, favoriteIDs: favorites,
+                                           preservingIntent: state.manualIntentRevision))
+        #expect(state.activeModuleID == BuiltinCatalog.files && !state.manuallySelected)
+        #expect(!state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites, interactionInProgress: true))
+        #expect(state.activeModuleID == BuiltinCatalog.files)
+        #expect(state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites))
+    }
+
+    @Test @MainActor func browsingMoreIsAnExplicitInteractionNotAnAutomaticRevealTarget() {
+        let state = DualSurfaceSelection()
+        state.toggleOverflow()
+        #expect(state.overflowExpanded)
+        #expect(!state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: []))
+        #expect(state.activeModuleID == nil && state.overflowExpanded)
+        state.toggleOverflow()
+        #expect(state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: []))
+        #expect(state.overflowExpanded && state.activeModuleID == BuiltinCatalog.lyrics)
+        // Auto-expanded More does not impersonate a user's open menu.
+        #expect(state.presentAutomatically(BuiltinCatalog.files, favoriteIDs: []))
+    }
+
     @Test @MainActor func explicitMinimizationIgnoresBackgroundArrivals() {
         let state = DualSurfaceSelection(activeModuleID: BuiltinCatalog.memo)
         state.setMinimized(true)

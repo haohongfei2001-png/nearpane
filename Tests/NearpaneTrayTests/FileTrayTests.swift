@@ -577,6 +577,38 @@ struct FileTrayTests {
         #expect(module.archivedFiles.count == 2 && module.importedFilesRevision == 1 && module.importIssue == nil)
     }
 
+    @Test @MainActor func targetedRevealWaitsForTheFirstDurableCopyAndNeverAnnouncesARejectedDrop() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = root.appendingPathComponent("one.txt")
+        let second = root.appendingPathComponent("two.txt")
+        try Data("one".utf8).write(to: first)
+        try Data("two".utf8).write(to: second)
+        let failed = FileTrayModule(existingRoot: root.appendingPathComponent("failed"))
+        try failed.start()
+        defer { failed.stop() }
+        var reveals = 0
+        #expect(failed.importDroppedFiles([NSItemProvider(object: root as NSURL)], onFirstSaved: { reveals += 1 }))
+        await failed.finishStopping()
+        #expect(reveals == 0 && failed.archivedFiles.isEmpty && failed.importIssue != nil)
+
+        let signal = AsyncStream<Void>.makeStream()
+        let store = PausedFileStore(root: root.appendingPathComponent("saved"), entered: signal.continuation)
+        let module = FileTrayModule(store: store)
+        try module.start()
+        defer { module.stop() }
+        #expect(module.importDroppedFiles([first, second].map { NSItemProvider(object: $0 as NSURL) },
+                                         onFirstSaved: { reveals += 1 }))
+        var iterator = signal.stream.makeAsyncIterator()
+        _ = await iterator.next()
+        #expect(reveals == 0 && module.archivedFiles.isEmpty)
+        await store.release()
+        await module.finishStopping()
+        #expect(reveals == 1 && module.archivedFiles.count == 2)
+        #expect(module.importedFilesRevision == 0) // No second reveal on another display.
+    }
+
     @Test @MainActor func anOlderLateImportErrorDoesNotReplaceANewerFailure() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
