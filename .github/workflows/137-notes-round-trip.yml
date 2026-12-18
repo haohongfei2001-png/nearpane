@@ -24,25 +24,18 @@ jobs:
           ref: b451e23e9d92eca19fac89d5342b73dbd5e771aa
           path: candidate
           persist-credentials: false
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: |
-            old/.build/native
-            old/.build/app-native
-          key: notebook-roundtrip-136-d8027518-macos26-${{ runner.arch }}
-      - name: Build 136 source-identical debug app
-        working-directory: old
-        run: bash scripts/build-app.sh debug
-      - name: Preserve isolated 136 debug app for reproducible follow-up
+      - name: Verify and extract the exact-tag 136 cloud debug build
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p "$RUNNER_TEMP/old-debug"
-          ditto -c -k --keepParent old/build/debug/Nearpane.app "$RUNNER_TEMP/old-debug/Nearpane-136-debug.zip"
-          (cd "$RUNNER_TEMP/old-debug" && shasum -a 256 Nearpane-136-debug.zip > SHA256SUMS)
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: Nearpane-136-exact-tag-debug
-          path: ${{ runner.temp }}/old-debug
-          retention-days: 7
+          set -euo pipefail
+          base="repos/$GITHUB_REPOSITORY/actions"
+          gh api "$base/artifacts/17266404569" | jq -e '.name == "Nearpane-136-exact-tag-debug" and .expired == false and .workflow_run.id == 50385550577 and .workflow_run.head_sha == "b8400b32c0e7ded47a316435598bcb9477e0205a"'
+          gh api "$base/artifacts/17266404569/zip" > "$RUNNER_TEMP/old.zip"
+          test "$(shasum -a 256 "$RUNNER_TEMP/old.zip" | cut -d ' ' -f 1)" = 9771c6312e8b786f90a2ba3c93ba9bbe745a7ff80f9762a3d770d4600a2dc3fe
+          unzip -q "$RUNNER_TEMP/old.zip" -d "$RUNNER_TEMP/old-approved"
+          (cd "$RUNNER_TEMP/old-approved" && shasum -a 256 -c SHA256SUMS)
+          ditto -x -k "$RUNNER_TEMP/old-approved/Nearpane-136-debug.zip" "$GITHUB_WORKSPACE/old/build/debug"
       - name: Verify and extract accepted 137 native debug app
         env:
           GH_TOKEN: ${{ github.token }}
@@ -67,6 +60,20 @@ jobs:
           old = Path("old").resolve()
           candidate = Path("candidate").resolve()
           rounds = []
+          apps = {}
+          for repo, commit in ((old, "d80275188a53067c27cdc23252908cd3d6a4cab9"),
+                               (candidate, "b451e23e9d92eca19fac89d5342b73dbd5e771aa")):
+              stage = repo / "build" / ("quick-notes." + str(uuid.uuid4()))
+              stage.mkdir()
+              app = stage / "Nearpane.app"
+              subprocess.run(["/usr/bin/ditto", str(repo / "build/debug/Nearpane.app"), str(app)], check=True)
+              info_path = app / "Contents/Info.plist"
+              metadata = plistlib.loads(info_path.read_bytes())
+              metadata["CFBundleIdentifier"] = "com.holdsnow.nearpane.alpha"
+              metadata["NearpaneQuickNotesCommit"] = commit
+              info_path.write_bytes(plistlib.dumps(metadata))
+              subprocess.run(["/usr/bin/codesign", "--force", "--deep", "--sign", "-", str(app)], check=True)
+              apps[repo] = app
           fixture = {
               "memo": "原来的便签\n第二行仍然在。", "calculation": "(7 - 2) * 3",
               "tasks": [{"id": "33333333-3333-4333-8333-333333333333", "title": "尚未完成的旧事项", "done": False},
@@ -76,7 +83,7 @@ jobs:
           original = json.dumps(fixture, ensure_ascii=False).encode()
           expected = original
           for i, (repo, build) in enumerate([(old, "136"), (candidate, "137"), (old, "136"), (candidate, "137")], 1):
-              app = repo / "build/debug/Nearpane.app"
+              app = apps[repo]
               info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
               assert str(info["CFBundleVersion"]) == build
               binary = app / "Contents/MacOS" / info["CFBundleExecutable"]
