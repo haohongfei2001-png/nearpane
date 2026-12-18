@@ -4,6 +4,11 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct ModuleManagementOrderTests {
+    @Test func stableShowsRealInstallChoicesBeforeToolsThatAreOff() {
+        #expect(ModuleManagementSection.order(publicRelease: true) == [.enabled, .available, .disabled])
+        #expect(ModuleManagementSection.order(publicRelease: false) == [.enabled, .disabled, .available])
+    }
+
     @Test func equivalentMovesPersistTheirRelativeOrderIncludingTheLastPosition() async throws {
         let store = MemoryConfigurationStore()
         let host = HostSession(store: store)

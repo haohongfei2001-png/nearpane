@@ -135,53 +135,9 @@ private typealias ViewState<T> = State<T>
     private var currentFailure: Bool { failedGeneration == navigation.queryGeneration }
 
     var body: some View {
-        @Bindable var navigation = navigation
         VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                if navigation.selectedID == nil && (navigation.selecting || !navigation.selection.ids.isEmpty) {
-                    Button("全选已载入") {
-                        guard currentSnapshot else { return }
-                        navigation.selection.ids = Set(entries.map(\.id))
-                    }
-                        .disabled(!currentSnapshot || entries.isEmpty).accessibilityIdentifier("screenshot-archive-select-all")
-                    Button("取消选择") { navigation.selecting = false; navigation.selection = .init() }
-                    if !navigation.selection.ids.isEmpty {
-                        Text("已选 \(navigation.selection.ids.count) 项").font(.caption).foregroundStyle(.secondary)
-                        if !readOnly {
-                            Button(role: .destructive) {
-                                delete(entries.filter { navigation.selection.ids.contains($0.id) }.map(\.record))
-                            } label: {
-                                Image(systemName: "trash")
-                                    .frame(width: 28, height: 28).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.borderless)
-                            .disabled(deleting || !currentSnapshot)
-                            .accessibilityLabel(deleting ? "正在删除" : "删除所选截图")
-                            .help("删除所选截图。外部原件和已发送的附件不受影响。")
-                            .accessibilityIdentifier("screenshot-archive-delete-selected")
-                        }
-                    }
-                } else {
-                    Button("选择") {
-                        guard currentSnapshot else { return }
-                        navigation.selectedID = nil
-                        navigation.selecting = true
-                    }.disabled(!currentSnapshot || entries.isEmpty)
-                        .accessibilityIdentifier("screenshot-archive-select")
-                }
-                if currentSnapshot && hasNewCaptures {
-                    Button("查看新截图") {
-                        guard currentSnapshot else { return }
-                        // Keep the old anchor until the new snapshot is readable.
-                        requestedNewest = true
-                        retry += 1
-                    }.accessibilityIdentifier("screenshot-archive-new-captures")
-                }
-                Spacer(minLength: 8)
-                TextField("搜索截图", text: $navigation.query).textFieldStyle(.roundedBorder)
-                    .frame(maxWidth: 220).accessibilityIdentifier("screenshot-archive-search")
-            }
-            .frame(minHeight: 30)
+            archiveToolbar
+            if showingSelectionControls { selectionToolbar }
             Group {
                 if currentFailure && !currentSnapshot {
                     ContentUnavailableView {
@@ -254,6 +210,102 @@ private typealias ViewState<T> = State<T>
             detailPresentation = UUID()
         }
         .onDisappear { detailPresentation = UUID() }
+    }
+
+    private var showingSelectionControls: Bool {
+        navigation.selectedID == nil && (navigation.selecting || !navigation.selection.ids.isEmpty)
+    }
+
+    private var archiveToolbar: some View {
+        @Bindable var navigation = navigation
+        return HStack(spacing: 10) {
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                TextField("搜索截图", text: $navigation.query)
+                    .textFieldStyle(.plain)
+                    .accessibilityIdentifier("screenshot-archive-search")
+                if !navigation.query.isEmpty {
+                    Button { navigation.query = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("清除截图搜索")
+                    .accessibilityIdentifier("screenshot-archive-clear-search")
+                }
+            }
+            .padding(.leading, 10).padding(.trailing, 4)
+            .frame(minHeight: 30)
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+            .overlay {
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1 / max(1, displayScale))
+                    .allowsHitTesting(false)
+            }
+            .frame(maxWidth: 220)
+            Spacer(minLength: 0)
+            if currentSnapshot && hasNewCaptures {
+                Button {
+                    // Keep the old anchor until the new snapshot is readable.
+                    requestedNewest = true
+                    retry += 1
+                } label: {
+                    Label("查看新截图", systemImage: "arrow.up.to.line")
+                }
+                .controlSize(.small)
+                .accessibilityIdentifier("screenshot-archive-new-captures")
+            }
+            if !showingSelectionControls {
+                Button("选择") {
+                    guard currentSnapshot else { return }
+                    navigation.selectedID = nil
+                    navigation.selecting = true
+                }
+                .disabled(!currentSnapshot || entries.isEmpty)
+                .accessibilityIdentifier("screenshot-archive-select")
+            }
+        }
+        .frame(minHeight: 32)
+    }
+
+    private var selectionToolbar: some View {
+        let count = navigation.selection.ids.count
+        return HStack(spacing: 10) {
+            Text("已选 \(count) 项")
+                .font(.subheadline.weight(.medium).monospacedDigit())
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Button("全选已载入") {
+                guard currentSnapshot else { return }
+                navigation.selection.ids = Set(entries.map(\.id))
+            }
+            .disabled(!currentSnapshot || entries.isEmpty)
+            .accessibilityIdentifier("screenshot-archive-select-all")
+            Button("取消选择") { navigation.selecting = false; navigation.selection = .init() }
+                .accessibilityIdentifier("screenshot-archive-selection-done")
+            if !readOnly {
+                Button(role: .destructive) {
+                    delete(entries.filter { navigation.selection.ids.contains($0.id) }.map(\.record))
+                } label: {
+                    Image(systemName: "trash")
+                        .frame(width: 26, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .disabled(count == 0 || deleting || !currentSnapshot)
+                .accessibilityLabel(deleting ? "正在删除" : "删除所选截图")
+                .help("删除所选截图。外部原件和已发送的附件不受影响。")
+                .accessibilityIdentifier("screenshot-archive-delete-selected")
+            }
+        }
+        .controlSize(.small)
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 9))
+        .accessibilityIdentifier("screenshot-archive-selection-actions")
     }
 
     private struct LoadKey: Equatable {
@@ -409,7 +461,7 @@ private typealias ViewState<T> = State<T>
                             }
                         } header: {
                             Text(section.title()).font(.subheadline.weight(.medium))
-                                .foregroundStyle(.secondary).padding(.top, 6)
+                                .foregroundStyle(.secondary).padding(.top, 8).padding(.bottom, 1)
                         }
                     }
                 }.scrollTargetLayout()

@@ -214,6 +214,19 @@ enum SettingsExperienceAcceptance {
 
             navigation.showScreenshotArchive()
             try await picture("10-screenshot-library")
+            visible("screenshot-archive-search", "screenshot-search-stays-available")
+            try await input("screenshot-archive-select", "enter-screenshot-batch-selection", expected: {
+                contentVisible("screenshot-archive-select-all")
+            })
+            try await input("screenshot-archive-select-all", "select-loaded-screenshots", expected: {
+                UnifiedWorkbenchAcceptance.nativeControlObservations("screenshot-archive-delete-selected",
+                    named: ["删除所选截图"], roles: ["AXButton"], in: window)
+                    .contains { $0["visible"] as? Bool == true && $0["enabled"] as? Bool == true }
+            })
+            try await picture("10-screenshot-batch-compact-dark", size: .init(width: 740, height: 520), appearance: .darkAqua)
+            try await input("screenshot-archive-selection-done", "leave-screenshot-batch-selection", expected: {
+                contentVisible("screenshot-archive-select") && !contentVisible("screenshot-archive-select-all")
+            })
             let archiveRows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
             let sample = archiveRows.first { ($0["identifier"] as? String)?.hasPrefix("archive-capture-") == true }
             let sampleID = sample?["identifier"] as? String
@@ -257,6 +270,8 @@ enum SettingsExperienceAcceptance {
             try await picture("14-music-settings-compact-dark", size: .init(width: 740, height: 520), appearance: .darkAqua)
             navigation.showModule(BuiltinCatalog.memo)
             try await picture("15-notebook-library")
+            visible("notebook-show-search", "notebook-compact-search-entry")
+            try await picture("15-notebook-library-compact-dark", size: .init(width: 740, height: 520), appearance: .darkAqua)
             check("notebook-opens-its-content", navigation.selectedPageIdentifier == "memoArchive",
                   "A module without dedicated preferences opens its existing content instead of an empty settings page.")
             navigation.showModule(BuiltinCatalog.tasks)
@@ -331,6 +346,11 @@ enum SettingsExperienceAcceptance {
         let toggle: Set<String> = ["AXButton", "AXCheckBox", "AXSwitch"]
         switch identifier {
         case "settings-nav-general": return (["通用"], ["AXButton", "AXRadioButton"])
+        case "screenshot-archive-select": return (["选择"], ["AXButton"])
+        case "screenshot-archive-select-all": return (["全选已载入"], ["AXButton"])
+        case "screenshot-archive-selection-done": return (["取消选择"], ["AXButton"])
+        case "screenshot-archive-search": return (["搜索截图"], ["AXTextField", "AXSearchField"])
+        case "notebook-show-search": return (["搜索记事本"], ["AXButton"])
         case "settings-login-item": return (["登录时打开 Nearpane"], toggle)
         case "settings-menu-bar-icon": return (["显示 Nearpane 图标"], toggle)
         case "nearpane-accent": return (["强调色"], ["AXPopUpButton"])
