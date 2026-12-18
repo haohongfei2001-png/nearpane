@@ -243,7 +243,7 @@ private struct TaskBoardOverflowCue: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSTextField {
         let label = NSTextField(labelWithString: "…")
-        label.font = .systemFont(ofSize: .smallSystemFontSize)
+        label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         label.textColor = .secondaryLabelColor
         label.alignment = .center
         label.setAccessibilityElement(true)
