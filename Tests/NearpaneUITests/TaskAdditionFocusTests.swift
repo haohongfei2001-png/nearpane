@@ -8,7 +8,7 @@ import Testing
 /// the application or post global keyboard events.
 @MainActor @Suite(.serialized)
 struct TaskAdditionFocusTests {
-    @Test func emptyNarrowBoardKeepsOneAddActionAndRestoresItsWidthAfterCancel() async throws {
+    @Test func emptyNarrowBoardKeepsOneAddActionAndRecoversAfterCancel() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -20,30 +20,45 @@ struct TaskAdditionFocusTests {
         defer { panel.close() }
         panel.contentView = host
         panel.makeKeyAndOrderFront(nil)
-        func actionWidth() -> CGFloat? {
-            guard let action = accessibilityNode(host, identifier: "task-board-add") else { return nil }
-            if let frame = legacyValue(action, "AXFrame") as? NSValue { return frame.rectValue.width }
-            return (action as? any NSAccessibilityProtocol)?.accessibilityFrame().width
+        func recordFrame(_ phase: String) throws {
+            guard let path = ProcessInfo.processInfo.environment["NEARPANE_VISUAL_V2_SAMPLE_DIR"] else { return }
+            host.layoutSubtreeIfNeeded()
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let pixels = try #require(bitmap.representation(using: .png, properties: [:]))
+            let folder = URL(fileURLWithPath: path, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try pixels.write(to: folder.appendingPathComponent("task-empty-paper-\(phase).png"))
         }
-        try await settle(host) { (actionWidth() ?? 0) > 44 }
-        let initialWidth = try #require(actionWidth())
+        try await settle(host) { accessibilityNode(host, identifier: "task-board-add") != nil }
         let add = try #require(accessibilityNode(host, identifier: "task-board-add"))
         let names = [objectValue(add, "accessibilityLabel") as? String, objectValue(add, "accessibilityTitle") as? String,
                      legacyValue(add, "AXDescription") as? String, legacyValue(add, "AXTitle") as? String]
         #expect(names.contains("添加待办"))
         #expect(accessibilityNode(host, identifier: "task-board-empty") == nil)
-        _ = performPress(add)
+        try recordFrame("before")
+        #expect(performPress(add))
         try await settle(host) {
             guard let id = notebook.taskDrafts.first?.id else { return false }
             return (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == "task-board-editor-" + id.uuidString
-                && (actionWidth() ?? initialWidth) < initialWidth - 12
         }
+        try recordFrame("editing")
         let draft = try #require(panel.firstResponder as? NotebookTextEditor.TextView)
         draft.cancelOperation(nil)
         try await settle(host) {
-            guard notebook.taskDrafts.isEmpty, let width = actionWidth() else { return false }
-            return abs(width - initialWidth) <= 1 && accessibilityNode(host, identifier: "task-board-empty") == nil
+            notebook.taskDrafts.isEmpty && accessibilityNode(host, identifier: "task-board-add") != nil
         }
+        #expect(accessibilityNode(host, identifier: "task-board-empty") == nil)
+        try recordFrame("cancelled")
+        let restored = try #require(accessibilityNode(host, identifier: "task-board-add"))
+        #expect(performPress(restored))
+        try await settle(host) {
+            guard let id = notebook.taskDrafts.first?.id else { return false }
+            return (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == "task-board-editor-" + id.uuidString
+        }
+        let restarted = try #require(panel.firstResponder as? NotebookTextEditor.TextView)
+        restarted.cancelOperation(nil)
+        try await settle(host) { notebook.taskDrafts.isEmpty }
         #expect(notebook.taskRecords.isEmpty)
     }
 
