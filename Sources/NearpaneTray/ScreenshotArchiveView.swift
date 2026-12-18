@@ -261,6 +261,7 @@ private typealias ViewState<T> = State<T>
             if !showingSelectionControls {
                 Button("选择") {
                     guard currentSnapshot else { return }
+                    if let selected = navigation.selectedID { navigation.selection.ids.insert(selected) }
                     navigation.selectedID = nil
                     navigation.selecting = true
                 }
@@ -378,7 +379,7 @@ private typealias ViewState<T> = State<T>
             requestedNewest = false
             if refreshed.isEmpty {
                 navigation.atNewest = true
-                navigation.selecting = false
+                if query.isEmpty { navigation.selecting = false }
                 navigation.scrollID = nil
             }
             if !currentSnapshot { selectedEntry = nil }
