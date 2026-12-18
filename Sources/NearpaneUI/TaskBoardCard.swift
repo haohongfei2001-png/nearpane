@@ -224,12 +224,8 @@ struct TaskBoardRow: View {
             if hasMoreText {
                 // Use the existing action gutter so the cue neither covers
                 // the editable text nor changes the compact row height.
-                Text("…")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 24)
-                    .accessibilityLabel("还有内容，可在待办内滚动查看")
-                    .accessibilityIdentifier("task-board-text-overflow-" + task.id.uuidString)
+                TaskBoardOverflowCue(taskID: task.id)
+                    .frame(width: 24, height: 12)
                     .allowsHitTesting(false)
             }
         }
@@ -239,5 +235,23 @@ struct TaskBoardRow: View {
         NotebookTextEditor.finishMarkedText(matching: { $0 == "task-board-editor-" + task.id.uuidString })
         notebook.taskRecovery.takeFocus(in: window)
         return notebook.taskRecovery.toggleCompletion(task.id)
+    }
+}
+
+private struct TaskBoardOverflowCue: NSViewRepresentable {
+    let taskID: UUID
+
+    func makeNSView(context: Context) -> NSTextField {
+        let label = NSTextField(labelWithString: "…")
+        label.font = .systemFont(ofSize: .smallSystemFontSize)
+        label.textColor = .secondaryLabelColor
+        label.alignment = .center
+        label.setAccessibilityElement(true)
+        label.setAccessibilityLabel("还有内容，可在待办内滚动查看")
+        return label
+    }
+
+    func updateNSView(_ label: NSTextField, context: Context) {
+        label.setAccessibilityIdentifier("task-board-text-overflow-" + taskID.uuidString)
     }
 }
