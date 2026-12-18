@@ -271,6 +271,31 @@ def upgrade_existing_generation(previous, new, source):
                 previousVoiceSchema=5, upgradedVoiceSchema=6)
 
 
+def verify_unified_synthetic(previous, new):
+    """Exercise the previous/current Host round trip without needing the old P5.2 app."""
+    packages = [plistlib.loads((app / "Contents/Info.plist").read_bytes()) for app in (previous, new)]
+    require([(p["CFBundleShortVersionString"], str(p["CFBundleVersion"])) for p in packages]
+            == [("0.0.15", "136"), ("0.0.16", "137")], "Expected exact 136 → 137 package identities")
+    old_exe = binary(previous, "com.holdsnow.nearpane.alpha")
+    new_exe = binary(new, "com.holdsnow.nearpane.alpha")
+    session = prepare(old_exe, False)
+    source = session / "support"
+    require(source.is_dir() and source.resolve().is_relative_to(session.resolve()),
+            "Previous Host did not emit its isolated populated support fixture")
+    fixture = evidence(source)
+    require(len(fixture["tray"]["order"]) > 0 and fixture["voice"]["recordings"]["count"] > 0,
+            "Previous Host emitted an empty fixture")
+    before = tree(source)
+    result = upgrade_existing_generation(previous, new, source)
+    require(tree(source) == before, "Source fixture changed during round trip")
+    print(json.dumps({"scope": "isolated synthetic 136-137-136-137 only",
+                      "previousExecutableSHA256": sha(old_exe.read_bytes()),
+                      "candidateExecutableSHA256": sha(new_exe.read_bytes()),
+                      "sourceRevision": packages[1].get("NearpaneSourceRevision"),
+                      "syntheticFixtureFromPreviousHost": True,
+                      "sourceUnchanged": True, "roundTrip": result}, indent=2))
+
+
 def verify(old, new, fixture_receipt=None, previous=None):
     after = binary(new, "com.holdsnow.nearpane.alpha")
     if fixture_receipt:
@@ -455,11 +480,16 @@ if __name__ == "__main__":
     parser.add_argument("--fixture-receipt", type=Path, help="Use a verified legacy synthetic fixture after retiring its app")
     parser.add_argument("--previous-unified", type=Path, help="Also verify downgrade and re-upgrade on the same generation")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--unified-synthetic", action="store_true", help="Check 136 → 137 → 136 → 137 on a previous-Host-generated fixture")
     mode.add_argument("--settings", action="store_true", help="Press the real Settings controls in the marked secondary panel")
     mode.add_argument("--read-errors", action="store_true", help="Check the installed Host's profile refusal reasons without GUI")
     args = parser.parse_args()
     os.umask(0o077)
-    if args.read_errors:
+    if args.unified_synthetic:
+        if not args.previous_unified or args.fixture_receipt:
+            parser.error("--unified-synthetic needs --previous-unified and no --fixture-receipt")
+        verify_unified_synthetic(args.previous_unified.resolve(strict=True), args.new.resolve(strict=True))
+    elif args.read_errors:
         verify_read_errors(args.new.resolve(strict=True))
     elif args.settings:
         verify_settings(args.old, args.new.resolve(strict=True), args.fixture_receipt)
