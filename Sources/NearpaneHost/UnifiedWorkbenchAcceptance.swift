@@ -1300,13 +1300,40 @@ enum UnifiedWorkbenchAcceptance {
     static func nativeControlFrame(_ identifier: String, in window: NSWindow, named titles: [String] = [],
                                    roles: Set<String> = ["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch"]) -> NSRect? {
         let rows = accessibilityNodes(in: window, includeHitTests: true)
-        for match in matchingControlNodes(identifier, named: titles, roles: roles, rows: rows, in: window) {
+        var names = titles
+        if identifier == "voice-archive-search", roles == ["AXTextField"] {
+            names += ["搜索语音仓库", "搜索文字、历史修订或草稿"]
+        } else if identifier == "voice-archive-clear-search", roles.contains("AXButton") {
+            names.append("清除搜索")
+        }
+        for match in matchingControlNodes(identifier, named: names, roles: roles, rows: rows, in: window) {
             let candidate = match.index
             guard rows[candidate].enabled,
                   let frame = accessibilityFrame(rows[candidate].object),
                   frame.origin.x.isFinite, frame.origin.y.isFinite,
                   frame.width.isFinite, frame.height.isFinite, frame.width > 1, frame.height > 1 else { continue }
             return frame
+        }
+        // SwiftUI can expose a SwiftUI identifier through AX while hosting the
+        // text editor in a native NSTextField with only its public placeholder.
+        // Use the unique visible native field, not screen coordinates or state.
+        if identifier == "voice-archive-search", roles == ["AXTextField"],
+           window.isVisible, let content = window.contentView {
+            var views = [content]
+            var frames: [NSRect] = []
+            while let view = views.popLast() {
+                views.append(contentsOf: view.subviews)
+                guard let field = view as? NSTextField, field.window === window,
+                      field.isEnabled, field.isEditable, !field.isHiddenOrHasHiddenAncestor,
+                      field.accessibilityIdentifier() == identifier ||
+                          field.placeholderString == "搜索文字、历史修订或草稿" else { continue }
+                let visible = field.visibleRect.intersection(field.bounds)
+                let frame = window.convertToScreen(field.convert(visible, to: nil))
+                guard !frame.isNull, frame.width >= 40, frame.height >= 12,
+                      window.frame.contains(frame) else { continue }
+                frames.append(frame)
+            }
+            return frames.count == 1 ? frames[0] : nil
         }
         return nil
     }
@@ -2052,9 +2079,28 @@ enum UnifiedWorkbenchAcceptance {
             }
         }
         func clear() -> NSRect? { nativeControlFrame(clearID, in: window) }
-        guard try await awaitCondition({ visibleField() != nil }), clear() == nil else {
-            throw Failure("Voice search did not mount in its independent empty state.")
+        let mounted = try await awaitCondition { visibleField() != nil }
+        proof["searchHitFrame"] = visibleField().map(NSStringFromRect) as Any? ?? NSNull()
+        proof["clearInitiallyPresent"] = clear() != nil
+        if !mounted {
+            proof["accessibilityAtMount"] = nativeAccessibilityDiagnostics(in: window).filter {
+                ($0["role"] as? String) == "AXTextField" ||
+                    ($0["identifier"] as? String)?.contains("voice-archive") == true
+            }
+            var views = window.contentView.map { [$0] } ?? []
+            var nativeFields: [[String: String]] = []
+            while let view = views.popLast() {
+                views.append(contentsOf: view.subviews)
+                guard let field = view as? NSTextField, field.isEditable,
+                      !field.isHiddenOrHasHiddenAncestor else { continue }
+                nativeFields.append(["identifier": field.accessibilityIdentifier() ?? "",
+                                     "placeholder": field.placeholderString ?? "",
+                                     "frame": NSStringFromRect(field.frame)])
+            }
+            proof["editableNativeFieldsAtMount"] = nativeFields
+            throw Failure("Visible Voice search could not be located for a verified physical hit.")
         }
+        guard clear() == nil else { throw Failure("Voice search clear was already visible before typing.") }
         try await ExperienceV24Acceptance.click(searchID, in: window,
             voiceSearchField: true, requireOwnedHit: true)
         guard try await awaitCondition({ editor() != nil }) else {
