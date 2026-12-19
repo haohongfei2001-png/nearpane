@@ -721,14 +721,16 @@ private struct Surface {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         deadline = now + budget
+        let retrySelection = ProcessInfo.processInfo.environment["NEARPANE_NATIVE_SCREENSHOT_RETRY"] == "1"
         report = ["schema": 1, "purpose": "bounded native Screenshot capability probe; not release acceptance",
             "status": "RUNNING", "pid": getpid(), "operatingSystem": ProcessInfo.processInfo.operatingSystemVersionString,
             "screenCapturePreflight": CGPreflightScreenCaptureAccess(), "postEventPreflight": CGPreflightPostEventAccess(),
             "accessibilityTrusted": AXIsProcessTrusted(), "budgetSeconds": budget,
-            "caseOrder": ["interactive-window", "interactive-selection"] +
-                (ProcessInfo.processInfo.environment["NEARPANE_NATIVE_SCREENSHOT_RETRY"] == "1" ? ["interactive-selection-retry"] : []) +
-                ["fixed-region", "fixed-display"],
-            "caseOrderRationale": "attempt interactive cancellation before fixed captures can change the observed window stack",
+            "caseOrder": (retrySelection ? ["interactive-selection", "interactive-selection-retry"] :
+                ["interactive-window", "interactive-selection"]) + ["fixed-region", "fixed-display"],
+            "caseOrderRationale": retrySelection
+                ? "isolate the region sequence before any window selector can leave system-owned UI"
+                : "attempt interactive cancellation before fixed captures can change the observed window stack",
             "uncovered": ["interactive window image completion", "live toolbar mode-change callbacks", "multi-display",
                           "production 18.7 pt button partitions", "atomic window-stack/image transaction"],
             "coverageMethod": "owned opaque cover; authenticated system cursor classified for metadata admission or fixed noninteractive CLI without -C; bounded interactive cancellation additionally binds the cursor footprint to the current pointer, retaining foreign-window, point/AX and no-PNG cancellation checks; unknown or unbound surfaces block; WindowServer before/during/after fixed capture; no titles or external pixels requested"]
@@ -764,9 +766,12 @@ private struct Surface {
         let fullCoverage = coverage(display, cursorPolicy: .admission)
         report["initialCoverage"] = fullCoverage.1
         guard fullCoverage.0 else { await finish(status: "NOT_RUN", reason: "display-not-covered-exclusively-by-owned-windows"); return }
-        cases.append(await interactive("window", tag: 0x4e535001)); save()
+        let retrySelection = ProcessInfo.processInfo.environment["NEARPANE_NATIVE_SCREENSHOT_RETRY"] == "1"
+        if !retrySelection {
+            cases.append(await interactive("window", tag: 0x4e535001)); save()
+        }
         cases.append(await interactive("selection", tag: 0x4e535002)); save()
-        if ProcessInfo.processInfo.environment["NEARPANE_NATIVE_SCREENSHOT_RETRY"] == "1" {
+        if retrySelection {
             cases.append(await retrySelectionAfterCancel()); save()
         }
         let afterInteractive = surfaces()
