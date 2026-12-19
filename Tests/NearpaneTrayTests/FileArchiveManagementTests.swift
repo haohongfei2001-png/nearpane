@@ -5,6 +5,40 @@ import Testing
 @testable import NearpaneTray
 
 struct FileArchiveManagementTests {
+    @Test @MainActor func staleCopyRecoveryDoesNotClearANewerFilesNotice() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let store = TrayFileStore(root: root.appendingPathComponent("saved"))
+        let firstSource = root.appendingPathComponent("First.txt")
+        let laterSource = root.appendingPathComponent("Later.txt")
+        try Data("first".utf8).write(to: firstSource)
+        try Data("later".utf8).write(to: laterSource)
+        let first = try await store.save(firstSource)
+        let later = try await store.save(laterSource)
+        let gated = RecoveryInventoryGate(store: store)
+        let module = FileTrayModule(store: gated)
+        try fm.removeItem(at: first.url)
+        try fm.removeItem(at: later.url)
+
+        let missingFirst = module.usableCopy(first)
+        #expect(missingFirst == nil)
+        await gated.waitForRead(1)
+        let recovery = Task { await module.recoverMovedCopies() }
+        await gated.waitForRead(2)
+        let missingLater = module.usableCopy(later)
+        #expect(missingLater == nil)
+        await gated.waitForRead(3)
+
+        await gated.release(2)
+        await recovery.value
+        #expect(module.needsFileRefresh)
+        #expect(module.feedback?.contains("Later.txt") == true)
+        await gated.release(1)
+        await gated.release(3)
+    }
+
     @Test @MainActor func fileMenuScopesTargetsToTheClickedRowAndVisibleSelection() {
         let navigation = FileArchiveNavigationState()
         let a = UUID(), b = UUID(), c = UUID(), d = UUID()
@@ -412,5 +446,52 @@ struct FileArchiveManagementTests {
         #expect(await module.renameFile(saved, to: "renamed.txt"))
         #expect(module.importIssue == warning && module.issue == warning && module.mutationIssue == nil)
         module.stop(); await module.finishStopping()
+    }
+}
+
+private actor RecoveryInventoryGate: TrayFileStorage {
+    nonisolated let root: URL
+    let store: TrayFileStore
+    private var reads = 0
+    private var blocked: [Int: CheckedContinuation<TrayFileInventory, any Error>] = [:]
+    private var observers: [Int: CheckedContinuation<Void, Never>] = [:]
+
+    init(store: TrayFileStore) {
+        self.store = store
+        root = store.root
+    }
+
+    func inventory(now: Date) async throws -> TrayFileInventory {
+        reads += 1
+        let index = reads
+        return try await withCheckedThrowingContinuation { continuation in
+            blocked[index] = continuation
+            observers.removeValue(forKey: index)?.resume()
+        }
+    }
+
+    func waitForRead(_ index: Int) async {
+        guard reads < index else { return }
+        await withCheckedContinuation { observers[index] = $0 }
+    }
+
+    func release(_ index: Int) {
+        blocked.removeValue(forKey: index)?.resume(returning: TrayFileInventory(files: [], incomplete: false))
+    }
+
+    func save(_ source: URL) async throws -> SavedTrayFile { try await store.save(source) }
+    func save(_ source: URL, admittedAt: Date, matching expected: TrayFileFingerprint?) async throws -> SavedTrayFile {
+        try await store.save(source, admittedAt: admittedAt, matching: expected)
+    }
+    func saveDownload(_ source: URL, matching expected: TrayFileFingerprint) async throws -> SavedTrayFile {
+        try await store.saveDownload(source, matching: expected)
+    }
+    func recent(now: Date) async throws -> [SavedTrayFile] { try await store.recent(now: now) }
+    func retainedInventory() async throws -> TrayFileInventory { try await store.retainedInventory() }
+    func trash(_ file: SavedTrayFile, using move: @Sendable (URL) throws -> Void) async throws {
+        try await store.trash(file, using: move)
+    }
+    func rename(_ file: SavedTrayFile, to name: String) async throws -> SavedTrayFile {
+        try await store.rename(file, to: name)
     }
 }
