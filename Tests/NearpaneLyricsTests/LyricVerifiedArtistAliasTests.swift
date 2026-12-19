@@ -75,6 +75,40 @@ struct LyricVerifiedArtistAliasTests {
         #expect(matcher.mayAutomaticallyAccept(literal))
     }
 
+    @Test func independentJoeyYungTrackRecoversFromTraditionalMetadataWithoutRelaxingMatchGuards() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        // Metadata only from Apple Music 6813529292 and LRCLIB 40869564.
+        // The public source returns it in a simplified title-only search,
+        // not the original traditional title + Cantonese artist search.
+        let transport = VerifiedArtistAliasTransport(titleOnly: true, album: "阳光普照 - Single",
+            trackName: "阳光普照", providerArtist: "Joey Yung", duration: 195, id: 40869564)
+        let target = recording(title: "陽光普照", artist: "容祖兒", album: "陽光普照 - Single", duration: 195_756)
+        let song = LyricDomain.Selection(playerBundleID: "test.alias", sessionID: UUID(), generation: 1, recording: target)
+        let store = repository(transport, root: root)
+        guard case .document(let document) = try await store.resolve(song) else {
+            Issue.record("Verified Joey Yung recording was not recovered"); return
+        }
+        #expect(document.recording.artists == ["容祖兒"])
+        #expect(document.matchedRecording?.artists == ["Joey Yung"])
+        #expect(document.source.providerRecordID == "40869564" && document.timingLevel == .line)
+        let calls = await transport.observedQueries()
+        #expect(calls.contains("/api/search|陽光普照|Joey Yung"))
+        #expect(calls.contains("/api/search|阳光普照|"))
+        let matcher = LyricMatcher()
+        for candidate in [
+            recording(title: "阳光普照", artist: "Joey Young", album: "阳光普照 - Single", duration: 195_000),
+            recording(title: "阳光普照 (Live)", artist: "Joey Yung", album: "阳光普照 - Single", duration: 195_000),
+            recording(title: "阳光普照", artist: "Joey Yung", album: "Other Album", duration: 195_000),
+            recording(title: "阳光普照", artist: "Joey Yung", album: nil, duration: 195_000),
+            recording(title: "阳光普照", artist: "Joey Yung", album: "阳光普照 - Single", duration: 197_757)
+        ] {
+            #expect(!matcher.mayAutomaticallyAccept(matcher.evidence(for: candidate, against: target)))
+        }
+        // Distinct artists publicly use this name; never add it as a global alias.
+        #expect(LyricMatcher.verifiedArtistQuery("David Tao") == nil)
+    }
+
     @Test func aliasWithoutIndependentRecordingEvidenceCannotAutomaticallyMatch() {
         let matcher = LyricMatcher(), target = recording()
         for bad in [
