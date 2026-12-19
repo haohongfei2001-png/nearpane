@@ -4,6 +4,19 @@ import RiftletCore
 @testable import NearpaneTray
 
 @MainActor struct ScreenshotArchiveBrowsingTests {
+    @Test func failedDeletionRemainsVisibleWithoutRetargetingRetry() {
+        let first = UUID(), second = UUID(), newSelection = UUID()
+        let failed: Set<UUID> = [first, second]
+        #expect(ScreenshotArchiveDeletionFeedback.resolve(
+            failed: failed, current: failed, sameQuery: true) == .retry(failed))
+        #expect(ScreenshotArchiveDeletionFeedback.resolve(
+            failed: failed, current: failed, sameQuery: false) == .previousOperation(2))
+        #expect(ScreenshotArchiveDeletionFeedback.resolve(
+            failed: failed, current: [first, newSelection], sameQuery: true) == .previousOperation(2))
+        #expect(ScreenshotArchiveDeletionFeedback.resolve(
+            failed: [], current: [newSelection], sameQuery: false) == .none)
+    }
+
     @Test func continuousHistoryKeepsItsCursorAndSelectedIdentityWhenNewCapturesArrive() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
