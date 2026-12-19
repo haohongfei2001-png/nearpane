@@ -106,12 +106,33 @@ private typealias ViewState<T> = State<T>
     }
 }
 
+/// The loaded records and their derived day rows are published together.
+struct ScreenshotArchiveGridSnapshot {
+    let entries: [ScreenshotArchiveEntry]
+    private let calendar: Calendar
+    private let groupedDays: [ScreenshotArchiveDay]
+
+    init(_ entries: [ScreenshotArchiveEntry] = [], calendar: Calendar = .current) {
+        self.entries = entries
+        self.calendar = calendar
+        self.groupedDays = ScreenshotArchiveDay.sections(entries, calendar: calendar)
+    }
+
+    func sections(calendar: Calendar = .current) -> [ScreenshotArchiveDay] {
+        // Match the uncached behavior if the system calendar or time zone
+        // changes while the loaded records stay the same.
+        if calendar == self.calendar { return groupedDays }
+        return ScreenshotArchiveDay.sections(entries, calendar: calendar)
+    }
+}
+
 @MainActor private struct ArchiveBrowser: View {
     let module: TrayModule
     let session: UUID
     let navigation: ScreenshotArchiveNavigationState
     var readOnly = false
-    @ViewState private var entries: [ScreenshotArchiveEntry] = []
+    @ViewState private var gridSnapshot = ScreenshotArchiveGridSnapshot()
+    private var entries: [ScreenshotArchiveEntry] { gridSnapshot.entries }
     @ViewState private var selectedEntry: ScreenshotArchiveEntry?
     @ViewState private var hasOlder = false
     @ViewState private var hasNewCaptures = false
@@ -381,7 +402,7 @@ private typealias ViewState<T> = State<T>
                 navigation.scrollID = nil
             }
             if !currentSnapshot { selectedEntry = nil }
-            entries = refreshed
+            gridSnapshot = ScreenshotArchiveGridSnapshot(refreshed)
             navigation.loadedCount = max(navigation.loadedCount, refreshed.count)
             navigation.throughSequence = ceiling
             navigation.selection.retain(Set(refreshed.map(\.id)))
@@ -426,7 +447,8 @@ private typealias ViewState<T> = State<T>
                 throughSequence: navigation.throughSequence, session: session)
             guard !Task.isCancelled, token == readToken, generation == navigation.queryGeneration else { return }
             let existing = Set(entries.map(\.id))
-            entries.append(contentsOf: next.entries.filter { !existing.contains($0.id) })
+            let appended = next.entries.filter { !existing.contains($0.id) }
+            if !appended.isEmpty { gridSnapshot = ScreenshotArchiveGridSnapshot(entries + appended) }
             navigation.loadedCount = entries.count
             hasOlder = next.hasOlder
             hasNewCaptures = next.hasNewCaptures
@@ -451,7 +473,7 @@ private typealias ViewState<T> = State<T>
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: minimumColumnWidth), spacing: columnSpacing)], alignment: .leading, spacing: 14) {
-                    ForEach(ScreenshotArchiveDay.sections(entries)) { section in
+                    ForEach(gridSnapshot.sections()) { section in
                         Section {
                             ForEach(section.entries) { entry in
                                 captureButton(entry)
@@ -614,7 +636,9 @@ private typealias ViewState<T> = State<T>
                 guard module.archiveSession == session else { return }
                 // A load that began before this commit may still hold the row.
                 readToken = UUID()
-                entries.removeAll { $0.id == id }
+                if entries.contains(where: { $0.id == id }) {
+                    gridSnapshot = ScreenshotArchiveGridSnapshot(entries.filter { $0.id != id })
+                }
                 navigation.selection.ids.remove(id)
                 if navigation.selection.anchor == id { navigation.selection.anchor = nil }
                 if navigation.selectedID == id { navigation.selectedID = nil }
