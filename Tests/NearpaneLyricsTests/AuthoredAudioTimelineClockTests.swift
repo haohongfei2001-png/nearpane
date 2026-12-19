@@ -1,0 +1,196 @@
+import AVFoundation
+import Foundation
+import Testing
+@testable import LyricCore
+@testable import LyricPlayback
+
+/// Real AVAudioPlayer media time, original PCM, no Music app, Metal/UI,
+/// system clock changes, accounts, network or TCC permissions.
+struct AuthoredAudioTimelineClockTests {
+    private struct Marker {
+        let id: String
+        let at: Int64
+        let hz: Double
+    }
+
+    private struct TimingReport: Codable {
+        let scope: String
+        let sampleCount: Int
+        let tracks: Int
+        let mediaPositionErrorP95MS: Int64
+        let mediaPositionErrorMaxMS: Int64
+        let largestBracketMS: UInt64
+        let cueSwitchObservationErrorMaxMS: Int64
+        let observedCueSwitches: Int
+        let backwardSeekVerified: Bool
+        let pausedPositionVerified: Bool
+        let previousRecordingRejected: Bool
+    }
+
+    private func writePCM(_ url: URL, markers: [Marker]) throws {
+        let rate = 16_000
+        let count = 3 * rate
+        var data = Data()
+        func ascii(_ value: String) { data.append(contentsOf: value.utf8) }
+        func le<T: FixedWidthInteger>(_ value: T) {
+            withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
+        }
+        ascii("RIFF"); le(UInt32(36 + count * 2)); ascii("WAVE")
+        ascii("fmt "); le(UInt32(16)); le(UInt16(1)); le(UInt16(1))
+        le(UInt32(rate)); le(UInt32(rate * 2)); le(UInt16(2)); le(UInt16(16))
+        ascii("data"); le(UInt32(count * 2))
+        for sample in 0..<count {
+            let time = Double(sample) / Double(rate)
+            let marker = markers.last { time >= Double($0.at) / 1_000 }
+            let offset = marker.map { time - Double($0.at) / 1_000 } ?? -Double.infinity
+            let amplitude = marker.map { offset < 0.10 ? sin(2 * .pi * $0.hz * offset) * 12_000 : 0 } ?? 0
+            le(Int16(amplitude.rounded()))
+        }
+        try data.write(to: url, options: .atomic)
+    }
+
+    private func document(_ selection: LyricDomain.Selection, _ markers: [Marker]) -> LyricDomain.Document {
+        let rights = LyricDomain.RightsEvidence(apiAccess: .localFile, apiEvidenceURL: nil,
+            contentRights: .documentedPermission, contentEvidenceURL: nil,
+            reviewedAt: Date(timeIntervalSince1970: 0), evidenceRevision: "original-audio-fixture",
+            territories: [], expiry: nil, cacheMaxAgeSeconds: nil, attributionText: nil)
+        let cues = markers.map {
+            LyricDomain.Cue(id: $0.id, text: $0.id, sourceStartMS: $0.at, sourceEndMS: nil,
+                tokens: [], linkedCueID: nil, agentID: nil)
+        }
+        return .init(id: UUID(), schemaVersion: 1, contentHash: selection.recording.fingerprint,
+            recording: selection.recording,
+            source: .init(providerID: "local-original-audio-qa", providerRecordID: nil,
+                sourceURL: nil, fetchedAt: Date(timeIntervalSince1970: 0), revisionOrETag: nil,
+                contributorCredit: nil, rights: rights),
+            originalFormat: .lrc, timingLevel: .line,
+            sourceTiming: .init(sourceAdvanceMS: nil, interpretation: .absent, rawOffset: nil),
+            lanes: [.init(id: "lead", kind: .lead, languageBCP47: nil, cues: cues)], instrumental: false)
+    }
+
+    private func sample(_ player: AVAudioPlayer) -> (ms: Int64, clock: LyricDomain.MonotonicStamp, bracket: UInt64) {
+        let before = PlaybackClock.now()
+        let position = Int64((player.currentTime * 1_000).rounded())
+        let after = PlaybackClock.now()
+        let width = after.nanoseconds - before.nanoseconds
+        return (position, .init(nanoseconds: before.nanoseconds + width / 2, clockDomainID: before.clockDomainID),
+                width / 1_000_000)
+    }
+
+    /// Run on a hosted macOS runner with NEARPANE_NATIVE_AUDIO_TIMING=1.
+    /// An unavailable audio engine is a failed capability check, not a pass.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_NATIVE_AUDIO_TIMING"] == "1"))
+    @MainActor func projectedLyricsFollowNativeAuthoredAudioAcrossBoundariesPauseSeekAndTrackSwitch() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let tracks = [
+            [Marker(id: "A0", at: 0, hz: 380), .init(id: "A1", at: 630, hz: 510), .init(id: "A2", at: 1270, hz: 660),
+             .init(id: "A3", at: 1890, hz: 820)],
+            [Marker(id: "B0", at: 0, hz: 410), .init(id: "B1", at: 470, hz: 550), .init(id: "B2", at: 1180, hz: 700),
+             .init(id: "B3", at: 1740, hz: 900)]
+        ]
+        let timeline = LyricTimeline()
+        let session = UUID()
+        var priorDocument: LyricDomain.Document?
+        var errors: [Int64] = []
+        var cueErrors: [Int64] = []
+        var maxBracket: UInt64 = 0
+        var seekVerified = false, pauseVerified = false, previousRejected = false
+        for (index, markers) in tracks.enumerated() {
+            let url = root.appendingPathComponent("fixture-\(index).wav")
+            try writePCM(url, markers: markers)
+            let audio = try AVAudioPlayer(contentsOf: url)
+            audio.volume = 0 // Use the native media clock without producing audible device output.
+            defer { audio.stop() }
+            try #require(audio.prepareToPlay(), "Native audio engine could not prepare authored PCM")
+            try #require(audio.play(), "Native audio engine could not start")
+            let recording = LyricDomain.RecordingIdentity(fingerprint: "fixture:\(index)", platformIDs: [],
+                isrc: nil, title: "Fixture \(index)", artists: [], album: nil, durationMS: 3_000, versionTags: [])
+            let selection = LyricDomain.Selection(playerBundleID: "test.authored-audio", sessionID: session,
+                generation: UInt64(index + 1), recording: recording)
+            let lyrics = document(selection, markers)
+            func anchor(_ sample: (ms: Int64, clock: LyricDomain.MonotonicStamp, bracket: UInt64),
+                        _ state: LyricDomain.PlaybackState) -> LyricDomain.PlaybackAnchor {
+                .init(selection: selection, positionMS: sample.ms, observedAt: sample.clock,
+                    playbackRate: state == .playing ? 1 : 0, state: state,
+                    quality: .coarseSourceAnchor, expectedErrorMS: nil)
+            }
+            let startupDeadline = ContinuousClock.now + .seconds(3)
+            while audio.currentTime < 0.055 && ContinuousClock.now < startupDeadline {
+                try await Task.sleep(for: .milliseconds(15))
+            }
+            try #require(audio.currentTime >= 0.055, "Native audio engine did not advance")
+            var basis = sample(audio)
+            if let priorDocument {
+                do {
+                    _ = try timeline.frame(anchor: anchor(basis, .playing), at: basis.clock,
+                        document: priorDocument, adjustment: nil)
+                    Issue.record("The previous recording must not present lyrics for the new media")
+                } catch LyricTimelineError.differentRecording {
+                    previousRejected = true
+                }
+            }
+            let deadline = ContinuousClock.now + .seconds(5)
+            var seenCues: Set<String> = []
+            while audio.currentTime < 2.26 && ContinuousClock.now < deadline {
+                let now = sample(audio)
+                maxBracket = max(maxBracket, now.bracket)
+                #expect(now.ms >= basis.ms)
+                if now.ms - basis.ms > 480 { basis = now }
+                let frame = try timeline.frame(anchor: anchor(basis, .playing), at: now.clock,
+                    document: lyrics, adjustment: nil)
+                let projected = try #require(frame.lookupMS)
+                let cue = try #require(frame.presentedCues.first?.cueID)
+                errors.append(abs(projected - now.ms))
+                if let marker = markers.first(where: { $0.id == cue }), seenCues.insert(cue).inserted, marker.at != 0 {
+                    cueErrors.append(abs(now.ms - marker.at))
+                }
+                let insideGuardBand = markers.contains { abs($0.at - now.ms) < 100 }
+                if !insideGuardBand {
+                    #expect(cue == markers.last(where: { $0.at <= now.ms })?.id)
+                }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            #expect(seenCues == Set(markers.map(\.id)))
+            #expect(audio.currentTime >= 2.26, "Playback stopped or audio time ran backwards")
+            audio.pause()
+            let paused = sample(audio)
+            try await Task.sleep(for: .milliseconds(110))
+            let pauseReadback = sample(audio)
+            try #require(abs(pauseReadback.ms - paused.ms) <= 30)
+            let pauseFrame = try timeline.frame(anchor: anchor(paused, .paused), at: pauseReadback.clock,
+                document: lyrics, adjustment: nil)
+            try #require(pauseFrame.lookupMS == paused.ms)
+            try #require(pauseFrame.presentedCues.first?.cueID == markers.last?.id)
+            pauseVerified = true
+            audio.currentTime = Double(markers[1].at + 125) / 1_000
+            let afterSeek = sample(audio)
+            try #require(abs(afterSeek.ms - (markers[1].at + 125)) <= 30)
+            let seekFrame = try timeline.frame(anchor: anchor(afterSeek, .paused), at: afterSeek.clock,
+                document: lyrics, adjustment: nil)
+            try #require(seekFrame.presentedCues.first?.cueID == markers[1].id)
+            seekVerified = true
+            priorDocument = lyrics
+        }
+        try #require(errors.count >= 110 && cueErrors.count == 6 && previousRejected)
+        let sorted = errors.sorted()
+        let p95 = sorted[(sorted.count * 95 + 99) / 100 - 1]
+        let result = TimingReport(scope: "native AVAudioPlayer media clock + generated PCM + production line timeline; no external-player/physical output/word-sync claim",
+            sampleCount: sorted.count, tracks: tracks.count, mediaPositionErrorP95MS: p95,
+            mediaPositionErrorMaxMS: sorted.last ?? 0, largestBracketMS: maxBracket,
+            cueSwitchObservationErrorMaxMS: cueErrors.max() ?? 0, observedCueSwitches: cueErrors.count,
+            backwardSeekVerified: seekVerified, pausedPositionVerified: pauseVerified, previousRecordingRejected: previousRejected)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let report = try encoder.encode(result)
+        print("NEARPANE_AUTHORED_AUDIO_TIMING\n" + String(decoding: report, as: UTF8.self))
+        if let path = ProcessInfo.processInfo.environment["NEARPANE_AUTHORED_AUDIO_REPORT"], !path.isEmpty {
+            try report.write(to: URL(fileURLWithPath: path), options: .atomic)
+        }
+        #expect(p95 <= 75)
+        #expect(result.mediaPositionErrorMaxMS <= 125)
+        #expect(maxBracket <= 30)
+        #expect(result.cueSwitchObservationErrorMaxMS <= 125)
+    }
+}
