@@ -100,6 +100,29 @@ struct FilteredScreenshotCaptureTests {
             throw ProbeFailure(description: "A fractional, unconfirmed rectangle was admitted")
         } catch is InteractiveScreenshotError { }
     }
+    @Test func regionTranslationDoesNotOscillateAtHalfPointOnStationaryEvents() throws {
+        let frame = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        let display = InteractiveScreenshotDisplay(id: 1, frame: frame, quartzFrame: frame, scale: 2)
+        let displays = [display]
+        for direction: CGFloat in [1, -1] {
+            var selection = InteractiveScreenshotRegionDrag(start: CGPoint(x: 100, y: 100))
+            let end = CGPoint(x: 180, y: 170)
+            selection.update(to: end, modifiers: [], translating: false, displays: displays)
+            let original = try #require(selection.rect(displays: displays))
+            let halfPoint = CGPoint(x: end.x + direction * 0.5, y: end.y - direction * 0.5)
+            selection.update(to: halfPoint, modifiers: [], translating: true, displays: displays)
+            let visible = try #require(selection.rect(displays: displays))
+            #expect(visible.size == original.size)
+            // A repeated drag sample and the mouse-up sample can have identical locations.
+            for _ in 0..<3 {
+                selection.update(to: halfPoint, modifiers: [], translating: true, displays: displays)
+                #expect(selection.rect(displays: displays) == visible)
+            }
+            let next = CGPoint(x: halfPoint.x + direction, y: halfPoint.y - direction)
+            selection.update(to: next, modifiers: [], translating: true, displays: displays)
+            #expect(selection.rect(displays: displays) == visible.offsetBy(dx: direction, dy: -direction))
+        }
+    }
     @Test func cancelledDiscoveryRejectsLateResult() async throws {
         let completion = FilteredScreenshotCompletion<Int>()
         completion.resolve(.failure(CancellationError()))
