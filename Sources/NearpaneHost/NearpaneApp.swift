@@ -1791,7 +1791,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 installMenu()
                 guard let item = statusItem else { throw CocoaError(.validationMissingMandatoryProperty) }
                 updatePanels()
-                try await SuspendedBoardAcceptance.run(session: session, host: host, surface: fixtureSurface, status: item)
+                try await SuspendedBoardAcceptance.run(session: session, host: host, surface: fixtureSurface, panels: fixturePanels, status: item)
             } else if browserFullscreen {
                 try await BrowserFullscreenAcceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
             } else if settingsExperience {
