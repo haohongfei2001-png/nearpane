@@ -188,6 +188,26 @@ import NearpaneUI
                 modules.quickNotesSearch("原生输入").contains(firstID) &&
                 !modules.quickNotesSearch("原生待办").contains(taskID),
                 "The notebook repository searches prose; tasks have their own repository search.")
+            if ProcessInfo.processInfo.environment["NEARPANE_RUN_REPEAT_WORKFLOW"] == "1" {
+                for round in 1...4 {
+                    navigation.showScreenshotArchive()
+                    try await Task.sleep(for: .milliseconds(250))
+                    try check("repeat-screenshot-route-\(round)", navigation.selectedPageIdentifier == "screenshotArchive" && main.isKeyWindow,
+                        "The native screenshot library opens in the same key window.")
+                    if round == 1 {
+                        _ = try await UnifiedWorkbenchAcceptance.capture(main, name: "repeat-screenshot-library", to: output)
+                    }
+                    navigation.showNotebookLibrary("tasks")
+                    try await Task.sleep(for: .milliseconds(250))
+                    try check("repeat-task-state-\(round)", state().records.first(where: { $0.id == taskID })?.body == taskText
+                        && state().records.first(where: { $0.id == taskID })?.isCompleted == true,
+                        "The same completed task remains after leaving the screenshot library.")
+                    navigation.showNotebookLibrary()
+                    try await Task.sleep(for: .milliseconds(250))
+                    try check("repeat-notebook-state-\(round)", UnifiedWorkbenchAcceptance.nativeTextEditor(editorID, in: main)?.string == tailText,
+                        "Returning to the actual editor shows the exact original text.", evidence: "AppKit-NSTextView-readback")
+                }
+            }
             try await waitForAutomaticSaving()
             try check("journal-durable", !state().hasUnsavedChanges && state().readable,
                 "Ordinary background writes have made the accepted text durable without blocking native input.")
