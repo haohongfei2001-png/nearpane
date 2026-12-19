@@ -283,15 +283,39 @@ struct ArchiveNativeTransferTests {
         let day = Calendar.current.startOfDay(for: .now).addingTimeInterval(3600)
         @MainActor func importImage(_ index: Int) async throws -> AssetRecord {
             let name = "synthetic-\(index).png"
-            let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 480 + index, pixelsHigh: 300,
-                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
-                bytesPerRow: 0, bitsPerPixel: 0))
-            let pixels = try #require(bitmap.bitmapData)
-            memset(pixels, Int32(index * 44), bitmap.bytesPerRow * bitmap.pixelsHigh)
-            let bytes = try #require(bitmap.representation(using: .png, properties: [:]))
+            let bytes: Data
+            let width: Int
+            let height: Int
+            if index == 2 && environment["NEARPANE_ARCHIVE_REAL_SCREENSHOT"] == "1" {
+                // Capture only the separately controlled source test window.
+                // The runner must return real WindowServer bytes or fail.
+                let original = root.appendingPathComponent("windowserver-original.png")
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+                process.arguments = ["-x", "-o", "-l", String(window.windowNumber), "-t", "png", original.path]
+                try #require(window.isVisible && window.isOnActiveSpace)
+                try process.run()
+                process.waitUntilExit()
+                try #require(process.terminationStatus == 0 && FileManager.default.fileExists(atPath: original.path))
+                bytes = try Data(contentsOf: original)
+                let bitmap = try #require(NSBitmapImageRep(data: bytes))
+                width = bitmap.pixelsWide
+                height = bitmap.pixelsHigh
+                try #require(width >= 300 && height >= 200)
+                print("ARCHIVE_NATIVE_SCREENSHOT index=\(index) pixelWidth=\(width) pixelHeight=\(height) sha256=\(hash(bytes))")
+            } else {
+                let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 480 + index, pixelsHigh: 300,
+                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                    bytesPerRow: 0, bitsPerPixel: 0))
+                let pixels = try #require(bitmap.bitmapData)
+                memset(pixels, Int32(index * 44), bitmap.bytesPerRow * bitmap.pixelsHigh)
+                bytes = try #require(bitmap.representation(using: .png, properties: [:]))
+                width = bitmap.pixelsWide
+                height = bitmap.pixelsHigh
+            }
             try bytes.write(to: media.appendingPathComponent(name))
             let image = ImportedAsset(sourceKey: name, fileName: name, sha256: hash(bytes), byteCount: Int64(bytes.count),
-                pixelWidth: bitmap.pixelsWide, pixelHeight: bitmap.pixelsHigh, mediaType: "image/png",
+                pixelWidth: width, pixelHeight: height, mediaType: "image/png",
                 capturedAt: day.addingTimeInterval(Double(index)), origin: .synthetic)
             return try await store.importAsset(image)
         }

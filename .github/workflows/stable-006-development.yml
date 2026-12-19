@@ -18,6 +18,11 @@ on:
       - '.github/workflows/quick-notes.yml'
       - '.github/workflows/public-release-000.yml'
   workflow_dispatch:
+    inputs:
+      native_screenshot_transfer:
+        description: Verify original WindowServer screenshot bytes across a real archive drag
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -98,13 +103,14 @@ jobs:
       - name: Verify shared host and module behavior
         id: source_tests
         env:
+          NEARPANE_ARCHIVE_REAL_SCREENSHOT: ${{ inputs.native_screenshot_transfer && '1' || '0' }}
           NEARPANE_VISUAL_V2_SAMPLE_DIR: build/stable-development/native-test-images
           NEARPANE_FILE_BOARD_POINTER_FIXTURE: ${{ github.ref_name == 'pro/stable-0.0.15-workflow' && '1' || '0' }}
           NEARPANE_FILE_BOARD_EVIDENCE_DIR: ${{ github.workspace }}/build/stable-development/file-board-evidence
         run: |
           mkdir -p build/stable-development
           set -o pipefail
-          if [[ "${{ github.ref_name }}" == "feature/continuous-workbench" || "${{ github.ref_name }}" == "feature/stable-012-continuity" || "${{ github.ref_name }}" == "feature/stable-013-adaptive" || "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" || "$GITHUB_REF_NAME" == "pro/stable-0.0.15-workflow" ]]; then
+          if [[ "$NEARPANE_ARCHIVE_REAL_SCREENSHOT" == "1" || "${{ github.ref_name }}" == "feature/continuous-workbench" || "${{ github.ref_name }}" == "feature/stable-012-continuity" || "${{ github.ref_name }}" == "feature/stable-013-adaptive" || "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" || "$GITHUB_REF_NAME" == "pro/stable-0.0.15-workflow" ]]; then
             xcrun swiftc -parse-as-library -swift-version 6 scripts/acceptance/stable-maturity/drop-fixture.swift -o build/stable-development/archive-drop-fixture
             export NEARPANE_ARCHIVE_DRAG_FIXTURE="$PWD/build/stable-development/archive-drop-fixture"
           fi
@@ -118,6 +124,10 @@ jobs:
             bash scripts/test-native-appkit.sh --no-parallel --filter 'NearpaneTrayTests|NearpaneLyricsTests|DualSurfaceTests|DomainButtonBoardTests|DomainWorkspace.*Tests|NativeActionButtonTests|MainWindowNavigationTests|SettingsExperienceTests|StableNotebookIntegrationTests|Notebook.*Tests|ContinuousNotebookEditingTests|QuickNotes.*Tests|Task.*Tests|HostLyricsPresentationTests|PublicReleasePresetTests|WorkspacePanelTests|PublicBoundaryPolicyTests|PublicBoundaryPresentationTests|FullscreenRuntimeTransitionTests|FullscreenEmptyDesktopReturnTests|FullscreenRailAnchoringTests|FullscreenLyricMountTests|UpdateRelaunchTests|EmbeddedUpdateUserDriverTests|ApplicationTerminationPreparationTests|AsyncConfigurationSavingTests|PublicBoundaryStorageTests|PublicBoundaryRecoveryTests|ApplicationUpdatePolicyTests|Module.*Tests|OfficialModulesTests|AsyncModuleStartTests|ManagedWindowBoundaryTests|SidebarToolRailTests|PanelSize.*Tests|ProductFeedback.*Tests' 2>&1 | tee build/stable-development/tests.log
           else
             bash scripts/test-native-appkit.sh --no-parallel 2>&1 | tee build/stable-development/tests.log
+          fi
+          if [[ "$NEARPANE_ARCHIVE_REAL_SCREENSHOT" == "1" ]]; then
+            grep -F 'ARCHIVE_NATIVE_SCREENSHOT index=2' build/stable-development/tests.log
+            grep -E 'Test realArchiveDragsToIndependentAppKitReceiver\(\) passed' build/stable-development/tests.log
           fi
           # An AppKit event can stop Swift's async-main run loop and exit 0
           # before the tests finish. Require the runner's actual final result.
