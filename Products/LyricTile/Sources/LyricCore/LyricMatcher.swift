@@ -15,9 +15,13 @@ public struct LyricMatcher: LyricMatching {
         let aliasMBID = candidateArtistNames.first.flatMap { candidate in
             targetArtistNames.first.flatMap { target in Self.verifiedArtistAlias(candidate, target) }
         }
-        let artistMatch = artistKnown ? (candidateArtistNames.first == targetArtistNames.first || aliasMBID != nil) : nil
-        let primaryConflict = artistKnown && candidateArtists.isDisjoint(with: targetArtists) && aliasMBID == nil
+        let soundtrackEdition = Self.verifiedSoundtrackEdition(candidate, recording)
+        let artistMatch = artistKnown
+            ? (candidateArtistNames.first == targetArtistNames.first || aliasMBID != nil || soundtrackEdition) : nil
+        let primaryConflict = artistKnown && candidateArtists.isDisjoint(with: targetArtists)
+            && aliasMBID == nil && !soundtrackEdition
         let titleSimilarity = leftTitle.flatMap { left in rightTitle.map { right in
+            if soundtrackEdition { return 1.0 }
             if left != right, let lhs = localizedEdition(candidate.title),
                let rhs = localizedEdition(recording.title), lhs == rhs { return 1.0 }
             // Some players keep a guest in the title while a catalogue
@@ -54,6 +58,7 @@ public struct LyricMatcher: LyricMatching {
         }()
         var reasons: [String] = []
         if exactID { reasons.append("exact_namespaced_id") }
+        if soundtrackEdition { reasons.append("exact_film_promotion_same_full_edition") }
         if let aliasMBID { reasons.append("verified_artist_alias:" + aliasMBID) }
         if candidate.isrc?.uppercased() == recording.isrc?.uppercased(),
            let isrc = candidate.isrc, !isrc.isEmpty { reasons.append("same_isrc") }
@@ -129,6 +134,57 @@ public struct LyricMatcher: LyricMatching {
             return Self.identityText(name) == base
         }
         return matches.count == 1 ? matches.first : nil
+    }
+
+    /// Search shorter only when there is an explicit full studio edition of a
+    /// named film promotion. Candidate identity continues to use the full title.
+    public static func soundtrackSearchBase(_ title: String?) -> String? {
+        soundtrackTitle(title)?.base
+    }
+
+    private static func soundtrackTitle(_ title: String?) -> (base: String, film: String)? {
+        guard let title, containsHan(title) else { return nil }
+        let value = title.precomposedStringWithCanonicalMapping
+            .folding(options: .widthInsensitive, locale: Locale(identifier: "en_US_POSIX"))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard value.hasSuffix("]"), value.contains("《") else { return nil }
+        let pattern = #"^([^(){}\[\]《》]+?)\s*\((?:電影|电影)《([^《》]+)》(推廣曲|推广曲)\)\s*\[(?:正式版|完整版)\]$"#
+        guard let expression = try? NSRegularExpression(pattern: pattern),
+              let match = expression.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)),
+              let base = Range(match.range(at: 1), in: value), let film = Range(match.range(at: 2), in: value)
+        else { return nil }
+        let baseText = value[base].trimmingCharacters(in: .whitespaces)
+        let filmKey = identityText(String(value[film]))
+        guard !identityText(baseText).isEmpty, !filmKey.isEmpty else { return nil }
+        return (baseText, filmKey)
+    }
+
+    private static func filmArtist(_ value: [String]) -> String? {
+        guard value.count == 1, let raw = value.first else { return nil }
+        let text = raw.folding(options: .widthInsensitive, locale: Locale(identifier: "en_US_POSIX"))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = #"^(\p{Han}{2,16})(?:\s+\([\p{Latin}][\p{Latin} .'-]{1,39}\))?$"#
+        guard let rule = try? NSRegularExpression(pattern: pattern),
+              let match = rule.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let name = Range(match.range(at: 1), in: text) else { return nil }
+        return identityText(String(text[name]))
+    }
+
+    private static func verifiedSoundtrackEdition(_ a: LyricDomain.RecordingIdentity,
+                                                  _ b: LyricDomain.RecordingIdentity) -> Bool {
+        guard let lhs = soundtrackTitle(a.title), let rhs = soundtrackTitle(b.title),
+              identityText(lhs.base) == identityText(rhs.base), lhs.film == rhs.film,
+              let artist = filmArtist(a.artists), filmArtist(b.artists) == artist,
+              let albumA = a.album, let albumB = b.album,
+              let durationA = a.durationMS, let durationB = b.durationMS,
+              durationA > 0, durationB > 0, abs(durationA - durationB) <= 750
+        else { return false }
+        func singleAlbum(_ text: String) -> String {
+            identityText(text.replacingOccurrences(of: #"\s+[-–—]\s+Single\s*$"#, with: "",
+                options: [.regularExpression, .caseInsensitive]))
+        }
+        let album = singleAlbum(albumA)
+        return !album.isEmpty && album == singleAlbum(albumB)
     }
 
     private static func sameAlbumAndTime(_ a: LyricDomain.RecordingIdentity, _ b: LyricDomain.RecordingIdentity) -> Bool {

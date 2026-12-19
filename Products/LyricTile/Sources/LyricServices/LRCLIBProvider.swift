@@ -183,6 +183,20 @@ public actor LRCLIBProvider: LyricSourceProviding {
                 if candidates.contains(where: { matcher.mayAutomaticallyAccept($0.evidence) }) { break }
             }
         }
+        // One final targeted discovery for a named film's full promotion
+        // track. Do not include short TV edits or instrumental recordings:
+        // every fallback hit still has to match the whole film edition.
+        if !candidates.contains(where: { matcher.mayAutomaticallyAccept($0.evidence) }),
+           let base = LyricMatcher.soundtrackSearchBase(title), let artist {
+            let found = try await searchRecords(query: [.init(name: "q", value: base + " " + artist)],
+                                                request: request, excluding: excluding)
+            hadUnusablePayload = hadUnusablePayload || found.hadUnusablePayload
+            for item in found.candidates where item.evidence.reasons.contains("exact_film_promotion_same_full_edition")
+                && matcher.mayAutomaticallyAccept(item.evidence)
+                && seenRecords.insert(item.providerRecordID).inserted {
+                candidates.append(item)
+            }
+        }
         // Malformed lyrics are not evidence that a recording has no lyrics.
         // Try all existing, bounded metadata fallbacks before reporting this
         // source problem, and do not let the repository negative-cache it.
