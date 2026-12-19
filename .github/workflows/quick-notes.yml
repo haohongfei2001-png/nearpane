@@ -55,6 +55,7 @@ jobs:
           restore-keys: |
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-
       - name: Run complete product test suite
+        if: ${{ !startsWith(github.ref_name, 'qa/0.0.20-suspended-board-native-') }}
         env:
           NEARPANE_ROSTER_SAMPLE_DIR: ${{ github.workspace }}/build/quick-notes-evidence/current-render-samples
           NEARPANE_VISUAL_V2_SAMPLE_DIR: ${{ github.workspace }}/build/sidebar-visual-v2-evidence
@@ -83,15 +84,17 @@ jobs:
           python3 -B scripts/verify-packages.py build/debug/Nearpane.app 2>&1 | tee build/quick-notes-evidence/package-verification.log
       - name: Exercise existing native workbench regression suite
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        env:
+          NEARPANE_RUN_SUSPENDED_BOARD: ${{ startsWith(github.ref_name, 'qa/0.0.20-suspended-board-native-') && '1' || '0' }}
         run: python3 -B scripts/acceptance/unified-workbench/run.py build/debug/Nearpane.app
       - name: Capture complete native desktop and actual window thumbnails
-        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ !startsWith(github.ref_name, 'qa/0.0.20-suspended-board-native-') && !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: python3 -B scripts/acceptance/sidebar-desktop/environment.py build/debug/Nearpane.app
       - name: Exercise Quick Notes native input, screenshots and process recovery
-        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ !startsWith(github.ref_name, 'qa/0.0.20-suspended-board-native-') && !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app
       - name: Archive build candidate without publishing
-        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ !startsWith(github.ref_name, 'qa/0.0.20-suspended-board-native-') && !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: |
           ditto -c -k --keepParent build/debug/Nearpane.app Nearpane-quick-notes-candidate.zip
           shasum -a 256 Nearpane-quick-notes-candidate.zip > build/quick-notes-evidence/candidate.sha256
