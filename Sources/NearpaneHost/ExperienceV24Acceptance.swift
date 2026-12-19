@@ -1398,6 +1398,9 @@ import RiftletCore
         var stream: SCStream?
         var captureIssue: String?
         do {
+            guard CGPreflightScreenCaptureAccess() else {
+                throw Failure("Screen recording not authorized on this fixture; no permission request was made.")
+            }
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             guard let source = content.windows.first(where: {
                 Int($0.windowID) == number && $0.owningApplication?.processID == getpid()
@@ -1417,6 +1420,7 @@ import RiftletCore
         } catch { captureIssue = error.localizedDescription }
         let wake = ProcessInfo.processInfo.systemUptime
         var transitions: [[String: Any]] = []
+        var postedTimes: [TimeInterval] = []
         var focusAndReadback = false
         var interactionIssue: String?
         do {
@@ -1431,6 +1435,7 @@ import RiftletCore
                       UnifiedWorkbenchAcceptance.visibleDomainIDs(in: window) == [domain] else {
                     throw Failure("Physical click did not reach the requested workspace: " + domain)
                 }
+                postedTimes.append(posted)
                 transitions.append(["domain": domain, "mouseUpPostedAfterStartMS": (posted - wake) * 1_000,
                                     "resultObservedAfterStartMS": (observed - wake) * 1_000])
             }
@@ -1440,8 +1445,12 @@ import RiftletCore
             && UnifiedWorkbenchAcceptance.nativeTextEditor("quick-notes-editor", in: window)?.string == sample
             guard focusAndReadback else { throw Failure("Notes focus and native text readback did not pass.") }
         } catch { interactionIssue = error.localizedDescription }
-        if let stream { try? await stream.stopCapture() }
+        if let stream {
+            try? await Task.sleep(for: .milliseconds(220))
+            try? await stream.stopCapture()
+        }
         let samples = streamOutput.snapshot()
+        let intervals = zip(postedTimes.dropFirst(), postedTimes).map { ($0.0 - $0.1) * 1_000 }
         var frames: [[String: Any]] = []
         for (index, frame) in samples.enumerated() {
             let name = name + String(format: "-frame-%03d.png", index)
@@ -1457,6 +1466,8 @@ import RiftletCore
         }
         var receipt: [String: Any] = ["windowNumber": number, "ownerPID": getpid(),
             "transitions": transitions, "notesFocusAndReadback": focusAndReadback,
+            "mouseUpIntervalsMS": intervals,
+            "rapidNextInside180MSWindow": intervals.contains(where: { $0 < 180 }),
             "captureMethod": "ScreenCaptureKit single owned window; 60Hz requested, callback times are not compositor display times",
             "motionEvidence": !frames.isEmpty ? "FRAMES_RECORDED_REVIEW_REQUIRED" : "NOT_RUN",
             "frames": frames]
