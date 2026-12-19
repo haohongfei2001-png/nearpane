@@ -112,6 +112,12 @@ import SaytileKit
             throw Failure("Workspace study fixture identity mismatch.")
         }
         let workspaceStudy = studyIdentity != nil
+        let motionIdentity = ProcessInfo.processInfo.environment["NEARPANE_WORKSPACE_MOTION_STUDY"]
+        guard motionIdentity == nil || motionIdentity == session.directory.lastPathComponent else {
+            throw Failure("Workspace motion fixture identity mismatch.")
+        }
+        let motionStudy = motionIdentity != nil
+        var motionReceipts: [[String: Any]] = []
         guard let screen = SystemScreens.geometry().first, !fullDesktop || NSScreen.screens.count == 1 else {
             throw Failure("Full-desktop CI evidence requires one isolated display.")
         }
@@ -239,6 +245,16 @@ import SaytileKit
                 }
             }
         }
+        if motionStudy {
+            scenes = [.right, .top].flatMap { (edge: SurfaceEdge) in
+                [false, true].map { dark in
+                    Scene(name: "motion-\(edge.rawValue)-" + (dark ? "dark" : "light"),
+                          count: 0, dark: dark, edge: edge,
+                          modules: [BuiltinCatalog.memo, BuiltinCatalog.lyrics, BuiltinCatalog.clock],
+                          lyrics: "paused", selectedTool: BuiltinCatalog.memo)
+                }
+            }
+        }
         func writeReceipt(_ status: String, error: String? = nil) {
             var receipt: [String: Any] = ["schema": 2, "status": status, "screenshots": pictures,
                 "study": workspaceStudy ? "workspace-area" : "desktop-gallery",
@@ -261,6 +277,7 @@ import SaytileKit
                 "lastRenderReadiness": native.metrics["renderReadiness"] ?? [:],
                 "qualification": "Visual composition only; playback snapshots and explicit DEBUG workgroup mappings are fixtures; actual native document pixels; no native membership or foreign-window Spaces dispatch qualification",
                 "systemSettingsChanged": false]
+            if motionStudy { receipt["motionStudy"] = motionReceipts }
             if let error { receipt["error"] = error }
             if !failureDiagnostics.isEmpty { receipt["failureDiagnostics"] = failureDiagnostics }
             if let data = try? JSONSerialization.data(withJSONObject: receipt, options: [.sortedKeys, .prettyPrinted]) {
@@ -334,6 +351,15 @@ import SaytileKit
                     productionReaderOrder = try await native.verifyPackagedReaderOrder()
                 }
                 let beforeCapture = try native.validateCaptureState()
+                if motionStudy {
+                    var replay = try await ExperienceV24Acceptance.captureWorkspaceSwitches(in: panel, name: scene.name, to: output)
+                    replay["scene"] = scene.name
+                    replay["edge"] = scene.edge.rawValue
+                    replay["appearance"] = panel.effectiveAppearance.name.rawValue
+                    motionReceipts.append(replay)
+                    guard native.seedNotes(body: noteBody) else { throw Failure("Could not reset the isolated notes sample.") }
+                    continue
+                }
                 if workspaceStudy && scene.domain == BuiltinCatalog.screenshots {
                     guard modules.tray.visibleIDs.count == 3 else {
                         throw Failure("The study must retain the same three imported screenshot samples.")
@@ -444,6 +470,14 @@ import SaytileKit
                 writeReceipt("RUNNING")
             }
             if workspaceStudy {
+                writeReceipt("PASS")
+                return
+            }
+            if motionStudy {
+                guard motionReceipts.count == 4,
+                      motionReceipts.allSatisfy({ $0["notesFocusAndReadback"] as? Bool == true }) else {
+                    throw Failure("At least one workspace switch or notes readback did not pass.")
+                }
                 writeReceipt("PASS")
                 return
             }
