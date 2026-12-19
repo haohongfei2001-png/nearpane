@@ -1,4 +1,5 @@
 import AVFoundation
+import Dispatch
 import Foundation
 import Testing
 @testable import LyricCore
@@ -7,6 +8,28 @@ import Testing
 /// Real AVAudioPlayer media time, original PCM, no Music app, Metal/UI,
 /// system clock changes, accounts, network or TCC permissions.
 struct AuthoredAudioTimelineClockTests {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_NATIVE_AUDIO_TIMING"] == "1"))
+    func projectedLyricsFollowNativeAuthoredAudioAcrossBoundariesPauseSeekAndTrackSwitch() async throws {
+        try await NativeAudioProbe().run()
+    }
+}
+
+/// Keep AVAudioPlayer construction, controls and sampling on one serial executor.
+/// The actor hop preserves Swift Testing's task context. Blocking a dedicated
+/// worker during this short opt-in probe avoids MainActor/timer coalescing and
+/// does not change production playback or the independent media reference.
+private actor NativeAudioProbe {
+    private let executionQueue = DispatchSerialQueue(label: "Nearpane.AuthoredAudioProbe", qos: .userInitiated)
+    nonisolated var unownedExecutor: UnownedSerialExecutor {
+        executionQueue.asUnownedSerialExecutor()
+    }
+
+    private func sleep(until deadline: ContinuousClock.Instant) {
+        let remaining = ContinuousClock.now.duration(to: deadline)
+        guard remaining > .zero else { return }
+        let (seconds, attoseconds) = remaining.components
+        Thread.sleep(forTimeInterval: Double(seconds) + Double(attoseconds) / 1e18)
+    }
     private struct Marker {
         let id: String
         let at: Int64
@@ -90,10 +113,8 @@ struct AuthoredAudioTimelineClockTests {
                 width / 1_000_000)
     }
 
-    /// Run on a hosted macOS runner with NEARPANE_NATIVE_AUDIO_TIMING=1.
     /// An unavailable audio engine is a failed capability check, not a pass.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_NATIVE_AUDIO_TIMING"] == "1"))
-    @MainActor func projectedLyricsFollowNativeAuthoredAudioAcrossBoundariesPauseSeekAndTrackSwitch() async throws {
+    func run() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -134,7 +155,6 @@ struct AuthoredAudioTimelineClockTests {
                 Issue.record("Authored-audio receipt could not be saved: \(error)")
             }
         }
-        let cadence = ContinuousClock()
         for (index, markers) in tracks.enumerated() {
             perTrack.append(.init(recording: "fixture:\(index)", expectedCueIDs: markers.map(\.id)))
             let url = root.appendingPathComponent("fixture-\(index).wav")
@@ -159,7 +179,7 @@ struct AuthoredAudioTimelineClockTests {
             perTrack[index].stage = "wait-for-native-clock"
             let startupDeadline = ContinuousClock.now + .seconds(3)
             while audio.currentTime < 0.055 && ContinuousClock.now < startupDeadline {
-                try await Task.sleep(for: .milliseconds(15))
+                sleep(until: ContinuousClock.now + .milliseconds(15))
             }
             perTrack[index].startupMediaMS = sample(audio).ms
             try #require(audio.currentTime >= 0.055, "Native audio engine did not advance")
@@ -179,6 +199,13 @@ struct AuthoredAudioTimelineClockTests {
             let deadline = ContinuousClock.now + .seconds(5)
             var seenCues: Set<String> = []
             var lastReference: Int64?
+            var nextTick = ContinuousClock.now
+            func waitForNextTick() {
+                // Don't manufacture catch-up reads for deadlines the runner missed.
+                let now = ContinuousClock.now
+                repeat { nextTick = nextTick.advanced(by: .milliseconds(8)) } while nextTick <= now
+                sleep(until: nextTick)
+            }
             while audio.currentTime < 2.26 && ContinuousClock.now < deadline {
                 let now = sample(audio)
                 maxBracket = max(maxBracket, now.bracket)
@@ -186,7 +213,7 @@ struct AuthoredAudioTimelineClockTests {
                 if let lastReference, now.ms <= lastReference {
                     if now.ms == lastReference { perTrack[index].repeatedMediaReads += 1 }
                     else { Issue.record("Native audio clock ran backwards during uninterrupted playback") }
-                    try await cadence.sleep(until: cadence.now + .milliseconds(8), tolerance: .zero)
+                    waitForNextTick()
                     continue
                 }
                 if let lastReference {
@@ -211,14 +238,14 @@ struct AuthoredAudioTimelineClockTests {
                 if !insideGuardBand {
                     #expect(cue == markers.last(where: { $0.at <= now.ms })?.id)
                 }
-                try await cadence.sleep(until: cadence.now + .milliseconds(8), tolerance: .zero)
+                waitForNextTick()
             }
             #expect(seenCues == Set(markers.map(\.id)))
             #expect(audio.currentTime >= 2.26, "Playback stopped or audio time ran backwards")
             perTrack[index].stage = "check-pause"
             audio.pause()
             let paused = sample(audio)
-            try await Task.sleep(for: .milliseconds(110))
+            sleep(until: ContinuousClock.now + .milliseconds(110))
             let pauseReadback = sample(audio)
             try #require(abs(pauseReadback.ms - paused.ms) <= 30)
             let pauseFrame = try timeline.frame(anchor: anchor(paused, .paused), at: pauseReadback.clock,
@@ -246,5 +273,7 @@ struct AuthoredAudioTimelineClockTests {
         #expect((result.mediaPositionErrorMaxMS ?? .max) <= 125)
         #expect(maxBracket <= 30)
         #expect((result.cueSwitchObservationErrorMaxMS ?? .max) <= 125)
+        #expect(perTrack.allSatisfy { $0.largestMediaReadGapMS <= 125 },
+            "A gap wider than the cue tolerance cannot substantiate continuous observation")
     }
 }
