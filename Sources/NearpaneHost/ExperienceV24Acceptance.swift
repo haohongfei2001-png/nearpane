@@ -1050,20 +1050,30 @@ import RiftletCapture
             let level: Int
             let frame: CGRect
         }
+        var surfaceDenial: [String: Any] = [:]
         func surfaceProof(_ region: CGRect) -> (overlay: Surface, fixture: Surface)? {
             let roi = CGRect(origin: quartz(CGPoint(x: region.minX, y: region.maxY)), size: region.size)
             guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
-                kCGNullWindowID) as? [[String: Any]] else { return nil }
+                kCGNullWindowID) as? [[String: Any]] else {
+                surfaceDenial = ["reason": "missing-windowserver-list"]
+                return nil
+            }
             var covering: [Surface] = []
             for item in list {
                 guard let alpha = (item[kCGWindowAlpha as String] as? NSNumber)?.doubleValue,
                       let bounds = item[kCGWindowBounds as String] as? NSDictionary,
                       let rect = CGRect(dictionaryRepresentation: bounds), alpha.isFinite,
-                      [rect.minX, rect.minY, rect.width, rect.height].allSatisfy(\.isFinite) else { return nil }
+                      [rect.minX, rect.minY, rect.width, rect.height].allSatisfy(\.isFinite) else {
+                    surfaceDenial = ["reason": "unreadable-windowserver-row-geometry"]
+                    return nil
+                }
                 guard alpha > 0, rect.intersects(roi) else { continue }
                 guard let id = (item[kCGWindowNumber as String] as? NSNumber)?.intValue,
                       let pid = (item[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
-                      let level = (item[kCGWindowLayer as String] as? NSNumber)?.intValue else { return nil }
+                      let level = (item[kCGWindowLayer as String] as? NSNumber)?.intValue else {
+                    surfaceDenial = ["reason": "unreadable-intersecting-window-identity"]
+                    return nil
+                }
                 covering.append(.init(id: id, pid: pid, level: level, frame: rect))
                 if id == target.windowID && pid == target.pid { break }
             }
@@ -1072,7 +1082,16 @@ import RiftletCapture
                   overlay.frame.contains(roi), fixture.id == target.windowID, fixture.pid == target.pid,
                   fixture.frame.contains(roi),
                   NSApp.windows.contains(where: { $0.windowNumber == overlay.id && $0.isVisible && $0 is NSPanel })
-            else { return nil }
+            else {
+                surfaceDenial = ["reason": "stack-proof-rejected", "intersectingCount": covering.count,
+                    "stack": covering.prefix(8).map { row in
+                        ["owner": row.pid == getpid() ? "host"
+                            : (row.pid == target.pid && row.id == target.windowID ? "fixture" : "other"),
+                         "level": row.level, "coversROI": row.frame.contains(roi)] as [String: Any]
+                    }]
+                return nil
+            }
+            surfaceDenial = [:]
             return (overlay, fixture)
         }
 
@@ -1115,6 +1134,9 @@ import RiftletCapture
             guard let initial, !CGEventSource.buttonState(.combinedSessionState, button: .left),
                   NSWindow.windowNumber(at: p, belowWindowWithWindowNumber: 0) == initial.overlay.id else {
                 receipt["status"] = posted == 0 ? "NOT_RUN" : "PARTIAL"
+                receipt["surfaceDenial"] = initial == nil ? surfaceDenial : [
+                    "reason": CGEventSource.buttonState(.combinedSessionState, button: .left)
+                        ? "left-button-busy" : "appkit-topmost-not-overlay"]
                 unavailable("Cannot prove that every pixel is covered by the Nearpane overlay and independent opaque fixture.")
                 return
             }
