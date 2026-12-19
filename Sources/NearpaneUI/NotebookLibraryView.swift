@@ -110,7 +110,7 @@ struct NotebookLibraryView: View {
             HStack(spacing: 5) {
                 if showsSearch {
                     HStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        LibrarySearchGlyph()
                         if openingSearch {
                             NativeSearchField(text: $query, prompt: "搜索记事本",
                                 identifier: "notebook-search", focusWhenAttached: true) {
@@ -146,12 +146,7 @@ struct NotebookLibraryView: View {
                     }
                     .padding(.leading, 10).padding(.trailing, 2).padding(.vertical, 2)
                     .frame(maxWidth: 218)
-                    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 8)
-                            .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1 / max(1, displayScale))
-                            .allowsHitTesting(false)
-                    }
+                    .modifier(LibrarySearchChrome())
                 }
                 Spacer(minLength: 0)
                 NotebookExportButton(notebook: notebook)
