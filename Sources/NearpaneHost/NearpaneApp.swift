@@ -1763,7 +1763,36 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         window.appearance = NSAppearance(named: .aqua)
         session.traceStartup("acceptance-dispatch-begin")
         do {
-            if browserFullscreen {
+            if ProcessInfo.processInfo.environment["NEARPANE_SUSPENDED_BOARD_ACCEPTANCE"] == session.directory.lastPathComponent {
+                let priorSurface = surface
+                let priorPanels = panels
+                let fixtureSurface = EdgeWindowController(host: host, modules: embedded)
+                let fixturePanels = DisplayPanels(host: host, primary: fixtureSurface, domains: embedded)
+                surface = fixtureSurface
+                panels = fixturePanels
+                fixturePanels.refresh = { [weak self] in self?.updatePanels() }
+                defer {
+                    fixturePanels.stop()
+                    fixtureSurface.hide()
+                    surface = priorSurface
+                    panels = priorPanels
+                    if let item = statusItem {
+                        item.menu?.cancelTracking()
+                        NSStatusBar.system.removeStatusItem(item)
+                        statusItem = nil
+                    }
+                }
+                let enabled: Set<String> = [BuiltinCatalog.memo, BuiltinCatalog.tasks]
+                for preference in host.registry.preferences where preference.enabled != enabled.contains(preference.id) {
+                    await host.handle(.setEnabled(preference.id, enabled.contains(preference.id)))
+                }
+                await embedded.voice.waitForTransition()
+                window.orderOut(nil)
+                installMenu()
+                guard let item = statusItem else { throw CocoaError(.validationMissingMandatoryProperty) }
+                updatePanels()
+                try await SuspendedBoardAcceptance.run(session: session, host: host, surface: fixtureSurface, status: item)
+            } else if browserFullscreen {
                 try await BrowserFullscreenAcceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
             } else if settingsExperience {
                 try await SettingsExperienceAcceptance.run(session: session, host: host, modules: embedded,
