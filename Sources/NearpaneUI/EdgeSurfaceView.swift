@@ -275,7 +275,9 @@ public struct EdgeSurfaceView: View {
         return ZStack(alignment: .topLeading) {
             if let id = activeID, let rect = layout.frame(for: id) {
                 let viewport = composition.workspaceViewport ?? rect
-                workspaceViewport(id: id, layout: layout, rect: rect, viewport: viewport)
+                let departure = composition.buttonBoard.map { WorkspaceMaterialArrival.Seam(rail: $0, workspace: rect) }
+                workspaceViewport(id: id, layout: layout, rect: rect, viewport: viewport,
+                                  seam: domainSelection.manuallySelected && !captureActive && !showsOverflow ? departure : nil)
                     .background(alignment: .topLeading) {
                         DomainWorkspaceInteraction(active: !showsOverflow && !domainSelection.manuallySelected) {
                             domainSelection.adoptCurrentDomain(id)
@@ -334,20 +336,22 @@ public struct EdgeSurfaceView: View {
     }
 
     @ViewBuilder private func workspaceViewport(id: String, layout: SurfaceLayout,
-                                                 rect: SurfaceRect, viewport: SurfaceRect) -> some View {
+                                                 rect: SurfaceRect, viewport: SurfaceRect,
+                                                 seam: WorkspaceMaterialArrival.Seam?) -> some View {
         // Keep native scroll owners (including the text view and both trays)
         // mounted as the column appears. Only fixed-size controls need a
         // separate scroll viewport on displays shorter than the controls.
         if id == BuiltinCatalog.voice || !BuiltinCatalog.sidebarTools.contains(id) && id != BuiltinCatalog.desktop {
             ScrollView(.vertical) {
-                activeWorkspace(id: id, layout: layout).frame(width: rect.width, height: rect.height)
+                activeWorkspace(id: id, layout: layout, seam: seam).frame(width: rect.width, height: rect.height)
             }.scrollBounceBehavior(.basedOnSize).scrollIndicators(.never)
         } else {
-            activeWorkspace(id: id, layout: layout).frame(width: rect.width, height: rect.height)
+            activeWorkspace(id: id, layout: layout, seam: seam).frame(width: rect.width, height: rect.height)
         }
     }
 
-    @ViewBuilder private func activeWorkspace(id: String, layout: SurfaceLayout) -> some View {
+    @ViewBuilder private func activeWorkspace(id: String, layout: SurfaceLayout,
+                                              seam: WorkspaceMaterialArrival.Seam?) -> some View {
         let width = layout.isHorizontal ? layout.contentHeight : (layout.frame(for: id)?.width ?? layout.contentWidth)
         if id == BuiltinCatalog.desktop {
             desktop(horizontal: layout.isHorizontal, cardSize: layout.spaceCardSize)
@@ -388,6 +392,10 @@ public struct EdgeSurfaceView: View {
                 default:
                     expandedModule(id, width: width)
                 }
+            }
+            .background {
+                WorkspaceMaterialArrival(seam: seam,
+                    radius: SurfaceCardGeometry.radius(settings: settings, width: width, moduleID: id))
             }
             .surfaceCard(width: width, settings: settings, moduleID: id)
         }
@@ -532,6 +540,59 @@ public struct EdgeSurfaceView: View {
         .overlay(RoundedRectangle(cornerRadius:settings.measures[.cornerRadius]?.points(in:width) ?? 10)
             .stroke(.secondary.opacity(0.2 * innerMaterialStrength)))
         .shadow(color: .black.opacity(0.12 * innerMaterialStrength), radius: 8, y: 3)
+    }
+}
+
+/// A short material response from the keys toward the selected workspace.
+/// Never move or duplicate the controls, scroll owners, or native hit surface.
+private struct WorkspaceMaterialArrival: View {
+    enum Seam: Sendable {
+        case top, bottom, left, right
+
+        init(rail: SurfaceRect, workspace: SurfaceRect) {
+            if rail.x + rail.width <= workspace.x { self = .left }
+            else if workspace.x + workspace.width <= rail.x { self = .right }
+            else if rail.y < workspace.y { self = .top }
+            else { self = .bottom }
+        }
+
+        var points: (start: UnitPoint, end: UnitPoint) {
+            switch self {
+            case .top: (.top, .bottom)
+            case .bottom: (.bottom, .top)
+            case .left: (.leading, .trailing)
+            case .right: (.trailing, .leading)
+            }
+        }
+        var horizontal: Bool { self == .left || self == .right }
+    }
+
+    var seam: Seam?
+    var radius: Double
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ViewState private var finished = false
+
+    var body: some View {
+        let direction = seam ?? .top
+        let enabled = seam != nil && !reduceMotion && !reduceTransparency && contrast != .increased
+        LinearGradient(stops: [
+            .init(color: (scheme == .dark ? Color.white : Color.black).opacity(0.07), location: 0),
+            .init(color: .clear, location: 0.8)
+        ], startPoint: direction.points.start, endPoint: direction.points.end)
+        .scaleEffect(x: direction.horizontal && !finished ? 0.33 : 1,
+                     y: !direction.horizontal && !finished ? 0.33 : 1,
+                     anchor: direction.points.start)
+        .opacity(enabled && !finished ? 1 : 0)
+        .clipShape(RoundedRectangle(cornerRadius: radius))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task { [enabled] in
+            guard enabled else { finished = true; return }
+            withAnimation(.easeOut(duration: 0.18)) { finished = true }
+        }
     }
 }
 
