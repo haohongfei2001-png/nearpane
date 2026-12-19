@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import RiftletCore
+import NearpaneCore
 import Observation
 
 private typealias ViewState<T> = State<T>
@@ -220,10 +221,7 @@ private typealias ViewState<T> = State<T>
         @Bindable var navigation = navigation
         return HStack(spacing: 10) {
             HStack(spacing: 7) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
+                LibrarySearchGlyph()
                 ScreenshotArchiveSearchField(text: $navigation.query)
                 if !navigation.query.isEmpty {
                     Button { navigation.query = "" } label: {
@@ -239,12 +237,7 @@ private typealias ViewState<T> = State<T>
             }
             .padding(.leading, 10).padding(.trailing, 4)
             .frame(minHeight: 30)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-            .overlay {
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1 / max(1, displayScale))
-                    .allowsHitTesting(false)
-            }
+            .modifier(LibrarySearchChrome())
             .frame(maxWidth: 220)
             Spacer(minLength: 0)
             if currentSnapshot && hasNewCaptures {
