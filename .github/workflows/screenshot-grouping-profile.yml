@@ -1,0 +1,60 @@
+name: Screenshot grouping synthetic profile
+on:
+  push:
+    branches: [qa/0.0.22-screenshot-grouping-profile]
+    paths: ['.github/workflows/screenshot-grouping-profile.yml']
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: macos-26
+    timeout-minutes: 5
+    steps:
+      - name: Measure synthetic Foundation grouping
+        shell: bash
+        run: |
+          xcrun swift --version
+          cat > "$RUNNER_TEMP/profile.swift" <<'SWIFT'
+          import Foundation
+          struct Entry: Equatable { let id: Int; let date: Date }
+          struct Day: Equatable { let date: Date; let entries: [Entry] }
+          func sections(_ entries: [Entry], calendar: Calendar, calls: inout Int) -> [Day] {
+              Dictionary(grouping: entries, by: { entry in
+                  calls += 1
+                  return calendar.startOfDay(for: entry.date)
+              }).map { Day(date: $0.key, entries: $0.value) }.sorted { $0.date > $1.date }
+          }
+          func check(_ condition: Bool, _ message: String) {
+              guard condition else { fatalError(message) }
+          }
+          let seed = Date(timeIntervalSince1970: 1_798_000_000)
+          let entries = (0..<6_000).map { Entry(id: $0, date: seed.addingTimeInterval(Double(-$0 * 21_600))) }
+          var utc = Calendar(identifier: .gregorian)
+          utc.timeZone = TimeZone(secondsFromGMT: 0)!
+          var alternate = Calendar(identifier: .gregorian)
+          alternate.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+          let rounds = 41
+          let clock = ContinuousClock()
+          var control = 0, candidate = 0
+          let expected = sections(entries, calendar: utc, calls: &control)
+          check(expected.flatMap(\.entries) == entries, "Order or records differ")
+          control = 0
+          let baseline = clock.measure {
+              for _ in 0..<rounds {
+                  check(sections(entries, calendar: utc, calls: &control) == expected, "Baseline drift")
+              }
+          }
+          let retained = clock.measure {
+              let snapshot = sections(entries, calendar: utc, calls: &candidate)
+              for _ in 0..<rounds { check(snapshot == expected, "Snapshot drift") }
+          }
+          check(control == 246_000 && candidate == 6_000, "Unexpected operation count")
+          let changed = Array(entries.dropFirst()) + [Entry(id: 6000, date: seed.addingTimeInterval(-200_000_000))]
+          let afterMutation = sections(changed, calendar: utc, calls: &candidate)
+          check(afterMutation.flatMap(\.entries) == changed && afterMutation != expected, "Mutation stale")
+          let afterZone = sections(changed, calendar: alternate, calls: &candidate)
+          check(afterZone.flatMap(\.entries) == changed && afterZone != afterMutation, "Time-zone stale")
+          print("scope=synthetic_foundation_only_not_UI_latency entries=6000 renders=41 baseline_group_calls=246000 snapshot_group_calls=6000 baseline_elapsed=\(baseline) snapshot_elapsed=\(retained) mutation_time_zone_parity=PASS")
+          SWIFT
+          xcrun swiftc -O "$RUNNER_TEMP/profile.swift" -o "$RUNNER_TEMP/profile"
+          "$RUNNER_TEMP/profile"
