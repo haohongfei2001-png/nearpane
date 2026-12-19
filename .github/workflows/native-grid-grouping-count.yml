@@ -1,0 +1,23 @@
+name: Native grid grouping count
+on:
+  push:
+    branches: [qa/0.0.22-native-grid-baseline, qa/0.0.22-native-grid-candidate]
+    paths: ['.github/workflows/native-grid-grouping-count.yml']
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run one scoped native test
+        env:
+          NEARPANE_ARCHIVE_GROUPING_COUNT: "1"
+        run: |
+          set -o pipefail
+          bash scripts/test-native-appkit.sh --no-parallel --filter warehouseGroupingCountThroughNativeSelectionAndPaging 2>&1 | tee /tmp/grid.log
+          grep -Eq 'Test run with 1 test.* passed' /tmp/grid.log
+          grep -F 'GROUPING_PHASE mutation_end' /tmp/grid.log
