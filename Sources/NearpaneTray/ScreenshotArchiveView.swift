@@ -6,6 +6,17 @@ import Observation
 
 private typealias ViewState<T> = State<T>
 
+enum ScreenshotArchiveDeletionFeedback: Equatable {
+    case none
+    case retry(Set<UUID>)
+    case previousOperation(Int)
+
+    static func resolve(failed: Set<UUID>, current: Set<UUID>, sameQuery: Bool) -> Self {
+        guard !failed.isEmpty else { return .none }
+        return sameQuery && failed.isSubset(of: current) ? .retry(failed) : .previousOperation(failed.count)
+    }
+}
+
 /// Browsing position belongs to the retained main window, not a library session.
 /// Keeping only identifiers lets the archive close its files while Settings is open.
 @MainActor @Observable public final class ScreenshotArchiveNavigationState {
@@ -648,7 +659,7 @@ struct ScreenshotArchiveGridSnapshot {
             guard module.archiveSession == session else { return }
             let unsuccessful = requested.subtracting(removed)
             guard generation == navigation.queryGeneration else {
-                reportOffSelectionDeletionFailure(unsuccessful.count)
+                reportDeletionFailure(unsuccessful, current: [], sameQuery: false)
                 return
             }
             if !unsuccessful.isEmpty {
@@ -659,24 +670,26 @@ struct ScreenshotArchiveGridSnapshot {
                 await reload()
                 guard module.archiveSession == session else { return }
                 guard generation == navigation.queryGeneration else {
-                    reportOffSelectionDeletionFailure(unsuccessful.count)
+                    reportDeletionFailure(unsuccessful, current: [], sameQuery: false)
                     return
                 }
             }
             var current = navigation.selection.ids
             if let detail = navigation.selectedID { current.insert(detail) }
-            if unsuccessful.isSubset(of: current) {
-                deletionFailures = unsuccessful
-            } else {
-                reportOffSelectionDeletionFailure(unsuccessful.count)
-            }
+            reportDeletionFailure(unsuccessful, current: current, sameQuery: true)
             if current.isEmpty && !removed.isEmpty { navigation.selecting = false }
         }
     }
 
-    private func reportOffSelectionDeletionFailure(_ count: Int) {
-        guard count > 0 else { return }
-        copyNotice = "上次操作中，\(count) 张截图未能删除。"
+    private func reportDeletionFailure(_ failed: Set<UUID>, current: Set<UUID>, sameQuery: Bool) {
+        switch ScreenshotArchiveDeletionFeedback.resolve(failed: failed, current: current, sameQuery: sameQuery) {
+        case .none:
+            break
+        case let .retry(ids):
+            deletionFailures = ids
+        case let .previousOperation(count):
+            copyNotice = "上次操作中，\(count) 张截图未能删除。"
+        }
     }
 
     private func isCurrentDetail(_ id: UUID, presentation: UUID) -> Bool {
