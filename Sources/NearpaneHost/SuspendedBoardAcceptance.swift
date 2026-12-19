@@ -73,7 +73,9 @@ enum SuspendedBoardAcceptance {
             try await Task.sleep(for: .milliseconds(40))
         }
         guard probe.opened && probe.invoked else {
-            throw Failure("No AppKit tracking or matching native menu item: " + title)
+            let observed = menu.items.filter { $0.action.map(NSStringFromSelector) == "toggleSurface" }
+                .map { "\($0.title) enabled=\($0.isEnabled) hidden=\($0.isHidden)" }.joined(separator: ", ")
+            throw Failure("Native menu expected \(title); tracking=\(probe.opened), item=\(observed)")
         }
     }
 
@@ -87,7 +89,7 @@ enum SuspendedBoardAcceptance {
     }
 
     static func run(session: NativeAcceptanceSession, host: HostSession, surface: EdgeWindowController,
-                    status: NSStatusItem) async throws {
+                    panels: DisplayPanels, status: NSStatusItem) async throws {
         let output = session.directory.appendingPathComponent("workbench", isDirectory: true)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
         var receipt: [String: Any] = [
@@ -133,6 +135,19 @@ enum SuspendedBoardAcceptance {
             guard host.configuration.surfaceMinimized else { throw Failure("Tasks changed the saved rail state.") }
             try await ExperienceV24Acceptance.click("nearpane-domain-" + BuiltinCatalog.tasks, in: panel)
             try await UnifiedWorkbenchAcceptance.waitForDomains([], in: panel)
+            receipt["savedMinimizedAfterClosingTasks"] = host.configuration.surfaceMinimized
+            // A SwiftUI domain can disappear before the deferred native refit.
+            // Only restore after the actual menu's state reports a collapsed rail.
+            do {
+                try await eventually("Closing Tasks did not settle back to the minimized rail") {
+                    panels.isSidebarMinimized && host.configuration.surfaceMinimized && panel.isVisible
+                }
+            } catch {
+                receipt["effectiveMinimizedAfterClosingTasks"] = panels.isSidebarMinimized
+                receipt["panelFrameAfterClosingTasks"] = NSStringFromRect(panel.frame)
+                throw error
+            }
+            receipt["effectiveMinimizedAfterClosingTasks"] = true
             try await menu("恢复侧栏", minimized: false)
             // Wait for the actual SwiftUI/AppKit layout before inspecting the
             // domain. Waiting for an expected empty view immediately could
