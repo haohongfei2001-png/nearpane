@@ -7,6 +7,76 @@ import RiftletCore
 
 @MainActor @Suite(.serialized)
 struct ScreenshotArchiveScrollTests {
+    @Test func warehouseGroupingCountThroughNativeSelectionAndPaging() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-grouping-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let now = Date()
+        var target: UUID?
+        for index in 0..<240 {
+            let record = try await store.importAsset(.init(sourceKey: "grouping-\(index)", fileName: "grouping-\(index).png",
+                sha256: String(repeating: "a", count: 64), byteCount: 3, pixelWidth: 40, pixelHeight: 20,
+                mediaType: "image/png", capturedAt: now.addingTimeInterval(Double(index - 240) * 3600), origin: .synthetic))
+            if index == 239 { target = record.id }
+        }
+        let id = try #require(target)
+        let identifier = "archive-capture-" + id.uuidString
+        let module = TrayModule { changed, report in
+            TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        try module.start(); await module.connect()
+        let navigation = ScreenshotArchiveNavigationState()
+        let window = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 680, height: 450),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false; window.hidesOnDeactivate = false
+        let hosting = NSHostingView(rootView: ScreenshotArchiveView(module: module, navigation: navigation)
+            .frame(width: 680, height: 450).environment(\.accessibilityEnabled, true))
+        hosting.sizingOptions = []; window.contentView = hosting
+        window.center(); window.orderFront(nil)
+        defer { window.orderOut(nil); window.close(); module.stop() }
+        let screen = try #require(window.screen)
+        try #require(screen.visibleFrame.contains(window.frame) && window.isVisible)
+        func diagnostics() -> String { "loaded=\(navigation.loadedCount), selected=\(String(describing: navigation.selectedID))" }
+        func render() { hosting.layoutSubtreeIfNeeded(); hosting.displayIfNeeded() }
+        try await until("first page", diagnostics: diagnostics) { render(); return navigation.loadedCount == 200 && node(identifier, in: window) != nil }
+        let scroll = try #require(nativeViews(hosting).compactMap { $0 as? NSScrollView }.first)
+        let doc = try #require(scroll.documentView)
+        try #require(scroll.window === window && doc.window === window && doc.isFlipped)
+        func position(_ y: CGFloat) {
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: y))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            render()
+        }
+        print("GROUPING_PHASE paging_begin")
+        position(max(0, doc.bounds.height - scroll.contentView.bounds.height))
+        try await until("ordinary load-more", diagnostics: diagnostics) { render(); return navigation.loadedCount == 240 }
+        print("GROUPING_PHASE paging_end count=240")
+        position(0)
+        try await until("return to newest tile", diagnostics: diagnostics) { render(); return node(identifier, in: window) != nil }
+        try await Task.sleep(for: .milliseconds(250))
+        print("GROUPING_PHASE stable_begin")
+        for _ in 0..<4 {
+            try #require(press(try #require(node(identifier, in: window))))
+            try await until("native screenshot detail opens", diagnostics: diagnostics) {
+                render(); return navigation.selectedID == id && node("screenshot-library-back", in: window) != nil
+            }
+            try #require(press(try #require(node("screenshot-library-back", in: window))))
+            try await until("native detail returns", diagnostics: diagnostics) {
+                render(); return navigation.selectedID == nil && node(identifier, in: window) != nil
+            }
+        }
+        try await Task.sleep(for: .milliseconds(250))
+        print("GROUPING_PHASE stable_end pairs=4 count=\(navigation.loadedCount)")
+        print("GROUPING_PHASE mutation_begin")
+        navigation.query = "grouping-238.png"
+        try await until("query changes loaded list", diagnostics: diagnostics) {
+            render(); return node(identifier, in: window) == nil
+        }
+        print("GROUPING_PHASE mutation_end original_tile_absent=true")
+    }
+
     private func capture(_ index: Int, at day: Date, in store: QueueStore, media: URL? = nil) async throws -> AssetRecord {
         let id = UUID()
         let name = media == nil ? "arrival-\(index).png" : id.uuidString.lowercased() + ".png"
