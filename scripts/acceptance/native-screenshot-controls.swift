@@ -633,11 +633,90 @@ private struct Surface {
         return result
     }
 
+    // Apple documents Escape as native region cancellation. This deliberately
+    // does not claim that the product's mouse cancellation control was invoked.
+    private func cancelRegionWithEscape() async -> Fields {
+        let args = ["-x", "-i", "-U", "-J", "selection", "-t", "png"]
+        let fm = FileManager.default
+        let output = images.appendingPathComponent("interactive-selection-escape.png")
+        var result: Fields = ["case": "interactive-selection-escape", "status": "NOT_RUN",
+                              "scope": "macOS Screenshot Escape; not Nearpane click cancellation",
+                              "arguments": args, "keyPairsPosted": 0, "escapeCancellationObserved": false]
+        guard CGPreflightPostEventAccess(), AXIsProcessTrusted(), now < deadline - 16,
+              let before = surfaces(), screenshotUI(before).isEmpty,
+              !before.contains(where: { $0.pid != getpid() && $0.layer == 0 && $0.frame.intersects(display) }),
+              coverage(display, cursorPolicy: .interactiveCancellation).0,
+              !fm.fileExists(atPath: output.path) else {
+            result["reason"] = "escape-owned-desktop-or-permission-unavailable"; return result
+        }
+        NSApp.activate()
+        await pause(0.15)
+        let afterActivation = surfaces()
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid(),
+              let afterActivation, screenshotUI(afterActivation).isEmpty,
+              !afterActivation.contains(where: { $0.pid != getpid() && $0.layer == 0 && $0.frame.intersects(display) }),
+              coverage(display, cursorPolicy: .interactiveCancellation).0 else {
+            result["reason"] = "owned-fixture-did-not-take-focus-or-desktop-changed"; return result
+        }
+        defer { try? fm.removeItem(at: output) }
+        do {
+            let child = try launch(args, output: output); selectorLaunched = true
+            let readyBy = min(now + 5, deadline - 9)
+            var scene: [Surface]?
+            while child.isRunning, now < readyBy {
+                if let current = surfaces(), current.contains(where: {
+                    $0.pid == child.processIdentifier && $0.frame.intersects(display)
+                }), screenshotUI(current).contains(where: { $0.pid != child.processIdentifier }) {
+                    scene = current; break
+                }
+                await pause()
+            }
+            if let scene, child.isRunning, ownedCaptureIdentity(child.processIdentifier) != nil {
+                let ui = screenshotUI(scene), ids = Set(ui.map(\.id))
+                let allowedPIDs = Set(ui.map(\.pid)).union([getpid()])
+                let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+                result["frontmostPID"] = front.map { $0 as Any } ?? NSNull()
+                result["selectorWindows"] = ui.prefix(6).map(\.fields)
+                let protected = coverage(display, allowingUI: ids, cursorPolicy: .interactiveCancellation)
+                result["coverageBeforeEscape"] = protected.1
+                let foreignNormal = scene.contains { $0.pid != getpid() && !ids.contains($0.id) &&
+                    $0.layer == 0 && $0.frame.intersects(display) }
+                if front.map({ allowedPIDs.contains($0) }) == true, !foreignNormal, protected.0,
+                   CGPreflightPostEventAccess(), AXIsProcessTrusted(), child.isRunning,
+                   NSWorkspace.shared.frontmostApplication?.processIdentifier == front,
+                   let source = CGEventSource(stateID: .hidSystemState),
+                   let down = CGEvent(keyboardEventSource: source, virtualKey: 53, keyDown: true),
+                   let up = CGEvent(keyboardEventSource: source, virtualKey: 53, keyDown: false) {
+                    down.flags = []; up.flags = []
+                    down.setIntegerValueField(.eventSourceUserData, value: 0x4e535004)
+                    up.setIntegerValueField(.eventSourceUserData, value: 0x4e535004)
+                    down.post(tap: .cghidEventTap); up.post(tap: .cghidEventTap)
+                    result["status"] = "OBSERVED"; result["keyPairsPosted"] = 1
+                    let until = min(now + 4, deadline)
+                    var cleared = false
+                    while now < until {
+                        if !child.isRunning, let current = surfaces(), screenshotUI(current).isEmpty,
+                           coverage(display, cursorPolicy: .interactiveCancellation).0 {
+                            cleared = true; break
+                        }
+                        await pause()
+                    }
+                    let noOutput = !fm.fileExists(atPath: output.path)
+                    result["naturalExitAndSelectorUIAbsent"] = cleared
+                    result["noOutputFileBeforeCleanup"] = noOutput
+                    result["escapeCancellationObserved"] = cleared && noOutput
+                } else { result["reason"] = "escape-focus-or-owned-scene-not-confirmed" }
+            } else { result["reason"] = "live-owned-selector-and-system-ui-not-confirmed" }
+            result["cleanupSignals"] = await cleanup(child)
+        } catch { result["reason"] = "launch-failed"; result["launchError"] = String(describing: error) }
+        return result
+    }
+
     private func retrySelectionAfterCancel() async -> Fields {
         var result: Fields = ["case": "interactive-selection-retry", "status": "NOT_RUN",
                               "scope": "macOS selector mouse drag, not product tray persistence"]
-        guard cases.last?["singleClickCancellationObserved"] as? Bool == true else {
-            result["reason"] = "preceding-selection-did-not-cancel-cleanly"; return result
+        guard cases.last?["escapeCancellationObserved"] as? Bool == true else {
+            result["reason"] = "preceding-escape-cancellation-not-established"; return result
         }
         guard CGPreflightPostEventAccess(), AXIsProcessTrusted(), now < deadline - 16,
               await restoreFixedMarker(), let id = fixedMarkerID, let initial = surfaces(),
@@ -726,10 +805,10 @@ private struct Surface {
             "status": "RUNNING", "pid": getpid(), "operatingSystem": ProcessInfo.processInfo.operatingSystemVersionString,
             "screenCapturePreflight": CGPreflightScreenCaptureAccess(), "postEventPreflight": CGPreflightPostEventAccess(),
             "accessibilityTrusted": AXIsProcessTrusted(), "budgetSeconds": budget,
-            "caseOrder": (retrySelection ? ["interactive-selection", "interactive-selection-retry"] :
+            "caseOrder": (retrySelection ? ["interactive-selection-escape", "interactive-selection-retry"] :
                 ["interactive-window", "interactive-selection"]) + ["fixed-region", "fixed-display"],
             "caseOrderRationale": retrySelection
-                ? "isolate the region sequence before any window selector can leave system-owned UI"
+                ? "bounded native Escape cancellation then new region selection; no mouse cancel claim"
                 : "attempt interactive cancellation before fixed captures can change the observed window stack",
             "uncovered": ["interactive window image completion", "live toolbar mode-change callbacks", "multi-display",
                           "production 18.7 pt button partitions", "atomic window-stack/image transaction"],
@@ -767,12 +846,12 @@ private struct Surface {
         report["initialCoverage"] = fullCoverage.1
         guard fullCoverage.0 else { await finish(status: "NOT_RUN", reason: "display-not-covered-exclusively-by-owned-windows"); return }
         let retrySelection = ProcessInfo.processInfo.environment["NEARPANE_NATIVE_SCREENSHOT_RETRY"] == "1"
-        if !retrySelection {
-            cases.append(await interactive("window", tag: 0x4e535001)); save()
-        }
-        cases.append(await interactive("selection", tag: 0x4e535002)); save()
         if retrySelection {
+            cases.append(await cancelRegionWithEscape()); save()
             cases.append(await retrySelectionAfterCancel()); save()
+        } else {
+            cases.append(await interactive("window", tag: 0x4e535001)); save()
+            cases.append(await interactive("selection", tag: 0x4e535002)); save()
         }
         let afterInteractive = surfaces()
         let residual = afterInteractive.map { screenshotUI($0) }
