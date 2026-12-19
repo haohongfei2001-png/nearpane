@@ -427,7 +427,12 @@ struct ScreenshotArchiveDay: Identifiable {
         return date.formatted(date: .abbreviated, time: .omitted)
     }
     static func sections(_ entries: [ScreenshotArchiveEntry], calendar: Calendar = .current) -> [Self] {
-        Dictionary(grouping: entries, by: { calendar.startOfDay(for: $0.date) })
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["NEARPANE_ARCHIVE_GROUPING_COUNT"] == "1" {
+            print("GROUPING_INVOCATION records=\(entries.count)")
+        }
+        #endif
+        return Dictionary(grouping: entries, by: { calendar.startOfDay(for: $0.date) })
             .map { Self(date: $0.key, entries: $0.value) }.sorted { $0.date > $1.date }
     }
 }
