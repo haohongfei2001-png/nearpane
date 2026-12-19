@@ -228,8 +228,7 @@ public struct EdgeSurfaceView: View {
             if display?.secondary == true, next > 0, old <= 0 {
                 presentDomain(BuiltinCatalog.lyrics, automatic: true)
             }
-            if next <= 0, domainSelection.activeModuleID == BuiltinCatalog.lyrics,
-               !domainSelection.manuallySelected { domainSelection.closeDomain() }
+            if next <= 0 { domainSelection.endAutomaticPresentation(BuiltinCatalog.lyrics) }
         }
         #if canImport(NearpaneTray)
         .onChange(of: modules?.fileTray.importedFilesRevision ?? 0) { old, next in

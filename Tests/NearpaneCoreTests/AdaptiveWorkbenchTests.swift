@@ -196,6 +196,47 @@ struct AdaptiveWorkbenchTests {
         #expect(state.activeModuleID == BuiltinCatalog.files && state.manuallySelected)
     }
 
+    @Test @MainActor func restoringAnAutomaticBoardDoesNotPromoteItToManual() {
+        let state = DualSurfaceSelection()
+        let favorites = Set(ids)
+        #expect(state.presentAutomatically(BuiltinCatalog.files, favoriteIDs: favorites))
+        state.setMinimized(true)
+        state.setMinimized(false)
+        #expect(state.activeModuleID == BuiltinCatalog.files && !state.manuallySelected)
+        #expect(state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites))
+        #expect(state.activeModuleID == BuiltinCatalog.lyrics)
+    }
+
+    @Test @MainActor func endingAutomaticLyricsWhileMinimizedDoesNotRestoreAnEmptyBoard() {
+        let automatic = DualSurfaceSelection()
+        let favorites = Set(ids)
+        #expect(automatic.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites))
+        automatic.setMinimized(true)
+        automatic.endAutomaticPresentation(BuiltinCatalog.lyrics)
+        automatic.setMinimized(false)
+        #expect(automatic.activeModuleID == nil)
+
+        let manual = DualSurfaceSelection()
+        manual.selectManually(BuiltinCatalog.lyrics, favoriteIDs: favorites)
+        manual.setMinimized(true)
+        manual.endAutomaticPresentation(BuiltinCatalog.lyrics)
+        manual.setMinimized(false)
+        #expect(manual.activeModuleID == BuiltinCatalog.lyrics && manual.manuallySelected)
+        #expect(!manual.presentAutomatically(BuiltinCatalog.files, favoriteIDs: favorites))
+    }
+
+    @Test @MainActor func closingANewerBoardFromTheRailDoesNotRestoreTheOldBoard() {
+        let state = DualSurfaceSelection()
+        let favorites = Set(ids)
+        state.selectManually(BuiltinCatalog.memo, favoriteIDs: favorites)
+        state.setMinimized(true)
+        state.toggle(BuiltinCatalog.tasks, favoriteIDs: favorites)
+        state.toggle(BuiltinCatalog.tasks, favoriteIDs: favorites)
+        #expect(state.activeModuleID == nil && state.prefersColumn)
+        state.setMinimized(false)
+        #expect(state.activeModuleID == nil)
+    }
+
     @Test @MainActor func explicitMinimizationIgnoresBackgroundArrivals() {
         let state = DualSurfaceSelection(activeModuleID: BuiltinCatalog.memo)
         state.setMinimized(true)

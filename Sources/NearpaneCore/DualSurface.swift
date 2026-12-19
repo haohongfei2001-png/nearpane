@@ -12,22 +12,26 @@ public final class DualSurfaceSelection {
     private var manuallyExpandedOverflow = false
 
     public private(set) var prefersColumn = false
-    public private(set) var lastSelection: String?
+    public var lastSelection: String? { suspendedDomain?.id }
+    private var suspendedDomain: (id: String, manual: Bool)?
 
     /// Minimization is a presentation preference, not a module lifecycle event.
     public func setMinimized(_ minimized: Bool, restore: Bool = true) {
         guard prefersColumn != minimized else { return }
         prefersColumn = minimized
         if minimized {
-            lastSelection = activeModuleID
+            // Suspending a board does not change how it was selected.
+            let suspended = activeModuleID.map { (id: $0, manual: manuallySelected) }
             closeDomain()
             collapseOverflow()
+            suspendedDomain = suspended
         } else {
             manualIntentRevision &+= 1
-            if restore, activeModuleID == nil, let lastSelection {
-                activeModuleID = lastSelection
-                manuallySelected = true
+            if restore, activeModuleID == nil, let suspendedDomain {
+                activeModuleID = suspendedDomain.id
+                manuallySelected = suspendedDomain.manual
             }
+            suspendedDomain = nil
         }
     }
 
@@ -44,6 +48,9 @@ public final class DualSurfaceSelection {
 
     public func selectManually(_ moduleID: String, favoriteIDs: Set<String>) {
         manualIntentRevision &+= 1
+        // New rail selections supersede the suspended board, even when
+        // the newly selected board is closed before expanding the rail.
+        suspendedDomain = nil
         activeModuleID = moduleID
         manuallySelected = true
         if !favoriteIDs.contains(moduleID) { overflowExpanded = true }
@@ -76,9 +83,19 @@ public final class DualSurfaceSelection {
 
     public func closeDomain() {
         manualIntentRevision &+= 1
+        suspendedDomain = nil
         activeModuleID = nil
         manuallySelected = false
     }
+    /// End an automatic arrival without reopening it from the rail later.
+    /// A board that the user chose or began using is unaffected.
+    public func endAutomaticPresentation(_ moduleID: String) {
+        if suspendedDomain?.id == moduleID, suspendedDomain?.manual == false {
+            suspendedDomain = nil
+        }
+        if activeModuleID == moduleID, !manuallySelected { closeDomain() }
+    }
+
     public func toggleOverflow() {
         manualIntentRevision &+= 1
         overflowExpanded.toggle()
@@ -89,7 +106,7 @@ public final class DualSurfaceSelection {
     /// A removed or disabled module cannot leave a stale selected domain behind.
     /// Presentation filtering never changes module lifecycle or saved preferences.
     public func reconcile(availableModuleIDs: Set<String>) {
-        if let lastSelection, !availableModuleIDs.contains(lastSelection) { self.lastSelection = nil }
+        if let lastSelection, !availableModuleIDs.contains(lastSelection) { suspendedDomain = nil }
         if let activeModuleID, !availableModuleIDs.contains(activeModuleID) { closeDomain() }
         if availableModuleIDs.count <= DualSurfacePolicy.directEntryLimit { collapseOverflow() }
     }
