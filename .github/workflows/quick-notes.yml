@@ -1,7 +1,7 @@
 name: Quick Notes native acceptance
 on:
   push:
-    branches: [feature/quick-notes]
+    branches: [feature/quick-notes, qa/0.0.24-notes-archive-return]
     paths-ignore: ['**/*.md', 'docs/verification/**', 'website/**']
   pull_request:
     branches: [main]
@@ -55,6 +55,7 @@ jobs:
           restore-keys: |
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-
       - name: Run complete product test suite
+        if: ${{ github.ref_name != 'qa/0.0.24-notes-archive-return' }}
         env:
           NEARPANE_ROSTER_SAMPLE_DIR: ${{ github.workspace }}/build/quick-notes-evidence/current-render-samples
           NEARPANE_VISUAL_V2_SAMPLE_DIR: ${{ github.workspace }}/build/sidebar-visual-v2-evidence
@@ -82,16 +83,18 @@ jobs:
           bash scripts/build-app.sh debug 2>&1 | tee build/quick-notes-evidence/build.log
           python3 -B scripts/verify-packages.py build/debug/Nearpane.app 2>&1 | tee build/quick-notes-evidence/package-verification.log
       - name: Exercise existing native workbench regression suite
-        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ !cancelled() && github.ref_name != 'qa/0.0.24-notes-archive-return' && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: python3 -B scripts/acceptance/unified-workbench/run.py build/debug/Nearpane.app
       - name: Capture complete native desktop and actual window thumbnails
-        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ !cancelled() && github.ref_name != 'qa/0.0.24-notes-archive-return' && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: python3 -B scripts/acceptance/sidebar-desktop/environment.py build/debug/Nearpane.app
       - name: Exercise Quick Notes native input, screenshots and process recovery
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        env:
+          NEARPANE_RUN_REPEAT_WORKFLOW: ${{ github.ref_name == 'qa/0.0.24-notes-archive-return' && '1' || '0' }}
         run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app
       - name: Archive build candidate without publishing
-        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ !cancelled() && github.ref_name != 'qa/0.0.24-notes-archive-return' && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: |
           ditto -c -k --keepParent build/debug/Nearpane.app Nearpane-quick-notes-candidate.zip
           shasum -a 256 Nearpane-quick-notes-candidate.zip > build/quick-notes-evidence/candidate.sha256
