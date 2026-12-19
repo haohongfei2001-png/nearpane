@@ -735,11 +735,16 @@ public final class FileTrayModule: HostModule {
     }
 
     func recoverMovedCopies() async {
+        let session = generation
+        let action = mutationRevision
+        let recoveryRead = readRevision &+ 1
         await refresh()
-        if readIssue == nil && needsFileRefresh {
-            needsFileRefresh = false
-            mutationIssue = nil
-        }
+        // A superseded refresh can return without publishing its result.
+        // Only this request may clear the stale-copy notice it was retrying.
+        guard generation == session, mutationRevision == action,
+              readRevision == recoveryRead, readIssue == nil, needsFileRefresh else { return }
+        needsFileRefresh = false
+        mutationIssue = nil
     }
 
     @discardableResult func removeFiles(_ ids: Set<UUID>) async -> Set<UUID> {
