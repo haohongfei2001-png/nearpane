@@ -1,6 +1,8 @@
 #if DEBUG && canImport(RiftletCore) && canImport(NearpaneLyricsModule)
 import AppKit
 import CoreGraphics
+import CoreImage
+import CoreMedia
 import CryptoKit
 import Foundation
 import ImageIO
@@ -1385,6 +1387,108 @@ import RiftletCore
             try? writeDiagnostic()
             throw error
         }
+    }
+
+    /// One owned native window; no desktop capture, screen-permission prompt,
+    /// compositor fallback, AXPress, or cacheDisplay.
+    static func captureWorkspaceSwitches(in window: NSWindow, name: String, to output: URL) async throws -> [String: Any] {
+        let number = window.windowNumber
+        let domains = [BuiltinCatalog.lyrics, BuiltinCatalog.clock, BuiltinCatalog.memo]
+        let streamOutput = WorkspaceCadenceOutput()
+        var stream: SCStream?
+        var captureIssue: String?
+        do {
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            guard let source = content.windows.first(where: {
+                Int($0.windowID) == number && $0.owningApplication?.processID == getpid()
+            }) else { throw Failure("The owned workspace compositor source was not available.") }
+            let settings = SCStreamConfiguration()
+            settings.width = max(1, Int((window.frame.width * window.backingScaleFactor).rounded()))
+            settings.height = max(1, Int((window.frame.height * window.backingScaleFactor).rounded()))
+            settings.minimumFrameInterval = CMTime(value: 1, timescale: 60)
+            settings.queueDepth = 4
+            settings.showsCursor = false
+            let candidate = SCStream(filter: SCContentFilter(desktopIndependentWindow: source),
+                                     configuration: settings, delegate: nil)
+            try candidate.addStreamOutput(streamOutput, type: .screen,
+                                          sampleHandlerQueue: DispatchQueue(label: "nearpane.visual.motion"))
+            try await candidate.startCapture()
+            stream = candidate
+        } catch { captureIssue = error.localizedDescription }
+        let wake = ProcessInfo.processInfo.systemUptime
+        var transitions: [[String: Any]] = []
+        var focusAndReadback = false
+        var interactionIssue: String?
+        do {
+            for domain in domains {
+                var posted: TimeInterval?
+                try await click("nearpane-domain-" + domain, in: window, afterMouseUp: {
+                    posted = ProcessInfo.processInfo.systemUptime
+                })
+                guard let posted else { throw Failure("Missing post-mouse-up timestamp.") }
+                let observed = ProcessInfo.processInfo.systemUptime
+                guard window.windowNumber == number,
+                      UnifiedWorkbenchAcceptance.visibleDomainIDs(in: window) == [domain] else {
+                    throw Failure("Physical click did not reach the requested workspace: " + domain)
+                }
+                transitions.append(["domain": domain, "mouseUpPostedAfterStartMS": (posted - wake) * 1_000,
+                                    "resultObservedAfterStartMS": (observed - wake) * 1_000])
+            }
+            let sample = "切换后立即书写 " + name
+            focusAndReadback = try await UnifiedWorkbenchAcceptance.replaceText(sample,
+                identifier: "quick-notes-editor", in: window, diagnostics: output, receipt: name + "-focus")
+            && UnifiedWorkbenchAcceptance.nativeTextEditor("quick-notes-editor", in: window)?.string == sample
+            guard focusAndReadback else { throw Failure("Notes focus and native text readback did not pass.") }
+        } catch { interactionIssue = error.localizedDescription }
+        if let stream { try? await stream.stopCapture() }
+        let samples = streamOutput.snapshot()
+        var frames: [[String: Any]] = []
+        for (index, frame) in samples.enumerated() {
+            let name = name + String(format: "-frame-%03d.png", index)
+            let url = output.appendingPathComponent(name)
+            guard let destination = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else {
+                throw Failure("Workspace frame output unavailable.")
+            }
+            CGImageDestinationAddImage(destination, frame.image, nil)
+            guard CGImageDestinationFinalize(destination) else { throw Failure("Workspace frame encoding failed.") }
+            frames.append(["file": name, "callbackAfterStartMS": (frame.callback - wake) * 1_000,
+                           "samplePTSSeconds": frame.pts, "pixelsWide": frame.image.width,
+                           "pixelsHigh": frame.image.height])
+        }
+        var receipt: [String: Any] = ["windowNumber": number, "ownerPID": getpid(),
+            "transitions": transitions, "notesFocusAndReadback": focusAndReadback,
+            "captureMethod": "ScreenCaptureKit single owned window; 60Hz requested, callback times are not compositor display times",
+            "motionEvidence": !frames.isEmpty ? "FRAMES_RECORDED_REVIEW_REQUIRED" : "NOT_RUN",
+            "frames": frames]
+        if let captureIssue { receipt["captureIssue"] = captureIssue }
+        if let interactionIssue { receipt["interactionIssue"] = interactionIssue }
+        return receipt
+    }
+
+    /// The stream calls one serial queue; snapshot may run from the main actor.
+    /// Hold captured images in memory and encode after input, not during it.
+    private final class WorkspaceCadenceOutput: NSObject, SCStreamOutput, @unchecked Sendable {
+        struct Frame {
+            let image: CGImage
+            let callback: TimeInterval
+            let pts: Double
+        }
+        private let lock = NSLock()
+        private let context = CIContext(options: [.cacheIntermediates: false])
+        private var frames: [Frame] = []
+
+        func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+            let callback = ProcessInfo.processInfo.systemUptime
+            let pts = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sample))
+            guard type == .screen, pts.isFinite, let buffer = CMSampleBufferGetImageBuffer(sample) else { return }
+            let image = CIImage(cvPixelBuffer: buffer)
+            guard let copy = context.createCGImage(image, from: image.extent) else { return }
+            lock.withLock {
+                if frames.count < 80 { frames.append(Frame(image: copy, callback: callback, pts: pts)) }
+            }
+        }
+
+        func snapshot() -> [Frame] { lock.withLock { frames } }
     }
 
     private static func clickWithKeyframes(_ identifier: String, in window: NSWindow,
