@@ -737,14 +737,18 @@ public final class FileTrayModule: HostModule {
     func recoverMovedCopies() async {
         let session = generation
         let action = mutationRevision
-        let recoveryRead = readRevision &+ 1
-        await refresh()
-        // A superseded refresh can return without publishing its result.
-        // Only this request may clear the stale-copy notice it was retrying.
-        guard generation == session, mutationRevision == action,
-              readRevision == recoveryRead, readIssue == nil, needsFileRefresh else { return }
-        needsFileRefresh = false
-        mutationIssue = nil
+        // A passive inventory read can supersede ours without changing the
+        // user's intent. Retry that case, but never clear a newer notice.
+        while !Task.isCancelled, generation == session, mutationRevision == action, needsFileRefresh {
+            let recoveryRead = readRevision &+ 1
+            await refresh()
+            guard !Task.isCancelled, generation == session, mutationRevision == action else { return }
+            guard readRevision == recoveryRead else { continue }
+            guard readIssue == nil else { return }
+            needsFileRefresh = false
+            mutationIssue = nil
+            return
+        }
     }
 
     @discardableResult func removeFiles(_ ids: Set<UUID>) async -> Set<UUID> {
