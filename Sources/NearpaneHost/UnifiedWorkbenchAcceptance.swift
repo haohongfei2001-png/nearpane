@@ -137,6 +137,23 @@ enum UnifiedWorkbenchAcceptance {
                       detail: "The actual retained Nearpane management NSWindow is ordered on the cloud desktop.", required: true)
             try check("single-main-window-initial", singleMainWindow(), detail: "Exactly one standard management window.", required: true)
 
+            if ProcessInfo.processInfo.environment["NEARPANE_RUN_VOICE_SEARCH"] == "1" {
+                // Programmatic route selection is setup, not a claimed click.
+                navigation.showVoiceArchive()
+                window.makeKeyAndOrderFront(nil)
+                try await picture("voice-search-dark-initial", appearance: .darkAqua)
+                try await exerciseVoiceArchiveSearch(in: window, output: output)
+                try check("voice-search-dark-physical-clear", true,
+                          detail: "Dark appearance, native query editing, edge click within the clear target and subsequent focus/readback.", required: true)
+                pictures.append(try await capture(window, name: "voice-search-dark-cleared", to: output))
+                try check("voice-search-dark-windowserver-images",
+                          pictures.allSatisfy { $0["method"] as? String == "WindowServer screencapture" &&
+                              $0["appearance"] as? String == NSAppearance.Name.darkAqua.rawValue },
+                          detail: "Real WindowServer pixels of the owned dark window; no native view-cache fallback.", required: true)
+                writeReceipt("PASS")
+                return
+            }
+
             navigation.showModules()
             // Preserve the actual UI before probing any accessibility bridge.
             try await picture("01-modules-light")
@@ -1976,6 +1993,129 @@ enum UnifiedWorkbenchAcceptance {
 
     /// Capture only our own disposable test window, without forcing layout,
     /// activating it, flushing display, or substituting an NSView cache.
+    /// Send real keyboard events only after the real field acquired the native
+    /// field editor through a witnessed click in the disposable window.
+    private static func exerciseVoiceArchiveSearch(in window: NSWindow, output: URL) async throws {
+        let searchID = "voice-archive-search", clearID = "voice-archive-clear-search"
+        let query = "nearpane-qa-no-match"
+        var proof: [String: Any] = ["status": "FAIL", "profile": "disposable generated archive",
+            "physicalPointer": true, "directModelWrite": false,
+            "scope": "Visible dark Voice Archive; physical hit and native field editor, not playback"]
+        defer {
+            if let data = try? JSONSerialization.data(withJSONObject: proof, options: [.prettyPrinted, .sortedKeys]) {
+                try? data.write(to: output.appendingPathComponent("voice-search-native.json"), options: .atomic)
+            }
+        }
+
+        func visibleField() -> NSRect? {
+            nativeControlFrame(searchID, in: window, roles: ["AXTextField"])
+        }
+        func editor() -> NSTextView? {
+            guard window.isKeyWindow, NSApp.isActive,
+                  let editor = window.firstResponder as? NSTextView, editor.isFieldEditor,
+                  let frame = visibleField() else { return nil }
+            var views = window.contentView.map { [$0] } ?? []
+            while let view = views.popLast() {
+                if let field = view as? NSTextField, field.currentEditor() === editor,
+                   !field.isHiddenOrHasHiddenAncestor {
+                    let actual = window.convertToScreen(field.convert(field.bounds, to: nil))
+                    if actual.intersection(frame).width >= min(actual.width, frame.width) * 0.8,
+                       actual.intersection(frame).height >= min(actual.height, frame.height) * 0.5 {
+                        return editor
+                    }
+                }
+                views.append(contentsOf: view.subviews)
+            }
+            return nil
+        }
+        func awaitCondition(_ condition: @MainActor () -> Bool) async throws -> Bool {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while !condition() && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(25))
+            }
+            return condition()
+        }
+        func enter(_ text: String) throws {
+            guard editor() != nil, CGPreflightPostEventAccess() else {
+                throw Failure("The search field is not the native keyboard destination.")
+            }
+            let units = Array(text.utf16)
+            for down in [true, false] {
+                guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down) else {
+                    throw Failure("Cannot create native keyboard event.")
+                }
+                event.flags = []
+                units.withUnsafeBufferPointer {
+                    event.keyboardSetUnicodeString(stringLength: $0.count, unicodeString: $0.baseAddress)
+                }
+                event.post(tap: .cghidEventTap)
+            }
+        }
+        func clear() -> NSRect? { nativeControlFrame(clearID, in: window) }
+        guard try await awaitCondition({ visibleField() != nil }), clear() == nil else {
+            throw Failure("Voice search did not mount in its independent empty state.")
+        }
+        try await ExperienceV24Acceptance.click(searchID, in: window,
+            voiceSearchField: true, requireOwnedHit: true)
+        guard try await awaitCondition({ editor() != nil }) else {
+            throw Failure("The physical field click did not focus the native search editor.")
+        }
+        proof["fieldEditorAfterFirstClick"] = true
+        try enter(query)
+        guard try await awaitCondition({ editor()?.string == query && clear() != nil }),
+              let target = clear() else {
+            throw Failure("Native keyboard query or visible clear button was not observed.")
+        }
+        proof["queryMatchesBeforeClear"] = true
+        proof["clearWidthPoints"] = target.width
+        proof["clearHeightPoints"] = target.height
+        guard target.width >= 23, target.height >= 23 else {
+            throw Failure("The clear target did not expose its intended 24 point hit area.")
+        }
+        let filtered = try await awaitCondition {
+            nativeAccessibilityDiagnostics(in: window).contains { row in
+                ["label", "value", "title"].contains { row[$0] as? String == "没有匹配的语音" }
+            }
+        }
+        proof["noMatchResultObserved"] = filtered
+        guard filtered else { throw Failure("The typed query did not produce the real no-results state.") }
+        let filteredImage = try await capture(window, name: "voice-search-dark-nonempty", to: output)
+        proof["nonemptyImage"] = filteredImage
+        guard filteredImage["method"] as? String == "WindowServer screencapture",
+              filteredImage["appearance"] as? String == NSAppearance.Name.darkAqua.rawValue else {
+            throw Failure("Nonempty dark search requires a real owned window capture.")
+        }
+        // Click the expanded edge 9 pt from center, away from the glyph.
+        try await ExperienceV24Acceptance.click(clearID, in: window,
+            horizontalOffset: -9, requireOwnedHit: true)
+        guard try await awaitCondition({ clear() == nil && (editor()?.string ?? "").isEmpty }) else {
+            throw Failure("Physical edge click did not clear the real query.")
+        }
+        proof["clearEdgeOffsetPoints"] = -9
+        proof["clearButtonDisappeared"] = true
+        let retained = editor() != nil
+        proof["focusRetainedAfterClear"] = retained
+        if !retained {
+            // Record lost focus separately instead of quietly calling it retained.
+            try await ExperienceV24Acceptance.click(searchID, in: window,
+                voiceSearchField: true, requireOwnedHit: true)
+        }
+        guard try await awaitCondition({ editor()?.string.isEmpty == true }) else {
+            throw Failure("The native field editor did not read an empty query after clearing.")
+        }
+        proof["clearedQueryReadBack"] = true
+        try enter("z")
+        guard try await awaitCondition({ editor()?.string == "z" && clear() != nil }) else {
+            throw Failure("Native keyboard input did not return to Voice search.")
+        }
+        proof["secondQueryMatches"] = true
+        try await ExperienceV24Acceptance.click(clearID, in: window, requireOwnedHit: true)
+        guard try await awaitCondition({ clear() == nil && (editor()?.string ?? "").isEmpty }) else {
+            throw Failure("The second native query could not be cleared.")
+        }
+        proof["status"] = "PASS"
+    }
+
     /// Exercise the actual field editor. Never send text to a designated view
     /// or use AXSetValue as a substitute for AppKit keyboard routing.
     private static func exerciseNotebookSearch(in window: NSWindow, peer: NSWindow, expected: String, output: URL) async throws {
