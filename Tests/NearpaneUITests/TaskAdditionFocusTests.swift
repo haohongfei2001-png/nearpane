@@ -8,6 +8,33 @@ import Testing
 /// the application or post global keyboard events.
 @MainActor @Suite(.serialized)
 struct TaskAdditionFocusTests {
+    @Test func taskAndNoteEditsKeepTheirOwnRevisionAndReadBackTogether() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let task = try #require(notebook.appendTaskBlock(body: "交材料"))
+        let taskRevision = notebook.taskRevision
+
+        // Opening the empty writing surface should not invalidate the task view.
+        let note = try #require(notebook.ensureWritingPlaceholder())
+        #expect(notebook.taskRevision == taskRevision)
+        #expect(notebook.record(task)?.body == "交材料")
+        try #require(notebook.journalUpdateRecord(note, body: "保存原笔记"))
+        #expect(notebook.taskRevision == taskRevision)
+
+        let noteRevision = notebook.textRevision
+        let second = try #require(notebook.appendTaskBlock(body: "安排复核"))
+        try #require(notebook.updateRecord(task, body: "周五交材料"))
+        #expect(notebook.textRevision == noteRevision)
+        #expect(notebook.record(note)?.body == "保存原笔记")
+        #expect(notebook.record(second)?.body == "安排复核")
+
+        let reopened = SidebarNotebook(directory: directory)
+        #expect(reopened.record(note)?.body == "保存原笔记")
+        #expect(reopened.record(task)?.body == "周五交材料")
+        #expect(reopened.record(second)?.body == "安排复核")
+    }
+
     @Test func emptyNarrowBoardKeepsOneAddActionAndRecoversAfterCancel() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
