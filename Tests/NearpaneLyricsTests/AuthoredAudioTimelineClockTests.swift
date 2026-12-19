@@ -13,18 +13,31 @@ struct AuthoredAudioTimelineClockTests {
         let hz: Double
     }
 
+    private struct TrackReport: Codable {
+        let recording: String
+        let expectedCueIDs: [String]
+        var observedCueIDs: [String] = []
+        var sampleCount = 0
+        var repeatedMediaReads = 0
+        var largestMediaReadGapMS: Int64 = 0
+        var startupMediaMS: Int64?
+        var lastMediaMS: Int64?
+        var backwardSeekVerified = false
+        var pausedPositionVerified = false
+        var previousRecordingRejected: Bool?
+        var stage = "create-wav"
+    }
+
     private struct TimingReport: Codable {
         let scope: String
         let sampleCount: Int
-        let tracks: Int
-        let mediaPositionErrorP95MS: Int64
-        let mediaPositionErrorMaxMS: Int64
+        let tracks: [TrackReport]
+        let mediaPositionErrorP95MS: Int64?
+        let mediaPositionErrorMaxMS: Int64?
         let largestBracketMS: UInt64
-        let cueSwitchObservationErrorMaxMS: Int64
+        let cueSwitchObservationErrorMaxMS: Int64?
         let observedCueSwitches: Int
-        let backwardSeekVerified: Bool
-        let pausedPositionVerified: Bool
-        let previousRecordingRejected: Bool
+        let completedMeasurements: Bool
     }
 
     private func writePCM(_ url: URL, markers: [Marker]) throws {
@@ -96,10 +109,37 @@ struct AuthoredAudioTimelineClockTests {
         var errors: [Int64] = []
         var cueErrors: [Int64] = []
         var maxBracket: UInt64 = 0
-        var seekVerified = false, pauseVerified = false, previousRejected = false
+        var perTrack: [TrackReport] = []
+        var completedMeasurements = false
+        func makeReport() -> TimingReport {
+            let ordered = errors.sorted()
+            let percentile = ordered.isEmpty ? nil : ordered[(ordered.count * 95 + 99) / 100 - 1]
+            return .init(scope: "native AVAudioPlayer media clock + generated PCM + production line timeline; no external-player/physical output/word-sync claim",
+                sampleCount: ordered.count, tracks: perTrack, mediaPositionErrorP95MS: percentile,
+                mediaPositionErrorMaxMS: ordered.last, largestBracketMS: maxBracket,
+                cueSwitchObservationErrorMaxMS: cueErrors.max(), observedCueSwitches: cueErrors.count,
+                completedMeasurements: completedMeasurements)
+        }
+        // Report partial evidence even when a Swift Testing requirement throws.
+        defer {
+            do {
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+                let report = try encoder.encode(makeReport())
+                print("NEARPANE_AUTHORED_AUDIO_TIMING\n" + String(decoding: report, as: UTF8.self))
+                if let path = ProcessInfo.processInfo.environment["NEARPANE_AUTHORED_AUDIO_REPORT"], !path.isEmpty {
+                    try report.write(to: URL(fileURLWithPath: path), options: .atomic)
+                }
+            } catch {
+                Issue.record("Authored-audio receipt could not be saved: \(error)")
+            }
+        }
+        let cadence = ContinuousClock()
         for (index, markers) in tracks.enumerated() {
+            perTrack.append(.init(recording: "fixture:\(index)", expectedCueIDs: markers.map(\.id)))
             let url = root.appendingPathComponent("fixture-\(index).wav")
             try writePCM(url, markers: markers)
+            perTrack[index].stage = "prepare-audio"
             let audio = try AVAudioPlayer(contentsOf: url)
             audio.volume = 0 // Use the native media clock without producing audible device output.
             defer { audio.stop() }
@@ -116,26 +156,43 @@ struct AuthoredAudioTimelineClockTests {
                     playbackRate: state == .playing ? 1 : 0, state: state,
                     quality: .coarseSourceAnchor, expectedErrorMS: nil)
             }
+            perTrack[index].stage = "wait-for-native-clock"
             let startupDeadline = ContinuousClock.now + .seconds(3)
             while audio.currentTime < 0.055 && ContinuousClock.now < startupDeadline {
                 try await Task.sleep(for: .milliseconds(15))
             }
+            perTrack[index].startupMediaMS = sample(audio).ms
             try #require(audio.currentTime >= 0.055, "Native audio engine did not advance")
             var basis = sample(audio)
             if let priorDocument {
+                perTrack[index].stage = "reject-previous-document"
+                perTrack[index].previousRecordingRejected = false
                 do {
                     _ = try timeline.frame(anchor: anchor(basis, .playing), at: basis.clock,
                         document: priorDocument, adjustment: nil)
                     Issue.record("The previous recording must not present lyrics for the new media")
                 } catch LyricTimelineError.differentRecording {
-                    previousRejected = true
+                    perTrack[index].previousRecordingRejected = true
                 }
             }
+            perTrack[index].stage = "measure-progressing-media"
             let deadline = ContinuousClock.now + .seconds(5)
             var seenCues: Set<String> = []
+            var lastReference: Int64?
             while audio.currentTime < 2.26 && ContinuousClock.now < deadline {
                 let now = sample(audio)
                 maxBracket = max(maxBracket, now.bracket)
+                perTrack[index].lastMediaMS = now.ms
+                if let lastReference, now.ms <= lastReference {
+                    if now.ms == lastReference { perTrack[index].repeatedMediaReads += 1 }
+                    else { Issue.record("Native audio clock ran backwards during uninterrupted playback") }
+                    try await cadence.sleep(until: cadence.now + .milliseconds(8), tolerance: .zero)
+                    continue
+                }
+                if let lastReference {
+                    perTrack[index].largestMediaReadGapMS = max(perTrack[index].largestMediaReadGapMS, now.ms - lastReference)
+                }
+                lastReference = now.ms
                 #expect(now.ms >= basis.ms)
                 if now.ms - basis.ms > 480 { basis = now }
                 let frame = try timeline.frame(anchor: anchor(basis, .playing), at: now.clock,
@@ -143,17 +200,22 @@ struct AuthoredAudioTimelineClockTests {
                 let projected = try #require(frame.lookupMS)
                 let cue = try #require(frame.presentedCues.first?.cueID)
                 errors.append(abs(projected - now.ms))
-                if let marker = markers.first(where: { $0.id == cue }), seenCues.insert(cue).inserted, marker.at != 0 {
-                    cueErrors.append(abs(now.ms - marker.at))
+                perTrack[index].sampleCount += 1
+                if seenCues.insert(cue).inserted {
+                    perTrack[index].observedCueIDs.append(cue)
+                    if let marker = markers.first(where: { $0.id == cue }), marker.at != 0 {
+                        cueErrors.append(abs(now.ms - marker.at))
+                    }
                 }
                 let insideGuardBand = markers.contains { abs($0.at - now.ms) < 100 }
                 if !insideGuardBand {
                     #expect(cue == markers.last(where: { $0.at <= now.ms })?.id)
                 }
-                try await Task.sleep(for: .milliseconds(20))
+                try await cadence.sleep(until: cadence.now + .milliseconds(8), tolerance: .zero)
             }
             #expect(seenCues == Set(markers.map(\.id)))
             #expect(audio.currentTime >= 2.26, "Playback stopped or audio time ran backwards")
+            perTrack[index].stage = "check-pause"
             audio.pause()
             let paused = sample(audio)
             try await Task.sleep(for: .milliseconds(110))
@@ -163,34 +225,26 @@ struct AuthoredAudioTimelineClockTests {
                 document: lyrics, adjustment: nil)
             try #require(pauseFrame.lookupMS == paused.ms)
             try #require(pauseFrame.presentedCues.first?.cueID == markers.last?.id)
-            pauseVerified = true
+            perTrack[index].pausedPositionVerified = true
+            perTrack[index].stage = "check-backward-seek"
             audio.currentTime = Double(markers[1].at + 125) / 1_000
             let afterSeek = sample(audio)
             try #require(abs(afterSeek.ms - (markers[1].at + 125)) <= 30)
             let seekFrame = try timeline.frame(anchor: anchor(afterSeek, .paused), at: afterSeek.clock,
                 document: lyrics, adjustment: nil)
             try #require(seekFrame.presentedCues.first?.cueID == markers[1].id)
-            seekVerified = true
+            perTrack[index].backwardSeekVerified = true
+            perTrack[index].stage = "finished-track"
             priorDocument = lyrics
         }
-        try #require(errors.count >= 110 && cueErrors.count == 6 && previousRejected)
-        let sorted = errors.sorted()
-        let p95 = sorted[(sorted.count * 95 + 99) / 100 - 1]
-        let result = TimingReport(scope: "native AVAudioPlayer media clock + generated PCM + production line timeline; no external-player/physical output/word-sync claim",
-            sampleCount: sorted.count, tracks: tracks.count, mediaPositionErrorP95MS: p95,
-            mediaPositionErrorMaxMS: sorted.last ?? 0, largestBracketMS: maxBracket,
-            cueSwitchObservationErrorMaxMS: cueErrors.max() ?? 0, observedCueSwitches: cueErrors.count,
-            backwardSeekVerified: seekVerified, pausedPositionVerified: pauseVerified, previousRecordingRejected: previousRejected)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let report = try encoder.encode(result)
-        print("NEARPANE_AUTHORED_AUDIO_TIMING\n" + String(decoding: report, as: UTF8.self))
-        if let path = ProcessInfo.processInfo.environment["NEARPANE_AUTHORED_AUDIO_REPORT"], !path.isEmpty {
-            try report.write(to: URL(fileURLWithPath: path), options: .atomic)
-        }
-        #expect(p95 <= 75)
-        #expect(result.mediaPositionErrorMaxMS <= 125)
+        completedMeasurements = true
+        let result = makeReport()
+        #expect(result.sampleCount >= 110, "Need at least 110 distinct progressing native-media observations")
+        #expect(result.observedCueSwitches == 6, "Need all six non-initial cue boundaries")
+        #expect(perTrack.last?.previousRecordingRejected == true, "A stale document must never be shown after the switch")
+        #expect((result.mediaPositionErrorP95MS ?? .max) <= 75)
+        #expect((result.mediaPositionErrorMaxMS ?? .max) <= 125)
         #expect(maxBracket <= 30)
-        #expect(result.cueSwitchObservationErrorMaxMS <= 125)
+        #expect((result.cueSwitchObservationErrorMaxMS ?? .max) <= 125)
     }
 }
