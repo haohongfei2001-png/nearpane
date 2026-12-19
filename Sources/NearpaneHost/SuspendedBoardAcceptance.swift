@@ -13,37 +13,53 @@ enum SuspendedBoardAcceptance {
         init(_ message: String) { errorDescription = message }
     }
 
+    @MainActor
     private final class Tracking: NSObject {
+        let menu: NSMenu
+        let title: String
+        let deadline: TimeInterval
         var opened = false
         var invoked = false
         var finished = false
+
+        init(menu: NSMenu, title: String, deadline: TimeInterval) {
+            self.menu = menu
+            self.title = title
+            self.deadline = deadline
+            super.init()
+        }
+
         @objc func began(_ notification: Notification) { opened = true }
+
+        func tick() {
+            guard !finished else { return }
+            if opened, let index = menu.items.firstIndex(where: {
+                $0.title == title && $0.isEnabled && !$0.isHidden &&
+                    $0.action.map(NSStringFromSelector) == "toggleSurface"
+            }) {
+                finished = true
+                invoked = true
+                menu.performActionForItem(at: index)
+                menu.cancelTrackingWithoutAnimation()
+            } else if ProcessInfo.processInfo.systemUptime >= deadline {
+                finished = true
+                menu.cancelTrackingWithoutAnimation()
+            }
+        }
     }
 
     private static func choose(_ title: String, from status: NSStatusItem) async throws {
         guard status.isVisible, let button = status.button, let menu = status.menu else {
             throw Failure("The retained Nearpane status item is not visible.")
         }
-        let probe = Tracking()
+        let deadline = ProcessInfo.processInfo.systemUptime + 3
+        let probe = Tracking(menu: menu, title: title, deadline: deadline)
         NotificationCenter.default.addObserver(probe, selector: #selector(Tracking.began(_:)),
             name: NSMenu.didBeginTrackingNotification, object: menu)
-        let deadline = ProcessInfo.processInfo.systemUptime + 3
-        let timer = Timer(timeInterval: 0.05, repeats: true) { _ in
-            MainActor.assumeIsolated {
-                guard !probe.finished else { return }
-                if probe.opened, let index = menu.items.firstIndex(where: {
-                    $0.title == title && $0.isEnabled && !$0.isHidden &&
-                        $0.action.map(NSStringFromSelector) == "toggleSurface"
-                }) {
-                    probe.finished = true
-                    probe.invoked = true
-                    menu.performActionForItem(at: index)
-                    menu.cancelTrackingWithoutAnimation()
-                } else if ProcessInfo.processInfo.systemUptime >= deadline {
-                    probe.finished = true
-                    menu.cancelTrackingWithoutAnimation()
-                }
-            }
+        // The timer runs only on RunLoop.main. Its sendable callback captures
+        // a main-actor object, not the mutable AppKit menu.
+        let timer = Timer(timeInterval: 0.05, repeats: true) { [probe] _ in
+            MainActor.assumeIsolated { probe.tick() }
         }
         RunLoop.main.add(timer, forMode: .default)
         RunLoop.main.add(timer, forMode: .eventTracking)
