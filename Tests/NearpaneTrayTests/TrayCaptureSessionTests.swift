@@ -709,6 +709,27 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func compactModeChangeAfterPermissionLossClosesTheOldSelectorAndCanRetry() async throws {
+        var granted = true
+        let f = try CaptureFixture(hostPermission: { granted })
+        try await f.open()
+        #expect(f.controller.isActive && f.module.captureSelection == .region)
+        let originalSession = try #require(f.controller.activeSessionID)
+
+        granted = false
+        f.module.capture(.window)
+        #expect(!f.controller.isActive && !f.module.captureSessionActive)
+        #expect(f.module.captureSelection == nil && !f.module.expanded)
+        #expect(f.module.issue?.contains("屏幕录制权限") == true)
+        #expect(f.output.requests.isEmpty && f.module.defaultCapture == .region)
+
+        granted = true
+        f.module.capture(.window)
+        #expect(f.controller.isActive && f.controller.activeSessionID != originalSession)
+        #expect(f.module.captureSelection == .window && f.module.issue == nil)
+        await f.close()
+    }
+
     @Test func exitDuringCountdownPreventsExposureAndPreservesSavedDefault() async throws {
         let f = try CaptureFixture(); try await f.open()
         f.controller.updateOptions(.init(delay: 20))

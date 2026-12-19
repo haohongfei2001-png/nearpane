@@ -316,7 +316,9 @@ final class TrayOwner {
         guard reviewCaptureWindow == nil || action == .system else { report("副屏验收仅允许已登记的系统截图目标。"); return }
         publishCaptureIssue(nil)
         guard hasCapturePermission() else {
-            if replacingPending { cancelCapture() }
+            // Permission can vanish while a selector is visible. Retire that
+            // session on either surface before showing the recovery action.
+            if replacingPending || captureController?.isActive == true { cancelCapture() }
             publishCaptureIssue("需要屏幕录制权限才能截图，可在 Nearpane 的权限引导中授权。")
             capturePermissionRequired?()
             return
