@@ -351,10 +351,10 @@
 +            }
 +            wasTranslating = true
 +            // Stop at the desktop boundary without shrinking the visible frame.
-+            // Overshoot does not accumulate, so reversing is immediate.
++            // Use one tie direction: a ±0.5 remainder must not move an idle pointer.
 +            let rawX = dx + translationRemainder.x, rawY = dy + translationRemainder.y
-+            dx = clamp(rawX.rounded(), bounds.minX - min(anchor.x, tip.x), bounds.maxX - max(anchor.x, tip.x))
-+            dy = clamp(rawY.rounded(), bounds.minY - min(anchor.y, tip.y), bounds.maxY - max(anchor.y, tip.y))
++            dx = clamp(floor(rawX + 0.5), bounds.minX - min(anchor.x, tip.x), bounds.maxX - max(anchor.x, tip.x))
++            dy = clamp(floor(rawY + 0.5), bounds.minY - min(anchor.y, tip.y), bounds.maxY - max(anchor.y, tip.y))
 +            translationRemainder = CGPoint(x: abs(rawX - dx) <= 0.5 ? rawX - dx : 0,
 +                                          y: abs(rawY - dy) <= 0.5 ? rawY - dy : 0)
 +            anchor.x += dx; anchor.y += dy; tip.x += dx; tip.y += dy

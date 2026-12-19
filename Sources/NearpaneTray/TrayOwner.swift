@@ -375,11 +375,12 @@ final class TrayOwner {
             } catch { exposureChanged(false); publishCaptureIssue("无法启动系统截图。") }
         } else {
             let controller = captureController ?? makeInteractiveCapture(output)
-            // Riftlet's start(mode:) on a live selector invalidates the old
-            // pointer gesture in place, preserving overlay windows and focus.
-            // A pending countdown/exposure, however, would run to completion
-            // in the former mode. A direct board switch must retire that work.
-            if replacingPending && controller.isCapturing { cancelCapture() }
+            // A board switch invalidates the old gesture in place. A timed
+            // countdown can still be abandoned by switching; an already
+            // confirmed immediate shot must not vanish while its PNG is being
+            // obtained. The live controller keeps that request's original
+            // mode/target and applies this mode only to the next selection.
+            if replacingPending, case .countdown = controller.state { cancelCapture() }
             captureController = controller
             selectedCapture = action
             let requestID = UUID()

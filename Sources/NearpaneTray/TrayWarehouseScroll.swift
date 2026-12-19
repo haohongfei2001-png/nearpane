@@ -458,6 +458,28 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                             context.allowsImplicitAnimation = false
                             collection.insertItems(at: inserted)
                         }
+                    } else if !force, !unfolded, oldSlots.count == projected.count,
+                              oldSlots.contains(where: projected.contains),
+                              projected.filter(previous.contains) == oldSlots.filter(projected.contains) {
+                        // Rolling recent shots off the front changes indices,
+                        // not the identity of the surviving thumbnails. Keep
+                        // their native views/decoded images mounted through a
+                        // single no-animation collection update.
+                        let retained = Set(projected)
+                        let deleted = Set(oldSlots.enumerated().compactMap { index, slot in
+                            retained.contains(slot) ? nil : IndexPath(item: index, section: 0)
+                        })
+                        let inserted = Set(projected.enumerated().compactMap { index, slot in
+                            previous.contains(slot) ? nil : IndexPath(item: index, section: 0)
+                        })
+                        NSAnimationContext.runAnimationGroup { context in
+                            context.duration = 0
+                            context.allowsImplicitAnimation = false
+                            collection.performBatchUpdates({
+                                collection.deleteItems(at: deleted)
+                                collection.insertItems(at: inserted)
+                            }, completionHandler: nil)
+                        }
                     } else { collection.reloadData() }
                 }
                 layout.invalidateLayout()
