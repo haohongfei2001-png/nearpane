@@ -633,15 +633,103 @@ private struct Surface {
         return result
     }
 
+    private func retrySelectionAfterCancel() async -> Fields {
+        var result: Fields = ["case": "interactive-selection-retry", "status": "NOT_RUN",
+                              "scope": "macOS selector mouse drag, not product tray persistence"]
+        guard cases.last?["singleClickCancellationObserved"] as? Bool == true else {
+            result["reason"] = "preceding-selection-did-not-cancel-cleanly"; return result
+        }
+        guard CGPreflightPostEventAccess(), AXIsProcessTrusted(), now < deadline - 16,
+              await restoreFixedMarker(), let id = fixedMarkerID, let initial = surfaces(),
+              screenshotUI(initial).isEmpty, let controlSurface = observedMarker(in: initial, id: id),
+              coverage(display, cursorPolicy: .interactiveCancellation).0 else {
+            result["reason"] = "retry-owned-scene-or-permission-unavailable"; return result
+        }
+        let selection = controlSurface.frame.insetBy(dx: 14, dy: 12).integral
+        let start = CGPoint(x: selection.minX, y: selection.minY)
+        let end = CGPoint(x: selection.maxX, y: selection.maxY)
+        let output = images.appendingPathComponent("interactive-selection-retry.png")
+        defer { try? FileManager.default.removeItem(at: output) }
+        let arguments = ["-x", "-i", "-U", "-J", "selection", "-t", "png"]
+        result["arguments"] = arguments; result["expectedDragFrame"] = rect(selection)
+        do {
+            let startTime = now
+            let child = try launch(arguments, output: output); selectorLaunched = true
+            var ui: [Surface] = []
+            let readyBy = min(now + 5, deadline - 8)
+            while child.isRunning, now < readyBy {
+                if let current = surfaces() { ui = screenshotUI(current) }
+                if !ui.isEmpty { break }; await pause()
+            }
+            let uiIDs = Set(ui.map(\.id))
+            result["selectorVisibleMilliseconds"] = ui.isEmpty ? NSNull() : Int((now - startTime) * 1000) as Any
+            let protected = coverage(display, allowingUI: uiIDs, cursorPolicy: .interactiveCancellation)
+            result["coverageBeforeDrag"] = protected.1
+            let startHit = ownAXHit(start), endHit = ownAXHit(end)
+            result["ownedStartHit"] = startHit; result["ownedEndHit"] = endHit
+            let sceneSafe = surfaces().map { list in
+                guard let fresh = observedMarker(in: list, id: id), sameMarkerFrame(fresh.frame, controlSurface.frame) else {
+                    return false
+                }
+                return !list.contains { $0.pid != getpid() && !uiIDs.contains($0.id) &&
+                    $0.layer == 0 && $0.frame.intersects(display) }
+            } ?? false
+            if child.isRunning, !ui.isEmpty, protected.0, sceneSafe,
+               startHit["matchesOwnedControl"] as? Bool == true, endHit["matchesOwnedControl"] as? Bool == true,
+               let source = CGEventSource(stateID: .hidSystemState) {
+                func event(_ type: CGEventType, _ point: CGPoint) -> CGEvent? {
+                    let value = CGEvent(mouseEventSource: source, mouseType: type,
+                                        mouseCursorPosition: point, mouseButton: .left)
+                    value?.setIntegerValueField(.eventSourceUserData, value: 0x4e535003)
+                    return value
+                }
+                let path = (1...8).map { step in
+                    let fraction = CGFloat(step) / 8
+                    return CGPoint(x: start.x + selection.width * fraction, y: start.y + selection.height * fraction)
+                }
+                let drags = path.compactMap { event(.leftMouseDragged, $0) }
+                if let moved = event(.mouseMoved, start), let down = event(.leftMouseDown, start),
+                   let up = event(.leftMouseUp, end), drags.count == path.count {
+                    let dragStart = now
+                    moved.post(tap: .cghidEventTap); down.post(tap: .cghidEventTap)
+                    for drag in drags { drag.post(tap: .cghidEventTap); await pause(0.017) }
+                    up.post(tap: .cghidEventTap)
+                    let naturalExit = await waitForExit(child, seconds: 4)
+                    result["status"] = "OBSERVED"
+                    result["postedDragMoves"] = drags.count
+                    result["naturalExit"] = naturalExit
+                    result["dragToExitMilliseconds"] = naturalExit ? Int((now - dragStart) * 1000) as Any : NSNull()
+                    let after = surfaces()
+                    let residual = after.map { screenshotUI($0) }
+                    let canInspect = naturalExit && child.terminationStatus == 0 && residual?.isEmpty == true &&
+                        coverage(display, cursorPolicy: .interactiveCancellation).0
+                    if canInspect {
+                        let facts = imageFacts(output, area: selection, compareColors: true)
+                        result["image"] = facts
+                        let scale = NSScreen.main?.backingScaleFactor ?? -1
+                        let sizeMatches = abs(CGFloat(facts["width"] as? Int ?? 0) - selection.width * scale) <= 2 &&
+                            abs(CGFloat(facts["height"] as? Int ?? 0) - selection.height * scale) <= 2
+                        result["validOwnedRetryPixels"] = facts["validPNG"] as? Bool == true && sizeMatches &&
+                            (facts["magentaFraction"] as? Double ?? 0) > 0.95
+                    } else { result["reason"] = "retry-did-not-exit-cleanly-or-scene-no-longer-owned" }
+                }
+            } else { result["reason"] = "retry-selector-or-both-owned-endpoints-not-confirmed" }
+            result["cleanupSignals"] = await cleanup(child)
+        } catch { result["reason"] = "retry-launch-failed"; result["launchError"] = String(describing: error) }
+        return result
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         deadline = now + budget
         report = ["schema": 1, "purpose": "bounded native Screenshot capability probe; not release acceptance",
             "status": "RUNNING", "pid": getpid(), "operatingSystem": ProcessInfo.processInfo.operatingSystemVersionString,
             "screenCapturePreflight": CGPreflightScreenCaptureAccess(), "postEventPreflight": CGPreflightPostEventAccess(),
             "accessibilityTrusted": AXIsProcessTrusted(), "budgetSeconds": budget,
-            "caseOrder": ["interactive-window", "interactive-selection", "fixed-region", "fixed-display"],
+            "caseOrder": ["interactive-window", "interactive-selection"] +
+                (ProcessInfo.processInfo.environment["NEARPANE_NATIVE_SCREENSHOT_RETRY"] == "1" ? ["interactive-selection-retry"] : []) +
+                ["fixed-region", "fixed-display"],
             "caseOrderRationale": "attempt interactive cancellation before fixed captures can change the observed window stack",
-            "uncovered": ["interactive selection image completion", "live toolbar mode-change callbacks", "multi-display",
+            "uncovered": ["interactive window image completion", "live toolbar mode-change callbacks", "multi-display",
                           "production 18.7 pt button partitions", "atomic window-stack/image transaction"],
             "coverageMethod": "owned opaque cover; authenticated system cursor classified for metadata admission or fixed noninteractive CLI without -C; bounded interactive cancellation additionally binds the cursor footprint to the current pointer, retaining foreign-window, point/AX and no-PNG cancellation checks; unknown or unbound surfaces block; WindowServer before/during/after fixed capture; no titles or external pixels requested"]
         save()
@@ -678,6 +766,9 @@ private struct Surface {
         guard fullCoverage.0 else { await finish(status: "NOT_RUN", reason: "display-not-covered-exclusively-by-owned-windows"); return }
         cases.append(await interactive("window", tag: 0x4e535001)); save()
         cases.append(await interactive("selection", tag: 0x4e535002)); save()
+        if ProcessInfo.processInfo.environment["NEARPANE_NATIVE_SCREENSHOT_RETRY"] == "1" {
+            cases.append(await retrySelectionAfterCancel()); save()
+        }
         let afterInteractive = surfaces()
         let residual = afterInteractive.map { screenshotUI($0) }
         var observation: Fields = ["windowMetadataAvailable": afterInteractive != nil,

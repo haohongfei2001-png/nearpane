@@ -18,6 +18,11 @@ on:
       - '.github/workflows/quick-notes.yml'
       - '.github/workflows/public-release-000.yml'
   workflow_dispatch:
+    inputs:
+      native_screenshot_retry:
+        description: Observe an isolated native screenshot selection retry on this runner
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -313,7 +318,9 @@ jobs:
                   '--output', 'build/stable-development/fullscreen-recovery/' + route], check=True)
           PY
       - name: Observe native Screenshot controls after all desktop scenarios
-        if: ${{ !cancelled() && (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow') }}
+        if: ${{ !cancelled() && (inputs.native_screenshot_retry || github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow') }}
+        env:
+          NEARPANE_NATIVE_SCREENSHOT_RETRY: ${{ inputs.native_screenshot_retry && '1' || '0' }}
         timeout-minutes: 3
         # Capability observation, not product acceptance. Run last because
         # system-owned selector UI may outlive its CLI process; never let a
