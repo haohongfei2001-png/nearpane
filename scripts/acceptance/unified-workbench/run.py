@@ -54,6 +54,9 @@ def main() -> int:
         receipt["fixtureExecutableSHA256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
         receipt["fixtureBundleID"] = "com.holdsnow.nearpane.alpha"
         env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(repo))
+        if os.environ.get("NEARPANE_RUN_SUSPENDED_BOARD") == "1":
+            env["NEARPANE_SUSPENDED_BOARD_ACCEPTANCE"] = session_id
+            receipt["scope"] = "Tracked status-menu actions and isolated native note/task continuity"
         for mode, name, timeout in [
             ("--native-acceptance-prepare", "native-prepare.log", 45),
             ("--native-settings-readback", "native-workbench.log", 180),
