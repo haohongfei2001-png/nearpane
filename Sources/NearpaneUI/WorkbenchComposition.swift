@@ -38,10 +38,9 @@ import NearpaneTray
     }
 
     func measure(in viewport: WorkbenchViewport, settings: DisplaySettings, edge: SurfaceEdge) -> (DualSurfaceLayout, Double) {
-        // Accessing notebook can load legacy data. Never do so for geometry alone.
-        let notes = activeID == BuiltinCatalog.memo ? modules?.notebook : nil
-        let notesWidth = edge.isHorizontal && viewport.column == nil ? 240 : viewport.width
-        let notesHeight = notes?.sidebarHeight(width: notesWidth) ?? 112
+        // Geometry is the user's viewport, not a measurement of the document.
+        // Do not even load notebook storage for layout.
+        let notesHeight = settings.preferredNotebookHeight
         let direct = DualSurfacePolicy.favorites(preferences)
         let layout = DualSurfaceLayout(width: viewport.width, height: viewport.height,
             settings: settings, content: content, enabledModuleIDs: preferences.map(\.id),
@@ -53,7 +52,7 @@ import NearpaneTray
             trayImageCount: modules?.trayImageCount ?? 0, trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0,
             fileRows: modules?.fileRows ?? 0, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0,
             lyricsHeight: modules?.lyricsHeight ?? 0, notesHeight: notesHeight,
-            notesMinimumHeight: notes?.sidebarMinimumHeight ?? 80,
+            notesMinimumHeight: 88,
             voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80, edge: edge,
             spaceCount: display?.spaceCountResolved == true ? (display?.spaceCount ?? 0) : 0,
             displayAspectRatio: display?.displayAspectRatio ?? 16.0 / 9.0, viewport: viewport)
