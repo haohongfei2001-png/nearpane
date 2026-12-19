@@ -1163,7 +1163,7 @@ import RiftletCapture
                 return !wrongWindow && delivered.filter { $0 == type }.count == times
             }
             let roiSampler = Task { @MainActor in
-                if index < 4 { return [[String: Any]]() }
+                if index < 4 { return [CaptureRolloverSample]() }
                 return await captureRolloverSamples(board, index: index, output: output, started: started,
                                                    visibleIDs: { tray.visibleIDs })
             }
@@ -1237,7 +1237,7 @@ import RiftletCapture
                                ["windowID": $0.overlay.id, "frame": NSStringFromRect($0.overlay.frame)] as [String: Any]
                            } as Any? ?? NSNull(),
                            "visibleIDs": tray.visibleIDs.map(\.uuidString),
-                           "trayOnlySamples": samples])
+                           "trayOnlySamples": samples.map(\.json)])
             guard originalsQualified, orderMatches, tray.captureSelection == .region else {
                 receipt["status"] = "FAIL"
                 unavailable("Delivered capture did not preserve original dimensions/hash, tray order or Region mode.")
@@ -1259,12 +1259,24 @@ import RiftletCapture
         receipt["visualScope"] = "Sparse, timestamped tray-only IOSurface stills; not continuous overlay video."
     }
 
+    private struct CaptureRolloverSample: Sendable {
+        let file: String, requestMS: Double, completionMS: Double
+        let idsAtRequest: [String], idsAtCompletion: [String]
+        let boardWindow: Int, boardFrame: String, roi: String, width: Int, height: Int
+        var json: [String: Any] {
+            ["file": file, "requestMS": requestMS, "completionMS": completionMS,
+             "idsAtRequest": idsAtRequest, "idsAtCompletion": idsAtCompletion,
+             "boardWindow": boardWindow, "boardFrame": boardFrame,
+             "roi": roi, "width": width, "height": height]
+        }
+    }
+
     private static func captureRolloverSamples(_ board: NSWindow, index: Int, output: URL, started: TimeInterval,
-                                                visibleIDs: () -> [UUID]) async -> [[String: Any]] {
-        var samples: [[String: Any]] = []
+                                                visibleIDs: () -> [UUID]) async -> [CaptureRolloverSample] {
+        var samples: [CaptureRolloverSample] = []
         guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
               let source = content.windows.first(where: { Int($0.windowID) == board.windowNumber &&
-                  $0.owningApplication?.processID == getpid() }) else { return [["status": "NOT_RUN", "reason": "Owned board unavailable"]] }
+                  $0.owningApplication?.processID == getpid() }) else { return [] }
         let filter = SCContentFilter(desktopIndependentWindow: source)
         for sample in 0..<8 where !Task.isCancelled {
             guard board.isVisible, Int(source.windowID) == board.windowNumber,
@@ -1287,10 +1299,10 @@ import RiftletCapture
             guard let encoder = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else { break }
             CGImageDestinationAddImage(encoder, image, nil)
             guard CGImageDestinationFinalize(encoder) else { break }
-            samples.append(["file": file, "requestMS": requested, "completionMS": completed,
-                            "idsAtRequest": idsAtRequest, "idsAtCompletion": visibleIDs().map(\.uuidString),
-                            "boardWindow": board.windowNumber, "boardFrame": NSStringFromRect(board.frame),
-                            "roi": NSStringFromRect(roi), "width": image.width, "height": image.height])
+            samples.append(.init(file: file, requestMS: requested, completionMS: completed,
+                                 idsAtRequest: idsAtRequest, idsAtCompletion: visibleIDs().map(\.uuidString),
+                                 boardWindow: board.windowNumber, boardFrame: NSStringFromRect(board.frame),
+                                 roi: NSStringFromRect(roi), width: image.width, height: image.height))
             try? await Task.sleep(for: .milliseconds(60))
         }
         return samples
