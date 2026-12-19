@@ -52,6 +52,45 @@ private actor PausedInitialFileRead: TrayFileStorage {
 }
 
 struct FileTrayTests {
+    @Test @MainActor func savedCopyOpenReportsRejectedHandoffAndRetriesWithoutTouchingEitherFile() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("outline.custom")
+        let original = Data("original document".utf8)
+        try original.write(to: source)
+        let module = FileTrayModule(store: TrayFileStore(root: root.appendingPathComponent("files")))
+        try module.start()
+        await module.importFiles([source])
+        let imported = try #require(module.visibleFiles.first)
+        let archive = try await module.archiveSnapshot(matching: "outline")
+        let displayed = try #require(archive.files.first)
+        #expect(displayed.id == imported.id)
+
+        var dispatched: [URL] = []
+        #expect(!module.openSavedCopy(displayed) { dispatched.append($0); return false })
+        #expect(dispatched == [displayed.url])
+        #expect(module.feedback?.contains("outline.custom") == true)
+        #expect(module.feedback?.contains("Finder") == true)
+        #expect(!module.needsFileRefresh)
+
+        #expect(module.openSavedCopy(displayed) { dispatched.append($0); return true })
+        #expect(dispatched == [displayed.url, displayed.url])
+        #expect(module.feedback == nil)
+        #expect(try Data(contentsOf: source) == original)
+        #expect(try Data(contentsOf: displayed.url) == original)
+        #expect(await module.removeFiles([UUID()], from: [displayed]).isEmpty)
+
+        try fm.removeItem(at: displayed.url)
+        #expect(!module.openSavedCopy(displayed) { dispatched.append($0); return true })
+        #expect(dispatched.count == 2)
+        #expect(module.needsFileRefresh)
+        #expect(try Data(contentsOf: source) == original)
+        await module.refresh()
+        module.stop()
+    }
+
     @Test @MainActor func firstArchiveSnapshotPreservesOnlyRequestedVisibleRows() {
         let state = FileArchiveNavigationState()
         let files = ["one", "two", "three"].map {
