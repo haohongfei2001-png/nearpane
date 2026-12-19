@@ -645,21 +645,38 @@ struct ScreenshotArchiveGridSnapshot {
                 if selectedEntry?.id == id { selectedEntry = nil }
                 if navigation.scrollID == id { navigation.scrollID = nil }
             }
-            guard module.archiveSession == session, generation == navigation.queryGeneration else { return }
+            guard module.archiveSession == session else { return }
             let unsuccessful = requested.subtracting(removed)
+            guard generation == navigation.queryGeneration else {
+                reportOffSelectionDeletionFailure(unsuccessful.count)
+                return
+            }
             if !unsuccessful.isEmpty {
                 // Rollback restores the record but advances its revision to
                 // fence old clicks. Refresh both the grid and the detail before
                 // offering retry, even when a user clicks it immediately.
                 refreshedRevision = module.archiveRevision
                 await reload()
-                guard module.archiveSession == session, generation == navigation.queryGeneration else { return }
+                guard module.archiveSession == session else { return }
+                guard generation == navigation.queryGeneration else {
+                    reportOffSelectionDeletionFailure(unsuccessful.count)
+                    return
+                }
             }
             var current = navigation.selection.ids
             if let detail = navigation.selectedID { current.insert(detail) }
-            deletionFailures = unsuccessful.intersection(current)
+            if unsuccessful.isSubset(of: current) {
+                deletionFailures = unsuccessful
+            } else {
+                reportOffSelectionDeletionFailure(unsuccessful.count)
+            }
             if current.isEmpty && !removed.isEmpty { navigation.selecting = false }
         }
+    }
+
+    private func reportOffSelectionDeletionFailure(_ count: Int) {
+        guard count > 0 else { return }
+        copyNotice = "上次操作中，\(count) 张截图未能删除。"
     }
 
     private func isCurrentDetail(_ id: UUID, presentation: UUID) -> Bool {
