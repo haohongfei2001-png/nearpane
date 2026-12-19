@@ -714,6 +714,21 @@ public final class FileTrayModule: HostModule {
         }
     }
 
+    @discardableResult
+    func openSavedCopy(_ file: SavedTrayFile,
+                       using open: (URL) -> Bool = { NSWorkspace.shared.open($0) }) -> Bool {
+        guard let url = usableCopy(file) else { return false }
+        beginAction()
+        mutationRevision = actionRevision
+        needsFileRefresh = false
+        mutationIssue = nil
+        let opened = open(url)
+        if !opened {
+            mutationIssue = "无法打开“\(url.lastPathComponent)”的保存副本。可以在 Finder 中显示此副本。"
+        }
+        return opened
+    }
+
     func dragProvider(for file: SavedTrayFile) -> NSItemProvider {
         guard usableCopy(file) != nil else { return NSItemProvider() }
         return ArchiveFileExport(file: file, root: savedFilesDirectory).provider()
@@ -1543,7 +1558,7 @@ fileprivate struct FileArchiveLoadedContent {
         rowContent(file, originHint: originHint, selected: selected,
                    isLatestVersion: isLatestVersion, preciseTimestamp: preciseTimestamp)
             .contentShape(Rectangle())
-            .onTapGesture(count: 2) { if let url = module.usableCopy(file) { NSWorkspace.shared.open(url) } }
+            .onTapGesture(count: 2) { module.openSavedCopy(file) }
             .onTapGesture { select(file, order: order, flags: ArchiveSelectionInput.currentModifiers()) }
             .draggable(containerItemID: file.id)
     }
@@ -1600,9 +1615,7 @@ fileprivate struct FileArchiveLoadedContent {
         if let progress = module.attachmentProgress[file.id], progress.canCancel {
             Button("取消此次附加") { module.cancelAttachment(file, expecting: progress) }
         }
-        Button("打开此保存副本") {
-            if let url = module.usableCopy(file) { NSWorkspace.shared.open(url) }
-        }
+        Button("打开此保存副本") { module.openSavedCopy(file) }
         Button("在 Finder 中显示此副本") {
             if let url = module.usableCopy(file) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
         }
