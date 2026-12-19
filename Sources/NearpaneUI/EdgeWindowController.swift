@@ -197,7 +197,6 @@ public final class EdgeWindowController: NSWindowController {
             }
         }
         notebookGrip.isHidden = true
-        surface.addSubview(notebookGrip)
         notebookGrip.changed = { [weak self] value, start, ended in
             self?.resizeNotebook(to: value, from: start, ended: ended)
         }
@@ -460,24 +459,29 @@ public final class EdgeWindowController: NSWindowController {
                 notebookGrip.cancelDrag()
                 clearNotebookPreview(refit: true)
             }
+            notebookGrip.removeFromSuperview()
             return
         }
         let limits = DisplaySettings.notebookHeightRange
         let otherHeight = layout.column == nil ? max(0, layout.content.contentHeight - rect.height) : 0
         let ceiling = min(limits.upperBound, (viewport.height - otherHeight).rounded(.down))
         guard ceiling > limits.lowerBound, rect.height >= limits.lowerBound else {
-            if !notebookGrip.dragging { notebookGrip.isHidden = true }
+            if !notebookGrip.dragging {
+                notebookGrip.isHidden = true
+                notebookGrip.removeFromSuperview()
+            }
             return
         }
         let fromBottom = anchor != .bottom
         let y = fromBottom ? size.height - rect.y - rect.height : size.height - rect.y - 8
+        if notebookGrip.superview == nil { surface.addSubview(notebookGrip) }
         notebookGrip.configureNotebook(frame: .init(x: rect.x + (rect.width - 36) / 2, y: y,
                                                       width: 36, height: 8),
                                        height: rect.height, range: limits.lowerBound...ceiling,
                                        fromBottom: fromBottom)
     }
 
-    private func resizeNotebook(to value: CGFloat, from start: CGFloat, ended: Bool) {
+    func resizeNotebook(to value: CGFloat, from start: CGFloat, ended: Bool) {
         guard hasPlacement, let placement, display.domainSelection.activeModuleID == BuiltinCatalog.memo else { return }
         let id = placement.screen.id
         if ended && value == start {
@@ -589,6 +593,7 @@ public final class EdgeWindowController: NSWindowController {
         // orderOut so a queued release cannot save the abandoned preview.
         resizeGrip.cancelDrag()
         notebookGrip.cancelDrag()
+        notebookGrip.removeFromSuperview()
         clearNotebookPreview(refit: false)
         (window as? EdgePanel)?.cancelFloatingDrag()
         updateInteraction(hidden: true)
