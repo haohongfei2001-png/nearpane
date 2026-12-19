@@ -14,6 +14,89 @@ jobs:
     env:
       BASELINE: fbfbfb7a875124190ae77e1d3bb0693280aa0eb3
       VARIANT: 050505e369b13584b9f8858f31afa53db9bb478b
+      MOTION_QA_PATCH: |
+        import os
+        from pathlib import Path
+        
+        def replace(path, old, new):
+            p = Path(path)
+            s = p.read_text()
+            if s.count(old) != 1:
+                raise SystemExit("Unexpected source context: " + str(p))
+            p.write_text(s.replace(old, new))
+        
+        p = "scripts/acceptance/sidebar-desktop/run.py"
+        replace(p, '    identifier = str(uuid.uuid4())',
+        '''    scene = os.environ.get("NEARPANE_QA_MOTION_SCENE") if args.workspace_motion else None
+            if scene is not None and scene not in {
+                    "motion-right-light", "motion-right-dark", "motion-top-light", "motion-top-dark"}:
+                parser.error("Invalid isolated workspace-motion scene")
+            identifier = str(uuid.uuid4())''')
+        replace(p, '        (document_directory / "command.json").write_text(json.dumps({"count": 3, "edge": "right", "dark": False}))',
+        '''        _, edge, appearance = scene.split("-") if scene else ("motion", "right", "light")
+                (document_directory / "command.json").write_text(json.dumps(
+                    {"count": 3, "edge": edge, "dark": appearance == "dark", "layout": "natural"},
+                    sort_keys=True))''')
+        
+        p = "Sources/NearpaneHost/SidebarDesktopAcceptance.swift"
+        replace(p, '        let fullDesktop = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true"',
+        '''        let motionEnvironment = ProcessInfo.processInfo.environment["NEARPANE_WORKSPACE_MOTION_STUDY"]
+                let onlyMotionScene = motionEnvironment == nil ? nil : ProcessInfo.processInfo.environment["NEARPANE_QA_MOTION_SCENE"]
+                let fullDesktop = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" && motionEnvironment == nil''')
+        replace(p, '        func writeReceipt(_ status:',
+        '''        if let onlyMotionScene {
+                    scenes = scenes.filter { $0.name == onlyMotionScene }
+                    guard scenes.count == 1 else { throw Failure("Unknown isolated workspace motion scene.") }
+                }
+                func writeReceipt(_ status:''')
+        replace(p, '                    var replay = try await ExperienceV24Acceptance.captureWorkspaceSwitches(in: panel, name: scene.name, to: output)',
+        '''                    // The ordinary still gallery is deliberately mouse transparent.
+                            // Only this executable-bound disposable motion pane accepts native input.
+                            let priorMouseTransparency = panel.ignoresMouseEvents
+                            panel.ignoresMouseEvents = false
+                            defer { panel.ignoresMouseEvents = priorMouseTransparency }
+                            panel.orderFrontRegardless()
+                            var replay = try await ExperienceV24Acceptance.captureWorkspaceSwitches(in: panel, name: scene.name, to: output)''')
+        replace(p, '                guard motionReceipts.count == 4,',
+                   '                guard motionReceipts.count == scenes.count,')
+        
+        p = "Sources/NearpaneHost/ExperienceV24Acceptance.swift"
+        replace(p, '                      afterMouseUp: (@MainActor () async throws -> Void)? = nil) async throws {',
+        '''                      afterMouseUp: (@MainActor () async throws -> Void)? = nil,
+                              requireFrontOwnership: Bool = false) async throws {''')
+        replace(p, '            let expectedWindowNumber = window.windowNumber\n            let started = ProcessInfo.processInfo.systemUptime',
+        '''            let expectedWindowNumber = window.windowNumber
+                    if requireFrontOwnership {
+                        let quartz = CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
+                        let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                                                               kCGNullWindowID) as? [[String: Any]] ?? []
+                        let hit = rows.first { row in
+                            let alpha = (row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0
+                            guard alpha > 0, let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+                                  let rect = CGRect(dictionaryRepresentation: bounds) else { return false }
+                            return rect.contains(quartz)
+                        }
+                        guard (hit?[kCGWindowNumber as String] as? NSNumber)?.intValue == expectedWindowNumber,
+                              (hit?[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == getpid(),
+                              !window.ignoresMouseEvents else {
+                            throw Failure("Owned workspace is not the frontmost hit; no mouse button posted.")
+                        }
+                    }
+                    let started = ProcessInfo.processInfo.systemUptime''')
+        replace(p, '''                    posted = ProcessInfo.processInfo.systemUptime
+                        })
+                        guard let posted else { throw Failure("Missing post-mouse-up timestamp.") }''',
+        '''                    posted = ProcessInfo.processInfo.systemUptime
+                        }, requireFrontOwnership: true)
+                        guard let posted else { throw Failure("Missing post-mouse-up timestamp.") }''')
+        replace(p, '        if let captureIssue { receipt["captureIssue"] = captureIssue }',
+        '''        let workspace = NSWorkspace.shared
+                let motionEligible = !workspace.accessibilityDisplayShouldReduceMotion &&
+                    !workspace.accessibilityDisplayShouldReduceTransparency &&
+                    !workspace.accessibilityDisplayShouldIncreaseContrast
+                receipt["materialVariantEligible"] = motionEligible
+                if !motionEligible { receipt["motionEvidence"] = "ACCESSIBILITY_MODE_VARIANT_SUPPRESSED" }
+                if let captureIssue { receipt["captureIssue"] = captureIssue }''')
     steps:
       - name: Check out exact QA baseline A
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -29,22 +112,32 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$BASELINE"
-          mkdir -p build/sidebar-desktop-evidence
+          python3 -c "$MOTION_QA_PATCH"
+          evidence=build/workspace-motion-pair
+          mkdir -p "$evidence"
           {
             git rev-parse HEAD
             sw_vers
             uname -m
             xcrun swift --version
-          } > build/sidebar-desktop-evidence/runner-identity.txt
-          bash scripts/build-app.sh debug 2>&1 | tee build/sidebar-desktop-evidence/build.log
-          shasum -a 256 build/debug/Nearpane.app/Contents/MacOS/NearpaneHost > build/sidebar-desktop-evidence/host.sha256
-          python3 -B scripts/acceptance/sidebar-desktop/run.py build/debug/Nearpane.app --workspace-motion 2>&1 | tee build/sidebar-desktop-evidence/replay.log
+            git diff --name-only
+          } > "$evidence/runner-identity.txt"
+          git diff -- scripts/acceptance/sidebar-desktop/run.py Sources/NearpaneHost/SidebarDesktopAcceptance.swift Sources/NearpaneHost/ExperienceV24Acceptance.swift > "$evidence/shared-harness.patch"
+          bash scripts/build-app.sh debug 2>&1 | tee "$evidence/build.log"
+          shasum -a 256 build/debug/Nearpane.app/Contents/MacOS/NearpaneHost > "$evidence/host.sha256"
+          failed=0
+          for scene in motion-right-light motion-right-dark motion-top-light motion-top-dark; do
+            NEARPANE_QA_MOTION_SCENE="$scene" python3 -B scripts/acceptance/sidebar-desktop/run.py \
+              build/debug/Nearpane.app --workspace-motion 2>&1 | tee "$evidence/$scene.log" || failed=1
+            if [[ -d build/sidebar-desktop-evidence ]]; then mv build/sidebar-desktop-evidence "$evidence/$scene"; fi
+          done
+          exit "$failed"
       - name: Preserve A raw captures, timing, and logs even on failure
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Nearpane-workspace-motion-A-baseline
-          path: motion-baseline/build/sidebar-desktop-evidence
+          path: motion-baseline/build/workspace-motion-pair
           if-no-files-found: warn
       - name: Check out exact QA experiment B
         if: '!cancelled()'
@@ -62,20 +155,30 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$VARIANT"
-          mkdir -p build/sidebar-desktop-evidence
+          python3 -c "$MOTION_QA_PATCH"
+          evidence=build/workspace-motion-pair
+          mkdir -p "$evidence"
           {
             git rev-parse HEAD
             sw_vers
             uname -m
             xcrun swift --version
-          } > build/sidebar-desktop-evidence/runner-identity.txt
-          bash scripts/build-app.sh debug 2>&1 | tee build/sidebar-desktop-evidence/build.log
-          shasum -a 256 build/debug/Nearpane.app/Contents/MacOS/NearpaneHost > build/sidebar-desktop-evidence/host.sha256
-          python3 -B scripts/acceptance/sidebar-desktop/run.py build/debug/Nearpane.app --workspace-motion 2>&1 | tee build/sidebar-desktop-evidence/replay.log
+            git diff --name-only
+          } > "$evidence/runner-identity.txt"
+          git diff -- scripts/acceptance/sidebar-desktop/run.py Sources/NearpaneHost/SidebarDesktopAcceptance.swift Sources/NearpaneHost/ExperienceV24Acceptance.swift > "$evidence/shared-harness.patch"
+          bash scripts/build-app.sh debug 2>&1 | tee "$evidence/build.log"
+          shasum -a 256 build/debug/Nearpane.app/Contents/MacOS/NearpaneHost > "$evidence/host.sha256"
+          failed=0
+          for scene in motion-right-light motion-right-dark motion-top-light motion-top-dark; do
+            NEARPANE_QA_MOTION_SCENE="$scene" python3 -B scripts/acceptance/sidebar-desktop/run.py \
+              build/debug/Nearpane.app --workspace-motion 2>&1 | tee "$evidence/$scene.log" || failed=1
+            if [[ -d build/sidebar-desktop-evidence ]]; then mv build/sidebar-desktop-evidence "$evidence/$scene"; fi
+          done
+          exit "$failed"
       - name: Preserve B raw captures, timing, and logs even on failure
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Nearpane-workspace-motion-B-variant
-          path: motion-variant/build/sidebar-desktop-evidence
+          path: motion-variant/build/workspace-motion-pair
           if-no-files-found: warn
