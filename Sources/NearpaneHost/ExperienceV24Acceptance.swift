@@ -997,9 +997,12 @@ import RiftletCore
 
     /// AppKit may expose the identifier on NSButton and its AXButton role on
     /// NSButtonCell. Read the unique native control without changing AX roles.
-    private static func physicalControlFrame(_ identifier: String, in window: NSWindow) -> NSRect? {
-        if let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window) { return frame }
-        guard let button = physicalButton(identifier, in: window) else { return nil }
+    private static let buttonRoles: Set<String> = ["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch"]
+
+    private static func physicalControlFrame(_ identifier: String, in window: NSWindow,
+                                             roles: Set<String> = buttonRoles) -> NSRect? {
+        if let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window, roles: roles) { return frame }
+        guard roles.contains("AXButton"), let button = physicalButton(identifier, in: window) else { return nil }
         return window.convertToScreen(button.convert(button.bounds, to: nil))
     }
 
@@ -1024,7 +1027,10 @@ import RiftletCore
 
     static func click(_ identifier: String, in window: NSWindow,
                       nativeControlResult: (@MainActor () -> Bool)? = nil,
+                      voiceSearchField: Bool = false, horizontalOffset: CGFloat = 0,
+                      requireOwnedHit: Bool = false,
                       afterMouseUp: (@MainActor () async throws -> Void)? = nil) async throws {
+        let roles: Set<String> = voiceSearchField ? ["AXTextField"] : buttonRoles
         let deadline = ContinuousClock.now.advanced(by: .seconds(5))
         func same(_ a: CGRect, _ b: CGRect) -> Bool {
             abs(a.minX - b.minX) <= 0.5 && abs(a.minY - b.minY) <= 0.5 &&
@@ -1032,6 +1038,9 @@ import RiftletCore
         }
         func usableHitArea(_ frame: CGRect) -> Bool {
             if frame.width >= 20 && frame.height >= 20 { return true }
+            if voiceSearchField && identifier == "voice-archive-search" {
+                return frame.width >= 40 && frame.height >= 12
+            }
             let modes: [TrayCapture] = [.window, .region, .fullScreen]
             guard identifier == "tray-capture-cancel" || modes.contains(where: {
                 identifier == "tray-capture-mode-" + String(describing: $0)
@@ -1046,21 +1055,42 @@ import RiftletCore
             }
         }
         while ContinuousClock.now < deadline {
-            guard window.isVisible, let frame = physicalControlFrame(identifier, in: window),
+            guard window.isVisible, let frame = physicalControlFrame(identifier, in: window, roles: roles),
                   usableHitArea(frame), window.frame.insetBy(dx: -0.5, dy: -0.5).contains(frame) else {
                 try await Task.sleep(for: .milliseconds(40)); continue
             }
-            let before = window.frame, point = NSPoint(x: frame.midX, y: frame.midY)
+            let before = window.frame, point = NSPoint(x: frame.midX + horizontalOffset, y: frame.midY)
+            guard frame.insetBy(dx: 1, dy: 1).contains(point) else {
+                throw Failure("Requested click leaves visible hit area: " + identifier)
+            }
             guard await UnifiedWorkbenchAcceptance.movePointer(to: point) else { throw Failure("Pointer did not reach " + identifier) }
             try await Task.sleep(for: .milliseconds(60))
-            guard let current = physicalControlFrame(identifier, in: window),
+            guard let current = physicalControlFrame(identifier, in: window, roles: roles),
                   same(frame, current), same(before, window.frame), usableHitArea(current),
                   hypot(NSEvent.mouseLocation.x - point.x, NSEvent.mouseLocation.y - point.y) <= 1 else { continue }
+            if requireOwnedHit {
+                let quartzPoint = CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
+                let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0)
+                    as? [[String: Any]] ?? []
+                let front = rows.first { row in
+                    guard let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+                          let rect = CGRect(dictionaryRepresentation: bounds),
+                          (row[kCGWindowAlpha as String] as? Double ?? 0) > 0 else { return false }
+                    return rect.contains(quartzPoint)
+                }
+                guard NSScreen.screens.count == 1, window.isKeyWindow, NSApp.isActive,
+                      CGPreflightPostEventAccess(),
+                      front?[kCGWindowOwnerPID as String] as? Int32 == getpid(),
+                      front?[kCGWindowNumber as String] as? Int == window.windowNumber else {
+                    throw Failure("Voice search target is not the frontmost owned hit; no mouse button posted: " + identifier)
+                }
+            }
             let nativeButton = nativeControlResult == nil ? nil : physicalButton(identifier, in: window)
             let nativeResultBeforeInput = nativeControlResult?()
             if nativeControlResult != nil {
-                guard let nativeButton, !nativeButton.isContinuous else {
-                    throw Failure("The tracking result requires a unique noncontinuous native button: " + identifier)
+                guard nativeButton?.isContinuous == false ||
+                        (voiceSearchField && identifier == "voice-archive-search") else {
+                    throw Failure("The tracking result requires one known native control: " + identifier)
                 }
                 guard nativeResultBeforeInput == false else {
                     throw Failure("The native button result was already satisfied before input: " + identifier)
@@ -1100,7 +1130,7 @@ import RiftletCore
                     guard isDown ? !downReceived : !upReceived else { return }
                     let received = ProcessInfo.processInfo.systemUptime
                     let screenPoint = event.window?.convertPoint(toScreen: event.locationInWindow)
-                    let liveFrame = physicalControlFrame(identifier, in: window)
+                    let liveFrame = physicalControlFrame(identifier, in: window, roles: roles)
                     let sameWindow = event.windowNumber == expectedWindowNumber
                     events.append([
                         "type": isDown ? "mouseDown" : "mouseUp", "windowNumber": event.windowNumber,
@@ -1151,7 +1181,7 @@ import RiftletCore
                 // which NSEvent's local monitor is documented not to observe.
                 // Only an explicit, newly reached product result can witness
                 // that path; posting alone never proves a completed click.
-                if let nativeControlResult, nativeButton != nil, upPostedAt != nil {
+                if let nativeControlResult, nativeButton != nil || voiceSearchField, upPostedAt != nil {
                     leftButtonReleased = !CGEventSource.buttonState(.combinedSessionState, button: .left)
                     if leftButtonReleased == true, nativeControlResult() {
                         nativeResultObserved = true
