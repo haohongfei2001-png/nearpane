@@ -51,6 +51,8 @@ def inventory_sha256(inventory: dict) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("candidate", type=Path)
+    parser.add_argument("--workspace-motion", action="store_true",
+                        help="Capture timed transitions from the isolated app window without the full gallery")
     parser.add_argument("--workspace-study", action="store_true",
                         help="Measure 1/3/5 direct entries with long notes and screenshots in light/dark; defaults only")
     args = parser.parse_args()
@@ -115,6 +117,11 @@ def main() -> int:
         # The opt-in is bound to the same disposable profile, never a normal
         # installed app session or an inherited unrelated study identity.
         env.pop("NEARPANE_WORKSPACE_STUDY", None)
+        env.pop("NEARPANE_WORKSPACE_MOTION_STUDY", None)
+        if args.workspace_motion:
+            if args.workspace_study:
+                raise RuntimeError("Run the two independent studies separately")
+            env["NEARPANE_WORKSPACE_MOTION_STUDY"] = identifier
         if args.workspace_study:
             env["NEARPANE_WORKSPACE_STUDY"] = identifier
         with (output / "prepare.log").open("w") as log:
@@ -166,7 +173,11 @@ def main() -> int:
             write_report(report, output)
             receipt["workspaceStudy"] = "workspace-area-study.json"
         receipt["status"] = "PASS"
-        receipt["sceneCount"] = len(native["screenshots"])
+        receipt["sceneCount"] = len(native.get("motionStudy", native["screenshots"]))
+        if args.workspace_motion:
+            receipt["motionPixelStatus"] = {
+                row["scene"]: row["motionEvidence"] for row in native["motionStudy"]
+            }
         receipt["fullDesktopCaptured"] = native["fullDesktopCaptured"]
     except Exception as error:
         receipt["status"] = "FAIL"
