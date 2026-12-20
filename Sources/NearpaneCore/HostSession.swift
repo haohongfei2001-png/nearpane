@@ -11,10 +11,12 @@ public final class HostSession {
     @ObservationIgnored public var presentationChanged: (() -> Void)?
     @ObservationIgnored public var glassPreviewChanged: ((String) -> Void)?
     private var glassPreviews: [String: PanelGlassSettings] = [:]
+    private var notebookHeightPreviews: [String: Double] = [:]
 
     public func panelPresentationSettings(on display: String) -> DisplaySettings {
         var settings = (configuration.displays[display] ?? .init()).applyingWorkbenchVisualPolicy()
         if let preview = glassPreviews[display] { settings.glass = preview }
+        if let height = notebookHeightPreviews[display] { settings.notebookHeight = height }
         return settings
     }
 
@@ -24,6 +26,12 @@ public final class HostSession {
         guard value?.valid != false, glassPreviews[display] != value else { return }
         glassPreviews[display] = value
         glassPreviewChanged?(display)
+    }
+    /// A pointer preview is never written to the profile. Only the release commits.
+    public func previewNotebookHeight(_ height: Double?, on display: String) {
+        guard height.map(DisplaySettings.notebookHeightRange.contains) != false,
+              notebookHeightPreviews[display] != height else { return }
+        notebookHeightPreviews[display] = height
     }
     /// Latest display-local fullscreen finding for Settings. No window identity or contents are persisted.
     public private(set) var fullscreenStatus: [String: String] = [:]

@@ -129,6 +129,9 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
     public var edge: SurfaceEdge?
     public var anchor: PanelAnchor = .top
     public var measures: [DisplayMetric: Measure] = [:]
+    public static let notebookHeightRange = 112.0...280.0
+    public var notebookHeight: Double?
+    public var preferredNotebookHeight: Double { notebookHeight ?? Self.notebookHeightRange.lowerBound }
     public init() {}
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -145,6 +148,8 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         edge = try values.decodeIfPresent(SurfaceEdge.self, forKey: .edge)
         anchor = try values.decodeIfPresent(PanelAnchor.self, forKey: .anchor) ?? .top
         measures = try values.decodeIfPresent([DisplayMetric: Measure].self, forKey: .measures) ?? [:]
+        let savedNotebookHeight = try values.decodeIfPresent(Double.self, forKey: .notebookHeight)
+        notebookHeight = savedNotebookHeight.flatMap { Self.notebookHeightRange.contains($0) ? $0 : nil }
     }
     public func points(_ key: DisplayMetric, in extent: Double) -> Double {
         if measures[key] == nil, key == .panelWidth || key == .reservedWidth {

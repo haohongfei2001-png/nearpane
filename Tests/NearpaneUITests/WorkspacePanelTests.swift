@@ -377,10 +377,10 @@ import Testing
         }
     }
 
-    @Test func growingNotebookLeavesTheOriginalScreenPointOnTheSameKey() async throws {
+    @Test func explicitNotebookResizeLeavesTheOriginalScreenPointOnTheSameKey() async throws {
         _ = NSApplication.shared
         let frame = SurfaceRect(x: 10_000, width: 1024, height: 760)
-        let screen = ScreenGeometry(id: "growing-notebook", frame: frame, visibleFrame: frame)
+        let screen = ScreenGeometry(id: "fixed-notebook", frame: frame, visibleFrame: frame)
         let order = [BuiltinCatalog.memo, BuiltinCatalog.screenshots, BuiltinCatalog.tasks,
                      BuiltinCatalog.files, BuiltinCatalog.clock]
         let cases: [(Int, SurfaceEdge, PanelAnchor)] = [
@@ -423,10 +423,20 @@ import Testing
                 try #require(controller.domainSelection.activeModuleID == expected)
                 controller.place(on: screen, primary: screen.id, content: .toolsOnly)
                 if open {
+                    let beforeTyping = try #require(controller.requestedFrame)
                     try #require(modules.notebook.updateContinuousText(String(repeating: "长笔记\n", count: 40)))
                     controller.place(on: screen, primary: screen.id, content: .toolsOnly)
-                    if count == 2 && edge == .bottom {
-                        #expect(rail.height == 128 && controller.requestedFrame?.height == 192)
+                    #expect(controller.requestedFrame == beforeTyping)
+                    #expect(host.configuration.displays[screen.id]?.notebookHeight == nil)
+                    if !edge.isHorizontal {
+                        // Invoke the native grip's release action after an
+                        // intentional height change; the original key still closes it.
+                        controller.resizeNotebook(to: 240, from: 112, ended: true)
+                        for _ in 0..<40 where host.configuration.displays[screen.id]?.notebookHeight != 240 {
+                            try await Task.sleep(for: .milliseconds(5))
+                        }
+                        #expect(host.configuration.displays[screen.id]?.notebookHeight == 240)
+                        #expect(controller.requestedFrame?.height == 240)
                     }
                 }
             }

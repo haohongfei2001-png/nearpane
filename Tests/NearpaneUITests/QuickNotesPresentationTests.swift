@@ -210,49 +210,62 @@ import Testing
         #expect(await notebook.finishSaving())
     }
 
-    @Test func repeatedPlacementMeasuresEachWidthOnceUntilTheTextChanges() throws {
-        var measurements = NotebookHeightMeasurements()
-        var measured: [Double] = []
-        for width in [212.0, 156, 212, 156, 212, 212] {
-            let actual = measurements.height(revision: 11, width: width) {
-                measured.append(width)
-                return width == 212 ? 152 : 208
-            }
-            #expect(actual == (width == 212 ? 152 : 208))
-        }
-        #expect(measured == [212, 156])
-        let afterTyping = measurements.height(revision: 12, width: 212) {
-            measured.append(212)
-            return 174
-        }
-        #expect(afterTyping == 174 && measured.count == 3)
 
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    @Test func notebookBoardUsesOnlyTheSavedViewportAndNeverWritesTemporaryGeometry() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("note-viewport-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        let notebook = SidebarNotebook(directory: root)
-        for text in ["简短", String(repeating: "文字排版与换行 ", count: 7), String(repeating: "长文", count: 1200), "恢复"] {
-            try #require(notebook.updateContinuousText(text))
-            for width in [240.0, 320, 240, 180, 240] {
-                let height = SidebarNotebook.editorHeight(String(text.suffix(2_000)), width: width - 28)
-                #expect(notebook.sidebarHeight(width: width) == min(280, max(112, height + 24)))
+        let store = FileConfigurationStore(url: root.appendingPathComponent("profile.json"))
+        var legacy = HostConfiguration()
+        legacy.displays["desk"] = DisplaySettings()
+        legacy.modules = [.init(id: BuiltinCatalog.memo, enabled: true), .init(id: BuiltinCatalog.tasks, enabled: true)]
+        try await store.save(legacy)
+        let host = HostSession(store: store, automaticDesktopRefreshAllowed: { false })
+        await host.start()
+
+        let selection = DualSurfaceSelection()
+        let favorites: Set<String> = [BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        func open(_ id: String) { selection.selectManually(id, favoriteIDs: favorites) }
+        func measure(_ width: Double = 240, _ height: Double = 768, _ id: String = "desk") -> (DualSurfaceLayout, Double) {
+            WorkbenchComposition(host: host, modules: nil, display: nil, selection: selection)
+                .measure(in: .init(width: width, height: height),
+                         settings: host.panelPresentationSettings(on: id), edge: .right)
+        }
+
+        open(BuiltinCatalog.memo)
+        let defaultLayout = measure()
+        #expect(defaultLayout.1 == 112)
+        #expect(defaultLayout.0.content.frame(for: BuiltinCatalog.memo)?.height == 112)
+        #expect(try await store.load().displays["desk"]?.notebookHeight == nil)
+
+        host.previewNotebookHeight(196, on: "desk")
+        #expect(measure().0.content.frame(for: BuiltinCatalog.memo)?.height == 196)
+        #expect(measure(240, 768, "other").1 == 112)
+        #expect(try await store.load().displays["desk"]?.notebookHeight == nil)
+        #expect(await host.updateDisplaySettings(id: "desk") { $0.notebookHeight = 196 })
+        host.previewNotebookHeight(nil, on: "desk")
+
+        let note = SidebarNotebook(directory: root.appendingPathComponent("notes"))
+        for text in ["短", String(repeating: "继续写\n", count: 150), "恢复"] {
+            try #require(note.updateContinuousText(text))
+            for width in [240.0, 320, 180, 240] {
+                #expect(measure(width).0.content.frame(for: BuiltinCatalog.memo)?.height == 196)
             }
         }
-    }
-
-    @Test func sideBoardUsesInternalScrollingInsteadOfShrinkingTextOrCreatingPreviewCards() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-layout-" + UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let notebook = SidebarNotebook(directory: root)
-        let note = try #require(notebook.ensureCurrentWritingBlock())
-        let initial = notebook.sidebarHeight(width: 240)
-        #expect(initial >= 112 && initial <= 280)
-        let longText = Array(repeating: "保留自然的阅读字号，不因为侧栏空间不足而缩小。", count: 24).joined(separator: "\n")
-        #expect(notebook.updateRecord(note, body: longText))
-        let expanded = notebook.sidebarHeight(width: 240)
-        #expect(expanded >= initial && expanded <= 280)
-        for index in 0..<30 { _ = notebook.appendTaskBlock(body: "连续时间轴事项 \(index)") }
-        #expect(notebook.sidebarHeight(width: 240) == 280)
-        #expect(notebook.days.last?.blocks.count == 1)
+        let activeBlockCount = note.days.last?.blocks.count
+        for index in 0..<30 { _ = note.appendTaskBlock(body: "独立待办 \(index)") }
+        #expect(note.days.last?.blocks.count == activeBlockCount)
+        #expect(measure().0.content.frame(for: BuiltinCatalog.memo)?.height == 196)
+        open(BuiltinCatalog.tasks)
+        #expect(measure().0.content.frame(for: BuiltinCatalog.memo) == nil)
+        open(BuiltinCatalog.memo)
+        #expect(measure(240, 160).1 == 196)
+        #expect(measure(240, 160).0.content.frame(for: BuiltinCatalog.memo)?.height != 196)
+        #expect(measure().0.content.frame(for: BuiltinCatalog.memo)?.height == 196)
+        #expect(try await store.load().displays["desk"]?.notebookHeight == 196)
+        let reopened = HostSession(store: store, automaticDesktopRefreshAllowed: { false })
+        await reopened.start()
+        #expect(reopened.panelPresentationSettings(on: "desk").preferredNotebookHeight == 196)
     }
 
     @Test func calculationAndVocabularyRemainInTheSameDurableNotebookEnvelope() throws {

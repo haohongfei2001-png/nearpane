@@ -47,6 +47,7 @@ final class PanelResizePointer: @unchecked Sendable {
     private var range: ClosedRange<Double> = 0...0
     private var thickness: Double = 0
     private var moved = false
+    private var notebookEdge = false
     private var drag: (point: CGPoint, start: Double, press: UInt32)?
 
     func configure(size: CGSize, screen: ScreenGeometry, edge: SurfaceEdge, thickness: Double,
@@ -64,6 +65,28 @@ final class PanelResizePointer: @unchecked Sendable {
             frame = next
             window?.invalidateCursorRects(for: self)
         }
+    }
+
+    func configureNotebook(frame next: CGRect, height: Double, range: ClosedRange<Double>, fromBottom: Bool) {
+        let direction: SurfaceEdge = fromBottom ? .top : .bottom
+        if edge != direction { cancelDrag() }
+        edge = direction
+        notebookEdge = true
+        thickness = height
+        self.range = range
+        isHidden = false
+        if frame != next {
+            frame = next
+            window?.invalidateCursorRects(for: self)
+        }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard notebookEdge else { return }
+        NSColor.secondaryLabelColor.withAlphaComponent(0.35).setFill()
+        NSBezierPath(roundedRect: .init(x: bounds.midX - 8, y: bounds.midY - 1,
+                                      width: 16, height: 2), xRadius: 1, yRadius: 1).fill()
     }
 
     override func resetCursorRects() {

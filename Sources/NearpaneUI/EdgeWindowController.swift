@@ -103,7 +103,11 @@ public final class EdgeWindowController: NSWindowController {
     private var resizePresentationFrame: CGRect?
     private var dragGeneration = UUID()
     private let resizeGrip = PanelResizeGrip()
-    var isResizing: Bool { resizeGrip.dragging }
+    private let notebookGrip = PanelResizeGrip()
+    private var notebookResizeGeneration = UUID()
+    private var notebookPreviewDisplay: String?
+    private var notebookCommitPending = false
+    var isResizing: Bool { resizeGrip.dragging || notebookGrip.dragging }
     /// Public desktop reservations follow the last committed native frame,
     /// even when a periodic refresh samples the panel during a resize preview.
     var committedPresentation: (display: String, frame: CGRect)? {
@@ -192,6 +196,20 @@ public final class EdgeWindowController: NSWindowController {
                 scheduleContentRefit()
             }
         }
+        notebookGrip.isHidden = true
+        notebookGrip.changed = { [weak self] value, start, ended in
+            self?.resizeNotebook(to: value, from: start, ended: ended)
+        }
+        notebookGrip.activityChanged = { [weak self] active in
+            guard !active, let self else { return }
+            // The shared grip reports mouse-up before its final value.
+            let generation = notebookResizeGeneration
+            DispatchQueue.main.async { [weak self] in
+                guard let self, generation == notebookResizeGeneration,
+                      !notebookCommitPending, !notebookGrip.dragging else { return }
+                clearNotebookPreview(refit: true)
+            }
+        }
         display.boardChanged = { [weak self] in self?.scheduleContentRefit() }
         display.selectionChanged = { [weak self] _ in self?.scheduleContentRefit() }
         display.updateMaterial = { [weak self] layout, notesHeight in
@@ -202,8 +220,8 @@ public final class EdgeWindowController: NSWindowController {
                 presentedContentWidth = layout.contentWidth
                 presentedNotesHeight = notesHeight
                 presentedSpaceCount = display.spaceCount
-                // A growing note can be compressed into the old viewport without
-                // changing layout.contentHeight. Refit from the intrinsic request.
+                // A deliberate resize can update the preference while the current
+                // viewport is still constrained. Refit using the new request.
                 scheduleContentRefit()
             }
             let settings = host.panelPresentationSettings(on: placement.screen.id)
@@ -270,6 +288,8 @@ public final class EdgeWindowController: NSWindowController {
         placementGeneration += 1
         deferredAutomaticLayout = false
         resizeGrip.cancelDrag()
+        notebookGrip.cancelDrag()
+        clearNotebookPreview(refit: false)
         previewThickness = nil
         dragGeneration = UUID()
         if let panel = window as? EdgePanel {
@@ -318,8 +338,13 @@ public final class EdgeWindowController: NSWindowController {
                 endPlacementInteractions()
             }
         }
+        let initialSettings = host.panelPresentationSettings(on: screen.id)
+        let edge = initialSettings.edge ?? host.configuration.edge
+        if display.id != screen.id || display.presentationEdge != edge {
+            notebookGrip.cancelDrag()
+            clearNotebookPreview(refit: false)
+        }
         var config = host.panelPresentationSettings(on: screen.id)
-        let edge = config.edge ?? host.configuration.edge
         let samePlacement = placement?.screen == screen && placement?.primary == primary &&
             placement?.content == content && display.presentationEdge == edge
         if display.id != screen.id || display.presentationEdge != edge {
@@ -417,10 +442,73 @@ public final class EdgeWindowController: NSWindowController {
         resizeGrip.configure(size: size, screen: screen, edge: edge,
             thickness: presentation.resizeGeometry.thickness, range: presentation.resizeRange,
             enabled: !floating && (!column || temporarilyExpanded))
+        configureNotebookGrip(layout: layout, viewport: presentation.viewport, size: size,
+                              enabled: !edge.isHorizontal && !floating && layout.overflowBoard == nil,
+                              anchor: config.anchor)
         hasPlacement = true
         if let window, window.isVisible, window.frame != previousFrame {
             placementDidChange?(screen.id, window.frame)
         }
+    }
+
+    private func configureNotebookGrip(layout: DualSurfaceLayout, viewport: WorkbenchViewport,
+                                       size: CGSize, enabled: Bool, anchor: PanelAnchor) {
+        guard enabled, let rect = layout.content.frame(for: BuiltinCatalog.memo) else {
+            notebookGrip.isHidden = true
+            if notebookGrip.dragging {
+                notebookGrip.cancelDrag()
+                clearNotebookPreview(refit: true)
+            }
+            notebookGrip.removeFromSuperview()
+            return
+        }
+        let limits = DisplaySettings.notebookHeightRange
+        let otherHeight = layout.column == nil ? max(0, layout.content.contentHeight - rect.height) : 0
+        let ceiling = min(limits.upperBound, (viewport.height - otherHeight).rounded(.down))
+        guard ceiling > limits.lowerBound, rect.height >= limits.lowerBound else {
+            if !notebookGrip.dragging {
+                notebookGrip.isHidden = true
+                notebookGrip.removeFromSuperview()
+            }
+            return
+        }
+        let fromBottom = anchor != .bottom
+        let y = fromBottom ? size.height - rect.y - rect.height : size.height - rect.y - 8
+        if notebookGrip.superview == nil { surface.addSubview(notebookGrip) }
+        notebookGrip.configureNotebook(frame: .init(x: rect.x + (rect.width - 36) / 2, y: y,
+                                                      width: 36, height: 8),
+                                       height: rect.height, range: limits.lowerBound...ceiling,
+                                       fromBottom: fromBottom)
+    }
+
+    func resizeNotebook(to value: CGFloat, from start: CGFloat, ended: Bool) {
+        guard hasPlacement, let placement, display.domainSelection.activeModuleID == BuiltinCatalog.memo else { return }
+        let id = placement.screen.id
+        if ended && value == start {
+            clearNotebookPreview(refit: true)
+            return
+        }
+        notebookPreviewDisplay = id
+        host.previewNotebookHeight(value, on: id)
+        place(on: placement.screen, primary: placement.primary, content: placement.content)
+        guard ended else { return }
+        notebookCommitPending = true
+        let generation = UUID()
+        notebookResizeGeneration = generation
+        Task { [weak self, host] in
+            _ = await host.updateDisplaySettings(id: id) { $0.notebookHeight = value }
+            guard let self, generation == notebookResizeGeneration else { return }
+            clearNotebookPreview(refit: true)
+        }
+    }
+
+    private func clearNotebookPreview(refit: Bool) {
+        notebookResizeGeneration = UUID()
+        notebookCommitPending = false
+        guard let id = notebookPreviewDisplay else { return }
+        notebookPreviewDisplay = nil
+        host.previewNotebookHeight(nil, on: id)
+        if refit { scheduleContentRefit() }
     }
 
     private func resize(to value: CGFloat, from start: CGFloat, ended: Bool) {
@@ -504,6 +592,9 @@ public final class EdgeWindowController: NSWindowController {
         // A hidden surface no longer owns a resize gesture. Retire it before
         // orderOut so a queued release cannot save the abandoned preview.
         resizeGrip.cancelDrag()
+        notebookGrip.cancelDrag()
+        notebookGrip.removeFromSuperview()
+        clearNotebookPreview(refit: false)
         (window as? EdgePanel)?.cancelFloatingDrag()
         updateInteraction(hidden: true)
         if window?.isVisible == true { window?.orderOut(nil) }
