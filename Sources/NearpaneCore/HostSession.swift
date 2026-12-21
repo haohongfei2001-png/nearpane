@@ -291,6 +291,10 @@ public final class HostSession {
     public func setCandidateTrayConnected(_ connected: Bool) async {
         await persistSettings(change: { $0.candidateTrayConnected = connected })
     }
+    public func updatePaneAppearance(_ change: @escaping @MainActor (inout PaneAppearance) -> Void) async {
+        await persistSettings(updatePresentation: false, change: { change(&$0.paneAppearance) })
+    }
+
     public func setAccent(_ accent: ProductAccent) async {
         await persistSettings(updatePresentation: false, change: { $0.accent = accent })
     }

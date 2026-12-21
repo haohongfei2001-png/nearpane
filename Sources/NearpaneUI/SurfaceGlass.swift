@@ -230,9 +230,12 @@ struct SurfaceGlass: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var opaque
 
+    @Environment(\.paneAppearance) private var appearance
+
     var body: some View {
         SurfaceGlassRendering(radius: radius, settings: settings, role: role, dark: scheme == .dark,
-                              increasedContrast: contrast == .increased, reduceTransparency: opaque)
+                              increasedContrast: contrast == .increased || appearance.highContrast,
+                              reduceTransparency: opaque || appearance.opaque)
     }
 }
 

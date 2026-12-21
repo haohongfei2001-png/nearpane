@@ -60,7 +60,8 @@ public struct BundledDomainVersions: View {
 
 public struct SettingsView: View {
     @Environment(\.colorSchemeContrast) private var sidebarContrast
-    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.accessibilityReduceTransparency) private var systemSolid
+    private var solid: Bool { systemSolid || host.configuration.paneAppearance.opaque }
     @SettingsState private var showsPlacementHelp = false
     private let host: HostSession
     private let navigation: SettingsNavigation
@@ -87,7 +88,8 @@ public struct SettingsView: View {
         self.moduleSwitches = domains?.moduleSwitches ?? ModuleSwitchCoordinator()
     }
 
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) private var systemScheme
+    private var colorScheme: ColorScheme { host.configuration.paneAppearance.scheme ?? systemScheme }
 
     /// Keep both panes growing as the window widens. SwiftUI places the shared
     /// boundary on the display grid, without a 20 pt jump at the old breakpoint.
@@ -149,6 +151,7 @@ public struct SettingsView: View {
             LinearGradient(colors: [glass.opacity(solid ? 1 : 0.28), glass.opacity(solid ? 1 : 0.09),
                                     glass.opacity(solid ? 1 : 0.23)], startPoint: .topLeading, endPoint: .bottomTrailing)
         }
+        .paneAppearance(host.configuration.paneAppearance)
         .nativeVerificationAccessibility()
     }
 
@@ -354,7 +357,7 @@ public struct SettingsView: View {
                 }
             }
             .overlay(alignment: .leading) {
-                if selected && compact && sidebarContrast == .increased {
+                if selected && compact && (sidebarContrast == .increased || host.configuration.paneAppearance.highContrast) {
                     Capsule().fill(.primary).frame(width: 3, height: 18)
                 }
             }

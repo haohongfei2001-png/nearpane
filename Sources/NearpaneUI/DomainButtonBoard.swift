@@ -364,11 +364,13 @@ private struct DomainKeyFinish: ButtonStyle {
     @Environment(\.displayScale) private var displayScale
 
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.accessibilityReduceTransparency) private var systemSolid
+    @Environment(\.paneAppearance) private var appearance
 
     func makeBody(configuration: Configuration) -> some View {
         let dark = scheme == .dark
-        let edge = contrast == .increased
+        let edge = contrast == .increased || appearance.highContrast
+        let solid = systemSolid || appearance.opaque
         let down = configuration.isPressed
         let fill: Color = selected
             ? (dark ? Color(white: 0.32) : .white).opacity(solid ? 1 : 0.80)

@@ -56,6 +56,8 @@ struct PanelGlassEditor: View {
     let apply: @MainActor (PanelGlassSettings) async -> Void
     @Environment(\.accessibilityReduceTransparency) private var reduced
     @GlassState private var edit = PanelGlassEditSession()
+    @GlassState private var tracking = false
+    @Environment(\.paneAppearance) private var appearance
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -73,27 +75,27 @@ struct PanelGlassEditor: View {
                 }.pickerStyle(.segmented).labelsHidden()
                     .accessibilityIdentifier("glass-mode")
             }
-            if let transparency = saved.overallTransparency {
-                Slider(value: Binding(get: { edit.draft?.overallTransparency ?? min(100, max(0, transparency)) },
+            HStack(spacing: 14) {
+                Slider(value: Binding(get: { edit.draft?.overallTransparency ?? saved.overallTransparency ?? 24 },
                     set: { value in
                         var next = saved
-                        next.overallTransparency = value
+                        next.overallTransparency = value.rounded()
                         edit.change(next, preview: preview)
-                    }), in: 0...100, step: 5,
-                    onEditingChanged: { editing in
+                        if !tracking { edit.commit(saved: saved, preview: preview, apply: apply) }
+                    }), in: 0...100, onEditingChanged: { editing in
+                        tracking = editing
                         if editing { edit.begin() }
                         else { edit.commit(saved: saved, preview: preview, apply: apply) }
                     })
                     .accessibilityLabel("侧栏透明度").accessibilityIdentifier("glass-overall")
-                HStack { Text("更清晰"); Spacer(); Text("更通透") }
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("\(Int((edit.draft?.overallTransparency ?? saved.overallTransparency ?? 24).rounded()))%")
+                    .monospacedDigit().frame(width: 58, height: 26)
+                    .background(.primary.opacity(0.04), in: .rect(cornerRadius: 8))
             }
-            if reduced {
-                Text("系统已开启「降低透明度」。").font(.caption).foregroundStyle(.secondary)
-            }
+            .disabled(reduced || appearance.opaque)
         }
         .onChange(of: withdrawal) { _, _ in edit.withdraw(preview: preview) }
-        .onExitCommand { edit.withdraw(preview: preview) }
-        .onDisappear { edit.withdraw(preview: preview) }
+        .onExitCommand { tracking = false; edit.withdraw(preview: preview) }
+        .onDisappear { tracking = false; edit.withdraw(preview: preview) }
     }
 }

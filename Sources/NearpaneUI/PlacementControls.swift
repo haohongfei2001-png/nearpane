@@ -15,6 +15,8 @@ struct PreferenceCapsule: ViewModifier {
 }
 
 struct PreferenceGroup<Content: View>: View {
+    @Environment(\.paneAppearance) private var appearance
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
     @ViewBuilder let content: () -> Content
     var body: some View {
@@ -23,8 +25,9 @@ struct PreferenceGroup<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 let shape = RoundedRectangle(cornerRadius: 17, style: .continuous)
+                let strong = appearance.highContrast || contrast == .increased
                 shape.fill(.white.opacity(scheme == .dark ? 0.075 : 0.74))
-                    .overlay(shape.strokeBorder(.primary.opacity(0.09), lineWidth: 0.7))
+                    .overlay(shape.strokeBorder(.primary.opacity(strong ? 0.46 : 0.09), lineWidth: strong ? 1 : 0.7))
             }
     }
 }

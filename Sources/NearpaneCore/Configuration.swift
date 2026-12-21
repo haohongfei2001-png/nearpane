@@ -22,6 +22,15 @@ enum QuickNotesModuleMigration {
     static func merge(_ saved: [ModulePreference]) -> [ModulePreference] { saved }
 }
 
+/// Local overrides only. The system's accessibility settings always win.
+public struct PaneAppearance: Codable, Equatable, Sendable {
+    public enum Mode: String, Codable, CaseIterable, Sendable { case system, light, dark }
+    public var mode: Mode = .system
+    public var opaque = false
+    public var highContrast = false
+    public init() {}
+}
+
 public struct HostConfiguration: Codable, Equatable, Sendable {
     public static let schemaVersion = 1
     public var version = schemaVersion
@@ -42,6 +51,7 @@ public struct HostConfiguration: Codable, Equatable, Sendable {
     public var modules: [ModulePreference] = []
     public var clockTimeZoneID: String?
     public var accent: ProductAccent = .system
+    public var paneAppearance = PaneAppearance()
     public var fixture: DesktopFixture = .internalScopes3Plus1
 
     public init() {}
@@ -69,6 +79,7 @@ public struct HostConfiguration: Codable, Equatable, Sendable {
         clockTimeZoneID = clockZone.flatMap { TimeZone.knownTimeZoneIdentifiers.contains($0) ? $0 : nil }
         fixture = try c.decode(DesktopFixture.self, forKey: .fixture)
         accent = try c.decodeIfPresent(ProductAccent.self, forKey: .accent) ?? .system
+        paneAppearance = try c.decodeIfPresent(PaneAppearance.self, forKey: .paneAppearance) ?? .init()
     }
 
     public func validated() throws -> Self {
