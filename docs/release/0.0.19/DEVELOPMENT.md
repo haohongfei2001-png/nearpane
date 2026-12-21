@@ -296,3 +296,12 @@ f2b81e2b 延用原有登录数据分区。由单个原生窗口承载主视图�
 - macOS 27，Electron 45.8.2。先按现有方式签名构建 `scripts/dot-chromium/build.py --fixture`，再单独运行 `python3 scripts/dot-chromium/fixture.py --platform`。独立进程、内存分区、本机回环测试站点和一次性随机测试标识。不注册通行密钥，不访问真实登录页。日常构建与普通离线回归均不启用该试验。
 - 连续三次开启平台选项后，网页可用性查询从 false 变为 true，但测试请求在 6、5、5 毫秒后返回 NotAllowedError，同时记录到 ASAuthorizationError 1004。关闭后可用性查询恢复 false。这里验证的是 localhost 不具有网站关联时的失败路径，不能据此认定 Apple 官网返回同一错误，也不代表 Touch ID 已认证。
 - 单独核对开发包内嵌组件签名。未含关联域、应用标识或浏览器公钥凭证权限，未嵌入描述文件。按 [Electron 平台认证说明](https://www.electronjs.org/docs/latest/api/app#appconfigurewebauthnoptions-macos)，网站须通过 webcredentials 认可该应用，普通应用签名无法单方完成。另一条路径是符合 [Apple 浏览器要求](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.web-browser.public-key-credential) 的浏览器取得专门授权和相应实现。当前受限面板不具备这些条件。设备本地 Touch ID 注册也不能代替原有系统通行密钥。开发包保持现有快速拒绝逻辑，未变更账号或登录资料。
+
+<a id="visual-019-gui"></a>
+
+### 2026-12-22 · 精修界面回归记录
+
+- e34daffa 采用 AppKit 滑块和弹出菜单。macOS 27 上的离屏面板按 790 × 604 pt、侧栏 256 pt 和紧凑窗口观察，宽度单元格、透明度增量、强调色和降低透明度下的禁用状态符合预期。面板不能取得键盘焦点。该记录只覆盖控件和布局。
+- 6fbe5087 的 Mac 全量回归实际通过 2,036 项，跳过 18 项，未观察到失败。记事本查找焦点、按钮板和新增控件用例均通过。首轮测试出现过额外输入，仍需保留原机交叉切窗和输入法组合态验证。16 项精修专项和 5 项 dot 策略测试独立执行，不与全量累加。Apple silicon 开发包 0.0.19（140）验证了 56 项资源、应用和内嵌 Chromium 组件签名及四份组件源码。未替换日常安装。
+- [12998a6f 的云端回归](https://github.com/haohongfei2001-png/nearpane/actions/runs/50922165793) 实际通过 2,040 项源码测试，跳过 17 项。设置 139 项、模块生命周期 81 项、普通窗口 10 项检查通过。增量操作后宽度从 240 pt 变为 250 pt，磁盘回读一致。双面编辑、记事本恢复、浏览器全屏通过。稳定分支的云端包不代表内嵌 Chromium 开发包完成了首次登录。
+- 比较[历史通过记录](https://github.com/haohongfei2001-png/nearpane/actions/runs/50750038996)、[fd4c8246](https://github.com/haohongfei2001-png/nearpane/actions/runs/50914749469) 和上述 12998a6f。记事本前两次点按都在 (990, 643)，相机点击点均为 (990, 703)，相机区域均为 (962, 675, 56, 56)。后两轮在相机按下时没有本地事件。离屏 68 × 128 pt 按钮板的 30 轮应用内命中与操作检查通过，未经过系统鼠标分发。该项仍未通过，整轮云端结论保留失败。
