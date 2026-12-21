@@ -181,6 +181,139 @@ struct DomainButtonBoardTests {
         #expect(selection.activeModuleID == nil && selection.prefersColumn)
     }
 
+    @Test func emptyLibraryStaysReachableAcrossFailedInstallationAndPartialRecovery() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let installation = OfficialModuleStore(root: root.appendingPathComponent("Modules"),
+            catalog: nil, hostBuild: PublicReleasePreset.build)
+        let modules = EmbeddedModules(support: root.appendingPathComponent("Support"), testSession: root, installation: installation)
+        let memo = BuiltinCatalog.memo, tasks = BuiltinCatalog.tasks, camera = BuiltinCatalog.screenshots
+        var config = HostConfiguration()
+        config.modules = [memo, tasks, camera, BuiltinCatalog.lyrics].map { .init(id: $0, enabled: false) }
+        let host = modules.makeHost(store: MemoryConfigurationStore(config))
+        await host.start()
+        defer { if host.isRunning { host.stop() } }
+        let switches = modules.moduleSwitches
+        let nav = SettingsNavigation()
+        nav.showNotebookLibrary()
+        let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
+            previewExposure: SettingsPreviewExposure(), navigation: nav, domains: modules, placementChanged: {})
+        let panel = makePanel(selection: DualSurfaceSelection(), host: host)
+        defer { panel.orderOut(nil); panel.close() }
+        let view = NSHostingView(rootView: settings.frame(width: 870, height: 640)
+            .environment(\.accessibilityEnabled, true).transaction { $0.disablesAnimations = true })
+        view.sizingOptions = []
+        panel.contentView = view
+        panel.setContentSize(NSSize(width: 870, height: 640))
+        func archives() -> [SettingsPage] { settings.availablePages.filter { $0.section == .library } }
+        try #require(archives().isEmpty)
+        let empty = try await requireNode("empty-library-modules", in: panel)
+        #expect(nav.section == .library)
+        _ = Self.press(empty)
+        try #require(nav.section == .modules)
+        switches.download(camera, host: host, modules: modules)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while switches.changing.contains(camera), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(switches.issues[camera] != nil && !switches.changing.contains(camera))
+        nav.select(.library)
+        _ = try await requireNode("empty-library-modules", in: panel)
+        #expect(nav.section == .library && archives().isEmpty)
+        await switches.setEnabled(tasks, true, host: host, modules: modules)
+        let limit = ContinuousClock.now.advanced(by: .seconds(2))
+        while nav.page != .tasksArchive, ContinuousClock.now < limit {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(nav.page == .tasksArchive && archives() == [.tasksArchive])
+        await switches.setEnabled(memo, true, host: host, modules: modules)
+        nav.select(.modules)
+        nav.select(.library)
+        #expect(nav.page == .memoArchive && archives().contains(.memoArchive))
+        #expect(!archives().contains(.screenshotArchive))
+        await switches.setEnabled(memo, false, host: host, modules: modules)
+        await switches.setEnabled(tasks, false, host: host, modules: modules)
+        _ = try await requireNode("empty-library-modules", in: panel)
+        #expect(nav.section == .library && archives().isEmpty)
+        host.stop()
+        await modules.finishStopping()
+    }
+
+    #if canImport(NearpaneVoice)
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"] != nil))
+    func firstSwitchAfterOfflineRecoveryAcceptsOnePressAndKeepsTheRestoredModule() async throws {
+        let path = try #require(ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"])
+        let app = try #require(Bundle(path: path))
+        // A /var alias is intentionally rejected by the signed installer.
+        let directory = try #require(realpath(FileManager.default.temporaryDirectory.path, nil))
+        defer { free(directory) }
+        let root = URL(fileURLWithPath: String(cString: directory), isDirectory: true)
+            .appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let support = root.appendingPathComponent("Nearpane")
+        let installation = OfficialModuleStore(root: support.appendingPathComponent("Modules"), bundle: app)
+        let camera = BuiltinCatalog.screenshots, memo = BuiltinCatalog.memo
+        await installation.prepare()
+        try #require(installation.hasBundledArchive(camera) && !installation.isInstalled(camera))
+        let modules = EmbeddedModules(support: support, testSession: root, installation: installation)
+        var config = HostConfiguration()
+        config.modules = [memo, BuiltinCatalog.tasks, camera, BuiltinCatalog.lyrics].map {
+            .init(id: $0, enabled: $0 != BuiltinCatalog.lyrics)
+        }
+        let host = modules.makeHost(store: MemoryConfigurationStore(config))
+        await host.start()
+        defer { if host.isRunning { host.stop() } }
+        let switches = modules.moduleSwitches
+        let selection = modules.domainSelection
+        let panel = makePanel(selection: selection, host: host,
+            preferences: config.modules.filter(\.enabled), modules: modules)
+        defer { panel.orderOut(nil); panel.close() }
+        let button = try await requireNode("nearpane-domain-" + camera, in: panel)
+        try #require(Self.press(button))
+        #expect(selection.activeModuleID == nil)
+        func anchor(in view: NSView) -> ModuleRecoveryPopoverAnchor? {
+            if let found = view as? ModuleRecoveryPopoverAnchor { return found }
+            for child in view.subviews {
+                if let found = anchor(in: child) { return found }
+            }
+            return nil
+        }
+        let content = try #require(panel.contentView)
+        func popoverVisible() -> Bool { anchor(in: content)?.isPresenting == true }
+        let show = ContinuousClock.now.advanced(by: .seconds(2))
+        while !popoverVisible(), ContinuousClock.now < show {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(popoverVisible())
+        switches.download(camera, host: host, modules: modules)
+        let limit = ContinuousClock.now.advanced(by: .seconds(10))
+        while switches.changing.contains(camera), ContinuousClock.now < limit {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(installation.isInstalled(camera))
+        #expect(!switches.changing.contains(camera) && switches.issues[camera] == nil)
+        #expect(!ModulePresentation.needsRecovery(camera, registry: host.registry, installation: installation))
+        let close = ContinuousClock.now.advanced(by: .seconds(2))
+        while popoverVisible(), ContinuousClock.now < close {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(!popoverVisible())
+        let notebook = try await requireNode("nearpane-domain-" + memo, in: panel)
+        #expect(Self.press(notebook))
+        #expect(selection.activeModuleID == memo)
+        for value in [false, true] {
+            await switches.setEnabled(camera, value, host: host, modules: modules)
+            #expect(host.configuration.modules.first(where: { $0.id == camera })?.enabled == value)
+            #expect(host.registry.preferences.first(where: { $0.id == camera })?.enabled == value)
+            #expect(selection.activeModuleID == memo && switches.issues[camera] == nil)
+        }
+        #expect(!ModulePresentation.needsRecovery(camera, registry: host.registry, installation: installation))
+        host.stop()
+        await modules.finishStopping()
+    }
+    #endif
+
     @Test func moduleTitlesOnlyOfferReachableContentAndLeaveDisabledControlsAvailable() async throws {
         let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
             coreFactories: [BuiltinCatalog.lyrics: { RecoveryMusicModule() }], publicRelease: true)
@@ -320,7 +453,7 @@ struct DomainButtonBoardTests {
         let status = try await requireNode("nearpane-lyrics-idle-status", in: panel)
         let statusLabel = try #require(status as? NSTextField)
         #expect(!statusLabel.stringValue.isEmpty && !statusLabel.visibleRect.isEmpty)
-        #expect(statusLabel.accessibilityValue() as? String == statusLabel.stringValue)
+        #expect(statusLabel.accessibilityValue() == statusLabel.stringValue)
         let playerNode = try await requireNode("nearpane-lyrics-idle-player", in: panel)
         // AppKit may expose the popup's cell as its accessibility object.
         // Exercise the live control, independent of the AX wrapper class.
