@@ -14,3 +14,19 @@ test('reject external programs, plain HTTP, userinfo and unrelated hosts', () =>
     'https://chatgpt.com.example.org','https://appleid.apple.com@other.example',
     'https://example.org@chatgpt.com', 'about:blank', '']) assert.equal(trusted(url), false)
 })
+
+const { loginHint, loginBounds } = require('./policy.cjs')
+test('only authentication pages show a passkey hint', () => {
+  assert.match(loginHint(new URL('https://appleid.apple.com/')), /Apple 账户密码/)
+  assert.match(loginHint(new URL('https://auth.openai.com/')), /通过 Apple/)
+  assert.equal(loginHint(new URL('https://chatgpt.com/dots')), '')
+  assert.equal(loginHint(new URL('https://chatgpt.com/authors')), '')
+})
+test('login expands inward on either edge, clamped on a narrow second display', () => {
+  const left = {x: -1440, y: 20, width: 420, height: 700}
+  const right = { ...left, x: -420 }
+  const area = {x: -1440, y: 10, width: 1440, height: 890}
+  assert.deepEqual(loginBounds(left, area), { ...left, width: 800 })
+  assert.deepEqual(loginBounds(right, area), { ...right, x: -800, width: 800 })
+  assert.deepEqual(loginBounds(right, { ...area, x: -600, width: 600 }), { ...right, x: -600, width: 600 })
+})

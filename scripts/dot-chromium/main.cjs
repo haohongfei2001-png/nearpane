@@ -1,131 +1,260 @@
 'use strict'
-const { app, BrowserWindow, Menu, screen, session } = require('electron')
+const { app, BrowserWindow, Menu, screen, session, WebContentsView, ipcMain } = require('electron')
+const path = require('node:path')
 const readline = require('node:readline')
-const { trusted } = require('./policy.cjs')
+const { trusted, loginHint, loginBounds } = require('./policy.cjs')
 
-// Only this fixed entry is packaged. A separate offline test build replaces
-// the entry point, never the URLs of a running production panel.
 const home = 'https://chatgpt.com/dots'
 const partition = 'persist:dot'
 const preferences = {
-  partition, sandbox: true, contextIsolation: true, webSecurity: true,
-  nodeIntegration: false, nodeIntegrationInWorker: false,
-  webviewTag: false, devTools: false, navigateOnDragDrop: false,
-  allowRunningInsecureContent: false
+  sandbox: true, contextIsolation: true, webSecurity: true, nodeIntegration: false,
+  nodeIntegrationInWorker: false, webviewTag: false, devTools: false,
+  navigateOnDragDrop: false, allowRunningInsecureContent: false
 }
 
 app.enableSandbox()
 app.setName('Nearpane Dot')
 if (!app.requestSingleInstanceLock()) app.exit(1)
-let panel, popup, store, quitting = false
-const active = () => popup || panel
+let panel, root, popup, store, quitting = false, ready = false, message = ''
+let sized = false, beforeLogin
+function fitLogin() {
+  if (sized) return
+  const login = active().hint && !active().paintingError
+  if (login && !beforeLogin) {
+    beforeLogin = panel.getBounds()
+    panel.setBounds(loginBounds(beforeLogin, screen.getDisplayMatching(beforeLogin).workArea))
+  } else if (!login && beforeLogin && !popup) {
+    const previous = beforeLogin
+    beforeLogin = undefined
+    panel.setBounds(previous)
+  }
+}
+const active = () => popup || root
+
 function finish() {
   if (quitting) return
   quitting = true
   store?.flushStorageData()
-  // Flush the Chromium store without reading, exporting or extending any cookies.
   Promise.resolve(store?.cookies.flushStore()).catch(() => {}).finally(() => {
-    if (popup && !popup.isDestroyed()) popup.destroy()
+    for (const page of [popup, root]) {
+      if (page?.webContents && !page.webContents.isDestroyed()) page.webContents.close()
+    }
     if (panel && !panel.isDestroyed()) panel.destroy()
     app.quit()
   })
 }
-function show(frame) {
-  if (!panel || quitting) return
-  if (frame) panel.setBounds(frame)
-  panel.show()
-  popup?.show()
-  active().focus()
+function focusPage() {
+  if (!quitting && panel.isVisible() && !active().webContents.isDestroyed()) active().webContents.focus()
 }
-function hide() {
-  popup?.hide()
-  panel?.hide()
+function show(frame) {
+  if (quitting) return
+  if (frame) {
+    if (sized) {
+      const area = screen.getDisplayMatching(frame).workArea
+      const [width, height] = panel.getSize()
+      frame.x = Math.max(area.x, Math.min(frame.x + frame.width - width, area.x + area.width - width))
+      frame.y = Math.max(area.y, Math.min(frame.y, area.y + area.height - height))
+      frame.width = Math.min(width, area.width)
+      frame.height = Math.min(height, area.height)
+    }
+    if (beforeLogin && !sized) {
+      beforeLogin = frame
+      frame = loginBounds(frame, screen.getDisplayMatching(frame).workArea)
+    }
+    panel.setBounds(frame)
+  }
+  if (panel.isMinimized()) panel.restore()
+  panel.show()
+  panel.focus()
+  focusPage()
 }
 function command(line) {
   if (line === 'quit') return finish()
-  if (line === 'hide') return hide()
+  if (line === 'hide') return panel.hide()
   if (line === 'show') return show()
   if (!/^show( -?\d{1,6}){4}$/.test(line)) return
   const [x, y, width, height] = line.slice(5).split(' ').map(Number)
   if (width >= 320 && width <= 1800 && height >= 260 && height <= 3000) show({ x, y, width, height })
 }
-function loadHome() {
-  if (popup) popup.destroy()
-  panel.loadURL(home).catch(() => {})
+function layout() {
+  if (quitting || !root) return
+  const page = active()
+  const [width, height] = panel.getContentSize()
+  const top = page.hint || message || page.slow || popup ? 40 : 0
+  page.setBounds({ x: 0, y: top, width, height: Math.max(1, height - top) })
 }
-function configure(win, child) {
-  const wc = win.webContents
-  const title = url => win.setTitle(trusted(url) ? 'dot · ' + new URL(url).hostname : 'Nearpane · dot')
-  win.on('page-title-updated', e => e.preventDefault())
-  wc.on('did-navigate', (_, url) => title(url))
-  wc.on('did-fail-load', (_, code, __, ___, main) => {
-    if (main && code !== -3 && !win.isDestroyed()) win.setTitle('dot · 载入失败，请在菜单中返回 dot')
+function render() {
+  if (quitting || !root) return
+  const page = active()
+  fitLogin()
+  const notice = message || page.slow || page.hint
+  const label = popup ? '返回上一步' : page.paintingError ? '重新打开' : notice ? '返回 dot' : ''
+  panel.setTitle(page.host ? 'dot · ' + page.host : 'Nearpane · dot')
+  if (ready) panel.webContents.send('dot-status', notice || (popup ? '登录' : '正在打开 dot…'), label, !page.painted && !page.paintingError)
+  page.setVisible(page.painted)
+  layout()
+}
+function dismissChild(child) {
+  if (quitting || !child || child !== popup) return
+  popup = undefined
+  clearTimeout(child.timer)
+  if (!panel || panel.isDestroyed()) return
+  panel.contentView.removeChildView(child)
+  if (child.webContents && !child.webContents.isDestroyed()) child.webContents.close()
+  message = ''
+  render()
+  focusPage()
+}
+function loadHome() {
+  dismissChild(popup)
+  message = ''
+  root.webContents.loadURL(home).catch(() => {})
+}
+function notify(text) {
+  message = text
+  render()
+}
+function createPage(options = {}, child = false) {
+  // Preserve Chromium's supplied opener and request; a child occupies the
+  // existing content area and never creates a second system window.
+  const webPreferences = { ...options.webPreferences, ...preferences, partition }
+  delete webPreferences.preload
+  const page = new WebContentsView(child ? { webPreferences, webContents: options.webContents } : { webPreferences })
+  const wc = page.webContents
+  if (wc.session !== store) throw new Error('Unexpected dot website partition')
+  page.painted = false
+  page.hint = page.slow = page.host = ''
+  page.setVisible(false)
+  if (child) {
+    popup = page
+    root.setVisible(false)
+    wc.once('destroyed', () => dismissChild(page))
+  } else root = page
+  panel.contentView.addChildView(page)
+  render()
+  function clearDelay() {
+    clearTimeout(page.timer)
+    page.slow = ''
+  }
+  function started() {
+    clearDelay()
+    if (page === active()) message = ''
+    if (page.paintingError) {
+      page.paintingError = false
+      page.hint = ''
+      if (page === active()) render()
+    }
+    page.timer = setTimeout(() => {
+      page.slow = '页面加载较慢，可稍候或返回。'
+      if (page === active()) render()
+    }, 12000)
+  }
+  function committed(url) {
+    if (trusted(url)) {
+      if (page === active()) message = ''
+      const u = new URL(url)
+      page.host = u.hostname
+      page.hint = loginHint(u)
+      page.paintingError = false
+    }
+    if (page === active()) render()
+  }
+  function failed() {
+    clearDelay()
+    page.painted = false
+    page.paintingError = true
+    page.hint = '页面未能载入，请检查网络后重试。'
+    if (page === active()) render()
+  }
+  wc.on('did-start-navigation', e => { if (e.isMainFrame && !e.isSameDocument) started() })
+  wc.on('did-navigate', (_, url) => committed(url))
+  wc.on('did-navigate-in-page', (_, url, main) => { if (main) committed(url) })
+  wc.on('dom-ready', () => {
+    clearDelay()
+    if (page.paintingError) return
+    page.painted = true
+    if (page === active()) { render(); focusPage() }
   })
-  wc.on('will-attach-webview', e => e.preventDefault())
-  wc.on('will-frame-navigate', details => {
-    const url = details.url
-    if (details.isMainFrame ? !(trusted(url) || (child && url === 'about:blank'))
-      : !/^(https:|about:|blob:|data:)/i.test(url)) details.preventDefault()
+  wc.on('did-fail-load', (_, code, __, ___, main) => { if (main && code !== -3) failed() })
+  wc.on('render-process-gone', failed)
+  wc.on('destroyed', clearDelay)
+  wc.on('will-attach-webview', event => event.preventDefault())
+  wc.on('will-frame-navigate', event => {
+    if (event.isMainFrame ? !(trusted(event.url) || (child && event.url === 'about:blank'))
+      : !/^(https:|about:|blob:|data:)/i.test(event.url)) {
+      event.preventDefault()
+      if (event.isMainFrame && page === active()) notify('此链接不在 dot 登录范围内。')
+    }
   })
   wc.on('will-redirect', event => {
-    if (event.isMainFrame ? !trusted(event.url) : !event.url.startsWith('https:')) event.preventDefault()
+    if (event.isMainFrame ? !trusted(event.url) : !event.url.startsWith('https:')) {
+      event.preventDefault()
+      if (event.isMainFrame && page === active()) notify('已停止前往登录范围外的页面。')
+    }
   })
   wc.setWindowOpenHandler(({ url, referrer }) => {
-    if (child || popup || !trusted(wc.getURL()) || (referrer.url && !trusted(referrer.url)) ||
-        !(url === 'about:blank' || trusted(url))) return { action: 'deny' }
-    // Let Chromium create the child. Replaying the request would lose the
-    // opener and POST body required by identity providers.
-    return { action: 'allow', overrideBrowserWindowOptions: {
-      ...panel.getBounds(), parent: panel, show: false, frame: true,
-      resizable: true, title: 'Nearpane · dot', webPreferences: preferences
-    } }
+    if (child || popup || !trusted(wc.getURL()) || (referrer?.url && !trusted(referrer.url)) ||
+        !(url === 'about:blank' || trusted(url))) {
+      if (page === active()) notify('此窗口无法打开该链接。')
+      return { action: 'deny' }
+    }
+    return { action: 'allow', createWindow: opts => createPage(opts, true).webContents }
   })
-  wc.on('did-create-window', w => {
-    if (child || popup || w.webContents.session !== store) return w.destroy()
-    popup = w
-    configure(w, true)
-    w.once('closed', () => {
-      popup = undefined
-      if (!quitting && panel && !panel.isDestroyed() && panel.isVisible()) panel.focus()
-    })
-    if (panel.isVisible()) w.show()
-  })
+  return page
 }
 app.on('window-all-closed', finish)
-app.on('before-quit', event => {
-  if (!quitting) { event.preventDefault(); finish() }
-})
+app.on('before-quit', e => { if (!quitting) { e.preventDefault(); finish() } })
 app.whenReady().then(() => {
   app.dock?.hide()
   store = session.fromPartition(partition)
   store.setPermissionCheckHandler(() => false)
   store.setPermissionRequestHandler((_, __, respond) => respond(false))
-  store.on('will-download', event => event.preventDefault())
+  store.on('will-download', event => { event.preventDefault(); notify('此窗口不支持下载。') })
   panel = new BrowserWindow({
     show: false, title: 'Nearpane · dot', width: 420, height: 700,
     minWidth: 350, minHeight: 320, alwaysOnTop: true, fullscreenable: false,
-    webPreferences: preferences
+    acceptFirstMouse: true, minimizable: false,
+    webPreferences: { ...preferences, partition: 'dot-controls', preload: path.join(__dirname, 'controls.cjs') }
   })
-  configure(panel, false)
+  // Only signed local controls use a preload. Remote views cannot navigate
+  // the controls or ask the host to load an arbitrary URL.
+  panel.webContents.on('will-navigate', e => e.preventDefault())
+  panel.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  panel.webContents.on('did-finish-load', () => { ready = true; render() })
+  ipcMain.on('dot-return', e => {
+    if (e.sender !== panel.webContents || e.senderFrame !== panel.webContents.mainFrame) return
+    if (popup) dismissChild(popup)
+    else loadHome()
+  })
+  const controls = require('node:fs').readFileSync(path.join(__dirname, 'controls.html'), 'utf8')
+  panel.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(controls))
+  panel.on('resize', layout)
+  panel.on('will-resize', () => { sized = true; beforeLogin = undefined })
+  panel.on('will-move', () => { beforeLogin = undefined; sized = true })
   panel.on('close', e => { if (!quitting) { e.preventDefault(); finish() } })
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'Nearpane Dot', submenu: [{ label: '关闭 dot', click: finish }] },
     { role: 'editMenu' },
     { label: 'dot', submenu: [
       { label: '返回 dot', click: loadHome },
-      { label: '后退', click() { const h = active().webContents.navigationHistory; if (h.canGoBack()) h.goBack() } },
+      { label: '后退', click() {
+        const h = active().webContents.navigationHistory
+        if (h.canGoBack()) h.goBack()
+        else if (popup) dismissChild(popup)
+      } },
       { label: '切换宽度', click() {
-        const w = active(), b = w.getBounds(), s = screen.getDisplayMatching(b).workArea
+        const b = panel.getBounds(), s = screen.getDisplayMatching(b).workArea
         const width = Math.min(s.width, b.width < 720 ? 960 : 420)
         const x = Math.max(s.x, Math.min(b.x + b.width - width, s.x + s.width - width))
-        w.setBounds({ ...b, x, width })
+        sized = true
+        beforeLogin = undefined
+        panel.setBounds({ ...b, x, width })
       } }
     ] }
   ]))
-  // The owning Nearpane process is the only control channel. No local web
-  // server, remote debugging, preload script or page-to-host bridge.
   const input = readline.createInterface({ input: process.stdin, terminal: false })
   input.on('line', command)
   input.on('close', finish)
+  createPage()
   loadHome()
 })

@@ -44,7 +44,7 @@ for f in ('LICENSE', 'LICENSES.chromium.html'):
 code = target / 'code'
 code.mkdir()
 (code / 'package.json').write_text('{"main":"main.cjs","name":"nearpane-dot","version":"0.0.19"}')
-for f in ('main.cjs','policy.cjs'):
+for f in ('main.cjs','policy.cjs','controls.html','controls.cjs'):
     shutil.copyfile(src / f, code / f)
 if offline:
     from fixture import prepare
