@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Stage signed offline fixtures in a separate DEBUG input, before ad-hoc packaging."""
+import argparse
 import importlib.util
 import json
 from pathlib import Path
@@ -13,13 +14,15 @@ release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
 
 
-def stage():
+def stage(source, output):
     require, cmd = release.require, release.cmd
-    source = ROOT / "build/debug/Nearpane.app"
-    output = ROOT / "build/stable-development"
     isolated = output / "isolated/Nearpane.app"
-    require(release.VERSION == "0.0.16" and not isolated.exists(),
-            "Expected a new isolated 0.0.16 development input")
+    require(source.name == "Nearpane.app" and source.is_dir() and not isolated.exists(),
+            "Expected an existing app and a fresh isolated development destination")
+    require(source.resolve() not in isolated.resolve().parents, "Do not stage fixtures inside the input")
+    info = release.info(source)
+    require((info["CFBundleShortVersionString"], info["CFBundleVersion"]) ==
+            (release.VERSION, str(release.BUILD)), "Engineering app does not match the current host")
     record = json.loads((ROOT / "docs/release/0.0.12/UPDATE-RELEASE.json").read_bytes())
     published = next(item for item in record["publicReleases"] if item["tag"] == "nearpane-modules-0.0.12-132")
     resources = source / "Contents/Resources"
@@ -64,4 +67,8 @@ def stage():
 
 
 if __name__ == "__main__":
-    stage()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-app", type=Path, default=ROOT / "build/debug/Nearpane.app")
+    parser.add_argument("--output", type=Path, default=ROOT / "build/stable-development")
+    args = parser.parse_args()
+    stage(args.source_app.resolve(), args.output.resolve())

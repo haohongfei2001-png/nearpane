@@ -136,7 +136,12 @@ public final class OfficialModuleStore {
         let catalog = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(OfficialModuleCatalog.self, from: $0) }
         let build = Int(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
         #if DEBUG
-        if build == PublicReleasePreset.build, PublicReleasePreset.version == "0.0.16",
+        // Only the specific engineering copy enrolled by the native test
+        // harness may use the two pinned, unmodified 132 archives.
+        if build == PublicReleasePreset.build,
+           bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == PublicReleasePreset.version,
+           let enrolled = ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"], !enrolled.isEmpty,
+           URL(fileURLWithPath: enrolled).standardizedFileURL.path == bundle.bundleURL.standardizedFileURL.path,
            let directory = bundle.resourceURL?.appendingPathComponent("DevelopmentModules"),
            FileManager.default.fileExists(atPath: directory.path) {
             self.init(root: root, catalog: catalog, hostBuild: build, bundledDirectory: directory)
