@@ -58,7 +58,7 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 正式版以 [139 分项实测](docs/release/0.0.18/VERIFIED.md) 为准。窗口恢复测试中清理成功只代表退出清理动作完成。该轮普通窗口几何检查失败，退出后的几何恢复未验完。分环境的权限测试不能代替同一次拒绝、重新授权和恢复。
 
-**NP-NOTE-SEARCH-FOCUS-001**（关联 NP-NOTE-IME-COMPOSITION-001）在 140 临时签名工程包 0ce40309、macOS 26.7.3 arm64 上完成[系统简体拼音验证](https://github.com/haohongfei2001-png/nearpane/actions/runs/50749153994/artifacts/17415409868)。查找首键、重开与已有查询单击焦点通过，正文组词结果与 TextEdit 对照一致，退出再启动保留全文。此范围关闭，保留第三方输入法、跨窗组合态撤销及数字选词的边界。
+**NP-NOTE-SEARCH-FOCUS-001**（关联 NP-NOTE-IME-COMPOSITION-001）在 140 临时签名工程包 163f456b、macOS 26.7.3 arm64 上完成[系统简体拼音验证](https://github.com/haohongfei2001-png/nearpane/actions/runs/50753677040/artifacts/17417262420)。查找首键、重开与已有查询单击焦点通过，正文组词结果与 TextEdit 对照一致，退出再启动保留全文。此范围关闭，保留第三方输入法、跨窗组合态撤销及数字选词的边界。
 
 ## 4. 其他明确的状态边界
 
