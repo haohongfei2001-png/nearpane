@@ -3785,3 +3785,9 @@ macOS 26.7.2（25G332），Apple 芯片，临时用户资料和开发工程包�
 - **系统拼音。** [第一次](https://github.com/haohongfei2001-png/nearpane/actions/runs/48910732049/artifacts/16588876838)在 macOS 26.7.3 arm64 的十次焦点读回和新进程全文均符合预期，但 TextEdit 对照只取得第二个窗口，记录 `referenceBlocked`，该运行未通过。 没有改代码和判定条件。[同包重跑](https://github.com/haohongfei2001-png/nearpane/actions/runs/48910732049/artifacts/16589070317)在 macOS 26.7.2 arm64 获取 TextEdit 同窗输入对照。保留查找词和已展开输入框各一次点击，均连续 5 次可编辑，未补点。简体拼音组合从 `ni hao` 到 `nihao` 与原生对照一致，退出重开后新进程 75 字符全文一致。
 
 **范围。** 工程包决策保持 HOLD。未执行 Developer ID 主程序签名、Apple 公证、正式发行或 132 → 133 更新。云端台前调度未开启，实体多显示器、录屏授权后真实截图、跨午夜与睡眠、长时间运行和历史堆损坏首因继续跟踪。独立桌面短测时长不计入整点巡检。
+
+## 2026-12-21 · 0.0.19（140）最小化与全屏控制板复测
+
+- **NP-014-EDGE-CLEARANCE-AND-ANCHOR-001、NP-STAGE-MANAGER-AVOIDANCE-001**　macOS 26.7.3（25G342）arm64，独立开发应用和临时签名工程包。[7c8b8e8c 旧路径](https://github.com/haohongfei2001-png/nearpane/actions/runs/50731761233/artifacts/17408559896)在 Chrome 全屏中把控制板从 y=593 拖到 507，离中心 21 pt 轻点后无法展开。0ce40309 去掉事件重放，保留同位置实测。[复测回执与原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/50733241489/artifacts/17410810349)记录全屏浏览器 34 项通过。8 组台前调度对照未见缩略图被覆盖。仍保留 NP-AVOIDANCE-CROSS-DISPLAY-001 的普通应用窗口恢复复查。
+- **NP-NOTE-SEARCH-FOCUS-001、NP-010-NOTE-BODY-VISIBILITY-001**　同次主窗口测试通过首次点击编辑、查找首键和关闭重开。未强制刷新主窗口，0、1、2、4 秒均显示两行中文，合成图组内相同。未覆盖系统拼音候选窗。**NP-TRAY-DRAG-CRASH-001** 同次独立接收端拖放通过，保留历史崩溃首因追踪。
+- **NP-011-OFFLINE-MODULE-001**　macOS 27.0（26A428）arm64，本机 a8f7b5fd 临时签名工程包和独立副本。复现并修正旧开发包版本条件。已校验原始 132 签名模块的离线安装、启动、移除、重开和恢复，132、133、134、136、139 截图兼容测试通过。详见[操作与证据边界](docs/release/0.0.19/DEVELOPMENT.md)。未执行发行或真实覆盖升级。
