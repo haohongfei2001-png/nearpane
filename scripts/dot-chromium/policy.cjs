@@ -14,10 +14,10 @@ exports.trusted = value => {
 // Nearpane's separate local status strip change while signing in.
 exports.loginHint = url => {
   if (url.hostname === 'appleid.apple.com' || url.hostname === 'account.apple.com')
-    return '此窗口暂不支持通行密钥，请用 Apple 账户密码。'
+    return '请用 Apple 账户密码登录，暂不支持通行密钥。'
   if (['auth.openai.com', 'auth0.openai.com', 'auth.chatgpt.com'].includes(url.hostname) ||
       url.pathname === '/auth' || url.pathname.startsWith('/auth/'))
-    return '通行密钥暂不可用。可选择“通过 Apple 继续”。'
+    return '请在当前窗口登录。'
   return ''
 }
 exports.loginBounds = (frame, area) => {

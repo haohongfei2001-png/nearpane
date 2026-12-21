@@ -8,6 +8,7 @@ import NearpaneCore
     private var process: Process?
     private var input: FileHandle?
     private var shown = false
+    private var lastShow = "show"
     var isVisible: Bool { shown && process?.isRunning == true }
 
     static func executable(in bundle: Bundle) -> URL? {
@@ -23,6 +24,11 @@ import NearpaneCore
     }
 
     func show(at placement: DotPlacement?) -> Bool {
+        lastShow = Self.command(at: placement)
+        return launchOrShow(retryIfBusy: true)
+    }
+
+    private func launchOrShow(retryIfBusy: Bool) -> Bool {
         if process?.isRunning != true {
             guard let executable = Self.executable(in: .main) else { return false }
             let child = Process()
@@ -36,11 +42,23 @@ import NearpaneCore
             child.environment = ProcessInfo.processInfo.environment.filter {
                 ["HOME", "TMPDIR", "PATH", "LANG", "USER", "LOGNAME", "__CF_USER_TEXT_ENCODING"].contains($0.key)
             }
+            if retryIfBusy {
+                // A just-closed helper may still be flushing its own profile.
+                // Only retry a denied single-instance lock, never a normal close.
+                child.terminationHandler = { [weak self] finished in
+                    guard finished.terminationReason == .exit, finished.terminationStatus == 73 else { return }
+                    Task { @MainActor [weak self] in
+                        try? await Task.sleep(for: .milliseconds(300))
+                        guard let self, self.process === finished, self.shown else { return }
+                        _ = self.launchOrShow(retryIfBusy: false)
+                    }
+                }
+            }
             do { try child.run() } catch { return false }
             input = writer
             process = child
         }
-        shown = send(Self.command(at: placement))
+        shown = send(lastShow)
         return shown
     }
 

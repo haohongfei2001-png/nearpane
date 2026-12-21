@@ -4,6 +4,7 @@ from pathlib import Path
 import os
 import subprocess
 import threading
+import time
 import uuid
 
 def prepare(code):
@@ -34,6 +35,11 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
       if (popup.getBounds().y !== 40) throw Error('overlay')
       if (!popup.hint || !beforeLogin) throw Error('login did not expand')
       if (panel.getSize()[0] !== Math.min(800,screen.getDisplayMatching(panel.getBounds()).workArea.width)) throw Error('layout')
+      for (const v of [root, popup]) {
+        const available = await v.webContents.executeJavaScript("typeof window.PublicKeyCredential")
+        console.log('offline passkey surface', available)
+        if (available !== 'undefined') throw Error('unsupported passkey surface advertised')
+      }
       const prior = beforeLogin
       panel.setSize(350, 500)
       layout()
@@ -44,6 +50,36 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
       await done
       if (popup || root.getBounds().y !== 0 || panel.getBounds().width !== prior.width) throw Error('parent not restored')
       console.log('PASS single-window child, narrow width, return and opener')
+      const base = require('./policy.cjs').base
+      const wc = root.webContents
+      const check = async (fn, why, ms = 2200) => {
+        const deadline = Date.now() + ms
+        while (!(await fn())) {
+          if (Date.now() > deadline) throw Error(why)
+          await new Promise(r => setTimeout(r, 30))
+        }
+      }
+      const localAction = () => ui("document.getElementById('return').textContent")
+      panel.emit('will-move')
+      await wc.loadURL(base + '/auth/choice')
+      if (!beforeLogin || panel.getSize()[0] < Math.min(800, screen.getDisplayMatching(panel.getBounds()).workArea.width)) throw Error('drag prevented login layout')
+      if (!await wc.executeJavaScript("document.images[0].naturalWidth === 32 && document.images[1].complete && !document.images[1].naturalWidth")) throw Error('image loading')
+      if (!await wc.executeJavaScript("document.querySelectorAll('button').length === 1 && !window.waiting")) throw Error('unexpected confirmation')
+      await wc.executeJavaScript("document.querySelector('button').click()")
+      await check(async () => await localAction() === '重新开始', 'missing exit for pending action')
+      wc.emit('unresponsive')
+      await check(() => ui("document.getElementById('note').textContent.includes('没有响应')"), 'stalled')
+      wc.emit('responsive')
+      const back = require('node:events').once(wc, 'did-finish-load')
+      await ui("document.getElementById('return').click()")
+      await back
+      if (wc.getURL() !== home || root.getBounds().y !== 0) throw Error('failed to recover')
+      console.log('PASS image success and 404, one choice, pending action and host return')
+      const slow = wc.loadURL(base + '/slow')
+      await check(() => ui("document.getElementById('note').textContent.includes('较慢')"), 'no slow feedback', 5500)
+      await slow
+      await check(async () => root.getBounds().y === 0 && !await localAction(), 'stale status after load')
+      console.log('PASS slow page warning and automatic recovery')
       finish()
     }
     qa().catch(e => {console.error(e.message);app.exit(2)})
@@ -61,7 +97,10 @@ if __name__ == '__main__':
         def log_message(self, *args): pass
         def do_GET(self):
             if self.path == '/':
-                assert tag+'session=temp' not in self.headers.get('Cookie','').split('; ')
+                # Returning to home inside one running helper retains the
+                # temporary test marker. A process restart must drop it.
+                temporary = tag+'session=temp' in self.headers.get('Cookie','').split('; ')
+                assert temporary == (return_test and bool(results))
                 results.append(tag+'=test' in self.headers.get('Cookie','').split('; '))
                 body = """<script>
                 if (!localStorage.getItem('MARKER')) {
@@ -75,6 +114,14 @@ if __name__ == '__main__':
                     fetch('/stored')
                 }
                 </script>""".replace('MARKER',tag)
+            elif self.path == '/auth/choice':
+                body = """<img src="/icon.svg"><img src="/absent.svg">
+                    <button onclick="window.waiting=true;this.disabled=true">Continue</button>"""
+            elif self.path == '/icon.svg':
+                body = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle r="10"/></svg>'
+            elif self.path == '/slow':
+                time.sleep(5)
+                body = '<p>Ready</p>'
             elif self.path == '/jump':
                 self.send_response(302)
                 self.send_header('Location', '/auth/popup')
@@ -94,7 +141,7 @@ if __name__ == '__main__':
                 self.send_error(404)
                 return
             self.send_response(200)
-            self.send_header('Content-Type','text/html')
+            self.send_header('Content-Type','image/svg+xml' if self.path == '/icon.svg' else 'text/html')
             self.send_header('Cache-Control','no-store')
             if self.path == '/':
                 self.send_header('Set-Cookie', f'{tag}session=temp; Path=/; HttpOnly; SameSite=Lax')
@@ -112,6 +159,12 @@ if __name__ == '__main__':
             try:
                 if not outcome.wait(10):
                     raise RuntimeError((child.poll(),results))
+                if not attempt:
+                    # A second host must not open the same profile while the
+                    # first instance owns it. Swift can retry only this exit.
+                    denied = subprocess.run([exe, str(server.server_port)], stdin=subprocess.DEVNULL, timeout=5)
+                    assert denied.returncode == 73, denied.returncode
+                    print('PASS busy helper signals the native host')
                 child.stdin.write(b'quit\n')
                 child.stdin.flush()
                 assert child.wait(timeout=8) == 0
@@ -119,11 +172,12 @@ if __name__ == '__main__':
                 if child.poll() is None: child.kill()
     assert results == [False,'/opener',True,'/stored'], results
     tag = "fixture"+uuid.uuid4().hex
+    results.clear()
     return_test = True
     with subprocess.Popen([exe, str(server.server_port)], stdin=subprocess.PIPE,
                           env=dict(os.environ, DOT_FIXTURE='return')) as proc:
         try:
-            assert proc.wait(timeout=12) == 0
+            assert proc.wait(timeout=20) == 0
         finally:
             if proc.poll() is None: proc.kill()
     server.shutdown()

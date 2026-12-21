@@ -14,7 +14,8 @@ const preferences = {
 
 app.enableSandbox()
 app.setName('Nearpane Dot')
-if (!app.requestSingleInstanceLock()) app.exit(1)
+// DotChromiumPanel understands this specific exit as a busy helper.
+if (!app.requestSingleInstanceLock()) app.exit(73)
 let panel, root, popup, store, quitting = false, ready = false, message = ''
 let sized = false, beforeLogin
 function fitLogin() {
@@ -80,15 +81,15 @@ function layout() {
   if (quitting || !root) return
   const page = active()
   const [width, height] = panel.getContentSize()
-  const top = page.hint || message || page.slow || popup ? 40 : 0
+  const top = page.hint || message || page.slow || page.stalled || popup ? 40 : 0
   page.setBounds({ x: 0, y: top, width, height: Math.max(1, height - top) })
 }
 function render() {
   if (quitting || !root) return
   const page = active()
   fitLogin()
-  const notice = message || page.slow || page.hint
-  const label = popup ? '返回上一步' : page.paintingError ? '重新打开' : notice ? '返回 dot' : ''
+  const notice = message || page.stalled || page.slow || page.hint
+  const label = popup ? '返回上一步' : page.paintingError ? '重新打开' : page.hint || page.stalled ? '重新开始' : notice ? '返回 dot' : ''
   panel.setTitle(page.host ? 'dot · ' + page.host : 'Nearpane · dot')
   if (ready) panel.webContents.send('dot-status', notice || (popup ? '登录' : '正在打开 dot…'), label, !page.painted && !page.paintingError)
   page.setVisible(page.painted)
@@ -108,6 +109,7 @@ function dismissChild(child) {
 function loadHome() {
   dismissChild(popup)
   message = ''
+  root.stalled = ''
   root.webContents.loadURL(home).catch(() => {})
 }
 function notify(text) {
@@ -117,13 +119,15 @@ function notify(text) {
 function createPage(options = {}, child = false) {
   // Preserve Chromium's supplied opener and request; a child occupies the
   // existing content area and never creates a second system window.
-  const webPreferences = { ...options.webPreferences, ...preferences, partition }
+  // This embedded client has no credentials association with the remote sites.
+  // Do not advertise a passkey authenticator that it cannot present.
+  const webPreferences = { ...options.webPreferences, ...preferences, partition, disableBlinkFeatures: 'WebAuth' }
   delete webPreferences.preload
   const page = new WebContentsView(child ? { webPreferences, webContents: options.webContents } : { webPreferences })
   const wc = page.webContents
   if (wc.session !== store) throw new Error('Unexpected dot website partition')
   page.painted = false
-  page.hint = page.slow = page.host = ''
+  page.hint = page.slow = page.host = page.stalled = ''
   page.setVisible(false)
   if (child) {
     popup = page
@@ -147,12 +151,13 @@ function createPage(options = {}, child = false) {
     page.timer = setTimeout(() => {
       page.slow = '页面加载较慢，可稍候或返回。'
       if (page === active()) render()
-    }, 12000)
+    }, 4000)
   }
   function committed(url) {
     if (trusted(url)) {
       if (page === active()) message = ''
       const u = new URL(url)
+      page.stalled = ''
       page.host = u.hostname
       page.hint = loginHint(u)
       page.paintingError = false
@@ -162,6 +167,7 @@ function createPage(options = {}, child = false) {
   function failed() {
     clearDelay()
     page.painted = false
+    page.stalled = ''
     page.paintingError = true
     page.hint = '页面未能载入，请检查网络后重试。'
     if (page === active()) render()
@@ -176,6 +182,17 @@ function createPage(options = {}, child = false) {
     if (page === active()) { render(); focusPage() }
   })
   wc.on('did-fail-load', (_, code, __, ___, main) => { if (main && code !== -3) failed() })
+  // This lives in the local shell, separate from the provider renderer.
+  // Recovery is explicit. Never retry a credential submission or auto-click.
+  wc.on('unresponsive', () => {
+    if (page.paintingError) return
+    page.stalled = '页面暂时没有响应，可以等待或重新开始。'
+    if (page === active()) render()
+  })
+  wc.on('responsive', () => {
+    page.stalled = ''
+    if (page === active()) render()
+  })
   wc.on('render-process-gone', failed)
   wc.on('destroyed', clearDelay)
   wc.on('will-attach-webview', event => event.preventDefault())
@@ -230,7 +247,16 @@ app.whenReady().then(() => {
   panel.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(controls))
   panel.on('resize', layout)
   panel.on('will-resize', () => { sized = true; beforeLogin = undefined })
-  panel.on('will-move', () => { beforeLogin = undefined; sized = true })
+  // Moving the panel is not a resize. Keep the user's new screen and
+  // anchor, but still expand the provider and restore the compact width.
+  panel.on('moved', () => {
+    if (!beforeLogin || sized) return
+    const b = panel.getBounds()
+    const area = screen.getDisplayMatching(b).workArea
+    const right = b.x + b.width / 2 >= area.x + area.width / 2
+    beforeLogin.x = right ? b.x + b.width - beforeLogin.width : b.x
+    beforeLogin.y = b.y
+  })
   panel.on('close', e => { if (!quitting) { e.preventDefault(); finish() } })
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'Nearpane Dot', submenu: [{ label: '关闭 dot', click: finish }] },

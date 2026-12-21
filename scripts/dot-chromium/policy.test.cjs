@@ -16,9 +16,9 @@ test('reject external programs, plain HTTP, userinfo and unrelated hosts', () =>
 })
 
 const { loginHint, loginBounds } = require('./policy.cjs')
-test('only authentication pages show a passkey hint', () => {
+test('only Apple warns about passkeys, normal dot has no host strip', () => {
   assert.match(loginHint(new URL('https://appleid.apple.com/')), /Apple 账户密码/)
-  assert.match(loginHint(new URL('https://auth.openai.com/')), /通过 Apple/)
+  assert.doesNotMatch(loginHint(new URL('https://auth.openai.com/')), /Apple|继续|通行密钥/)
   assert.equal(loginHint(new URL('https://chatgpt.com/dots')), '')
   assert.equal(loginHint(new URL('https://chatgpt.com/authors')), '')
 })

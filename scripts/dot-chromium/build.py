@@ -12,7 +12,9 @@ out = src.parents[1] / '.build' / 'dot'
 out.mkdir(parents=True, exist_ok=True)
 os.chdir(out)
 offline = sys.argv[1:] == ['--fixture']
-assert offline or not sys.argv[1:]
+first = sys.argv[1:] == ['--first-login']
+if not (offline or first or not sys.argv[1:]):
+    raise SystemExit('usage: build.py [--fixture | --first-login]')
 tag = 'v45.8.2'
 archive = Path(f'electron-{tag}-darwin-arm64.zip')
 digest = '4b70082b29acbb746d1a0d4f20290ca7f988f2c07a29a2082b2b3b88bac79b1e'
@@ -26,10 +28,10 @@ tools.mkdir(exist_ok=True)
 for f in ('package.json','package-lock.json'):
     shutil.copyfile(src / f, tools / f)
 subprocess.run(['npm','ci','--ignore-scripts','--no-fund','--no-audit','--prefer-offline'], cwd=tools, check=True)
-target = Path('qa' if offline else 'live')
+target = Path('qa' if offline else 'first' if first else 'live')
 target.mkdir(exist_ok=True)
-name = 'Nearpane Dot QA' if offline else 'Nearpane Dot'
-identifier = 'com.holdsnow.nearpane.dot-chromium' + ('.fixture' if offline else '')
+name = 'Nearpane Dot QA' if offline else 'Nearpane Dot First Login' if first else 'Nearpane Dot'
+identifier = 'com.holdsnow.nearpane.dot-chromium' + ('.fixture' if offline else '.first-login' if first else '')
 app = target / (name + '.app')
 for folder in (app, target / 'unpacked', target / 'code'):
     if folder.exists():
@@ -48,6 +50,9 @@ for f in ('main.cjs','policy.cjs','controls.html','controls.cjs'):
     shutil.copyfile(src / f, code / f)
 if offline:
     from fixture import prepare
+    prepare(code)
+if first:
+    from first_login import prepare
     prepare(code)
 javascript = """
 import { createPackage, getRawHeader } from '@electron/asar'
