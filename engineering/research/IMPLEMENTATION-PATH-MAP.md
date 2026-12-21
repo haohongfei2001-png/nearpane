@@ -52,4 +52,4 @@ PR #15 的起点为 `6f85f73bc6b64290308ac610e342702f989a9f66`，接管时的安
 
 各阶段所需的可运行验收及门槛见[实施验收入口](../verification/native-spaces/ACCEPTANCE.md)。
 
-本轮窗口级事务位于 `Sources/NearpaneCore/StageGroupCoordinator.swift`；系统桌面点击观察位于 `Sources/NearpaneUI/WallpaperRevealMonitor.swift`。独立的真实窗口与输入读回在 `scripts/acceptance/stage-groups/`。[机制和验收主体](../verification/stage-groups/5.22-90/isolation/RESULTS.md)
+本轮窗口级事务位于 `Sources/NearpaneCore/StageGroupCoordinator.swift`；系统桌面点击观察位于 `Sources/NearpaneUI/WallpaperRevealMonitor.swift`。独立的真实窗口与输入读回在 `scripts/acceptance/stage-groups/`。[机制和验收主体](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/stage-groups/5.22-90/isolation/RESULTS.md)

@@ -6,7 +6,7 @@ Primary revision: `c64bf6d587247e512fb72c50a666d8e41c539e04`, original PR #16 br
 
 ## Build and focused source verification
 
-[The build receipt](source-build/result.json) verifies a clean checkout, fast-forward to the exact revision, and the candidate's executable/helper hashes. Actual results are:
+[The build receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-c64-runtime/source-build/result.json) verifies a clean checkout, fast-forward to the exact revision, and the candidate's executable/helper hashes. Actual results are:
 
 | Step | Result | Duration |
 | --- | --- | ---: |
@@ -15,15 +15,15 @@ Primary revision: `c64bf6d587247e512fb72c50a666d8e41c539e04`, original PR #16 br
 | Strict/deep bundle signature verification | Exit 0 | 0.065913 s |
 | NativeSidebarNavigationTests build and run | Exit 0 | 168.825104 s |
 
-The target test scope is **NativeSidebarNavigationTests: 26 tests, zero failures/errors/skips**, including the five new activity lifecycle tests. [The original XML](source-build/navigation-tests.xml) records test execution of 0.204132125 seconds; [the original log](source-build/navigation-tests.log) includes the build and tests. These are focused state tests, not the complete cloud Swift/Rust suite or a successful target R4 transition.
+The target test scope is **NativeSidebarNavigationTests: 26 tests, zero failures/errors/skips**, including the five new activity lifecycle tests. [The original XML](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-c64-runtime/source-build/navigation-tests.xml) records test execution of 0.204132125 seconds; [the original log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-c64-runtime/source-build/navigation-tests.log) includes the build and tests. These are focused state tests, not the complete cloud Swift/Rust suite or a successful target R4 transition.
 
 ## Target runtime outcomes
 
-[The trial receipt](trial/result.json) records runtime start `17:05:55.097802Z`, terminal context `17:07:00.433858Z`, and acceptance runtime duration **63.977198 s**. The runtime exits 1 and the wrapper status remains `UNKNOWN` because the product input was blocked. The engine and product scopes must be read separately.
+[The trial receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-c64-runtime/trial/result.json) records runtime start `17:05:55.097802Z`, terminal context `17:07:00.433858Z`, and acceptance runtime duration **63.977198 s**. The runtime exits 1 and the wrapper status remains `UNKNOWN` because the product input was blocked. The engine and product scopes must be read separately.
 
 ### Direct engine: actual counts and physical evidence
 
-[The engine result](runtime/engine-result.json) is **`FOREIGN_ENGINE_PASS / verified`**, with cleanup=true, three enrolled fixture windows, and all **10 summary checks PASS**. It records **26 hide/restore request attempts**. [The original engine log](runtime/engine.log) independently contains **34 operation receipts**, all `status=0` and `verified=true`:
+[The engine result](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-c64-runtime/runtime/engine-result.json) is **`FOREIGN_ENGINE_PASS / verified`**, with cleanup=true, three enrolled fixture windows, and all **10 summary checks PASS**. It records **26 hide/restore request attempts**. [The original engine log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-c64-runtime/runtime/engine.log) independently contains **34 operation receipts**, all `status=0` and `verified=true`:
 
 | Operation | Numeric operation | Receipts |
 | --- | ---: | ---: |
@@ -40,15 +40,15 @@ The checks cover initial retained visible bindings, launch canary, first yellow-
 
 ### Product: ready fixtures, zero issued inputs
 
-The [fixture-scoped product result](runtime/product/product-result.fixture-scope.json) records `BLOCKED / realExternalR4ButtonNotAccepted`, **`actualR4Inputs=0`**, and `dispatchAttempted=false`. The last readiness snapshot has three distinct fixture groups, complete/fresh catalog, visible R4 panel, ordinary desktop 4, native Stage Manager off, `permitsStageEngine=true`, and `windowDispatchEligible=true`.
+The [fixture-scoped product result](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-c64-runtime/runtime/product/product-result.fixture-scope.json) records `BLOCKED / realExternalR4ButtonNotAccepted`, **`actualR4Inputs=0`**, and `dispatchAttempted=false`. The last readiness snapshot has three distinct fixture groups, complete/fresh catalog, visible R4 panel, ordinary desktop 4, native Stage Manager off, `permitsStageEngine=true`, and `windowDispatchEligible=true`.
 
-[The original external-input result](runtime/product/r4-press-efd555bb-7e35-4874-a72c-2e035b41dc19.result.json) is more precise about the boundary: **`UNKNOWN / directAcceptanceParentUnconfirmed`, `issued=false`, `axError=-25200`, process exit 2**. Request discovery and fixture readiness do not count as a click. This trial cannot establish thumbnail-to-HIDE/SHOW timing, navigation activity coverage, or product focus switching because no formal R4 input was issued.
+[The original external-input result](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-c64-runtime/runtime/product/r4-press-efd555bb-7e35-4874-a72c-2e035b41dc19.result.json) is more precise about the boundary: **`UNKNOWN / directAcceptanceParentUnconfirmed`, `issued=false`, `axError=-25200`, process exit 2**. Request discovery and fixture readiness do not count as a click. This trial cannot establish thumbnail-to-HIDE/SHOW timing, navigation activity coverage, or product focus switching because no formal R4 input was issued.
 
 Sampling was disabled by request. All four Host sampler metadata files record `NOT_RUN / diagnosticsDisabled`. Their status does not imply an observed click or a completed action.
 
 ## Read-only reproduction of the parent-path defect
 
-[The native probe result](trial/r4-path-probe.json) and [its original source](trial/r4-path-probe.m) record the same executable through three observations:
+[The native probe result](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-c64-runtime/trial/r4-path-probe.json) and [its original source](trial/r4-path-probe.m) record the same executable through three observations:
 
 | Observation | Path string | Device | Inode |
 | --- | --- | ---: | ---: |
@@ -67,22 +67,22 @@ Three additional originals record a subsequent **read-only C file-identity compa
 | `r4-file-identity.h` | `8e0a2fd88ab38f60903e0d77ce0257029d2135c8f8402f0ae3ef95f75288bd40` |
 | `r4-file-identity-selftest.c` | `8321aba6e0239312206aafee812c47e507270dbce657a0fd0d773cced5b62efa` |
 
-[The original selftest result](trial/r4-file-identity-result.json) records native strict compilation exit 0, execution exit 0, **13 passed / zero failed / zero window writes**, and total duration **0.609313 s**. [The standalone selftest output](trial/r4-file-identity-selftest.log) preserves the same counts. This verifies the comparator test cases; it does not change c64's zero-input product result into a PASS or establish the later production helper's end-to-end behavior.
+[The original selftest result](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-c64-runtime/trial/r4-file-identity-result.json) records native strict compilation exit 0, execution exit 0, **13 passed / zero failed / zero window writes**, and total duration **0.609313 s**. [The standalone selftest output](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-c64-runtime/trial/r4-file-identity-selftest.log) preserves the same counts. This verifies the comparator test cases; it does not change c64's zero-input product result into a PASS or establish the later production helper's end-to-end behavior.
 
 ## Cleanup and preserved target context
 
-The direct-engine cleanup record confirms release/destruction and two successful physical observations of all three fixture windows at original home 4, with original Space inventory restored. The product separately records shutdown `released=true` after **1.872208 ms**, `cleanup=true`, and **two successful physical return observations** at home 4 with preserved frames. Both fixture `ownedWindowQuit` commands exit 0 in [the original cleanup receipt](runtime/fixture-cleanup.json).
+The direct-engine cleanup record confirms release/destruction and two successful physical observations of all three fixture windows at original home 4, with original Space inventory restored. The product separately records shutdown `released=true` after **1.872208 ms**, `cleanup=true`, and **two successful physical return observations** at home 4 with preserved frames. Both fixture `ownedWindowQuit` commands exit 0 in [the original cleanup receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-c64-runtime/runtime/fixture-cleanup.json).
 
 The before/after trial receipts confirm the original ordinary desktop 4, original foreground process identity, and preference values remain the same. `foregroundRestoreRequested=false`, `preferenceWrites=0`, `desktopNavigationInputs=0`; hardware input counters are unchanged and `newHardwareInput=false`. The engine's fixture focus preparations and controlled AX operations remain explicitly recorded in its own scope. Successful cleanup of a zero-input product trial is not a completed R4 hide/restore chain.
 
 ## Raw originals, fixture-scoped derivatives and exact provenance
 
-[provenance.json](provenance.json) inventories **35 source originals**: the initial 32 build/runtime/probe files, plus the three later comparator-selftest files. Every original was independently checked against its exported byte count and SHA-256 before this directory was written. **33 files are copied byte-for-byte. Two JSON files are intentionally published only as named fixture-scoped derivatives**:
+[provenance.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-c64-runtime/provenance.json) inventories **35 source originals**: the initial 32 build/runtime/probe files, plus the three later comparator-selftest files. Every original was independently checked against its exported byte count and SHA-256 before this directory was written. **33 files are copied byte-for-byte. Two JSON files are intentionally published only as named fixture-scoped derivatives**:
 
 | Original document | Published derivative | Changed arrays |
 | --- | --- | --- |
-| `runtime/summary.json` | [summary.fixture-scope.json](runtime/summary.fixture-scope.json) | `/productReceipt/lastObservedReadiness/roster`, `/productReceipt/lastReadiness/roster` |
-| `runtime/product/product-result.json` | [product-result.fixture-scope.json](runtime/product/product-result.fixture-scope.json) | `/lastObservedReadiness/roster`, `/lastReadiness/roster` |
+| `runtime/summary.json` | [summary.fixture-scope.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-c64-runtime/runtime/summary.fixture-scope.json) | `/productReceipt/lastObservedReadiness/roster`, `/productReceipt/lastReadiness/roster` |
+| `runtime/product/product-result.json` | [product-result.fixture-scope.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-c64-runtime/runtime/product/product-result.fixture-scope.json) | `/lastObservedReadiness/roster`, `/lastReadiness/roster` |
 
 The fixture PID set is taken from the original `runtime/config.json` at **`fixtures[*].pid`**: 83088 and 83094. Each of the four listed arrays originally has 19 entries; each derivative retains the same three fixture entries in the same order and removes the other 16 entries. This is 64 removed entry occurrences across four arrays, including repeated snapshots, not a claim of 64 distinct windows.
 

@@ -43,9 +43,9 @@ There is no `group-bindings-fresh`, `worker-configured` or
 witness phase duration or successful press-to-double-read latency to report.
 The trace identifies the interval before worker admission, but it does not
 identify which executor or individual native call accounts for that interval.
-See [the original product log](fast/product.stderr.log),
-[the product receipt](fast/product-result.json) and
-[the derived timing summary](latency-summary.json).
+See [the original product log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-ff2617f5-latency/fast/product.stderr.log),
+[the product receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-ff2617f5-latency/fast/product-result.json) and
+[the derived timing summary](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-ff2617f5-latency/latency-summary.json).
 
 The final independent physical readback shows target 53 and siblings 55 and
 56 still visible on home desktop 12. Target 53 is the AX focused window, but
@@ -76,7 +76,7 @@ must not be used to place binding work on an executor. Sampler cleanup-time
 
 ## Source compile failures
 
-The original [Swift compiler log](source/swift.stderr.log) records two distinct
+The original [Swift compiler log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-ff2617f5-latency/source/swift.stderr.log) records two distinct
 errors in the new `StageWindowEngineTests`:
 
 - Line 364 passes optional `entry.intent` to `Set<UUID>.contains` without
@@ -89,7 +89,7 @@ Host's native result. A later source correction requires its own source run.
 
 ## Full release: two physical selections, then a queued failure
 
-[The original full product receipt](full/product-result.json) confirms these
+[The original full product receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-ff2617f5-latency/full/product-result.json) confirms these
 states twice, with preserved frames and the exact-focus acceptance gate:
 
 | Selection | Actual input uptime | Press-to-double-read | Independently observed state |
@@ -108,8 +108,8 @@ There are 35 witness reads. The **sum of recorded durations**, not elapsed
 wall time, is 14,322.221 ms. Opening and closing directory phases sum to
 12,095.904 ms, approximately 84.5% of that total; binding sums to 521.242 ms.
 The first witness is 562.462 ms, including 185.217 ms binding. Exact phase
-values remain in [product.stderr.log](full/product.stderr.log), with aggregate
-statistics in [the full timing summary](full/latency-summary.json).
+values remain in [product.stderr.log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-ff2617f5-latency/full/product.stderr.log), with aggregate
+statistics in [the full timing summary](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-ff2617f5-latency/full/latency-summary.json).
 
 ### Timing and clock coverage
 
@@ -150,7 +150,7 @@ this compact set; original archives retain it, and sampler receipts are kept.
 ## Provenance
 
 All copied JSON, logs and samples are byte-for-byte artifact entries.
-[provenance.json](provenance.json) records each original path, size and SHA-256.
+[provenance.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-ff2617f5-latency/provenance.json) records each original path, size and SHA-256.
 `latency-summary.json` is derived arithmetic, not a native receipt. No binaries
 or candidate archives are included.
 

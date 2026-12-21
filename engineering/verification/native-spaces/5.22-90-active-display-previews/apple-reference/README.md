@@ -1,6 +1,6 @@
 # Apple 原生缩略图延迟对照
 
-**NOT_MEASURED。** 5.22（90）候选 `32b9f92` 的第二轮取得了两窗共 12 次 Nearpane 变色延迟。按原始逐帧账本的 SHA-256、三个滤镜的窗口号、来源和取样坐标复核，Apple 缩略图有效样本数为 0，延迟保留为 `null`。[原始测量](../physical-09/result.json) · [离线复核结果](qualification.json)
+**NOT_MEASURED。** 5.22（90）候选 `32b9f92` 的第二轮取得了两窗共 12 次 Nearpane 变色延迟。按原始逐帧账本的 SHA-256、三个滤镜的窗口号、来源和取样坐标复核，Apple 缩略图有效样本数为 0，延迟保留为 `null`。[原始测量](../physical-09/result.json) · [离线复核结果](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/native-spaces/5.22-90-active-display-previews/apple-reference/qualification.json)
 
 | 实机证据 | 实际确认的内容 | 可用于 Apple 延迟的样本 |
 | --- | --- | --- |

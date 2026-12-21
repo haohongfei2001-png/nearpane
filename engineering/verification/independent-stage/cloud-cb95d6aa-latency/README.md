@@ -46,8 +46,8 @@ For the first read, prior wait is 17.23% and fresh read is 82.77% of the measure
 duration. This is two observations, not a stable latency distribution. It
 shows that simply avoiding the prior-inventory wait would leave the larger
 fresh-read delay in this lane. The observations and arithmetic are retained
-in [the derived timing analysis](fast/timing-analysis.json), backed by the
-SHA-256 of [the original product log](fast/product.stderr.log).
+in [the derived timing analysis](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-cb95d6aa-latency/fast/timing-analysis.json), backed by the
+SHA-256 of [the original product log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-cb95d6aa-latency/fast/product.stderr.log).
 
 After session configuration, the first expired Dock observation is processed
 at uptime 638.898962: its physical read takes approximately 2.006 ms, but the
@@ -112,9 +112,9 @@ reads positively confirm the original Finder desktop, represented by nil
 window focus; this is not an unknown focus observation.
 The next recorded activation fails at uptime 1089.2831429583334 with
 `unavailable`; no second witness or formal R4 selection is confirmed. See
-[the full product log](full/product.stderr.log),
-[derived phase analysis](full/timing-analysis.json), and
-[original result](full/product-result.json).
+[the full product log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-cb95d6aa-latency/full/product.stderr.log),
+[derived phase analysis](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-cb95d6aa-latency/full/timing-analysis.json), and
+[original result](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-cb95d6aa-latency/full/product-result.json).
 
 The product worker supplies the distinct failure point. Prepare/Open have
 already succeeded, and five earlier Finder-desktop structure reads have
@@ -174,7 +174,7 @@ is claimed.
 
 ## Provenance
 
-[provenance.json](provenance.json) records original artifact entries, sizes and
+[provenance.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-cb95d6aa-latency/provenance.json) records original artifact entries, sizes and
 SHA-256 values. Copied results, logs, sample text and cleanup receipts are
 byte-for-byte originals. The timing analysis is explicitly derived. Binaries
 and archives are omitted.

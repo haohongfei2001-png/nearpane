@@ -6,7 +6,7 @@ The installed adapter for macOS build 26A428 remains disabled. The 10-second sin
 
 Run 18 reached Space 5020. The independent public foreground PID changed 2.377519 seconds after AXPress while Space 5020 was still active. The last sample remained on 5020. The following admission refused a second press and did not save a numeric Space sample. The later readback reports Space 6. The archive contains no continuous measurement joining those observations, no signing identity for the external process at handoff, and no contemporaneous membership for its focused window. Both the cause and the transition time remain unknown.
 
-Run 11 independently verified the 2/2 round trip and 10/10 navigation. Its per-action traces end before the required ten seconds and omit the cross-action interval. The new diagnostic does not change those historical verdicts. The machine replay verifies both archive SHA-256 manifests and uses the existing receipt validator on every original action. [Historical replay](historical-replay.json)
+Run 11 independently verified the 2/2 round trip and 10/10 navigation. Its per-action traces end before the required ten seconds and omit the cross-action interval. The new diagnostic does not change those historical verdicts. The machine replay verifies both archive SHA-256 manifests and uses the existing receipt validator on every original action. [Historical replay](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/native-spaces/5.22-p0/persistent-drift-observer/historical-replay.json)
 
 ## Read-only diagnostic contract
 

@@ -6,7 +6,7 @@ Revision: `60cf3219901c6997db400a1d08e143ddd011d0a0`, original PR #16 branch. Ta
 
 ## Exact build and runtime
 
-[The original build receipt](source-build/result.json) confirms a clean checkout and fast-forward from c64 to the exact revision. It records executable/helper hashes and these successful steps:
+[The original build receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-60cf-runtime/source-build/result.json) confirms a clean checkout and fast-forward from c64 to the exact revision. It records executable/helper hashes and these successful steps:
 
 | Step | Result | Duration |
 | --- | --- | ---: |
@@ -16,11 +16,11 @@ Revision: `60cf3219901c6997db400a1d08e143ddd011d0a0`, original PR #16 branch. Ta
 
 This target build receipt does not record a new target unit-test run. Source-suite counts from the cloud, or c64's earlier Navigation tests, are not attributed to this target trial.
 
-[The original trial receipt](trial/result.json) starts at `2026-11-27T17:37:05.064401Z`, records runtime duration **58.964293 s**, and finishes context verification at `17:38:05.970903Z`. Runtime exit is 1; the wrapper reports `UNKNOWN` with cleanup confirmed.
+[The original trial receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-60cf-runtime/trial/result.json) starts at `2026-11-27T17:37:05.064401Z`, records runtime duration **58.964293 s**, and finishes context verification at `17:38:05.970903Z`. Runtime exit is 1; the wrapper reports `UNKNOWN` with cleanup confirmed.
 
 ## Direct engine: partial success followed by yellow-button failure
 
-[The original engine result](runtime/engine-result.json) records **`FAIL / yellowButtonFailed`**, **25 hide/restore request attempts**, and `cleanup=true`. The ten summary checks contain **eight PASS, one FAIL and one NOT_RUN**:
+[The original engine result](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-60cf-runtime/runtime/engine-result.json) records **`FAIL / yellowButtonFailed`**, **25 hide/restore request attempts**, and `cleanup=true`. The ten summary checks contain **eight PASS, one FAIL and one NOT_RUN**:
 
 | Check scope | Result |
 | --- | --- |
@@ -30,7 +30,7 @@ This target build receipt does not record a new target unit-test run. Source-sui
 | Focus restoration after the complete scenario | NOT_RUN |
 | Cleanup | PASS |
 
-[The original engine log](runtime/engine.log) contains **33 operation receipts**, of which **32 are verified with status 0**. It contains 12 HIDE requests, 11 RESTORE requests and two HIDE_MINIMIZED requests, totaling the 25 write attempts. **24 write requests have verified receipts; one does not.** The unverified receipt is:
+[The original engine log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-60cf-runtime/runtime/engine.log) contains **33 operation receipts**, of which **32 are verified with status 0**. It contains 12 HIDE requests, 11 RESTORE requests and two HIDE_MINIMIZED requests, totaling the 25 write attempts. **24 write requests have verified receipts; one does not.** The unverified receipt is:
 
 | Field | Original value |
 | --- | --- |
@@ -46,9 +46,9 @@ The initial yellow-button retirement succeeds earlier; the later failed receipt 
 
 ## Formal product: zero inputs, later acceptance boundary
 
-The [fixture-scoped product result](runtime/product/product-result.fixture-scope.json) is `BLOCKED / realExternalR4ButtonNotAccepted`, with **`actualR4Inputs=0`**, `dispatchAttempted=false` and cleanup=true. Its readiness snapshot records three distinct fixture groups, complete/fresh catalog, ordinary desktop 4, Stage Manager off, visible R4 panel, `permitsStageEngine=true` and `windowDispatchEligible=true`.
+The [fixture-scoped product result](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-60cf-runtime/runtime/product/product-result.fixture-scope.json) is `BLOCKED / realExternalR4ButtonNotAccepted`, with **`actualR4Inputs=0`**, `dispatchAttempted=false` and cleanup=true. Its readiness snapshot records three distinct fixture groups, complete/fresh catalog, ordinary desktop 4, Stage Manager off, visible R4 panel, `permitsStageEngine=true` and `windowDispatchEligible=true`.
 
-[The original external-input receipt](runtime/product/r4-press-17865219-5d87-492c-a169-b41253da23fc.result.json) records the precise blocker: **`UNKNOWN / panelIdentityOrVisibilityUnconfirmed`, `issued=false`, process exit 2**. It records `windowListRead=-25204`, an incomplete five-node AX traversal and zero matching buttons. Two node batch reads also return `-25204`. These are incomplete AX observations, not an issued AXPress.
+[The original external-input receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-60cf-runtime/runtime/product/r4-press-17865219-5d87-492c-a169-b41253da23fc.result.json) records the precise blocker: **`UNKNOWN / panelIdentityOrVisibilityUnconfirmed`, `issued=false`, process exit 2**. It records `windowListRead=-25204`, an incomplete five-node AX traversal and zero matching buttons. Two node batch reads also return `-25204`. These are incomplete AX observations, not an issued AXPress.
 
 The helper reaches this later panel-verification stage rather than stopping at c64's `directAcceptanceParentUnconfirmed` boundary. This is progress in the input helper's identity path, not product window-switch acceptance. With no actual input, this run establishes no press-to-HIDE/SHOW latency or production focus transition. The readiness snapshot cannot replace the later, failed live panel check.
 
@@ -56,18 +56,18 @@ Host sampling is `disabledByRequest`; all four sampler metadata files record `NO
 
 ## Cleanup and target context
 
-The engine result reports cleanup=true. Its final cleanup record confirms engine release/destruction, two physical observations of all three fixtures at original home 4, and restoration of the original Space inventory. The product separately records `released=true`, a **2.501500 ms** shutdown and two successful physical return observations at home 4 with preserved frames. [Both fixture quit commands](runtime/fixture-cleanup.json) exit 0.
+The engine result reports cleanup=true. Its final cleanup record confirms engine release/destruction, two physical observations of all three fixtures at original home 4, and restoration of the original Space inventory. The product separately records `released=true`, a **2.501500 ms** shutdown and two successful physical return observations at home 4 with preserved frames. [Both fixture quit commands](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-60cf-runtime/runtime/fixture-cleanup.json) exit 0.
 
 The wrapper records `foregroundRestoreRequested=true`; restoration is accepted, and the final front-process PID/birth matches the original. Original ordinary desktop 4 and preference values are preserved. `preferenceWrites=0`, `desktopNavigationInputs=0`; hardware counters are unchanged and `newHardwareInput=false`. These are the observed original receipts, not inferred from a successful process exit. Positive cleanup does not change either the engine failure or the zero-input product block.
 
 ## Public fixture scope and provenance
 
-[provenance.json](provenance.json) inventories all **28 source originals**, including each original remote path, byte count and SHA-256. **26 files are copied byte-for-byte. The two documents with broader readiness rosters are published only as explicitly named derivatives:**
+[provenance.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-60cf-runtime/provenance.json) inventories all **28 source originals**, including each original remote path, byte count and SHA-256. **26 files are copied byte-for-byte. The two documents with broader readiness rosters are published only as explicitly named derivatives:**
 
 | Original | Public derivative | Filtered arrays |
 | --- | --- | --- |
-| `runtime/summary.json` | [summary.fixture-scope.json](runtime/summary.fixture-scope.json) | `/productReceipt/lastObservedReadiness/roster`, `/productReceipt/lastReadiness/roster` |
-| `runtime/product/product-result.json` | [product-result.fixture-scope.json](runtime/product/product-result.fixture-scope.json) | `/lastObservedReadiness/roster`, `/lastReadiness/roster` |
+| `runtime/summary.json` | [summary.fixture-scope.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-60cf-runtime/runtime/summary.fixture-scope.json) | `/productReceipt/lastObservedReadiness/roster`, `/productReceipt/lastReadiness/roster` |
+| `runtime/product/product-result.json` | [product-result.fixture-scope.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-60cf-runtime/runtime/product/product-result.fixture-scope.json) | `/lastObservedReadiness/roster`, `/lastReadiness/roster` |
 
 The PID set comes from original `runtime/config.json` at `fixtures[*].pid`: **85676 and 85682**. Each of the four arrays has 20 original entries; the derivative retains the same three fixture entries in their original order and removes the other 17. Across four arrays, 68 entry occurrences are removed, including repeated snapshots; this is not a count of distinct user windows.
 

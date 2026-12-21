@@ -31,14 +31,14 @@ lifecycle cases remain `NOT_RUN`.
 
 ## Fast startup: two distinct observations
 
-[The preparation receipt](fast/ci-workspace-prepare-receipt.json) records
+[The preparation receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d66866eb-latency/fast/ci-workspace-prepare-receipt.json) records
 `systemObservationTimedOut` while adding a desktop. Its process exited zero,
 but the receipt itself is `BLOCKED`, with no created ordinary desktop and no
 UUID on current desktop 1. The before-fixture cleanup receipt confirms cleanup.
 The engine then correctly refuses that environment. This lane cannot measure
 R4 click-to-hide latency because no R4 button press occurs.
 
-Independently, [the startup sample](fast/host-startup-main-thread.sample.txt)
+Independently, [the startup sample](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d66866eb-latency/fast/host-startup-main-thread.sample.txt)
 captures 30 main-thread samples through `DesktopWindowCard.preview`, line 76,
 and synchronous `NSImage`/IconServices rasterization of the placeholder app icon.
 Twenty-eight samples wait in the synchronous XPC request's `mach_msg2_trap`.
@@ -59,8 +59,8 @@ configuration completes at 1254.065755958. The first witness completes at
 1257.668989917, approximately 5.770 seconds after the press.
 
 The newly instrumented witness phases are preserved in
-[product.stderr.log](full/product.stderr.log) and the mechanically derived
-[latency summary](latency-summary.json):
+[product.stderr.log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d66866eb-latency/full/product.stderr.log) and the mechanically derived
+[latency summary](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d66866eb-latency/latency-summary.json):
 
 | Witness | Total ms | Opening directory ms | Binding ms | Physical windows ms | Closing directory ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -102,7 +102,7 @@ attributing this run's seconds-long witness delay to attestation.
 ## Provenance and retained originals
 
 All copied JSON, JSONL, logs and samples are byte-for-byte artifact entries.
-[provenance.json](provenance.json) records their original paths, sizes and
+[provenance.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d66866eb-latency/provenance.json) records their original paths, sizes and
 SHA-256 values. `latency-summary.json` is explicitly derived, not a native
 receipt. Large archives, binaries and the candidate ZIP are omitted.
 
