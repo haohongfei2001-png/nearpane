@@ -2,7 +2,7 @@
 const { app, BrowserWindow, Menu, screen, session, WebContentsView, ipcMain } = require('electron')
 const path = require('node:path')
 const readline = require('node:readline')
-const { trusted, loginHint, loginBounds } = require('./policy.cjs')
+const { trusted, loginInfo, loginBounds, limitPasskeys } = require('./policy.cjs')
 
 const home = 'https://chatgpt.com/dots'
 const partition = 'persist:dot'
@@ -20,7 +20,7 @@ let panel, root, popup, store, quitting = false, ready = false, message = ''
 let sized = false, beforeLogin
 function fitLogin() {
   if (sized) return
-  const login = active().hint && !active().paintingError
+  const login = active().login && !active().paintingError
   if (login && !beforeLogin) {
     beforeLogin = panel.getBounds()
     panel.setBounds(loginBounds(beforeLogin, screen.getDisplayMatching(beforeLogin).workArea))
@@ -95,10 +95,19 @@ function render() {
   page.setVisible(page.painted)
   layout()
 }
+// A blank popup often depends on an opener timer to install its target.
+// Do not let Chromium push that timer into the background while opening.
+function resumeOpener(pending) {
+  const throttle = !pending
+  if (root && !root.webContents.isDestroyed() && root.webContents.getBackgroundThrottling() !== throttle) {
+    root.webContents.setBackgroundThrottling(throttle)
+  }
+}
 function dismissChild(child) {
   if (quitting || !child || child !== popup) return
   popup = undefined
-  clearTimeout(child.timer)
+  child.clearDelay()
+  resumeOpener(false)
   if (!panel || panel.isDestroyed()) return
   panel.contentView.removeChildView(child)
   if (child.webContents && !child.webContents.isDestroyed()) child.webContents.close()
@@ -127,10 +136,12 @@ function createPage(options = {}, child = false) {
   const wc = page.webContents
   if (wc.session !== store) throw new Error('Unexpected dot website partition')
   page.painted = false
+  page.login = null
   page.hint = page.slow = page.host = page.stalled = ''
   page.setVisible(false)
   if (child) {
     popup = page
+    resumeOpener(true)
     root.setVisible(false)
     wc.once('destroyed', () => dismissChild(page))
   } else root = page
@@ -138,8 +149,11 @@ function createPage(options = {}, child = false) {
   render()
   function clearDelay() {
     clearTimeout(page.timer)
+    clearTimeout(page.reveal)
+    page.reveal = undefined
     page.slow = ''
   }
+  page.clearDelay = clearDelay
   function started() {
     clearDelay()
     if (page === active()) message = ''
@@ -149,38 +163,60 @@ function createPage(options = {}, child = false) {
       if (page === active()) render()
     }
     page.timer = setTimeout(() => {
+      if (page === popup) resumeOpener(false)
       page.slow = '页面加载较慢，可稍候或返回。'
       if (page === active()) render()
     }, 4000)
   }
-  function committed(url) {
+  function committed(url, sameDocument = false) {
+    if (child && url === 'about:blank') {
+      page.painted = false
+      page.login = null
+      page.hint = page.host = ''
+      if (page === active()) render()
+      return
+    }
     if (trusted(url)) {
       if (page === active()) message = ''
       const u = new URL(url)
       page.stalled = ''
       page.host = u.hostname
-      page.hint = loginHint(u)
+      page.login = loginInfo(u)
+      page.hint = page.login?.hint || ''
+      if (!sameDocument && page.login) page.painted = false
+      if (page === popup) resumeOpener(false)
       page.paintingError = false
     }
     if (page === active()) render()
   }
   function failed() {
     clearDelay()
+    if (page === popup) resumeOpener(false)
     page.painted = false
     page.stalled = ''
+    page.login = null
     page.paintingError = true
     page.hint = '页面未能载入，请检查网络后重试。'
     if (page === active()) render()
   }
   wc.on('did-start-navigation', e => { if (e.isMainFrame && !e.isSameDocument) started() })
   wc.on('did-navigate', (_, url) => committed(url))
-  wc.on('did-navigate-in-page', (_, url, main) => { if (main) committed(url) })
-  wc.on('dom-ready', () => {
+  wc.on('did-navigate-in-page', (_, url, main) => { if (main) committed(url, true) })
+  function reveal() {
     clearDelay()
-    if (page.paintingError) return
+    if (page.paintingError || quitting || wc.isDestroyed()) return
     page.painted = true
     if (page === active()) { render(); focusPage() }
+  }
+  wc.on('dom-ready', () => {
+    if (page.paintingError || (child && !trusted(wc.getURL()))) return
+    clearDelay()
+    // Let eagerly loaded artwork finish before showing an auth document.
+    // Never hold an interactive form indefinitely for a slow asset.
+    if (page.login && wc.isLoading()) page.reveal = setTimeout(reveal, 150)
+    else reveal()
   })
+  wc.on('did-finish-load', () => { if (page.reveal) reveal() })
   wc.on('did-fail-load', (_, code, __, ___, main) => { if (main && code !== -3) failed() })
   // This lives in the local shell, separate from the provider renderer.
   // Recovery is explicit. Never retry a credential submission or auto-click.
@@ -217,6 +253,7 @@ function createPage(options = {}, child = false) {
     }
     return { action: 'allow', createWindow: opts => createPage(opts, true).webContents }
   })
+  if (child) started()
   return page
 }
 app.on('window-all-closed', finish)
@@ -224,6 +261,13 @@ app.on('before-quit', e => { if (!quitting) { e.preventDefault(); finish() } })
 app.whenReady().then(() => {
   app.dock?.hide()
   store = session.fromPartition(partition)
+  // Restrict top-level documents in this dedicated partition only. Child
+  // frames inherit the restriction. Do not modify redirects or resources.
+  store.webRequest.onHeadersReceived({ urls: ['<all_urls>'], types: ['mainFrame'] }, (details, respond) => {
+    if (details.resourceType !== 'mainFrame' || !trusted(details.url) || !details.responseHeaders ||
+        details.statusCode < 200 || details.statusCode >= 300) return respond({})
+    respond({ responseHeaders: limitPasskeys(details.responseHeaders) })
+  })
   store.setPermissionCheckHandler(() => false)
   store.setPermissionRequestHandler((_, __, respond) => respond(false))
   store.on('will-download', event => { event.preventDefault(); notify('此窗口不支持下载。') })

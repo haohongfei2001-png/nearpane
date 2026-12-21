@@ -15,12 +15,12 @@ test('reject external programs, plain HTTP, userinfo and unrelated hosts', () =>
     'https://example.org@chatgpt.com', 'about:blank', '']) assert.equal(trusted(url), false)
 })
 
-const { loginHint, loginBounds } = require('./policy.cjs')
+const { loginInfo, loginBounds } = require('./policy.cjs')
 test('only Apple warns about passkeys, normal dot has no host strip', () => {
-  assert.match(loginHint(new URL('https://appleid.apple.com/')), /Apple 账户密码/)
-  assert.doesNotMatch(loginHint(new URL('https://auth.openai.com/')), /Apple|继续|通行密钥/)
-  assert.equal(loginHint(new URL('https://chatgpt.com/dots')), '')
-  assert.equal(loginHint(new URL('https://chatgpt.com/authors')), '')
+  assert.match(loginInfo(new URL('https://appleid.apple.com/')).hint, /Apple 账户密码/)
+  assert.equal(loginInfo(new URL('https://auth.openai.com/')).hint, '')
+  assert.equal(loginInfo(new URL('https://chatgpt.com/dots')), null)
+  assert.equal(loginInfo(new URL('https://chatgpt.com/authors')), null)
 })
 test('login expands inward on either edge, clamped on a narrow second display', () => {
   const left = {x: -1440, y: 20, width: 420, height: 700}
@@ -29,4 +29,14 @@ test('login expands inward on either edge, clamped on a narrow second display', 
   assert.deepEqual(loginBounds(left, area), { ...left, width: 800 })
   assert.deepEqual(loginBounds(right, area), { ...right, x: -800, width: 800 })
   assert.deepEqual(loginBounds(right, { ...area, x: -600, width: 600 }), { ...right, x: -600, width: 600 })
+})
+
+const { limitPasskeys } = require('./policy.cjs')
+test('deny unsupported requests without removing any existing policy or changing other fields', () => {
+  const policy = Object.freeze(['camera=()', 'microphone=(), publickey-credentials-get=(self)'])
+  const original = Object.freeze({ 'pErMiSsIoNs-PoLiCy': policy, 'Content-Type': ['text/html'] })
+  const limited = limitPasskeys(original)
+  const deny = 'publickey-credentials-get=(), publickey-credentials-create=()'
+  assert.deepEqual(limited, { ...original, 'pErMiSsIoNs-PoLiCy': [...policy, deny] })
+  assert.deepEqual(limitPasskeys({}), { 'Permissions-Policy': [deny] })
 })

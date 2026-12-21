@@ -11,7 +11,9 @@ def prepare(code):
     policy = code/'policy.cjs'
     policy.write_text(policy.read_text() + """
 const port = Number(process.argv.at(-1))
-exports.base = 'http://127.0.0.1:' + port
+const loginInfo = exports.loginInfo
+exports.loginInfo = u => u.pathname === '/auth/choice' ? { hint: 'Local provider' } : loginInfo(u)
+exports.base = 'http://localhost:' + port
 exports.trusted = url => { try { return new URL(url).origin === exports.base } catch { return false } }
 """)
     file = code/'main.cjs'
@@ -28,17 +30,43 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
       if (!await ui("document.getElementById('note').textContent.length > 0")) throw Error('no controls')
       console.log('controls ready (ms)', Date.now() - time)
       if (process.env.DOT_FIXTURE !== 'return') return
-      if (!popup?.painted) await new Promise(resolve => {
-        const wait = setInterval(() => { if (popup?.painted) { clearInterval(wait); resolve() } }, 10)
-      })
+      const check = async (fn, why, ms = 2200) => {
+        const deadline = Date.now() + ms
+        while (!(await fn())) {
+          if (Date.now() > deadline) throw Error(why)
+          await new Promise(r => setTimeout(r, 30))
+        }
+      }
+      const onset = Date.now()
+      await check(() => {
+        if (popup?.painted && popup.webContents.getURL() === 'about:blank') throw Error('blank popup presented')
+        return popup?.painted && popup.login
+      }, 'no login page')
+      console.log('PASS blank handoff to login (ms)', Date.now() - onset)
+      if (!root.webContents.getBackgroundThrottling()) throw Error('opener remained unthrottled')
       if (BrowserWindow.getAllWindows().length !== 1 || popup.webContents.session !== store) throw Error('child')
       if (popup.getBounds().y !== 40) throw Error('overlay')
-      if (!popup.hint || !beforeLogin) throw Error('login did not expand')
+      if (!popup.login || !beforeLogin) throw Error('login did not expand')
       if (panel.getSize()[0] !== Math.min(800,screen.getDisplayMatching(panel.getBounds()).workArea.width)) throw Error('layout')
+      // Exercise the request itself. Hiding the constructor alone leaves
+      // navigator.credentials.get pending, even with no usable authenticator.
       for (const v of [root, popup]) {
-        const available = await v.webContents.executeJavaScript("typeof window.PublicKeyCredential")
-        console.log('offline passkey surface', available)
-        if (available !== 'undefined') throw Error('unsupported passkey surface advertised')
+        const result = await v.webContents.executeJavaScript(`(async () => {
+          if (location.hostname !== 'localhost' || typeof PublicKeyCredential !== 'undefined' ||
+              document.featurePolicy.allowsFeature('publickey-credentials-get') ||
+              document.featurePolicy.allowsFeature('publickey-credentials-create') ||
+              document.featurePolicy.allowsFeature('camera')) throw Error('wrong document policy')
+          const start = performance.now()
+          try {
+            await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32))},
+              signal:AbortSignal.timeout(1200)})
+            throw Error('unexpected completion')
+          } catch (e) {
+            return [e.name, Math.round(performance.now()-start)]
+          }
+        })()`)
+        if (result[0] !== 'NotAllowedError' || result[1] > 500) throw Error('passkey wait: '+result)
+        console.log('PASS localhost unsupported request', ...result)
       }
       const prior = beforeLogin
       panel.setSize(350, 500)
@@ -52,16 +80,25 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
       console.log('PASS single-window child, narrow width, return and opener')
       const base = require('./policy.cjs').base
       const wc = root.webContents
-      const check = async (fn, why, ms = 2200) => {
-        const deadline = Date.now() + ms
-        while (!(await fn())) {
-          if (Date.now() > deadline) throw Error(why)
-          await new Promise(r => setTimeout(r, 30))
-        }
-      }
       const localAction = () => ui("document.getElementById('return').textContent")
       panel.emit('will-move')
+      let revealedAtDOM
+      wc.once('dom-ready', () => { revealedAtDOM = root.painted })
       await wc.loadURL(base + '/auth/choice')
+      const earlyWidth = await wc.executeJavaScript("window.firstWidth")
+      if (earlyWidth === 0 && revealedAtDOM) throw Error('incomplete artwork shown at DOM ready')
+      await check(() => root.painted, 'not presented')
+      // Only rasterize the fixture's synthetic green square, never a live site.
+      if (wc.getURL() !== base + '/auth/choice') throw Error('not the local artwork test')
+      const box = {x: 12, y: 12, width: 8, height: 8}
+      panel.setAlwaysOnTop(false)
+      panel.setIgnoreMouseEvents(true)
+      panel.showInactive()
+      await wc.executeJavaScript('new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => ok(true))))')
+      const bitmap = (await wc.capturePage(box)).toBitmap()
+      panel.hide()
+      if (!bitmap.length || bitmap[1] < 170 || bitmap[0] > 100 || bitmap[2] > 100) throw Error('icon not painted')
+      console.log('PASS local icon rendered, width at DOM ready', earlyWidth)
       if (!beforeLogin || panel.getSize()[0] < Math.min(800, screen.getDisplayMatching(panel.getBounds()).workArea.width)) throw Error('drag prevented login layout')
       if (!await wc.executeJavaScript("document.images[0].naturalWidth === 32 && document.images[1].complete && !document.images[1].naturalWidth")) throw Error('image loading')
       if (!await wc.executeJavaScript("document.querySelectorAll('button').length === 1 && !window.waiting")) throw Error('unexpected confirmation')
@@ -75,6 +112,12 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
       await back
       if (wc.getURL() !== home || root.getBounds().y !== 0) throw Error('failed to recover')
       console.log('PASS image success and 404, one choice, pending action and host return')
+      const delayedImage = wc.loadURL(base + '/auth/delayed')
+      await require('node:events').once(wc, 'dom-ready')
+      await check(() => root.painted && wc.isLoading(), 'slow image blocked form', 650)
+      if (root.getBounds().y !== 0 || await localAction()) throw Error('extra host prompt over provider')
+      await delayedImage
+      console.log('PASS usable before slow image completes')
       const slow = wc.loadURL(base + '/slow')
       await check(() => ui("document.getElementById('note').textContent.includes('较慢')"), 'no slow feedback', 5500)
       await slow
@@ -108,17 +151,22 @@ if __name__ == '__main__':
                     window.onmessage = e => {
                         if (e.origin === location.origin && e.data === 'ok') fetch('/opener')
                     }
-                    window.open('/jump')
+                    LAUNCH
                 } else {
                     localStorage.removeItem('MARKER')
                     fetch('/stored')
                 }
-                </script>""".replace('MARKER',tag)
+                </script>""".replace('MARKER',tag).replace('LAUNCH',
+                    "const w=window.open('about:blank');setTimeout(()=>w.location.replace('/jump'), 140)" if return_test else "window.open('/jump')")
             elif self.path == '/auth/choice':
-                body = """<img src="/icon.svg"><img src="/absent.svg">
+                body = """<script>document.addEventListener('DOMContentLoaded',()=>window.firstWidth=document.images[0].naturalWidth)</script>
+                    <img src="/icon.svg"><img src="/absent.svg">
                     <button onclick="window.waiting=true;this.disabled=true">Continue</button>"""
-            elif self.path == '/icon.svg':
-                body = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle r="10"/></svg>'
+            elif self.path == '/auth/delayed':
+                body = '<button>Choice</button><img src="/late.svg">'
+            elif self.path in ('/icon.svg', '/late.svg'):
+                time.sleep(0.085 if self.path == '/icon.svg' else 1.1)
+                body = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#12dd28"/></svg>'
             elif self.path == '/slow':
                 time.sleep(5)
                 body = '<p>Ready</p>'
@@ -141,8 +189,9 @@ if __name__ == '__main__':
                 self.send_error(404)
                 return
             self.send_response(200)
-            self.send_header('Content-Type','image/svg+xml' if self.path == '/icon.svg' else 'text/html')
+            self.send_header('Content-Type','image/svg+xml' if self.path.endswith('.svg') else 'text/html')
             self.send_header('Cache-Control','no-store')
+            self.send_header('Permissions-Policy','camera=(), publickey-credentials-get=(self)')
             if self.path == '/':
                 self.send_header('Set-Cookie', f'{tag}session=temp; Path=/; HttpOnly; SameSite=Lax')
                 age = 0 if results[-1] else 180
