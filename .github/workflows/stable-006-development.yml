@@ -19,11 +19,16 @@ on:
       - '.github/workflows/public-release-000.yml'
   workflow_dispatch:
     inputs:
-      pinyin_run:
-        description: "Optional successful 0.0.19 run ID to exercise only Apple Pinyin on its packaged application"
+      candidate_run:
+        description: "Optional successful 0.0.19 run ID for isolated checks on its exact package"
         type: string
         required: false
         default: ''
+      suite:
+        description: "Checks for the supplied candidate run"
+        type: choice
+        options: [pinyin, recovery]
+        default: pinyin
 permissions:
   contents: read
 concurrency:
@@ -32,8 +37,12 @@ concurrency:
   # Keep exact-revision native evidence in progress while the next 015 candidate queues.
   cancel-in-progress: ${{ github.ref_name != 'pro/stable-0.0.15-workflow' }}
 jobs:
-  pinyin:
-    if: github.event_name == 'workflow_dispatch' && inputs.pinyin_run != ''
+  qualification:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: ${{ fromJSON(inputs.suite == 'recovery' && '["return","close-target","stage-on","stage-off"]' || '["pinyin"]') }}
+    if: github.event_name == 'workflow_dispatch' && inputs.candidate_run != ''
     runs-on: macos-26
     timeout-minutes: 14
     permissions:
@@ -41,15 +50,22 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.scenario == 'pinyin'
         with:
           # Last isolated probe with TextEdit and process-restart controls.
           ref: 4a06799f810e883052666b0f5591db9ca3acbe90
           sparse-checkout: audit
           persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.scenario != 'pinyin'
+        with:
+          sparse-checkout: scripts/acceptance
+          persist-credentials: false
       - name: Verify the exact candidate from a successful same-branch development run
+        id: package_identity
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN: ${{ inputs.pinyin_run }}
+          RUN: ${{ inputs.candidate_run }}
         run: |
           python3 - <<'PY'
           import hashlib, json, os, pathlib, plistlib, subprocess, zipfile
@@ -77,8 +93,13 @@ jobs:
           app = tmp / 'candidate/Nearpane.app'
           info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
           assert (info['NearpaneSourceRevision'], info['NearpaneReleasePreset']) == (sha, '0.0.19')
+          assert str(info['CFBundleVersion']) == '140' and info['CFBundleShortVersionString'] == '0.0.19'
+          subprocess.run(['codesign', '--verify', '--deep', '--strict', app], check=True)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print(f'sha={sha}', file=output)
           script = pathlib.Path('probe-ime.sh')
-          script.write_text(script.read_text().replace('("0.0.13", "133")', '("0.0.19", "140")')
+          if script.exists():
+              script.write_text(script.read_text().replace('("0.0.13", "133")', '("0.0.19", "140")')
                             .replace('133 candidate', '140 candidate'))
           out = pathlib.Path.cwd() / 'receipts'
           out.mkdir()
@@ -88,19 +109,41 @@ jobs:
               for k, v in dict(USAGE_SOURCE=sha, USAGE_VERSION='0.0.19', USAGE_BUILD=140, APP=app, OUT=out).items():
                   print(f'{k}={v}', file=env)
           PY
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.scenario != 'pinyin'
+        with:
+          ref: ${{ steps.package_identity.outputs.sha }}
+          path: candidate-source
+          sparse-checkout: scripts/acceptance
+          persist-credentials: false
+      - name: Exercise fullscreen quit recovery and a normal exit
+        if: matrix.scenario == 'return' || matrix.scenario == 'close-target'
+        env:
+          ROUTE: ${{ matrix.scenario }}
+        run: |
+          python3 -B candidate-source/scripts/acceptance/public-boundary-107.py "$APP" \
+            --version "$USAGE_VERSION" --build "$USAGE_BUILD" --expected-source "$USAGE_SOURCE" \
+            --engineering-candidate --temporarily-hide-other-apps --fullscreen-quit "$ROUTE" --output "$OUT/$ROUTE"
+      - name: Compare App Exposé with and without the original application
+        if: startsWith(matrix.scenario, 'stage-')
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 -B scripts/acceptance/stage-boundary-pair.py
       - name: Exercise system Pinyin, return to search, TextEdit and a fresh process
+        if: matrix.scenario == 'pinyin'
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: bash probe-ime.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: Nearpane-pinyin-${{ github.run_id }}-${{ github.run_attempt }}
+          name: Nearpane-${{ matrix.scenario }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: receipts
           retention-days: 7
           if-no-files-found: warn
   native:
-    if: github.event_name != 'workflow_dispatch' || inputs.pinyin_run == ''
+    if: github.event_name != 'workflow_dispatch' || inputs.candidate_run == ''
     # Match the runner used by the successful frozen Stable qualification.
     # Record its actual SDK and architecture in the toolchain receipt below.
     runs-on: macos-26
