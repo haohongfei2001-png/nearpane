@@ -13,6 +13,8 @@ from unittest.mock import patch
 SUITES = """DotWebPanelTests BoardDragGestureTests CompactRailPlacementTests
 DomainButtonBoardTests FullscreenRailAnchoringTests PanelResizeGripTests
 PreferenceAccessibilityTests PaneAppearanceTests SidebarVisualV2RenderTests
+WorkbenchVisualPolicyTests SettingsPlacementPersistenceTests SettingsPreferencePersistenceTests
+TrayCaptureSessionTests WindowCaptureBackendTests CaptureConsentTests TrayThumbnailTests
 SettingsExperienceTests PanelGlassSettingsTests SurfaceGlassTests RefinedPlacementTests
 MainWindowNavigationTests LocalScreenshotDraftTests ScreenshotArchiveBrowsingTests
 FilteredScreenshotCaptureTests TrayLayoutTests ChineseLyricCoverageTests
@@ -58,8 +60,10 @@ class DevTests(unittest.TestCase):
         latest = (self.root / ".build/dev/latest").read_text()
         return json.loads((self.root / latest / "report.json").read_text())
 
-    def test_appearance_and_rail(self):
-        for group, suite in (("visual", "PaneAppearanceTests"), ("panel", "CompactRailPlacementTests")):
+    def test_targeted_coverage(self):
+        for group, suite in (("visual", "PaneAppearanceTests"), ("panel", "CompactRailPlacementTests"),
+                             ("visual", "SettingsPlacementPersistenceTests"),
+                             ("screenshot", "TrayCaptureSessionTests"), ("screenshot", "WindowCaptureBackendTests")):
             with self.subTest(group=group):
                 self.cli("verify", group)
                 command = self.receipt()["steps"][0]["command"]

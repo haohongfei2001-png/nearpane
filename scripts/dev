@@ -22,8 +22,10 @@ APP = Path("build/debug/Nearpane.app")
 FILTERS = {
     "dot": "DotWebPanelTests|Dot.*Tests",
     "panel": "CompactRailPlacementTests|BoardDragGestureTests|DomainButtonBoardTests|Fullscreen.*Tests|PanelResizeGripTests|FullscreenRailAnchoringTests",
-    "visual": "PreferenceAccessibilityTests|PaneAppearanceTests|SidebarVisual.*Tests|SettingsExperienceTests|DomainButtonBoardTests|PanelGlassSettingsTests|SurfaceGlassTests|RefinedPlacementTests|MainWindowNavigationTests",
-    "screenshot": "LocalScreenshotDraftTests|Screenshot.*Tests|FilteredScreenshotCaptureTests|DomainButtonBoardTests|TrayLayoutTests",
+    "visual": ("PreferenceAccessibilityTests|WorkbenchVisualPolicyTests|SettingsPlacementPersistenceTests|"
+               "SettingsPreferencePersistenceTests|PaneAppearanceTests|SidebarVisual.*Tests|SettingsExperienceTests|DomainButtonBoardTests|PanelGlassSettingsTests|SurfaceGlassTests|RefinedPlacementTests|MainWindowNavigationTests"),
+    "screenshot": ("TrayCaptureSessionTests|WindowCaptureBackendTests|CaptureConsentTests|TrayThumbnailTests|"
+                   "LocalScreenshotDraftTests|Screenshot.*Tests|FilteredScreenshotCaptureTests|DomainButtonBoardTests|TrayLayoutTests"),
     "music": "NearpaneLyricsTests|HostLyricsPresentationTests|FullscreenLyricMountTests",
 }
 

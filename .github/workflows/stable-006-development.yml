@@ -294,7 +294,7 @@ jobs:
         run: |
           set -o pipefail
           source_app=build/debug/Nearpane.app
-          if [[ "$GITHUB_REF_NAME" == "feature/stable-013-adaptive" || "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" || "$GITHUB_REF_NAME" == "pro/stable-0.0.15-workflow" ]]; then
+          if [[ "$GITHUB_REF_NAME" == dev/stable-019-* || "$GITHUB_REF_NAME" == "feature/stable-013-adaptive" || "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" || "$GITHUB_REF_NAME" == "pro/stable-0.0.15-workflow" ]]; then
             python3 -B scripts/acceptance/development-modules.py
             source_app=build/stable-development/isolated/Nearpane.app
           fi
@@ -466,27 +466,31 @@ jobs:
           for key in skipped cancelled todo; do
             grep -qx "# $key 0" build/stable-development/policy.log
           done
-      - name: Run the two recovery checks requiring an assembled app and owned desktop
+      - name: Verify signed offline fixtures and both recovery paths
         if: ${{ !cancelled() && startsWith(github.ref_name, 'dev/stable-019-') && steps.source_tests.outcome == 'success' && steps.stable_package.outcome == 'success' }}
         run: |
           set -eo pipefail
           binary_dir="$(cd .build/native/debug && pwd -P)"
           export NEARPANE_NATIVE_TEST_BUNDLE="$binary_dir/NearpanePackageTests.xctest/Contents/MacOS/NearpanePackageTests"
           export NEARPANE_DEVELOPMENT_APP="$PWD/build/stable-development/package/Nearpane.app"
+          export NEARPANE_SIGNED_RIFTLET_132="$NEARPANE_DEVELOPMENT_APP/Contents/Resources/DevelopmentModules/Nearpane-0.0.12-132-riftlet.zip"
+          test -s "$NEARPANE_SIGNED_RIFTLET_132"
           export NEARPANE_TERMINATION_RECOVERY_DESKTOP=1
           export NEARPANE_TERMINATION_RECOVERY_OUTPUT="$PWD/build/stable-development/fullscreen-recovery/component.json"
           log=build/stable-development/conditional-recovery.log
-          "$binary_dir/nearpane-native-test-host" --no-parallel --filter 'firstSwitchAfterOfflineRecoveryAcceptsOnePressAndKeepsTheRestoredModule|recoveryControlsStayVisibleOnTheOwnedNativeFullscreenSpace' 2>&1 | tee "$log"
+          "$binary_dir/nearpane-native-test-host" --no-parallel --filter 'isolatedDevelopmentModulesKeepTheirPublishedSeals|signed132CanStartOfflineAndAChangedResourceCannot|firstSwitchAfterOfflineRecoveryAcceptsOnePressAndKeepsTheRestoredModule|recoveryControlsStayVisibleOnTheOwnedNativeFullscreenSpace' 2>&1 | tee "$log"
           grep -Eq 'firstSwitchAfterOfflineRecoveryAcceptsOnePressAndKeepsTheRestoredModule.* passed' "$log"
           grep -Eq 'recoveryControlsStayVisibleOnTheOwnedNativeFullscreenSpace.* passed' "$log"
-          grep -Eq 'Test run with 2 tests .* passed' "$log"
+          grep -Eq 'isolatedDevelopmentModulesKeepTheirPublishedSeals.* passed' "$log"
+          grep -Eq 'signed132CanStartOfflineAndAChangedResourceCannot.* passed' "$log"
+          grep -Eq 'Test run with 4 tests .* passed' "$log"
           python3 - <<'PY'
           import json, os
           from pathlib import Path
           receipt = json.loads(Path(os.environ["NEARPANE_TERMINATION_RECOVERY_OUTPUT"]).read_text())
           assert receipt["status"] == "PASS" and len(receipt["samples"]) == 2 and receipt["cleanup"] and all(receipt["cleanup"].values())
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
-              print("Recovery follow-up passed (offline first switch and native fullscreen controls).", file=out)
+              print("Four follow-ups passed (signed fixtures, offline upgrade, first switch and fullscreen controls).", file=out)
           PY
       - name: Preserve scoped diagnostics and development candidate
         id: package
