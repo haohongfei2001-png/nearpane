@@ -110,6 +110,8 @@ struct CompactRailTravel {
 
 struct WorkbenchPlacement {
     let railTravel: CompactRailTravel?
+    /// Dock depth excludes vertical travel, including saved positions and obstacle detours.
+    let dockedRailOriginY: CGFloat?
     let viewport: WorkbenchViewport
     let layout: DualSurfaceLayout
     let frame: CGRect
@@ -343,6 +345,8 @@ struct WorkbenchPlacement {
                 positionedY = railTravel.origin(for: saved)
             }
         } else { railTravel = nil }
+        dockedRailOriginY = column && edge.isHorizontal && layout.buttonBoard != nil
+            ? min(visible.maxY - layout.height, max(visible.minY, y)) : nil
         frame = CGRect(x: boundedX,
                        y: min(visible.maxY - layout.height, max(visible.minY, positionedY)),
                        width: layout.width, height: layout.height)

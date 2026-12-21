@@ -459,7 +459,7 @@ import NearpaneCore
 
     private func publishPanelPlacement(_ controller: EdgeWindowController, primary: Bool = false) {
         guard canPublishPlacement, !controller.isResizing, controller.window?.isVisible == true,
-              let presentation = controller.committedPresentation else { return }
+              let presentation = controller.boundaryPresentation else { return }
         if primary { primaryPlacementChanged?() }
         let frame = presentation.frame
         boundary?.updatePresentationFrame(
@@ -470,7 +470,7 @@ import NearpaneCore
     var committedPresentationFrames: [String: SurfaceRect] {
         var frames = [String: SurfaceRect]()
         for panel in [primary] + Array(secondary.values) where panel.window?.isVisible == true {
-            guard let presentation = panel.committedPresentation else { continue }
+            guard let presentation = panel.boundaryPresentation else { continue }
             let frame = presentation.frame
             frames[presentation.display] = .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
         }

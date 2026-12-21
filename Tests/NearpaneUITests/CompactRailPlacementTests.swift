@@ -43,7 +43,14 @@ struct CompactRailPlacementTests {
         defer { host.stop() }
         let screen = try #require(SystemScreens.geometry().first)
         let controller = EdgeWindowController(host: host)
-        defer { controller.close() }
+        let panels = DisplayPanels(host: host, primary: controller, present: { _ in })
+        defer { panels.stop(); controller.close() }
+        func ordinary() throws -> SurfaceRect {
+            let frames = panels.committedPresentationFrames
+            try #require(frames[screen.id] != nil)
+            return try #require(PublicBoundaryPolicy.reservations(configuration: host.configuration,
+                screens: [screen], presentationFrames: frames).first).ordinary
+        }
         let panel = try #require(controller.window as? EdgePanel)
         let id = screen.id
         func place() { controller.place(on: screen, primary: id, content: .full) }
@@ -57,6 +64,7 @@ struct CompactRailPlacementTests {
             })
             place()
             controller.presentIfNeeded()
+            let originalArea = try ordinary()
             let before = panel.frame
             let from = CGPoint(x: before.minX + 10, y: before.maxY - 32)
             let delta: CGFloat = edge == .bottom ? 86 : -86
@@ -65,10 +73,12 @@ struct CompactRailPlacementTests {
             panel.sendEvent(try event(.leftMouseDragged, panel: panel, point: to))
             #expect(controller.isResizing)
             #expect(controller.committedPresentation?.frame == before)
+            #expect(try ordinary() == originalArea)
             #expect(store.value.displays[id]?.compactRailFraction == nil)
             #expect(abs(panel.frame.maxY - before.maxY - delta) <= 1 && panel.frame.minX == before.minX)
             let moved = panel.frame
             panel.sendEvent(try event(.leftMouseUp, panel: panel, point: to))
+            #expect(try ordinary() == originalArea)
             await Task.yield()
             #expect(await host.finishConfigurationSaving())
             #expect(!controller.isResizing)
@@ -79,11 +89,21 @@ struct CompactRailPlacementTests {
             #expect(store.value.displays["other"]?.compactRailFraction == nil)
             place()
             #expect(panel.frame == moved)
+            #expect(try ordinary() == originalArea)
             #expect(await host.setSurfaceMinimized(false))
             place()
             #expect(await host.setSurfaceMinimized(true))
             place()
             #expect(panel.frame == moved)
+            #expect(try ordinary() == originalArea)
+            if edge.isHorizontal {
+                #expect(await host.updateDisplaySettings(id: id) {
+                    $0.compactRailFraction = edge == .top ? 1 : 0
+                })
+                place()
+                #expect(abs(panel.frame.minY - before.minY) > 86)
+                #expect(try ordinary() == originalArea)
+            }
         }
     }
 

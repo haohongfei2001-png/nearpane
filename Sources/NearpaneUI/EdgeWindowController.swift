@@ -110,6 +110,7 @@ public final class EdgeWindowController: NSWindowController {
     private var notebookPreviewDisplay: String?
     private var notebookCommitPending = false
     private var railTravel: CompactRailTravel?
+    private var dockedRailOriginY: CGFloat?
     private var railPreview: Double?
     private var railOriginalFrame: CGRect?
     private var railRevision = UUID()
@@ -120,6 +121,13 @@ public final class EdgeWindowController: NSWindowController {
     var committedPresentation: (display: String, frame: CGRect)? {
         guard hasPlacement, let placement, let frame = railOriginalFrame ?? resizePresentationFrame ?? window?.frame else { return nil }
         return (placement.screen.id, frame)
+    }
+    /// A top/bottom rail moves over the desktop. Its travel must never
+    /// consume the space between the dock and its current screen position.
+    var boundaryPresentation: (display: String, frame: CGRect)? {
+        guard var presentation = committedPresentation else { return nil }
+        if let dockedRailOriginY { presentation.frame.origin.y = dockedRailOriginY }
+        return presentation
     }
     var temporaryRailMinimized: Bool? {
         guard hasPlacement, presentationAllowed, display.viewport?.column != nil else { return nil }
@@ -471,6 +479,7 @@ public final class EdgeWindowController: NSWindowController {
         if display.viewport != presentation.viewport { display.viewport = presentation.viewport }
         let column = presentation.viewport.column != nil
         railTravel = presentation.railTravel
+        dockedRailOriginY = presentation.dockedRailOriginY
         if let panel = window as? EdgePanel {
             if let board = layout.buttonBoard, let railTravel, railTravel.travel > 0,
                layout.overflowBoard == nil, !captureSuppressed {
