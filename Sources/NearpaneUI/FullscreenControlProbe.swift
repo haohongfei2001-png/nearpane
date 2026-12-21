@@ -41,12 +41,13 @@ struct FullscreenControlProbe: Equatable, Sendable {
         for area in [rail, anchor] where !area.isEmpty {
             guard area.minX.isFinite, area.maxX.isFinite, area.minY.isFinite,
                   area.maxY.isFinite, desktopTop.isFinite else { continue }
-            let rows = Int(min(10, max(1, ceil(area.height / 22))))
+            // Up to four 60 pt steps plus the outer rim. Keep both axes
+            // below 20 pt between samples, including on a 248 pt rail.
+            // Three columns x thirteen rows stays within the 40-hit budget.
+            let rows = Int(min(13, max(1, ceil(area.height / 19.5))))
             for row in 0..<rows {
                 let y = desktopTop - area.maxY + (CGFloat(row) + 0.5) * area.height / CGFloat(rows)
-                // Include the centreline: a 22 pt button centred under
-                // the 68 pt column is missed by both quarter points.
-                for ratio: CGFloat in [0.5, 1.0 / 6, 5.0 / 6] {
+                for ratio: CGFloat in [0.5, 0.22, 0.78] {
                     let p = CGPoint(x: area.minX + ratio * area.width, y: y)
                     if !result.contains(where: { abs($0.x - p.x) < 2 && abs($0.y - p.y) < 8 }) {
                         result.append(p)

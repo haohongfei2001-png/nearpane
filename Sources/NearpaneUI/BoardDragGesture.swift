@@ -5,6 +5,7 @@ import NearpaneCore
 /// directly to the button. In its padding, travel distinguishes a drag from
 /// a click without shrinking the button or intercepting its accessibility action.
 @MainActor final class BoardDragGesture {
+    static let minimumTravel: CGFloat = 4
     var changed: ((_ screenTop: CGFloat, _ ended: Bool) -> Void)?
     var cancelled: (() -> Void)?
     var isTracking: Bool { press != nil }
@@ -106,11 +107,11 @@ import NearpaneCore
                   held.dragging || held.frame == panel.frame else { cancel(); return true }
             let pointer = panel.convertPoint(toScreen: event.locationInWindow)
             let dy = pointer.y - held.pointer.y
-            if held.dragging || abs(dy) >= 4 {
+            if held.dragging || abs(dy) >= Self.minimumTravel {
                 held.dragging = true
                 press = ended ? nil : held
                 changed(held.frame.maxY + dy, ended)
-            } else if held.movedSideways || abs(pointer.x - held.pointer.x) >= 4 {
+            } else if held.movedSideways || abs(pointer.x - held.pointer.x) >= Self.minimumTravel {
                 // A sideways movement disqualifies a click, but the user can
                 // still turn a diagonal start into vertical movement.
                 held.movedSideways = true

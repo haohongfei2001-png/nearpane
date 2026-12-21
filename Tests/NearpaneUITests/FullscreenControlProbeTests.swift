@@ -46,6 +46,24 @@ struct FullscreenControlProbeTests {
         #expect(moved.contains { $0.y > 1462 && $0.y < 1650 })
     }
 
+    @Test func smallActionsCannotFitBetweenSamplesOnAnyRail() {
+        let probe = owner()
+        for height: CGFloat in [68, 128, 188, 248] {
+            let rail = CGRect(x: -800, y: 900 - height, width: 68, height: height)
+            let points = probe.samples(anchor: rail, rail: rail)
+            #expect(points.count <= 40)
+            // 20 pt controls can be anywhere inside the footprint, even
+            // directly between two lanes or on the fourth button row.
+            let misses = (0...Int(height - 20)).contains { y in
+                (0...48).contains { x in
+                    let box = CGRect(x: x - 800, y: y, width: 20, height: 20)
+                    return !points.contains(where: { box.contains($0) })
+                }
+            }
+            #expect(!misses, "Uncovered 20 pt control on rail height \(height)")
+        }
+    }
+
     @Test func acceptsSmallControlsButNeverTreatsDocumentsOrStaleHitsAsControls() {
         let probe = owner()
         let box = CGRect(x: 0, y: 30, width: 64, height: 32)

@@ -143,7 +143,7 @@ struct FullscreenColumn {
         guard let window, let origin else { return }
         if ended { self.origin = nil }
         let delta = window.convertPoint(toScreen: event.locationInWindow).y - origin.pointer
-        if delta != 0 { moved = true }
+        if abs(delta) >= BoardDragGesture.minimumTravel { moved = true }
         // Returning exactly to the starting point must still finish the drag,
         // otherwise a transient fraction masks future position preferences.
         if moved { changed?(origin.top + delta, ended) }
