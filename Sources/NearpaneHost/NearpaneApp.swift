@@ -812,6 +812,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         let session = modules.makeHost(store: store, provider: provider)
         host = session
+        session.usage.startRelease(exclude: testSession != nil || independent || !activeProfile || passiveDisplayID != nil)
         session.setDesktopPause(.screensAsleep, paused: desktopAvailability.desktopAsleep)
         session.setDesktopPause(.inactiveSession, paused: desktopAvailability.sessionRestricted)
         traceFullscreenStartup("starting-host")
@@ -1380,7 +1381,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         switch note.name {
         case NSWorkspace.willSleepNotification: desktopAvailabilityChanged(.willSleep)
-        case NSWorkspace.didWakeNotification: desktopAvailabilityChanged(.didWake, settling: true)
+        case NSWorkspace.didWakeNotification:
+            host?.usage.resumed()
+            desktopAvailabilityChanged(.didWake, settling: true)
         case NSWorkspace.screensDidSleepNotification: desktopAvailabilityChanged(.screensSleep)
         case NSWorkspace.screensDidWakeNotification: desktopAvailabilityChanged(.screensWake, settling: true)
         case NSWorkspace.sessionDidResignActiveNotification: desktopAvailabilityChanged(.resigned)

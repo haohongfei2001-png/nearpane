@@ -376,7 +376,8 @@ public struct EdgeSurfaceView: View {
                 case BuiltinCatalog.lyrics:
                     #if canImport(NearpaneLyricsModule)
                     if let lyrics = modules?.lyrics {
-                        HostLyricsCard(lyrics: lyrics, presented: display?.interactionVisible != false)
+                        HostLyricsCard(lyrics: lyrics, presented: display?.interactionVisible != false,
+                                       onContentUse: { host.usage.used(.music) })
                     }
                     #else
                     EmptyView()
@@ -472,7 +473,10 @@ public struct EdgeSurfaceView: View {
             // vertical workspace. Fit the same two image columns we measured.
             let edge = display?.viewport?.column ?? selectedEdge
             TraySurface(tray, left: edge == .left, settings: settings, edge: edge, showsCaptureControls: false, imagesOnly: true,
-                onContentUse: { domainSelection.adoptCurrentDomain(BuiltinCatalog.screenshots) })
+                onContentUse: {
+                    host.usage.used(.screenshot)
+                    domainSelection.adoptCurrentDomain(BuiltinCatalog.screenshots)
+                })
         } else { unavailableTray }
         #else
         unavailableTray

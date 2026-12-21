@@ -5,6 +5,7 @@ public enum DesktopObservationPause: Hashable { case screensAsleep, inactiveSess
 
 @Observable @MainActor
 public final class HostSession {
+    @ObservationIgnored public let usage = UsageMeter()
     public private(set) var workspaceMode = WorkspaceModeCoordinator()
     public private(set) var workspaceIssue: WorkspaceFailure?
     @ObservationIgnored private var workspaceGestures = WorkspaceGestureRouter()

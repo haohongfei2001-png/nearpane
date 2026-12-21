@@ -66,9 +66,11 @@ public final class EmbeddedModules {
         #endif
     }
     private var loadedNotebook: SidebarNotebook?
+    private weak var usage: UsageMeter?
     var notebook: SidebarNotebook {
         if let loadedNotebook { return loadedNotebook }
         let value = SidebarNotebook(directory: supportDirectory, migrateOnLoad: false)
+        value.usage = usage
         loadedNotebook = value
         return value
     }
@@ -377,6 +379,8 @@ public final class EmbeddedModules {
             if let lyrics { host?.registry.reportFailure(BuiltinCatalog.lyrics, from: lyrics) }
         }
         #endif
+        usage = host.usage
+        loadedNotebook?.usage = host.usage
         return host
     }
 

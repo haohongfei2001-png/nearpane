@@ -45,6 +45,15 @@ struct MainWindowGeneralSettings: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
+            if host.usage.available {
+                Section {
+                    Toggle("分享使用统计", isOn: Binding(get: { host.usage.enabled },
+                        set: { host.usage.setEnabled($0) }))
+                        .accessibilityIdentifier("settings-share-usage")
+                } header: { Text("隐私") } footer: {
+                    Text("自愿参与。每天最多向 Nearpane 发送一次随机标识、参与日期、版本及最近 7 天的运行日期和功能使用标记。不会发送笔记、截图、曲名或对话内容。服务器保留明细 90 天。关闭即停止上报并清除本机记录。")
+                }
+            }
             Section("菜单栏") {
                 Toggle("显示 Nearpane 图标", isOn: Binding(get: { host.configuration.showsMenuBarIcon }, set: { visible in
                     Task { if await host.setShowsMenuBarIcon(visible) { menuVisibilityChanged(host.configuration.showsMenuBarIcon) } }

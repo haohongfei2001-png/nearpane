@@ -60,6 +60,19 @@ def accept_scroll_feel(receipt):
 
 
 class PublicReleaseGates(unittest.TestCase):
+    def test_usage_requires_verified_build_and_distribution(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(release, "ROOT", Path(tmp)):
+            gate = Path(tmp) / "services/usage/verified.json"
+            gate.parent.mkdir(parents=True)
+            self.assertFalse(release.usage_eligible(True, "clean"))
+            for build, prefix, valid in [(release.BUILD-1, "", False), (release.BUILD, "invalid", False),
+                                         (release.BUILD, "", True)]:
+                gate.write_text(json.dumps({"build":build, "endpoint":prefix +
+                    "https://nearpane-usage.haohongfei2001.workers.dev/v1/daily"}))
+                self.assertFalse(release.usage_eligible(False, "clean"))
+                self.assertFalse(release.usage_eligible(True, "modified"))
+                self.assertEqual(release.usage_eligible(True, "clean"), valid)
+
     def test_only_adhoc_development_host_uses_the_debug_host_signing_options(self):
         with patch.object(release, "cmd", return_value="") as command, \
              patch.object(release.signing, "require_developer_team", return_value=release.TEAM):

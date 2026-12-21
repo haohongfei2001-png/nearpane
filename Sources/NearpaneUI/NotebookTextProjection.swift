@@ -280,6 +280,7 @@ extension SidebarNotebook {
         let acceptedText = change.baseText == nil ? text :
             (current as NSString).replacingCharacters(in: resolved.range, with: resolved.replacement)
         guard applyContinuousEdit(resolved, text: acceptedText, asynchronously: true) else { return nil }
+        usage?.used(.notebook)
         let reconciled = change.baseText != nil && !acceptedText.utf16.elementsEqual(text.utf16)
         var acceptance = NotebookTextAcceptance(revision: reconciled ? nil : textRevision)
         if !change.isUndoRedo, let structure = lastStructuralEdit {

@@ -15,6 +15,7 @@ import SwiftUI
 
 /// The active profile owns one continuous notebook, its calculation draft and vocabulary.
 @MainActor @Observable final class SidebarNotebook {
+    @ObservationIgnored weak var usage: UsageMeter?
     struct Entry: Codable, Identifiable, Equatable, Sendable {
         var id = UUID()
         var title: String

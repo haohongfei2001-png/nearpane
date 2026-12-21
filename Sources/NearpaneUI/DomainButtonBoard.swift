@@ -224,6 +224,7 @@ private struct DomainButtons: View {
         }
         if showsDotShortcut {
             DotBoardKey(edge: edge, modules: modules) {
+                host.usage.used(.dot)
                 recoveryID = nil
                 NotebookTextEditor.finishSidebarEditing()
             }
@@ -246,6 +247,12 @@ private struct DomainButtons: View {
                 if selection.activeModuleID == manifest.id { selection.closeDomain() }
                 recoveryID = manifest.id
                 return
+            }
+            if manifest.id == BuiltinCatalog.screenshots {
+                host.usage.used(.screenshot)
+            } else if selection.activeModuleID != manifest.id {
+                if manifest.id == BuiltinCatalog.memo { host.usage.used(.notebook) }
+                if manifest.id == BuiltinCatalog.tasks { host.usage.used(.tasks) }
             }
             if manifest.id == BuiltinCatalog.screenshots {
                 selection.selectManually(manifest.id, favoriteIDs: directIDs)
