@@ -120,11 +120,27 @@ import NearpaneCore
                    root.hitTest(root.convert(held.down.locationInWindow, from: nil)) is PanelDragMargin {
                     return true
                 }
-                // AppKit controls may take the release from a nested tracking
-                // loop during mouseDown. Return this same up to the front of
-                // the app-local queue first. It is delivered exactly once.
+                // AppKit sets currentEvent when dequeuing. Calling
+                // super.sendEvent(down) directly here leaves SwiftUI
+                // tracking a press while the current event is a release.
+                // Take only our own event. Never redirect another window's
+                // input or expose a release if the press was withdrawn.
+                NSApp.postEvent(held.down, atStart: true)
+                let mode = RunLoop.current.currentMode ?? .default
+                guard let down = NSApp.nextEvent(matching: .leftMouseDown, until: .distantPast,
+                                                 inMode: mode, dequeue: true) else { return true }
+                // AppKit may rewrap NSEvent as it traverses the queue.
+                guard down.windowNumber == held.down.windowNumber,
+                      down.eventNumber == held.down.eventNumber,
+                      down.timestamp == held.down.timestamp,
+                      down.locationInWindow == held.down.locationInWindow else {
+                    NSApp.postEvent(down, atStart: true)
+                    return true
+                }
+                // A native button may consume the release in a nested
+                // tracking loop during mouseDown. Queue it exactly once.
                 NSApp.postEvent(event, atStart: true)
-                replay(held.down)
+                replay(down)
             }
             return true
         case .keyDown where event.keyCode == 53 && press != nil:

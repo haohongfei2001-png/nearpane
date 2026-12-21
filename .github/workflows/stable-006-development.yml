@@ -21,7 +21,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: stable-development-${{ github.ref }}
+  # Manual 019 reruns must not discard the preceding commit's GUI evidence.
+  group: stable-development-${{ startsWith(github.ref_name, 'dev/stable-019-') && github.sha || github.ref }}
   # Keep exact-revision native evidence in progress while the next 015 candidate queues.
   cancel-in-progress: ${{ github.ref_name != 'pro/stable-0.0.15-workflow' }}
 jobs:

@@ -150,6 +150,41 @@ struct BoardDragGestureTests {
         #expect(commits == [panel.frame.maxY - 20])
     }
 
+    private final class EventProbe: NSView {
+        var downs = [NSEvent.EventType?]()
+        var releases = 0
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) { downs.append(NSApp.currentEvent?.type) }
+        override func mouseUp(with event: NSEvent) { releases += 1 }
+    }
+
+    private func click(in panel: NSPanel, x: CGFloat) throws {
+        let down = try mouse(.leftMouseDown, x, 34, in: panel)
+        let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: CGPoint(x: x, y: 33),
+            modifierFlags: [], timestamp: down.timestamp + 0.02, windowNumber: panel.windowNumber,
+            context: nil, eventNumber: 2, clickCount: 1, pressure: 0))
+        NSApp.postEvent(up, atStart: true)
+        NSApp.postEvent(down, atStart: true)
+        while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(),
+                                          inMode: .default, dequeue: true) {
+            NSApp.sendEvent(event)
+        }
+    }
+
+    @Test func paddingTapDeliversTheSameNativePressContextAsAnIconTap() throws {
+        let panel = makePanel(height: 68)
+        defer { panel.orderOut(nil); panel.close() }
+        let target = EventProbe(frame: CGRect(origin: .zero, size: panel.frame.size))
+        panel.contentView = target
+        panel.drag.configure(board: target.bounds, buttons: 1, in: panel)
+        panel.orderFront(nil)
+        try click(in: panel, x: 34)
+        #expect(target.downs == [.leftMouseDown] && target.releases == 1)
+        try click(in: panel, x: 12)
+        #expect(target.downs == [.leftMouseDown, .leftMouseDown])
+        #expect(target.releases == 2)
+    }
+
     @Test func ordinaryClickInPaddingStillOperatesOneRealSwiftUIButton() async throws {
         let panel = makePanel(height: 68)
         defer { panel.orderOut(nil); panel.close() }
@@ -166,16 +201,12 @@ struct BoardDragGestureTests {
         panel.drag.configure(board: host.bounds, buttons: 1, in: panel)
         panel.drag.changed = { _, _ in Issue.record("A tap moved the panel") }
         panel.orderFront(nil)
+        // Let SwiftUI mount before the first click on slower WindowServers.
+        await Task.yield()
         host.layoutSubtreeIfNeeded()
         host.displayIfNeeded()
-        let down = try mouse(.leftMouseDown, 12, 34, in: panel)
-        let up = try mouse(.leftMouseUp, 12, 33, in: panel)
-        NSApp.postEvent(up, atStart: true)
-        NSApp.postEvent(down, atStart: true)
-        while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(),
-                                          inMode: .default, dequeue: true) {
-            NSApp.sendEvent(event)
-        }
+        try #require(panel.isVisible && host.window === panel)
+        try click(in: panel, x: 12)
         let deadline = ContinuousClock.now.advanced(by: .seconds(1))
         while clicks == 0 && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
         #expect(clicks == 1)
