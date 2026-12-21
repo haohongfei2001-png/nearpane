@@ -20,13 +20,12 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = Path(".build/dev")
 APP = Path("build/debug/Nearpane.app")
 FILTERS = {
-    "dot": "Dot.*Tests",
-    "panel": "CompactRailPlacementTests|BoardDragGestureTests|DomainButtonBoardTests|Fullscreen.*Tests|PanelResizeGripTests|SidebarToolRailTests",
-    "visual": "PaneAppearanceTests|SidebarVisual.*Tests|SettingsExperienceTests|DomainButtonBoardTests|PanelGlassSettingsTests|SurfaceGlassTests|RefinedPlacementTests|MainWindowNavigationTests",
-    "screenshot": "LocalScreenshotDraftTests|Screenshot.*Tests|FilteredScreenshotCaptureTests|DomainButtonBoardTests|TraySequenceTests",
+    "dot": "DotWebPanelTests|Dot.*Tests",
+    "panel": "CompactRailPlacementTests|BoardDragGestureTests|DomainButtonBoardTests|Fullscreen.*Tests|PanelResizeGripTests|FullscreenRailAnchoringTests",
+    "visual": "PreferenceAccessibilityTests|PaneAppearanceTests|SidebarVisual.*Tests|SettingsExperienceTests|DomainButtonBoardTests|PanelGlassSettingsTests|SurfaceGlassTests|RefinedPlacementTests|MainWindowNavigationTests",
+    "screenshot": "LocalScreenshotDraftTests|Screenshot.*Tests|FilteredScreenshotCaptureTests|DomainButtonBoardTests|TrayLayoutTests",
     "music": "NearpaneLyricsTests|HostLyricsPresentationTests|FullscreenLyricMountTests",
 }
-COMPLETE = re.compile(r"Test run with ([1-9]\d*) tests?\b.* passed\b")
 
 
 def git(*args):
@@ -88,7 +87,7 @@ def plan(args):
     suites = getattr(args, "suite", [])
     full = "all" in suites
     policy = Path("scripts/dot-chromium/policy.test.cjs")
-    if (full or "dot" in suites) and policy.exists():
+    if full or "dot" in suites:
         steps.append(("chromium-policy", ["node", "--test", "--test-reporter=tap", str(policy)]))
     if args.action in ("test", "verify"):
         command = ["bash", "scripts/test-native-appkit.sh", "--no-parallel"]
@@ -106,17 +105,85 @@ def plan(args):
     return steps
 
 
-def binary_digest():
-    with (APP / "Contents/MacOS/NearpaneHost").open("rb") as stream:
-        digest = hashlib.sha256()
-        for chunk in iter(lambda: stream.read(1048576), b""):
-            digest.update(chunk)
-        return digest.hexdigest()
+def bundle_digest(root):
+    # Cover resources, helper executables, modes and symlink targets as well as the host.
+    if not root.is_dir():
+        raise FileNotFoundError(root)
+    digest = hashlib.sha256()
+    for item in sorted(root.rglob("*")):
+        st = item.lstat()
+        digest.update(os.fsencode(item.relative_to(root)) + b"\0")
+        digest.update(str(st.st_mode).encode() + b"\0")
+        if item.is_symlink():
+            digest.update(os.fsencode(os.readlink(item)) + b"\0")
+        elif item.is_file():
+            digest.update(st.st_size.to_bytes(8, "big"))
+            with item.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1048576), b""):
+                    digest.update(chunk)
+    return digest.hexdigest()
 
 
-def run_step(name, command, folder, locks):
+def environment():
+    # Keep values out of the report. Only include settings relevant to these checks.
+    keys = {"DEVELOPER_DIR", "SDKROOT", "TOOLCHAINS", "LANG", "LC_ALL", "TZ",
+            "SWIFT_EXEC", "NODE_OPTIONS", "GITHUB_ACTIONS", "PATH"}
+    values = {k: v for k, v in os.environ.items() if k in keys or k.startswith("NEARPANE_")}
+    values["platform"] = platform.platform()
+    if sys.platform == "darwin":
+        values["swift"] = subprocess.getoutput("xcrun swiftc --version")
+    return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
+
+
+def swift_result(path, suites):
+    # The native host runs serially. A "Suite passed" line alone can mean all tests skipped.
+    active, exercised, skipped = [], set(), []
+    passed = failed = 0
+    summary = None
+    summaries = 0
+    with path.open(errors="replace") as log:
+        for raw in log:
+            line = re.sub(r"\x1b\[[0-9;]*m", "", raw).strip()
+            if line.startswith("◇ Suite ") and line.endswith(" started."):
+                active.append(line[8:-9])
+            elif line.startswith(("✔ Suite ", "✘ Suite ")) and active:
+                active.pop()
+            elif line.startswith(("✔ Test run with ", "✘ Test run with ")):
+                summaries += 1
+                summary = re.match(r"([✔✘]) Test run with (\d+) tests?\b.*? (passed|failed)\b", line)
+            elif line.startswith("✔ Test ") and " passed after " in line:
+                passed += 1
+                exercised.update(active)
+            elif line.startswith("✘ Test ") and " failed after " in line:
+                failed += 1
+            elif line.startswith("➜ Test ") and " skipped" in line:
+                skipped.append(line[7:].split(" skipped")[0])
+    result = dict(tests=passed, failed=failed, skipped=skipped)
+    if summaries != 1 or not summary or active or int(summary[2]) != passed + failed + len(skipped) or not passed:
+        result["reason"] = "No completed nonempty Swift Testing pass or inconsistent counts"
+    elif summary[1] != "✔" or summary[3] != "passed" or failed:
+        result["reason"] = "Swift Testing failure"
+    groups = list(FILTERS) if "all" in suites else suites
+    missing = []
+    for group in dict.fromkeys(groups):
+        for pattern in FILTERS[group].split("|"):
+            # The module name selects every lyric test. Use a concrete suite as evidence.
+            expected = "ChineseLyricCoverageTests" if pattern == "NearpaneLyricsTests" else pattern
+            if not any(re.fullmatch(expected, name) for name in exercised):
+                missing.append(group + "/" + expected)
+    if missing:
+        result["missing"] = missing
+        result.setdefault("reason", "Required suites did not execute")
+    return result
+
+
+def run_step(name, command, folder, locks, suites):
     path = folder / (name + ".log")
     start = time.monotonic()
+    if name == "chromium-policy" and (not Path(command[-1]).is_file() or not shutil.which("node")):
+        path.touch()
+        return dict(step=name, command=command, exit=2, seconds=0, bytes=0,
+                    blocked=True, reason="Missing Node or required Chromium policy tests")
     with path.open("wb") as stream:
         try:
             code = subprocess.call(command, stdout=stream, stderr=subprocess.STDOUT,
@@ -126,25 +193,21 @@ def run_step(name, command, folder, locks):
             code = 127
     result = dict(step=name, command=command, exit=code, seconds=round(time.monotonic()-start, 2),
                   bytes=path.stat().st_size)
-    if name == "test" and code == 0:
-        with path.open(errors="replace") as stream:
-            last = ""
-            for line in stream:
-                if "Test run with " in line:
-                    last = line
-        match = COMPLETE.search(last)
-        if not match:
-            result.update(exit=1, reason="No completed nonempty Swift Testing pass")
-        else:
-            result["tests"] = int(match[1])
-    if name == "chromium-policy" and code == 0:
-        match = re.search(r"^# pass ([1-9]\d*)$", path.read_text(), re.M)
-        if not match:
-            result.update(exit=1, reason="No passing Chromium policy tests")
-        else:
-            result["tests"] = int(match[1])
-    if name == "package" and code == 0:
-        result["binary_sha256"] = binary_digest()
+    if name == "test":
+        result.update(swift_result(path, suites))
+        if result.get("reason") and not code:
+            result["exit"] = 1
+    elif name == "chromium-policy":
+        counts = {k: int(v) for k, v in re.findall(r"^# (tests|pass|fail|skipped|todo|cancelled) (\d+)$",
+                                                   path.read_text(errors="replace"), re.M)}
+        result.update(tests=counts.get("pass", 0), failed=counts.get("fail", 0),
+                      skipped_count=counts.get("skipped", 0), todo=counts.get("todo", 0),
+                      cancelled=counts.get("cancelled", 0))
+        if not result["tests"] or counts.get("tests") != result["tests"] or any(
+                counts.get(key, 0) for key in ("fail", "skipped", "todo", "cancelled")):
+            result.update(exit=code or 1, reason="Incomplete Chromium policy tests")
+    elif name == "package" and code == 0:
+        result["bundle_sha256"] = bundle_digest(APP)
     return result
 
 
@@ -184,11 +247,20 @@ def show(data):
     print(data["state"], data["source"], " ".join(data["args"]), data["folder"])
     for step in data["steps"]:
         print(step["step"], "exit", step["exit"], str(step["seconds"])+"s", step["bytes"], "bytes",
-              str(step["tests"])+" tests" if "tests" in step else step.get("reason", ""))
+              f"{step['tests']} passed, {step.get('failed', 0)} failed, {step.get('skipped_count', len(step.get('skipped', [])))} skipped"
+              if "tests" in step else "")
+        if step.get("todo") or step.get("cancelled"):
+            print("NOT RUN", step["todo"], "todo,", step["cancelled"], "cancelled")
+        if step.get("reason"):
+            print(step["reason"], *step.get("missing", [])[:8])
+        for test in step.get("skipped", [])[:3]:
+            print("SKIP", test[:120])
         if step["exit"]:
             path = Path(data["folder"]) / (step["step"] + ".log")
-            for line in failure_summary(path):
+            for line in failure_summary(path) if path.exists() else ["Log unavailable"]:
                 print(line)
+    if data.get("pending"):
+        print("NOT RUN", *data["pending"])
     print("Local checks only. Desktop, account, release and CI evidence separate.")
     return data["exit"]
 
@@ -206,26 +278,32 @@ def execute(args):
             if args.wait and snapshot() != source:
                 raise SystemExit("SOURCE_CHANGED while waiting for AppKit. Recheck the target.")
         folder = Path(tempfile.mkdtemp(dir=str(OUT), prefix=time.strftime("%Y%m%d-%H%M%S-")))
+        steps = plan(args)
         data = dict(args=sys.argv[1:], source=source, system=platform.platform(),
+                    environment=environment(), pending=[name for name, _ in steps],
                     runner=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                     state="INCOMPLETE", exit=2, steps=[])
         save(data, folder)
-        for name, command in plan(args):
-            step = run_step(name, command, folder, locks)
+        for name, command in steps:
+            step = run_step(name, command, folder, locks, getattr(args, "suite", []))
+            data["pending"].pop(0)
             if name == "test":
                 # Other worktrees may test during our isolated build and package checks.
                 gui.close()
                 locks = [local]
             data["steps"].append(step)
             if step["exit"]:
-                data.update(state="FAIL", exit=step["exit"])
+                data.update(state="BLOCKED" if step.get("blocked") else "FAIL", exit=step["exit"])
                 break
             if snapshot() != source:
                 data.update(state="SOURCE_CHANGED", exit=2)
                 break
             save(data, folder)
         else:
-            data.update(state="PASS", exit=0)
+            if any(step.get("skipped") for step in data["steps"]):
+                data.update(state="PARTIAL", exit=2)
+            else:
+                data.update(state="PASS", exit=0)
         save(data, folder)
         return show(data)
 
@@ -257,10 +335,11 @@ def main():
         folder = Path((OUT / "latest").read_text())
         data = json.loads((folder / "report.json").read_text())
         stale = data["source"] != snapshot() or data["runner"] != hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+        stale |= data.get("environment") != environment()
         for step in data["steps"]:
-            if "binary_sha256" in step:
+            if "bundle_sha256" in step:
                 try:
-                    stale |= step["binary_sha256"] != binary_digest()
+                    stale |= step["bundle_sha256"] != bundle_digest(APP)
                 except OSError:
                     stale = True
         if stale:

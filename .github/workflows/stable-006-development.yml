@@ -245,16 +245,21 @@ jobs:
             echo 'Swift Testing did not report a completed passing run.' >&2
             exit 1
           fi
-          python3 - <<'PY'
+      - name: Check coverage against the same suites as local verification
+        if: ${{ !cancelled() && startsWith(github.ref_name, 'dev/stable-019-') && steps.source_tests.outcome == 'success' }}
+        run: |
+          python3 -B - <<'PY'
+          import os, runpy
           from pathlib import Path
-          import re
-          lines = Path("build/stable-development/tests.log").read_text(errors="replace").splitlines()
-          passed = sum(line.startswith("✔ Test ") and not line.startswith("✔ Test run with ") for line in lines)
-          skips = [line for line in lines if line.startswith("➜ Test ") and "skipped" in line]
-          total = int(re.search(r"Test run with (\d+) tests?", next(line for line in reversed(lines) if "Test run with " in line))[1])
-          print(f"Swift source run: {passed} passed, {len(skips)} skipped, {total} reported")
-          if not passed or passed + len(skips) != total:
-              raise SystemExit("Missing or inconsistent Swift Testing results")
+          parse = runpy.run_path("scripts/dev")["swift_result"]
+          result = parse(Path("build/stable-development/tests.log"), ["all"])
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print(f"Swift source tests — {result['tests']} passed, {result['failed']} failed, "
+                    f"{len(result['skipped'])} skipped. Conditional checks are reported separately.", file=out)
+              for name in result["skipped"]:
+                  print(f"- Skipped `{name}`", file=out)
+          if result.get("reason"):
+              raise SystemExit(f"{result['reason']} {result.get('missing', [])}")
           PY
       - name: Preserve native receipts before the independent application build
         if: ${{ !cancelled() && (failure() || (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity' || (github.ref_name == 'feature/stable-013-adaptive' || (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow')))) }}
@@ -458,7 +463,9 @@ jobs:
           python3 -B scripts/acceptance/public-boundary-107.py --self-test
           node --test --test-reporter=tap scripts/dot-chromium/policy.test.cjs | tee build/stable-development/policy.log
           grep -Eq '^# pass [1-9][0-9]*$' build/stable-development/policy.log
-          grep -qx '# skipped 0' build/stable-development/policy.log
+          for key in skipped cancelled todo; do
+            grep -qx "# $key 0" build/stable-development/policy.log
+          done
       - name: Run the two recovery checks requiring an assembled app and owned desktop
         if: ${{ !cancelled() && startsWith(github.ref_name, 'dev/stable-019-') && steps.source_tests.outcome == 'success' && steps.stable_package.outcome == 'success' }}
         run: |
@@ -477,7 +484,9 @@ jobs:
           import json, os
           from pathlib import Path
           receipt = json.loads(Path(os.environ["NEARPANE_TERMINATION_RECOVERY_OUTPUT"]).read_text())
-          assert receipt["status"] == "PASS" and len(receipt["samples"]) == 2 and all(receipt["cleanup"].values())
+          assert receipt["status"] == "PASS" and len(receipt["samples"]) == 2 and receipt["cleanup"] and all(receipt["cleanup"].values())
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print("Recovery follow-up passed (offline first switch and native fullscreen controls).", file=out)
           PY
       - name: Preserve scoped diagnostics and development candidate
         id: package

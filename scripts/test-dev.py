@@ -7,6 +7,16 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
+
+
+SUITES = """DotWebPanelTests BoardDragGestureTests CompactRailPlacementTests
+DomainButtonBoardTests FullscreenRailAnchoringTests PanelResizeGripTests
+PreferenceAccessibilityTests PaneAppearanceTests SidebarVisualV2RenderTests
+SettingsExperienceTests PanelGlassSettingsTests SurfaceGlassTests RefinedPlacementTests
+MainWindowNavigationTests LocalScreenshotDraftTests ScreenshotArchiveBrowsingTests
+FilteredScreenshotCaptureTests TrayLayoutTests ChineseLyricCoverageTests
+HostLyricsPresentationTests FullscreenLyricMountTests""".split()
 
 
 class DevTests(unittest.TestCase):
@@ -19,7 +29,15 @@ class DevTests(unittest.TestCase):
         shutil.copy(Path(__file__).with_name("dev"), self.scripts)
         (self.root / ".gitignore").write_text(".build/\nbuild/\n")
         self.runner = self.scripts / "test-native-appkit.sh"
-        self.runner.write_text("echo '✔ Test run with 1 test in 1 suite passed after 0.02 seconds.'\n")
+        self.policy = self.scripts / "dot-chromium/policy.test.cjs"
+        self.policy.parent.mkdir()
+        self.policy.write_text("require('node:test')('fixture', () => {})")
+        lines = []
+        for name in SUITES:
+            lines.extend([f"◇ Suite {name} started.", f"✔ Test {name}() passed after 0.1 seconds.",
+                          f"✔ Suite {name} passed after 0.1 seconds."])
+        lines.append(f"✔ Test run with {len(SUITES)} tests passed after 0.1 seconds.")
+        self.runner.write_text("cat <<'END'\n" + "\n".join(lines) + "\nEND\n")
         (self.scripts / "build-app.sh").write_text(
             'd=build/debug/Nearpane.app/Contents/MacOS\nmkdir -p "$d"\ntouch "$d/NearpaneHost"\n')
         (self.scripts / "verify-packages.py").write_text("import sys\nassert sys.argv[1].endswith('Nearpane.app')\n")
@@ -67,18 +85,18 @@ class DevTests(unittest.TestCase):
             "    else: raise AssertionError('lost worktree lock')\n")
         self.cli("verify", "visual", "all", "panel")
         steps = self.receipt()["steps"]
-        self.assertEqual([s["step"] for s in steps], ["test", "build", "package"])
-        self.assertNotIn("--filter", steps[0]["command"])
+        self.assertEqual([s["step"] for s in steps], ["chromium-policy", "test", "build", "package"])
+        self.assertNotIn("--filter", steps[1]["command"])
 
     def test_full_and_scoped(self):
         self.cli("verify", "all")
         steps = self.receipt()["steps"]
-        self.assertEqual([s["step"] for s in steps], ["test", "build", "package"])
-        self.assertNotIn("--filter", steps[0]["command"])
+        self.assertEqual([s["step"] for s in steps], ["chromium-policy", "test", "build", "package"])
+        self.assertNotIn("--filter", steps[1]["command"])
         self.assertIn("PASS", self.cli("report"))
         self.cli("verify", "dot")
-        self.assertEqual(self.receipt()["steps"][0]["command"][-2:], ["--filter", "Dot.*Tests"])
-        self.assertEqual(len(self.receipt()["steps"]), 1)
+        self.assertEqual(self.receipt()["steps"][1]["command"][-2:], ["--filter", "DotWebPanelTests|Dot.*Tests"])
+        self.assertEqual(len(self.receipt()["steps"]), 2)
 
     def test_package_failure_and_replaced_binary(self):
         self.cli("build")
@@ -123,15 +141,64 @@ exit 1
         self.assertIn("SOURCE_CHANGED", self.cli("verify", "all", code=2))
 
     def test_target_and_chromium(self):
-        policy = self.scripts / "dot-chromium"
-        policy.mkdir()
-        (policy / "policy.test.cjs").write_text("require('node:test')('fixture', () => {})")
-        if not shutil.which("node"):
-            self.skipTest("node unavailable")
         self.cli("-C", str(self.root), "verify", "dot", "visual", "dot")
         steps = self.receipt()["steps"]
         self.assertEqual([s["step"] for s in steps], ["chromium-policy", "test"])
         self.assertEqual(steps[0]["tests"], 1)
+
+    def test_skipped_and_unrelated_cannot_fill_a_group(self):
+        self.runner.write_text(self.runner.read_text().replace("✔ Test PaneAppearanceTests() passed after 0.1 seconds.",
+                                                               "➜ Test PaneAppearanceTests() skipped."))
+        output = self.cli("verify", "panel", "visual", code=1)
+        self.assertIn("visual/PaneAppearanceTests", output)
+        self.assertIn("1 skipped", output)
+        self.runner.write_text("echo '✔ Test unrelated() passed after 0.1 seconds.'\n"
+                               "echo '✔ Test run with 1 test passed after 0.1 seconds.'\n")
+        self.assertIn("panel/", self.cli("verify", "panel", "visual", code=1))
+
+    def test_partial_keeps_package_and_counts_cases(self):
+        self.runner.write_text(self.runner.read_text().replace(
+            "✔ Test run with ", "➜ Test conditional() skipped.\n✔ Test run with ").replace(
+            f"with {len(SUITES)} tests", f"with {len(SUITES)+1} tests"))
+        self.assertIn("PARTIAL", self.cli("verify", "all", code=2))
+        data = self.receipt()
+        native = next(s for s in data["steps"] if s["step"] == "test")
+        self.assertEqual((native["tests"], native["skipped"]), (len(SUITES), ["conditional()"]))
+        self.assertEqual(data["steps"][-1]["step"], "package")
+        self.assertIn("PARTIAL", self.cli("report", code=2))
+
+    def test_missing_policy_blocks_and_reports_unrun_steps(self):
+        self.policy.unlink()
+        self.assertIn("BLOCKED", self.cli("verify", "all", code=2))
+        self.assertEqual(self.receipt()["pending"], ["test", "build", "package"])
+
+    def test_policy_skip_does_not_pass(self):
+        self.policy.write_text("const t=require('node:test');t('ok',()=>{});t.skip('later',()=>{})")
+        output = self.cli("verify", "dot", code=1)
+        self.assertIn("Incomplete Chromium", output)
+        self.assertIn("1 passed, 0 failed, 1 skipped", output)
+        self.assertIn("NOT RUN test", output)
+
+    def test_multiple_summaries_cannot_hide_a_failed_run(self):
+        self.runner.write_text("echo '✘ Test run with 1 test failed after 0.1 seconds.'\n" +
+                               self.runner.read_text())
+        self.assertIn("inconsistent counts", self.cli("verify", "panel", code=1))
+
+    def test_changed_resources_and_configuration_invalidate_result(self):
+        self.cli("build")
+        with patch.dict(os.environ, {"NEARPANE_DEVELOPMENT_APP": "different"}):
+            self.assertIn("STALE", self.cli("report", code=2))
+        resources = self.root / "build/debug/Nearpane.app/Contents/Resources"
+        resources.mkdir()
+        (resources / "icon").write_bytes(b"v1")
+        self.cli("build")
+        (resources / "icon").write_bytes(b"v2")
+        self.assertIn("STALE", self.cli("report", code=2))
+
+    def test_count_and_completion_must_agree(self):
+        self.runner.write_text("echo '✔ Test one() passed after 0.1 seconds.'\n"
+                               "echo '✔ Test run with 2 tests passed after 0.1 seconds.'\n")
+        self.assertIn("inconsistent counts", self.cli("test", code=1))
 
     def test_common_lock_does_not_block_build(self):
         with (self.root / ".git/nearpane-appkit.lock").open("w") as handle:
