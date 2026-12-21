@@ -1033,7 +1033,12 @@ struct SignedRiftletUpgradeTests {
         try await verifyOfflineUpgrade(from: 139)
     }
 
-    private func verifyOfflineUpgrade(from previousBuild: Int) async throws {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_139"] != nil))
+    func signed139PartialRemovalSurvivesASecondFailureAndOfflineRestart() async throws {
+        try await verifyOfflineUpgrade(from: 139, interruptRemoval: true)
+    }
+
+    private func verifyOfflineUpgrade(from previousBuild: Int, interruptRemoval: Bool = false) async throws {
         let version = ModuleInstallFixture.publishedVersion(previousBuild)
         let path = try #require(ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_\(previousBuild)"])
         let zip = URL(fileURLWithPath: path)
@@ -1081,8 +1086,34 @@ struct SignedRiftletUpgradeTests {
         try #require(await restored.permitsStart(item.id))
         #expect(try Data(contentsOf: fixture.receipt(item)) == originalReceipt)
         #expect(try Data(contentsOf: manifest) == originalManifest)
-        try await restored.remove(item.id)
+        if interruptRemoval {
+            // Restart with a real signed payload still on disk, after removal
+            // intent is durable but only the receipt has been deleted.
+            try Data("removed\n".utf8).write(to: fixture.tombstone(item), options: .atomic)
+            try FileManager.default.removeItem(at: fixture.receipt(item))
+            let interrupted = await reopen()
+            try #require(interrupted.pendingCleanup.contains(item.id))
+            #expect(interrupted.state(item.id) == .notInstalled)
+            #expect(await !interrupted.permitsStart(item.id))
+            #expect(try Data(contentsOf: manifest) == originalManifest)
+            // Deny cleanup only in this temporary installation directory.
+            let parent = directory.deletingLastPathComponent()
+            try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: parent.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: parent.path) }
+            await #expect(throws: (any Error).self) { try await interrupted.remove(item.id) }
+            #expect(interrupted.pendingCleanup.contains(item.id))
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: parent.path)
+            let retry = await reopen()
+            #expect(retry.pendingCleanup.contains(item.id))
+            #expect(await !retry.permitsStart(item.id))
+            #expect(try Data(contentsOf: personal) == Data([42]))
+            try await retry.remove(item.id)
+        } else {
+            try await restored.remove(item.id)
+        }
         let removed = await reopen()
+        #expect(!removed.pendingCleanup.contains(item.id))
+        #expect(!FileManager.default.fileExists(atPath: directory.path))
         #expect(removed.state(item.id) == .notInstalled)
         #expect(await !removed.permitsStart(item.id))
         #expect(try Data(contentsOf: personal) == Data([42]))
