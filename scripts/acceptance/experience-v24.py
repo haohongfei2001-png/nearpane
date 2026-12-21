@@ -76,6 +76,8 @@ def main():
     parser.add_argument("--identity", default="-")
     parser.add_argument("--empty-desktop", action="store_true",
                         help="Temporarily hide and restore other regular apps for a real empty-desktop return")
+    parser.add_argument("--capture-rollover", action="store_true",
+                        help="Opt in to the bounded owned Nearpane capture rollover probe")
     args = parser.parse_args()
     source = args.app.resolve()
     if sys.platform != "darwin" or not source.is_dir() or source.name != "Nearpane.app":
@@ -111,6 +113,8 @@ def main():
                NEARPANE_EXPERIENCE_V24_TARGETS=str(target_manifest))
     if args.empty_desktop:
         env["NEARPANE_EXPERIENCE_V24_EMPTY_DESKTOP"] = token
+    if args.capture_rollover:
+        env["NEARPANE_EXPERIENCE_V24_CAPTURE_ROLLOVER"] = token
     result = 3
     error = None
     targets = None
@@ -170,6 +174,16 @@ def main():
     receipt = json.loads((output / "receipt.json").read_text())
     print(json.dumps({"status": receipt.get("status"),
                       "checks": len(receipt.get("checks", [])), "error": receipt.get("error")}))
+    if args.capture_rollover and result == 0 and receipt.get("status") == "PASS":
+        rollover_path = output / "capture-rollover.json"
+        if not rollover_path.is_file():
+            print("Requested owned capture rollover produced no receipt", file=sys.stderr)
+            return 3
+        rollover = json.loads(rollover_path.read_text())
+        print(json.dumps({"captureRollover": rollover.get("status"), "reason": rollover.get("reason"),
+                          "postedRegionEvents": rollover.get("postedEvents", 0), "rounds": len(rollover.get("rounds", []))}))
+        if rollover.get("status") not in ("PASS", "NOT_RUN", "PARTIAL"):
+            return 3
     return result or (0 if receipt.get("status") == "PASS" else 3)
 
 

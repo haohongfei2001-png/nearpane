@@ -125,12 +125,22 @@ struct NativeAcceptanceSession {
         let trayCount: Int
         let trayIDs: String
         let pid, windowID: Int
+        let requestedPanel, observedPanel, visibleArea: CGRect?
     }
     private struct Event: Encodable {
         let kind: String
         let time, uptime: Double
         let state: State
     }
+    static func matchesPlacement(requested: CGRect?, observed: CGRect, area: CGRect?) -> Bool {
+        guard let requested, let area, !requested.isEmpty, !observed.isEmpty, !area.isEmpty,
+              !area.isInfinite, !requested.isInfinite, !observed.isInfinite else { return false }
+        let tolerance = area.insetBy(dx: -1, dy: -1)
+        return tolerance.contains(requested) && tolerance.contains(observed)
+            && abs(observed.minX - requested.minX) <= 1 && abs(observed.minY - requested.minY) <= 1
+            && abs(observed.width - requested.width) <= 1 && abs(observed.height - requested.height) <= 1
+    }
+
     init(session: NativeAcceptanceSession, host: HostSession, modules: EmbeddedModules, surface: EdgeWindowController,
          screens: @escaping @MainActor () -> [ScreenGeometry]) throws {
         guard let run = ProcessInfo.processInfo.environment["NEARPANE_ACCEPTANCE_RUN"],
@@ -154,11 +164,17 @@ struct NativeAcceptanceSession {
             window.appearance = appearance
         }
         let sample: @MainActor (String) -> Void = { [weak self, weak host, weak modules, weak surface] kind in
-            guard let self, let host, let modules, let window = surface?.window else { return }
-            let expected = SurfacePlacement.resolve(screens: screens(), preferredID: host.configuration.preferredDisplayID,
-                                                    edge:host.configuration.edge,settings:host.configuration.displays)
-            let layoutMatches = expected.map { abs(window.frame.width - $0.width) <= 1 && abs(window.frame.height - $0.height) <= 1
-                && abs(window.frame.minX - $0.x) <= 1 && abs(window.frame.minY - $0.y) <= 1 } ?? false
+            guard let self, let host, let modules, let surface, let window = surface.window else { return }
+            // SurfacePlacement describes the entire reserved strip. The
+            // workbench may be just the button board, or expand to a tool.
+            let displays = screens()
+            let target = displays.first { $0.id == host.configuration.preferredDisplayID } ?? displays.first
+            let area = target.map { screen in
+                let rect = screen.visibleFrame
+                return CGRect(x: rect.x, y: rect.y, width: rect.width, height: rect.height)
+            }
+            let requested = surface.hasPlacement ? surface.requestedFrame : nil
+            let layoutMatches = Self.matchesPlacement(requested: requested, observed: window.frame, area: area)
             let voice: String
             switch modules.voice.capture {
             case .paused: voice = "paused"
@@ -178,7 +194,8 @@ struct NativeAcceptanceSession {
                 speechAuthorization: SFSpeechRecognizer.authorizationStatus().rawValue,
                 voice: voice, effectiveAppearance: localAppearance ? window.effectiveAppearance.name.rawValue : nil,
                 recordings: modules.voice.openRecordingIDs, trayCount: ids.count, trayIDs: fingerprint,
-                pid: Int(ProcessInfo.processInfo.processIdentifier), windowID: window.windowNumber))
+                pid: Int(ProcessInfo.processInfo.processIdentifier), windowID: window.windowNumber,
+                requestedPanel: requested, observedPanel: window.frame, visibleArea: area))
         }
         modules.voice.acceptanceEvent = sample
         modules.tray.acceptanceEvent = sample

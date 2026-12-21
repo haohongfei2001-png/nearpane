@@ -82,6 +82,7 @@ public struct HostConfiguration: Codable, Equatable, Sendable {
                 && value.toolAnchor?.anchor.geometry.isValid != false && value.floatingPosition?.x.isFinite != false
                 && value.floatingPosition?.y.isFinite != false && validMeasures(value.measures)
                 && validMeasures(value.retiredVisualOverrides)
+                && value.notebookHeight.map(DisplaySettings.notebookHeightRange.contains) != false
         }), modules.count <= 100,
               Set(modules.map(\.id)).count == modules.count,
               modules.allSatisfy({ !$0.id.isEmpty && $0.id.count <= 120 }),

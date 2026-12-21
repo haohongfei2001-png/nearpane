@@ -41,7 +41,7 @@ def member(archive, name, limit=128 * 1024 * 1024):
     return archive.read(entry)
 
 
-def qualify(path, source, expected_outer_sha, release_record, version='0.0.15', build=135):
+def qualify(path, source, expected_outer_sha, release_record, version='0.0.16', build=137):
     require(re.fullmatch(r'[0-9a-f]{40}', source), 'Expected a full source revision')
     require(re.fullmatch(r'\d+\.\d+\.\d+', version), 'Expected a source-defined release version')
     require(type(build) is int and build > 0, 'Expected a source-defined positive build number')
@@ -107,8 +107,8 @@ def main():
     parser.add_argument('artifact', type=Path)
     parser.add_argument('--source', required=True)
     parser.add_argument('--artifact-sha256', required=True)
-    parser.add_argument('--version', default='0.0.15', help='Expected version from the checked-out source, not the artifact')
-    parser.add_argument('--build', type=int, default=135, help='Expected build from the checked-out source, not the artifact')
+    parser.add_argument('--version', default='0.0.16', help='Expected version from the checked-out source, not the artifact')
+    parser.add_argument('--build', type=int, default=137, help='Expected build from the checked-out source, not the artifact')
     parser.add_argument('--output', type=Path, help='Write the verified inner ZIP to a new file, never overwrite')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]

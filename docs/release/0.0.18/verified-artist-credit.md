@@ -1,0 +1,7 @@
+# 0.0.18: verified Cantonese artist credit in lyric matching
+
+Independent source audit follow-up (2026-12-19). Apple iTunes HK metadata for track 6813529292 returned 容祖兒, 陽光普照 - Single, 195.756 s. [The same Apple track in the US catalogue](https://music.apple.com/us/song/6813529292) credits Joey Yung. [MusicBrainz artist identity](https://musicbrainz.org/artist/4ca94925-d3f1-4126-92da-c069c9f309b4) corroborates the credit. [Public LRCLIB record 40869564](https://lrclib.net/api/get/40869564) reports Joey Yung, 阳光普照 - Single, 195 s, with line-timed payload. That exact record was absent for the original artist/title search; the simplified title-only search returned it. Only recording metadata and payload presence were recorded; no lyric text is retained.
+
+The change adds one reviewed artist identity to the existing bounded fallback. Exact title, compatible version, and exact album plus strict duration or independent recording identity remain required. No new source or request path. A regression fixture uses authored words, the public recording metadata, and negative cases for wrong artist, live edition, conflicting/missing album and 2,001 ms mismatch. MusicBrainz also identifies an unrelated artist using David Tao, so that ambiguous credit is deliberately not registered.
+
+These probes are not a full product coverage claim, false-match estimate, or listening/time alignment test. GitHub #83 remains open.

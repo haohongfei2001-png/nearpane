@@ -52,6 +52,45 @@ private actor PausedInitialFileRead: TrayFileStorage {
 }
 
 struct FileTrayTests {
+    @Test @MainActor func savedCopyOpenReportsRejectedHandoffAndRetriesWithoutTouchingEitherFile() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("outline.custom")
+        let original = Data("original document".utf8)
+        try original.write(to: source)
+        let module = FileTrayModule(store: TrayFileStore(root: root.appendingPathComponent("files")))
+        try module.start()
+        await module.importFiles([source])
+        let imported = try #require(module.visibleFiles.first)
+        let archive = try await module.archiveSnapshot(matching: "outline")
+        let displayed = try #require(archive.files.first)
+        #expect(displayed.id == imported.id)
+
+        var dispatched: [URL] = []
+        #expect(!module.openSavedCopy(displayed) { dispatched.append($0); return false })
+        #expect(dispatched == [displayed.url])
+        #expect(module.feedback?.contains("outline.custom") == true)
+        #expect(module.feedback?.contains("Finder") == true)
+        #expect(!module.needsFileRefresh)
+
+        #expect(module.openSavedCopy(displayed) { dispatched.append($0); return true })
+        #expect(dispatched == [displayed.url, displayed.url])
+        #expect(module.feedback == nil)
+        #expect(try Data(contentsOf: source) == original)
+        #expect(try Data(contentsOf: displayed.url) == original)
+        #expect(await module.removeFiles([UUID()], from: [displayed]).isEmpty)
+
+        try fm.removeItem(at: displayed.url)
+        #expect(!module.openSavedCopy(displayed) { dispatched.append($0); return true })
+        #expect(dispatched.count == 2)
+        #expect(module.needsFileRefresh)
+        #expect(try Data(contentsOf: source) == original)
+        await module.refresh()
+        module.stop()
+    }
+
     @Test @MainActor func firstArchiveSnapshotPreservesOnlyRequestedVisibleRows() {
         let state = FileArchiveNavigationState()
         let files = ["one", "two", "three"].map {
@@ -575,6 +614,38 @@ struct FileTrayTests {
         #expect(module.importDroppedFiles([NSItemProvider(object: url as NSURL)]))
         await module.finishStopping()
         #expect(module.archivedFiles.count == 2 && module.importedFilesRevision == 1 && module.importIssue == nil)
+    }
+
+    @Test @MainActor func targetedRevealWaitsForTheFirstDurableCopyAndNeverAnnouncesARejectedDrop() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = root.appendingPathComponent("one.txt")
+        let second = root.appendingPathComponent("two.txt")
+        try Data("one".utf8).write(to: first)
+        try Data("two".utf8).write(to: second)
+        let failed = FileTrayModule(existingRoot: root.appendingPathComponent("failed"))
+        try failed.start()
+        defer { failed.stop() }
+        var reveals = 0
+        #expect(failed.importDroppedFiles([NSItemProvider(object: root as NSURL)], onFirstSaved: { reveals += 1 }))
+        await failed.finishStopping()
+        #expect(reveals == 0 && failed.archivedFiles.isEmpty && failed.importIssue != nil)
+
+        let signal = AsyncStream<Void>.makeStream()
+        let store = PausedFileStore(root: root.appendingPathComponent("saved"), entered: signal.continuation)
+        let module = FileTrayModule(store: store)
+        try module.start()
+        defer { module.stop() }
+        #expect(module.importDroppedFiles([first, second].map { NSItemProvider(object: $0 as NSURL) },
+                                         onFirstSaved: { reveals += 1 }))
+        var iterator = signal.stream.makeAsyncIterator()
+        _ = await iterator.next()
+        #expect(reveals == 0 && module.archivedFiles.isEmpty)
+        await store.release()
+        await module.finishStopping()
+        #expect(reveals == 1 && module.archivedFiles.count == 2)
+        #expect(module.importedFilesRevision == 0) // No second reveal on another display.
     }
 
     @Test @MainActor func anOlderLateImportErrorDoesNotReplaceANewerFailure() async throws {

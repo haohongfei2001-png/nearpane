@@ -146,6 +146,8 @@ extension ApplicationTerminationPreparationTests {
             }
             panel.preparationDidFinish()
             panel.retryButton.performClick(nil)
+            panel.present()
+            #expect(!panel.isVisible)
             #expect(!panel.retryButton.isEnabled)
             #expect(choices == (action == "escape" || action == "close" ? [.keepWorking] : []))
         }

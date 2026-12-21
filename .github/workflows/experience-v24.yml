@@ -19,6 +19,10 @@ on:
         type: choice
         default: full
         options: [full, gallery]
+      capture-rollover:
+        description: Also exercise six physical owned Region captures and recent tray rollover
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -72,7 +76,12 @@ jobs:
           ditto -c -k --keepParent build/debug/Nearpane.app build/experience-v24/Nearpane-candidate.zip
       - name: Exercise the real native board in an isolated profile
         if: ${{ success() && inputs.scope != 'gallery' }}
-        run: python3 -B scripts/acceptance/experience-v24.py build/debug/Nearpane.app --empty-desktop
+        env:
+          CAPTURE_ROLLOVER: ${{ inputs['capture-rollover'] }}
+        run: |
+          args=(--empty-desktop)
+          if [[ "${CAPTURE_ROLLOVER}" == "true" ]]; then args=(--capture-rollover); fi
+          python3 -B scripts/acceptance/experience-v24.py build/debug/Nearpane.app "${args[@]}"
       - name: Record read-only system-surface identities after native acceptance
         if: ${{ always() && inputs.scope != 'gallery' }}
         continue-on-error: true

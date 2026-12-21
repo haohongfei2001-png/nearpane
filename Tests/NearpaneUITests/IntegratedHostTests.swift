@@ -424,8 +424,8 @@ struct IntegratedHostTests {
                 activeModuleID: moduleID, voiceCompact: domains.voiceCompact,
                 trayRows: domains.trayRowCount, trayImageCount: domains.trayImageCount,
                 trayFeedbackHeight: domains.trayFeedbackHeight,
-                lyricsHeight: domains.lyricsHeight, notesHeight: domains.notebook.sidebarHeight(width: rect.width),
-                notesMinimumHeight: domains.notebook.sidebarMinimumHeight,
+                lyricsHeight: domains.lyricsHeight, notesHeight: settings.preferredNotebookHeight,
+                notesMinimumHeight: 88,
                 voiceMinimumHeight: domains.voiceMinimumHeight,
                 edge: settings.edge ?? host.configuration.edge, spaceCount: 0,
                 displayAspectRatio: frame.width / frame.height,
@@ -437,6 +437,12 @@ struct IntegratedHostTests {
                 let images = domains.trayRowCount
                 #expect(layout.screenshots.height == (images > 1 ? 144 : 76) + domains.trayFeedbackHeight)
                 #expect(!tray.captureSessionActive)
+            }
+            if moduleID == BuiltinCatalog.memo {
+                // A normal desktop never infers the notebook viewport from the
+                // seeded document. This fixture starts without a saved resize.
+                #expect(settings.notebookHeight == nil)
+                #expect(layout.frame(for: BuiltinCatalog.memo)?.height == 112)
             }
             #expect(layout.windowArea.height == 0)
             #expect(moduleID == BuiltinCatalog.voice ? layout.screenshots.height == 0 : layout.voice.height == 0)

@@ -126,6 +126,55 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         weak var coordinator: Coordinator?
         var captureActive = false
         private(set) var deliveringWheel = false
+
+        // Keep the same native scroll path for trackpads and pointers. A
+        // retained collection with no current shots must still be discoverable.
+        private final class HistoryButton: NSButton {
+            override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        }
+        private(set) lazy var historyButton: NSButton = {
+            let button = HistoryButton(frame: .zero)
+            let title = "查看截图历史"
+            button.identifier = .init("tray-reveal-history")
+            button.setAccessibilityIdentifier("tray-reveal-history")
+            button.setAccessibilityLabel(title)
+            button.toolTip = title
+            button.title = ""
+            button.image = NSImage(systemSymbolName: "clock.arrow.circlepath", accessibilityDescription: title)?
+                .withSymbolConfiguration(.init(pointSize: 19, weight: .medium))
+            button.imagePosition = .imageOnly
+            button.bezelStyle = .accessoryBarAction
+            button.showsBorderOnlyWhileMouseInside = true
+            button.contentTintColor = .secondaryLabelColor
+            button.target = self
+            button.action = #selector(revealHistory)
+            button.isHidden = true
+            return button
+        }()
+        func setHistoryAvailable(_ available: Bool) {
+            // AppKit can still expose hidden scroll view children through AXChildren.
+            guard available else {
+                historyButton.isHidden = true
+                if historyButton.superview != nil { historyButton.removeFromSuperview() }
+                return
+            }
+            if historyButton.superview == nil { addSubview(historyButton) }
+            historyButton.isHidden = false
+            positionHistoryButton()
+        }
+        private func positionHistoryButton() {
+            let side = min(44, bounds.width, bounds.height)
+            historyButton.frame = NSRect(x: floor(bounds.midX - side / 2), y: floor(bounds.midY - side / 2),
+                                         width: side, height: side)
+        }
+        override func layout() {
+            super.layout()
+            if !historyButton.isHidden, historyButton.superview != nil { positionHistoryButton() }
+        }
+        @objc private func revealHistory() {
+            guard !historyButton.isHidden, !captureActive else { return }
+            coordinator?.revealHistory()
+        }
         override var scrollerStyle: NSScroller.Style {
             get { super.scrollerStyle }
             set { super.scrollerStyle = .overlay }
@@ -166,6 +215,19 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         private var lastViewport = CGSize.zero
         private var lastColumnGap: CGFloat = 0
         private var pendingProjection = false
+        private var registeringNativeDrag = false
+
+        /// AppKit can request layout during drag admission. Keep the existing
+        /// native source cell until registration returns, not until the drop.
+        func registerNativeDrag(_ register: () -> Void) {
+            let wasRegistering = registeringNativeDrag
+            registeringNativeDrag = true
+            defer {
+                registeringNativeDrag = wasRegistering
+                if !wasRegistering { pressEnded() }
+            }
+            register()
+        }
 
         func pressEnded() {
             guard pendingProjection else { return }
@@ -214,6 +276,13 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             settleTimer = timer
             RunLoop.main.add(timer, forMode: .common)
         }
+        func revealHistory() {
+            guard let value, !value.module.captureSessionActive, value.module.hasCompactLatestRow else { return }
+            cancelScrollInteraction()
+            returningToLatest = false
+            unfold()
+        }
+
         private func unfold() {
             guard !unfolded, let value, !value.captureActive, let scroll else { return }
             guard !value.slots.isEmpty, value.slots != [.camera] else { return }
@@ -305,6 +374,10 @@ struct TrayWarehouseScroll: NSViewRepresentable {
 
         private func apply(_ value: TrayWarehouseScroll, in scroll: CaptureAwareScrollView,
                            anchor: TrayWarehouseAnchor?, force: Bool) {
+            if registeringNativeDrag {
+                pendingProjection = true
+                return
+            }
             guard let collection = scroll.documentView as? NSCollectionView,
                   let layout = collection.collectionViewLayout as? NSCollectionViewFlowLayout else { return }
             updating = true
@@ -346,6 +419,8 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                 pendingProjection = true
                 return
             }
+            scroll.setHistoryAvailable(!unfolded && projected.isEmpty && value.hasOverflow
+                && !value.captureActive && !value.module.captureSessionActive && !value.slots.isEmpty)
             let layoutChanged = force || changed || lastViewport != value.viewport || lastColumnGap != value.columnGap
                 || geometry.map { $0.cell != next.cell || $0.gap != next.gap || $0.padding != next.padding
                     || $0.compactEntryHeight != next.compactEntryHeight || $0.columns != next.columns } != false
@@ -382,6 +457,28 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                             context.duration = 0
                             context.allowsImplicitAnimation = false
                             collection.insertItems(at: inserted)
+                        }
+                    } else if !force, !unfolded, oldSlots.count == projected.count,
+                              oldSlots.contains(where: projected.contains),
+                              projected.filter(previous.contains) == oldSlots.filter(projected.contains) {
+                        // Rolling recent shots off the front changes indices,
+                        // not the identity of the surviving thumbnails. Keep
+                        // their native views/decoded images mounted through a
+                        // single no-animation collection update.
+                        let retained = Set(projected)
+                        let deleted = Set(oldSlots.enumerated().compactMap { index, slot in
+                            retained.contains(slot) ? nil : IndexPath(item: index, section: 0)
+                        })
+                        let inserted = Set(projected.enumerated().compactMap { index, slot in
+                            previous.contains(slot) ? nil : IndexPath(item: index, section: 0)
+                        })
+                        NSAnimationContext.runAnimationGroup { context in
+                            context.duration = 0
+                            context.allowsImplicitAnimation = false
+                            collection.performBatchUpdates({
+                                collection.deleteItems(at: deleted)
+                                collection.insertItems(at: inserted)
+                            }, completionHandler: nil)
                         }
                     } else { collection.reloadData() }
                 }

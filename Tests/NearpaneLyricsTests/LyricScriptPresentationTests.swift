@@ -31,6 +31,19 @@ struct LyricScriptPresentationTests {
         #expect(original.cues[0].text == traditional)
     }
 
+    @Test func englishVersesDoNotHideAnUnlabelledChineseChorus() {
+        let verse = "I keep looking for a light across the water as the evening falls."
+        let chorus = "我在遙遠的地方等待著你，聽見這座城市的聲音。"
+        let cues = (0..<18).map { cue(verse, id: String($0)) } + [cue(chorus, id: "chorus")]
+        let source = LyricDomain.Lane(id: "mixed", kind: .lead, languageBCP47: nil, cues: cues)
+        let display = LyricScriptPresentation.lanes([source], script: .simplified)[0]
+        #expect(display.cues.last?.text == "我在遥远的地方等待着你，听见这座城市的声音。")
+        #expect(Array(display.cues.dropLast()) == Array(cues.dropLast()))
+        #expect(LyricScriptPresentation.lanes([source], script: .original) == [source])
+        let japanese = lane(verse + "\n" + chorus + "\n夢を見る。音楽を聴く。")
+        #expect(LyricScriptPresentation.lanes([japanese], script: .simplified) == [japanese])
+    }
+
     @Test func englishJapaneseKoreanAndPronunciationLanesKeepTheirOwnWriting() {
         let original = [lane("A test line in the original English language."),
                         lane("夢を見る。音楽を聴きながら、街を歩く。"),

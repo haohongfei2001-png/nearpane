@@ -54,23 +54,47 @@ public struct EdgeSurfaceView: View {
         false
         #endif
     }
-    private func presentDomain(_ id: String, automatic: Bool = false) {
+    @discardableResult
+    private func presentDomain(_ id: String, automatic: Bool = false,
+                               preservingIntent revision: UInt64? = nil) -> Bool {
         guard eligiblePreferences.contains(where: { $0.id == id }),
-              !ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation) else { return }
+              !ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation) else { return false }
         if automatic {
-            _ = domainSelection.presentAutomatically(id, favoriteIDs: favoriteDomainIDs)
-        } else {
-            domainSelection.selectManually(id, favoriteIDs: favoriteDomainIDs)
+            guard !host.configuration.surfaceHidden, display?.interactionVisible != false else { return false }
+            let editor = display?.notebookEditorSession ?? localNotebookEditorSession
+            var busy = editor.editingDocument || modules?.blocksAutomaticBoardPresentation == true || fileDropTargeted
+            #if canImport(NearpaneTray)
+            busy = busy || (display?.fileBoardSession ?? localFileBoardSession).hasActiveInteraction
+            #endif
+            return domainSelection.presentAutomatically(id, favoriteIDs: favoriteDomainIDs,
+                interactionInProgress: busy, preservingIntent: revision)
         }
+        domainSelection.selectManually(id, favoriteIDs: favoriteDomainIDs)
+        return true
     }
 
     #if canImport(NearpaneTray)
     private func acceptFileDrop(_ providers: [NSItemProvider]) -> Bool {
         let filesEnabled = eligiblePreferences.contains { $0.id == BuiltinCatalog.files }
         guard filesEnabled, let files = modules?.fileTray else { return false }
-        guard files.importDroppedFiles(providers, alreadyPresented: true) else { return false }
-        presentDomain(BuiltinCatalog.files)
-        domainSelection.collapseOverflow()
+        let selection = domainSelection
+        if selection.activeModuleID == BuiltinCatalog.files {
+            guard files.importDroppedFiles(providers, alreadyPresented: true) else { return false }
+            selection.adoptCurrentDomain(BuiltinCatalog.files)
+            return true
+        }
+        // Admission is not a saved file. A delayed or failed drop must not
+        // replace another board (including a selection made while it loads).
+        let revision = selection.manualIntentRevision
+        guard files.importDroppedFiles(providers, onFirstSaved: {
+            guard self.domainSelection === selection,
+                  self.presentDomain(BuiltinCatalog.files, automatic: true, preservingIntent: revision) else { return }
+            selection.adoptCurrentDomain(BuiltinCatalog.files)
+            // The compact selector retains a transient Files key, while
+            // removing the More overlay leaves the new workspace usable.
+            selection.collapseOverflow()
+        }) else { return false }
+        fileDropTargeted = false
         return true
     }
     #endif
@@ -204,8 +228,7 @@ public struct EdgeSurfaceView: View {
             if display?.secondary == true, next > 0, old <= 0 {
                 presentDomain(BuiltinCatalog.lyrics, automatic: true)
             }
-            if next <= 0, domainSelection.activeModuleID == BuiltinCatalog.lyrics,
-               !domainSelection.manuallySelected { domainSelection.closeDomain() }
+            if next <= 0 { domainSelection.endAutomaticPresentation(BuiltinCatalog.lyrics) }
         }
         #if canImport(NearpaneTray)
         .onChange(of: modules?.fileTray.importedFilesRevision ?? 0) { old, next in

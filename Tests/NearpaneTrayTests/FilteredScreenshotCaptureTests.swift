@@ -32,6 +32,41 @@ private struct ProbeFailure: Error { let description: String }
 /// windows or requesting TCC. Real screenshot acceptance is recorded separately.
 @MainActor @Suite(.serialized, .timeLimit(.minutes(1)))
 struct FilteredScreenshotCaptureTests {
+
+    @Test @MainActor func retiringAnOlderFilteredCaptureDoesNotClearItsSuccessor() {
+        final class Job {}
+        let retired = Job(), successor = Job()
+        var current: Job? = retired
+        InteractiveScreenshotFilteredCapture.clearRetiredCapture(retired, ifCurrent: &current)
+        #expect(current == nil)
+        current = successor
+        InteractiveScreenshotFilteredCapture.clearRetiredCapture(retired, ifCurrent: &current)
+        #expect(current === successor)
+    }
+    @Test func nativeHitRefreshesKnownMovingWindowWithoutSelectingThroughUnknownHit() throws {
+        let first = InteractiveScreenshotWindow(id: 19, ownerPID: 228, rect: CGRect(x: 0, y: 0, width: 80, height: 80))
+        let moved = InteractiveScreenshotWindow(id: 19, ownerPID: 228, rect: CGRect(x: 100, y: 0, width: 80, height: 80))
+        var current = first
+        var now: TimeInterval = 10
+        var nativeID: UInt32 = 19
+        var reads = 0
+        let controller = InteractiveScreenshotController(
+            outputDirectory: FileManager.default.temporaryDirectory,
+            permission: InteractiveScreenshotPermission(), capturer: InteractiveScreenshotSystemCapture(),
+            displays: { [] }, windows: { reads += 1; return [current] }, presentsPanels: false,
+            windowHit: { _ in nativeID }, windowUptime: { now })
+        #expect(controller.window(at: CGPoint(x: 20, y: 20)) == first)
+        now += 0.010; current = moved
+        #expect(controller.window(at: CGPoint(x: 120, y: 20)) == moved)
+        #expect(reads == 2)
+        now += 0.010; nativeID = 99
+        #expect(controller.window(at: CGPoint(x: 120, y: 20)) == nil)
+        #expect(reads == 2)
+        nativeID = 19; current = first
+        #expect(controller.window(at: CGPoint(x: 20, y: 20)) == nil)
+        #expect(reads == 2, "A second contradiction is bounded by the same cache interval")
+    }
+
     private func target(_ rect: CGRect, displays: [InteractiveScreenshotDisplay]) -> InteractiveScreenshotTarget {
         .init(rect: CGRect(x: rect.minX, y: 1080 - rect.maxY, width: rect.width, height: rect.height),
               quartzRect: rect, displays: displays, window: nil)
@@ -69,6 +104,24 @@ struct FilteredScreenshotCaptureTests {
             try #require(plan.tiles[1].destination.maxX == CGFloat(plan.width), "The complete selection must survive either parameter")
         }
     }
+    @Test func mixedScaleSelectionPreservesOffsetsAcrossAStaggeredSeamInEitherDirection() throws {
+        let left = InteractiveScreenshotDisplay(id: 1, frame: CGRect(x: -100, y: 980, width: 100, height: 100),
+            quartzFrame: CGRect(x: -100, y: 0, width: 100, height: 100), scale: 1)
+        let right = InteractiveScreenshotDisplay(id: 2, frame: CGRect(x: 0, y: 955, width: 100, height: 100),
+            quartzFrame: CGRect(x: 0, y: 25, width: 100, height: 100), scale: 2)
+        let selection = CGRect(x: -30, y: 10, width: 90, height: 41)
+        let directions: [([InteractiveScreenshotDisplay], CGFloat)] = [([left, right], 1), ([right, left], 2)]
+        for (displays, scale) in directions {
+            let plan = try FilteredScreenshotPlan(target: target(selection, displays: displays), policy: .referenceDisplay)
+            let leftTile = try #require(plan.tiles.first { $0.displayID == left.id })
+            let rightTile = try #require(plan.tiles.first { $0.displayID == right.id })
+            #expect(plan.width == Int(90 * scale) && plan.height == Int(41 * scale))
+            #expect(leftTile.sourceRect == CGRect(x: 70, y: 10, width: 30, height: 41))
+            #expect(rightTile.sourceRect == CGRect(x: 0, y: 0, width: 60, height: 26))
+            #expect(leftTile.destination == CGRect(x: 0, y: 0, width: 30 * scale, height: 41 * scale))
+            #expect(rightTile.destination == CGRect(x: 30 * scale, y: 15 * scale, width: 60 * scale, height: 26 * scale))
+        }
+    }
     @Test func gapsAndBadGeometry() throws {
         let a = InteractiveScreenshotDisplay(id: 1, frame: CGRect(x: -100, y: 0, width: 100, height: 100),
             quartzFrame: CGRect(x: -100, y: 0, width: 100, height: 100), scale: 2)
@@ -81,6 +134,29 @@ struct FilteredScreenshotCaptureTests {
             _ = try FilteredScreenshotPlan(target: target(CGRect(x: 0.5, y: 0, width: 10, height: 10), displays: [a]), policy: .referenceDisplay)
             throw ProbeFailure(description: "A fractional, unconfirmed rectangle was admitted")
         } catch is InteractiveScreenshotError { }
+    }
+    @Test func regionTranslationDoesNotOscillateAtHalfPointOnStationaryEvents() throws {
+        let frame = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        let display = InteractiveScreenshotDisplay(id: 1, frame: frame, quartzFrame: frame, scale: 2)
+        let displays = [display]
+        for direction: CGFloat in [1, -1] {
+            var selection = InteractiveScreenshotRegionDrag(start: CGPoint(x: 100, y: 100))
+            let end = CGPoint(x: 180, y: 170)
+            selection.update(to: end, modifiers: [], translating: false, displays: displays)
+            let original = try #require(selection.rect(displays: displays))
+            let halfPoint = CGPoint(x: end.x + direction * 0.5, y: end.y - direction * 0.5)
+            selection.update(to: halfPoint, modifiers: [], translating: true, displays: displays)
+            let visible = try #require(selection.rect(displays: displays))
+            #expect(visible.size == original.size)
+            // A repeated drag sample and the mouse-up sample can have identical locations.
+            for _ in 0..<3 {
+                selection.update(to: halfPoint, modifiers: [], translating: true, displays: displays)
+                #expect(selection.rect(displays: displays) == visible)
+            }
+            let next = CGPoint(x: halfPoint.x + direction, y: halfPoint.y - direction)
+            selection.update(to: next, modifiers: [], translating: true, displays: displays)
+            #expect(selection.rect(displays: displays) == visible.offsetBy(dx: direction, dy: -direction))
+        }
     }
     @Test func cancelledDiscoveryRejectsLateResult() async throws {
         let completion = FilteredScreenshotCompletion<Int>()

@@ -63,31 +63,36 @@ struct TaskBoardCard: View {
         }
     }
 
+    // The empty board changes only the existing add action, not its paper
+    // or its controls. The label contracts when the first draft appears.
     private var board: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let current = notebook.currentTasks
+        let completed = notebook.completedTasks
+        let isEmpty = current.isEmpty && completed.isEmpty
+        return VStack(alignment: .leading, spacing: 4) {
             if notebook.readable {
                 GeometryReader { geometry in
                     ScrollViewReader { reader in
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 6) {
-                                ForEach(notebook.currentTasks) { task in
+                                ForEach(current) { task in
                                     TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width,
                                         focusRequest: addedTaskID == task.id ? 1 : 0,
                                         onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } },
                                         editorSession: session.editor(for: task.id))
                                         .id(task.id)
                                 }
-                                if !notebook.completedTasks.isEmpty {
+                                if !completed.isEmpty {
                                     Button { showsCompleted.toggle() } label: {
                                         HStack(spacing: 6) {
                                             Image(systemName: showsCompleted ? "chevron.down" : "chevron.right")
-                                            Text("已完成 \(notebook.completedTasks.count)")
+                                            Text("已完成 \(completed.count)")
                                             Spacer(minLength: 0)
                                         }.font(.caption).foregroundStyle(.secondary).frame(minHeight: 28)
                                             .contentShape(Rectangle())
                                     }.buttonStyle(.plain).accessibilityIdentifier("task-board-completed")
                                     if showsCompleted {
-                                        ForEach(notebook.completedTasks) { task in
+                                        ForEach(completed) { task in
                                             TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width,
                                                 editorSession: session.editor(for: task.id))
                                                 .id(task.id)
@@ -123,8 +128,18 @@ struct TaskBoardCard: View {
                         NotebookTextEditor.finishMarkedText()
                         addedTaskID = notebook.appendTaskBlock(asynchronously: true)
                     } label: {
-                        Image(systemName: "plus").font(.system(size: 13))
-                            .frame(width: 28, height: 28).contentShape(Rectangle())
+                        HStack(spacing: 5) {
+                            Image(systemName: "plus").font(.system(size: 13, weight: .medium))
+                            if isEmpty {
+                                Text("添加待办").font(.callout.weight(.medium)).lineLimit(1)
+                            }
+                        }
+                        .padding(.horizontal, isEmpty ? 9 : 0)
+                        .frame(minWidth: 28, minHeight: 28)
+                        .background {
+                            if isEmpty { Capsule().fill(.primary.opacity(0.08)) }
+                        }
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("添加待办")
@@ -150,6 +165,10 @@ struct TaskBoardRow: View {
     @TaskBoardState var editorSession = NotebookTextEditor.Session()
 
     var body: some View {
+        let editorWidth = max(1, width - 60)
+        let shownHeight = SidebarNotebook.taskRowHeight(task.body, width: editorWidth, isSidebar: isSidebar)
+        let hasMoreText = isSidebar && !task.isEmpty
+            && SidebarNotebook.taskRowHeight(task.body, width: editorWidth, isSidebar: false) > shownHeight
         HStack(alignment: .top, spacing: 6) {
             NativeActionButton(symbol: task.isCompleted ? "checkmark.circle" : "circle",
                 label: task.isCompleted ? "取消完成" : "完成待办",
@@ -174,7 +193,7 @@ struct TaskBoardRow: View {
                 },
                 revision: notebook.taskRevision, session: editorSession,
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
-                .frame(height: SidebarNotebook.taskRowHeight(task.body, width: max(80, width - 60), isSidebar: isSidebar))
+                .frame(height: shownHeight)
                 .opacity(task.isCompleted && !completedOnly ? 0.5 : 1)
             NativeActionButton(symbol: "trash", label: "删除待办",
                 identifier: "task-board-delete-" + task.id.uuidString, symbolSize: 12,
@@ -190,11 +209,38 @@ struct TaskBoardRow: View {
                 })
                 .frame(width: 24, height: 28)
         }
+        .overlay(alignment: .bottomTrailing) {
+            if hasMoreText {
+                // Use the existing action gutter so the cue neither covers
+                // the editable text nor changes the compact row height.
+                TaskBoardOverflowCue(taskID: task.id)
+                    .frame(width: 24, height: 12)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 
     private func toggleCompletion(in window: NSWindow?) -> Bool {
         NotebookTextEditor.finishMarkedText(matching: { $0 == "task-board-editor-" + task.id.uuidString })
         notebook.taskRecovery.takeFocus(in: window)
         return notebook.taskRecovery.toggleCompletion(task.id)
+    }
+}
+
+private struct TaskBoardOverflowCue: NSViewRepresentable {
+    let taskID: UUID
+
+    func makeNSView(context: Context) -> NSTextField {
+        let label = NSTextField(labelWithString: "…")
+        label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        label.textColor = .secondaryLabelColor
+        label.alignment = .center
+        label.setAccessibilityElement(true)
+        label.setAccessibilityLabel("还有内容，可在待办内滚动查看")
+        return label
+    }
+
+    func updateNSView(_ label: NSTextField, context: Context) {
+        label.setAccessibilityIdentifier("task-board-text-overflow-" + taskID.uuidString)
     }
 }

@@ -9,10 +9,12 @@ public enum PublicReleasePreset {
     /// Only independently downloaded modules belong in the signed module catalog.
     public static let moduleIDs: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]
     /// Embedded capabilities are registered by the Host and are not installable packages.
-    public static let hostModuleIDs: Set<String> = moduleIDs.union([BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks])
+    static let hostModuleOrder = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.memo,
+                                  BuiltinCatalog.lyrics, BuiltinCatalog.tasks]
+    public static let hostModuleIDs = Set(hostModuleOrder)
     public static let initiallyEnabled: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.memo]
-    public static let version = "0.0.15"
-    public static let build = 136
+    public static let version = "0.0.18"
+    public static let build = 139
     public static let teamID = "ZB9D4T66QB"
     public static let downloadPage = URL(string: "https://nearpane.com/#download")!
 }

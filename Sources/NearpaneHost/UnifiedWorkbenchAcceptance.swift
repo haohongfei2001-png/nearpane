@@ -2114,10 +2114,24 @@ enum UnifiedWorkbenchAcceptance {
         try await Task.sleep(for: .milliseconds(400))
         view.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
-        let visibleRows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
-        let observed = visibleRows.contains { ($0[kCGWindowNumber as String] as? Int) == window.windowNumber &&
-            ($0[kCGWindowOwnerPID as String] as? Int32) == getpid() }
-        guard window.isVisible, observed else { throw Failure("The native window was not visible to WindowServer: " + name) }
+        // A just-reopened NSWindow can be visible on its active Space
+        // before the compositor publishes its ID. Keep the one-second
+        // budget including the initial 400 ms layout delay.
+        let number = window.windowNumber
+        func published() -> Bool {
+            let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+            return rows.contains { ($0[kCGWindowNumber as String] as? Int) == number &&
+                ($0[kCGWindowOwnerPID as String] as? Int32) == getpid() }
+        }
+        let deadline = ContinuousClock.now.advanced(by: .milliseconds(600))
+        var observed = published()
+        while !observed, window.isVisible, window.windowNumber == number, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(30))
+            observed = published()
+        }
+        guard window.isVisible, window.windowNumber == number, observed else {
+            throw Failure("The native window was not visible to WindowServer: " + name)
+        }
         let target = output.appendingPathComponent(name + ".png")
         var method = "WindowServer screencapture"
         let process = Process()

@@ -594,7 +594,8 @@ public final class FileTrayModule: HostModule {
         return drag.origin.matches(count: providers.count, revision: NSPasteboard(name: .drag).changeCount)
     }
 
-    @discardableResult public func importDroppedFiles(_ providers: [NSItemProvider], alreadyPresented: Bool = false) -> Bool {
+    @discardableResult public func importDroppedFiles(_ providers: [NSItemProvider], alreadyPresented: Bool = false,
+        onFirstSaved: (@MainActor () -> Void)? = nil) -> Bool {
         guard active else { return false }
         let providers = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
         guard !providers.isEmpty else { return false }
@@ -611,9 +612,13 @@ public final class FileTrayModule: HostModule {
                     // Preserve the batch's drag order even if URL providers
                     // answer in reverse order. Never delay an available copy.
                     let date = admitted.addingTimeInterval(Double(index - providers.count) / 1_000_000)
+                    let hadSavedFile = !imported.isEmpty
                     if let failure = await save(url, admittedAt: date, request: request, acceptedGeneration: token,
-                               expected: reply.fingerprint, announce: !alreadyPresented, imported: &imported) {
+                               expected: reply.fingerprint, announce: !alreadyPresented && onFirstSaved == nil, imported: &imported) {
                         failures.append((index, failure))
+                    }
+                    if !hadSavedFile, !imported.isEmpty, active, generation == token, importRevision == request {
+                        onFirstSaved?()
                     }
                 case .failed(let message):
                     failures.append((index, message))
@@ -704,9 +709,30 @@ public final class FileTrayModule: HostModule {
             mutationRevision = actionRevision
             needsFileRefresh = true
             mutationIssue = "“\(file.url.lastPathComponent)”已移动或不可用，请放回后重新读取。"
-            Task { await refresh() }
+            // This passive scan must not overtake an explicit retry that
+            // started after the stale copy was detected.
+            let initialRead = readRevision, session = generation
+            Task {
+                guard generation == session, readRevision == initialRead else { return }
+                await refresh()
+            }
             return nil
         }
+    }
+
+    @discardableResult
+    func openSavedCopy(_ file: SavedTrayFile,
+                       using open: (URL) -> Bool = { NSWorkspace.shared.open($0) }) -> Bool {
+        guard let url = usableCopy(file) else { return false }
+        beginAction()
+        mutationRevision = actionRevision
+        needsFileRefresh = false
+        mutationIssue = nil
+        let opened = open(url)
+        if !opened {
+            mutationIssue = "无法打开“\(url.lastPathComponent)”的保存副本。可以在 Finder 中显示此副本。"
+        }
+        return opened
     }
 
     func dragProvider(for file: SavedTrayFile) -> NSItemProvider {
@@ -715,11 +741,16 @@ public final class FileTrayModule: HostModule {
     }
 
     func recoverMovedCopies() async {
+        let session = generation
+        let action = mutationRevision
+        let recoveryRead = readRevision &+ 1
         await refresh()
-        if readIssue == nil && needsFileRefresh {
-            needsFileRefresh = false
-            mutationIssue = nil
-        }
+        // A superseded refresh can return without publishing its result.
+        // Only this request may clear the stale-copy notice it was retrying.
+        guard generation == session, mutationRevision == action,
+              readRevision == recoveryRead, readIssue == nil, needsFileRefresh else { return }
+        needsFileRefresh = false
+        mutationIssue = nil
     }
 
     @discardableResult func removeFiles(_ ids: Set<UUID>) async -> Set<UUID> {
@@ -849,6 +880,8 @@ private struct FileBoardScrollSample: Equatable {
 
     public init() {}
 
+    public var hasActiveInteraction: Bool { interaction != nil }
+
     func beginInteraction(_ key: UUID, projection: FileBoardProjection) {
         interaction = (key, projection)
     }
@@ -957,9 +990,13 @@ public struct FileTraySurface: View {
                     guard module.active, new.end > 0 || files.count <= 4 else { return }
                     restoredViewport = true
                     var y = new.y
+                    // As the import notice collapses, SwiftUI may report
+                    // the new offset against the previous (40 pt shorter)
+                    // viewport. Only a user scroll should open history here.
+                    if session.anchor == nil, projection.showingImportProgress,
+                       !position.isPositionedByUser { return }
                     if entering || revised {
-                        // The latest end follows SwiftUI's bottom anchor. A
-                        // history session instead restores its own partial row,
+                        // A history session restores its own partial row,
                         // even when inventory or padding changed while away.
                         guard session.anchor != nil else { return }
                         if let restored = session.restoredOffset(in: files, padding: new.padding) {
@@ -1532,7 +1569,7 @@ fileprivate struct FileArchiveLoadedContent {
         rowContent(file, originHint: originHint, selected: selected,
                    isLatestVersion: isLatestVersion, preciseTimestamp: preciseTimestamp)
             .contentShape(Rectangle())
-            .onTapGesture(count: 2) { if let url = module.usableCopy(file) { NSWorkspace.shared.open(url) } }
+            .onTapGesture(count: 2) { module.openSavedCopy(file) }
             .onTapGesture { select(file, order: order, flags: ArchiveSelectionInput.currentModifiers()) }
             .draggable(containerItemID: file.id)
     }
@@ -1589,9 +1626,7 @@ fileprivate struct FileArchiveLoadedContent {
         if let progress = module.attachmentProgress[file.id], progress.canCancel {
             Button("取消此次附加") { module.cancelAttachment(file, expecting: progress) }
         }
-        Button("打开此保存副本") {
-            if let url = module.usableCopy(file) { NSWorkspace.shared.open(url) }
-        }
+        Button("打开此保存副本") { module.openSavedCopy(file) }
         Button("在 Finder 中显示此副本") {
             if let url = module.usableCopy(file) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
         }

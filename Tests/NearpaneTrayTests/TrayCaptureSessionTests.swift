@@ -672,6 +672,64 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func lateImportFailureDoesNotHidePermissionNeededForTheNextCapture() async throws {
+        let f = try CaptureFixture()
+        var granted = true
+        var issue: String?
+        var permissionRequests = 0
+        let owner = TrayOwner(store: f.store, root: f.root, adapter: NoCaptureAttachment(),
+            policy: .init(), captureEntry: true, makeInteractiveCapture: { _ in f.controller },
+            screenCaptureAccess: { granted }, pin: { throw CancellationError() },
+            permission: { _, _ in .denied }, notify: {}, report: { issue = $0 })
+        owner.captureIssueChanged = { issue = $0 }
+        owner.capturePermissionRequired = { permissionRequests += 1 }
+        owner.capture(.region)
+        let handoff = try #require(f.controller.onCapture)
+        f.controller.onCapture = { image in
+            handoff(image)
+            // Replace the output with a missing-file condition before the
+            // importer runs. The next click occurs ahead of that old failure.
+            try? FileManager.default.removeItem(at: image.sourceURL)
+            granted = false
+            owner.capture(.window, replacingPending: true)
+        }
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"))
+        try await until { permissionRequests == 1 && !owner.hasPendingWork }
+        #expect(issue == "需要屏幕录制权限才能截图，可在 Nearpane 的权限引导中授权。")
+        #expect(try await f.store.assets().isEmpty)
+
+        // Once authorized, retrying enters a real new mode and clears the old
+        // status without changing the user's default capture preference.
+        granted = true
+        owner.capture(.window)
+        #expect(f.controller.isActive && f.controller.currentMode == .window && issue == nil)
+        owner.cancelCapture()
+        await f.close()
+    }
+
+    @Test func compactModeChangeAfterPermissionLossClosesTheOldSelectorAndCanRetry() async throws {
+        var granted = true
+        let f = try CaptureFixture(hostPermission: { granted })
+        try await f.open()
+        #expect(f.controller.isActive && f.module.captureSelection == .region)
+        let originalSession = try #require(f.controller.activeSessionID)
+
+        granted = false
+        f.module.capture(.window)
+        #expect(!f.controller.isActive && !f.module.captureSessionActive)
+        #expect(f.module.captureSelection == nil && !f.module.expanded)
+        #expect(f.module.issue?.contains("屏幕录制权限") == true)
+        #expect(f.output.requests.isEmpty && f.module.defaultCapture == .region)
+
+        granted = true
+        f.module.capture(.window)
+        #expect(f.controller.isActive && f.controller.activeSessionID != originalSession)
+        #expect(f.module.captureSelection == .window && f.module.issue == nil)
+        await f.close()
+    }
+
     @Test func exitDuringCountdownPreventsExposureAndPreservesSavedDefault() async throws {
         let f = try CaptureFixture(); try await f.open()
         f.controller.updateOptions(.init(delay: 20))
@@ -743,22 +801,45 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
-    @Test func boardModeSwitchRejectsLateExposureWithoutLosingTheNewSelector() async throws {
+    @Test func boardModeSwitchKeepsTheConfirmedShotAndSelectsTheNextMode() async throws {
         let f = try CaptureFixture()
         try f.module.start()
         await f.module.connect()
         f.module.startBoardCapture()
-        let oldSession = try #require(f.controller.activeSessionID)
-        f.controller.submitSelection(f.target)
+        let session = try #require(f.controller.activeSessionID)
+        f.controller.pointerDown(at: CGPoint(x: 100, y: 200))
+        f.controller.pointerDragged(to: CGPoint(x: 140, y: 220))
+        f.controller.pointerUp(at: CGPoint(x: 140, y: 220))
         try await until { f.output.pending != nil }
+        let confirmed = try #require(f.output.requests.first)
+        #expect(confirmed.mode == .region)
+        #expect(confirmed.target.rect == f.target.rect)
+
         f.module.pressBoardMode(.fullScreen)
-        #expect(f.controller.isActive && f.controller.activeSessionID != oldSession)
-        #expect(f.output.cancellations == 1 && !f.controller.isCapturing)
+        #expect(f.controller.activeSessionID == session && f.controller.isCapturing)
+        #expect(f.output.cancellations == 0)
+        #expect(f.module.captureSelection == .fullScreen && f.controller.currentMode == .fullScreen)
+        #expect(f.output.requests.count == 1)
         try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
-        let late = try #require(f.output.latestFile)
-        try await until { !FileManager.default.fileExists(atPath: late.path) }
-        #expect(try await f.store.assets().isEmpty)
-        #expect(f.module.captureSelection == .fullScreen && f.output.requests.count == 1)
+        let completed = try #require(f.output.latestFile)
+        try await until { !f.controller.isCapturing && f.module.rows.count == 1 }
+        #expect(FileManager.default.fileExists(atPath: completed.path))
+        #expect(try await f.store.assets().count == 1)
+
+        // The following gesture uses the new mode. The same explicit X still
+        // cancels a pending exposure and must not delete the earlier original.
+        f.controller.pointerDown(at: CGPoint(x: 100, y: 200))
+        f.controller.pointerUp(at: CGPoint(x: 100, y: 200))
+        try await until { f.output.pending != nil }
+        #expect(f.output.requests.last?.mode == .fullScreen)
+        #expect(f.output.requests.last?.target.rect == f.display.frame)
+        f.module.pressBoardMode(.fullScreen)
+        #expect(!f.controller.isActive && f.output.cancellations == 1)
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        let cancelled = try #require(f.output.latestFile)
+        try await until { !FileManager.default.fileExists(atPath: cancelled.path) }
+        #expect(FileManager.default.fileExists(atPath: completed.path))
+        #expect(try await f.store.assets().count == 1)
         #expect(f.module.defaultCapture == .region)
         await f.close()
     }

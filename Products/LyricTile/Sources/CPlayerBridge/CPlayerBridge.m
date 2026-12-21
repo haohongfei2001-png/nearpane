@@ -216,7 +216,9 @@ NSData *LTPReadPlayer(int32_t pid, uint64_t expectedStart, BOOL spotify, BOOL in
                 }
                 [result addEntriesFromDictionary:entry.metadata ?: @{}];
                 double position = app.playerPosition;
-                result[@"sampleEpochMicros"] = @((int64_t)(NSDate.date.timeIntervalSince1970 * 1000000));
+                // Swift projects this sample with the same system-uptime clock.
+                // Calendar-clock changes must not move or invalidate a lyric cue.
+                result[@"sampleUptimeMicros"] = @((uint64_t)(NSProcessInfo.processInfo.systemUptime * 1000000));
                 if (isfinite(position) && position >= 0) result[@"positionSeconds"] = @(position);
                 // Do not combine the old track's metadata with the next track's
                 // position if a transition occurs during the Apple Events round trip.

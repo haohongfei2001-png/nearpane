@@ -19,6 +19,41 @@ struct PanelResizeGripTests {
         #expect(!pointer.owns(43))
     }
 
+    @Test func notebookGripWithdrawsAStaleDragWhenNoResizeRangeRemains() async throws {
+        let (host, store, controller) = await fixture(.right)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        let panel = try #require(controller.window)
+        let layout = DualSurfaceLayout(width: 340, height: 320, enabledModuleIDs: [BuiltinCatalog.memo],
+            favoriteButtonCount: 1, activeModuleID: BuiltinCatalog.memo, notesHeight: 160, edge: .right)
+        let notes = try #require(layout.content.frame(for: BuiltinCatalog.memo))
+        let size = panel.frame.size
+        controller.configureNotebookGrip(layout: layout, viewport: .init(width: 340, height: 320),
+            size: size, enabled: true, anchor: .top)
+        let view = try #require(panel.contentView)
+        let grip = try #require(view.subviews.compactMap { $0 as? PanelResizeGrip }
+            .first { $0.frame.width == 36 && !$0.isHidden })
+        let start = view.convert(CGPoint(x: grip.frame.midX, y: grip.frame.midY), to: nil)
+        func mouse(_ type: NSEvent.EventType, _ y: CGFloat) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: start.x, y: start.y + y),
+                modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        grip.mouseDown(with: try mouse(.leftMouseDown, 0))
+        #expect(grip.dragging)
+        grip.mouseDragged(with: try mouse(.leftMouseDragged, -50))
+        try #require(grip.dragging)
+        #expect(host.panelPresentationSettings(on: main.id).preferredNotebookHeight == 210)
+        let other = layout.content.contentHeight - notes.height
+        controller.configureNotebookGrip(layout: layout, viewport: .init(width: 340, height: other + 112),
+            size: size, enabled: true, anchor: .top)
+        #expect(!grip.dragging && grip.isHidden && grip.superview == nil)
+        #expect(host.panelPresentationSettings(on: main.id).preferredNotebookHeight == 112)
+        grip.mouseUp(with: try mouse(.leftMouseUp, 60))
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        #expect(try await store.load().displays[main.id]?.notebookHeight == nil)
+    }
+
     private let main = ScreenGeometry(id: "grip-main", frame: .init(width: 1440, height: 900),
         visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840), backingScale: 2)
     private let other = ScreenGeometry(id: "grip-other", frame: .init(x: -1280, y: 60, width: 1280, height: 960),

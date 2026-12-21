@@ -51,7 +51,22 @@ public enum LyricScriptPresentation {
         // Bilingual lyrics may be dominated by English; strong Chinese
         // evidence within a mixed text may still justify a script projection.
         let probabilities = recognizer.languageHypotheses(withMaximum: 5)
-        return (probabilities[.simplifiedChinese] ?? 0) + (probabilities[.traditionalChinese] ?? 0) >= 0.5
+        if (probabilities[.simplifiedChinese] ?? 0) + (probabilities[.traditionalChinese] ?? 0) >= 0.5 {
+            return true
+        }
+        // English verses may outweigh a Chinese chorus. Keep whole lines for
+        // context, and never infer the script from an isolated name or credit.
+        let lines = sample.split(whereSeparator: { $0.isNewline })
+        let hanLines = lines.filter { LyricMatcher.containsHan(String($0)) }
+        guard hanLines.count < lines.count else { return false }
+        let excerpt = hanLines.joined(separator: "\n")
+        guard excerpt.lazy.filter({ LyricMatcher.containsHan(String($0)) }).prefix(8).count == 8 else {
+            return false
+        }
+        recognizer.reset()
+        recognizer.processString(excerpt)
+        let languages = recognizer.languageHypotheses(withMaximum: 5)
+        return (languages[.simplifiedChinese] ?? 0) + (languages[.traditionalChinese] ?? 0) >= 0.9
     }
 
     private static func simplify(_ cue: LyricDomain.Cue) -> LyricDomain.Cue {

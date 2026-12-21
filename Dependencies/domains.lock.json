@@ -153,8 +153,8 @@
         "Sources/SaytileKit/VoiceTranscriptFlow.swift": "Sources/SaytileVoiceUI/VoiceTranscriptFlow.swift"
       },
       "captureReadiness": {
-        "patchSHA256": "944c18f9b1e663b58d615823007b882e0be6095ff0e3d3f0d49554a314a26dbc",
-        "compiledSHA256": "60f98669a5b0cf32aa7f0b9712b0d99012a28f8a098f93cac61bf073b1aa09ff"
+        "patchSHA256": "7d8d62964de91f5c715439bfa7a221350b6976f15e2f17d65cc9227aef6d93d8",
+        "compiledSHA256": "f4b00b113f915a0ec529cda0fe6f22630698b37815a358a32788b6f9bb2a78a8"
       },
       "upstreamBuild": {
         "version": "0.20",
@@ -352,12 +352,12 @@
       },
       "filteredCapture": {
         "addedSource": "riftlet-filtered-capture.swift",
-        "addedSHA256": "411c9b2ba04a2dc78f3058aaedcabe443d1f300f7019d4b2f57984eafe77b18c",
+        "addedSHA256": "bdab9a5f62990e78b4e3439268be4d5d4a1aeabf5e67aac237837f56742c8015",
         "files": {
           "InteractiveScreenshotController.swift": {
             "patch": "riftlet-filtered-InteractiveScreenshotController.patch",
-            "patchSHA256": "f5895bb664e16038d0f780acc2783c5f8c6b93c0108ac0680a44243d64b39e36",
-            "compiledSHA256": "937a5ea723be8664b83e27eb58f0f08f5b7b7fd1df022af1b82d800ea590dcc7"
+            "patchSHA256": "cd7c34e910ace847ded03d3f09dbb4f902a7f232c90228d4d43f521d1304e34d",
+            "compiledSHA256": "92c613490a92439bfe234c49bef55ebdda073315ee395bf310a8233e2966a1a0"
           },
           "InteractiveScreenshotSystemCapture.swift": {
             "patch": "riftlet-filtered-InteractiveScreenshotSystemCapture.patch",
@@ -365,7 +365,7 @@
             "compiledSHA256": "83ced5a5e1e4a002e8b9549a425dd02c5d1f9c941eb6dfe7a79351e5b9289e92"
           }
         },
-        "compiledSHA256": "06c09f97376423ceb625b17327c79c657d0a88e20bb1a64a46d57b6c7e8178e0"
+        "compiledSHA256": "a366965889e9299740ed63d0214f0d6b09c87b0261bec9d6ac1067207041ce46"
       },
       "warehouseCore": {
         "patchSHA256": "e1033405e599344650b8249ce357d31d0e2490501bc90b408148be2908f1fe6e",

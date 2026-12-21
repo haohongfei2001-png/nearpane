@@ -52,6 +52,20 @@ public final class EmbeddedModules {
         0
         #endif
     }
+    /// Read at the event boundary, including playback that starts before any
+    /// SwiftUI surface mounts. This never mutates editor or gesture state.
+    var blocksAutomaticBoardPresentation: Bool {
+        if let editor = NSApp?.keyWindow?.firstResponder as? NSTextView,
+           editor.isEditable || editor.hasMarkedText() { return true }
+        // A drop/drag can belong to another app or to a different surface.
+        // Do not activate or replace our content while a pointer is held.
+        if NSEvent.pressedMouseButtons != 0 { return true }
+        #if canImport(NearpaneTray)
+        return tray.blocksAutomaticBoardPresentation
+        #else
+        return false
+        #endif
+    }
     private var loadedNotebook: SidebarNotebook?
     var notebook: SidebarNotebook {
         if let loadedNotebook { return loadedNotebook }
@@ -391,9 +405,13 @@ public final class EmbeddedModules {
         lyrics?.presentationBegan = { [weak self, weak host] in
             guard let self, let host else { return }
             let available = DualSurfacePolicy.enabled(host.registry.preferences)
-            guard available.contains(where: { $0.id == BuiltinCatalog.lyrics }) else { return }
+            guard !host.configuration.surfaceHidden,
+                  available.contains(where: { $0.id == BuiltinCatalog.lyrics }),
+                  !ModulePresentation.needsRecovery(BuiltinCatalog.lyrics, registry: host.registry,
+                                                    installation: self.installation) else { return }
             let favorites = Set(DualSurfacePolicy.favorites(available).map(\.id))
-            self.domainSelection.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites)
+            self.domainSelection.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites,
+                interactionInProgress: self.blocksAutomaticBoardPresentation)
         }
         #endif
         return host
@@ -428,12 +446,12 @@ public final class EmbeddedModules {
     @discardableResult public func prepareStageWindowShutdown() async -> Bool {
         windowShutdownIssue = nil
         if let boundary, !(await boundary.finish()) {
-            windowShutdownIssue = boundary.status
+            windowShutdownIssue = boundary.recoverySummary ?? boundary.status
             return false
         }
         guard let engine = windowPreviews.currentDesktop?.stageEngine else { return true }
         let restored = await engine.prepareForShutdown()
-        if !restored { windowShutdownIssue = "工作组窗口尚未恢复，请在窗口管理中完成恢复后重试退出。" }
+        if !restored { windowShutdownIssue = "工作组窗口尚未恢复，请在窗口管理中完成恢复后重试。" }
         return restored
     }
 

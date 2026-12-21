@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import SaytileKit
+import NearpaneCore
 
 private typealias ViewState<Value> = State<Value>
 
@@ -117,18 +118,26 @@ private struct VoiceArchiveBrowser: View {
 
     private var list: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            HStack(spacing: 7) {
+                LibrarySearchGlyph()
                 TextField("搜索文字、历史修订或草稿", text: $query).textFieldStyle(.plain)
                     .accessibilityLabel("搜索语音仓库").accessibilityIdentifier("voice-archive-search")
                 if !query.isEmpty {
-                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("清除搜索")
+                    Button { query = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("清除搜索")
+                    .accessibilityIdentifier("voice-archive-clear-search")
                 }
             }
-            .padding(.horizontal, 10).frame(height: 34)
-            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 7))
-            .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(.quaternary).allowsHitTesting(false) }
+            .padding(.leading, 10).padding(.trailing, 4)
+            .frame(height: 34)
+            .modifier(LibrarySearchChrome())
+            .frame(maxWidth: 300)
             if failed {
                 ContentUnavailableView {
                     Label("无法读取语音仓库", systemImage: "externaldrive.badge.exclamationmark")

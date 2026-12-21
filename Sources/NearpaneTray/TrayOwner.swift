@@ -1,4 +1,5 @@
 import CryptoKit
+import Darwin
 import AppKit
 import RiftletCore
 import RiftletUI
@@ -315,7 +316,9 @@ final class TrayOwner {
         guard reviewCaptureWindow == nil || action == .system else { report("副屏验收仅允许已登记的系统截图目标。"); return }
         publishCaptureIssue(nil)
         guard hasCapturePermission() else {
-            if replacingPending { cancelCapture() }
+            // Permission can vanish while a selector is visible. Retire that
+            // session on either surface before showing the recovery action.
+            if replacingPending || captureController?.isActive == true { cancelCapture() }
             publishCaptureIssue("需要屏幕录制权限才能截图，可在 Nearpane 的权限引导中授权。")
             capturePermissionRequired?()
             return
@@ -341,9 +344,19 @@ final class TrayOwner {
                             self.systemCapture = nil; job.owner = nil; self.endWork()
                             self.activeCapture = nil
                         }
+                        if !self.cancelled { self.exposureChanged(false) }
+                        if job.cancelRequested {
+                            // The child can finish its write after terminate(). Only
+                            // unlink this request's unadmitted PNG after child exit.
+                            // Never recurse into a directory or follow a replaced parent.
+                            guard output.standardizedFileURL == output.resolvingSymlinksInPath(),
+                                  unlink(target.path) == 0 || errno == ENOENT else {
+                                if !self.cancelled { self.publishCaptureIssue("截图已取消，但未能清理临时文件。") }
+                                return
+                            }
+                            return
+                        }
                         guard !self.cancelled else { return }
-                        self.exposureChanged(false)
-                        guard !job.cancelRequested else { return }
                         guard status == 0, FileManager.default.fileExists(atPath: target.path) else {
                             self.publishCaptureIssue("未取得截图，队列保持不变。")
                             return
@@ -362,11 +375,12 @@ final class TrayOwner {
             } catch { exposureChanged(false); publishCaptureIssue("无法启动系统截图。") }
         } else {
             let controller = captureController ?? makeInteractiveCapture(output)
-            // Riftlet's start(mode:) on a live selector invalidates the old
-            // pointer gesture in place, preserving overlay windows and focus.
-            // A pending countdown/exposure, however, would run to completion
-            // in the former mode. A direct board switch must retire that work.
-            if replacingPending && controller.isCapturing { cancelCapture() }
+            // A board switch invalidates the old gesture in place. A timed
+            // countdown can still be abandoned by switching; an already
+            // confirmed immediate shot must not vanish while its PNG is being
+            // obtained. The live controller keeps that request's original
+            // mode/target and applies this mode only to the next selection.
+            if replacingPending, case .countdown = controller.state { cancelCapture() }
             captureController = controller
             selectedCapture = action
             let requestID = UUID()
@@ -458,7 +472,13 @@ final class TrayOwner {
                 arrived?(.init(id: row.id, ready: ProcessInfo.processInfo.systemUptime, source: .selected(source)))
             }
             await notify()
-        } catch { publishCaptureIssue("未能收录截图；原文件已保留。") }
+        } catch {
+            // Importing an admitted PNG is independent of the selector. Its
+            // failure must not replace a later mode/retry/permission result.
+            if !cancelled, captureIssueRevision == issueRevision {
+                publishCaptureIssue("未能收录截图；原文件已保留。")
+            }
+        }
     }
 }
 

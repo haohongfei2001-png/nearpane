@@ -440,8 +440,9 @@ extension SidebarNotebook {
         guard !taskDrafts.isEmpty else { return taskRecords }
         var result = taskRecords
         for draft in taskDrafts {
-            if let index = result.firstIndex(where: { $0.id == draft.id }) { result[index] = draft }
-            else { result.append(draft) }
+            if let index = result.firstIndex(where: { $0.id == draft.id }) {
+                result[index] = result[index].presentingTaskDraft(draft)
+            } else { result.append(draft) }
         }
         return result
     }
@@ -726,4 +727,14 @@ extension SidebarNotebook.Contents {
 
 private extension SidebarNotebook.Record {
     mutating func withMutation(_ body: (inout SidebarNotebook.Record) -> Void) { body(&self) }
+}
+
+extension SidebarNotebook.Record {
+    /// An empty editing buffer owns only the text. Completion and timestamps
+    /// still belong to the saved task, including undo/redo from another view.
+    func presentingTaskDraft(_ draft: Self) -> Self {
+        var visible = self
+        visible.body = draft.body
+        return visible
+    }
 }

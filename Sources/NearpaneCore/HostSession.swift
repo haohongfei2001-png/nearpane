@@ -11,10 +11,12 @@ public final class HostSession {
     @ObservationIgnored public var presentationChanged: (() -> Void)?
     @ObservationIgnored public var glassPreviewChanged: ((String) -> Void)?
     private var glassPreviews: [String: PanelGlassSettings] = [:]
+    private var notebookHeightPreviews: [String: Double] = [:]
 
     public func panelPresentationSettings(on display: String) -> DisplaySettings {
         var settings = (configuration.displays[display] ?? .init()).applyingWorkbenchVisualPolicy()
         if let preview = glassPreviews[display] { settings.glass = preview }
+        if let height = notebookHeightPreviews[display] { settings.notebookHeight = height }
         return settings
     }
 
@@ -24,6 +26,12 @@ public final class HostSession {
         guard value?.valid != false, glassPreviews[display] != value else { return }
         glassPreviews[display] = value
         glassPreviewChanged?(display)
+    }
+    /// A pointer preview is never written to the profile. Only the release commits.
+    public func previewNotebookHeight(_ height: Double?, on display: String) {
+        guard height.map(DisplaySettings.notebookHeightRange.contains) != false,
+              notebookHeightPreviews[display] != height else { return }
+        notebookHeightPreviews[display] = height
     }
     /// Latest display-local fullscreen finding for Settings. No window identity or contents are persisted.
     public private(set) var fullscreenStatus: [String: String] = [:]
@@ -95,8 +103,13 @@ public final class HostSession {
             registry?.permissionRevoked(key.moduleID)
             diagnostics?.record(.permissionChanged, moduleID: key.moduleID)
         }
-        for manifest in includeSampleModules ? BuiltinCatalog.manifests : BuiltinCatalog.productManifests {
-            guard !publicRelease || PublicReleasePreset.hostModuleIDs.contains(manifest.id) else { continue }
+        let catalog = includeSampleModules ? BuiltinCatalog.manifests : BuiltinCatalog.productManifests
+        // Stable gives quick writing the first enabled slot on a clean profile.
+        // ModuleRegistry.restore keeps a saved profile's entire relative order.
+        let manifests = publicRelease ? PublicReleasePreset.hostModuleOrder.compactMap { id in
+            catalog.first { $0.id == id }
+        } : catalog
+        for manifest in manifests {
             // The optional lyrics module is never represented by synthetic content.
             guard manifest.id != BuiltinCatalog.lyrics || coreFactories[manifest.id] != nil else { continue }
             // Static catalog registration failures are programmer errors caught by the catalog tests.

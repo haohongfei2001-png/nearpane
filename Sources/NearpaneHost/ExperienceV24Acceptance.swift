@@ -10,6 +10,7 @@ import NearpaneCore
 import NearpaneUI
 import NearpaneTray
 import RiftletCore
+import RiftletCapture
 
 /// The executable-bound, disposable profile observes a separate NSWindow making
 /// real AppKit fullscreen transitions. No presentation classification is injected.
@@ -435,7 +436,7 @@ import RiftletCore
                 "accessibilityScope": "Public SwiftUI accessibilityEnabled on this DEBUG nonce-bound fixture for native control discovery; normal product defaults and system permissions are unchanged",
                 "input": "CGEvent through the desktop; local monitor verifies same-window down/current control hit and up. An explicitly witnessed native NSButton result also accepts AppKit tracking consuming up, with posted up and released left button recorded separately",
                 "playbackScope": "Authored paused lyric fixture checks model/selection continuity; no actual player or remote lyric claim",
-                "captureScope": "Real screenshot selection/mode changes and cancellation; no screenshot is intentionally committed",
+                "captureScope": "Real screenshot selection/mode changes and cancellation; opt-in committed region readback is reported separately in capture-rollover.json",
                 "displayScope": "Real connected display geometry; all four edges on the owned target display. Physical display rotation and hotplug are not simulated or claimed",
                 "systemScope": "Actual enter/exit of an owned native-fullscreen window. Mission Control, Dock and trackpad gestures are not synthesized or claimed",
                 "visualReview": "Raw WindowServer state images and timed transition keyframes require visual review; matching hashes/counts do not qualify visual polish",
@@ -964,6 +965,17 @@ import RiftletCore
                 emptyDesktop["status"] = "PASS"
                 emptyDesktop["applicationRestorationConfirmed"] = true
             }
+            if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24_CAPTURE_ROLLOVER"] == nonce {
+                try await targetCommand("front", finalPhase: "ordinary")
+                if let board = primary.window {
+                    try await captureRollover(tray: modules.tray, board: board, target: readTarget(),
+                                             library: library, store: store, output: output)
+                } else {
+                    let result = ["status": "NOT_RUN", "reason": "The ordinary owned board did not return."]
+                    try JSONSerialization.data(withJSONObject: result).write(
+                        to: output.appendingPathComponent("capture-rollover.json"), options: .atomic)
+                }
+            }
             writeReceipt("PASS")
         } catch {
             if let failure = error as? Failure, let predicates = failure.targetPredicates, let values = failure.targetValues {
@@ -995,6 +1007,329 @@ import RiftletCore
         }
     }
 
+
+    /// Opt-in disposable same-package acceptance. It never sends events to
+    /// Apple Screenshot or to a non-owned application. The independent opaque
+    /// fixture must cover the entire candidate region, not just its endpoints.
+    private static func captureRollover(tray: TrayModule, board: NSWindow, target: Target,
+                                        library: URL, store: QueueStore, output: URL) async throws {
+        var receipt: [String: Any] = ["status": "NOT_RUN", "postedEvents": 0,
+            "scope": "Nearpane region mode via real local input; six authored crops, original PNGs and tray-only samples",
+            "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown"]
+        var rounds: [[String: Any]] = []
+        var posted = 0
+        defer {
+            receipt["rounds"] = rounds
+            receipt["postedEvents"] = posted
+            if let data = try? JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys]) {
+                try? data.write(to: output.appendingPathComponent("capture-rollover.json"), options: .atomic)
+            }
+            tray.collapseMenu()
+        }
+        func unavailable(_ reason: String) { receipt["reason"] = reason }
+        guard target.visible, target.phase == "ordinary", !target.nativeFullscreen,
+              tray.visibleIDs.isEmpty, try await store.assets(includeUsed: true).isEmpty,
+              CGPreflightScreenCaptureAccess(), CGPreflightPostEventAccess(),
+              let main = NSScreen.screens.first, board.isVisible else {
+            unavailable("Owned ordinary fixture, empty disposable tray, board or existing macOS permissions unavailable.")
+            return
+        }
+        func quartz(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x, y: main.frame.maxY - point.y) }
+        let frame = CGRect(x: target.frame[0], y: target.frame[1], width: target.frame[2], height: target.frame[3])
+        let p = CGPoint(x: ceil(frame.minX + frame.width * 0.20), y: ceil(frame.minY + frame.height * 0.20))
+        let maxRect = CGRect(x: p.x, y: p.y, width: 200, height: 128)
+        guard frame.insetBy(dx: 20, dy: 40).contains(maxRect),
+              main.frame.contains(maxRect), board.screen?.frame == main.frame,
+              !board.frame.intersects(maxRect) else {
+            unavailable("No approved input/capture rectangle wholly inside the owned primary-screen fixture.")
+            return
+        }
+        struct Surface {
+            let id: Int
+            let pid: Int32
+            let level: Int
+            let frame: CGRect
+        }
+        var surfaceDenial: [String: Any] = [:]
+        func surfaceProof(_ region: CGRect) -> (overlay: Surface, fixture: Surface)? {
+            let roi = CGRect(origin: quartz(CGPoint(x: region.minX, y: region.maxY)), size: region.size)
+            guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                kCGNullWindowID) as? [[String: Any]] else {
+                surfaceDenial = ["reason": "missing-windowserver-list"]
+                return nil
+            }
+            var covering: [Surface] = []
+            for item in list {
+                guard let alpha = (item[kCGWindowAlpha as String] as? NSNumber)?.doubleValue,
+                      let bounds = item[kCGWindowBounds as String] as? NSDictionary,
+                      let rect = CGRect(dictionaryRepresentation: bounds), alpha.isFinite,
+                      [rect.minX, rect.minY, rect.width, rect.height].allSatisfy(\.isFinite) else {
+                    surfaceDenial = ["reason": "unreadable-windowserver-row-geometry"]
+                    return nil
+                }
+                guard alpha > 0, rect.intersects(roi) else { continue }
+                guard let id = (item[kCGWindowNumber as String] as? NSNumber)?.intValue,
+                      let pid = (item[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
+                      let level = (item[kCGWindowLayer as String] as? NSNumber)?.intValue else {
+                    surfaceDenial = ["reason": "unreadable-intersecting-window-identity"]
+                    return nil
+                }
+                covering.append(.init(id: id, pid: pid, level: level, frame: rect))
+                if id == target.windowID && pid == target.pid { break }
+            }
+            guard covering.count == 2, let overlay = covering.first, let fixture = covering.last,
+                  overlay.pid == getpid(), overlay.level == InteractiveScreenshotController.selectionWindowLevel.rawValue,
+                  overlay.frame.contains(roi), fixture.id == target.windowID, fixture.pid == target.pid,
+                  fixture.frame.contains(roi),
+                  NSApp.windows.contains(where: { $0.windowNumber == overlay.id && $0.isVisible && $0 is NSPanel })
+            else {
+                surfaceDenial = ["reason": "stack-proof-rejected", "intersectingCount": covering.count,
+                    "stack": covering.prefix(8).map { row in
+                        ["owner": row.pid == getpid() ? "host"
+                            : (row.pid == target.pid && row.id == target.windowID ? "fixture" : "other"),
+                         "level": row.level, "coversROI": row.frame.contains(roi)] as [String: Any]
+                    }]
+                return nil
+            }
+            surfaceDenial = [:]
+            return (overlay, fixture)
+        }
+
+        // The existing board click helper also witnesses WindowServer delivery.
+        // Do not call it before checking that its live control belongs to the panel.
+        func safeBoardControl(_ id: String) -> Bool {
+            guard let control = physicalControlFrame(id, in: board) else { return false }
+            return NSWindow.windowNumber(at: CGPoint(x: control.midX, y: control.midY),
+                                         belowWindowWithWindowNumber: 0) == board.windowNumber
+        }
+
+        let camera = "nearpane-domain-" + BuiltinCatalog.screenshots
+        guard safeBoardControl(camera) else { unavailable("The owned camera control is not topmost."); return }
+        do { try await click(camera, in: board, requireTopmost: true) }
+        catch { unavailable("The owned camera click had no verified result."); return }
+        let regionControl = "tray-capture-mode-region"
+        let modeDeadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while !safeBoardControl(regionControl), ContinuousClock.now < modeDeadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        guard safeBoardControl(regionControl) else { unavailable("The owned Region mode control is not topmost."); return }
+        do { try await click(regionControl, in: board, requireTopmost: true) }
+        catch { unavailable("The owned Region mode click had no verified result."); return }
+        guard tray.captureSelection == .region, tray.captureSessionActive else {
+            unavailable("The product did not enter Region mode."); return
+        }
+
+        var ids: [UUID] = []
+        for index in 1...6 {
+            let width = CGFloat(136 + index * 8), height = CGFloat(88 + index * 4)
+            let area = CGRect(origin: p, size: CGSize(width: width, height: height))
+            let end = CGPoint(x: area.maxX, y: area.maxY)
+            let middle = CGPoint(x: area.midX, y: area.midY)
+            let deadline = ContinuousClock.now.advanced(by: .seconds(4))
+            var initial: (overlay: Surface, fixture: Surface)?
+            while initial == nil, ContinuousClock.now < deadline {
+                initial = surfaceProof(area.insetBy(dx: -2, dy: -2))
+                if initial == nil { try await Task.sleep(for: .milliseconds(25)) }
+            }
+            guard let initial, !CGEventSource.buttonState(.combinedSessionState, button: .left),
+                  NSWindow.windowNumber(at: p, belowWindowWithWindowNumber: 0) == initial.overlay.id else {
+                receipt["status"] = posted == 0 ? "NOT_RUN" : "PARTIAL"
+                receipt["surfaceDenial"] = initial == nil ? surfaceDenial : [
+                    "reason": CGEventSource.buttonState(.combinedSessionState, button: .left)
+                        ? "left-button-busy" : "appkit-topmost-not-overlay"]
+                unavailable("Cannot prove that every pixel is covered by the Nearpane overlay and independent opaque fixture.")
+                return
+            }
+            let tag = Int64.random(in: 1...Int64.max)
+            let started = ProcessInfo.processInfo.systemUptime
+            func elapsed() -> Double { (ProcessInfo.processInfo.systemUptime - started) * 1_000 }
+            var delivered: [CGEventType] = []
+            var events: [[String: Any]] = []
+            var wrongWindow = false
+            let monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { event in
+                MainActor.assumeIsolated {
+                    guard let native = event.cgEvent, native.getIntegerValueField(.eventSourceUserData) == tag else { return }
+                    guard event.windowNumber == initial.overlay.id else { wrongWindow = true; return }
+                    delivered.append(native.type)
+                    events.append(["kind": "received", "type": native.type.rawValue,
+                                   "window": event.windowNumber, "ms": elapsed()])
+                }
+                return event
+            }
+            var down = false
+            var releaseMS: Double?
+            var last = p
+            func post(_ type: CGEventType, at point: CGPoint) -> Bool {
+                guard let proof = surfaceProof(area.insetBy(dx: -2, dy: -2)),
+                      proof.overlay.id == initial.overlay.id, proof.overlay.frame == initial.overlay.frame,
+                      proof.fixture.frame == initial.fixture.frame,
+                      NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == initial.overlay.id,
+                      let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: quartz(point),
+                                          mouseButton: .left) else { return false }
+                event.setIntegerValueField(.eventSourceUserData, value: tag)
+                let timestamp = elapsed()
+                events.append(["kind": "posted", "type": type.rawValue, "ms": timestamp,
+                               "overlayFrame": NSStringFromRect(proof.overlay.frame), "point": NSStringFromPoint(point)])
+                posted += 1
+                if type == .leftMouseUp { releaseMS = timestamp }
+                event.post(tap: .cghidEventTap)
+                last = point
+                return true
+            }
+            func wait(_ type: CGEventType, times: Int = 1) async throws -> Bool {
+                let delivery = ContinuousClock.now.advanced(by: .milliseconds(650))
+                while !wrongWindow, delivered.filter({ $0 == type }).count < times,
+                      ContinuousClock.now < delivery {
+                    try await Task.sleep(for: .milliseconds(8))
+                }
+                return !wrongWindow && delivered.filter { $0 == type }.count == times
+            }
+            let roiSampler = Task { @MainActor in
+                if index < 4 { return [CaptureRolloverSample]() }
+                return await captureRolloverSamples(board, index: index, output: output, started: started,
+                                                   visibleIDs: { tray.visibleIDs })
+            }
+            defer {
+                roiSampler.cancel()
+                if down {
+                    // On a lost proof, retire only our app's gesture. Never send
+                    // cleanup to an unknown frontmost consumer.
+                    if !post(.leftMouseUp, at: last),
+                       let release = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp,
+                                             mouseCursorPosition: quartz(last), mouseButton: .left) {
+                        release.setIntegerValueField(.eventSourceUserData, value: tag)
+                        release.postToPid(getpid())
+                    }
+                }
+                if let monitor { NSEvent.removeMonitor(monitor) }
+            }
+            down = post(.leftMouseDown, at: p)
+            guard down, try await wait(.leftMouseDown),
+                  post(.leftMouseDragged, at: middle), try await wait(.leftMouseDragged),
+                  post(.leftMouseDragged, at: end), try await wait(.leftMouseDragged, times: 2),
+                  post(.leftMouseUp, at: end) else {
+                receipt["status"] = posted == 0 ? "NOT_RUN" : "PARTIAL"
+                rounds.append(["shot": index, "events": events])
+                unavailable("Stopped physical gesture: exact owned target proof or local input delivery was lost.")
+                return
+            }
+            down = false
+            guard try await wait(.leftMouseUp), let releaseMS else {
+                receipt["status"] = "PARTIAL"
+                rounds.append(["shot": index, "events": events])
+                unavailable("Physical mouse-up was not witnessed on the verified overlay.")
+                return
+            }
+            let through = ContinuousClock.now.advanced(by: .seconds(4))
+            var added: [AssetRecord] = []
+            while ContinuousClock.now < through {
+                added = try await store.assets(includeUsed: true).filter { !ids.contains($0.id) }
+                if added.count > 1 || (added.count == 1 && tray.visibleIDs.last == added.first?.id) { break }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            guard added.count == 1, let row = added.first, tray.visibleIDs.last == row.id else {
+                receipt["status"] = "FAIL"
+                rounds.append(["shot": index, "events": events, "visibleIDs": tray.visibleIDs.map(\.uuidString)])
+                unavailable("Owned gesture was delivered but a single new original did not arrive in the tray.")
+                return
+            }
+            let trayObservedMS = elapsed()
+            let image = row.image
+            let png = library.appendingPathComponent("media", isDirectory: true).appendingPathComponent(image.fileName)
+            let filenameValid = !image.fileName.isEmpty && !image.fileName.contains("/") && !image.fileName.contains("..")
+            let original: Data? = filenameValid && png.resolvingSymlinksInPath() == png.standardizedFileURL
+                ? (try? Data(contentsOf: png)) : nil
+            let digest = original.map { SHA256.hash(data: $0).map { String(format: "%02x", $0) }.joined() }
+            let decoder = original.flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }
+            let properties = decoder.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [String: Any] }
+            let pixelWidth = (properties?[kCGImagePropertyPixelWidth as String] as? NSNumber)?.intValue ?? -1
+            let pixelHeight = (properties?[kCGImagePropertyPixelHeight as String] as? NSNumber)?.intValue ?? -1
+            let originalsQualified = digest == image.sha256 &&
+                pixelWidth == Int((width * main.backingScaleFactor).rounded()) &&
+                pixelHeight == Int((height * main.backingScaleFactor).rounded())
+            ids.append(row.id)
+            let orderMatches = tray.visibleIDs == Array(ids.suffix(4))
+            let samples = await roiSampler.value
+            rounds.append(["shot": index, "events": events, "originalID": row.id.uuidString,
+                           "originalSHA256": digest ?? "unavailable", "width": pixelWidth, "height": pixelHeight,
+                           "trayOrderMatches": orderMatches, "originalQualified": originalsQualified,
+                           "releaseMS": releaseMS, "firstObservedInTrayMS": trayObservedMS,
+                           "releaseToObservedTrayMS": trayObservedMS - releaseMS,
+                           "overlayAfterTray": surfaceProof(area.insetBy(dx: -2, dy: -2)).map {
+                               ["windowID": $0.overlay.id, "frame": NSStringFromRect($0.overlay.frame)] as [String: Any]
+                           } as Any? ?? NSNull(),
+                           "visibleIDs": tray.visibleIDs.map(\.uuidString),
+                           "trayOnlySamples": samples.map(\.json)])
+            guard originalsQualified, orderMatches, tray.captureSelection == .region else {
+                receipt["status"] = "FAIL"
+                unavailable("Delivered capture did not preserve original dimensions/hash, tray order or Region mode.")
+                return
+            }
+        }
+        guard safeBoardControl("tray-capture-cancel") else {
+            receipt["status"] = "PARTIAL"; unavailable("All six captures qualified, but owned in-place X not topmost."); return
+        }
+        do { try await click("tray-capture-cancel", in: board, requireTopmost: true) }
+        catch { receipt["status"] = "PARTIAL"; unavailable("X delivery could not be witnessed."); return }
+        let closed = ContinuousClock.now.advanced(by: .seconds(2))
+        while tray.captureSessionActive, ContinuousClock.now < closed { try await Task.sleep(for: .milliseconds(20)) }
+        let stored = try await store.assets(includeUsed: true).map(\.id)
+        receipt["status"] = !tray.captureSessionActive && Set(stored) == Set(ids) && tray.visibleIDs == Array(ids.suffix(4))
+            ? "PASS" : "FAIL"
+        receipt["distinctOriginals"] = Set(stored).count
+        receipt["activeAfterX"] = tray.captureSessionActive
+        receipt["visualScope"] = "Sparse, timestamped tray-only IOSurface stills; not continuous overlay video."
+    }
+
+    private struct CaptureRolloverSample: Sendable {
+        let file: String, requestMS: Double, completionMS: Double
+        let idsAtRequest: [String], idsAtCompletion: [String]
+        let boardWindow: Int, boardFrame: String, roi: String, width: Int, height: Int
+        var json: [String: Any] {
+            ["file": file, "requestMS": requestMS, "completionMS": completionMS,
+             "idsAtRequest": idsAtRequest, "idsAtCompletion": idsAtCompletion,
+             "boardWindow": boardWindow, "boardFrame": boardFrame,
+             "roi": roi, "width": width, "height": height]
+        }
+    }
+
+    private static func captureRolloverSamples(_ board: NSWindow, index: Int, output: URL, started: TimeInterval,
+                                                visibleIDs: () -> [UUID]) async -> [CaptureRolloverSample] {
+        var samples: [CaptureRolloverSample] = []
+        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
+              let source = content.windows.first(where: { Int($0.windowID) == board.windowNumber &&
+                  $0.owningApplication?.processID == getpid() }) else { return [] }
+        let filter = SCContentFilter(desktopIndependentWindow: source)
+        for sample in 0..<8 where !Task.isCancelled {
+            guard board.isVisible, Int(source.windowID) == board.windowNumber,
+                  let captureFrame = UnifiedWorkbenchAcceptance.visibleDomainFrame(BuiltinCatalog.screenshots, in: board),
+                  board.frame.insetBy(dx: -0.5, dy: -0.5).contains(captureFrame), !captureFrame.isEmpty else { break }
+            let roi = CGRect(x: captureFrame.minX - board.frame.minX, y: board.frame.maxY - captureFrame.maxY,
+                             width: captureFrame.width, height: captureFrame.height).integral
+            let configuration = SCStreamConfiguration()
+            configuration.sourceRect = roi
+            configuration.width = max(1, Int((roi.width * board.backingScaleFactor).rounded()))
+            configuration.height = max(1, Int((roi.height * board.backingScaleFactor).rounded()))
+            configuration.showsCursor = false
+            let idsAtRequest = visibleIDs().map(\.uuidString)
+            let requested = (ProcessInfo.processInfo.systemUptime - started) * 1_000
+            guard let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration),
+                  !Task.isCancelled else { break }
+            let completed = (ProcessInfo.processInfo.systemUptime - started) * 1_000
+            let file = "capture-rollover-\(index)-sample-\(sample).png"
+            let url = output.appendingPathComponent(file)
+            guard let encoder = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else { break }
+            CGImageDestinationAddImage(encoder, image, nil)
+            guard CGImageDestinationFinalize(encoder) else { break }
+            samples.append(.init(file: file, requestMS: requested, completionMS: completed,
+                                 idsAtRequest: idsAtRequest, idsAtCompletion: visibleIDs().map(\.uuidString),
+                                 boardWindow: board.windowNumber, boardFrame: NSStringFromRect(board.frame),
+                                 roi: NSStringFromRect(roi), width: image.width, height: image.height))
+            try? await Task.sleep(for: .milliseconds(60))
+        }
+        return samples
+    }
+
     /// AppKit may expose the identifier on NSButton and its AXButton role on
     /// NSButtonCell. Read the unique native control without changing AX roles.
     private static func physicalControlFrame(_ identifier: String, in window: NSWindow) -> NSRect? {
@@ -1023,6 +1358,7 @@ import RiftletCore
     }
 
     static func click(_ identifier: String, in window: NSWindow,
+                      requireTopmost: Bool = false,
                       nativeControlResult: (@MainActor () -> Bool)? = nil,
                       afterMouseUp: (@MainActor () async throws -> Void)? = nil) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(5))
@@ -1133,6 +1469,11 @@ import RiftletCore
                 print("Native physical click " + diagnostic(succeeded ? "PASS" : "FAIL"))
                 if !released { try? post(.leftMouseUp) }
                 if let monitor { NSEvent.removeMonitor(monitor) }
+            }
+            if requireTopmost,
+               NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) != expectedWindowNumber {
+                released = true // no mouse-down was posted; no cleanup event is needed
+                throw Failure("The verified control lost topmost window ownership before mouse-down")
             }
             try post(.leftMouseDown)
             // CGEvent.post queues input; a 30ms timer does not prove AppKit has

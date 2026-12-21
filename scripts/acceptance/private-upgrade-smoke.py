@@ -34,12 +34,12 @@ require, digest = install.require, install.digest
 REPO = install.REPOSITORY
 HOSTNAME = "nearpane.com"
 FEED_PATH = "/updates/nearpane/appcast.xml"
-BASE_SOURCE = "405fd899283e47745b845076f3f5529ff9565a0b"
-BASE_BUILD, BASE_VERSION = "133", "0.0.13"
-BASE_SHA = "6ef1d07ac8f8dcbb2eea01c78b57ca2f07ed328d151c51b801366abbadf1a346"
-BASE_BYTES = 25838974
-BASE_EXE = "da74eeccb50f642ff15c7653eb5e647b8cde4781e49b7f6245ef4c40aac609b3"
-BASE_ASSET = 872701099
+BASE_SOURCE = "d80275188a53067c27cdc23252908cd3d6a4cab9"
+BASE_BUILD, BASE_VERSION = "136", "0.0.15"
+BASE_SHA = "009daa09859ecd0a15dcf77dd9ffecba84decb5e54a4504a2fc38d610ed742a7"
+BASE_BYTES = 26970736
+BASE_EXE = "f0e88b80ec15010c1f107c860127a3005b22dcd6a51a034297b838b1267ac106"
+BASE_ASSET = 896151061
 BASE_TAG = f"nearpane-v{BASE_VERSION}"
 BASE_NAME = f"Nearpane-{BASE_VERSION}-{BASE_BUILD}-arm64.zip"
 # The predecessor is a frozen public release. Bind the target independently
@@ -204,7 +204,10 @@ class PrivateHTTPS:
         self.work.mkdir(mode=0o700)
         shutil.copyfile(feed, self.work / "appcast.xml")
         shutil.copyfile(archive, self.work / TARGET_NAME)
-        self.set_transfer_mode("slow" if smoke.args.install_mode == "recovery" else "normal")
+        # The predecessor auto-downloads at first launch without a Cancel UI.
+        # Let that background cycle fail promptly until the real preference is
+        # changed; asserted recovery phases begin later with a manual download.
+        self.set_transfer_mode("unavailable" if smoke.args.install_mode == "recovery" else "normal")
         self.original = HOSTS.read_bytes()
         require(not re.search(rb"(?m)^[^#\n]*\bnearpane\.com\b", self.original),
                 "Runner already overrides the production hostname")
@@ -489,11 +492,18 @@ class Upgrade(install.Smoke):
         return rows
 
     def node(self, ident, rows=None):
-        nodes=[n for n in (self.tree() if rows is None else rows) if n.get("id")==ident]
+        rows = self.tree() if rows is None else rows
+        nodes=[n for n in rows if n.get("id")==ident]
+        labels={"np.update.primary":("下载更新","继续安装…","知道了","安装并重新打开"),"np.update.secondary":("退出时安装","取消下载")}
+        if not nodes and ident in labels:
+            nodes=[n for n in rows if n.get("id")=="np.update.embedded" and n.get("role")=="AXButton"
+                   and self.action_title(n) in labels[ident] and "AXPress" in n.get("actions",[])]
+            require(len(nodes)<=1,"Ambiguous embedded update button")
         return next((n for n in nodes if n.get("AXEnabled",True) and "frame" in n),None)
 
     def press(self, ident):
-        until(lambda:self.node(ident),8,"Native control unavailable: "+ident)
+        button=until(lambda:self.node(ident),8,"Native control unavailable: "+ident)
+        if button.get("id")=="np.update.embedded": ident=self.action_title(button)
         code,data=self.control("press",identifier=ident)
         self.receipt.setdefault("nativeActions",[]).append({"operation":"AXPress","identifier":ident,"exit":code,"receipt":data})
         self.save()
@@ -536,6 +546,13 @@ class Upgrade(install.Smoke):
         text=" ".join(str(n.get(k,"")) for n in rows for k in ("AXTitle","AXDescription","value"))
         if self.node("np.update.install-now",rows) and "已准备好" in text:
             self.receipt["preparedState"]={"installNowVisible":True,"targetVersion":int(TARGET_BUILD),"statusNodes":status}
+            return True
+        if self.args.install_mode in ("immediate","recovery") and self.action_title(self.node("np.update.primary",rows))=="安装并重新打开":
+            self.immediate_control="np.update.primary"
+            self.receipt["preparedState"]={"installNowVisible":True,"targetVersion":int(TARGET_BUILD),"statusNodes":status}
+            return True
+        if self.args.install_mode=="on-quit" and any("已准备好，将在正常退出" in n.get("value","") for n in status if n.get("id")=="np.update.status") and self.node("np.update.check",rows):
+            self.receipt["preparedState"]={"installNowVisible":False,"targetVersion":int(TARGET_BUILD),"statusNodes":status}
             return True
         secondary=self.node("np.update.secondary",rows)
         if secondary and (secondary.get("AXTitle")=="退出时安装" or secondary.get("AXDescription")=="退出时安装"):
@@ -620,16 +637,34 @@ class Upgrade(install.Smoke):
         # This intentionally exercises the unmodified public predecessor's
         # update client. It is not a claim about a future candidate-to-next update.
         self.receipt["recoveryScope"] = f"public {BASE_BUILD} download cancellation, HTTP503 and retry toward {TARGET_BUILD}"
+        self.settings()
+        automatic = self.node("np.update.automatic-download")
+        require(automatic is not None and automatic.get("value") in (0, 1),
+                "Automatic download preference is not available for the manual recovery session")
+        before = automatic["value"]
+        if before == 1:
+            self.press("np.update.automatic-download")
+        until(lambda: (self.node("np.update.automatic-download") or {}).get("value") == 0,
+              10, "Native automatic download preference did not turn off")
+        self.acknowledge_result_and_wait_idle("recovery-initial-background-cycle")
+        self.receipt["recoverySessionPreparation"] = {
+            "automaticDownloadBefore": before, "automaticDownloadAfter": 0,
+            "initialArchiveTransport": "unavailable",
+            "scope": "Native preference selects a manual download with a real cancellation control; initial background failure is not an asserted recovery phase"}
+        self.write("recovery-manual-session-native-tree.json", self.tree())
+        self.save()
+        server.set_transfer_mode("slow")
+        cancellation_start = len(server.requests())
         until(lambda: self.notebook_files_if_saved(), 10, "Pre-update note was not saved")
         route = target_path(self.target_source)
         def slow_download(rows):
             return self.action_title(self.node("np.update.secondary", rows)) == "取消下载" and any(
                 r["method"] == "GET" and r["path"] == route and r.get("mode") == "slow"
-                for r in server.requests())
+                for r in server.requests()[cancellation_start:])
         self.request_update_until("recovery-cancellable-download", slow_download)
         self.press("np.update.secondary")
         self.acknowledge_result_and_wait_idle("recovery-cancel")
-        interrupted = until(lambda: next((r for r in server.requests()
+        interrupted = until(lambda: next((r for r in server.requests()[cancellation_start:]
             if r["method"] == "GET" and r["path"] == route and r.get("mode") == "slow"
             and r.get("event") == "finished" and r.get("clientDisconnected")
             and not r["complete"] and 0 < r["byteCount"] < r["expectedBytes"]), None),
@@ -735,7 +770,7 @@ class Upgrade(install.Smoke):
         # This is the already prepared production control, not a synthetic
         # direct call to an installation handler. Do not issue ordinary Quit
         # or open again to manufacture an automatic restart.
-        self.observe_clean_exit("install-now", lambda _: self.press("np.update.install-now"))
+        self.observe_clean_exit("install-now", lambda _: self.press(getattr(self,"immediate_control","np.update.install-now")))
         self.receipt["checks"]["oldCleanExitAfterInstallNow"]="PASS"
         self.save()
 

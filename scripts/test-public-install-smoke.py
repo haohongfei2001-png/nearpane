@@ -54,9 +54,19 @@ class SignedUpgradeCandidateAdmission(unittest.TestCase):
         self.assertEqual(published["productionFeed"]["url"], f"https://{upgrade.HOSTNAME}{upgrade.FEED_PATH}")
         # Pin the predecessor's public feed, not a moving copy on the website.
         self.assertEqual(published["productionFeed"]["sha256"],
-                         "9acd789c3c380048504488818ba91207aef9a2762277b6387256338106331521")
+                         "dfdcd65ce782ea21e4dfbf32c39918beaca9b261a445fa32ce6b3a9beed43d5c")
         sparkle = verification["sparkle"]
         self.assertEqual(sparkle["toBuild"], published["build"])
+        self.assertEqual(sparkle["productionHTTPS"]["immediateInstallAndAutomaticRelaunch"]["result"], "PASS")
+        ordinary = sparkle["isolated"]["automaticDownloadOrdinaryQuitAndManualReopen"]
+        self.assertEqual((ordinary["result"], ordinary["run"]), ("PASS", 50074174019))
+
+    def test_historical_133_production_upgrade_receipts(self):
+        record = Path(__file__).resolve().parents[1] / "docs/release/0.0.13/UPDATE-RELEASE.json"
+        published = json.loads(record.read_bytes())
+        self.assertEqual(published["productionFeed"]["sha256"],
+                         "9acd789c3c380048504488818ba91207aef9a2762277b6387256338106331521")
+        sparkle = published["verification"]["sparkle"]
         for mode in ("immediateInstallAndAutomaticRelaunch", "automaticDownloadOrdinaryQuitAndManualReopen"):
             self.assertEqual(sparkle["productionHTTPS"][mode]["result"], "PASS")
 

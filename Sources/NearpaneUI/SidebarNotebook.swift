@@ -66,9 +66,9 @@ import SwiftUI
     private var blockLocations: [UUID: (day: Int, block: Int)] = [:]
     private var undatedBlockLocations: [UUID: Int] = [:]
     private var taskLocations: [UUID: Int] = [:]
-    private var blockRecords: [UUID: Record] = [:]
+    private var noteRecords: [UUID: Record] = [:]
+    private var taskRecordsByID: [UUID: Record] = [:]
     @ObservationIgnored var continuousProjectionCache: NotebookTextProjection?
-    @ObservationIgnored var noteHeightMeasurements = NotebookHeightMeasurements()
     @ObservationIgnored let editingPosition = NotebookTextEditor.Position()
     @ObservationIgnored lazy var taskRecovery = TaskRecovery(notebook: self)
     @ObservationIgnored let documentHistory = NotebookDocumentHistory()
@@ -175,7 +175,10 @@ import SwiftUI
     }
 
     func cachedRecord(_ id: UUID) -> Record? {
-        taskDrafts.first(where: { $0.id == id }) ?? blockRecords[id]
+        if let draft = taskDrafts.first(where: { $0.id == id }) {
+            return taskRecordsByID[id].map { $0.presentingTaskDraft(draft) } ?? draft
+        }
+        return noteRecords[id] ?? taskRecordsByID[id]
     }
 
     func stageTask(_ item: Record) {
@@ -195,7 +198,7 @@ import SwiftUI
     }
 
     private func finishClearedTasks() {
-        for draft in taskDrafts where blockRecords[draft.id] != nil { endTaskEditing(draft.id) }
+        for draft in taskDrafts where taskRecordsByID[draft.id] != nil { endTaskEditing(draft.id) }
     }
 
     /// Acknowledgement changes only the notice, never the retained journal.
@@ -221,7 +224,7 @@ import SwiftUI
            let last = day.blocks.last, last.kind == .note { return last.id }
         let item = Record(body: "", createdAt: now, updatedAt: now, joinsPrevious: true)
         contents.appendForSidebar(item, at: now)
-        rebuildBlockIndex()
+        rebuildBlockIndex(tasksChanged: false)
         // An empty placeholder is editor state, not user content. Do not write
         // it or migrate a legacy file merely because the panel calculated layout.
         hasUnpersistedBlocks = true
@@ -241,33 +244,34 @@ import SwiftUI
     }
 
     func rebuildBlockIndex(notesChanged: Bool = true, tasksChanged: Bool = true) {
+        // Structural work in one board must not traverse or invalidate the
+        // other board’s history. Both domains still share the same saved snapshot.
         if notesChanged {
             textRevision &+= 1
             continuousProjectionCache = nil
-        }
-        if tasksChanged { taskRevision &+= 1 }
-        var locations: [UUID: (day: Int, block: Int)] = [:]
-        var undatedLocations: [UUID: Int] = [:]
-        var records: [UUID: Record] = [:]
-        var tasks: [UUID: Int] = [:]
-        for (dayIndex, day) in contents.days.enumerated() {
-            for (blockIndex, block) in day.blocks.enumerated() {
-                locations[block.id] = (dayIndex, blockIndex)
-                records[block.id] = block
+            blockLocations.removeAll(keepingCapacity: true)
+            undatedBlockLocations.removeAll(keepingCapacity: true)
+            noteRecords.removeAll(keepingCapacity: true)
+            for (dayIndex, day) in contents.days.enumerated() {
+                for (blockIndex, block) in day.blocks.enumerated() {
+                    blockLocations[block.id] = (dayIndex, blockIndex)
+                    noteRecords[block.id] = block
+                }
+            }
+            for (index, block) in contents.undatedBlocks.enumerated() {
+                undatedBlockLocations[block.id] = index
+                noteRecords[block.id] = block
             }
         }
-        for (index, block) in contents.undatedBlocks.enumerated() {
-            undatedLocations[block.id] = index
-            records[block.id] = block
+        if tasksChanged {
+            taskRevision &+= 1
+            taskLocations.removeAll(keepingCapacity: true)
+            taskRecordsByID.removeAll(keepingCapacity: true)
+            for (index, block) in contents.taskRecords.enumerated() {
+                taskLocations[block.id] = index
+                taskRecordsByID[block.id] = block
+            }
         }
-        for (index, block) in contents.taskRecords.enumerated() {
-            tasks[block.id] = index
-            records[block.id] = block
-        }
-        taskLocations = tasks
-        blockLocations = locations
-        undatedBlockLocations = undatedLocations
-        blockRecords = records
     }
 
     func words(matching query: String) -> [Word] {
@@ -330,7 +334,7 @@ import SwiftUI
     @discardableResult func journalUpdateRecord(_ id: UUID, body: String,
         change: NotebookTextChange? = nil, asynchronously: Bool = false,
         at now: Date = Date(), timeZone: TimeZone = .current) -> Bool {
-        guard readable, var current = blockRecords[id] else { return false }
+        guard readable, var current = noteRecords[id] ?? taskRecordsByID[id] else { return false }
         if change == nil, current.body == body { return asynchronously || finishSavingSynchronously() }
         let edit = change ?? NotebookTextProjection.difference(from: current.body, to: body)
         guard edit.isValid(in: current.body) else { return false }
@@ -352,11 +356,12 @@ import SwiftUI
         } else { return false }
         current.body = body
         current.updatedAt = updatedAt
-        blockRecords[id] = current
         if current.kind == .note {
+            noteRecords[id] = current
             continuousProjectionCache = nil
             textRevision &+= 1
         } else {
+            taskRecordsByID[id] = current
             taskRevision &+= 1
         }
         hasUnsavedChanges = true

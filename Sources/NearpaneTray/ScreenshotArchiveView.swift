@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import RiftletCore
+import NearpaneCore
 import Observation
 
 private typealias ViewState<T> = State<T>
@@ -105,12 +106,33 @@ private typealias ViewState<T> = State<T>
     }
 }
 
+/// The loaded records and their derived day rows are published together.
+struct ScreenshotArchiveGridSnapshot {
+    let entries: [ScreenshotArchiveEntry]
+    private let calendar: Calendar
+    private let groupedDays: [ScreenshotArchiveDay]
+
+    init(_ entries: [ScreenshotArchiveEntry] = [], calendar: Calendar = .current) {
+        self.entries = entries
+        self.calendar = calendar
+        self.groupedDays = ScreenshotArchiveDay.sections(entries, calendar: calendar)
+    }
+
+    func sections(calendar: Calendar = .current) -> [ScreenshotArchiveDay] {
+        // Match the uncached behavior if the system calendar or time zone
+        // changes while the loaded records stay the same.
+        if calendar == self.calendar { return groupedDays }
+        return ScreenshotArchiveDay.sections(entries, calendar: calendar)
+    }
+}
+
 @MainActor private struct ArchiveBrowser: View {
     let module: TrayModule
     let session: UUID
     let navigation: ScreenshotArchiveNavigationState
     var readOnly = false
-    @ViewState private var entries: [ScreenshotArchiveEntry] = []
+    @ViewState private var gridSnapshot = ScreenshotArchiveGridSnapshot()
+    private var entries: [ScreenshotArchiveEntry] { gridSnapshot.entries }
     @ViewState private var selectedEntry: ScreenshotArchiveEntry?
     @ViewState private var hasOlder = false
     @ViewState private var hasNewCaptures = false
@@ -135,53 +157,9 @@ private typealias ViewState<T> = State<T>
     private var currentFailure: Bool { failedGeneration == navigation.queryGeneration }
 
     var body: some View {
-        @Bindable var navigation = navigation
         VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                if navigation.selectedID == nil && (navigation.selecting || !navigation.selection.ids.isEmpty) {
-                    Button("全选已载入") {
-                        guard currentSnapshot else { return }
-                        navigation.selection.ids = Set(entries.map(\.id))
-                    }
-                        .disabled(!currentSnapshot || entries.isEmpty).accessibilityIdentifier("screenshot-archive-select-all")
-                    Button("取消选择") { navigation.selecting = false; navigation.selection = .init() }
-                    if !navigation.selection.ids.isEmpty {
-                        Text("已选 \(navigation.selection.ids.count) 项").font(.caption).foregroundStyle(.secondary)
-                        if !readOnly {
-                            Button(role: .destructive) {
-                                delete(entries.filter { navigation.selection.ids.contains($0.id) }.map(\.record))
-                            } label: {
-                                Image(systemName: "trash")
-                                    .frame(width: 28, height: 28).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.borderless)
-                            .disabled(deleting || !currentSnapshot)
-                            .accessibilityLabel(deleting ? "正在删除" : "删除所选截图")
-                            .help("删除所选截图。外部原件和已发送的附件不受影响。")
-                            .accessibilityIdentifier("screenshot-archive-delete-selected")
-                        }
-                    }
-                } else {
-                    Button("选择") {
-                        guard currentSnapshot else { return }
-                        navigation.selectedID = nil
-                        navigation.selecting = true
-                    }.disabled(!currentSnapshot || entries.isEmpty)
-                        .accessibilityIdentifier("screenshot-archive-select")
-                }
-                if currentSnapshot && hasNewCaptures {
-                    Button("查看新截图") {
-                        guard currentSnapshot else { return }
-                        // Keep the old anchor until the new snapshot is readable.
-                        requestedNewest = true
-                        retry += 1
-                    }.accessibilityIdentifier("screenshot-archive-new-captures")
-                }
-                Spacer(minLength: 8)
-                TextField("搜索截图", text: $navigation.query).textFieldStyle(.roundedBorder)
-                    .frame(maxWidth: 220).accessibilityIdentifier("screenshot-archive-search")
-            }
-            .frame(minHeight: 30)
+            archiveToolbar
+            if showingSelectionControls { selectionToolbar }
             Group {
                 if currentFailure && !currentSnapshot {
                     ContentUnavailableView {
@@ -256,6 +234,98 @@ private typealias ViewState<T> = State<T>
         .onDisappear { detailPresentation = UUID() }
     }
 
+    private var showingSelectionControls: Bool {
+        navigation.selectedID == nil && (navigation.selecting || !navigation.selection.ids.isEmpty)
+    }
+
+    private var archiveToolbar: some View {
+        @Bindable var navigation = navigation
+        return HStack(spacing: 10) {
+            HStack(spacing: 7) {
+                LibrarySearchGlyph()
+                ScreenshotArchiveSearchField(text: $navigation.query)
+                if !navigation.query.isEmpty {
+                    Button { navigation.query = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("清除截图搜索")
+                    .accessibilityIdentifier("screenshot-archive-clear-search")
+                }
+            }
+            .padding(.leading, 10).padding(.trailing, 4)
+            .frame(minHeight: 30)
+            .modifier(LibrarySearchChrome())
+            .frame(maxWidth: 220)
+            Spacer(minLength: 0)
+            if currentSnapshot && hasNewCaptures {
+                Button {
+                    // Keep the old anchor until the new snapshot is readable.
+                    requestedNewest = true
+                    retry += 1
+                } label: {
+                    Label("查看新截图", systemImage: "arrow.up.to.line")
+                }
+                .controlSize(.small)
+                .accessibilityIdentifier("screenshot-archive-new-captures")
+            }
+            if !showingSelectionControls {
+                Button("选择") {
+                    guard currentSnapshot else { return }
+                    if let selected = navigation.selectedID { navigation.selection.ids.insert(selected) }
+                    navigation.selectedID = nil
+                    navigation.selecting = true
+                }
+                .disabled(!currentSnapshot || entries.isEmpty)
+                .accessibilityIdentifier("screenshot-archive-select")
+            }
+        }
+        .frame(minHeight: 32)
+    }
+
+    private var selectionToolbar: some View {
+        let count = navigation.selection.ids.count
+        return HStack(spacing: 10) {
+            Text("已选 \(count) 项")
+                .font(.subheadline.weight(.medium).monospacedDigit())
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Button("全选已载入") {
+                guard currentSnapshot else { return }
+                navigation.selection.ids = Set(entries.map(\.id))
+            }
+            .disabled(!currentSnapshot || entries.isEmpty)
+            .accessibilityIdentifier("screenshot-archive-select-all")
+            Button("取消选择") { navigation.selecting = false; navigation.selection = .init() }
+                .accessibilityIdentifier("screenshot-archive-selection-done")
+            if !readOnly {
+                Button(role: .destructive) {
+                    delete(entries.filter { navigation.selection.ids.contains($0.id) }.map(\.record))
+                } label: {
+                    Image(systemName: "trash")
+                        .frame(width: 26, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .disabled(count == 0 || deleting || !currentSnapshot)
+                .accessibilityLabel(deleting ? "正在删除" : "删除所选截图")
+                .help("删除所选截图。外部原件和已发送的附件不受影响。")
+                .accessibilityIdentifier("screenshot-archive-delete-selected")
+            }
+        }
+        // Compact batch actions use the system label color rather than a
+        // small accent-blue label on the blue-tinted dark control fill.
+        // Keep native buttons, focus, enabled states and the destructive role.
+        .buttonStyle(.bordered)
+        .tint(.primary)
+        .controlSize(.small)
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 9))
+        .accessibilityIdentifier("screenshot-archive-selection-actions")
+    }
+
     private struct LoadKey: Equatable {
         let generation: UUID
         let revision: UInt64
@@ -328,11 +398,11 @@ private typealias ViewState<T> = State<T>
             requestedNewest = false
             if refreshed.isEmpty {
                 navigation.atNewest = true
-                navigation.selecting = false
+                if query.isEmpty { navigation.selecting = false }
                 navigation.scrollID = nil
             }
             if !currentSnapshot { selectedEntry = nil }
-            entries = refreshed
+            gridSnapshot = ScreenshotArchiveGridSnapshot(refreshed)
             navigation.loadedCount = max(navigation.loadedCount, refreshed.count)
             navigation.throughSequence = ceiling
             navigation.selection.retain(Set(refreshed.map(\.id)))
@@ -377,7 +447,8 @@ private typealias ViewState<T> = State<T>
                 throughSequence: navigation.throughSequence, session: session)
             guard !Task.isCancelled, token == readToken, generation == navigation.queryGeneration else { return }
             let existing = Set(entries.map(\.id))
-            entries.append(contentsOf: next.entries.filter { !existing.contains($0.id) })
+            let appended = next.entries.filter { !existing.contains($0.id) }
+            if !appended.isEmpty { gridSnapshot = ScreenshotArchiveGridSnapshot(entries + appended) }
             navigation.loadedCount = entries.count
             hasOlder = next.hasOlder
             hasNewCaptures = next.hasNewCaptures
@@ -402,14 +473,14 @@ private typealias ViewState<T> = State<T>
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: minimumColumnWidth), spacing: columnSpacing)], alignment: .leading, spacing: 14) {
-                    ForEach(ScreenshotArchiveDay.sections(entries)) { section in
+                    ForEach(gridSnapshot.sections()) { section in
                         Section {
                             ForEach(section.entries) { entry in
                                 captureButton(entry)
                             }
                         } header: {
                             Text(section.title()).font(.subheadline.weight(.medium))
-                                .foregroundStyle(.secondary).padding(.top, 6)
+                                .foregroundStyle(.secondary).padding(.top, 8).padding(.bottom, 1)
                         }
                     }
                 }.scrollTargetLayout()
@@ -481,17 +552,40 @@ private typealias ViewState<T> = State<T>
             select(entry, flags: ArchiveSelectionInput.currentModifiers())
         } label: {
             VStack(alignment: .leading, spacing: 3) {
-                ArchiveImage(module: module, session: session, entry: entry, pixels: 480,
+                ArchiveImage(module: module, session: session, entry: entry, pixels: 480, thumbnail: true,
                     selected: navigation.selection.ids.contains(entry.id))
                     .frame(height: 108).padding(.bottom, 2)
                     .overlay(alignment: .topTrailing) {
                         if navigation.selecting {
-                            Image(systemName: navigation.selection.ids.contains(entry.id) ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(.tint).padding(6)
+                            let checked = navigation.selection.ids.contains(entry.id)
+                            Image(systemName: checked ? "circle.fill" : "circle")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(checked ? Color.accentColor : Color.secondary)
+                                .background(.regularMaterial, in: Circle())
+                                .overlay {
+                                    if checked {
+                                        Image(systemName: "checkmark").font(.system(size: 9, weight: .bold))
+                                            .foregroundStyle(.white)
+                                    }
+                                }
+                                .padding(8)
                         }
                     }
-                Text(entry.date, format: .dateTime.hour().minute().second()).monospacedDigit()
-                Text(entry.attachment ?? entry.visibility)
+                let time = Text(entry.date, format: .dateTime.hour().minute().second())
+                    .monospacedDigit().fontWeight(.medium).foregroundStyle(.primary)
+                let status = Text(entry.attachment ?? entry.visibility)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        time
+                        Spacer(minLength: 0)
+                        status
+                    }.fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        time
+                        status.fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.horizontal, 3)
             }
             .foregroundStyle(.secondary).font(.caption).contentShape(Rectangle())
         }
@@ -542,7 +636,9 @@ private typealias ViewState<T> = State<T>
                 guard module.archiveSession == session else { return }
                 // A load that began before this commit may still hold the row.
                 readToken = UUID()
-                entries.removeAll { $0.id == id }
+                if entries.contains(where: { $0.id == id }) {
+                    gridSnapshot = ScreenshotArchiveGridSnapshot(entries.filter { $0.id != id })
+                }
                 navigation.selection.ids.remove(id)
                 if navigation.selection.anchor == id { navigation.selection.anchor = nil }
                 if navigation.selectedID == id { navigation.selectedID = nil }
@@ -678,7 +774,9 @@ private typealias ViewState<T> = State<T>
     let session: UUID
     let entry: ScreenshotArchiveEntry
     let pixels: Int
+    var thumbnail = false
     var selected = false
+    @Environment(\.displayScale) private var scale
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var colorScheme
     @ViewState private var image: CGImage?
@@ -693,15 +791,22 @@ private typealias ViewState<T> = State<T>
 
     var body: some View {
         ZStack {
-            let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+            let shape = RoundedRectangle(cornerRadius: thumbnail ? 9 : 6, style: .continuous)
             shape.fill(Color(nsColor: .controlBackgroundColor))
-                .overlay { shape.fill(Color.primary.opacity(colorScheme == .dark ? 0.035 : 0.018)) }
+                .overlay {
+                    let tint = selected ? Color.accentColor : Color.primary
+                    let opacity = selected ? 0.14 : (colorScheme == .dark ? 0.065 : 0.045)
+                    shape.fill(LinearGradient(colors: [tint.opacity(opacity * 0.45), tint.opacity(opacity)],
+                                              startPoint: .top, endPoint: .bottom))
+                }
                 .overlay {
                     shape.strokeBorder(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(contrast == .increased ? 0.55 : 0.15)),
-                                       lineWidth: selected || contrast == .increased ? 2 : 1)
+                                       lineWidth: selected || contrast == .increased ? 2 : 1 / max(1, scale))
                 }
             if let image, renderedAsset == entry.record.image {
-                Image(decorative: image, scale: 1).resizable().scaledToFit().padding(10)
+                Image(decorative: image, scale: 1).resizable().scaledToFit()
+                    .shadow(color: .black.opacity(thumbnail ? 0.13 : 0), radius: 2, y: 1)
+                    .padding(thumbnail ? 6 : 10)
             } else if loaded && renderedAsset == entry.record.image {
                 Label("图像不可用", systemImage: "photo").foregroundStyle(.secondary).font(.caption)
             }
@@ -723,6 +828,49 @@ private typealias ViewState<T> = State<T>
             renderedAsset = entry.record.image
             renderedPixels = pixels
             loaded = true
+        }
+    }
+}
+
+/// Use the actual AppKit field for native search semantics and keyboard focus.
+@MainActor
+private struct ScreenshotArchiveSearchField: NSViewRepresentable {
+    @Binding var text: String
+
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+
+    func makeNSView(context: Context) -> NSTextField {
+        let field = NSTextField(string: text)
+        field.isBordered = false
+        field.isBezeled = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.font = .systemFont(ofSize: NSFont.systemFontSize)
+        field.cell?.usesSingleLineMode = true
+        field.cell?.isScrollable = true
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.placeholderString = "搜索截图"
+        field.setAccessibilityIdentifier("screenshot-archive-search")
+        field.setAccessibilityLabel("搜索截图")
+        field.delegate = context.coordinator
+        return field
+    }
+
+    func updateNSView(_ field: NSTextField, context: Context) {
+        context.coordinator.text = $text
+        field.isEnabled = context.environment.isEnabled
+        if (field.currentEditor() as? NSTextView)?.hasMarkedText() != true, field.stringValue != text {
+            field.stringValue = text
+        }
+    }
+
+    @MainActor final class Coordinator: NSObject, NSTextFieldDelegate {
+        var text: Binding<String>
+        init(text: Binding<String>) { self.text = text }
+
+        func controlTextDidChange(_ notification: Notification) {
+            guard let field = notification.object as? NSTextField else { return }
+            text.wrappedValue = field.stringValue
         }
     }
 }
