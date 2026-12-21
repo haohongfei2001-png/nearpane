@@ -245,6 +245,17 @@ jobs:
             echo 'Swift Testing did not report a completed passing run.' >&2
             exit 1
           fi
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          lines = Path("build/stable-development/tests.log").read_text(errors="replace").splitlines()
+          passed = sum(line.startswith("✔ Test ") and not line.startswith("✔ Test run with ") for line in lines)
+          skips = [line for line in lines if line.startswith("➜ Test ") and "skipped" in line]
+          total = int(re.search(r"Test run with (\d+) tests?", next(line for line in reversed(lines) if "Test run with " in line))[1])
+          print(f"Swift source run: {passed} passed, {len(skips)} skipped, {total} reported")
+          if not passed or passed + len(skips) != total:
+              raise SystemExit("Missing or inconsistent Swift Testing results")
+          PY
       - name: Preserve native receipts before the independent application build
         if: ${{ !cancelled() && (failure() || (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity' || (github.ref_name == 'feature/stable-013-adaptive' || (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow')))) }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -439,6 +450,35 @@ jobs:
         # system-owned selector UI may outlive its CLI process; never let a
         # later GUI fixture click through a residual system selection session.
         run: python3 -B scripts/acceptance/native-screenshot-controls.py --output build/stable-development/native-screenshot-controls
+      - name: Check developer tooling and offline Chromium policy
+        if: ${{ !cancelled() && startsWith(github.ref_name, 'dev/stable-019-') }}
+        run: |
+          set -eo pipefail
+          python3 -B scripts/test-dev.py
+          python3 -B scripts/acceptance/public-boundary-107.py --self-test
+          node --test --test-reporter=tap scripts/dot-chromium/policy.test.cjs | tee build/stable-development/policy.log
+          grep -Eq '^# pass [1-9][0-9]*$' build/stable-development/policy.log
+          grep -qx '# skipped 0' build/stable-development/policy.log
+      - name: Run the two recovery checks requiring an assembled app and owned desktop
+        if: ${{ !cancelled() && startsWith(github.ref_name, 'dev/stable-019-') && steps.source_tests.outcome == 'success' && steps.stable_package.outcome == 'success' }}
+        run: |
+          set -eo pipefail
+          binary_dir="$(cd .build/native/debug && pwd -P)"
+          export NEARPANE_NATIVE_TEST_BUNDLE="$binary_dir/NearpanePackageTests.xctest/Contents/MacOS/NearpanePackageTests"
+          export NEARPANE_DEVELOPMENT_APP="$PWD/build/stable-development/package/Nearpane.app"
+          export NEARPANE_TERMINATION_RECOVERY_DESKTOP=1
+          export NEARPANE_TERMINATION_RECOVERY_OUTPUT="$PWD/build/stable-development/fullscreen-recovery/component.json"
+          log=build/stable-development/conditional-recovery.log
+          "$binary_dir/nearpane-native-test-host" --no-parallel --filter 'firstSwitchAfterOfflineRecoveryAcceptsOnePressAndKeepsTheRestoredModule|recoveryControlsStayVisibleOnTheOwnedNativeFullscreenSpace' 2>&1 | tee "$log"
+          grep -Eq 'firstSwitchAfterOfflineRecoveryAcceptsOnePressAndKeepsTheRestoredModule.* passed' "$log"
+          grep -Eq 'recoveryControlsStayVisibleOnTheOwnedNativeFullscreenSpace.* passed' "$log"
+          grep -Eq 'Test run with 2 tests .* passed' "$log"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          receipt = json.loads(Path(os.environ["NEARPANE_TERMINATION_RECOVERY_OUTPUT"]).read_text())
+          assert receipt["status"] == "PASS" and len(receipt["samples"]) == 2 and all(receipt["cleanup"].values())
+          PY
       - name: Preserve scoped diagnostics and development candidate
         id: package
         if: always()

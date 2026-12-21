@@ -713,12 +713,12 @@ import RiftletCapture
             try await picture("01a-ordinary-minimized-rail", ordinaryWindow)
             for cycle in 1...2 {
                 if cycle == 2 {
-                    try await click(camera, in: ordinaryWindow)
+                    try await click(camera, in: ordinaryWindow, requireTopmost: true)
                     try await verifyCapture(.window, in: ordinaryWindow, name: "ordinary-column-camera-start")
                     try await picture("01b-ordinary-camera-from-column", ordinaryWindow)
-                    try await click(cancel, in: ordinaryWindow)
+                    try await click(cancel, in: ordinaryWindow, requireTopmost: true)
                 }
-                try await click(notebook, in: ordinaryWindow)
+                try await click(notebook, in: ordinaryWindow, requireTopmost: true)
                 try await waitFor("ordinary-rail-expanded-\(cycle)") {
                     primary.window === ordinaryWindow && ordinaryWindow.isVisible &&
                         !mountedBoards.isHidden && !panels.isSidebarMinimized &&
@@ -734,7 +734,7 @@ import RiftletCapture
                         "windowNumber": ordinaryWindow.windowNumber, "frame": NSStringFromRect(ordinaryWindow.frame)])
                 try continuity("ordinary-rail-expansion-retains-domains-\(cycle)", baseline: baseline)
                 if cycle == 1 { try await picture("01b-ordinary-click-expanded", ordinaryWindow) }
-                try await click(notebook, in: ordinaryWindow)
+                try await click(notebook, in: ordinaryWindow, requireTopmost: true)
                 try await waitFor("ordinary-rail-refolded-\(cycle)") {
                     ordinaryObserved() && fullscreenPanel() == nil && primary.window === ordinaryWindow &&
                         ordinaryWindow.isVisible && !mountedBoards.isHidden && ordinaryWindow.frame == minimizedFrame &&
@@ -1405,6 +1405,14 @@ import RiftletCapture
             }
             return frame.width >= 20 && frame.height >= 20
         }
+        // After the board refolds the AX frame can already be final while the
+        // compositor still routes input elsewhere. Never post a speculative click.
+        func ownsInput(_ point: NSPoint) -> Bool {
+            window.isOnActiveSpace && !window.ignoresMouseEvents &&
+                NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == window.windowNumber &&
+                !CGEventSource.buttonState(.combinedSessionState, button: .left)
+        }
+        var waitingForInput = false
         while ContinuousClock.now < deadline {
             guard window.isVisible, let frame = physicalControlFrame(identifier, in: window),
                   usableHitArea(frame), window.frame.insetBy(dx: -0.5, dy: -0.5).contains(frame) else {
@@ -1414,6 +1422,10 @@ import RiftletCapture
             let before = window.frame
             let point = NSPoint(x: inKeyPadding ? frame.minX + 7 : frame.midX, y: frame.midY)
             guard await UnifiedWorkbenchAcceptance.movePointer(to: point) else { throw Failure("Pointer did not reach " + identifier) }
+            if requireTopmost && !ownsInput(point) {
+                waitingForInput = true
+                continue
+            }
             try await Task.sleep(for: .milliseconds(60))
             guard let current = physicalControlFrame(identifier, in: window),
                   same(frame, current), same(before, window.frame), usableHitArea(current),
@@ -1440,6 +1452,9 @@ import RiftletCapture
                 let detail: [String: Any] = [
                     "status": status, "control": identifier, "windowNumber": expectedWindowNumber,
                     "postedPoint": NSStringFromPoint(point), "controlFrameBeforePost": NSStringFromRect(current),
+                    "waitedForInputOwnership": waitingForInput,
+                    "topWindowAtObservation": NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0),
+                    "ignoresMouseEvents": window.ignoresMouseEvents, "activeSpace": window.isOnActiveSpace,
                     "windowFrameBeforePost": NSStringFromRect(before),
                     "mouseDownPostedMS": downPostedAt.map { ($0 - started) * 1_000 } as Any? ?? NSNull(),
                     "mouseUpPostedMS": upPostedAt.map { ($0 - started) * 1_000 } as Any? ?? NSNull(),
@@ -1496,10 +1511,9 @@ import RiftletCapture
                 if !released { try? post(.leftMouseUp) }
                 if let monitor { NSEvent.removeMonitor(monitor) }
             }
-            if requireTopmost,
-               NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) != expectedWindowNumber {
-                released = true // no mouse-down was posted; no cleanup event is needed
-                throw Failure("The verified control lost topmost window ownership before mouse-down")
+            if requireTopmost && (!ownsInput(point) || window.windowNumber != expectedWindowNumber) {
+                released = true // no mouse-down issued
+                throw Failure("Lost input ownership before mouse-down: " + diagnostic("FAIL"))
             }
             try post(.leftMouseDown)
             // CGEvent.post queues input; a 30ms timer does not prove AppKit has
@@ -1534,6 +1548,7 @@ import RiftletCapture
             succeeded = true
             return
         }
+        if waitingForInput { throw Failure("Could not establish stable input ownership: " + identifier) }
         throw Failure("The visible control did not stabilize: " + identifier)
     }
 
