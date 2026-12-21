@@ -241,3 +241,15 @@ a7c4e1d6 修正登录弹窗存在时点刷新会直接关闭弹窗的问题。�
 使用临时签名与 Developer ID 签名的独立测试宿主分别登录，均未通过 Apple 身份验证。系统日志显示 AppSSO 拒绝第三方重定向（AuthorizationError -5），WebKit 回退到网页。密码提交后、二次确认前出现网页错误，同期 WebKit 有 HTTP 503。系统未披露对应请求的目标，无法将其归因到具体服务。没有证据证明原生授权拒绝是网页报错的原因。签名对照及新存储均未消除故障。没有启用外部浏览器回退。
 
 实际验收仍未通过。需由账号持有人在应用内完成 Apple 验证并看到原账号的 dot，随后检查收起、应用完全退出、系统重启后的登录状态及窄屏输入。每个测试宿主独立存储，不能将测试结果或登录状态直接沿用到正式应用。
+
+### 2026-12-22 · 0.0.19 的 Chromium 登录对照
+
+4b45b8da 新增 Apple silicon 开发包。沿用原按钮与桌面优先判断。只有构建明确启用且应用包内含专用组件时，网页入口才启用 Chromium。常规构建仍使用 WebKit。内嵌组件是随应用分发的独立进程，拥有自己的浮动面板，点击网页入口才启动，未调用外部浏览器。收起保留当前视图，退出时请求 Chromium 刷新持久化数据。不会复制其他应用的账号数据，不修改网站的过期策略。
+
+开发构建需要 Node.js 22.12 或更高版本、npm、Python 3、Swift 工具链和本机签名身份。设置 NEARPANE_SIGN_IDENTITY 后运行 `bash scripts/dot-chromium/dev-bundle.sh`，生成独立的 debug 包，不执行日常替换。当前仅验证 arm64，额外组件约 268 MiB。版本与摘要锁定在构建脚本，脚本依赖使用 package-lock，升级 Chromium 需重新校验。正式分发前还需处理引擎安全更新、目标架构、包体、签名和公证。
+
+在 Apple silicon Mac 上，135 项相关 Swift 测试和两项网址策略测试通过。运行 `node --test scripts/dot-chromium/policy.test.cjs` 验证跳转策略。以 `python3 -B scripts/dot-chromium/build.py --fixture` 构建独立离线测试组件后，用 `python3 scripts/dot-chromium/fixture.py` 验证回环地址的弹窗、302、opener、跨进程 localStorage、持久化 HttpOnly 标记及临时标记失效。测试页面只在单独的 QA 包中。另以开发宿主验证打开、收起、再开和退出。
+
+Electron 45.8.2 和 Chromium 的许可文本随组件放在 `Contents/Helpers/Nearpane Dot.app/Contents/Resources/`。本机独立测试宿主通过强制令桌面解析器返回不可用来单测网页路径。完整应用仍在每次打开时先判断桌面客户端与辅助进程的可用性。两种包中内嵌组件的签名团队、标识和 app.asar 内容一致。此次未替换日常安装。
+
+账号持有人已在 Mac 上通过内嵌 Chromium 的 Apple 登录进入原账号 dot。完全退出并重开后，宿主和 Chromium 均已更换进程，旧进程退出，账号持有人确认无需再次登录即可进入原 dot。没有调用外部浏览器。完整的 0.0.19 debug 应用通过构建、签名结构及资源检查，未在日常安装中运行。按用户决定保留当前工作，等待下次正常重启 Mac 后再验证原 dot、窄屏输入和登录状态。网站仍有权使会话到期。
