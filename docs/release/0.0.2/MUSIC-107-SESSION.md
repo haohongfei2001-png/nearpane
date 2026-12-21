@@ -13,7 +13,7 @@
 | 单窗口截图 | 同目录 `capture-panel` | `67acee58b21af9c18cc7c67eb88e746996d06853553dc6474674d8b7687f3f6d` |
 | 物理输入 | `/private/tmp/nearpane-v001-private/public-input-hover-6a-01/public-native-input` | `2ea9acd5dd149594b3560753a4ff2dc6417eddf91ef14c55d18fb6445d41b277` |
 
-QQ 原签 App 为 `/private/tmp/nearpane-v002-player-probe-qq-wq_17_q2/QQMusic.app`。版本、签名、既有访客本地播放能力和正常退出事实见 [第二播放器预检](development-evidence/qq-second-player-preflight.md)。旧 `music-before.json` / `music-after.json` 及 `probe-result.json` 仍在，原预检的八项 Music 保持检查为 true；**旧状态不是这次验收的还原依据**，`begin` 必须重新读取当前状态。
+QQ 原签 App 为 `/private/tmp/nearpane-v002-player-probe-qq-wq_17_q2/QQMusic.app`。版本、签名、既有访客本地播放能力和正常退出事实见 [第二播放器预检](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/release/0.0.2/development-evidence/qq-second-player-preflight.md)。旧 `music-before.json` / `music-after.json` 及 `probe-result.json` 仍在，原预检的八项 Music 保持检查为 true；**旧状态不是这次验收的还原依据**，`begin` 必须重新读取当前状态。
 
 ## 开始条件与身份绑定
 

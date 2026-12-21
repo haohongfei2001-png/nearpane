@@ -38,8 +38,8 @@
 
 ## 1. 已批准的视觉基线与本轮修订
 
-- [V2.2 工作组缩略图与动态布局验收](../docs/verification/sidebar-v22/README.md)：单窗工作区、同组双窗平分、手动比例／重叠／更多成员及 0 → 3 → 8 → 3 → 0 → 3 的原生恢复。典型工作组的比例与材质以本轮分组图为准；该轮采用此前的空间预算，不代表下述最新使用状态优先级已实现。真实调度资格另按引擎专项证据判断。
-- [V2.1 材质精修证据](../docs/verification/sidebar-v21/README.md)与[当前原位板的完整桌面验收](../docs/verification/inline-boards/README.md)：材质以正常系统透明度下的完整桌面图为准，单窗口近图用于控件与间距检查。旧图中的模块预览交互不再适用。
+- [V2.2 工作组缩略图与动态布局验收](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/sidebar-v22/README.md)：单窗工作区、同组双窗平分、手动比例／重叠／更多成员及 0 → 3 → 8 → 3 → 0 → 3 的原生恢复。典型工作组的比例与材质以本轮分组图为准；该轮采用此前的空间预算，不代表下述最新使用状态优先级已实现。真实调度资格另按引擎专项证据判断。
+- [V2.1 材质精修证据](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/sidebar-v21/README.md)与[当前原位板的完整桌面验收](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/inline-boards/README.md)：材质以正常系统透明度下的完整桌面图为准，单窗口近图用于控件与间距检查。旧图中的模块预览交互不再适用。
 
 - [完整图册：16 张效果图 + 3 页原始规范](assets/sidebar-v2-20261128/Nearpane-V2-Design-Atlas.pdf)
 - [原始视觉规范](assets/sidebar-v2-20261128/Nearpane-V2-Visual-Spec.pdf)
@@ -358,7 +358,7 @@ LyricTile 保留已有排版、悬停逻辑、歌曲信息和控制；封面仅�
 
 新增验收须覆盖：正在使用语音在 Spaces／工具增减前后尺寸不变；暂未使用语音与功能先收纳；Spaces 先减少可见组数且单卡不变，有内容托盘优先于 Spaces 和其他功能；独立截图板、独立文件板、两者同时启用与分别停用、各自空态及有内容状态，确认无共享格位；独立记事本与待办板的启停/排序及内容保留；所有侧栏板无搜索入口；托盘两行→一行→两行的单格、按钮、图标、文字与命中区尺寸一致、溢出可访问、资料不丢失；其他模块收起不缩放或裁半行／半个控件；实际使用状态切换及自然停顿不造成板尺寸跳动；无 Spaces 横向组合也不压缩使用中语音。
 
-源码／模型测试、原生 AppKit/SwiftUI 渲染、真实播放器／窗口调度、候选包和正式发行分别记录。设计合成图不是运行证据。当前工作组呈现、原位截图操作与动态空间恢复见[V2.2 原生验收](../docs/verification/sidebar-v22/README.md)；原位输入、随手记展开及恢复见[原位板验收](../docs/verification/inline-boards/README.md)，材质基础见 [V2.1 精修](../docs/verification/sidebar-v21/README.md)；四边、竖屏及既有状态的版本范围见 [初版 V2 实现记录](../docs/verification/sidebar-visual-v2/README.md)。
+源码／模型测试、原生 AppKit/SwiftUI 渲染、真实播放器／窗口调度、候选包和正式发行分别记录。设计合成图不是运行证据。当前工作组呈现、原位截图操作与动态空间恢复见[V2.2 原生验收](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/sidebar-v22/README.md)；原位输入、随手记展开及恢复见[原位板验收](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/inline-boards/README.md)，材质基础见 [V2.1 精修](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/sidebar-v21/README.md)；四边、竖屏及既有状态的版本范围见 [初版 V2 实现记录](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/sidebar-visual-v2/README.md)。
 
 **实现边界：V2.2 原图和收据保留其受测版本范围，不证明 V2.3／V2.4 已实现。0.0.1 必须落实第 6.1—6.4 节及 6.5—6.7 节已确定且适用于当前两模块的要求；全屏竖条由本轮 0.0.2 完成具体设计与实现，未来文件下载自动收录、完整文件管理及语音入口不纳入本版阻塞范围。未发行模块的空间优先级与完整收起规则仍是未来集成硬约束。**
 

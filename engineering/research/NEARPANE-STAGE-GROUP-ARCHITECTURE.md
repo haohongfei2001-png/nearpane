@@ -16,7 +16,7 @@
 | 点击墙纸 | `WallpaperRevealMonitor` 观察系统桌面点击，在系统移动窗口时暂停 Nearpane 的窗口派发和自动布局。恢复以 WindowServer 窗号、真实屏幕命中、AX 所有者及重复读取为条件；不存储标题或桌面内容。 |
 | 生产写入资格 | 受控实验复用公开 AX 最小化或修改位置，没有注册任何已通过正式合同的全局隐藏适配器。事务协议可用，正式 Host 的整组显示、停放窗口的可执行卡片和真实崩溃后恢复仍待验。 |
 
-StageKeeper 固定版本将窗移到最右侧显示器角落，以非激活、鼠标穿透的面板盖住残条。Nearpane 的实验仅在一台单屏托管 Mac 临时采样空角背景，按实际残条宽度、完整覆盖、鼠标命中和焦点检验。移窗 setter 成功与遮罩可见分别记录。该工程的跨屏停放及全桌面面板没有进入产品。 [参考实现的坐标与恢复](https://github.com/ninthspace/stagekeeper/blob/23abfdd45998cbe1edcb3f050fd34516d0be4800/Sources/StageKeeper/Engine.swift#L578) · [参考遮罩](https://github.com/ninthspace/stagekeeper/blob/23abfdd45998cbe1edcb3f050fd34516d0be4800/Sources/StageKeeper/Cover.swift#L44) · [本次实验记录](../verification/stage-groups/5.22-90/isolation/RESULTS.md)
+StageKeeper 固定版本将窗移到最右侧显示器角落，以非激活、鼠标穿透的面板盖住残条。Nearpane 的实验仅在一台单屏托管 Mac 临时采样空角背景，按实际残条宽度、完整覆盖、鼠标命中和焦点检验。移窗 setter 成功与遮罩可见分别记录。该工程的跨屏停放及全桌面面板没有进入产品。 [参考实现的坐标与恢复](https://github.com/ninthspace/stagekeeper/blob/23abfdd45998cbe1edcb3f050fd34516d0be4800/Sources/StageKeeper/Engine.swift#L578) · [参考遮罩](https://github.com/ninthspace/stagekeeper/blob/23abfdd45998cbe1edcb3f050fd34516d0be4800/Sources/StageKeeper/Cover.swift#L44) · [本次实验记录](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/stage-groups/5.22-90/isolation/RESULTS.md)
 
 审查基线是 GitHub Draft PR #15 的 `a1a3fc35e1465d8c52bc00da2d916cabd8a82bc7`。该 HEAD 的最后一笔变更为验收文档；此前带源码的原生 CI `7ec2423` 成功。Vercel 网站检查独立于原生合同。以下“现有”指该基线，“裁决”指以后实现与验收的约束。 [审查提交](https://github.com/haohongfei2001-png/nearpane/tree/a1a3fc35e1465d8c52bc00da2d916cabd8a82bc7) · [已核实的原生 CI](https://github.com/haohongfei2001-png/nearpane/actions/runs/44852061796)
 
@@ -34,9 +34,9 @@ StageKeeper 固定版本将窗移到最右侧显示器角落，以非激活、�
 | `DisplayPanels`、`DesktopDisplayTopology`、Host 的屏幕变化、activeSpace、睡眠订阅及 `CurrentDesktopWindows` 已有按显示器的观察与面板。部分精确选窗和清单路径只认证单屏/独立 Spaces。 | 复用物理 UUID 与坐标变换。每屏分别维护成员和活动组；共享 Spaces 下只跟随系统联动，未知拓扑暂停写。 |
 | 台前调度、Mission Control 可见性与专用快捷键让渡已有实测。 | 系统台前调度开启或所有权不明即停止新窗口写。Mission Control、App Exposé、系统保留的快捷键与手势归 Apple。 |
 
-上表源码位于工程的 [Sources](../../Sources)。旧窗口停放实测和同屏选窗/布局收据分别说明了能复用的能力与已知失败。 [普通 App 停放裁决](../verification/P4.2.2-VIRTUAL-TECHNICAL-VERDICT.md) · [正式同屏证据](../verification/native-spaces/5.22-90-sidebar-pair/RESULTS.md)
+上表源码位于工程的 [Sources](../../Sources)。旧窗口停放实测和同屏选窗/布局收据分别说明了能复用的能力与已知失败。 [普通 App 停放裁决](../verification/P4.2.2-VIRTUAL-TECHNICAL-VERDICT.md) · [正式同屏证据](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/native-spaces/5.22-90-sidebar-pair/RESULTS.md)
 
-已安装的早期候选还做过一次真实的系统台前调度交接。开启系统台前调度后，两次读取 Nearpane 都显示零张窗口卡、零条捕获流，语音和托盘工具继续显示。这个结果可以复用为独占调度的基线。它没有证明 Apple 的内部组 ID 与原生 Space ID 有固定对应关系，当前签名候选也仍需重新验收系统交接。 [历史实机互斥与原始读回](../verification/native-spaces/5.22-90-active-display-previews/RESULTS.md)
+已安装的早期候选还做过一次真实的系统台前调度交接。开启系统台前调度后，两次读取 Nearpane 都显示零张窗口卡、零条捕获流，语音和托盘工具继续显示。这个结果可以复用为独占调度的基线。它没有证明 Apple 的内部组 ID 与原生 Space ID 有固定对应关系，当前签名候选也仍需重新验收系统交接。 [历史实机互斥与原始读回](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/native-spaces/5.22-90-active-display-previews/RESULTS.md)
 
 ## 数据、投影与持久化
 
@@ -70,6 +70,6 @@ Host 菜单、侧栏弹层、调度组背景点击和跨原生桌面拖入的旧
 
 加入组合只移动所选成员。拖放排布要经过原窗口管理器的实际几何确认，再写组布局。读窗暂时中断时，只有原操作仍持有两扇原窗的 AX 对象并完成独立确认，才可更新这次操作的绑定。重开目录时，当前实现允许用户重新关联具有相同进程出生和窗号提示的窗口。应用重新启动后的跨进程自动恢复、组级停放所有权与活动组提交还需实现。 [侧栏入口](../../Sources/NearpaneUI/DesktopSurface.swift) · [排布后读回](../../Sources/NearpaneUI/DesktopAutomaticTiling.swift)
 
-公开 AX 资格试验已独立读回单窗退场与还原。最小化后的原 AX 对象仍可核对，整个窗口列表的旧筛选不能独自裁决身份。还原改变了目标窗的 key 状态，所以完整组切换还须单独确认焦点和输入。当前没有启用生产组级停放。 [实测与未决项](../verification/stage-groups/5.22-90/RESULTS.md)
+公开 AX 资格试验已独立读回单窗退场与还原。最小化后的原 AX 对象仍可核对，整个窗口列表的旧筛选不能独自裁决身份。还原改变了目标窗的 key 状态，所以完整组切换还须单独确认焦点和输入。当前没有启用生产组级停放。 [实测与未决项](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/stage-groups/5.22-90/RESULTS.md)
 
 当前生产侧栏的编辑还需要只读目录能够确认本屏当前普通桌面。在没有独立数值归属读回的系统上，只读窗口列表与夹具的目录成功不构成正式侧栏切组资格。物理外屏和重新连接尚待设备验收。

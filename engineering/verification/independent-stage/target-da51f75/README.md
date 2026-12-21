@@ -12,7 +12,7 @@ on-screen presence and original geometry agreed. `NP_LAUNCH` then returned detai
 The original terminal result is `BLOCKED`, with `windowWrites: 0`; all foreign
 round-trip, grouping, minimization and R4 checks remained `NOT_RUN`.
 
-The following [controlled own-panel diagnostic](../target-own-panel-runloop-20261126.json)
+The following [controlled own-panel diagnostic](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-own-panel-runloop-20261126.json)
 isolated the engineering cause: manual `NSRunLoop.runUntilDate` kept
 `NSApplication.isRunning` false and failed the canary's preparation/focus
 precondition. The same platform implementation entered through `NSApplication.run`

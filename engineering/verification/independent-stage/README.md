@@ -135,8 +135,8 @@ Original target receipts:
 
 - [Initial candidate run and cleanup](target-da51f75/README.md)
 - [Main-queue timeout and cleanup](target-9c1be70-mainqueue/README.md)
-- [Run-loop A/B receipt](target-own-panel-runloop-20261126.json)
-- [Direct-focus own-panel diagnostic](target-direct-focus-20261126.json)
+- [Run-loop A/B receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-own-panel-runloop-20261126.json)
+- [Direct-focus own-panel diagnostic](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-direct-focus-20261126.json)
 - [Read-only native-engine/strip inventory](../../../tools/native-stage-decoupling/evidence/macos-27.0-26A428-inventory.json)
 - [Read-only front-focus contrast](../../../tools/native-stage-decoupling/evidence/macos-27.0-26A428-focus-readback.json)
 
