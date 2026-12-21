@@ -62,6 +62,21 @@ class DevTests(unittest.TestCase):
             self.runner.write_text(f"echo '{line}'\n")
             self.assertIn("No completed", self.cli("test", code=1))
 
+    def test_swift_diagnostics_prioritize_actual_issues(self):
+        self.runner.write_text("""echo '148 | NSAlert(error: error)'
+echo '✔ Test failedWriteIsRetried() passed'
+echo '✘ Test caret() recorded an issue at Editor.swift:67:9: Expectation failed'
+echo '✘ Test caret() recorded an issue at Editor.swift:73:9: Expectation failed'
+echo '✘ Test run with 2052 tests in 289 suites failed with 2 issues'
+exit 1
+""")
+        summary = self.cli("test", code=1)
+        self.assertIn("2052 tests", summary)
+        self.assertIn("Editor.swift:67", summary)
+        self.assertNotIn("Editor.swift:73", summary)
+        self.assertNotIn("failedWrite", summary)
+        self.assertNotIn("NSAlert", summary)
+
     def test_failure_stops_build(self):
         self.runner.write_text("for i in {1..200}; do echo 'error: example'; done\nexit 7\n")
         self.assertEqual(self.cli("verify", "all", code=7).count("error: example"), 1)

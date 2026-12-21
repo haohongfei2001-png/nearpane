@@ -22,8 +22,8 @@ APP = Path("build/debug/Nearpane.app")
 FILTERS = {
     "dot": "Dot.*Tests",
     "panel": "BoardDragGestureTests|DomainButtonBoardTests|Fullscreen.*Tests|PanelResizeGripTests|SidebarToolRailTests",
-    "visual": "SidebarVisual.*Tests|SettingsExperienceTests|DomainButtonBoardTests|PanelGlassSettingsTests|MainWindowNavigationTests",
-    "screenshot": "Screenshot.*Tests|FilteredScreenshotCaptureTests|DomainButtonBoardTests|TraySequenceTests",
+    "visual": "SidebarVisual.*Tests|SettingsExperienceTests|DomainButtonBoardTests|PanelGlassSettingsTests|SurfaceGlassTests|RefinedPlacementTests|MainWindowNavigationTests",
+    "screenshot": "LocalScreenshotDraftTests|Screenshot.*Tests|FilteredScreenshotCaptureTests|DomainButtonBoardTests|TraySequenceTests",
     "music": "NearpaneLyricsTests|HostLyricsPresentationTests|FullscreenLyricMountTests",
 }
 COMPLETE = re.compile(r"Test run with ([1-9]\d*) tests?\b.* passed\b")
@@ -151,6 +151,29 @@ def save(data, folder):
     temp.replace(OUT / "latest")
 
 
+def failure_summary(path):
+    # Swift logs include source excerpts and passing tests with "failed" in their names.
+    # Preserve the final tally and one actionable location per failing test first.
+    tail, errors, issues, totals = deque(maxlen=5), {}, {}, {}
+    with path.open(errors="replace") as stream:
+        for raw in stream:
+            line = re.sub(r"\x1b\[[0-9;]*m", "", raw).strip()
+            if not line:
+                continue
+            tail.append(line[:240])
+            if line.startswith(("✘ Test run with ", "✘ Suite ")):
+                totals[line[:240]] = None
+            elif " recorded an issue" in line:
+                name = line.split(" recorded an issue")[0]
+                issues.setdefault(name, line[:320])
+            elif re.search(r"(^|\s)(fatal )?error: |^fatal:|^Traceback|^not ok |^✘ Test ", line, re.I):
+                if len(errors) < 6:
+                    errors[line[:240]] = None
+    if issues or totals:
+        return (list(totals)[-1:] + list(issues.values()) + list(totals)[:-1] + ([] if issues else list(errors)))[:6]
+    return list(errors or tail)
+
+
 def show(data):
     print(data["state"], data["source"], " ".join(data["args"]), data["folder"])
     for step in data["steps"]:
@@ -158,16 +181,7 @@ def show(data):
               str(step["tests"])+" tests" if "tests" in step else step.get("reason", ""))
         if step["exit"]:
             path = Path(data["folder"]) / (step["step"] + ".log")
-            tail, errors = deque(maxlen=5), {}
-            with path.open(errors="replace") as stream:
-                for line in stream:
-                    line = line.rstrip()[:220]
-                    tail.append(line)
-                    if re.search(r"error:|✘|failed|Traceback|fatal:", line, re.I):
-                        errors[line] = None
-                        if len(errors) == 6:
-                            break
-            for line in errors or tail:
+            for line in failure_summary(path):
                 print(line)
     print("Local checks only. Desktop, account, release and CI evidence separate.")
     return data["exit"]
