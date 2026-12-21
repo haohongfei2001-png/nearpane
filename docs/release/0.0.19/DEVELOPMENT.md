@@ -290,3 +290,9 @@ f2b81e2b 延用原有登录数据分区。由单个原生窗口承载主视图�
 - 先开空白子页再定时跳转的场景，原来短暂展示了空白页。现等待真实文档并在交接期间暂缓原页计时器降频，提交、关闭或慢加载时恢复。普通登录页去掉宿主另加的提示条，保留 Apple 可用方式说明和子页返回。只处理宿主显示，不修改或代点网站确认。
 - 离线图标故意延迟 85 毫秒，旧版在图片宽度为零时展示表单。现在登录文档在载入完成或 DOM 就绪后最多 150 毫秒展示，以先到者为准。合成图标的实际像素已核对，单个 404 不妨碍其余内容，图片延迟 1100 毫秒时表单会先显示。该修正无法恢复服务端未提供的资源。
 - 运行签名离线测试的入口仍为 `build.py --fixture` 和 `fixture.py`。仅在合成页运行脚本与像素验证。没有重新登录真实账号或重启设备，未将这组时间当作官网延迟。
+
+### 2026-12-22 · 系统通行密钥授权对照
+
+- macOS 27，Electron 45.8.2。先按现有方式签名构建 `scripts/dot-chromium/build.py --fixture`，再单独运行 `python3 scripts/dot-chromium/fixture.py --platform`。独立进程、内存分区、本机回环测试站点和一次性随机测试标识。不注册通行密钥，不访问真实登录页。日常构建与普通离线回归均不启用该试验。
+- 连续三次开启平台选项后，网页可用性查询从 false 变为 true，但测试请求在 6、5、5 毫秒后返回 NotAllowedError，同时记录到 ASAuthorizationError 1004。关闭后可用性查询恢复 false。这里验证的是 localhost 不具有网站关联时的失败路径，不能据此认定 Apple 官网返回同一错误，也不代表 Touch ID 已认证。
+- 单独核对开发包内嵌组件签名。未含关联域、应用标识或浏览器公钥凭证权限，未嵌入描述文件。按 [Electron 平台认证说明](https://www.electronjs.org/docs/latest/api/app#appconfigurewebauthnoptions-macos)，网站须通过 webcredentials 认可该应用，普通应用签名无法单方完成。另一条路径是符合 [Apple 浏览器要求](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.web-browser.public-key-credential) 的浏览器取得专门授权和相应实现。当前受限面板不具备这些条件。设备本地 Touch ID 注册也不能代替原有系统通行密钥。开发包保持现有快速拒绝逻辑，未变更账号或登录资料。

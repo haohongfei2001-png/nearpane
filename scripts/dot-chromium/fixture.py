@@ -1,6 +1,7 @@
 """Only compiled into the distinct offline QA bundle. Local test data only."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import argparse
 import os
 import subprocess
 import threading
@@ -19,6 +20,65 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
     file = code/'main.cjs'
     text = file.read_text().replace("'https://chatgpt.com/dots'", "require('./policy.cjs').base + '/'")
     assert 'https://chatgpt.com' not in text
+    # Compare the actual Electron capability switch in a separate process.
+    # A positive availability check is NOT permission to sign in to any RP.
+    marker = "  app.dock?.hide()"
+    assert text.count(marker) == 1
+    text = text.replace(marker, marker + """
+  if (process.env.DOT_FIXTURE === 'platform') {
+    const probe = async () => {
+      const isolated = session.fromPartition('platform-check')
+      if (isolated.isPersistent()) throw Error('expected volatile session')
+      const win = new BrowserWindow({show: false, webPreferences: {...preferences, session: isolated}})
+      const wc = win.webContents
+      const url = require('./policy.cjs').base + '/capability'
+      wc.setWindowOpenHandler(() => ({action: 'deny'}))
+      wc.on('will-navigate', e => e.preventDefault())
+      wc.on('will-redirect', e => e.preventDefault())
+      await wc.loadURL(url)
+      if (wc.getURL() !== url) throw Error('expected local page')
+      const available = () => wc.executeJavaScript('PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()')
+      const before = await available()
+      const touchID = require('electron').systemPreferences.canPromptTouchID()
+      console.log('platform baseline', JSON.stringify({version:process.versions.electron,touchID,before}))
+      if (before) throw Error('expected default platform authenticator to be disabled')
+      let associationError = false
+      wc.on('console-message', e => {
+        if (e.message?.includes('ASAuthorizationError 1004')) associationError = true
+      })
+      app.configureWebAuthn({platformPasskeys:true})
+      try {
+        const advertised = await available()
+        // Only allow a fresh random ID scoped to this loopback server. No
+        // real account, enrollment, credential enumeration or external URL.
+        const result = await wc.executeJavaScript(`(async () => {
+          if (location.hostname !== 'localhost' || !document.featurePolicy.allowsFeature('publickey-credentials-get'))
+            throw Error('expected unrestricted loopback test')
+          const random = () => crypto.getRandomValues(new Uint8Array(32))
+          const start = performance.now()
+          try {
+            await navigator.credentials.get({publicKey:{rpId:'localhost', challenge:random(), userVerification:'required',
+              allowCredentials:[{type:'public-key', id:random(), transports:['internal']}]}, signal:AbortSignal.timeout(3000)})
+            throw Error('unexpected assertion')
+          } catch (e) {
+            return {status:e.name,focusError:/focus/i.test(e.message),ms:Math.round(performance.now()-start)}
+          }
+        })()`)
+        console.log('platform loopback', JSON.stringify({advertised,associationError,...result}))
+        if (!advertised || !associationError || result.status !== 'NotAllowedError' || result.focusError) {
+          throw Error('inconclusive platform check')
+        }
+      } finally {
+        app.configureWebAuthn({platformPasskeys:false})
+      }
+      if (await available()) throw Error('unexpected platform configuration')
+      console.log('PASS capability alone does not authorize localhost')
+      app.exit(0)
+    }
+    probe().catch(e => {console.error(e.message);app.exit(2)})
+    return
+  }
+""")
     # The fixture is a separate signed bundle and can only reach loopback.
     # Confirm the packaged feedback strip actually paints, then test its exit.
     test = """
@@ -133,13 +193,18 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
     file.write_text(text.replace("'Nearpane Dot'", "'Nearpane Dot QA'"))
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--platform', action='store_true', help='Check macOS WebAuthn capability and expected localhost denial only')
+    args = parser.parse_args()
     tag = 'fixture' + uuid.uuid4().hex
     outcome = threading.Event()
     results = []
     class Page(BaseHTTPRequestHandler):
         def log_message(self, *args): pass
         def do_GET(self):
-            if self.path == '/':
+            if self.path == '/capability':
+                body = '<title>Local availability check</title>'
+            elif self.path == '/':
                 # Returning to home inside one running helper retains the
                 # temporary test marker. A process restart must drop it.
                 temporary = tag+'session=temp' in self.headers.get('Cookie','').split('; ')
@@ -202,6 +267,17 @@ if __name__ == '__main__':
     threading.Thread(target=server.serve_forever,daemon=True).start()
     exe = Path(__file__).resolve().parents[2] / '.build/dot/qa/Nearpane Dot QA.app/Contents/MacOS/Electron'
     return_test = False
+    if args.platform:
+        try:
+            proc = subprocess.run([exe, str(server.server_port)], check=True, timeout=12,
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True,
+                                  env=dict(os.environ, DOT_FIXTURE='platform'))
+            print(proc.stdout, end='')
+            if 'PASS capability alone does not authorize localhost' not in proc.stdout.splitlines():
+                raise SystemExit('Missing platform result. Rebuild with --fixture.')
+        finally:
+            server.shutdown()
+        raise SystemExit(0)
     for attempt in range(2):
         outcome.clear()
         with subprocess.Popen([exe, str(server.server_port)], stdin=subprocess.PIPE) as child:
