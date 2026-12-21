@@ -197,6 +197,22 @@ enum SettingsExperienceAcceptance {
                     "evidenceKind": "Native AXSlider.accessibilityPerformIncrement",
                     "widthBefore": widthBefore, "widthAfter": widthAfter, "widthSaved": savedWidth,
                     "detail": "The actual visible slider increments once; its reported return is separate from the observed Host width and disk changes. No model setter is called by this test."]) { _, new in new })
+                // SwiftUI can expose a segmented picker as an AXTabGroup. Check
+                // the four real radio actions and their saved effects independently.
+                let choices: [(SurfaceEdge, String)] = [(.left, "左侧"), (.top, "上方"), (.bottom, "下方"), (.right, "右侧")]
+                let originalEdge = host.configuration.displays[screen.id]?.edge ?? host.configuration.edge
+                for (edge, title) in choices.filter({ $0.0 != originalEdge }) + choices.filter({ $0.0 == originalEdge }) {
+                    let result = try await UnifiedWorkbenchAcceptance.performSettingsAction("sidebar-position-" + edge.rawValue,
+                        in: window, diagnostics: output, named: [title], roles: ["AXRadioButton"], expecting: {
+                            host.configuration.displays[screen.id]?.edge == edge
+                        })
+                    let stored = try await FileConfigurationStore(url: configFile).load()
+                    let verified = result.passed && stored.displays[screen.id]?.edge == edge
+                    checks.append(result.diagnostic.merging(["check": "native-position-" + edge.rawValue,
+                        "passed": verified, "identifier": "sidebar-position-" + edge.rawValue,
+                        "evidenceKind": "Native AXRadioButton press and configuration readback",
+                        "detail": "A single action selects and persists " + title]) { _, new in new })
+                }
                 let before = (host.configuration.displays[screen.id] ?? DisplaySettings()).fullscreenTools.enabled
                 try await input("np.fullscreen.enabled", "fullscreen-preference", expected: {
                     (host.configuration.displays[screen.id] ?? DisplaySettings()).fullscreenTools.enabled != before
@@ -374,9 +390,9 @@ enum SettingsExperienceAcceptance {
         case "settings-login-item": return (["登录时打开 Nearpane"], toggle)
         case "settings-menu-bar-icon": return (["显示 Nearpane 图标"], toggle)
         case "nearpane-accent": return (["强调色"], ["AXPopUpButton"])
-        case "sidebar-position": return (["停靠位置"], ["AXRadioGroup"])
+        case "sidebar-position": return (["停靠位置"], ["AXRadioGroup", "AXTabGroup"])
         case "sidebar-width": return (["侧栏宽度", "宽度"], ["AXSlider"])
-        case "np.fullscreen.enabled": return (["显示纵向按钮板"], toggle)
+        case "np.fullscreen.enabled": return (["全屏时显示纵向按钮板"], toggle)
         case "settings-tray-default-capture": return (["默认截图方式"], ["AXPopUpButton"])
         case "settings-tray-duration": return (["截图在侧栏的显示时长"], ["AXPopUpButton"])
         case "nearpane-lyrics-translation": return (["显示翻译"], toggle)

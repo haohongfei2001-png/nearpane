@@ -299,6 +299,7 @@ public struct EdgeSurfaceView: View {
                     captureSessionActive: captureActive,
                     showsDotShortcut: composition.showsDotShortcut,
                     keyAlignment: composition.column == nil ? .top : columnKeyAlignment)
+                    .modifier(ColumnDragHint(enabled: composition.column != nil))
                     .place(in: rect)
                     .opacity(showsOverflow ? 0 : 1)
                     .allowsHitTesting(!showsOverflow)
@@ -577,6 +578,27 @@ struct TrayCollapsePlacement {
             rect = SurfaceRect(x: board.x + (board.width - 44) / 2, y: board.y + board.height - 6,
                                width: 44, height: gap + 12)
             symbol = "chevron.up"
+        }
+    }
+}
+
+/// Follows the real draggable column. Never intercept a key or a drag.
+private struct ColumnDragHint: ViewModifier {
+    let enabled: Bool
+    @ViewState private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if enabled {
+            content.overlay(alignment: .top) {
+                Capsule().fill(.secondary).frame(width: 16, height: 3)
+                    .padding(.top, 5).opacity(hovering ? 0.63 : 0)
+                    .animation(reducedMotion ? nil : .easeOut(duration: 0.14), value: hovering)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+            .onHover { hovering = $0 }
+        } else {
+            content
         }
     }
 }

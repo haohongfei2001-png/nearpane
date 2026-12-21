@@ -48,7 +48,7 @@ struct TaskBoardCard: View {
         GeometryReader { bounds in
             // Preserve a complete 28 pt task and the add/undo controls even
             // in the smallest work area. Trim empty paper before content.
-            board.padding(.horizontal, 12)
+            board.padding(.horizontal, 17)
                 .padding(.vertical, max(0, min(12, (bounds.size.height - 60) / 2)))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

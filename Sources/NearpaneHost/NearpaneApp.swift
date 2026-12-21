@@ -1449,14 +1449,18 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         #endif
         guard host != nil, passiveDisplayID == nil else { return }
         if settings == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 660),
-                                  styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 790, height: 604),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: true)
             window.contentMinSize = MainWindowGeometry.minimumContentSize
             window.title = "Nearpane"
             window.identifier = .init("nearpane-main-window")
             window.tabbingMode = .disallowed
             window.delegate = self
             window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.titlebarSeparatorStyle = .none
+            window.isOpaque = false
+            window.backgroundColor = .clear
             window.isReleasedWhenClosed = false
             if let screen = surface?.window?.screen {
                 let f = screen.visibleFrame
@@ -1678,6 +1682,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         // The native window owns its bounded outer geometry. Match the existing
         // profile-content path instead of allowing a new host view to grow it.
         view.sizingOptions = []
+        // The native titlebar remains draggable; SettingsView reserves its traffic lights.
+        view.safeAreaRegions = []
         view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
         view.autoresizingMask = [.width, .height]
         window.contentView = view

@@ -10,7 +10,8 @@ import LyricPlayback
 @MainActor struct SettingsExperienceTests {
     @Test func settingsPanesGrowTogetherThroughThePreviousBreakpoint() {
         #expect(SettingsView.sidebarWidth(for: 720) == 164)
-        #expect(SettingsView.sidebarWidth(for: 960) == 184)
+        #expect(SettingsView.sidebarWidth(for: 790) == 195)
+        #expect(SettingsView.sidebarWidth(for: 960) == 195)
         for halfPoint in 1440...1919 {
             let width = CGFloat(halfPoint) / 2
             let left = SettingsView.sidebarWidth(for: width)

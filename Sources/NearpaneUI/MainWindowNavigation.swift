@@ -73,7 +73,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .wordArchive: "character.book.closed"
         case .general: "gearshape"
         case .dimensions: "slider.horizontal.3"
-        case .displays: "display"
+        case .displays: "sidebar.right"
         case .permissions: "hand.raised"
         case .data: "externaldrive"
         case .app: "info.circle"

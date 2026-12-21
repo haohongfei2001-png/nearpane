@@ -550,6 +550,9 @@ import NearpaneCore
         suspended = value
         if value {
             clearWallpaperTracking()
+            #if canImport(NearpaneTray)
+            domains?.tray.hideLocalDraft()
+            #endif
             DotPanelBridge.shared.dismiss()
         }
         if missionControlReader != nil {
@@ -643,6 +646,11 @@ import NearpaneCore
 
     public func update(screens: [ScreenGeometry], presentingOnly displayID: String? = nil) {
         guard !stopped, !withdrawingForTermination else { return }
+        #if canImport(NearpaneTray)
+        if !host.configuration.showsDotShortcut || suspended || host.configuration.surfaceHidden {
+            domains?.tray.hideLocalDraft()
+        }
+        #endif
         if !host.configuration.showsDotShortcut {
             DotPanelBridge.shared.dismiss(discard: true)
         } else if suspended || host.configuration.surfaceHidden {
@@ -870,6 +878,9 @@ import NearpaneCore
     /// existing asynchronous shutdown, then call stop() as usual.
     public func withdrawForTermination() {
         withdrawingForTermination = true
+        #if canImport(NearpaneTray)
+        domains?.tray.hideLocalDraft()
+        #endif
         DotPanelBridge.shared.dismiss(discard: true)
         stopObservingClicks()
         fullscreen.hide()

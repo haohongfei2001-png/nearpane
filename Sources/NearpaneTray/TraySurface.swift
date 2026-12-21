@@ -156,6 +156,12 @@ public struct TraySurface: View {
                 OriginalReadNotice(module: module, id: row.id)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
+            .overlay(alignment: .topTrailing) {
+                if module.localDraft.route != nil && module.localDraft.selection.ids.contains(row.id) {
+                    Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .blue).padding(4).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
             .offset(x: leaving && !reducedMotion ? (left ? -56 : 56) : 0)
             .opacity(leaving ? 0 : 1)
             .animation(reducedMotion ? nil : .easeIn(duration: 0.12), value: leaving)
@@ -287,17 +293,16 @@ public struct TrayCaptureModeBoard: View {
             Color.clear.frame(width: grid.width, height: grid.height)
                 .allowsHitTesting(false).accessibilityHidden(true)
             if let current = keys.first(where: { $0.id == selected }) {
-                let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
-                // Slide only the tinted plate. The X replaces the symbol and
-                // changes hit semantics synchronously with the real controller.
-                shape.fill(accent.opacity(contrast == .increased ? 0.22 : 0.13))
+                // Keep the hit rect at 56 pt. Only the glass disc moves.
+                Circle().fill(contrast == .increased ? Color.primary : accent)
                     .overlay {
-                        shape.strokeBorder((contrast == .increased ? Color.primary : accent).opacity(contrast == .increased ? 0.90 : 0.32),
-                                           lineWidth: contrast == .increased ? 1.5 : 1 / max(1, displayScale))
+                        Circle().strokeBorder(.white.opacity(0.38), lineWidth: 1 / max(1, displayScale))
                     }
+                    .frame(width: 46, height: 46)
+                    .shadow(color: accent.opacity(0.20), radius: 3, y: 1.5)
                     .frame(width: current.frame.width, height: current.frame.height)
                     .offset(x: current.frame.x, y: current.frame.y)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.13), value: selected)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -336,19 +341,22 @@ private struct CaptureModeStyle: ButtonStyle {
     let selected: Bool
     let accent: Color
 
+    @Environment(\.self) private var palette
+    private var cancelInk: Color {
+        let rgb = accent.resolve(in: palette)
+        let light = 0.2126 * rgb.linearRed + 0.7152 * rgb.linearGreen + 0.0722 * rgb.linearBlue
+        return light > 0.30 ? .black : .white
+    }
+
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
-        let emphasis = configuration.isPressed ? 0.13 : (hovered ? 0.06 : 0)
+        let ink = Color(nsColor: SidebarTextColor.primary)
+        let foreground = contrast == .increased ? Color(nsColor: .textBackgroundColor) : cancelInk
         return configuration.label
-            .foregroundStyle(BoardSymbolStyle(accent: selected ? accent : nil,
-                                              fallback: Color(nsColor: SidebarTextColor.primary)))
-            .background(shape.fill(Color.primary.opacity(emphasis)))
-            .overlay {
-                if hovered || configuration.isPressed {
-                    shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.90 : 0.12),
-                                       lineWidth: contrast == .increased ? 1.5 : 1 / max(1, displayScale))
-                        .allowsHitTesting(false)
-                }
+            .foregroundStyle(selected ? foreground : ink)
+            .background {
+                Circle().fill(ink.opacity(configuration.isPressed ? 0.12 : hovered ? 0.06 : 0))
+                    .frame(width: 46, height: 46)
+                    .allowsHitTesting(false)
             }
             .onHover { hovered = $0 }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)
@@ -664,6 +672,13 @@ struct ThumbnailHit: NSViewRepresentable {
             + " · \(row.image.pixelWidth) × \(row.image.pixelHeight) px"
         let explanation = module.dragNotice(for: row.id).map { $0 + "\n" + identity } ?? identity
         view.setAccessibilityHelp(explanation)
+        if module.localDraft.route != nil {
+            view.setAccessibilityRole(.button)
+            let state = module.localDraft.selection.ids.contains(row.id) ? "已在 dot 本地草稿" : "加入 dot 本地草稿"
+            view.setAccessibilityLabel(state + "，截图 " + String(row.sequence))
+            view.toolTip = explanation + "\n" + state
+            return
+        }
         if module.localOnly {
             view.setAccessibilityRole(.image)
             view.setAccessibilityLabel("截图 " + String(row.sequence))
@@ -691,6 +706,7 @@ struct ThumbnailHit: NSViewRepresentable {
             return CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2,
                           width: size.width, height: size.height)
         }
+        private var localPress: (id: UUID, route: UUID)?
         var held: TrayPress?
         var downPoint: CGPoint?
         var dragURL: URL?
@@ -881,6 +897,10 @@ struct ThumbnailHit: NSViewRepresentable {
                 let timestamp = up.timestamp
                 MainActor.assumeIsolated { self?.releaseObserved(press, at: timestamp) }
             }
+            if let row, let route = module?.localDraft.route {
+                localPress = (row.id, route)
+                return
+            }
             guard let row, let module, !module.localOnly,
                   module.pointer.begin(assetID: row.id) else { return }
             held = module.beginPress(row, eventUptime: event.timestamp)
@@ -916,6 +936,13 @@ struct ThumbnailHit: NSViewRepresentable {
             // on click, before starting the attachment, so reflow cannot detach
             // a held gesture and a real drag keeps its native lifecycle.
             guard let module else { return }
+            if let local = localPress {
+                localPress = nil
+                guard clicked, let row, row.id == local.id, module.localDraft.route == local.route else { return }
+                module.endBoardCapture()
+                module.localDraft.attach(row, route: local.route, module: module)
+                return
+            }
             guard let press = held else {
                 if clicked { module.endBoardCapture() }
                 return
@@ -1063,6 +1090,7 @@ struct ThumbnailHit: NSViewRepresentable {
             gestureWindow = nil; awaitingDrag = false; needsDisplay = true
         }
         private func cancelAttachmentPress() {
+            localPress = nil
             if let held {
                 if let module { module.cancelPress(held); module.pointer.cancel() }
                 else { held.target.cancel() }
@@ -1072,6 +1100,11 @@ struct ThumbnailHit: NSViewRepresentable {
         override func accessibilityPerformPress() -> Bool {
             guard let module, let row else { return false }
             onContentUse?()
+            if let route = module.localDraft.route {
+                module.endBoardCapture()
+                module.localDraft.attach(row, route: route, module: module)
+                return true
+            }
             let press = module.beginPress(row)
             module.endBoardCapture()
             guard let press else { return false }

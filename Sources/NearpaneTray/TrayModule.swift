@@ -78,6 +78,7 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var epoch = UUID()
     @ObservationIgnored private var interaction = UUID()
     @ObservationIgnored private var revision = 0
+    let localDraft = LocalScreenshotDraft()
     private(set) var archiveRevision: UInt64 = 0
     var archiveSession: UUID? { connected ? epoch : (archiveOwner == nil ? nil : archiveEpoch) }
     private var archiveOwner: TrayOwner?
@@ -627,6 +628,8 @@ public final class TrayModule: HostModule {
         } catch { if epoch == entry { generalIssue = (error as? LibraryError)?.localizedDescription ?? "无法连接此资料库。原文件已保留。" } }
     }
     public func disconnect() {
+        localDraft.hide()
+        localDraft.invalidate(Set(localDraft.items.keys))
         pendingBoardCapture?.cancel()
         pendingBoardCapture = nil
         pressedThumbnail?.abort()
@@ -1338,6 +1341,7 @@ public final class TrayModule: HostModule {
             }
             owner.thumbnails.clear()
             if session == archiveSession {
+                localDraft.invalidate(removed)
                 archiveRevision &+= 1
                 if active, connected {
                     // Do not expose a deleted URL even if the subsequent read fails.

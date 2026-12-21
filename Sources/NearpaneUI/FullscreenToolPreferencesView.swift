@@ -15,12 +15,12 @@ struct FullscreenToolPreferencesView: View {
     }
 
     var body: some View {
-        Section("全屏时") {
-            Toggle("显示纵向按钮板", isOn: enabled)
+        VStack(alignment: .leading, spacing: 6) {
+            PlacementSwitch("全屏时显示纵向按钮板", isOn: enabled)
+                .frame(minHeight: 55)
+                .help("从按钮之间或周围的留白上下拖动，位置按显示器保留。")
                 .toggleStyle(.switch).accessibilityIdentifier("np.fullscreen.enabled")
             if enabled.wrappedValue {
-                Text("沿图标周围或按键之间的空白上下拖动。Nearpane 会记住这块屏幕上的位置。")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if host.configuration.displays[display]?.fullscreenTools.verticalFraction != nil {
                     Button("恢复自动选位") {
                         let id = display

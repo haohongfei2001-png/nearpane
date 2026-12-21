@@ -135,7 +135,7 @@ private struct DomainButtons: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { SurfaceGlass(radius: 16, settings: settings.glass) }
+        .background { SurfaceGlass(radius: 23, settings: settings.glass, role: .controls) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(overflow ? "全部功能按钮" : "功能按钮板")
         .background {
@@ -223,7 +223,7 @@ private struct DomainButtons: View {
             domainButton(manifest)
         }
         if showsDotShortcut {
-            DotBoardKey(edge: edge, accent: host.configuration.accent.color) {
+            DotBoardKey(edge: edge, modules: modules) {
                 recoveryID = nil
                 NotebookTextEditor.finishSidebarEditing()
             }
@@ -273,7 +273,7 @@ private struct DomainButtons: View {
         } label: {
             Image(systemName: overflow ? "chevron.up" : "ellipsis")
                 .font(.system(size: 20, weight: .regular))
-                .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+                .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
                 .frame(width: 56, height: 56)
             .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
@@ -286,7 +286,7 @@ private struct DomainButtons: View {
 
 private struct DotBoardKey: View {
     let edge: SurfaceEdge
-    let accent: Color
+    let modules: EmbeddedModules?
     let prepare: () -> Void
     @BoardState private var hovered = false
     @BoardState private var anchor = DotPanelAnchor()
@@ -298,20 +298,29 @@ private struct DotBoardKey: View {
         } label: {
             Image(systemName: "ellipsis.message")
                 .font(.system(size: 20, weight: .regular))
-                .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+                .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
                 .frame(width: 56, height: 56)
                 .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .background { DotWindowReader(anchor: anchor).allowsHitTesting(false).accessibilityHidden(true) }
         }
-        .buttonStyle(DomainKeyFinish(selected: false, hovered: hovered, accent: accent))
+        .buttonStyle(DomainKeyFinish(selected: false, hovered: hovered))
         .onHover { hovered = $0 }
         .boardActivationEvents()
         .contextMenu {
+            #if canImport(NearpaneTray)
+            if let tray = modules?.tray {
+                Button("打开本地截图草稿") {
+                    prepare()
+                    tray.presentLocalDraft(from: anchor.window, edge: edge)
+                }
+            }
+            #endif
             Button("在 Nearpane 内打开 dot") {
                 prepare()
                 DotPanelBridge.shared.showEmbedded(from: anchor.window, edge: edge)
             }
         }
+        .help("打开或收起 dot")
         .accessibilityLabel("打开或收起 dot")
         .accessibilityIdentifier("nearpane-dot-shortcut")
     }
@@ -332,11 +341,11 @@ private struct DomainButtonCell: View {
                 .font(.system(size: manifest.id == BuiltinCatalog.screenshots ? 19 : 20,
                               weight: selected ? .medium : .regular))
                 .foregroundStyle(BoardSymbolStyle(accent: selected ? host.configuration.accent.color : nil,
-                                                  fallback: Color(nsColor: SidebarTextColor.secondary)))
+                                                  fallback: Color(nsColor: SidebarTextColor.primary)))
                 .frame(width: 56, height: 56)
                 .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
-        .buttonStyle(DomainKeyFinish(selected: selected, hovered: hovered, accent: host.configuration.accent.color))
+        .buttonStyle(DomainKeyFinish(selected: selected, hovered: hovered))
         .onHover { hovered = $0 }
         .boardActivationEvents()
         .accessibilityLabel(ModulePresentation.title(manifest))
@@ -350,27 +359,36 @@ private struct DomainButtonCell: View {
 private struct DomainKeyFinish: ButtonStyle {
     let selected: Bool
     let hovered: Bool
-    let accent: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.displayScale) private var displayScale
 
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var solid
+
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
-        let ink = selected ? accent : Color.primary
-        let active = hovered || configuration.isPressed
-        let level = selected ? (active ? 0.13 : 0.095) : (hovered ? 0.055 : 0)
-        let edge = contrast == .increased ? 0.82 : (selected ? 0.20 : 0.12)
+        let dark = scheme == .dark
+        let edge = contrast == .increased
+        let down = configuration.isPressed
+        let fill: Color = selected
+            ? (dark ? Color(white: 0.32) : .white).opacity(solid ? 1 : 0.80)
+            : Color.primary.opacity(hovered ? 0.055 : 0)
         return configuration.label.background {
-            shape.fill(ink.opacity(level))
-                .overlay { shape.fill(Color.primary.opacity(configuration.isPressed ? 0.08 : 0)) }
+            Circle().fill(fill)
+                .overlay { Circle().fill(Color.primary.opacity(down ? 0.10 : 0)) }
                 .overlay {
-                    shape.strokeBorder((contrast == .increased ? Color.primary : ink).opacity(selected || active ? edge : 0),
-                                       lineWidth: contrast == .increased ? 1.5 : 1 / max(1, displayScale))
+                    Circle().strokeBorder(edge ? Color.primary : Color.white.opacity(dark ? 0.21 : 0.72),
+                                          lineWidth: edge ? 1.5 : 1 / max(1, displayScale))
+                        .opacity(selected || (edge && (hovered || down)) ? 1 : 0)
                 }
+                .frame(width: 44, height: 44)
+                .shadow(color: .black.opacity(selected ? 0.11 : 0), radius: 3, y: 1.5)
+                .scaleEffect(down && !reduceMotion ? 0.94 : 1)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.09), value: down)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
         }
     }
 }

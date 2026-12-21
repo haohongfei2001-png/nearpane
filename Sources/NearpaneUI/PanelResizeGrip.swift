@@ -98,12 +98,12 @@ final class PanelResizePointer: @unchecked Sendable {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        guard notebookEdge || hovered || dragging else { return }
         // Only the paint changes. The hit band never expands into the editor.
         let ink = dragging ? NSColor.controlAccentColor : NSColor.labelColor
         let highContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-        ink.withAlphaComponent(dragging || highContrast ? 0.9 : hovered ? 0.56 : 0.26).setFill()
-        let length: CGFloat = notebookEdge ? 16 : 22
+        guard notebookEdge || dragging || highContrast || hovered else { return }
+        ink.withAlphaComponent(dragging || highContrast ? 0.9 : hovered ? 0.63 : 0.26).setFill()
+        let length: CGFloat = notebookEdge ? 16 : 26
         let size = edge.isHorizontal ? CGSize(width: length, height: 2) : CGSize(width: 2, height: length)
         let rect = CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2,
                           width: size.width, height: size.height)

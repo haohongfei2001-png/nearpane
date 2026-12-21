@@ -3,7 +3,7 @@ import SwiftUI
 import NearpaneCore
 
 private enum QuickNotesMetrics {
-    static let inset = 14.0
+    static let inset = 19.0
     static let bodySize: CGFloat = 15
     static let bodySpacing: CGFloat = 3
 
@@ -55,7 +55,7 @@ struct QuickNotesCard: View {
                     onTextEdit: { [notebook] in notebook.acceptContinuousEdit($0, text: $1) })
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, QuickNotesMetrics.inset)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 16)
                     .accessibilityIdentifier("quick-notes-timeline")
                     .onAppear {
                         _ = notebook.activate(asynchronously: true)
