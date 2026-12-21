@@ -4,17 +4,17 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Nearpane</title>
         <item>
-            <title>0.0.15</title>
-            <pubDate>Thu, 17 Dec 2026 22:14:12 +0800</pubDate>
+            <title>0.0.18</title>
+            <pubDate>Mon, 21 Dec 2026 09:58:02 +0800</pubDate>
             <link>https://nearpane.com</link>
-            <sparkle:version>136</sparkle:version>
-            <sparkle:shortVersionString>0.0.15</sparkle:shortVersionString>
+            <sparkle:version>139</sparkle:version>
+            <sparkle:shortVersionString>0.0.18</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.15/Nearpane-0.0.15-136-arm64.zip" length="26970736" type="application/octet-stream" sparkle:edSignature="Od2IRDGKWcNsRtmyTik8urFyujAwEL4FIuzN0t5TZoH58EUbD0W6Hq8ZGnhQSVVDaAeQgc+4CbPlrR7aBNPmAg=="></enclosure>
+            <enclosure url="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.18/Nearpane-0.0.18-139-arm64.zip" length="26375008" type="application/octet-stream" sparkle:edSignature="977z3Fi7iOOlQaYaPl7fiTpxYSPFC26XW5hs22nhmLqZm8p+kPkin1UMOHeq2pOeJNefRchFTCVCTixfR/5KAw=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: 4lJNKGgX9w9/CP4Ktal6A5aqlUogcJLecyW6CZddGDmbKO0EYYwvkzlgyErpLLAv+SMiJE78ScqkAfTMQ3q/Aw==
+edSignature: LSrPJaNocyWP9T1mkPj8jiAeVxalgybbz5UDAA0pL1iwrrepwbQrtE3ZDCv3jPf+ELR53m96+M/pc0UH8MgrBg==
 length: 1202
 -->

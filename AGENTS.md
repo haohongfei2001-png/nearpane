@@ -31,7 +31,7 @@
 
 ## 3. 开发分支与产品线边界
 
-- **Stable 发行基线**　[0.0.15（136）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.15) 已发行，标签指向 `d80275188a53067c27cdc23252908cd3d6a4cab9`，[PR #81](https://github.com/haohongfei2001-png/nearpane/pull/81) 已合并。后续从最新 `main` 继承，延续问题中心原有编号与未完成验证。
+- **Stable 发行基线**　[0.0.18（139）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.18) 已发行，标签指向 `24bb441600b13345165098d745dd059327728ec6`。后续从最新 main 继承。
 - **main**　长期集成与正式发行基线。新功能在开发分支推进，正式发行按所有者授权执行。
 - **Beta R4：** 仅在 PR #16 / `pro/independent-stage-engine-20261126` 推进。不得覆盖 Stable、公开下载、签名更新源或用户日常安装；R4 的工程通过不等于 Beta 正式发行资格。
 - 不强推、不重写他人提交，不覆盖其他活跃分支。合并前核对文件差异、提交继承、活动 PR 和工作流依赖。
