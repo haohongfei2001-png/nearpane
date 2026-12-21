@@ -71,6 +71,7 @@ struct DotPlacement: Sendable {
     static let shared = DotPanelBridge()
     private var pending: Task<Void, Never>?
     private(set) var webpage: DotWebPanel?
+    private let chromium = DotChromiumPanel()
     private let resolveDesktop: () -> pid_t?
     private let makeWebPanel: () -> DotWebPanel
 
@@ -99,6 +100,7 @@ struct DotPlacement: Sendable {
         guard pending == nil else { return }
         // If ChatGPT started while the web panel was open, close the visible
         // surface first. The next open resolves the running apps afresh.
+        if chromium.isVisible { chromium.hide(); return }
         if let webpage, webpage.panel.isVisible {
             webpage.hide()
             return
@@ -126,6 +128,7 @@ struct DotPlacement: Sendable {
     }
 
     private func openWeb(_ placement: DotPlacement?) {
+        if webpage == nil && chromium.show(at: placement) { return }
         let page = webpage ?? makeWebPanel()
         webpage = page
         page.show(at: placement)
@@ -134,6 +137,7 @@ struct DotPlacement: Sendable {
     func dismiss(discard: Bool = false) {
         pending?.cancel()
         pending = nil
+        if discard { chromium.stop() } else { chromium.hide() }
         webpage?.hide()
         if discard {
             webpage?.stop()

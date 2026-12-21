@@ -6,6 +6,16 @@ import NearpaneCore
 
 @MainActor @Suite(.serialized)
 struct DotWebPanelTests {
+    @Test func optionalChromiumHostKeepsPlacementAndUsesOnlyBundleOptIn() throws {
+        let board = CGRect(x: -240, y: 30, width: 240, height: 68)
+        let visible = CGRect(x: -1540, y: 30, width: 1540, height: 930)
+        let placement = DotPlacement(board: board, visible: visible, edge: .right)
+        #expect(DotChromiumPanel.command(at: placement) == "show -420 106 420 700")
+        #expect(DotChromiumPanel.command(at: nil) == "show")
+        // An ordinary Swift test process has no bundled Chromium.
+        #expect(DotChromiumPanel.executable(in: .main) == nil)
+    }
+
     @Test func desktopPreferenceIsResolvedAgainOnEveryOpen() {
         for desktop in [false, true] {
             for permission in [false, true] {
