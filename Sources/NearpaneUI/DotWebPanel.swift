@@ -48,6 +48,7 @@ extension DotPlacement {
     private var processExited = false
     private(set) var popup: WKWebView?
     private var active: WKWebView { popup ?? web }
+    private let refreshPage = NSButton()
     private let closePopup = NSButton()
 
     override init() {
@@ -77,7 +78,7 @@ extension DotPlacement {
         let actions: [(NSButton, String, String, Selector)] = [
             (back, "chevron.backward", "后退", #selector(previous)),
             (NSButton(), "bubble.left", "回到 dot", #selector(home)),
-            (NSButton(), "arrow.clockwise", "重新载入", #selector(refresh)),
+            (refreshPage, "arrow.clockwise", "重新载入", #selector(refresh)),
             (NSButton(), "arrow.left.and.right", "切换宽度", #selector(widen)),
             (closePopup, "xmark.circle", "关闭弹窗并返回", #selector(endPopup))
         ]
@@ -92,6 +93,7 @@ extension DotPlacement {
             button.widthAnchor.constraint(equalToConstant: 25).isActive = true
             controls.addArrangedSubview(button)
         }
+        refreshPage.setAccessibilityIdentifier("nearpane-dot-refresh")
         closePopup.isHidden = true
         back.isEnabled = false
         observingBack = web.observe(\.canGoBack, options: [.new]) { [weak self] _, _ in
@@ -137,6 +139,9 @@ extension DotPlacement {
         NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(active)
+        // A login popup owns the foreground until it closes. Its opener may
+        // still be navigating when the user returns from device confirmation.
+        guard popup == nil else { return }
         if web.url == nil && !web.isLoading { home() }
         else if processExited { refresh() }
     }
@@ -169,7 +174,8 @@ extension DotPlacement {
         web.load(URLRequest(url: DotWebNavigation.home))
     }
     @objc private func refresh() {
-        if popup != nil { endPopup(); return }
+        // Do not dismiss an active sign-in or replay a provider form.
+        guard popup == nil else { return }
         if web.url == nil || !status.isHidden { home() }
         else { web.reload() }
     }
@@ -209,6 +215,7 @@ extension DotPlacement {
         child.navigationDelegate = self
         child.uiDelegate = self
         popup = child
+        refreshPage.isHidden = true
         closePopup.isHidden = false
         back.isEnabled = false
         root.addSubview(child, positioned: .below, relativeTo: status)
@@ -230,6 +237,7 @@ extension DotPlacement {
         child.stopLoading()
         child.removeFromSuperview()
         closePopup.isHidden = true
+        refreshPage.isHidden = false
         back.isEnabled = web.canGoBack
         status.isHidden = true
         web.isHidden = false

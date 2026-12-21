@@ -122,10 +122,24 @@ struct DotWebPanelTests {
         #expect(hasOpener == true)
         #expect(popup.configuration.websiteDataStore === parent.configuration.websiteDataStore)
         #expect(parent.isHidden && !popup.isHidden)
+        let refresh = try #require(page.panel.titlebarAccessoryViewControllers
+            .flatMap { $0.view.subviews }.compactMap { $0 as? NSButton }
+            .first { $0.accessibilityIdentifier() == "nearpane-dot-refresh" })
+        #expect(refresh.isHidden)
+        page.show(at: nil)
+        page.hide()
+        page.show(at: nil)
+        #expect(page.popup === popup && parent.isHidden && !popup.isHidden)
+        // Even an already queued refresh action must not cancel the login.
+        let action = try #require(refresh.action)
+        _ = NSApp.sendAction(action, to: refresh.target, from: refresh)
+        #expect(page.popup === popup && parent.isHidden)
+        let keptOpener = try await popup.evaluateJavaScript("!!window.opener") as? Bool
+        #expect(keptOpener == true)
         _ = try await popup.evaluateJavaScript("window.close(); true")
         while page.popup != nil && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
         #expect(page.popup == nil && !parent.isHidden)
-        #expect(page.web === parent)
+        #expect(page.web === parent && !refresh.isHidden)
     }
 
     @Test func panelRetainsItsPersistentWebViewWhenHidden() async throws {
