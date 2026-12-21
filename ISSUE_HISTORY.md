@@ -3805,3 +3805,11 @@ macOS 26.7.2（25G332），Apple 芯片，临时用户资料和开发工程包�
 - **NP-SCREENSHOT-NATIVE-EXPERIENCE-001**　120 与 155 Hz 各 96 次更新，终态像素一致。另做逐帧抽样，保留合帧和真实拖动未覆盖的边界。
 - **NP-NOTE-SEARCH-FOCUS-001**　查找重开读数偶发不符。dcfbd4e2 拆分三项断言，继续跟踪。**NP-011-FEEDBACK-PREVIEW-001** 两种宽度长短文可见性、返回编辑和防误发通过。
 - **NP-MODULE-REMOVE-001**　fae1a71c。139 签名截图模块在临时目录模拟卸载中断和重试清理失败，离线重开后重试成功，个人测试数据逐字节一致。详见[开发核验](docs/release/0.0.19/DEVELOPMENT.md)。
+
+### 2026-12-22 · 140 取景、退出与输入复核
+
+- **NP-SCREENSHOT-NATIVE-EXPERIENCE-001**　ea182871 消除选区出现、消失时整屏暗度变化。双 2× 屏 8 次拼接通过。**NP-014-EDGE-CLEARANCE-AND-ANCHOR-001**　905c0831 允许在截图模式空槽起拖。
+- **NP-011-AVOIDANCE-JOURNAL-001**　d0ae59cd 中断后重开遇到用户调整时，稳定位置在第一次退出内确认。仍有变化时保留记录。恢复日志分项通过，**NP-010-QUIT-UPDATE-BLOCK-001** 继续跟踪实际安装。
+- **NP-010-LIBRARY-AVAILABILITY-001、NP-013-MODULE-RECOVERY-SWITCH-001**　fa2fa1a8 设置空仓库、安装失败、部分恢复和旧签名模块离线恢复后首击均通过。复测限于当前有效路径。
+- **NP-NOTE-SEARCH-FOCUS-001**　打开查找仍有输入送往正文的复现，升为 P0。另有原生文字被旧快照覆盖的独立复现。46b83047 新增隔离窗口验证，连续 50 轮通过，仍保留真实前台与输入法回归。见[开发核验](docs/release/0.0.19/DEVELOPMENT.md)。
+- **NP-MODULE-REMOVE-001**　2348aa2c 补入正式 139 音乐模块。删除中断后保留卸载标记，再次清理失败仍不启用，离线重开后显式重装 132 并验签，测试歌词逐字节保留。
