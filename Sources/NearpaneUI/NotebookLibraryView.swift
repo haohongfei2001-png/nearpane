@@ -578,6 +578,8 @@ struct NotebookLibraryView: View {
         }
         guard let id = navigation.selectedNotebookRecordID, let record = notebook.record(id) else { return }
         pendingFindTerm = nil
+        openingSearch = false
+        showsSearch = false
         query = ""
         targetBlockID = id
         selectedDate = record.localDayKey.flatMap { Self.date(from: $0) }
