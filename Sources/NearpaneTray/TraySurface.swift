@@ -303,7 +303,7 @@ public struct TrayCaptureModeBoard: View {
             }
             ForEach(keys) { key in
                 let cancel = key.id == selected
-                Button {
+                BoardKeyButton(id: "capture-\(key.id)-\(cancel)") {
                     module.pressBoardMode(key.id)
                 } label: {
                     Image(systemName: key.symbol(selected: selected))

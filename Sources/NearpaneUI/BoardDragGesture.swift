@@ -11,7 +11,8 @@ import NearpaneCore
     var isDragging: Bool { press?.dragging == true }
 
     private struct Press {
-        let down: NSEvent
+        let windowNumber: Int
+        let tap: (@MainActor (CGPoint) -> Void)?
         let frame: CGRect
         let pointer: CGPoint
         var dragging = false
@@ -50,7 +51,7 @@ import NearpaneCore
             }
             return CGRect(x: x, y: top - key.y - key.height / 2 - 16, width: 32, height: 32)
         }
-        // Never replay a click against a different key after a layout change.
+        // Never complete a click against a different key after a layout change.
         // A running drag can resize an expanded workspace on every frame.
         if !isDragging, board != rect || centres != regions { cancel() }
         board = rect
@@ -80,9 +81,9 @@ import NearpaneCore
         return true
     }
 
-    /// Call before super.sendEvent. Only the original down of an actual tap
-    /// is deferred, then handed back to the same panel for native tracking.
-    func receive(_ event: NSEvent, in panel: NSWindow, replay: (NSEvent) -> Void) -> Bool {
+    /// Claim only the rim and whitespace. An icon-centre press always
+    /// continues through the original native event route.
+    func receive(_ event: NSEvent, in panel: NSWindow) -> Bool {
         switch event.type {
         case .leftMouseDown:
             cancel()
@@ -90,7 +91,9 @@ import NearpaneCore
             guard changed != nil, !panel.ignoresMouseEvents,
                   event.modifierFlags.intersection([.control, .option, .command, .shift]).isEmpty,
                   accepts(event.locationInWindow, in: panel) else { return false }
-            press = Press(down: event, frame: panel.frame,
+            press = Press(windowNumber: panel.windowNumber,
+                          tap: BoardKeyTarget.tap(at: event.locationInWindow, in: panel),
+                          frame: panel.frame,
                           pointer: panel.convertPoint(toScreen: event.locationInWindow))
             consumesPress = true
             return true
@@ -99,7 +102,7 @@ import NearpaneCore
             let ended = event.type == .leftMouseUp
             if ended { consumesPress = false }
             guard var held = press, let changed, !panel.ignoresMouseEvents,
-                  held.down.windowNumber == panel.windowNumber,
+                  held.windowNumber == panel.windowNumber,
                   held.dragging || held.frame == panel.frame else { cancel(); return true }
             let pointer = panel.convertPoint(toScreen: event.locationInWindow)
             let dy = pointer.y - held.pointer.y
@@ -114,33 +117,7 @@ import NearpaneCore
                 press = ended ? nil : held
             } else if ended {
                 press = nil
-                // The outer grip has no click action. Replaying a small wobble
-                // there would start a second drag with a different threshold.
-                if let root = panel.contentView,
-                   root.hitTest(root.convert(held.down.locationInWindow, from: nil)) is PanelDragMargin {
-                    return true
-                }
-                // AppKit sets currentEvent when dequeuing. Calling
-                // super.sendEvent(down) directly here leaves SwiftUI
-                // tracking a press while the current event is a release.
-                // Take only our own event. Never redirect another window's
-                // input or expose a release if the press was withdrawn.
-                NSApp.postEvent(held.down, atStart: true)
-                let mode = RunLoop.current.currentMode ?? .default
-                guard let down = NSApp.nextEvent(matching: .leftMouseDown, until: .distantPast,
-                                                 inMode: mode, dequeue: true) else { return true }
-                // AppKit may rewrap NSEvent as it traverses the queue.
-                guard down.windowNumber == held.down.windowNumber,
-                      down.eventNumber == held.down.eventNumber,
-                      down.timestamp == held.down.timestamp,
-                      down.locationInWindow == held.down.locationInWindow else {
-                    NSApp.postEvent(down, atStart: true)
-                    return true
-                }
-                // A native button may consume the release in a nested
-                // tracking loop during mouseDown. Queue it exactly once.
-                NSApp.postEvent(event, atStart: true)
-                replay(down)
+                held.tap?(event.locationInWindow)
             }
             return true
         case .keyDown where event.keyCode == 53 && press != nil:

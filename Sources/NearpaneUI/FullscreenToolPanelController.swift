@@ -25,7 +25,7 @@ final class ToolPanel: NSPanel, NativeEditingFocusWindow {
         if event.type != .appKitDefined && event.type != .systemDefined && event.type != .applicationDefined {
             guard permitInteraction?() == true else { interactionInvalidated?(); return }
         }
-        if boardDrag.receive(event, in: self, replay: { super.sendEvent($0) }) { return }
+        if boardDrag.receive(event, in: self) { return }
         if event.type == .leftMouseDown, let content = contentView {
             var target = content.hitTest(content.convert(event.locationInWindow, from: nil))
             while let view = target {

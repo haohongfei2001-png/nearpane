@@ -255,7 +255,7 @@ private struct DomainButtons: View {
     }
 
     private var moreButton: some View {
-        Button {
+        BoardKeyButton(id: overflow ? "overflow-close" : "more") {
             recoveryID = nil
             NotebookTextEditor.finishSidebarEditing()
             #if canImport(NearpaneTray)
@@ -284,7 +284,7 @@ private struct DomainButtonCell: View {
     @BoardState private var hovered = false
 
     var body: some View {
-        Button(action: action) {
+        BoardKeyButton(id: manifest.id, action: action) {
             Image(systemName: manifest.id == BuiltinCatalog.screenshots ? "camera" : manifest.symbol)
                 // Optical correction for the wider camera symbol is independent
                 // of button count, board width, and capture state.

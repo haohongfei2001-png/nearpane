@@ -154,6 +154,17 @@ struct CompactRailPlacementTests {
         controller.hide()
         show([obstacle])
         #expect(panel.frame.maxY <= obstacle.y + 1)
+        // Use the actual retained fullscreen hosting tree and the same
+        // contact offset as the disposable-browser integration scenario.
+        panel.contentView?.layoutSubtreeIfNeeded()
+        panel.displayIfNeeded()
+        try await Task.sleep(for: .milliseconds(60))
+        let tap = NSPoint(x: panel.frame.minX + 13, y: panel.frame.maxY - 34)
+        let topID = try #require(config.modules.first(where: { $0.enabled })?.id)
+        panel.sendEvent(try event(.leftMouseDown, panel: panel, point: tap))
+        #expect(controller.domainSelection.activeModuleID == nil)
+        panel.sendEvent(try event(.leftMouseUp, panel: panel, point: tap))
+        #expect(controller.domainSelection.activeModuleID == topID && !panel.isKeyWindow)
         controller.hide()
         host.stop()
         await modules.finishStopping()

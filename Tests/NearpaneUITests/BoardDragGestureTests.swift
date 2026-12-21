@@ -35,7 +35,7 @@ struct BoardDragGestureTests {
         let drag = panel.boardDrag
         let board = CGRect(x: 248, y: 10, width: 68, height: 280)
         func held(_ x: CGFloat, _ y: CGFloat, flags: NSEvent.ModifierFlags = []) throws -> Bool {
-            drag.receive(try mouse(.leftMouseDown, x, y, in: panel, flags: flags), in: panel, replay: { _ in })
+            drag.receive(try mouse(.leftMouseDown, x, y, in: panel, flags: flags), in: panel)
         }
         drag.configure(board: board, buttons: 3, in: panel)
         #expect(try !held(200, 256))
@@ -78,7 +78,7 @@ struct BoardDragGestureTests {
         func send(_ type: NSEvent.EventType, dy: CGFloat) throws {
             let point = panel.convertPoint(fromScreen: CGPoint(x: start.minX + 12, y: start.midY + dy))
             let event = try mouse(type, point.x, point.y, in: panel)
-            #expect(panel.boardDrag.receive(event, in: panel) { _ in Issue.record("A drag became a click") })
+            #expect(panel.boardDrag.receive(event, in: panel))
         }
         try send(.leftMouseDown, dy: 0)
         try send(.leftMouseDragged, dy: -2)
@@ -103,7 +103,7 @@ struct BoardDragGestureTests {
         drag.changed = { _, _ in changes += 1 }
         func send(_ type: NSEvent.EventType, _ y: CGFloat) throws {
             let event = try mouse(type, 12, y, in: panel)
-            #expect(drag.receive(event, in: panel) { _ in Issue.record("A stale click was delivered") })
+            #expect(drag.receive(event, in: panel))
         }
         drag.configure(board: board, buttons: 3)
         try send(.leftMouseDown, 95)
@@ -132,7 +132,7 @@ struct BoardDragGestureTests {
         panel.boardDrag.changed = { value, ended in if ended { commits.append(value) } }
         func send(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) throws {
             let event = try mouse(type, x, y, in: panel)
-            #expect(panel.boardDrag.receive(event, in: panel) { _ in Issue.record("Unexpected click") })
+            #expect(panel.boardDrag.receive(event, in: panel))
         }
         try send(.leftMouseDown, 65, 94)
         try send(.leftMouseUp, 65, 95)
@@ -147,10 +147,10 @@ struct BoardDragGestureTests {
     }
 
     private final class EventProbe: NSView {
-        var downs = [NSEvent.EventType?]()
+        var downs = [NSEvent.EventType]()
         var releases = 0
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-        override func mouseDown(with event: NSEvent) { downs.append(NSApp.currentEvent?.type) }
+        override func mouseDown(with event: NSEvent) { downs.append(event.type) }
         override func mouseUp(with event: NSEvent) { releases += 1 }
     }
 
@@ -172,24 +172,13 @@ struct BoardDragGestureTests {
         let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: CGPoint(x: x, y: 33),
             modifierFlags: [], timestamp: down.timestamp + 0.02, windowNumber: panel.windowNumber,
             context: nil, eventNumber: 2, clickCount: 1, pressure: 0))
-        NSApp.postEvent(up, atStart: true)
-        NSApp.postEvent(down, atStart: true)
-        var routedDown = false
-        let deadline = Date(timeIntervalSinceNow: 0.08)
-        while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: deadline,
-                                          inMode: .default, dequeue: true) {
-            // Exercise the production panel locally even if another app owns
-            // activation after a cross-process drag. WindowServer delivery is
-            // independently checked by the native fullscreen browser scenario.
-            if event.windowNumber == panel.windowNumber {
-                if event.type == .leftMouseDown { routedDown = true }
-                panel.sendEvent(event)
-            } else { NSApp.sendEvent(event) }
-        }
-        try #require(routedDown)
+        // Deliver only this panel's events. Never consume input from another
+        // window in the test process. Browser acceptance covers WindowServer.
+        panel.sendEvent(down)
+        panel.sendEvent(up)
     }
 
-    @Test func paddingTapDeliversTheSameNativePressContextAsAnIconTap() async throws {
+    @Test func iconCentreKeepsNativeInputAndUnboundPaddingNeverSynthesizesAPress() async throws {
         let panel = makePanel(height: 68)
         defer { panel.orderOut(nil); panel.close() }
         let target = EventProbe(frame: CGRect(origin: .zero, size: panel.frame.size))
@@ -199,15 +188,14 @@ struct BoardDragGestureTests {
         try click(in: panel, x: 34)
         #expect(target.downs == [.leftMouseDown] && target.releases == 1)
         try click(in: panel, x: 12)
-        #expect(target.downs == [.leftMouseDown, .leftMouseDown])
-        #expect(target.releases == 2)
+        #expect(target.downs == [.leftMouseDown] && target.releases == 1)
     }
 
     @Test func ordinaryClickInPaddingStillOperatesOneRealSwiftUIButton() async throws {
         let panel = makePanel(height: 68)
         defer { panel.orderOut(nil); panel.close() }
         var clicks = 0
-        let button = Button { clicks += 1 } label: {
+        let button = BoardKeyButton(id: "camera") { clicks += 1 } label: {
             Image(systemName: "camera").frame(width: 56, height: 56).contentShape(Rectangle())
         }.buttonStyle(.plain).allowsWindowActivationEvents().frame(width: 68, height: 68)
         let host = NSHostingView(rootView: button)
@@ -220,9 +208,19 @@ struct BoardDragGestureTests {
         panel.boardDrag.changed = { _, _ in Issue.record("A tap moved the panel") }
         try await presentClickTarget(panel)
         try #require(host.window === panel)
+        let gap = NSPoint(x: 3, y: 34)
+        #expect(BoardKeyTarget.tap(at: gap, in: panel) == nil)
+        try #require(BoardKeyTarget.tap(at: CGPoint(x: 12, y: 34), in: panel) != nil)
+        panel.sendEvent(try mouse(.leftMouseDown, 12, 34, in: panel))
+        panel.boardDrag.cancel()
+        panel.sendEvent(try mouse(.leftMouseUp, 12, 34, in: panel))
+        #expect(clicks == 0)
         try click(in: panel, x: 12)
-        let deadline = ContinuousClock.now.advanced(by: .seconds(1))
-        while clicks == 0 && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(clicks == 1)
+        let point = CGPoint(x: 12, y: 34)
+        let pending = try #require(BoardKeyTarget.tap(at: point, in: panel))
+        panel.orderOut(nil)
+        pending(point)
         #expect(clicks == 1)
     }
 }

@@ -48,7 +48,7 @@ public final class EdgePanel: NSPanel {
                 return
             }
         }
-        if boardDrag.receive(event, in: self, replay: { super.sendEvent($0) }) { return }
+        if boardDrag.receive(event, in: self) { return }
         if cardPointer.receive(event, in: self) { return }
         if event.type == .leftMouseDown, !isKeyWindow, let content = contentView,
            let text = content.hitTest(content.convert(event.locationInWindow, from: nil)) as? NSTextView,
