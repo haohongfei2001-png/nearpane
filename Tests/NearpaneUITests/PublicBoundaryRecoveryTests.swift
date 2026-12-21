@@ -188,6 +188,45 @@ struct PublicBoundaryRecoveryTests {
             PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen]))
     }
 
+    @Test func stageTileAndRestoredWindowShareAnIdentityButNeverAnAdjustmentFrame() {
+        let screen = SurfaceRect(width: 1920, height: 1080)
+        let right = PublicBoundaryReservation(displayID: "main", screen: screen, usable: screen,
+            ordinary: .init(width: 1672, height: 1080))
+        let restored = SurfaceRect(x: 246, y: 70, width: 1428, height: 970)
+        let tile = PublicBoundarySurface(pid: 12, number: 34,
+            frame: .init(x: 1757, y: 395, width: 148, height: 149), onScreen: true)
+        #expect(tile.needsDetails(axFrame: restored, reservations: [right], recovering: false))
+        #expect(!tile.presentsWindow(at: restored))
+        #expect(tile.needsDetails(axFrame: restored, reservations: [], recovering: true))
+        let live = PublicBoundarySurface(pid: 12, number: 34, frame: restored, onScreen: true)
+        #expect(live.presentsWindow(at: restored))
+        #expect(live.presentsWindow(at: .init(x: 244, y: 70, width: 1428, height: 970)))
+        #expect(!live.presentsWindow(at: .init(x: 243, y: 70, width: 1428, height: 970)))
+        #expect(!PublicBoundarySurface(pid: 12, number: 34, frame: restored, onScreen: false)
+            .presentsWindow(at: restored))
+    }
+
+    @Test func compositorDelayRequiresTheSameWindowAndAcknowledgedDestination() {
+        let original = SurfaceRect(x: 70, y: 140, width: 1590, height: 810)
+        let target = SurfaceRect(x: 0, y: 140, width: 1540, height: 810)
+        var record = PublicBoundaryRecord(pid: 42, launch: 123, window: 5, bundle: "test.app",
+            original: original, applied: target,
+            pendingFrames: PublicBoundaryPolicy.writePlan(from: original, to: target).frames)
+        func surface(_ frame: SurfaceRect, pid: Int32 = 42, number: UInt32 = 5, visible: Bool = true) -> PublicBoundarySurface {
+            .init(pid: pid, number: number, frame: frame, onScreen: visible)
+        }
+        #expect(surface(original).isPublishing(record, axFrame: target))
+        #expect(surface(record.pendingFrames[1]).isPublishing(record, axFrame: target))
+        #expect(!surface(original).isPublishing(record, axFrame: record.pendingFrames[1]))
+        #expect(!surface(target).isPublishing(record, axFrame: target))
+        #expect(!surface(original, pid: 21).isPublishing(record, axFrame: target))
+        #expect(!surface(original, number: 3).isPublishing(record, axFrame: target))
+        #expect(!surface(original, visible: false).isPublishing(record, axFrame: target))
+        #expect(!surface(.init(width: 159, height: 122)).isPublishing(record, axFrame: target))
+        record.pendingFrames = []
+        #expect(!surface(original).isPublishing(record, axFrame: target))
+    }
+
     @Test func idleBoundarySkipsUnrelatedWindowsButKeepsEveryRecoveryRoute() {
         let screen = SurfaceRect(width: 1440, height: 900)
         let clear = SurfaceRect(width: 1200, height: 900)

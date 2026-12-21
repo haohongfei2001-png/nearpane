@@ -490,6 +490,22 @@ struct PublicBoundarySurface: Sendable {
         recovering || (adjusting && owned.contains(where: \.onScreen))
     }
 
+    // A Stage Manager tile may retain the window number and on-screen
+    // flag while AX still reports its full-size restore frame. Keep its
+    // identity for recovery, but never size the workspace from that pair.
+    func presentsWindow(at axFrame: SurfaceRect) -> Bool {
+        onScreen && frame.geometry.isValid && axFrame.geometry.isValid &&
+            PublicBoundaryPolicy.close(frame, axFrame, tolerance: 2)
+    }
+
+    // A successful AX write can be one compositor transaction ahead.
+    // Only the old or intermediate frame of this exact write may wait.
+    func isPublishing(_ record: PublicBoundaryRecord, axFrame: SurfaceRect) -> Bool {
+        onScreen && pid == record.pid && number == record.window && record.valid &&
+            !record.pendingFrames.isEmpty && PublicBoundaryPolicy.close(axFrame, record.applied) &&
+            !presentsWindow(at: axFrame) && record.owns(frame)
+    }
+
     func needsDetails(axFrame: SurfaceRect, reservations: [PublicBoundaryReservation], recovering: Bool) -> Bool {
         // Use both readings during transitions. Never rely on the earlier CG
         // snapshot alone to dismiss a window moving toward an edge.
@@ -538,7 +554,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         let pid: Int32, launch: UInt64, number: UInt32, bundle: String
         let element: AXUIElement
         let frame: SurfaceRect
-        let onScreen: Bool
+        let presented: Bool
         var id: String { "\(pid):\(launch):\(number)" }
     }
     private let directory: URL
@@ -796,7 +812,13 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 (try? PublicBoundaryPolicy.correction($0, reservations: reservations)) != nil
             }.count
             if unavailable > 0 { issue = "部分窗口的系统信息不足，暂时无法确认其普通窗口身份。" }
-            for window in windows where window.onScreen {
+            for window in windows {
+                guard window.presented else {
+                    previous.removeValue(forKey: window.id)
+                    userGeometry.remove(window.id)
+                    appliedGeometry.remove(window.id)
+                    continue
+                }
                 if Task.isCancelled { break }
                 let prior = previous[window.id]
                 previous[window.id] = window.frame
@@ -1091,7 +1113,15 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             try write(window.element, target, expectedCurrent: current, adjustment: true)
             guard ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
             guard let actual = frame(window.element), ordinary(window.element, forRecovery: false),
-                  surfaceMatches(pid: window.pid, launch: window.launch, number: window.number, frame: actual) else { throw WindowWriteError.inaccessible }
+                  let surface = recoveryGeometry(window.number), surface.pid == window.pid,
+                  (try? OrdinaryProcessImage.read(window.pid).launch) == window.launch else { throw WindowWriteError.inaccessible }
+            if let pending = entries[window.id], surface.isPublishing(pending, axFrame: actual) {
+                // Keep the saved phases intact. The normal confirmation path
+                // will require two agreeing observations before clearing them.
+                needsFollowup = true
+                return false
+            }
+            guard surface.presentsWindow(at: actual) else { throw WindowWriteError.inaccessible }
             guard ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
             let pending = entries[window.id]
             entries[window.id]?.applied = actual; entries[window.id]?.pendingFrames = []
@@ -1324,12 +1354,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     }
 
     private func liveSurfaceMatches(_ window: Window) -> Bool {
-        guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, window.number) as? [[String: Any]], rows.count == 1,
-              let row = rows.first, (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == window.pid,
-              (row[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue == true,
-              let bounds = row[kCGWindowBounds as String] as? [String: Any],
-              let rectangle = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return false }
-        return PublicBoundaryPolicy.close(window.frame, .init(x: rectangle.minX, y: rectangle.minY, width: rectangle.width, height: rectangle.height), tolerance: 2)
+        guard let surface = recoveryGeometry(window.number), surface.pid == window.pid else { return false }
+        return surface.presentsWindow(at: window.frame)
     }
 
     private func snapshot(_ processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation]) -> [Window] {
@@ -1399,7 +1425,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                     // may expose AXDialog while it is in the Dock. Its exact
                     // AX window number retains recovery, never new avoidance.
                     result.append(.init(pid: process.pid, launch: birth, number: number, bundle: process.bundle,
-                        element: element, frame: rectangle, onScreen: false))
+                        element: element, frame: rectangle, presented: false))
                     continue
                 }
                 let candidates = number > 0 ? owned.filter { $0.number == number }
@@ -1419,7 +1445,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 }
                 guard ordinary(element, forRecovery: true), used.insert(candidate.number).inserted else { continue }
                 result.append(.init(pid: process.pid, launch: birth, number: candidate.number, bundle: process.bundle,
-                    element: element, frame: rectangle, onScreen: candidate.onScreen))
+                    element: element, frame: rectangle, presented: candidate.presentsWindow(at: rectangle)))
             }
             accessibilityWindowNumbers[process.pid] = .init(launch: birth, numbers: observedNumbers, complete: completeNumbers)
             unmatchedVisibleFrames += owned.filter { $0.onScreen && !used.contains($0.number) }.map(\.frame)
