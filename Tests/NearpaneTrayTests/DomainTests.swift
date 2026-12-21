@@ -2226,7 +2226,7 @@ extension TrayDomainTests {
 }
 
 extension TrayDomainTests {
-    @Test(arguments: ["newPress", "hiddenSurface", "hiddenView", "buttonUp", "interruptedClick", "otherControl"])
+    @Test(arguments: ["newPress", "hiddenSurface", "hiddenView", "buttonUp", "interruptedClick", "otherControl", "transparent", "inputSuppressed", "closedAndReopened"])
     func interruptedThumbnailCannotBorrowAnotherPressWhileTheOriginalLoads(interruption: String) async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -2280,6 +2280,15 @@ extension TrayDomainTests {
             #expect(control.presses == 1)
             #expect(old.held == nil && !tray.pointer.isHolding && tray.pressedThumbnail == nil)
             #expect(await !tray.updateRequiresTrayToFinish())
+        case "transparent":
+            window.alphaValue = 0
+            window.alphaValue = 1
+        case "inputSuppressed":
+            window.ignoresMouseEvents = true
+            window.ignoresMouseEvents = false
+        case "closedAndReopened":
+            window.orderOut(nil)
+            window.orderFront(nil)
         case "hiddenSurface": tray.surfaceHidden(true); tray.surfaceHidden(false)
         case "hiddenView": old.isHidden = true; old.isHidden = false
         case "buttonUp":

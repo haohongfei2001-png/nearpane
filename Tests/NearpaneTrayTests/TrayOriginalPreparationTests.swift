@@ -83,11 +83,13 @@ import RiftletCore
         // Neither the click nor the native drag owns the handoff yet.
         #expect(!module.pointer.isHolding && !module.dragOriginalInUse(row.id))
         #expect(view.isPreparingHeldDrag)
+        #expect(module.blocksAutomaticBoardPresentation)
         #expect(await module.updateRequiresTrayToFinish())
         // Before the queued verification returns, a release bypasses the
         // source and a new press elsewhere leaves the left button down.
         releases = 18
         #expect(!view.isPreparingHeldDrag)
+        #expect(!module.blocksAutomaticBoardPresentation)
         await read.value
         try #require(view.dragURL?.lastPathComponent == file.lastPathComponent)
         #expect(view.starts == 0 && view.activeDrag == nil && view.downPoint == nil)

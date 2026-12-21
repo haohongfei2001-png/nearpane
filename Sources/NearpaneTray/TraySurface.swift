@@ -700,6 +700,7 @@ struct ThumbnailHit: NSViewRepresentable {
         private var activeDragUse: UUID?
         private var downEvent: NSEvent?
         private weak var gestureWindow: NSWindow?
+        private var pressObservations: [NSKeyValueObservation] = []
         private var awaitingDrag = false
         private var originalReadFailed = false
         private struct OriginalIdentity: Equatable {
@@ -823,7 +824,28 @@ struct ThumbnailHit: NSViewRepresentable {
         private func pointerPosition(_ event: NSEvent) -> CGPoint {
             window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
         }
+        // An async original can arrive after the same NSWindow has been
+        // withdrawn and shown again. Checking only its final state would
+        // resurrect the old gesture. Observe only until release or handoff.
+        private func watchSource(_ source: NSWindow) {
+            let cancel: @MainActor () -> Void = { [weak self] in
+                self?.abort()
+                self?.cancelOriginalPreparation()
+            }
+            pressObservations = [
+                source.observe(\.isVisible, options: [.new]) { _, change in
+                    if change.newValue == false { MainActor.assumeIsolated { cancel() } }
+                },
+                source.observe(\.ignoresMouseEvents, options: [.new]) { _, change in
+                    if change.newValue == true { MainActor.assumeIsolated { cancel() } }
+                },
+                source.observe(\.alphaValue, options: [.new]) { _, change in
+                    if let alpha = change.newValue, alpha <= 0 { MainActor.assumeIsolated { cancel() } }
+                }
+            ]
+        }
         override func mouseDown(with event: NSEvent) {
+            guard activeDrag == nil else { return }
             onContentUse?()
             abort()
             if let row, let module { configure(row: row, module: module) }
@@ -835,6 +857,7 @@ struct ThumbnailHit: NSViewRepresentable {
             downEvent = event
             releasesAtPress = mouseReleaseCount()
             gestureWindow = window
+            if let window { watchSource(window) }
             prepareOriginal() // Retry a previous failed prefetch on a new user gesture.
             // A release may go to a different control or application. The
             // source must then discard its pending click and let a deferred
@@ -930,7 +953,8 @@ struct ThumbnailHit: NSViewRepresentable {
                   mouseButtonIsDown(), module?.pressedThumbnail === self,
                   originalIdentity?.session == module?.archiveSession,
                   let sourceWindow = window, sourceWindow === gestureWindow,
-                  sourceWindow.isVisible, !isHiddenOrHasHiddenAncestor,
+                  sourceWindow.isVisible, sourceWindow.alphaValue > 0, !sourceWindow.ignoresMouseEvents,
+                  !sourceWindow.isMiniaturized, !isHiddenOrHasHiddenAncestor,
                   downEvent.windowNumber == sourceWindow.windowNumber, !bounds.isEmpty else { return false }
             // A missed mouseUp followed by a press outside any thumbnail
             // can leave both pressedThumbnail and pressedMouseButtons set.
@@ -1025,6 +1049,7 @@ struct ThumbnailHit: NSViewRepresentable {
             clearGesture()
         }
         private func clearGesture() {
+            pressObservations.removeAll()
             if let gestureMonitor { NSEvent.removeMonitor(gestureMonitor) }
             if let outsideReleaseMonitor { NSEvent.removeMonitor(outsideReleaseMonitor) }
             gestureMonitor = nil

@@ -383,6 +383,40 @@ struct NotebookSearchFocusTests {
         #expect(notebook.continuousText == original)
     }
 
+    @Test func unconfirmedSearchCompositionCannotNavigateOrSubmitTheDocument() async throws {
+        _ = NSApplication.shared
+        var query = ""
+        var submissions = 0
+        let host = NSHostingView(rootView: NativeSearchField(
+            text: Binding(get: { query }, set: { query = $0 }),
+            prompt: "搜索", identifier: "search-pinyin", focusWhenAttached: true,
+            onSubmit: { submissions += 1 }))
+        let window = makeWindow()
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await settle(host) { nativeSearch(in: host)?.currentEditor() != nil }
+        let field = try #require(nativeSearch(in: host))
+        let receiver = try #require(field.currentEditor() as? NSTextView)
+        let delegate = try #require(field.delegate as? NativeSearchField.Coordinator)
+        receiver.insertText("原", replacementRange: .init(location: 0, length: 0))
+        try #require(query == "原")
+        receiver.setMarkedText("wen", selectedRange: .init(location: 3, length: 0),
+                               replacementRange: .init(location: 1, length: 0))
+        try #require(receiver.hasMarkedText())
+        // Field editors can report a change before the candidate is committed.
+        delegate.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+        await nextMainTurn()
+        #expect(query == "原")
+        #expect(!delegate.control(field, textView: receiver, doCommandBy: Selector(("insertNewline:"))))
+        #expect(submissions == 0)
+        #expect(receiver.hasMarkedText() && window.firstResponder === receiver)
+        receiver.insertText("文", replacementRange: receiver.markedRange())
+        #expect(query == "原文")
+        #expect(delegate.control(field, textView: receiver, doCommandBy: Selector(("insertNewline:"))))
+        #expect(submissions == 1)
+    }
+
     @Test func rapidReopenKeepsFirstSearchKeystrokesSeparateFromLateDocumentComposition() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

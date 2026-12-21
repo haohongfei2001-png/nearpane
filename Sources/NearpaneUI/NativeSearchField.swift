@@ -60,12 +60,16 @@ struct NativeSearchField: NSViewRepresentable {
         init(_ parent: NativeSearchField) { self.parent = parent }
 
         func controlTextDidChange(_ notification: Notification) {
-            guard let field = notification.object as? NSTextField else { return }
-            parent.text = field.stringValue
+            // A field editor reports provisional pinyin, too. Only committed
+            // text may start a search or change the selection in the paper.
+            guard let field = notification.object as? NSTextField,
+                  (field.currentEditor() as? NSTextView)?.hasMarkedText() != true else { return }
+            if parent.text != field.stringValue { parent.text = field.stringValue }
         }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-            guard commandSelector == Selector(("insertNewline:")) else { return false }
+            guard commandSelector == Selector(("insertNewline:")),
+                  !textView.hasMarkedText(), control.currentEditor() === textView else { return false }
             parent.onSubmit()
             return true
         }
