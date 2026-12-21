@@ -459,7 +459,7 @@
 +    }
 +    override func resetCursorRects() { addCursorRect(bounds, cursor: selectionCursor) }
 +    override func cursorUpdate(with event: NSEvent) { selectionCursor.set() }
-@@ -524,5 +755,94 @@
+@@ -524,5 +755,90 @@
 -    override func mouseDown(with event: NSEvent) { guard event.buttonNumber == 0 else { return }; onDown?(point(event)) }
 -    override func mouseDragged(with event: NSEvent) { onDrag?(point(event)) }
 -    override func mouseUp(with event: NSEvent) { guard event.buttonNumber == 0 else { return }; onUp?(point(event)) }
@@ -528,17 +528,13 @@
 +        let previous = targetRect, oldBadge = badge?.frame
 +        targetRect = next
 +        badge = showsSize ? next.flatMap { sizeBadge(for: $0) } : nil
-+        guard let previous, let next else {
-+            needsDisplay = true
-+            return [bounds]
-+        }
 +
 +        var dirty = [CGRect]()
 +        func add(_ rect: CGRect) {
 +            let clipped = rect.insetBy(dx: -2, dy: -2).integral.intersection(bounds)
 +            if !clipped.isEmpty { dirty.append(clipped) }
 +        }
-+        if previous.intersects(next) {
++        if let previous, let next, previous.intersects(next) {
 +            let span = previous.union(next)
 +            func vertical(_ a: CGFloat, _ b: CGFloat) {
 +                if a != b { add(CGRect(x: min(a, b), y: span.minY, width: abs(a - b), height: span.height)) }
@@ -551,29 +547,34 @@
 +            horizontal(previous.minY, next.minY)
 +            horizontal(previous.maxY, next.maxY)
 +        } else {
-+            add(previous)
-+            add(next)
++            if let previous { add(previous) }
++            if let next { add(next) }
 +        }
 +        if let oldBadge { add(oldBadge) }
 +        if let badge, badge.frame != oldBadge { add(badge.frame) }
 +        for rect in dirty { setNeedsDisplay(rect) }
 +        return dirty
 +    }
-@@ -536,0 +857,6 @@
+@@ -535 +851,3 @@
+-        NSColor.black.withAlphaComponent(targetRect == nil ? 0.06 : 0.17).setFill(); dim.fill()
++        // Keep the untouched desktop at the same exposure through press,
++        // drag, cancellation, and crossings onto a neighbouring display.
++        NSColor.black.withAlphaComponent(0.17).setFill(); dim.fill()
+@@ -536,0 +855,6 @@
 +        if mode == .fullScreen {
 +            // WindowServer mouse-down hit testing skips fully transparent
 +            // pixels. Keep a neutral 8-bit-visible input surface inside the
 +            // full-display selection; capture still hides/excludes this panel.
 +            NSColor.black.withAlphaComponent(0.01).setFill(); NSBezierPath(rect: targetRect).fill()
 +        }
-@@ -538,0 +865,6 @@
+@@ -538,0 +863,6 @@
 +        // Pair a light inner edge with a single dark outer pixel so that a
 +        // white document and a dark desktop both show the exact crop.
 +        let outline = NSBezierPath(rect: targetRect.insetBy(dx: -pixel / 2, dy: -pixel / 2))
 +        outline.lineWidth = pixel
 +        NSColor.black.withAlphaComponent(0.54).setStroke()
 +        outline.stroke()
-@@ -540,0 +873,22 @@
+@@ -540,0 +871,22 @@
 +        if let badge {
 +            NSColor.black.withAlphaComponent(0.78).setFill()
 +            NSBezierPath(roundedRect: badge.frame, xRadius: 7, yRadius: 7).fill()

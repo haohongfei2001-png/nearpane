@@ -320,6 +320,10 @@ struct WindowCaptureBackendTests {
         }
         let incremental = try surface(), full = try surface()
         let live = try #require(incremental.data), reference = try #require(full.data)
+        // A real view paints the initial dim layer before the first drag.
+        paint(incremental, [bounds])
+        let initialShade = live.load(fromByteOffset: 3, as: UInt8.self)
+        #expect(initialShade > 0)
         let sequence: [(CGRect?, Bool)] = [
             (CGRect(x: 40, y: 90, width: 400, height: 220), true),
             (CGRect(x: 40, y: 90, width: 401, height: 220), true),
@@ -330,6 +334,10 @@ struct WindowCaptureBackendTests {
             (CGRect(x: -100, y: -40, width: 800, height: 600), true),
             (CGRect(x: -800, y: 0, width: 220, height: 180), false),
             (CGRect(x: -810, y: 2, width: 220, height: 180), false),
+            (nil, false),
+            (CGRect(x: -810, y: 2, width: 220, height: 180), false),
+            (nil, false),
+            (CGRect(x: 80, y: 110, width: 118, height: 50), true),
             (nil, false)
         ]
         for (index, state) in sequence.enumerated() {
@@ -338,9 +346,16 @@ struct WindowCaptureBackendTests {
                 let pixels = areas.reduce(CGFloat.zero) { $0 + $1.width * $1.height }
                 #expect(pixels < bounds.width * bounds.height / 20)
             }
-            if index == 8 { #expect(areas.isEmpty) }
+            if (8...11).contains(index) { #expect(areas.isEmpty) }
+            if index == 0 || index >= 12 {
+                #expect(!areas.isEmpty && !areas.contains(bounds))
+            }
             paint(incremental, areas)
             paint(full, [bounds])
+            if index != 5 && index != 6 {
+                #expect(live.load(fromByteOffset: 3, as: UInt8.self) == initialShade,
+                        "The untouched desktop changed brightness at step \(index)")
+            }
             try #require(memcmp(live, reference, w * h * 4) == 0, "Mismatched overlay at step \(index) on \(scale)x")
         }
     }
@@ -362,18 +377,25 @@ struct WindowCaptureBackendTests {
         defer { controller.cancel() }
         let number = try #require(controller.selectionWindowIDs.first)
         let view = try #require(NSApp.windows.first { $0.windowNumber == number }?.contentView)
-        func shade() throws -> CGFloat {
+        func shade() throws -> (outside: CGFloat, inside: CGFloat) {
             let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
             view.cacheDisplay(in: view.bounds, to: image)
-            return try #require(image.colorAt(x: 8, y: 8)).alphaComponent
+            let outside = try #require(image.colorAt(x: 8, y: 8))
+            let inside = try #require(image.colorAt(x: image.pixelsWide / 2, y: image.pixelsHigh / 2))
+            return (outside.alphaComponent, inside.alphaComponent)
         }
         controller.pointerDown(at: point)
         let selected = try shade()
+        #expect(selected.inside < selected.outside)
         // The original mouse-up went elsewhere. The replacement press lands
         // on an ineligible surface and must retire the old press immediately.
         hit = nil
         controller.pointerDown(at: point)
-        #expect(try shade() < selected)
+        // Verify the highlight itself, not a flash on the unselected desktop.
+        let cleared = try shade()
+        #expect(cleared.inside > selected.inside)
+        #expect(cleared.inside == cleared.outside)
+        #expect(cleared.outside == selected.outside)
         hit = 21
         controller.pointerUp(at: point)
         #expect(!controller.isCapturing)
