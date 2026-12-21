@@ -64,6 +64,57 @@ def unmanaged(runner, probe):
         runner.receipt.update(status="OBSERVED", before=expected, samples=samples,
                               changed=any(not probe["near"](r[i], expected[i]) for r in samples for i in expected))
         print("App Exposé without Nearpane", expected, samples, flush=True)
+        # Request Dock minimization only on the owned window. Distinguish the
+        # system's actual response from focus, visibility or Stage placement.
+        command = runner.target_action("minimize-first")["command"]
+        trace = []
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            observation = runner.observe()
+            first, second = observation["windows"]
+            assert set(expected) == {first["windowID"], second["windowID"]}
+            state = dict(appKit=first["appKitMinimized"], ax=first["axMinimized"],
+                         onScreen=first["cgPresent"], sibling=second["axMinimized"])
+            if not trace or trace[-1] != state:
+                trace.append(state)
+            if state["ax"] and state["appKit"]:
+                break
+            time.sleep(.2)
+        after = json.loads(runner.target_manifest.read_bytes())
+        assert after["command"] == command and after["geometryMutatorsAfterInitialPlacement"] == 0
+        runner.receipt.update(minimizeResponse=trace, afterMinimize=after["windows"])
+        print("Minimization without Nearpane", trace, after["windows"], flush=True)
+        runner.target_action("deminimize-first")
+        runner.save()
+    finally:
+        runner.cleanup()
+    assert runner.receipt["cleanup"]["complete"]
+
+
+def ordinary_exit(runner, probe):
+    """Neither involve nor assume Dock minimization in the geometry comparison."""
+    runner.receipt["scope"] = "Both overviews, then normal quit with two ordinary windows"
+    try:
+        runner.build()
+        runner.isolate_desktop()
+        runner.start_target_and_host()
+        runner.await_avoidance()
+        runner.overview_cycle("appexpose")
+        runner.overview_cycle("mc")
+        runner.normal_quit("ordinary-after-overviews")
+        assert runner.journal()["windows"] == []
+        for _ in range(2):
+            readback = runner.observe()
+            probe["observed_frames"](readback, runner.original)
+            time.sleep(.65)
+        assert runner.initial_hashes == {"binary": probe["digest"](runner.binary),
+                                         "info": probe["digest"](runner.app / "Contents/Info.plist")}
+        runner.passed("normal-exit-restored-both-original-frames-and-emptied-the-journal")
+        runner.receipt.update(status="PASS", original=runner.original, managed=runner.applied)
+        print("Ordinary exit after overviews", runner.original, runner.applied, flush=True)
+    except Exception as error:
+        runner.receipt.update(status="FAIL", error=str(error))
+        raise
     finally:
         runner.cleanup()
     assert runner.receipt["cleanup"]["complete"]
@@ -101,6 +152,9 @@ def main():
                        fullscreen_quit=None)
         unmanaged(probe["Runner"](SimpleNamespace(output=out / "without-host", **options)), probe)
         assert stage["confirmed_state"](control(active, "before-host"), active)
+        if os.environ.get("SUITE") == "overview":
+            ordinary_exit(probe["Runner"](SimpleNamespace(output=out / "ordinary-exit", **options)), probe)
+            return
         # Keep the original per-window, journal, minimization and exit checks strict.
         status = probe["Runner"](SimpleNamespace(output=out / "with-host", **options)).run()
         if status:

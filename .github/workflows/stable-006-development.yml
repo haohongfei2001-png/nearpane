@@ -27,7 +27,7 @@ on:
       suite:
         description: "Checks for the supplied candidate run"
         type: choice
-        options: [pinyin, recovery]
+        options: [pinyin, recovery, overview]
         default: pinyin
 permissions:
   contents: read
@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: ${{ fromJSON(inputs.suite == 'recovery' && '["return","close-target","stage-on","stage-off"]' || '["pinyin"]') }}
+        scenario: ${{ fromJSON(inputs.suite == 'overview' && '["stage-on","stage-off"]' || inputs.suite == 'recovery' && '["return","close-target","stage-on","stage-off"]' || '["pinyin"]') }}
     if: github.event_name == 'workflow_dispatch' && inputs.candidate_run != ''
     runs-on: macos-26
     timeout-minutes: 14
@@ -128,6 +128,7 @@ jobs:
         if: startsWith(matrix.scenario, 'stage-')
         env:
           SCENARIO: ${{ matrix.scenario }}
+          SUITE: ${{ inputs.suite }}
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: python3 -B scripts/acceptance/stage-boundary-pair.py
       - name: Exercise system Pinyin, return to search, TextEdit and a fresh process
