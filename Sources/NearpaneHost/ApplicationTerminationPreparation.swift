@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 /// A refusal ends one AppKit termination request, not the accepted disk or
 /// restoration work. A late result cannot turn that refusal into permission to
@@ -13,7 +14,7 @@ final class ApplicationTerminationPreparation {
         case profile = "完成资料切换"
         case windows = "恢复窗口"
         case configuration = "保存设置"
-        case modules = "完成文件、截图和模块收尾"
+        case modules = "完成截图和模块收尾"
         case desktop = "结束桌面观察"
     }
 
@@ -23,6 +24,24 @@ final class ApplicationTerminationPreparation {
         let timedOut: Bool
     }
 
+    /// A panel can outlive the termination request. Keep the result of the
+    /// accepted restore separate from AppKit's immutable refusal.
+    @Observable @MainActor
+    final class WindowResult {
+        fileprivate enum State { case waiting, restored, trackingBoundary, blocked(String) }
+        fileprivate var state = State.waiting
+
+        func message(or refusal: String, liveSummary: @autoclosure () -> String?) -> String {
+            switch state {
+            case .waiting: return refusal
+            case .restored: return "窗口已恢复。"
+            case .trackingBoundary: return liveSummary() ?? "窗口设置已更改。重试时将重新检查窗口状态。"
+            case .blocked(let reason): return reason
+            }
+        }
+    }
+
+    let windowResult = WindowResult()
     private(set) var stage = Stage.notebook
     private(set) var failure: Failure?
     private(set) var committed = false
@@ -60,6 +79,23 @@ final class ApplicationTerminationPreparation {
         guard canProceed() else { return false }
         if !ready { refuse(reason: reason()) }
         return ready
+    }
+
+    func checkWindows(reason: @MainActor () -> String, boundarySummary: @MainActor () -> String?,
+                      operation: @MainActor () async -> Bool) async -> Bool {
+        var issue = ""
+        return await check(.windows, reason: { issue }) {
+            let restored = await operation()
+            // A late completion only refreshes the message. The enclosing
+            // check still refuses to advance an expired request.
+            if restored {
+                windowResult.state = .restored
+            } else {
+                issue = reason()
+                windowResult.state = boundarySummary() == issue ? .trackingBoundary : .blocked(issue)
+            }
+            return restored
+        }
     }
 
     func refuse(reason: String, timedOut: Bool = false) {

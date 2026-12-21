@@ -1116,9 +1116,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         guard await preparation.check(.notebook, reason: {
             "最新的记事本或待办内容尚未保存，请恢复保存后重试。"
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
-        guard await preparation.check(.windows, reason: {
+        guard await preparation.checkWindows(reason: {
             modules?.windowShutdownIssue ?? "窗口尚未恢复。已恢复的窗口会保持原位，请稍后重试。"
-        }, operation: { await modules?.prepareStageWindowShutdown() != false }) else { return false }
+        }, boundarySummary: { modules?.boundary?.recoverySummary },
+            operation: { await modules?.prepareStageWindowShutdown() != false }) else { return false }
         guard await preparation.check(.configuration, reason: {
             "设置尚未保存。当前选择已保留，请恢复存储条件后重试。"
         }, operation: {
@@ -1151,8 +1152,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         guard passiveDisplayID == nil, !terminationCommitted else { return }
         terminationFailurePanel?.invalidate()
         let boundary = modules?.boundary
-        let followsBoundary = failure.stage == .windows && !failure.timedOut && boundary?.recoveringAfterQuit == true
-            && boundary?.recoverySummary == failure.reason
+        let windowResult = failure.stage == .windows ? terminationPreparation?.windowResult : nil
         let detailsTitle: String?
         switch failure.stage {
         case .notebook: detailsTitle = "查看记事本"
@@ -1163,11 +1163,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         let panel = WindowRecoveryPanel(installing: installing, canResumeInstall: retry != nil,
                                        detailsTitle: detailsTitle, status: {
-            if followsBoundary, let boundary {
-                if !boundary.recoveringAfterQuit { return "窗口设置已更改。重试时将重新检查窗口状态。" }
-                return boundary.recoverySummary ?? boundary.status
-            }
-            return failure.reason
+            windowResult?.message(or: failure.reason, liveSummary: boundary?.recoverySummary) ?? failure.reason
         }) { [weak self] choice in
             guard let self else { return }
             terminationFailurePanel = nil

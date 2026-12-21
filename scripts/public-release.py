@@ -745,11 +745,10 @@ def verify_app(app, *, distribution):
     require(not any(key in metadata for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription", "NSServices")),
             "Unreleased permissions or Services remain in the public application")
     resources = app / "Contents/Resources"
-    shared_program = resources / "SharedAttachments/chatgpt-web-20261027.js"
-    shared_pin = json.loads((ROOT / "Dependencies/domains.lock.json").read_bytes())["domains"]["riftlet"]
-    require(shared_program.is_file() and not shared_program.is_symlink() and
-            sha(shared_program) == shared_pin["files"]["Sources/RiftletAdapters/Resources/chatgpt-web-20261027.js"],
-            "The Host shared file-attachment runtime is missing or differs from the locked source")
+    # The verified Riftlet adapter belongs in the screenshot package alone.
+    require("NSDownloadsFolderUsageDescription" not in metadata and
+            not os.path.lexists(resources / "SharedAttachments"),
+            "Retired file board permission or attachment runtime remains in the public Host")
     require(not any((app / "Contents/Helpers" / name).exists() for name in FORBIDDEN_HELPERS), "Unreleased helper is present")
     require(not any((resources / name).exists() for name in
                    ("Nearpane_SaytileKit.bundle", "LocalASR", "ConnectionSample.pcm", "MediaRemote", "Riftlet_RiftletAdapters.bundle")),

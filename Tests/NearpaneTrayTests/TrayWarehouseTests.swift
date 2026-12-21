@@ -637,6 +637,47 @@ struct TrayWarehouseTests {
         tray.stop(); await tray.finishStopping()
     }
 
+    @Test func historyAnchorKeepsItsColumnThroughOutOfOrderImportsAndRemount() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let now = Date()
+        let shots = (0..<10).map { image($0, at: now.addingTimeInterval(Double($0) - 12)) }
+        for shot in shots { _ = try await store.importAsset(shot) }
+        let tray = module(root, store: store)
+        try tray.start(); await tray.connect()
+        let first = NativeWarehouse(tray, imagesOnly: true)
+        first.update()
+        first.coordinator.startedLiveScroll()
+        first.update()
+        first.sample(144)
+        let saved = try #require(tray.warehouseScrollAnchor)
+        #expect(saved.slot == .shot(shots[4].id) && saved.column == 0)
+        let delayed = image(20, at: now, capturedAt: now.addingTimeInterval(-120))
+        _ = try await store.importAsset(delayed)
+        await tray.refresh()
+        first.update()
+        #expect(tray.warehouseScrollAnchor == saved)
+        #expect(tray.displayedRow(shots[4].id)?.image == shots[4])
+        #expect(tray.displayedRow(delayed.id)?.image == delayed)
+        _ = try await store.importAsset(image(21, at: now.addingTimeInterval(1)))
+        await tray.refresh()
+        first.update()
+        #expect(tray.warehouseScrollAnchor == saved)
+        first.close()
+        let remounted = NativeWarehouse(tray, imagesOnly: true)
+        defer { remounted.close(); tray.stop() }
+        remounted.update()
+        #expect(tray.warehouseScrollAnchor == saved)
+        remounted.update(captureActive: true)
+        remounted.update(captureActive: false)
+        #expect(tray.warehouseScrollAnchor == saved)
+        #expect(remounted.visibleItems().contains(String(describing: saved.slot)))
+        tray.stop()
+        await tray.finishStopping()
+        #expect(tray.displayedRow(shots[4].id) == nil)
+    }
+
     @Test func arrivalsExpiryAndHeightChangesPreserveTheActualHistoricalImageOffset() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-anchor-sequence-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

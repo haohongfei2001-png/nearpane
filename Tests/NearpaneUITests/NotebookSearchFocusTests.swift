@@ -344,6 +344,90 @@ struct NotebookSearchFocusTests {
         #expect(notebook.continuousText == "红 红 红 蓝 蓝")
     }
 
+    @Test func anExplicitEndJumpSurvivesPendingResultsAndTheNextQueryCanNavigateAgain() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let notebook = SidebarNotebook(directory: directory)
+        let original = "清晨的风，傍晚的灯"
+        try #require(notebook.updateContinuousText(original))
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes)
+            .environment(\.accessibilityEnabled, true))
+        let window = makeWindow()
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close(); try? FileManager.default.removeItem(at: directory) }
+        try await settle(host) { nativeEditor(in: host) != nil }
+        let paper = try #require(nativeEditor(in: host))
+        let open = try #require(accessibilityNode(host, identifier: "notebook-show-search"))
+        _ = performPress(open)
+        if !window.isKeyWindow { window.makeKey() }
+        try await settle(host) { nativeSearch(in: host)?.currentEditor() != nil }
+        let receiver = try #require(window.firstResponder as? NSTextView)
+        try #require(receiver === nativeSearch(in: host)?.currentEditor())
+        let latest = try #require(accessibilityNode(host, identifier: "notebook-jump-today"))
+        paper.setSelectedRange(NSRange(location: 1, length: 0))
+        receiver.insertText("清晨", replacementRange: NSRange(location: NSNotFound, length: 0))
+        // Issue the command in the same turn, before the asynchronous search
+        // can deliver its first result. Wait for both independent effects.
+        _ = performPress(latest)
+        try await settle(host) { accessibilityNode(host, identifier: "notebook-search-count") != nil }
+        await nextMainTurn()
+        host.layoutSubtreeIfNeeded()
+        await nextMainTurn()
+        #expect(paper.selectedRange() == NSRange(location: original.utf16.count, length: 0))
+        let field = try #require(nativeSearch(in: host))
+        if field.currentEditor() == nil { try #require(window.makeFirstResponder(field)) }
+        let input = try #require(field.currentEditor() as? NSTextView)
+        input.insertText("傍晚", replacementRange: NSRange(location: 0, length: input.string.utf16.count))
+        try await settle(host) { paper.selectedRange() == (original as NSString).range(of: "傍晚") }
+        #expect(notebook.continuousText == original)
+    }
+
+    @Test func rapidReopenKeepsFirstSearchKeystrokesSeparateFromLateDocumentComposition() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let notebook = SidebarNotebook(directory: directory)
+        let original = "原始正文"
+        try #require(notebook.updateContinuousText(original))
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes)
+            .environment(\.accessibilityEnabled, true))
+        let window = makeWindow()
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close(); try? FileManager.default.removeItem(at: directory) }
+        try await settle(host) { nativeEditor(in: host) != nil }
+        let paper = try #require(nativeEditor(in: host))
+        var expected = original
+        for term in ["原", "始", "文"] {
+            try await settle(host) { button("notebook-show-search", in: host) != nil }
+            let open = try #require(button("notebook-show-search", in: host))
+            if !window.isKeyWindow { window.makeKey() }
+            try #require(window.makeFirstResponder(paper))
+            let insertion = NSRange(location: expected.utf16.count, length: 0)
+            paper.setSelectedRange(insertion)
+            paper.setMarkedText("ni hao", selectedRange: .init(location: 6, length: 0), replacementRange: insertion)
+            try #require(paper.hasMarkedText())
+            try #require(open.accessibilityPerformPress())
+            try await settle(host) { nativeSearch(in: host)?.window === window }
+            if !window.isKeyWindow { window.makeKey() }
+            let field = try #require(nativeSearch(in: host))
+            let receiver = try #require(window.firstResponder as? NSTextView)
+            try #require(receiver === field.currentEditor() && field.stringValue.isEmpty)
+            receiver.insertText(term, replacementRange: .init(location: NSNotFound, length: 0))
+            #expect(field.stringValue == term && notebook.continuousText == expected)
+            try #require(paper.hasMarkedText())
+            paper.insertText("你好", replacementRange: paper.markedRange())
+            expected += "你好"
+            #expect(window.firstResponder === receiver && field.stringValue == term)
+            #expect(notebook.continuousText == expected)
+            let close = try #require(button("notebook-close-search", in: host))
+            try #require(close.accessibilityPerformPress())
+            try await settle(host) { nativeSearch(in: host) == nil }
+        }
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).continuousText == expected)
+    }
+
     @Test(arguments: [0, 1, 2])
     func openingSearchProtectsTheDocumentAndRoutesTheFirstKeys(selection: Int) async throws {
         _ = NSApplication.shared

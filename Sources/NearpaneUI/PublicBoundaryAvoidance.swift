@@ -99,6 +99,7 @@ public final class PublicBoundaryAvoidance {
     @ObservationIgnored private var refreshInProgress = false
     @ObservationIgnored private var refreshRequested = false
     @ObservationIgnored private var observedReservations: [PublicBoundaryReservation]?
+    @ObservationIgnored private var observedVisibleAreas: [SurfaceRect] = []
     @ObservationIgnored private var presentation = PublicBoundaryPresentation()
     @ObservationIgnored private var thicknessConstraints: [PublicBoundaryThicknessConstraint] = []
     @ObservationIgnored var thicknessConstraintsDidChange: (() -> Void)?
@@ -226,12 +227,16 @@ public final class PublicBoundaryAvoidance {
         scheduleRefresh(immediate: true)
     }
 
-    /// Compare only committed work areas, not raw panel rectangles. Coalesce
-    /// sizing callbacks with AX notifications and invalidate any stale batch.
+    /// An unreserved neighbour still owns part of a spanning window. Losing
+    /// it invalidates the AX pass even when no docked edge changed thickness.
+    /// Movement along an edge alone should not trigger another adjustment.
     public func configurationChanged(screens: [ScreenGeometry]) {
-        guard !finishing, let host, let next = try? presentation.reservations(configuration: host.configuration, screens: screens),
-              next != observedReservations else { return }
+        guard !finishing, let host,
+              let next = try? presentation.reservations(configuration: host.configuration, screens: screens) else { return }
+        let areas = visibleAreas(screens)
+        guard next != observedReservations || areas != observedVisibleAreas else { return }
         observedReservations = next
+        observedVisibleAreas = areas
         if refreshInProgress, enabled, !recoveringAfterQuit {
             worker.setPreference(enabled: false, revision: preferenceRevision)
         }
@@ -299,11 +304,12 @@ public final class PublicBoundaryAvoidance {
                 // Keep one reservation per docked display; the worker applies each to windows on that screen.
                 let reservations = try presentation.reservations(configuration: host.configuration, screens: screens)
                 observedReservations = reservations
+                observedVisibleAreas = visibleAreas(screens)
                 let trusted = AXIsProcessTrusted()
                 let applications = trusted ? processes() : []
                 if enabled || pendingRecoveryCount > 0 { observation.update(processes: applications, trusted: trusted) }
                 else { observation.stop() }
-                await refresh(processes: applications, reservations: reservations, visibleAreas: visibleAreas(screens), trusted: trusted)
+                await refresh(processes: applications, reservations: reservations, visibleAreas: observedVisibleAreas, trusted: trusted)
             } catch { status = error.localizedDescription }
         } while refreshRequested && !finishing && !Task.isCancelled
     }
@@ -312,13 +318,17 @@ public final class PublicBoundaryAvoidance {
         guard !finishing else { return }
         // The injected worker path has no Host presenter. Production receives
         // this identity from configurationChanged and the refresh snapshot.
-        if host == nil { observedReservations = reservations }
+        if host == nil {
+            observedReservations = reservations
+            observedVisibleAreas = visibleAreas
+        }
         let revision = preferenceRevision
         let attempt = recoveryAttempt
         worker.setPreference(enabled: enabled && !recoveringAfterQuit, revision: revision)
         let report = await worker.tick(processes: processes, reservations: reservations, visibleAreas: visibleAreas,
             enabled: enabled && !recoveringAfterQuit, preferenceRevision: revision, trusted: trusted)
-        guard !finishing, preferenceRevision == revision, recoveryAttempt == attempt else { return }
+        guard !finishing, preferenceRevision == revision, recoveryAttempt == attempt,
+              observedVisibleAreas == visibleAreas else { return }
         needsPermission = !trusted && ((enabled && !recoveringAfterQuit) || report.pending > 0)
         apply(report)
         if !enabled || !trusted || recoveringAfterQuit { replaceThicknessConstraints([]) }
@@ -333,7 +343,8 @@ public final class PublicBoundaryAvoidance {
 
     private func visibleAreas(_ screens: [ScreenGeometry]) -> [SurfaceRect] {
         guard let first = screens.first else { return [] }
-        return screens.map { screen in
+        // Reordering the secondary screens does not change the desktop.
+        return screens.sorted { $0.id < $1.id }.map { screen in
             let rect = screen.visibleFrame
             return .init(x: rect.x, y: first.frame.y + first.frame.height - rect.y - rect.height, width: rect.width, height: rect.height)
         }

@@ -265,6 +265,26 @@ class PublicReleaseGates(unittest.TestCase):
             for module in ("截图板", "记事本", "待办板", "音乐板"):
                 self.assertIn(module, path.read_text())
 
+    def test_retired_file_board_cannot_leave_a_host_runtime_or_download_permission(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(release.signing.gate.update_runtime, "validate_configuration"), \
+                patch.object(release.signing.gate.update_runtime, "validate_layout"):
+            app = Path(tmp) / "Nearpane.app"
+            duplicate = app / "Contents/Resources/SharedAttachments"
+            duplicate.mkdir(parents=True)
+            metadata = dict(release.RELEASE_IDENTITY, CFBundleIdentifier=release.HOST_ID,
+                            NearpaneReleasePreset=release.VERSION)
+            for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription", "NSServices"):
+                metadata.pop(key, None)
+            self.assertNotIn("NSDownloadsFolderUsageDescription", metadata)
+            for stale in ("runtime", "permission"):
+                if stale == "permission":
+                    duplicate.rmdir()
+                    metadata["NSDownloadsFolderUsageDescription"] = "retired"
+                release.write_plist(app / "Contents/Info.plist", metadata)
+                with self.subTest(stale=stale), self.assertRaisesRegex(ValueError, "Retired file board"):
+                    release.verify_app(app, distribution=False)
+
     def test_resource_reuse_requires_identical_info_upstream_and_runtime_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
             bundles = [Path(tmp) / name for name in ("staged", "published")]

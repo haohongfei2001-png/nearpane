@@ -11,9 +11,15 @@ struct FullscreenToolSettingsTests {
     @Test func newProfilesEnableTheRailWithoutOverwritingLegacyOptOuts() throws {
         #expect(DisplaySettings().fullscreenTools.enabled)
         let old = try JSONDecoder().decode(DisplaySettings.self, from: Data(#"{"placement":"floating"}"#.utf8))
-        #expect(!old.fullscreenTools.enabled)
+        #expect(old.fullscreenTools.enabled)
         #expect(old.placement == .floating && old.toolAnchor == nil)
-        #expect(old.fullscreenToolFrame(on: screen(-800, -40), expanded: false, count: 2) == nil)
+        #expect(old.fullscreenToolFrame(on: screen(-800, -40), expanded: false, count: 2) != nil)
+        for (json, enabled) in [(#"{"corner":"bottomRight"}"#, true),
+                                (#"{"voice":false}"#, true), (#"{"capture":false}"#, false),
+                                (#"{"enabled":false}"#, false)] {
+            let saved = try JSONDecoder().decode(FullscreenToolSettings.self, from: Data(json.utf8))
+            #expect(saved.enabled == enabled)
+        }
         for selected in [false, true] {
             var saved = DisplaySettings()
             saved.fullscreenTools.enabled = selected

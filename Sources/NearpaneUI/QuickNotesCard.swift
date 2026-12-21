@@ -25,9 +25,12 @@ extension SidebarNotebook {
             size: QuickNotesMetrics.bodySize, spacing: QuickNotesMetrics.bodySpacing)))
     }
 
-    static func taskRowHeight(_ body: String, width: Double, isSidebar: Bool = true) -> Double {
-        let height = max(28, QuickNotesMetrics.textHeight(body, width: width, size: 13, spacing: 1))
-        return isSidebar ? min(80, height) : height
+    /// Wrapping is the expensive part while the sidebar is being resized.
+    /// Derive the viewport and overflow cue from the same measurement.
+    static func taskRowLayout(_ body: String, width: Double, isSidebar: Bool) -> (height: Double, overflows: Bool) {
+        let measured = max(28, QuickNotesMetrics.textHeight(body, width: width, size: 13, spacing: 1))
+        let height = isSidebar ? min(80, measured) : measured
+        return (height, measured > height)
     }
 }
 

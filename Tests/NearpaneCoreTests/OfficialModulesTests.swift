@@ -1004,7 +1004,7 @@ struct OfficialModulesTests {
     }
 }
 
-/// Use the original release assets 866728367 and 872700039. Only an installation
+/// Use original signed release assets. Only an installation
 /// receipt is synthesized. No module is loaded and the ZIP is never changed.
 @MainActor
 struct SignedRiftletUpgradeTests {
@@ -1028,11 +1028,17 @@ struct SignedRiftletUpgradeTests {
         try await verifyOfflineUpgrade(from: 136)
     }
 
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_139"] != nil))
+    func signed139CanStartOfflineAndAChangedResourceCannot() async throws {
+        try await verifyOfflineUpgrade(from: 139)
+    }
+
     private func verifyOfflineUpgrade(from previousBuild: Int) async throws {
         let version = ModuleInstallFixture.publishedVersion(previousBuild)
         let path = try #require(ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_\(previousBuild)"])
         let zip = URL(fileURLWithPath: path)
         let data = try Data(contentsOf: zip)
+        try #require(Int64(data.count) == ModuleInstallFixture.recentArchiveSizes[previousBuild])
         let sha = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         try #require(sha == ModuleInstallFixture.publishedSHA(previousBuild))
         let fixture = try ModuleInstallFixture()
@@ -1084,7 +1090,7 @@ struct SignedRiftletUpgradeTests {
 }
 
 private struct ModuleInstallFixture: Sendable {
-    static let recentArchiveSizes: [Int: Int64] = [123: 284_777, 127: 284_774, 129: 284_769, 130: 284_765, 131: 284_765, 132: 284_766, 133: 284_775, 134: 284_770, 136: 284_772]
+    static let recentArchiveSizes: [Int: Int64] = [123: 284_777, 127: 284_774, 129: 284_769, 130: 284_765, 131: 284_765, 132: 284_766, 133: 284_775, 134: 284_770, 136: 284_772, 139: 284_773]
     static let publishedBuilds = [101, 103, 105, 107, 113, 115, 116, 118, 120] + recentArchiveSizes.keys.sorted()
     static let published101SHA = "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81"
     static let published103SHA = "9c975413786db66ebba675ee88539d817adf2e185e388995aa19d7701c76d464"
@@ -1107,6 +1113,7 @@ private struct ModuleInstallFixture: Sendable {
         case 131: "3683e9de32a8929d7914c26965accc8583e93348e981f513aaad183766af3735"
         case 132: "8fa6e43931b4d9adc4cb2c35a9cf89b6b08577d2c8158a91907bb03095ffb93f"
         case 133: "81f47636a61967915bb50ea6e9e4f213fe40b615018539356a5d761dc924abdf"
+        case 139: "0771db1bb224cad211c15e51718a7a651a39d46a22b5885585e4db18409c62d1"
         case 136: "335945430b768a7eaa5ec367c40d944e55407db9589ec850ad62baae5630ae5b"
         case 134: "98124a697da4c1c2e450fe5e11f7407acb9d4cfb33afc0022b4f93c1b6fcf142"
         default: preconditionFailure("Unknown release archive")
@@ -1126,6 +1133,7 @@ private struct ModuleInstallFixture: Sendable {
         case 131: "0.0.11"
         case 132: "0.0.12"
         case 133: "0.0.13"
+        case 139: "0.0.18"
         case 136: "0.0.15"
         case 134: "0.0.14"
         default: preconditionFailure("Unknown release version")

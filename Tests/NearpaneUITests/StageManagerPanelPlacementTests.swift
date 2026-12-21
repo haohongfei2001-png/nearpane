@@ -164,6 +164,22 @@ struct StageManagerPanelPlacementTests {
         #expect(result == [rightRail[1].offsetBy(dx: -2000, dy: 1300), rightRail[1]])
     }
 
+    @Test func displayReorderingAndRemovalDoNotReleaseTheOtherScreensRail() {
+        var observation = StageManagerThumbnailObservation()
+        let left = visible.offsetBy(dx: -visible.width, dy: -300)
+        let top = rightRail[1]
+        let other = top.offsetBy(dx: -visible.width, dy: -300)
+        let both = [other, top]
+        #expect(observation.coalesced(both, on: [visible, left]) == both)
+        #expect(observation.coalesced([], on: [left, visible]) == both)
+        #expect(observation.coalesced(both, on: [visible, left]) == both)
+        let remaining = observation.coalesced([], on: [visible])
+        #expect(remaining == [top])
+        let band = StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: remaining)
+        #expect(band.minY == top.maxY + 8)
+        #expect(observation.coalesced([], on: [visible]).isEmpty)
+    }
+
     @Test func transientReadDuringStageSwitchDoesNotReopenTheFullPanel() {
         var observation = StageManagerThumbnailObservation()
         let top = rightRail[1], lower = rightRail[3]

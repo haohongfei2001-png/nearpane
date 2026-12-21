@@ -61,6 +61,56 @@ private final class RecoveryStatusSample {
 }
 
 extension ApplicationTerminationPreparationTests {
+    @Test func lateWindowRecoveryUpdatesTheRefusedPanelWithoutResumingQuitOrInstall() async throws {
+        _ = NSApplication.shared
+        for restored in [false, true] {
+            let state = RecoveryStatusSample()
+            var replies: [ApplicationTerminationPreparation.Failure] = []
+            var choices: [WindowRecoveryPanel.Choice] = []
+            let preparation = ApplicationTerminationPreparation { replies.append($0) }
+            let outcome = preparation.windowResult
+            var prompt: WindowRecoveryPanel?
+            let timedOut = "等待恢复窗口超时。"
+            let ready = await preparation.checkWindows(reason: { state.message }, boundarySummary: { state.message }) {
+                // Complete the AppKit request while the accepted restore is
+                // still running, exactly as the deadline task does.
+                preparation.refuse(reason: timedOut, timedOut: true)
+                let panel = WindowRecoveryPanel(installing: restored, canResumeInstall: restored,
+                    status: { outcome.message(or: timedOut, liveSummary: state.message) },
+                    completion: { choices.append($0) })
+                #expect(panel.displayedStatus == timedOut && !panel.retryButton.isEnabled)
+                prompt = panel
+                return restored
+            }
+            let panel = try #require(prompt)
+            defer { panel.invalidate() }
+            let expected = restored ? "窗口已恢复。" : state.message
+            for _ in 0..<100 where panel.displayedStatus != expected { await Task.yield() }
+            #expect(panel.displayedStatus == expected && !panel.retryButton.isEnabled)
+            #expect(!ready && !preparation.commit() && choices.isEmpty)
+            #expect(replies == [.init(stage: .windows, reason: timedOut, timedOut: true)])
+            panel.preparationDidFinish()
+            #expect(panel.retryButton.isEnabled && choices.isEmpty)
+            if !restored {
+                state.message = "窗口已恢复。"
+                for _ in 0..<100 where panel.displayedStatus != state.message { await Task.yield() }
+                #expect(panel.displayedStatus == state.message && choices.isEmpty)
+            }
+            panel.retryButton.performClick(nil)
+            panel.retryButton.performClick(nil)
+            #expect(choices == [.retry] && replies.count == 1)
+        }
+    }
+
+    @Test func independentWindowFailureCannotBeOverwrittenByAnOrdinaryRecovery() async {
+        let preparation = ApplicationTerminationPreparation { _ in }
+        let independent = "工作组窗口尚未恢复。"
+        let ready = await preparation.checkWindows(reason: { independent },
+            boundarySummary: { "窗口已恢复。" }, operation: { false })
+        #expect(!ready && preparation.failure?.reason == independent)
+        #expect(preparation.windowResult.message(or: "等待恢复", liveSummary: "窗口已恢复。") == independent)
+    }
+
     @Test func recoveryIsIndependentOfSettingsAndRechecksAfterCleanup() async throws {
         _ = NSApplication.shared
         var choices: [WindowRecoveryPanel.Choice] = []

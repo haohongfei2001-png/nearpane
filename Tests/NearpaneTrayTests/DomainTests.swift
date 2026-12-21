@@ -453,6 +453,48 @@ struct TrayDomainTests {
         #expect(await adapter.observations == 0)
         module.stop(); await module.finishStopping()
     }
+    @Test func failedHistoryReadDoesNotLeaveAConfirmedUploadPermanentlyInTheTray() async throws {
+        let dir = root()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let database = dir.appendingPathComponent("queue.sqlite")
+        let store = try QueueStore(databaseURL: database, mode: .simulation)
+        let image = ImportedAsset(sourceKey: "exit", fileName: "exit.png", sha256: String(repeating: "a", count: 64),
+                                  byteCount: 7, pixelWidth: 160, pixelHeight: 90, mediaType: "image/png", origin: .synthetic)
+        let media = dir.appendingPathComponent("media", isDirectory: true)
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        try Data("fixture".utf8).write(to: media.appendingPathComponent(image.fileName))
+        _ = try await store.importAsset(image)
+        let adapter = Transport()
+        await adapter.configure(.uploadStarted)
+        let tray = TrayModule { change, error in
+            TrayOwner(store: store, root: dir, adapter: adapter, policy: .init(), captureEntry: true,
+                      pin: { Task { try await adapter.captureTarget() } }, permission: { _,_ in .granted },
+                      notify: change, report: error)
+        }
+        try tray.start()
+        await tray.connect()
+        defer { tray.stop() }
+        await tray.authorizeAttachments()
+        let row = try #require(tray.rows.first)
+        let click = try #require(tray.beginPress(row))
+        await tray.finishPress(click)
+        #expect(tray.swallowing == [image.id])
+        try mutateTrayFixture(database, sql: "ALTER TABLE assets RENAME TO unavailable_assets")
+        await tray.refresh()
+        #expect(tray.boardFeedbackRecovery == .reloadWarehouse)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while !tray.swallowing.isEmpty, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(tray.swallowing.isEmpty && tray.visibleIDs.isEmpty && tray.rows.isEmpty)
+        #expect(tray.displayedRow(image.id)?.visibility == .swallowed)
+        try mutateTrayFixture(database, sql: "ALTER TABLE unavailable_assets RENAME TO assets")
+        await tray.refresh()
+        #expect(tray.warehouseRows.map(\.id) == [image.id])
+        #expect(await adapter.appends == 1)
+        tray.stop(); await tray.finishStopping()
+    }
+
     @Test func oneStoreOwnsUnknownReconciliationRevivalRetryAndPositiveSwallow() async throws {
         let dir = root()
         defer { try? FileManager.default.removeItem(at: dir) }

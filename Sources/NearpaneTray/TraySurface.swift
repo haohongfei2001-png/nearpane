@@ -93,7 +93,7 @@ public struct TraySurface: View {
                         case .spacer:
                             Color.clear.accessibilityHidden(true)
                         case .shot(let id):
-                            if let row = module.displayedRows.first(where: { $0.id == id }) {
+                            if let row = module.displayedRow(id) {
                                 thumbnail(row, cell: cell, unit: unit)
                             }
                         case .camera:

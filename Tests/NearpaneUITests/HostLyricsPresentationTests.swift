@@ -64,6 +64,38 @@ struct HostLyricsPresentationTests {
         #expect(beginnings == 2 && releases == 2 && lyrics.height == 0 && !lyrics.hasRenderableTrack)
     }
 
+    @Test func interruptedSeekCannotResumeWithTheNextAutomaticCard() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let lyrics = HostLyrics(directory: directory, verificationOnly: true)
+        defer { lyrics.stop() }
+        try lyrics.start()
+        let playing = playingSnapshot()
+        #expect(lyrics.installVerificationSnapshot(playing))
+        let surface = UUID()
+        lyrics.setHostHidden(false)
+        lyrics.setMounted(true, surface: surface)
+        let model = lyrics.module.model
+        #expect(model.isVisible)
+        #expect(lyrics.showVerificationControls())
+        model.panelInteractionActive = true
+        model.seekPreviewMS = 59_000
+        let paused = PlaybackSnapshot(player: playing.player, selection: playing.selection,
+                                      anchor: playing.anchor, state: .paused)
+        // No view teardown between the two snapshots. Playback itself must
+        // cancel the drag before a second render can see the old preview.
+        #expect(lyrics.installVerificationSnapshot(paused))
+        #expect(!model.isVisible && model.seekPreviewMS == nil)
+        #expect(!model.panelInteractionActive && !model.controlsVisible)
+        #expect(lyrics.installVerificationSnapshot(playing))
+        #expect(model.isVisible && model.seekPreviewMS == nil)
+        model.seekPreviewMS = 77_000
+        lyrics.setHostHidden(true)
+        lyrics.setHostHidden(false)
+        #expect(model.isVisible && model.seekPreviewMS == nil)
+        #expect(model.snapshot.selection == playing.selection && !model.ownsSession)
+    }
+
     @Test func hostWiresTheFirstArrivalBeforeViewsAndRespectsLaterManualSelection() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-lyric-startup-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -110,6 +142,18 @@ struct HostLyricsPresentationTests {
         rail.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
         #expect(source(rail.domainSelection, rail).activeID == BuiltinCatalog.memo)
         rail.domainSelection.closeDomain()
+        #expect(source(rail.domainSelection, rail).activeID == BuiltinCatalog.lyrics)
+        // Fullscreen uses a column even when no one requested minimization.
+        // An explicit minimize, by contrast, must survive playback changes.
+        try #require(await host.setSurfaceMinimized(true))
+        #expect(source(rail.domainSelection, rail).activeID == nil)
+        #expect(lyrics.installVerificationSnapshot(playingSnapshot()))
+        #expect(source(rail.domainSelection, rail).activeID == nil)
+        rail.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        #expect(source(rail.domainSelection, rail).activeID == BuiltinCatalog.memo)
+        rail.domainSelection.closeDomain()
+        #expect(source(rail.domainSelection, rail).activeID == nil)
+        try #require(await host.setSurfaceMinimized(false))
         #expect(source(rail.domainSelection, rail).activeID == BuiltinCatalog.lyrics)
         selection.setMinimized(false)
         #expect(modules.installLyricsVerificationState("paused"))

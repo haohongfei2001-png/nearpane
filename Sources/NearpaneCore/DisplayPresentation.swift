@@ -120,6 +120,9 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
     public var retiredVisualOverrides: [DisplayMetric: Measure] = [:]
     public var retiredGlassOverrides: PanelGlassSettings?
     public var floatingPosition: PanelPosition?
+    /// A vertical position within the current usable band, independent of
+    /// fullscreen app controls and the ordinary expanded sidebar anchor.
+    public var compactRailFraction: Double?
     public var glass = PanelGlassSettings()
     public var fullscreenTools = FullscreenToolSettings()
     public var toolAnchor: FloatingToolSurface?
@@ -139,8 +142,11 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         retiredVisualOverrides = try values.decodeIfPresent([DisplayMetric: Measure].self, forKey: .retiredVisualOverrides) ?? [:]
         retiredGlassOverrides = try values.decodeIfPresent(PanelGlassSettings.self, forKey: .retiredGlassOverrides)
         floatingPosition = try values.decodeIfPresent(PanelPosition.self, forKey: .floatingPosition)
+        if let saved = try values.decodeIfPresent(Double.self, forKey: .compactRailFraction), saved.isFinite {
+            compactRailFraction = min(1, max(0, saved))
+        }
         glass = try values.decodeIfPresent(PanelGlassSettings.self, forKey: .glass) ?? .init()
-        fullscreenTools = try values.decodeIfPresent(FullscreenToolSettings.self, forKey: .fullscreenTools) ?? .init(enabled: false)
+        fullscreenTools = try values.decodeIfPresent(FullscreenToolSettings.self, forKey: .fullscreenTools) ?? .init()
         toolAnchor = try values.decodeIfPresent(FloatingToolSurface.self, forKey: .toolAnchor)
         placement = try values.decodeIfPresent(SpacePanelPlacement.self, forKey: .placement) ?? .docked
         spacesDismissed = try values.decodeIfPresent(Bool.self, forKey: .spacesDismissed) ?? false

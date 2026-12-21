@@ -41,7 +41,7 @@ public struct FullscreenToolSettings: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        enabled = try values.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+        enabled = try values.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
         voice = try values.decodeIfPresent(Bool.self, forKey: .voice) ?? true
         let savedCapture = try values.decodeIfPresent(Bool.self, forKey: .capture)
         capture = savedCapture ?? true

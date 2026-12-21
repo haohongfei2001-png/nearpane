@@ -14,6 +14,11 @@ import NearpaneTray
     let display: SurfaceDisplay?
     let activeID: String?
     let captureActive: Bool
+    var visibleButtonCount: Int {
+        let direct = DualSurfacePolicy.favorites(preferences).count
+        let count = direct + (direct < preferences.count ? 1 : 0) + (extraShortcut ? 1 : 0)
+        return captureActive ? max(3, count) : count
+    }
     var extraShortcut: Bool {
         DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: activeID) != nil
     }
@@ -33,7 +38,7 @@ import NearpaneTray
            !ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation) {
             activeID = id
         } else if !selection.overflowExpanded,
-                  !selection.prefersColumn || display?.isFullscreenPresentation == true,
+                  !selection.prefersColumn || (display?.isFullscreenPresentation == true && !host.configuration.surfaceMinimized),
                   !host.configuration.surfaceHidden,
                   available.contains(where: { $0.id == BuiltinCatalog.lyrics }),
                   (modules?.lyricsHeight ?? 0) > 0,
@@ -77,7 +82,29 @@ struct WorkbenchResizeGeometry {
     let thickness: Double
 }
 
+/// The position refers to the original compact key stack. A larger editor
+/// can grow inward and vertically without overwriting the stored position.
+struct CompactRailTravel {
+    let band: CGRect
+    let compactHeight: CGFloat
+    let height: CGFloat
+    let keyOffset: CGFloat
+    var travel: CGFloat { max(0, band.height - compactHeight) }
+    func origin(for fraction: Double) -> CGFloat {
+        let wantedTop = band.maxY - (min(1, max(0, fraction)) * travel).rounded() + keyOffset
+        return min(band.maxY - height, max(band.minY, wantedTop - height))
+    }
+    func fraction(top: CGFloat) -> CGFloat? {
+        guard top.isFinite, travel > 0, band.height > height else { return nil }
+        let distance = band.maxY - (top - keyOffset)
+        if distance <= 5 { return 0 }
+        if distance >= travel - 5 { return 1 }
+        return distance / travel
+    }
+}
+
 struct WorkbenchPlacement {
+    let railTravel: CompactRailTravel?
     let viewport: WorkbenchViewport
     let layout: DualSurfaceLayout
     let frame: CGRect
@@ -295,8 +322,29 @@ struct WorkbenchPlacement {
                 y = min(band.maxY - layout.height, max(band.minY, centered))
             }
         }
-        frame = CGRect(x: min(visible.maxX - layout.width, max(visible.minX, x)),
-                       y: min(visible.maxY - layout.height, max(visible.minY, y)),
+        let boundedX = min(visible.maxX - layout.width, max(visible.minX, x))
+        var positionedY = y
+        if column, layout.buttonBoard != nil {
+            var limits = band
+            if edge.isHorizontal {
+                // A minimized top/bottom sidebar also becomes a vertical
+                // selector. Its drag is not confined to the old strip height.
+                let footprint = CGRect(x: boundedX, y: visible.minY, width: layout.width, height: visible.height)
+                limits = StageManagerPanelPlacement.verticalBand(for: footprint, in: visible,
+                    avoiding: obstacles, anchor: edge == .bottom ? .bottom : .top)
+            }
+            let keyHeight = min(layout.height, layout.compactButtonExtent)
+            let slack = layout.height - keyHeight
+            let anchor: PanelAnchor = edge.isHorizontal ? (edge == .bottom ? .bottom : .top) : settings.anchor
+            let offset = anchor == .bottom ? slack : (anchor == .center ? slack / 2 + layout.centeredCaptureOffset : 0)
+            let range = CompactRailTravel(band: limits, compactHeight: keyHeight, height: layout.height, keyOffset: offset)
+            railTravel = limits.height >= layout.height ? range : nil
+            if let saved = settings.compactRailFraction, saved.isFinite, let railTravel {
+                positionedY = railTravel.origin(for: saved)
+            }
+        } else { railTravel = nil }
+        frame = CGRect(x: boundedX,
+                       y: min(visible.maxY - layout.height, max(visible.minY, positionedY)),
                        width: layout.width, height: layout.height)
     }
 }

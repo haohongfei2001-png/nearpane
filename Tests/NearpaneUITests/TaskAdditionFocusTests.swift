@@ -109,10 +109,21 @@ struct TaskAdditionFocusTests {
         let viewport = try #require(text.enclosingScrollView)
         let actualWidth = viewport.frame.width
         try #require(actualWidth > 0 && actualWidth < 80)
-        let expected = SidebarNotebook.taskRowHeight(body, width: actualWidth, isSidebar: true)
-        let previous = SidebarNotebook.taskRowHeight(body, width: 80, isSidebar: true)
+        let expected = SidebarNotebook.taskRowLayout(body, width: actualWidth, isSidebar: true).height
+        let previous = SidebarNotebook.taskRowLayout(body, width: 80, isSidebar: true).height
         try #require(expected > previous)
         #expect(abs(viewport.frame.height - expected) <= 1)
+    }
+
+    @Test func compactOverflowTracksTheActualEditableWidthAndFullRowsKeepTheirText() {
+        let body = "把需要发送的材料全部检查一遍再提交最终版本\n下一步亲自确认"
+        let narrow = SidebarNotebook.taskRowLayout(body, width: 60, isSidebar: true)
+        let wide = SidebarNotebook.taskRowLayout(body, width: 320, isSidebar: true)
+        let full = SidebarNotebook.taskRowLayout(body, width: 60, isSidebar: false)
+        #expect(narrow.overflows && narrow.height == 80)
+        #expect(!wide.overflows && wide.height < narrow.height)
+        #expect(!full.overflows && full.height > narrow.height)
+        #expect(SidebarNotebook.taskRowLayout("", width: 60, isSidebar: true).height == 28)
     }
 
     @Test func escapeCancelsAnExistingTaskRewriteButNeverRollsBackANewerPeerEdit() async throws {

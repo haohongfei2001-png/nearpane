@@ -10,6 +10,7 @@ public final class EdgePanel: NSPanel {
     public override var canBecomeMain: Bool { false }
 
     let cardPointer = SidebarPanelPointer()
+    let boardDrag = BoardDragGesture()
     var floatBounds: NSRect? { didSet { if floatBounds != oldValue { floatDrag = nil } } }
     var floatMoved: ((NSPoint) -> Void)?
     fileprivate var draggingFloating: Bool { floatDrag != nil }
@@ -47,6 +48,7 @@ public final class EdgePanel: NSPanel {
                 return
             }
         }
+        if boardDrag.receive(event, in: self, replay: { super.sendEvent($0) }) { return }
         if cardPointer.receive(event, in: self) { return }
         if event.type == .leftMouseDown, !isKeyWindow, let content = contentView,
            let text = content.hitTest(content.convert(event.locationInWindow, from: nil)) as? NSTextView,
@@ -107,11 +109,16 @@ public final class EdgeWindowController: NSWindowController {
     private var notebookResizeGeneration = UUID()
     private var notebookPreviewDisplay: String?
     private var notebookCommitPending = false
-    var isResizing: Bool { resizeGrip.dragging || notebookGrip.dragging }
+    private var railTravel: CompactRailTravel?
+    private var railPreview: Double?
+    private var railOriginalFrame: CGRect?
+    private var railRevision = UUID()
+    private var railBinding: [String] = []
+    var isResizing: Bool { resizeGrip.dragging || notebookGrip.dragging || railOriginalFrame != nil }
     /// Public desktop reservations follow the last committed native frame,
     /// even when a periodic refresh samples the panel during a resize preview.
     var committedPresentation: (display: String, frame: CGRect)? {
-        guard hasPlacement, let placement, let frame = resizePresentationFrame ?? window?.frame else { return nil }
+        guard hasPlacement, let placement, let frame = railOriginalFrame ?? resizePresentationFrame ?? window?.frame else { return nil }
         return (placement.screen.id, frame)
     }
     var temporaryRailMinimized: Bool? {
@@ -181,6 +188,19 @@ public final class EdgeWindowController: NSWindowController {
         ])
         panel.contentView = surface
         super.init(window: panel)
+        panel.boardDrag.changed = { [weak self] in self?.moveRail(top: $0, ended: $1) }
+        panel.boardDrag.cancelled = { [weak self] in
+            guard let self else { return }
+            railPreview = nil
+            railOriginalFrame = nil
+            railRevision = UUID()
+            let revision = railRevision
+            DispatchQueue.main.async { [weak self] in
+                guard let self, railRevision == revision, hasPlacement, let placement,
+                      window?.isVisible == true else { return }
+                place(on: placement.screen, primary: placement.primary, content: placement.content)
+            }
+        }
         panel.inputDidSettle = { [weak self, weak panel] in
             guard let self, deferredAutomaticLayout, panel?.hasActiveContentInteraction == false else { return }
             scheduleContentRefit()
@@ -284,7 +304,43 @@ public final class EdgeWindowController: NSWindowController {
         (window as? EdgePanel)?.cardPointer.cancel()
     }
 
+    private func clearRailGesture() {
+        (window as? EdgePanel)?.boardDrag.configure(board: nil, buttons: 0)
+        railTravel = nil; railPreview = nil; railOriginalFrame = nil
+        railRevision = UUID()
+        railBinding = []
+    }
+
+    private func moveRail(top: CGFloat, ended: Bool) {
+        guard let placement, hasPlacement, let window, let railTravel,
+              let fraction = railTravel.fraction(top: top), !captureSuppressed,
+              !host.configuration.surfaceHidden else { return }
+        if railOriginalFrame == nil { railOriginalFrame = window.frame }
+        let revision = UUID()
+        railRevision = revision
+        railPreview = fraction
+        // During a drag only the native origin changes. Avoid recalculating
+        // the editor, writing a preference, or moving other windows per pixel.
+        let y = railTravel.origin(for: fraction)
+        if window.frame.minY != y {
+            window.setFrameOrigin(NSPoint(x: window.frame.minX, y: y))
+            placedFrame = window.frame
+            requestedFrame?.origin.y = y
+        }
+        guard ended else { return }
+        railOriginalFrame = nil
+        placementDidSettle?()
+        let id = placement.screen.id
+        Task { [weak self, host] in
+            _ = await host.updateDisplaySettings(id: id) { $0.compactRailFraction = fraction }
+            guard let self, railRevision == revision, let current = self.placement, current.screen.id == id else { return }
+            railPreview = nil
+            place(on: current.screen, primary: current.primary, content: current.content)
+        }
+    }
+
     private func cancelPlacementGestures() {
+        clearRailGesture()
         placementGeneration += 1
         deferredAutomaticLayout = false
         resizeGrip.cancelDrag()
@@ -341,6 +397,7 @@ public final class EdgeWindowController: NSWindowController {
         let initialSettings = host.panelPresentationSettings(on: screen.id)
         let edge = initialSettings.edge ?? host.configuration.edge
         if display.id != screen.id || display.presentationEdge != edge {
+            clearRailGesture()
             notebookGrip.cancelDrag()
             clearNotebookPreview(refit: false)
         }
@@ -372,6 +429,13 @@ public final class EdgeWindowController: NSWindowController {
         }
         selection.setMinimized(userMinimized)
         let source = WorkbenchComposition(host: host, modules: modules, display: display, selection: selection)
+        let nextRailBinding = source.preferences.map(\.id) + [source.captureActive ? "capture" : "selector",
+            selection.overflowExpanded ? "more" : "standard", userMinimized ? "manual" : "adaptive"]
+        if railBinding != nextRailBinding {
+            clearRailGesture()
+            railBinding = nextRailBinding
+        }
+        if let railPreview { config.compactRailFraction = railPreview }
         let resizing = resizeGeometry.map {
             WorkbenchResizeGeometry(band: $0.band, viewport: $0.viewport, thickness: previewThickness ?? $0.thickness)
         }
@@ -406,6 +470,16 @@ public final class EdgeWindowController: NSWindowController {
         autoCompact = presentation.autoCompact
         if display.viewport != presentation.viewport { display.viewport = presentation.viewport }
         let column = presentation.viewport.column != nil
+        railTravel = presentation.railTravel
+        if let panel = window as? EdgePanel {
+            if let board = layout.buttonBoard, let railTravel, railTravel.travel > 0,
+               layout.overflowBoard == nil, !captureSuppressed {
+                let alignment: PanelAnchor = edge.isHorizontal ? (edge == .bottom ? .bottom : .top) : config.anchor
+                panel.boardDrag.configure(board: CGRect(x: board.x, y: frame.height - board.y - board.height,
+                                                       width: board.width, height: board.height),
+                                          buttons: source.visibleButtonCount, alignment: alignment, in: panel)
+            } else { panel.boardDrag.configure(board: nil, buttons: 0) }
+        }
         temporarilyExpanded = column && layout.activeModuleID != nil
         if let active = source.activeID { lastDomain = active }
         if let panel = window as? EdgePanel {
@@ -590,6 +664,7 @@ public final class EdgeWindowController: NSWindowController {
         }
     }
     public func hide() {
+        clearRailGesture()
         // A hidden surface no longer owns a resize gesture. Retire it before
         // orderOut so a queued release cannot save the abandoned preview.
         resizeGrip.cancelDrag()

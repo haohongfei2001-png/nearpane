@@ -57,6 +57,12 @@ struct DisplayPlacementSettings: View {
                     }.pickerStyle(.segmented).accessibilityIdentifier("sidebar-position")
                     SidebarThicknessSetting(host: host, screen: screen, stillCurrent: stillCurrent)
                         .id(screen.id + edge.rawValue)
+                    if settings.compactRailFraction != nil {
+                        Button("还原最小化按钮板的位置") {
+                            update(screen) { $0.compactRailFraction = nil }
+                        }
+                        .accessibilityIdentifier("sidebar-restore-compact-position")
+                    }
                     if let issue = host.sidebarPlacementStatus[screen.id] {
                         Text(issue).font(.caption).foregroundStyle(.secondary)
                             .accessibilityIdentifier("sidebar-placement-issue")

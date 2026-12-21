@@ -104,6 +104,9 @@ final class HostLyrics: HostModule {
         scheduleRefresh()
     }
     private func clearPanelInteraction() {
+        // A disappearing SwiftUI slider need not send an editing-ended event.
+        // Retire the preview and the seek's track identity together.
+        module.model.cancelSeek()
         if module.model.panelInteractionActive { module.model.panelInteractionActive = false }
         module.model.setControlsVisible(false)
     }
@@ -169,7 +172,11 @@ final class HostLyrics: HostModule {
 
     private func updateVisibility() {
         let visible = requested && height > 0 && mounted && !hostHidden && module.isPresented
-        if module.model.isVisible != visible { module.model.isVisible = visible }
+        guard module.model.isVisible != visible else { return }
+        // A pause or stop can withdraw a visible card before SwiftUI unmounts
+        // it. A rapid resume must not revive its interrupted gesture.
+        if !visible { clearPanelInteraction() }
+        module.model.isVisible = visible
     }
 }
 

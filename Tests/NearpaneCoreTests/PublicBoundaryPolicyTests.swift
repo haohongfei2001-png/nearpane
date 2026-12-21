@@ -226,6 +226,37 @@ struct PublicBoundaryPolicyTests {
         }
     }
 
+    @Test func differentStripDepthsAcrossASeamKeepTheWindowAtItsFullSize() throws {
+        for stacked in [false, true] {
+            func rect(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> SurfaceRect {
+                stacked ? .init(x: y, y: x, width: h, height: w) : .init(x: x, y: y, width: w, height: h)
+            }
+            let first = rect(-1000, 0, 1000, 800)
+            let next = rect(0, 0, 1000, 800)
+            let shallow = PublicBoundaryReservation(displayID: "home", screen: first, usable: first,
+                ordinary: rect(-1000, 76, 1000, 724))
+            let deep = PublicBoundaryReservation(displayID: "next", screen: next, usable: next,
+                ordinary: rect(0, 200, 1000, 600))
+            let frame = rect(-760, 60, 1200, 300)
+            let expected = rect(-760, 200, 1200, 300)
+            // The centre is on the shallow side. Moving 16 pt leaves the
+            // neighbour covered. A single-screen fit cannot meet the minimum.
+            for order in [[shallow, deep], [deep, shallow]] {
+                let areas = order.map(\.usable)
+                let target = try PublicBoundaryPolicy.correction(frame, reservations: order,
+                    minimum: rect(0, 0, 1100, 100), visibleAreas: areas)
+                #expect(target == expected)
+                #expect(try PublicBoundaryPolicy.correction(frame, reservations: order, visibleAreas: areas) == expected)
+                #expect(try PublicBoundaryPolicy.correction(expected, reservations: order, visibleAreas: areas) == nil)
+                let record = PublicBoundaryRecord(pid: 42, launch: 1, window: 7, bundle: "test.application",
+                    original: frame, applied: expected)
+                // Releasing the deeper strip reflows from the user's frame.
+                #expect(try PublicBoundaryPolicy.adjustment(expected, record: record, reservations: [shallow],
+                    minimum: rect(0, 0, 1100, 100), visibleAreas: areas) == rect(-760, 76, 1200, 300))
+            }
+        }
+    }
+
     @Test func spanningWindowAlsoLeavesTheReservedStripClear() throws {
         let reservation = try #require(try PublicBoundaryPolicy.reservation(configuration: HostConfiguration(), screens: [screen]))
         let crossing = SurfaceRect(x: 1350, y: 100, width: 600, height: 500)

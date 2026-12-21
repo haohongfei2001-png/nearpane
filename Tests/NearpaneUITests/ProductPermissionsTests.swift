@@ -114,6 +114,22 @@ struct ProductPermissionsTests {
         #expect(!handoff.yieldsSidebar)
     }
 
+    @Test func delayedSecondRequestKeepsSidebarWithdrawnThroughAuthentication() {
+        var handoff = PermissionSettingsHandoff()
+        handoff.begin(at: 10, focus: .regularApplication)
+        handoff.observe(.settings, at: 11)
+        handoff.observe(.transient, at: 12)
+        handoff.begin(at: 13, focus: .transient)
+        #expect(handoff.yieldsSidebar)
+        handoff.observe(.transient, at: 165)
+        handoff.observe(.settings, at: 166)
+        #expect(handoff.yieldsSidebar)
+        handoff.observe(.regularApplication, at: 167)
+        #expect(!handoff.yieldsSidebar)
+        handoff.observe(.settings, at: 168)
+        #expect(!handoff.yieldsSidebar)
+    }
+
     @Test func permissionSettingsHandoffExpiresBeforeEntryAndCanBeCleared() {
         var handoff = PermissionSettingsHandoff()
         handoff.begin(at: 10, focus: .regularApplication)

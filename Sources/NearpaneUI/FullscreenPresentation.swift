@@ -46,6 +46,7 @@ struct ExcludedSidebarPresentation {
 @MainActor final class FullscreenPresentation {
     private let host: HostSession
     private let tools: FullscreenToolPanelController
+    private let controlMonitor = FullscreenControlMonitor()
     private var transitions = [String: FullscreenTransitionCoordinator]()
     private var selection: (display: String, kind: FullscreenToolKind, generation: UUID)?
     private var expiry: Task<Void, Never>?
@@ -223,6 +224,7 @@ struct ExcludedSidebarPresentation {
         if let id = visibleOn { visibilityLease = UUID(); transitions[id]?.hideTools() }
         visibleOn = nil; selection = nil
         expiry?.cancel(); expiry = nil
+        controlMonitor.reset()
         tools.hide()
     }
 
@@ -258,6 +260,53 @@ struct ExcludedSidebarPresentation {
         }
     }
 
+    /// A positive presentation is independent of accessibility access. The
+    /// optional hit test can improve placement, never decide whether to show.
+    private func controlTarget(on id: String) -> FullscreenControlProbe? {
+        guard let state = transitions[id], state.presentsOwnTools,
+              let desktopTop = NSScreen.screens.first?.frame.maxY else { return nil }
+        let settings = host.configuration.displays[id] ?? .init()
+        let edge = settings.edge ?? host.configuration.edge
+        let corner = settings.fullscreenTools.corner
+        let left = edge == .left || (edge.isHorizontal && (corner == .topLeft || corner == .bottomLeft))
+        let owner: pid_t?
+        if let witness = state.displayedWindow, let desktop = host.bus.desktop,
+           desktop.native?.population == .workWindows,
+           desktop.nativeIsFresh(now: Date(), uptime: ProcessInfo.processInfo.systemUptime) {
+            owner = FullscreenControlProbe.edgeOwner(in: desktop.windows, display: id,
+                                                     left: left, witness: witness)
+        } else {
+            owner = state.displayedWindow?.pid ?? NSWorkspace.shared.frontmostApplication?.processIdentifier
+        }
+        guard let pid = owner, pid > 0, pid != getpid() else { return nil }
+        return .init(display: id, generation: state.selectionGeneration, pid: pid,
+                     desktopTop: desktopTop, side: left ? .left : .right)
+    }
+
+    private func sampleControls() {
+        guard tools.permitsAutomaticPlacement, let id = visibleOn, let window = tools.window, window.isVisible,
+              window.alphaValue > 0, !window.ignoresMouseEvents, tools.domainSelection.activeModuleID == nil,
+              NSEvent.pressedMouseButtons == 0, !window.frame.insetBy(dx: -8, dy: -8).contains(NSEvent.mouseLocation) else { return }
+        let current = controlTarget(on: id)
+        if current != controlMonitor.probe {
+            controlMonitor.reset(to: current)
+            refresh?()
+            return
+        }
+        guard let current else { return }
+        let width = min(WorkbenchViewport.columnWidth, window.frame.width)
+        let height = min(window.frame.height, 248)
+        let x = current.side == .left ? window.frame.minX : window.frame.maxX - width
+        let rail = CGRect(x: x, y: window.frame.maxY - height, width: width, height: height)
+        controlMonitor.sample(rail: rail, valid: { [weak self, weak window] in
+            guard let self, let window, window.isVisible, window.alphaValue > 0, !window.ignoresMouseEvents,
+                  self.visibleOn == id, self.tools.permitsAutomaticPlacement, self.tools.domainSelection.activeModuleID == nil,
+                  self.controlTarget(on: id) == current, self.safe(id),
+                  NSEvent.pressedMouseButtons == 0, !window.frame.insetBy(dx: -8, dy: -8).contains(NSEvent.mouseLocation) else { return false }
+            return true
+        }, changed: { [weak self] in self?.refresh?() })
+    }
+
     func present(on screen: ScreenGeometry, allowed: Bool, concealedForCapture: Bool = false) {
         let id = screen.id
         let prefs = host.configuration.displays[id]?.fullscreenTools ?? .init()
@@ -279,8 +328,12 @@ struct ExcludedSidebarPresentation {
                 self.transitions[id]?.selectionGeneration == generation &&
                 self.transitions[id]?.presentsOwnTools == true && self.safe(id)
         }
+        let target = controlTarget(on: id)
+        let targetChanged = target != controlMonitor.probe
+        controlMonitor.reset(to: target)
         tools.show(on: screen, expanded: transitions[id]?.toolsOpen == true ? selection?.kind : nil,
-            presentationID: generation, concealedForCapture: concealedForCapture, permitInteraction: valid, open: { [weak self] kind in
+            presentationID: generation, confirmedControls: controlMonitor.controls,
+            concealedForCapture: concealedForCapture, permitInteraction: valid, open: { [weak self] kind in
                 guard let self, valid(), (self.host.configuration.displays[id]?.fullscreenTools ?? .init()).allows(kind) else { return }
                 self.transitions[id]?.openOwnTools()
                 self.selection = (id, kind, generation)
@@ -289,6 +342,7 @@ struct ExcludedSidebarPresentation {
                 guard let self, valid() else { return }
                 self.transitions[id]?.hideTools(); self.selection = nil; self.refresh?()
             })
+        if targetChanged { sampleControls() }
         if expiry == nil {
             expiry = Task { [weak self] in
                 while !Task.isCancelled {
@@ -297,6 +351,7 @@ struct ExcludedSidebarPresentation {
                     if self.transitions[id]?.presentsOwnTools != true || !self.safe(id) {
                         self.hide(); return
                     }
+                    self.sampleControls()
                     if self.transitions[id]?.expireObservation(at: ProcessInfo.processInfo.systemUptime) == true {
                         self.revokeManagementWitness(on: id)
                         self.refresh?()

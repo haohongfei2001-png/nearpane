@@ -199,7 +199,8 @@ struct TaskPresentationContinuityTests {
         #expect(SidebarNotebook(directory: directory).record(row.id)?.body == row.body)
     }
 
-    @Test func libraryKeepsOneListAcrossDatesAndTheCompletionBoundary() async throws {
+    @Test(arguments: ["keep", "　keep  "])
+    func libraryKeepsOneListAcrossDatesAndTheCompletionBoundary(term: String) async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -237,7 +238,7 @@ struct TaskPresentationContinuityTests {
         #expect(taskEditor(second.id, in: host)?.accessibilityHelp() == second.localDayKey)
         host.rootView = AnyView(Color.clear.frame(width: 620, height: 420))
         try await until(host, "task library unmounts") { self.taskIDs(in: host).isEmpty }
-        navigation.rememberNotebookBookmark(.init(query: "keep", selectedDate: nil, targetBlockID: nil,
+        navigation.rememberNotebookBookmark(.init(query: term, selectedDate: nil, targetBlockID: nil,
             handledLinkRevision: nil), for: .tasksArchive)
         host.rootView = library()
         try await until(host, "searching makes the second task the first visible result") {

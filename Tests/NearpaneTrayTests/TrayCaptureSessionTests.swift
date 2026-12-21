@@ -864,6 +864,38 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func hidingTheLastSurfaceRetiresAnOpeningPressWithoutCancellingAnExposure() async throws {
+        let gate = AsyncStream<Void>.makeStream()
+        let f = try CaptureFixture(defaultMode: .region, beforeOpen: {
+            var signal = gate.stream.makeAsyncIterator()
+            _ = await signal.next()
+        })
+        try f.module.start()
+        f.module.startBoardCapture()
+        try await until { f.module.connecting }
+        #expect(f.module.blocksAutomaticBoardPresentation)
+        f.module.surfaceHidden(true)
+        #expect(!f.module.blocksAutomaticBoardPresentation)
+        f.module.startBoardCapture()
+        #expect(!f.module.blocksAutomaticBoardPresentation)
+        f.module.surfaceHidden(false)
+        gate.continuation.yield()
+        try await until { f.module.connected && !f.module.connecting }
+        #expect(!f.controller.isActive && f.module.captureSelection == nil)
+        // A new *visible* click starts normally. The host's temporary
+        // concealment during exposure must still deliver this original.
+        f.module.startBoardCapture()
+        #expect(f.module.captureSelection == .region)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        f.module.surfaceHidden(true)
+        try f.output.finish(in: f.root.appendingPathComponent("captures"))
+        try await until { f.module.rows.count == 1 }
+        f.module.surfaceHidden(false)
+        #expect(f.controller.isActive && f.module.captureSelection == .region)
+        await f.close()
+    }
+
     @Test func boardCaptureStaysContinuousAndImageClickAlsoRunsTheOriginalAction() async throws {
         let f = try CaptureFixture()
         try f.module.start()
@@ -963,6 +995,44 @@ struct TrayCaptureSessionTests {
         #expect(f.module.slots.contains(.camera))
         f.module.capture(.region)
         #expect(!f.controller.isActive && !f.module.expanded)
+        await f.close()
+    }
+
+    @Test func imageOnlyBoardOffersExpiredHistoryWhileTheSelectorOwnsCancellation() async throws {
+        let f = try CaptureFixture()
+        try f.module.start(); await f.module.connect()
+        f.module.startBoardCapture()
+        let session = try #require(f.controller.activeSessionID)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"))
+        try await until { !f.module.visibleIDs.isEmpty }
+        f.module.visibilityNow = { Date().addingTimeInterval(3600) }
+        f.module.recomputeVisibleScreenshots()
+        try #require(f.module.visibleIDs.isEmpty && f.module.hasRecentHistory)
+        let panel = NSPanel(contentRect: CGRect(x: 10_000, y: 10_000, width: 240, height: 76),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        let view = NSHostingView(rootView: TraySurface(f.module, left: true, settings: .init(), imagesOnly: true)
+            .frame(width: 240, height: 76))
+        panel.contentView = view
+        panel.orderFront(nil)
+        defer { panel.orderOut(nil); panel.close(); f.module.stop() }
+
+        func scroll(in view: NSView) -> TrayWarehouseScroll.CaptureAwareScrollView? {
+            if let matched = view as? TrayWarehouseScroll.CaptureAwareScrollView { return matched }
+            return view.subviews.lazy.compactMap { scroll(in: $0) }.first
+        }
+        try await until {
+            view.layoutSubtreeIfNeeded()
+            return scroll(in: view)?.historyButton.isHidden == false
+        }
+        let button = try #require(scroll(in: view)?.historyButton)
+        button.performClick(nil)
+        try await until { f.module.browsingWarehouse && button.isHidden }
+        #expect(f.controller.activeSessionID == session && f.module.captureSelection == .region)
+        #expect(f.module.visibleIDs.isEmpty && f.module.imageSlots.count == 1)
+        f.module.endBoardCapture()
         await f.close()
     }
 

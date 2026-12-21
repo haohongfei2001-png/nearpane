@@ -1,0 +1,183 @@
+import AppKit
+import SwiftUI
+import Testing
+import NearpaneCore
+@testable import NearpaneUI
+
+@MainActor @Suite(.serialized)
+struct BoardDragGestureTests {
+    private final class Panel: NSPanel {
+        let drag = BoardDragGesture()
+        override func sendEvent(_ event: NSEvent) {
+            if drag.receive(event, in: self, replay: { super.sendEvent($0) }) { return }
+            super.sendEvent(event)
+        }
+    }
+
+    private func makePanel(width: CGFloat = 68, height: CGFloat = 188) -> Panel {
+        _ = NSApplication.shared
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) :
+            CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
+        let panel = Panel(contentRect: CGRect(origin: origin, size: CGSize(width: width, height: height)),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.drag.changed = { _, _ in }
+        return panel
+    }
+
+    private func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat, in panel: NSPanel,
+                       flags: NSEvent.ModifierFlags = []) throws -> NSEvent {
+        try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: y), modifierFlags: flags,
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+            context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
+    }
+
+    @Test func paddingAndGapsAreDraggableButTheWorkspaceAndIconCentresStayNative() throws {
+        let panel = makePanel(width: 316, height: 310)
+        defer { panel.close() }
+        let drag = panel.drag
+        let board = CGRect(x: 248, y: 10, width: 68, height: 280)
+        func held(_ x: CGFloat, _ y: CGFloat, flags: NSEvent.ModifierFlags = []) throws -> Bool {
+            drag.receive(try mouse(.leftMouseDown, x, y, in: panel, flags: flags), in: panel, replay: { _ in })
+        }
+        drag.configure(board: board, buttons: 3, in: panel)
+        #expect(try !held(200, 256))
+        #expect(try !held(260, 298))
+        #expect(try !held(282, 256))
+        #expect(try !held(282, 196))
+        #expect(try held(282, 226))
+        #expect(try held(282, 50))
+        #expect(try held(260, 256))
+        #expect(try held(304, 256))
+        #expect(try !held(260, 256, flags: .option))
+        let editor = NSTextView(frame: CGRect(x: 250, y: 220, width: 42, height: 50))
+        panel.contentView?.addSubview(editor)
+        #expect(try !held(260, 256))
+        editor.removeFromSuperview()
+        drag.configure(board: board, buttons: 2, alignment: .bottom)
+        #expect(try !held(282, 44))
+        #expect(try held(282, 270))
+        drag.configure(board: board, buttons: 1, alignment: .center)
+        #expect(try !held(282, 150))
+        drag.configure(board: CGRect(x: 248, y: 10, width: 68, height: 90), buttons: 4)
+        #expect(try !held(282, 36))
+        #expect(try held(260, 36))
+        drag.configure(board: nil, buttons: 0)
+        #expect(try !held(260, 36))
+    }
+
+    @Test func followingTheWindowDoesNotDoubleTheDeltaAndReturningHomeCommitsOnce() throws {
+        let panel = makePanel()
+        defer { panel.close() }
+        let start = panel.frame
+        panel.drag.configure(board: CGRect(origin: .zero, size: start.size), buttons: 3)
+        var tops = [CGFloat]()
+        var commits = [CGFloat]()
+        panel.drag.changed = { [weak panel] top, ended in
+            tops.append(top)
+            if ended { commits.append(top) }
+            panel?.setFrameOrigin(CGPoint(x: start.minX, y: top - start.height))
+        }
+        func send(_ type: NSEvent.EventType, dy: CGFloat) throws {
+            let point = panel.convertPoint(fromScreen: CGPoint(x: start.minX + 12, y: start.midY + dy))
+            let event = try mouse(type, point.x, point.y, in: panel)
+            #expect(panel.drag.receive(event, in: panel) { _ in Issue.record("A drag became a click") })
+        }
+        try send(.leftMouseDown, dy: 0)
+        try send(.leftMouseDragged, dy: -2)
+        #expect(panel.drag.isTracking && !panel.drag.isDragging && tops.isEmpty)
+        try send(.leftMouseDragged, dy: -23)
+        #expect(panel.drag.isDragging)
+        try send(.leftMouseDragged, dy: -80)
+        try send(.leftMouseUp, dy: 0)
+        #expect(!panel.drag.isTracking && !panel.drag.isDragging && panel.frame == start)
+        #expect(tops == [start.maxY - 23, start.maxY - 80, start.maxY])
+        #expect(commits == [start.maxY])
+    }
+
+    @Test func cancelledOrReplacedControlsNeverInheritAStaleRelease() throws {
+        let panel = makePanel()
+        defer { panel.close() }
+        let drag = panel.drag
+        let board = CGRect(origin: .zero, size: panel.frame.size)
+        var cancellations = 0
+        var changes = 0
+        drag.cancelled = { cancellations += 1 }
+        drag.changed = { _, _ in changes += 1 }
+        func send(_ type: NSEvent.EventType, _ y: CGFloat) throws {
+            let event = try mouse(type, 12, y, in: panel)
+            #expect(drag.receive(event, in: panel) { _ in Issue.record("A stale click was delivered") })
+        }
+        drag.configure(board: board, buttons: 3)
+        try send(.leftMouseDown, 95)
+        drag.configure(board: board, buttons: 2)
+        try send(.leftMouseUp, 95)
+        #expect(changes == 0 && cancellations == 0)
+        try send(.leftMouseDown, 95)
+        try send(.leftMouseDragged, 70)
+        drag.cancel()
+        drag.cancel()
+        try send(.leftMouseUp, 70)
+        #expect(changes == 1 && cancellations == 1 && !drag.isDragging)
+        try send(.leftMouseDown, 95)
+        try send(.leftMouseUp, 103)
+        #expect(changes == 2 && cancellations == 1)
+    }
+
+    @Test func noSecondDragFromAnEdgeTapAndSidewaysMovementCanTurnVertical() throws {
+        let panel = makePanel()
+        defer { panel.close() }
+        let margin = PanelDragMargin(frame: CGRect(x: 62, y: 0, width: 6, height: 188))
+        let root = try #require(panel.contentView)
+        root.addSubview(margin)
+        panel.drag.configure(board: root.bounds, buttons: 3, in: panel)
+        var commits = [CGFloat]()
+        panel.drag.changed = { value, ended in if ended { commits.append(value) } }
+        func send(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) throws {
+            let event = try mouse(type, x, y, in: panel)
+            #expect(panel.drag.receive(event, in: panel) { _ in Issue.record("Unexpected click") })
+        }
+        try send(.leftMouseDown, 65, 94)
+        try send(.leftMouseUp, 65, 95)
+        try send(.leftMouseDown, 12, 94)
+        try send(.leftMouseDragged, 19, 93)
+        try send(.leftMouseUp, 12, 93)
+        #expect(commits.isEmpty)
+        try send(.leftMouseDown, 12, 94)
+        try send(.leftMouseDragged, 19, 93)
+        try send(.leftMouseUp, 21, 74)
+        #expect(commits == [panel.frame.maxY - 20])
+    }
+
+    @Test func ordinaryClickInPaddingStillOperatesOneRealSwiftUIButton() async throws {
+        let panel = makePanel(height: 68)
+        defer { panel.orderOut(nil); panel.close() }
+        var clicks = 0
+        let button = Button { clicks += 1 } label: {
+            Image(systemName: "camera").frame(width: 56, height: 56).contentShape(Rectangle())
+        }.buttonStyle(.plain).allowsWindowActivationEvents().frame(width: 68, height: 68)
+        let host = NSHostingView(rootView: button)
+        host.sizingOptions = []
+        host.frame = CGRect(origin: .zero, size: panel.frame.size)
+        let container = NSView(frame: host.frame)
+        container.addSubview(host)
+        panel.contentView = container
+        panel.drag.configure(board: host.bounds, buttons: 1, in: panel)
+        panel.drag.changed = { _, _ in Issue.record("A tap moved the panel") }
+        panel.orderFront(nil)
+        host.layoutSubtreeIfNeeded()
+        host.displayIfNeeded()
+        let down = try mouse(.leftMouseDown, 12, 34, in: panel)
+        let up = try mouse(.leftMouseUp, 12, 33, in: panel)
+        NSApp.postEvent(up, atStart: true)
+        NSApp.postEvent(down, atStart: true)
+        while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(),
+                                          inMode: .default, dequeue: true) {
+            NSApp.sendEvent(event)
+        }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(1))
+        while clicks == 0 && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(clicks == 1)
+    }
+}

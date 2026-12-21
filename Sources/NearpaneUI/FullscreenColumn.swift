@@ -9,6 +9,7 @@ struct FullscreenColumn {
     let travel: CGFloat
     let workspaceWidth: CGFloat
     let defaultFraction: CGFloat
+    let railHeight: CGFloat
 
     init?(screen: ScreenGeometry, settings: DisplaySettings, buttons: Int, obstacles: [SurfaceRect],
           musicOnly: Bool = false) {
@@ -45,7 +46,60 @@ struct FullscreenColumn {
         bounds = best
         let selector = DualSurfacePolicy.buttonBoardExtent(itemCount: buttons, horizontal: false,
             showsOverflow: false, thickness: WorkbenchViewport.columnWidth)
+        railHeight = min(best.height, selector)
         travel = max(0, best.height - max(selector, 144))
+    }
+
+    /// Automatic placement only. Unlike screen cutouts, application controls
+    /// are soft obstacles: never hide the strip or restrict the user's drag.
+    /// A saved position is an aim point on the *whole* travel, not on the gap
+    /// left over by whichever app happened to be in front at save time.
+    func automaticFraction(preferred: Double?, controls: [SurfaceRect], previous: Double? = nil,
+                           occupiedHeight: CGFloat? = nil) -> CGFloat {
+        guard travel > 0, railHeight > 0 else { return defaultFraction }
+        let height = min(bounds.height, max(railHeight, occupiedHeight ?? 0))
+        let minTop = max(bounds.minY + height, bounds.maxY - travel)
+        let maxTop = bounds.maxY
+        let topInset = min(76, (maxTop - minTop) * 0.24)
+        let bottomInset = min(60, (maxTop - minTop) * 0.20)
+        let preferredY = preferred.map { top($0) }
+            ?? (defaultFraction == 0 ? maxTop - topInset : minTop + bottomInset)
+        let aim = min(maxTop, max(minTop, preferredY.rounded()))
+        let width = min(bounds.width, WorkbenchViewport.columnWidth)
+        let strip = CGRect(x: side == .left ? bounds.minX : bounds.maxX - width, y: bounds.minY,
+                           width: width, height: bounds.height)
+        var blocked: [CGRect] = []
+        var candidates = [aim, maxTop, minTop]
+        for control in controls {
+            guard control.geometry.isValid else { continue }
+            let overlap = strip.intersection(CGRect(x: control.x, y: control.y,
+                                                    width: control.width, height: control.height))
+            guard !overlap.isNull, !overlap.isEmpty else { continue }
+            blocked.append(overlap)
+            // Each legal interval ends at an obstacle edge. Include both
+            // sides even when a bottom toolbar is adjacent to a floating one.
+            candidates += [floor(overlap.minY), ceil(overlap.maxY + height)]
+        }
+        func obstruction(_ y: CGFloat) -> CGFloat {
+            let box = CGRect(x: strip.minX, y: y - height, width: strip.width, height: height)
+            return blocked.reduce(0) { total, rect in
+                let hit = box.intersection(rect)
+                return total + (hit.isNull ? 0 : hit.width * hit.height)
+            }
+        }
+        // Once an unobstructed spot is found, removing transient controls must
+        // not pull the target back out from under a returning pointer.
+        if let previous, top(previous) >= minTop, obstruction(top(previous)) == 0 { return previous }
+        var best = aim
+        var least = obstruction(aim)
+        for y in candidates where y >= minTop && y <= maxTop {
+            let score = obstruction(y)
+            if score < least || (score == least && (abs(y - aim), -y) < (abs(best - aim), -best)) {
+                least = score
+                best = y
+            }
+        }
+        return min(1, max(0, (maxTop - best) / travel))
     }
 
     func fraction(at top: CGFloat) -> CGFloat {
@@ -71,8 +125,8 @@ struct FullscreenColumn {
     }
 }
 
-/// Only the screen-facing padding is draggable. The button rectangles and
-/// inner vertical scrolling remain untouched, including in a short viewport.
+/// Native cursor strip for the outer rim. BoardDragGesture also handles
+/// whitespace between controls without intercepting scrolling or text edits.
 @MainActor final class ColumnDragMargin: PanelDragMargin {
     var changed: ((CGFloat, Bool) -> Void)?
     private var origin: (top: CGFloat, pointer: CGFloat)?

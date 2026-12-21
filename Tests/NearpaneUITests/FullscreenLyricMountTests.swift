@@ -25,15 +25,18 @@ import LyricPlayback
         #expect(lyrics.module.model.isVisible)
         #expect(lyrics.showVerificationControls())
         lyrics.module.model.panelInteractionActive = true
+        lyrics.module.model.seekPreviewMS = 12_345
         lyrics.setMounted(false, surface: ordinary)
         #expect(lyrics.module.model.isVisible)
         #expect(lyrics.module.model.controlsVisible)
+        #expect(lyrics.module.model.seekPreviewMS == 12_345)
         // Duplicate disappearance is harmless and cannot remove another view's token.
         lyrics.setMounted(false, surface: ordinary)
         #expect(lyrics.module.model.isVisible)
         #expect(lyrics.module.model.controlsVisible && lyrics.module.model.panelInteractionActive)
         lyrics.setMounted(false, surface: fullscreen)
         #expect(!lyrics.module.model.isVisible)
+        #expect(lyrics.module.model.seekPreviewMS == nil)
         #expect(!lyrics.module.model.controlsVisible && !lyrics.module.model.panelInteractionActive)
         lyrics.setMounted(true, surface: ordinary)
         #expect(lyrics.module.model.isVisible && !lyrics.module.model.controlsVisible)
