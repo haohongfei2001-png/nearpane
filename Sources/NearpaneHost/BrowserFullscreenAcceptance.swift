@@ -536,6 +536,8 @@ import NearpaneUI
                     abs(initialRail.maxY - surface.frame.maxY - 86) <= 1
             }
             let rail = surface.frame
+            guard let loweredFraction = host.panelPresentationSettings(on: displayID).fullscreenTools.verticalFraction
+            else { throw Failure("The browser rail drag was not persisted") }
             receipt["draggedColumn"] = ["initial": NSStringFromRect(initialRail), "moved": NSStringFromRect(rail)]
             try require("real-fullscreen-drag-keeps-side-and-focus",
                 panel() === surface && surface.windowNumber == railNumber && focusRetained() &&
@@ -582,7 +584,11 @@ import NearpaneUI
                 browserState().map { $0.fullscreen && near($0.frame, initialFull) } == true)
             try await ExperienceV23Acceptance.drag(in: surface, from: lowered, to: grip, trackingPanel: true)
             try await wait("fullscreen-drag-back") {
-                host.panelPresentationSettings(on: displayID).fullscreenTools.verticalFraction == 0 && near(surface.frame, initialRail)
+                // Automatic placement leaves room for browser chrome. Dragging
+                // back restores the observed origin, which need not be the top.
+                guard let saved = host.panelPresentationSettings(on: displayID).fullscreenTools.verticalFraction
+                else { return false }
+                return saved >= 0 && saved < loweredFraction && near(surface.frame, initialRail)
             }
             try require("real-drag-back-keeps-the-browser-fullscreen", panel() === surface && focusRetained() &&
                 browserState().map { $0.fullscreen && near($0.frame, initialFull) } == true)

@@ -375,6 +375,7 @@ enum UnifiedWorkbenchAcceptance {
                         let middleSelection = NSRange(location: 4, length: 2)
                         restored.setSelectedRange(middleSelection)
                         try await activateCamera(in: panel, name: "selected-text-camera-starts-once")
+                        try await cancelCamera(in: panel, name: "selected-text-camera-restores-selector")
                         try await selectDomain(BuiltinCatalog.memo, in: panel)
                         try check("domain-switch-retains-native-selection", !modules.tray.captureSessionActive &&
                                   modules.tray.captureSelection == nil && nativeTextEditor("quick-notes-editor", in: panel)?.selectedRange() == middleSelection,
