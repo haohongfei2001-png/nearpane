@@ -43,6 +43,32 @@ struct FilteredScreenshotCaptureTests {
         InteractiveScreenshotFilteredCapture.clearRetiredCapture(retired, ifCurrent: &current)
         #expect(current === successor)
     }
+    @Test func newlyOpenedWindowCanHighlightOnFirstMoveWithoutPiercingUnknownSurfaces() {
+        let point = CGPoint(x: 40, y: 40)
+        let base = InteractiveScreenshotWindow(id: 21, ownerPID: 228, rect: CGRect(x: 0, y: 0, width: 120, height: 120))
+        let popup = InteractiveScreenshotWindow(id: 35, ownerPID: 450, rect: CGRect(x: 20, y: 20, width: 60, height: 50))
+        var rows = [base]
+        var now: TimeInterval = 20
+        var nativeID: UInt32 = 21
+        var reads = 0
+        let controller = InteractiveScreenshotController(
+            outputDirectory: FileManager.default.temporaryDirectory,
+            permission: InteractiveScreenshotPermission(), capturer: InteractiveScreenshotSystemCapture(),
+            displays: { [] }, windows: { reads += 1; return rows }, presentsPanels: false,
+            windowHit: { _ in nativeID }, windowUptime: { now })
+        #expect(controller.window(at: point) == base)
+        now += 0.008
+        rows = [popup, base]
+        nativeID = popup.id
+        #expect(controller.window(at: point) == popup)
+        nativeID = 77
+        for _ in 0..<120 { #expect(controller.window(at: point) == nil) }
+        #expect(reads == 2)
+        now += 0.1
+        #expect(controller.window(at: point) == nil)
+        #expect(reads == 3)
+    }
+
     @Test func nativeHitRefreshesKnownMovingWindowWithoutSelectingThroughUnknownHit() throws {
         let first = InteractiveScreenshotWindow(id: 19, ownerPID: 228, rect: CGRect(x: 0, y: 0, width: 80, height: 80))
         let moved = InteractiveScreenshotWindow(id: 19, ownerPID: 228, rect: CGRect(x: 100, y: 0, width: 80, height: 80))
