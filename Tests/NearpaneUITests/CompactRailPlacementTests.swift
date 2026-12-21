@@ -11,6 +11,30 @@ struct CompactRailPlacementTests {
             windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
     }
 
+    @Test func temporaryThumbnailsCannotRescaleOrTrapTheSavedRailPosition() throws {
+        let screen = CGRect(x: -800, y: -200, width: 800, height: 1250)
+        let strip = CGRect(x: -68, y: screen.minY, width: 68, height: screen.height)
+        let obstacle = CGRect(x: -78, y: 390, width: 78, height: 140)
+        func travel(_ obstacles: [CGRect]) -> CompactRailTravel {
+            let slots = StageManagerPanelPlacement.verticalSlots(for: strip, in: screen,
+                avoiding: obstacles, minimumHeight: 128)
+            return CompactRailTravel(band: strip, slots: slots, compactHeight: 128, height: 128, keyOffset: 0)
+        }
+        let plain = travel([])
+        let split = travel([obstacle])
+        #expect(split.slots.count == 2)
+        for top: CGFloat in [938, 205] {
+            let fraction = try #require(plain.fraction(top: top))
+            #expect(split.fraction(top: top) == fraction)
+            #expect(split.origin(for: fraction) == top - 128)
+        }
+        let blocked = try #require(plain.fraction(top: 500))
+        let clamped = strip.offsetBy(dx: 0, dy: split.origin(for: blocked) - strip.minY)
+        let frame = CGRect(origin: clamped.origin, size: CGSize(width: 68, height: 128))
+        #expect(!frame.intersects(obstacle.insetBy(dx: 0, dy: -DesktopWorkArea.avoidanceClearance)))
+        #expect(plain.origin(for: blocked) == 372)
+    }
+
     @Test func movesFromKeyPaddingOnEachEdgeWithoutChangingTheOtherDisplayOrNormalAnchor() async throws {
         _ = NSApplication.shared
         let store = MemoryConfigurationStore()

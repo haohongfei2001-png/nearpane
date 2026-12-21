@@ -44,6 +44,15 @@ enum StageManagerPanelPlacement {
             ?? CGRect(x: desired.minX, y: origin, width: desired.width, height: 0)
     }
 
+    /// Manual placement can reach both sides of a thumbnail. Keep the same
+    /// clearance as automatic placement, without locking the rail to one gap.
+    static func verticalSlots(for desired: CGRect, in visible: CGRect, avoiding thumbnails: [CGRect],
+                              minimumHeight: CGFloat) -> [CGRect] {
+        guard valid(desired), valid(visible), minimumHeight > 0 else { return [] }
+        return gaps(in: desired, rails: obstacles(in: visible, thumbnails: thumbnails), clearance: clearance)
+            .filter { $0.height >= minimumHeight }
+    }
+
     /// A horizontal board keeps its configured thickness and edge. Only
     /// thumbnails crossing that strip can reduce the available horizontal span.
     static func availableWidth(for desired: CGRect, in visible: CGRect, avoiding thumbnails: [CGRect]) -> CGRect {

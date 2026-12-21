@@ -146,7 +146,8 @@ struct FullscreenControlProbe: Equatable, Sendable {
                 valid: @escaping @MainActor () -> Bool,
                 changed: @escaping @MainActor () -> Void) -> Task<Void, Never>? {
         guard let probe, !rail.isEmpty, read == nil, now >= nextRead else { return nil }
-        if anchor == nil { anchor = rail }
+        let initialRead = anchor == nil
+        if initialRead { anchor = rail }
         let initial = anchor ?? rail
         nextRead = now + 0.95
         let task = Task.detached(priority: .utility) { reader(probe, initial, rail) }
@@ -156,6 +157,7 @@ struct FullscreenControlProbe: Equatable, Sendable {
             guard let self, !task.isCancelled, self.probe == probe else { return }
             read = nil
             guard valid(), let result else { return }
+            if initialRead && result.isEmpty { nextRead = now + 0.20 }
             // A momentary AX gap while changing tabs must not cause a jump.
             if result.isEmpty && !controls.isEmpty && !previousMiss {
                 previousMiss = true

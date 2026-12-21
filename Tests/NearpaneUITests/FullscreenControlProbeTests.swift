@@ -62,6 +62,24 @@ struct FullscreenControlProbeTests {
         #expect(probe.samples(anchor: .null, rail: .zero).isEmpty)
     }
 
+    @Test @MainActor func emptyFirstReadAllowsOnlyOneEarlyRetryForALateToolbar() async throws {
+        let monitor = FullscreenControlMonitor()
+        monitor.reset(to: owner())
+        let rail = CGRect(x: 1200, y: 140, width: 68, height: 188)
+        func read(_ now: TimeInterval) -> Task<Void, Never>? {
+            monitor.sample(rail: rail, now: now, reader: { _, _, _ in [] },
+                           valid: { true }, changed: { Issue.record("Empty results moved the rail") })
+        }
+        let initial = try #require(read(0))
+        await initial.value
+        #expect(read(0.1) == nil)
+        let settling = try #require(read(0.22))
+        await settling.value
+        #expect(read(0.5) == nil)
+        let steady = try #require(read(1.22))
+        await steady.value
+    }
+
     @Test @MainActor func lateReadsCannotRepositionANewOwnerOrAMovingPanel() async throws {
         let monitor = FullscreenControlMonitor()
         let rail = CGRect(x: 1200, y: 140, width: 68, height: 188)

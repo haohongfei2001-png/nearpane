@@ -7,7 +7,17 @@ import NearpaneCore
 /// A maximized window, an occluded panel or an incomplete read alone cannot
 /// qualify. Never inspect window names or pixels.
 struct ExcludedSidebarPresentation {
-    private var previous: (pid: pid_t, content: UInt32, panel: UInt32)?
+    private struct Witness: Equatable {
+        let pid: pid_t
+        let content, panel: UInt32
+        let display: String
+        let bounds: CGRect
+    }
+    private var previous: Witness?
+    private var firstSeen: TimeInterval = 0
+    private(set) var tracking = false
+    var needsConfirmation: Bool { previous != nil && !tracking }
+    static let settlingTime: TimeInterval = 0.16
 
     static func missingFromActiveSpace(_ panel: Int, numbers: [NSNumber]?) -> Bool {
         guard panel > 0, let numbers, !numbers.isEmpty else { return false }
@@ -15,12 +25,15 @@ struct ExcludedSidebarPresentation {
     }
 
     mutating func resolve(rows: [[String: Any]]?, bounds: CGRect, front: pid_t,
-                          ordinaryPanel: UInt32?, continuing: Bool) -> Bool {
-        let prior = continuing ? previous : nil
+                          ordinaryPanel: UInt32?, display: String, now: TimeInterval) -> Bool {
+        let prior = previous
+        let wasTracking = tracking
         previous = nil
+        tracking = false
         // The ordinary panel is withdrawn after switching to the rail.
         // Only the same foreground window can continue that presentation.
-        guard let panel = ordinaryPanel ?? prior?.panel, panel > 0,
+        guard now.isFinite, !display.isEmpty, let panel = ordinaryPanel ?? prior?.panel, panel > 0,
+              ordinaryPanel != nil || (wasTracking && prior?.display == display && prior?.bounds == bounds),
               front > 0, front != getpid(), !bounds.isEmpty, let rows else { return false }
         var content: UInt32?
         for row in rows {
@@ -37,8 +50,13 @@ struct ExcludedSidebarPresentation {
         }
         guard let content, content > 0, ordinaryPanel != nil ||
             (prior?.pid == front && prior?.content == content) else { return false }
-        previous = (front, content, panel)
-        return true
+        // WindowServer may report a transitional fullscreen-sized window
+        // for just one sample. Never withdraw a sidebar on this first hint.
+        let candidate = Witness(pid: front, content: content, panel: panel, display: display, bounds: bounds)
+        previous = candidate
+        if prior != candidate || now < firstSeen { firstSeen = now }
+        tracking = now - firstSeen >= Self.settlingTime
+        return tracking
     }
 }
 
@@ -229,6 +247,7 @@ struct ExcludedSidebarPresentation {
     }
 
     var isVisible: Bool { visibleOn != nil }
+    func hasNativePresentation(on display: String) -> Bool { transitions[display]?.phase == .native }
     var isCollapsed: Bool { visibleOn.map { transitions[$0]?.toolsOpen != true } ?? false }
 
     /// Used by the status menu as well as the rail; both operate the one panel.
@@ -345,8 +364,12 @@ struct ExcludedSidebarPresentation {
         if targetChanged { sampleControls() }
         if expiry == nil {
             expiry = Task { [weak self] in
+                // A window can finish its transition before it publishes its
+                // toolbar. Make one early recheck, then use the normal cadence.
+                var settling = true
                 while !Task.isCancelled {
-                    do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                    do { try await Task.sleep(for: .milliseconds(settling ? 220 : 1000)) } catch { return }
+                    settling = false
                     guard let self, let id = self.visibleOn else { return }
                     if self.transitions[id]?.presentsOwnTools != true || !self.safe(id) {
                         self.hide(); return

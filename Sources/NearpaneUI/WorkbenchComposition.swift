@@ -85,14 +85,19 @@ struct WorkbenchResizeGeometry {
 /// The position refers to the original compact key stack. A larger editor
 /// can grow inward and vertically without overwriting the stored position.
 struct CompactRailTravel {
+    // Persist against the whole display, not a transient gap between
+    // Stage Manager thumbnails. Changing a distant gap must not move us.
     let band: CGRect
+    let slots: [CGRect]
     let compactHeight: CGFloat
     let height: CGFloat
     let keyOffset: CGFloat
     var travel: CGFloat { max(0, band.height - compactHeight) }
     func origin(for fraction: Double) -> CGFloat {
         let wantedTop = band.maxY - (min(1, max(0, fraction)) * travel).rounded() + keyOffset
-        return min(band.maxY - height, max(band.minY, wantedTop - height))
+        let wanted = wantedTop - height
+        return slots.lazy.map { min($0.maxY - height, max($0.minY, wanted)) }
+            .min { abs($0 - wanted) < abs($1 - wanted) } ?? band.minY
     }
     func fraction(top: CGFloat) -> CGFloat? {
         guard top.isFinite, travel > 0, band.height > height else { return nil }
@@ -325,20 +330,15 @@ struct WorkbenchPlacement {
         let boundedX = min(visible.maxX - layout.width, max(visible.minX, x))
         var positionedY = y
         if column, layout.buttonBoard != nil {
-            var limits = band
-            if edge.isHorizontal {
-                // A minimized top/bottom sidebar also becomes a vertical
-                // selector. Its drag is not confined to the old strip height.
-                let footprint = CGRect(x: boundedX, y: visible.minY, width: layout.width, height: visible.height)
-                limits = StageManagerPanelPlacement.verticalBand(for: footprint, in: visible,
-                    avoiding: obstacles, anchor: edge == .bottom ? .bottom : .top)
-            }
+            let limits = CGRect(x: boundedX, y: visible.minY, width: layout.width, height: visible.height)
+            let slots = StageManagerPanelPlacement.verticalSlots(for: limits, in: visible,
+                avoiding: obstacles, minimumHeight: layout.height)
             let keyHeight = min(layout.height, layout.compactButtonExtent)
             let slack = layout.height - keyHeight
             let anchor: PanelAnchor = edge.isHorizontal ? (edge == .bottom ? .bottom : .top) : settings.anchor
             let offset = anchor == .bottom ? slack : (anchor == .center ? slack / 2 + layout.centeredCaptureOffset : 0)
-            let range = CompactRailTravel(band: limits, compactHeight: keyHeight, height: layout.height, keyOffset: offset)
-            railTravel = limits.height >= layout.height ? range : nil
+            let range = CompactRailTravel(band: limits, slots: slots, compactHeight: keyHeight, height: layout.height, keyOffset: offset)
+            railTravel = slots.isEmpty ? nil : range
             if let saved = settings.compactRailFraction, saved.isFinite, let railTravel {
                 positionedY = railTravel.origin(for: saved)
             }
