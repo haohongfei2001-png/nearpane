@@ -47,7 +47,9 @@ jobs:
         run: |
           mkdir -p "$NEARPANE_ROSTER_SAMPLE_DIR"
           set -o pipefail
-          bash scripts/test.sh --no-parallel 2>&1 | tee build/unified-workbench-evidence/swift-tests.log
+          # AppKit can stop SwiftPM's event loop with a zero exit code mid-suite.
+          bash scripts/test-native-appkit.sh --no-parallel 2>&1 | tee build/unified-workbench-evidence/swift-tests.log
+          grep -Eq 'Test run with [1-9][0-9]* tests?.* passed' build/unified-workbench-evidence/swift-tests.log
       - name: Preserve test diagnostics before packaging
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() }}
