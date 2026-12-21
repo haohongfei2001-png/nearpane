@@ -30,6 +30,17 @@ struct PublicBoundaryGeometryStability: Sendable {
         let uptime: TimeInterval
     }
     private var observations: [String: Observation] = [:]
+    private static let separation: TimeInterval = 0.3
+
+    /// Only an existing, ordinary sample can schedule the last read on quit.
+    /// An unavailable window or an old Space must never delay or release quit.
+    func confirmationDelay(for record: PublicBoundaryRecord, round: UInt64, desktopGeneration: UInt64,
+                           now: TimeInterval) -> TimeInterval? {
+        guard let first = observations[record.id], first.record == record,
+              first.round == round, first.desktopGeneration == desktopGeneration,
+              now.isFinite, now >= first.uptime, now - first.uptime <= 2 else { return nil }
+        return max(0, Self.separation - (now - first.uptime))
+    }
 
     mutating func reset() { observations.removeAll() }
     mutating func remove(_ key: String) { observations.removeValue(forKey: key) }
@@ -104,7 +115,7 @@ struct PublicBoundaryGeometryStability: Sendable {
         // but compare to the first frame and time. Replacing the anchor on
         // every event starves confirmation and also permits gradual drift.
         observations[record.id]?.round = round
-        guard uptime - previous.uptime >= 0.3 else { return false }
+        guard uptime - previous.uptime >= Self.separation else { return false }
         return true
     }
 

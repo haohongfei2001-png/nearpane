@@ -895,7 +895,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     }
 
     func finish(processes: [PublicBoundaryProcess], visibleAreas: [SurfaceRect],
-                preferenceRevision: UInt64, trusted: Bool) -> PublicBoundaryReport {
+                preferenceRevision: UInt64, trusted: Bool) async -> PublicBoundaryReport {
         needsFollowup = false
         recoveryGate.beginRecovery(preferenceRevision: preferenceRevision)
         do {
@@ -925,12 +925,48 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 guard ordinaryDesktop() else { return report(desktopPauseMessage()) }
             }
             try restore(windows: windows, visibleAreas: visibleAreas)
+            try await confirmLastUserMoves()
             if entries.isEmpty { releaseLease() }
             return report(entries.isEmpty ? "窗口已还原，避让已停止。" : recoveryMessage())
         } catch {
             return .init(managed: entries.count, pending: entries.count,
                 message: "窗口恢复记录尚未确认保存：" + error.localizedDescription, recoveryBlocked: true)
         }
+    }
+
+    /// If the *only* remaining work is confirming a later user move, let
+    /// this quit supply the second observation instead of showing a retry
+    /// panel for an already stationary window. Never repeat an AX write.
+    private func confirmLastUserMoves() async throws {
+        guard !entries.isEmpty, !recoveryCommitPending, needsFollowup else { return }
+        let round = observationRound, generation = desktopGate.generation
+        let pending = entries
+        let now = ProcessInfo.processInfo.systemUptime
+        var delay: TimeInterval = 0
+        for record in pending.values {
+            guard recoveryReasons[record.id] == .geometryUnsettled,
+                  let interval = userGeometry.confirmationDelay(for: record, round: round,
+                      desktopGeneration: generation, now: now) else { return }
+            delay = max(delay, interval)
+        }
+        if delay > 0 {
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+        }
+        guard !Task.isCancelled, AXIsProcessTrusted(), observationRound == round, pending == entries,
+              generation == desktopGate.generation, !recoveryCommitPending else { return }
+        desktopReading = nil
+        guard ordinaryDesktop() else { return }
+        observationRound &+= 1
+        var confirmed = [PublicBoundaryRecord]()
+        for record in pending.values {
+            guard let element = elementGenerations[record.id]?.element, recoverable(element, record: record),
+                  let current = frame(element), !record.owns(current),
+                  stableUserGeometry(record, element: element, current: current) else { continue }
+            confirmed.append(record)
+        }
+        guard !confirmed.isEmpty, !Task.isCancelled, ordinaryDesktop(),
+              desktopGate.generation == generation else { return }
+        try commitRetirements(confirmed)
     }
 
     private func releaseLease() {

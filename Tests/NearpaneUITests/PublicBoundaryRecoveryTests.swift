@@ -509,6 +509,29 @@ struct PublicBoundaryRecoveryTests {
         #expect(record.original.width == 1470 && moved.width == 900)
     }
 
+    @Test func quitCanOnlySpendTheRemainingConfirmationIntervalOnAFreshMove() throws {
+        var proof = PublicBoundaryGeometryStability()
+        let record = geometryRecord()
+        let moved = SurfaceRect(x: 20, y: 40, width: 900, height: 700)
+        let token = UUID()
+        func delay(_ now: Double, round: UInt64 = 3, desktop: UInt64 = 5) -> Double? {
+            proof.confirmationDelay(for: record, round: round, desktopGeneration: desktop, now: now)
+        }
+        #expect(delay(1) == nil)
+        let sample = PublicBoundaryRecoverySample(pid: record.pid, launch: record.launch, window: record.window, frame: moved)
+        let first = proof.observe(record: record, sample: sample, axFrame: moved, ordinaryConfirmed: true,
+                                  elementGeneration: token, desktopGeneration: 5, round: 3, uptime: 1)
+        #expect(!first)
+        let remaining = try #require(delay(1.2))
+        #expect(abs(remaining - 0.1) < 0.00001)
+        #expect(delay(1.5) == 0)
+        #expect(delay(1.2, round: 4) == nil && delay(1.2, desktop: 6) == nil)
+        #expect(delay(0.9) == nil && delay(3.1) == nil && delay(.nan) == nil)
+        let changed = proof.observe(record: record, sample: sample, axFrame: record.applied, ordinaryConfirmed: true,
+                                    elementGeneration: token, desktopGeneration: 5, round: 4, uptime: 1.4)
+        #expect(!changed && delay(1.4, round: 4) == nil)
+    }
+
     @Test func userGeometryProofCannotCrossAnOverviewElementOrRecordGeneration() {
         var proof = PublicBoundaryGeometryStability()
         let record = geometryRecord()
