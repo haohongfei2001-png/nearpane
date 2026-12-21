@@ -53,7 +53,7 @@ and build modes are not treated as a controlled speed comparison.
 
 ## Exact Swift failures
 
-Original output is preserved in [full-source/swift.log](full-source/swift.log).
+Original output is preserved in [full-source/swift.log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/full-source/swift.log).
 
 - `DesktopPreviewContinuityTests.cappedInventoryKeepsTheReadOnlyCardOnlyOnItsVerifiedDesktop(changedHome:)`:
   readiness expectation fails for both `changedHome=false` and `true` at line 38.
@@ -84,16 +84,16 @@ formal R4 latency result; its cause is not assigned to the new UI changes.
   `4a656f8918c8609de0c921166a95cb9a25f51ed35f3c441a19728d62dfc44c3e`.
 - [Full-source context artifact 15204032126](https://github.com/haohongfei2001-png/nearpane/actions/runs/46010109426/artifacts/15204032126): 25,458 bytes; independently verified SHA-256
   `02dd5840bfa48d46a40c0d97b05b617b9c3e892e782f0ad86302987c134ec61a`.
-- [provenance.json](provenance.json) maps every preserved byte-for-byte original
+- [provenance.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/provenance.json) maps every preserved byte-for-byte original
   to its artifact entry and SHA-256. Archive binaries are not duplicated here.
-- [Fast runtime](fast/runtime-summary.json), [product result](fast/product-result.json),
-  [R4 input](fast/r4-press-result.json), [phase log](fast/product.stderr.log),
-  [main-thread sample](fast/host-main-thread.sample.txt), [worker log](fast/worker.jsonl).
-- [Engine result](fast/engine-result.json), [engine phases](fast/engine.log),
-  [engine diagnostics](fast/engine.stderr.log), [worker lifecycle](fast/worker-lifecycle.json),
-  [fixture cleanup](fast/fixture-cleanup.json), [CI workspace cleanup](fast/ci-workspace-cleanup-receipt.json).
-- [Full source summary](full-source/summary.json), [Swift build stderr](full-source/swift.stderr.log),
-  [read-only console context](full-source/windowserver-context.json).
+- [Fast runtime](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/fast/runtime-summary.json), [product result](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/fast/product-result.json),
+  [R4 input](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/fast/r4-press-result.json), [phase log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/fast/product.stderr.log),
+  [main-thread sample](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/fast/host-main-thread.sample.txt), [worker log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/fast/worker.jsonl).
+- [Engine result](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/fast/engine-result.json), [engine phases](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/fast/engine.log),
+  [engine diagnostics](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/fast/engine.stderr.log), [worker lifecycle](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/fast/worker-lifecycle.json),
+  [fixture cleanup](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/fast/fixture-cleanup.json), [CI workspace cleanup](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/fast/ci-workspace-cleanup-receipt.json).
+- [Full source summary](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/full-source/summary.json), [Swift build stderr](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/full-source/swift.stderr.log),
+  [read-only console context](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/full-source/windowserver-context.json).
 
 ## Continue on the same PR
 
@@ -132,9 +132,9 @@ construction sample; it does not replace either observation. Product, fixture
 and CI-owned desktop cleanup are confirmed. Later product scenarios remain
 `NOT_RUN`.
 
-Original full receipts: [runtime](full/runtime-summary.json),
-[engine](full/engine-result.json), [product](full/product-result.json),
-[R4 press](full/r4-press-result.json), [phase log](full/product.stderr.log),
-[Host sample](full/host-main-thread.sample.txt), [candidate](full/candidate.json),
-[fixture cleanup](full/fixture-cleanup.json),
-[CI-owned desktop cleanup](full/ci-workspace-cleanup-receipt.json).
+Original full receipts: [runtime](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/full/runtime-summary.json),
+[engine](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/full/engine-result.json), [product](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/full/product-result.json),
+[R4 press](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/full/r4-press-result.json), [phase log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/full/product.stderr.log),
+[Host sample](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/full/host-main-thread.sample.txt), [candidate](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/full/candidate.json),
+[fixture cleanup](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/full/fixture-cleanup.json),
+[CI-owned desktop cleanup](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-d230e38c-latency/full/ci-workspace-cleanup-receipt.json).

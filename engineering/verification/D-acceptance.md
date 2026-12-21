@@ -10,7 +10,7 @@
 | [C：Riftlet](C-riftlet.md) | `4498ed25b7bd1edb291d1c8318f2f616fc2bc8e3` | 58/58；Debug。真实队列、捕获/目录收录、点击选草稿、回执与恢复；外部传输用合成目标。 |
 | D：统一验收 | 包含本收据的 `test(host): verify the integrated panel and packaged domains`（父提交为 C） | 64/64；Debug、Release 开发包均从成品内执行离线资源检查。独立 Host 模式 49/49，Debug 打包通过。 |
 
-[逐阶段实际变更文件](changes.txt)。完整 D SHA 可由 `git log -1 --format=%H -- engineering/verification/D-acceptance.md` 取得。环境：arm64，macOS 27.0 (26A428)，Apple Swift 6.4，Command Line Tools。整合包二进制及 plist 最低系统为 26.0；独立 Host 为 14.0。这是部署下限，不是对所有这些版本的实机验收。
+[逐阶段实际变更文件](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/changes.txt)。完整 D SHA 可由 `git log -1 --format=%H -- engineering/verification/D-acceptance.md` 取得。环境：arm64，macOS 27.0 (26A428)，Apple Swift 6.4，Command Line Tools。整合包二进制及 plist 最低系统为 26.0；独立 Host 为 14.0。这是部署下限，不是对所有这些版本的实机验收。
 
 | 验收项 | 操作及证据 |
 | --- | --- |

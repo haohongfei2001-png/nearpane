@@ -12,9 +12,9 @@ These receipts concern the **Spaces module's existing hidden-Space R4 path**. Th
 
 ## Original source failure
 
-[The source summary](source/summary.json) records **180 Rust tests passed**, but **Swift exit 1 / FAIL**. C file-identity build/test, worker build/protocol and the remaining source checks record PASS. The early context artifact has no original C stdout or Swift XML; no C case count or Swift function/parameter pass count is invented here.
+[The source summary](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-10195c7e-latency/source/summary.json) records **180 Rust tests passed**, but **Swift exit 1 / FAIL**. C file-identity build/test, worker build/protocol and the remaining source checks record PASS. The early context artifact has no original C stdout or Swift XML; no C case count or Swift function/parameter pass count is invented here.
 
-[The complete original Swift stderr](source/swift.stderr.log) records three related Swift 6 diagnostics for the nested `rejected` helper in `StageWindowEngineHost.swift`:
+[The complete original Swift stderr](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-10195c7e-latency/source/swift.stderr.log) records three related Swift 6 diagnostics for the nested `rejected` helper in `StageWindowEngineHost.swift`:
 
 | Source location | Compiler diagnostic |
 | --- | --- |
@@ -22,13 +22,13 @@ These receipts concern the **Spaces module's existing hidden-Space R4 path**. Th
 | Line 700, reading `phase` | Reference to captured variable in concurrently executing code |
 | Line 705, mutating `permittedRejection` | Mutation of captured variable in concurrently executing code |
 
-The compiler repeats these diagnostics across compilation units. Repeated log lines are not separate failing tests. [Swift stdout](source/swift.log) is only 44 bytes and contains no executed test suite. Consequently the earlier revision's 228 passing functions, one skipped function and 16 parameter executions do not apply to this revision.
+The compiler repeats these diagnostics across compilation units. Repeated log lines are not separate failing tests. [Swift stdout](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-10195c7e-latency/source/swift.log) is only 44 bytes and contains no executed test suite. Consequently the earlier revision's 228 passing functions, one skipped function and 16 parameter executions do not apply to this revision.
 
 The fast job independently records **failure** for `Build the same R4 Host for earlier native feedback`. Its later `Foreign-window Spaces and production R4 receipts` step succeeds with engine-only output. A later runtime phase label cannot overturn the failed build step.
 
 ## Fast: engine passes; product is absent
 
-[The original runtime summary](fast/runtime-summary.json) records:
+[The original runtime summary](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-10195c7e-latency/fast/runtime-summary.json) records:
 
 | Scope | Actual result |
 | --- | --- |
@@ -40,10 +40,10 @@ The fast job independently records **failure** for `Build the same R4 Host for e
 
 There is no Host `product-result.json`, actual R4 input receipt, worker-request priority trace or group-choice/permitted-rejection runtime trace in this artifact. No product cleanup or physical product return receipt is synthesized for an unstarted Host.
 
-[The engine result](fast/engine-result.json) separately records **`FOREIGN_ENGINE_PASS / verified`**, **26 foreign-window hide/restore request attempts**, and cleanup=true. [The complete engine stderr](fast/engine.stderr.log) preserves the new native `callID`, absolute uptime and Open substep instrumentation exercised by the direct engine. Those C traces do not exercise the uncompiled Swift worker-request path or Host guard diagnostics. [Both fixture quit commands](fast/fixture-cleanup.json) exit 0, and [CI workspace cleanup](fast/ci-workspace-cleanup-receipt.json) reports cleanup=true.
+[The engine result](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-10195c7e-latency/fast/engine-result.json) separately records **`FOREIGN_ENGINE_PASS / verified`**, **26 foreign-window hide/restore request attempts**, and cleanup=true. [The complete engine stderr](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-10195c7e-latency/fast/engine.stderr.log) preserves the new native `callID`, absolute uptime and Open substep instrumentation exercised by the direct engine. Those C traces do not exercise the uncompiled Swift worker-request path or Host guard diagnostics. [Both fixture quit commands](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-10195c7e-latency/fast/fixture-cleanup.json) exit 0, and [CI workspace cleanup](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-10195c7e-latency/fast/ci-workspace-cleanup-receipt.json) reports cleanup=true.
 
 ## Provenance and pending receipts
 
-[provenance.json](provenance.json) records verified exact-head artifact ZIP and per-file hashes: source context **15223744848** and fast **15224663389**. All copied files retain their original bytes; the job-step interpretation is explicitly marked as derived API metadata. No binaries or candidate ZIP are committed.
+[provenance.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-10195c7e-latency/provenance.json) records verified exact-head artifact ZIP and per-file hashes: source context **15223744848** and fast **15224663389**. All copied files retain their original bytes; the job-step interpretation is explicitly marked as derived API metadata. No binaries or candidate ZIP are committed.
 
 Full and diagnostics originals are **pending at this initial archive** and will be appended separately if available. This directory claims no result for them and no pass for the subsequent actor-isolation correction. The next useful gate is compiling the corrected exact source, then observing actual R4 behavior and confirmed restoration under the unchanged checks and deadlines.

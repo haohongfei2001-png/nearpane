@@ -69,6 +69,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() }}
         with:
+          retention-days: 14
           name: Nearpane-quick-notes-source-diagnostics
           path: |
             build/quick-notes-evidence
@@ -98,6 +99,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() && hashFiles('Nearpane-quick-notes-candidate.zip') != '' }}
         with:
+          retention-days: 14
           name: Nearpane-quick-notes-candidate
           path: Nearpane-quick-notes-candidate.zip
           if-no-files-found: error
@@ -117,6 +119,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
+          retention-days: 14
           name: Nearpane-quick-notes-evidence
           path: |
             build/quick-notes-evidence

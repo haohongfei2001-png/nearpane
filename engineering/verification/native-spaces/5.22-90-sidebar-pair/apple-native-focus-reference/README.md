@@ -1,8 +1,8 @@
 # 当前桌面选窗的 Apple 原生对照
 
-**原生速度对照 NOT_RUN。** 正式 5.22（90）`f7997a7` 的十次同应用选窗均有原始点击、实呈目标画面、目标编辑器按键以及夹具和文件读回。以鼠标按下为起点，十次样本的首个目标画面 P95 区间是 207.96–234.81 ms，第一条实收测试键 P95 区间是 846.50–855.22 ms。后一个区间包含验收程序等待、随后才提供测试键的时间。本包缺少当时的显示刷新率、减少动态效果设置和预先固定的键入时机；也缺少 Apple 对应点击。原生延迟、速度优劣以及合同 P95 差值均未取得。[逐次回放](qualification.json) · [正式安装和原始收据](../final-installed/manifest.json)
+**原生速度对照 NOT_RUN。** 正式 5.22（90）`f7997a7` 的十次同应用选窗均有原始点击、实呈目标画面、目标编辑器按键以及夹具和文件读回。以鼠标按下为起点，十次样本的首个目标画面 P95 区间是 207.96–234.81 ms，第一条实收测试键 P95 区间是 846.50–855.22 ms。后一个区间包含验收程序等待、随后才提供测试键的时间。本包缺少当时的显示刷新率、减少动态效果设置和预先固定的键入时机；也缺少 Apple 对应点击。原生延迟、速度优劣以及合同 P95 差值均未取得。[逐次回放](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/native-spaces/5.22-90-sidebar-pair/apple-native-focus-reference/qualification.json) · [正式安装和原始收据](../final-installed/manifest.json)
 
-两个问题需要各自的 Apple 数据。旧双窗变色账本里，三个 SCK 通道归属于两个夹具源窗和一个正式 Nearpane 面板。独立观察曾见 Mission Control，收据为 `linkedFixtureButton=false`。从该账本可归属的 Apple 缩略图呈现样本共零个。[变色账本核查](../../5.22-90-active-display-previews/apple-reference/qualification.json) · [系统观察原行](../../5.22-90-active-display-previews/apple-reference/mission-observation.jsonl)
+两个问题需要各自的 Apple 数据。旧双窗变色账本里，三个 SCK 通道归属于两个夹具源窗和一个正式 Nearpane 面板。独立观察曾见 Mission Control，收据为 `linkedFixtureButton=false`。从该账本可归属的 Apple 缩略图呈现样本共零个。[变色账本核查](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/native-spaces/5.22-90-active-display-previews/apple-reference/qualification.json) · [系统观察原行](../../5.22-90-active-display-previews/apple-reference/mission-observation.jsonl)
 
 ## 只读回放
 

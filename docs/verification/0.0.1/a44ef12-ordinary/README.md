@@ -8,14 +8,14 @@ The final signed application captured two overlapping windows of one owned fixtu
 
 | Unmodified product image | Native dimensions | SHA-256 |
 | --- | --- | --- |
-| [ALPHA](owned-alpha.png) | 802 × 586 | `5e163f6d65ce4b3cdb28ccf57c35703031390f4112fa0c03377d190575dae545` |
-| [BETA](owned-beta.png) | 882 × 646 | `a7aba3923f270996e6bd43f90327b04b06e392b208ac5c29ceb422010340f59f` |
+| [ALPHA](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/0.0.1/a44ef12-ordinary/owned-alpha.png) | 802 × 586 | `5e163f6d65ce4b3cdb28ccf57c35703031390f4112fa0c03377d190575dae545` |
+| [BETA](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/0.0.1/a44ef12-ordinary/owned-beta.png) | 882 × 646 | `a7aba3923f270996e6bd43f90327b04b06e392b208ac5c29ceb422010340f59f` |
 
 Both images naturally left the default visible area after their individual 120-second intervals and remained stored. A real 48-pixel downward wheel event exposed the historical BETA/ALPHA row without a camera button; a real upward wheel event returned to the compact latest end. The board changed between its ordinary 52 pt and historical 144 pt viewports. This was continuous native scrolling, not a history-mode or page command.
 
 ## Actual historical file-URL drag
 
-The unchanged signed application dragged both expired images into an owned native editable drop receiver. The receiver independently read the actual file URLs, bytes, SHA-256 and image dimensions; both were correct and two distinct received items remained visible in the [original native receiver image](owned-history-drop-received-two.png). Every observed queue table was identical before and after each drag, including assets, operations, reselections, handled attachments and upload starts. Dragging did not also trigger an attachment click.
+The unchanged signed application dragged both expired images into an owned native editable drop receiver. The receiver independently read the actual file URLs, bytes, SHA-256 and image dimensions; both were correct and two distinct received items remained visible in the [original native receiver image](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/0.0.1/a44ef12-ordinary/owned-history-drop-received-two.png). Every observed queue table was identical before and after each drag, including assets, operations, reselections, handled attachments and upload starts. Dragging did not also trigger an attachment click.
 
 The first gesture returned `EVENTS_POSTED`. During the second gesture, an Apple screen-access confirmation became foreground; the input guard recorded `INCOMPLETE / dropTargetChanged` and released its held mouse button. That original interruption is retained. The receiver nevertheless independently recorded acceptance of the correct second file. This is a verified delivery result, not a claim that the second input guard returned success. No automatic retry was performed.
 
@@ -31,4 +31,4 @@ The original private failure PNG has SHA-256 `b5ded60ab8b71fa93d6abed8fa203f49e2
 
 Before normal exit, all original **11 asset rows** and **20 image files** matched their pretrial values/bytes. Only the two owned test captures were added; the failed historical click changed the owned BETA presentation revision. The application exited normally and no NearpaneHost remained. A reviewed three-way cleanup restored only the two original 101 module containers with their paired receipts, retaining current user data, configuration, all unlisted preferences and the original profile/lock inodes. No whole-profile rollback was performed.
 
-The public images above contain only owned fixture content and are original file bytes. [Private evidence digests](private-evidence-digests.json) identify the retained native input and observation receipts without publishing ordinary user data.
+The public images above contain only owned fixture content and are original file bytes. [Private evidence digests](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/0.0.1/a44ef12-ordinary/private-evidence-digests.json) identify the retained native input and observation receipts without publishing ordinary user data.

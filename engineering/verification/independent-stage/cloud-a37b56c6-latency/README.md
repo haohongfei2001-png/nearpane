@@ -21,11 +21,11 @@ The cloud receipts identify kernel `26A434`, SIP disabled, and `exactTarget=fals
 
 ## Source failure is independent from the runtime result
 
-[source/summary.json](source/summary.json) records Rust `FAIL / exit 101` and Swift `FAIL / exit 1`. Worker build, worker protocol, evidence, read-only context and native diagnostic checks passed. The early context artifact did not contain the Rust logs; the completed full artifact now supplies the original [rust.stderr.log](source/rust.stderr.log), [rust.log](source/rust.log), and [rust.json](source/rust.json).
+[source/summary.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/source/summary.json) records Rust `FAIL / exit 101` and Swift `FAIL / exit 1`. Worker build, worker protocol, evidence, read-only context and native diagnostic checks passed. The early context artifact did not contain the Rust logs; the completed full artifact now supplies the original [rust.stderr.log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/source/rust.stderr.log), [rust.log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/source/rust.log), and [rust.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/source/rust.json).
 
 Rust failed to compile the test target: `src/spaces/tests.rs:287` accesses `changed.number`, `changed.pid`, and `changed.birth` while `changed` is an `Option<spaces::Window>`, producing three `E0609` errors. No Rust tests ran successfully in this source gate. This diagnosis is now present in the exact cloud artifact, independent of the separate target-Mac reproduction. The production library/worker and full candidate builds still succeeded.
 
-[source/swift.log](source/swift.log) contains:
+[source/swift.log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/source/swift.log) contains:
 
 ```text
 inputChangedDuringTheFinalPhysicalReadCannotPublishItsResult()
@@ -38,7 +38,7 @@ The explicit skip was `observeSignedInactiveSiblingAcrossItsOwnMinimizeAndRestor
 
 ## Fast input, partial HIDE, and confirmed restoration
 
-Raw receipts: [product-result.json](fast/product-result.json), [product.stderr.log](fast/product.stderr.log), [actual AXPress result](fast/r4-press-c8e34eda-c813-46cd-9cf8-e65a29763605.result.json), and [worker trace](fast/spaces-worker-6138d6a2-5025-4502-af70-c277f755ebb7.jsonl).
+Raw receipts: [product-result.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/fast/product-result.json), [product.stderr.log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/fast/product.stderr.log), [actual AXPress result](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/fast/r4-press-c8e34eda-c813-46cd-9cf8-e65a29763605.result.json), and [worker trace](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/fast/spaces-worker-6138d6a2-5025-4502-af70-c277f755ebb7.jsonl).
 
 Times in the following table are native `ProcessInfo.systemUptime` seconds from this one cloud runner. The `R4AccessibilityButton` event is a later acknowledgement; actual input is the helper receipt's `inputUptime`.
 
@@ -63,7 +63,7 @@ The product worker completed its launch canary. Two matching home samples were o
 
 ## Scheduling evidence
 
-[fast/timing-analysis.json](fast/timing-analysis.json) is a derived extraction with original source hashes and trace arrays. The raw stderr is retained byte-for-byte. It distinguishes actual read tasks from callers joining an existing task.
+[fast/timing-analysis.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/fast/timing-analysis.json) is a derived extraction with original source hashes and trace arrays. The raw stderr is retained byte-for-byte. It distinguishes actual read tasks from callers joining an existing task.
 
 The initial preparation took 286.593 ms, with its one `first-directory` await taking 279.702 ms. Its underlying after-action directory wait was 275.626 ms: prior in-flight work 126.298 ms and the fresh phase 149.320 ms. Initial dispatch and queue delivery were therefore fast in this lane.
 
@@ -89,7 +89,7 @@ Twelve complete witnesses were recorded, with no overlap in their measured inter
 
 ## Full release: quick preparation, expired dispatch before first HIDE
 
-Raw [full product result](full/product-result.json), [full stderr](full/product.stderr.log), [full worker trace](full/spaces-worker-096dfa2e-b0ce-4614-8121-f4c61eda1087.jsonl), and [derived full timing analysis](full/timing-analysis.json) preserve this separate runner's result.
+Raw [full product result](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/full/product-result.json), [full stderr](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/full/product.stderr.log), [full worker trace](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/full/spaces-worker-096dfa2e-b0ce-4614-8121-f4c61eda1087.jsonl), and [derived full timing analysis](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/full/timing-analysis.json) preserve this separate runner's result.
 
 The real AXPress occurred at native uptime 1090.441162. Navigation submitted at 1090.450761 and dequeued at 1090.451337, a 0.576 ms queue wait. Preparation succeeded at 1090.597981 after 132.364 ms. Its directory call and the initial witness's opening directory call had no prior wait: fresh durations were 128.656 and 196.543 ms. For the two actual tasks aligned to those calls, task-queue time summed to 2.534 ms and group projection to 0.711 ms. This evidence does not attribute the later multi-second failure to those two directory operations.
 
@@ -97,15 +97,15 @@ The initial witness then failed after 4466.307 ms, at uptime 1095.116761, with `
 
 These events establish stale dispatch evidence and initial physical-witness rejection. They do not identify which operation caused the elapsed interval, and they do not prove that the original Dock reply itself was first delivered only at expiry. The source deadline remains unchanged. Native timestamps, callback/expiration timestamps and sampled stacks must be distinguished when attributing the delay.
 
-The preserved [full main-thread sample](full/host-main-thread.sample.txt) has 35 main-thread samples, 29 under the normal run loop wait. A separate background stack contains 24 samples through `NativeSidebarNavigation.submit` → witness → `StageHostPhysicalReader` → AX/CG, on a `utility-qos.cooperative` worker. This is direct evidence of where those sampled portions executed, not proof that a synchronous main-thread hotspot consumed the entire interval. App Nap, QoS and contention remain hypotheses until separately measured; the sample alone cannot establish any of them as the cause.
+The preserved [full main-thread sample](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/full/host-main-thread.sample.txt) has 35 main-thread samples, 29 under the normal run loop wait. A separate background stack contains 24 samples through `NativeSidebarNavigation.submit` → witness → `StageHostPhysicalReader` → AX/CG, on a `utility-qos.cooperative` worker. This is direct evidence of where those sampled portions executed, not proof that a synchronous main-thread hotspot consumed the entire interval. App Nap, QoS and contention remain hypotheses until separately measured; the sample alone cannot establish any of them as the cause.
 
 The product worker trace contains only `ready` and `closed`; no launch-canary event or product HIDE was issued. Therefore the Finder Role recovery branch was not exercised here. At the final switch read, the front PID was 381, while the expected fixture PID was 36786; `focus.verified=false` even though a window-number field read 55. All three windows 55/57/58 were still visible at home 12. Shutdown took 3.144 ms and the two subsequent physical reads confirmed the unchanged home and frames. This is confirmed cleanup, not a successful HIDE→SHOW round trip.
 
-The full candidate ZIP is omitted from the repository: 25,694,048 bytes, SHA-256 `e55ca42b9e544201f696eef4f0a9b5258360fcb2f11a9a2ea4adc670fb9af14e`. Its build metadata remains in [full/candidate.json](full/candidate.json).
+The full candidate ZIP is omitted from the repository: 25,694,048 bytes, SHA-256 `e55ca42b9e544201f696eef4f0a9b5258360fcb2f11a9a2ea4adc670fb9af14e`. Its build metadata remains in [full/candidate.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/full/candidate.json).
 
 ## Sampling and provenance
 
-Within each lane, the actual-press and preparation triggers shared **one physical sample process**. Each selection report has its own complete `group-job-start` evidence and `sharedWith=host-main-thread`; both logical reports name the same lane's `host-main-thread.sample.txt`. The fast trigger distinction remains in [host-main-thread-sample.json](fast/host-main-thread-sample.json) and [host-selection-preparation-main-thread-sample.json](fast/host-selection-preparation-main-thread-sample.json); corresponding full metadata is retained as well. The more diagnostic full sample text is checked in. Fast sample text is omitted with its original hash and archive location, because its nominal duration and reaping metadata do not establish full coverage of the later 1.499-second scheduling wait.
+Within each lane, the actual-press and preparation triggers shared **one physical sample process**. Each selection report has its own complete `group-job-start` evidence and `sharedWith=host-main-thread`; both logical reports name the same lane's `host-main-thread.sample.txt`. The fast trigger distinction remains in [host-main-thread-sample.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/fast/host-main-thread-sample.json) and [host-selection-preparation-main-thread-sample.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/fast/host-selection-preparation-main-thread-sample.json); corresponding full metadata is retained as well. The more diagnostic full sample text is checked in. Fast sample text is omitted with its original hash and archive location, because its nominal duration and reaping metadata do not establish full coverage of the later 1.499-second scheduling wait.
 
 The sampler started only after a complete, successful external AXPress receipt, not when a request file first appeared. `sampleLaunchMonotonic` and other `*Monotonic` fields are runner-process monotonic metadata; native uptime fields are retained separately. `reapedMonotonic` records process cleanup, not the end of the captured sample window. The separate startup sampler metadata is retained; its larger raw text is omitted here with SHA-256 and original artifact path in provenance.
 
@@ -116,7 +116,7 @@ The sampler started only after a complete, successful external AXPress receipt, 
 | Diagnostics | 15212656234 | 1,460,676 | `af4d43cc00bfd9f1f487573068671ea367006a0487e0e2359261e946f90859c0` |
 | Full | 15213392016 | 53,298,105 | `4a98902cd0a4a16a47c38e0a83ca7ac40b95f2c52d40623d795d8c0e1862d39a` |
 
-[provenance.json](provenance.json) records each copied raw file's archive entry, artifact ID, size and SHA-256, plus derived analysis hashes. Archives and candidate binaries are not checked in. Original fixture and CI workspace cleanup receipts are retained separately for all three runtime lanes; ordinary-desktop creation is CI preparation and does not confer target-environment qualification.
+[provenance.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a37b56c6-latency/provenance.json) records each copied raw file's archive entry, artifact ID, size and SHA-256, plus derived analysis hashes. Archives and candidate binaries are not checked in. Original fixture and CI workspace cleanup receipts are retained separately for all three runtime lanes; ordinary-desktop creation is CI preparation and does not confer target-environment qualification.
 
 ## Outstanding acceptance
 
