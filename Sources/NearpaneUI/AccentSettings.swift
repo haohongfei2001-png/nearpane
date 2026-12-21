@@ -51,13 +51,16 @@ public struct AccentSettings: View {
 
     public var body: some View {
         HStack {
+            Text("强调色").accessibilityHidden(true)
+            Spacer(minLength: 12)
+            Circle().fill(host.configuration.accent.color).frame(width: 12, height: 12)
+                .overlay(Circle().strokeBorder(.primary.opacity(0.15), lineWidth: 0.6))
+                .accessibilityHidden(true)
             Picker("强调色", selection: Binding(get: { host.configuration.accent }, set: { value in Task { await host.setAccent(value) } })) {
                 ForEach(ProductAccent.allCases, id: \.self) { accent in Text(accent.label).tag(accent) }
             }
-            .pickerStyle(.menu).accessibilityIdentifier("nearpane-accent")
-            Circle().fill(host.configuration.accent.color).frame(width: 12, height: 12)
-                .accessibilityHidden(true)
+            .labelsHidden().pickerStyle(.menu).fixedSize()
+            .accessibilityLabel("强调色").accessibilityIdentifier("nearpane-accent")
         }
-
     }
 }
