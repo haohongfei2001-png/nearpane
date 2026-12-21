@@ -70,18 +70,27 @@ def unmanaged(runner, probe):
         trace = []
         deadline = time.monotonic() + 8
         while time.monotonic() < deadline:
-            observation = runner.observe()
+            try:
+                observation = runner.observe()
+            except probe["Blocked"] as error:
+                # AX may expose AXDialog before AppKit's manifest catches up.
+                # Retry only the read, with the same target and strict observer.
+                if (isinstance(error, probe["ScopeChanged"]) or
+                        str(error) != "Native action/observation unavailable: ownedAXWindowIdentityChanged"):
+                    raise
+                time.sleep(.2)
+                continue
             first, second = observation["windows"]
             assert set(expected) == {first["windowID"], second["windowID"]}
             state = dict(appKit=first["appKitMinimized"], ax=first["axMinimized"],
-                         onScreen=first["cgPresent"], sibling=second["axMinimized"])
+                         onScreen=first["cgOnScreen"], sibling=second["axMinimized"])
             if not trace or trace[-1] != state:
                 trace.append(state)
             if state["ax"] and state["appKit"]:
                 break
             time.sleep(.2)
         after = json.loads(runner.target_manifest.read_bytes())
-        assert after["command"] == command and after["geometryMutatorsAfterInitialPlacement"] == 0
+        assert trace and after["command"] == command and after["geometryMutatorsAfterInitialPlacement"] == 0
         runner.receipt.update(minimizeResponse=trace, afterMinimize=after["windows"])
         print("Minimization without Nearpane", trace, after["windows"], flush=True)
         runner.target_action("deminimize-first")
