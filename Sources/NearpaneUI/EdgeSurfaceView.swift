@@ -309,18 +309,11 @@ public struct EdgeSurfaceView: View {
                 // offers a separate way back to the buttons, at the seam.
                 let seam = TrayCollapsePlacement(board: board, column: composition.column,
                                                   horizontal: layout.isHorizontal)
-                Button {
-                    guard !captureActive, domainSelection.activeModuleID == BuiltinCatalog.screenshots else { return }
+                TrayCollapseControl(symbol: seam.symbol) {
+                    guard !captureActive, domainSelection.activeModuleID == BuiltinCatalog.screenshots else { return false }
                     domainSelection.closeDomain()
-                } label: {
-                    Image(systemName: seam.symbol)
-                        .font(.system(size: 11, weight: .bold))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(Rectangle())
+                    return true
                 }
-                .buttonStyle(TrayCollapseStyle())
-                .help("收起截图板").accessibilityLabel("收起截图板")
-                .accessibilityIdentifier("tray-collapse-workspace")
                 .place(in: seam.rect)
             }
             if let rect = composition.overflowBoard {
@@ -550,13 +543,19 @@ private extension View {
     }
 }
 
-private struct TrayCollapseStyle: ButtonStyle {
+/// A native control owns the entire seam. A small SwiftUI symbol inside
+/// the scrolling workspace did not consistently expose its AX button.
+private struct TrayCollapseControl: View {
+    let symbol: String
+    let close: () -> Bool
     @ViewState private var hovered = false
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(hovered || configuration.isPressed ? Color.primary : Color.secondary)
-            .background(Capsule().fill(Color.primary.opacity(configuration.isPressed ? 0.16 : (hovered ? 0.08 : 0))))
+
+    var body: some View {
+        NativeActionButton(symbol: symbol, label: "收起截图板", identifier: "tray-collapse-workspace",
+                           symbolSize: 11, fillsProposal: true, action: close)
+            .background(Capsule().fill(Color.primary.opacity(hovered ? 0.08 : 0)))
             .onHover { hovered = $0 }
+            .help("收起截图板")
     }
 }
 

@@ -51,6 +51,42 @@ struct DomainButtonBoardTests {
         }
     }
 
+    @Test func idleTrayOffersAnAccessibleCollapseButtonBesideTheCamera() async throws {
+        _ = NSApplication.shared
+        var config = HostConfiguration()
+        config.modules = BuiltinCatalog.manifests.map {
+            .init(id: $0.id, enabled: [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics].contains($0.id))
+        }
+        let host = HostSession(store: MemoryConfigurationStore(config))
+        await host.start()
+        defer { host.stop() }
+        let display = SurfaceDisplay()
+        display.content = .toolsOnly
+        display.presentationEdge = .right
+        let id = "tray-collapse-workspace"
+        let panel = makePanel(selection: display.domainSelection, host: host)
+        defer { panel.orderOut(nil); panel.close() }
+        let size = CGSize(width: 240, height: 400)
+        panel.setContentSize(size)
+        let view = NSHostingView(rootView: EdgeSurfaceView(host: host, modules: nil, display: display)
+            .environment(\.accessibilityEnabled, true))
+        view.sizingOptions = []
+        view.frame = CGRect(origin: .zero, size: size)
+        panel.contentView = view
+        display.domainSelection.selectManually(BuiltinCatalog.screenshots, favoriteIDs: [BuiltinCatalog.screenshots])
+        _ = try await requireNode(id, in: panel)
+        let native = try #require(Self.nativeViews(view).compactMap { $0 as? NSButton }
+            .first { $0.accessibilityIdentifier() == id })
+        #expect(native.isEnabled && native.accessibilityLabel() == "收起截图板")
+        // The AppKit backing layer rounds the SwiftUI clip out to pixels.
+        let pixel = 1 / panel.backingScaleFactor
+        let visible = native.visibleRect.intersection(native.bounds)
+        #expect(abs(native.bounds.width - 44) <= pixel && abs(native.bounds.height - 20) <= pixel)
+        #expect(visible.width >= 44 - pixel && visible.height >= 20 - pixel)
+        #expect(native.accessibilityPerformPress())
+        #expect(display.domainSelection.activeModuleID == nil)
+    }
+
     @Test func moduleRecoveryRouteMatchesTheActualAvailableRecoveryAction() {
         #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
             requiresApplicationReplacement: true, hasBundledArchive: true) == .obtainCompleteApplication)

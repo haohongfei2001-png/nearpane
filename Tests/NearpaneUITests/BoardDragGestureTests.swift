@@ -154,6 +154,19 @@ struct BoardDragGestureTests {
         override func mouseUp(with event: NSEvent) { releases += 1 }
     }
 
+    private func presentClickTarget(_ panel: EdgePanel) async throws {
+        // A WindowServer can decline to route mouse events to a panel
+        // outside every display. Use a real screen and only app-local events.
+        let screen = try #require(NSScreen.screens.first)
+        let frame = screen.visibleFrame
+        panel.setFrameOrigin(NSPoint(x: frame.minX + 92, y: frame.minY + 92))
+        panel.orderFrontRegardless()
+        panel.contentView?.layoutSubtreeIfNeeded()
+        panel.displayIfNeeded()
+        try await Task.sleep(for: .milliseconds(60))
+        try #require(panel.isVisible && panel.isOnActiveSpace && frame.contains(panel.frame))
+    }
+
     private func click(in panel: NSPanel, x: CGFloat) throws {
         let down = try mouse(.leftMouseDown, x, 34, in: panel)
         let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: CGPoint(x: x, y: 33),
@@ -161,23 +174,28 @@ struct BoardDragGestureTests {
             context: nil, eventNumber: 2, clickCount: 1, pressure: 0))
         NSApp.postEvent(up, atStart: true)
         NSApp.postEvent(down, atStart: true)
-        while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(),
+        var routedDown = false
+        let deadline = Date(timeIntervalSinceNow: 0.08)
+        while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: deadline,
                                           inMode: .default, dequeue: true) {
             // Exercise the production panel locally even if another app owns
             // activation after a cross-process drag. WindowServer delivery is
             // independently checked by the native fullscreen browser scenario.
-            if event.windowNumber == panel.windowNumber { panel.sendEvent(event) }
-            else { NSApp.sendEvent(event) }
+            if event.windowNumber == panel.windowNumber {
+                if event.type == .leftMouseDown { routedDown = true }
+                panel.sendEvent(event)
+            } else { NSApp.sendEvent(event) }
         }
+        try #require(routedDown)
     }
 
-    @Test func paddingTapDeliversTheSameNativePressContextAsAnIconTap() throws {
+    @Test func paddingTapDeliversTheSameNativePressContextAsAnIconTap() async throws {
         let panel = makePanel(height: 68)
         defer { panel.orderOut(nil); panel.close() }
         let target = EventProbe(frame: CGRect(origin: .zero, size: panel.frame.size))
         panel.contentView = target
         panel.boardDrag.configure(board: target.bounds, buttons: 1, in: panel)
-        panel.orderFrontRegardless()
+        try await presentClickTarget(panel)
         try click(in: panel, x: 34)
         #expect(target.downs == [.leftMouseDown] && target.releases == 1)
         try click(in: panel, x: 12)
@@ -200,12 +218,8 @@ struct BoardDragGestureTests {
         panel.contentView = container
         panel.boardDrag.configure(board: host.bounds, buttons: 1, in: panel)
         panel.boardDrag.changed = { _, _ in Issue.record("A tap moved the panel") }
-        panel.orderFrontRegardless()
-        // Let SwiftUI mount before the first click on slower WindowServers.
-        await Task.yield()
-        host.layoutSubtreeIfNeeded()
-        host.displayIfNeeded()
-        try #require(panel.isVisible && host.window === panel)
+        try await presentClickTarget(panel)
+        try #require(host.window === panel)
         try click(in: panel, x: 12)
         let deadline = ContinuousClock.now.advanced(by: .seconds(1))
         while clicks == 0 && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }

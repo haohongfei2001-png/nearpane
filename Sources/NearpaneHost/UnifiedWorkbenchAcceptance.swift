@@ -638,7 +638,8 @@ enum UnifiedWorkbenchAcceptance {
                     edge.presentIfNeeded()
                     guard let panel = edge.window else { throw Failure("The lyric sidebar panel was unavailable.") }
                     if state == "playing", visibleDomainIDs(in: panel) == [BuiltinCatalog.screenshots] {
-                        try await ExperienceV24Acceptance.click("tray-collapse-workspace", in: panel)
+                        try await ExperienceV24Acceptance.click("tray-collapse-workspace", in: panel,
+                            nativeControlResult: { visibleDomainIDs(in: panel) == [BuiltinCatalog.lyrics] })
                     }
                     try await waitForDomains(state == "paused" ? [] : [BuiltinCatalog.lyrics], in: panel)
                     try check("no-music-button-" + state,

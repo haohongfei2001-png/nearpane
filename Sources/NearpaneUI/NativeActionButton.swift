@@ -10,13 +10,15 @@ struct NativeActionButton: NSViewRepresentable {
     let label: String
     let identifier: String
     var symbolSize: CGFloat = 15
+    private var fillsProposal = false
     let cancelAction: Bool
     let windowAction: (NSWindow?) -> Bool
 
     init(symbol: String, label: String, identifier: String, symbolSize: CGFloat = 15,
-         action: @escaping () -> Bool) {
+         fillsProposal: Bool = false, action: @escaping () -> Bool) {
         self.init(symbol: symbol, label: label, identifier: identifier, symbolSize: symbolSize,
                   windowAction: { _ in action() })
+        self.fillsProposal = fillsProposal
     }
 
     init(symbol: String? = nil, title: String = "", label: String, identifier: String,
@@ -30,6 +32,12 @@ struct NativeActionButton: NSViewRepresentable {
         self.windowAction = windowAction
     }
 
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: Button, context: Context) -> CGSize? {
+        guard fillsProposal, let width = proposal.width, let height = proposal.height,
+              width.isFinite, height.isFinite else { return nil }
+        return CGSize(width: width, height: height)
+    }
+
     func makeNSView(context: Context) -> Button { Button(frame: .zero) }
 
     func updateNSView(_ button: Button, context: Context) {
@@ -37,7 +45,7 @@ struct NativeActionButton: NSViewRepresentable {
         button.isEnabled = context.environment.isEnabled
         button.title = title
         button.isBordered = cancelAction
-        if cancelAction {
+        if cancelAction || fillsProposal {
             button.setAccessibilityElement(true)
             button.setAccessibilityRole(.button)
         }
