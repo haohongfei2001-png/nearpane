@@ -72,12 +72,12 @@ struct DotPlacement: Sendable {
     private var pending: Task<Void, Never>?
     private(set) var webpage: DotWebPanel?
     private let resolveDesktop: () -> pid_t?
-    private let launchBrowser: (URL) -> Bool
+    private let makeWebPanel: () -> DotWebPanel
 
     init(resolveDesktop: @escaping () -> pid_t? = { DotPanelBridge.desktopPID() },
-         launchBrowser: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) }) {
+         makeWebPanel: @escaping () -> DotWebPanel = { DotWebPanel() }) {
         self.resolveDesktop = resolveDesktop
-        self.launchBrowser = launchBrowser
+        self.makeWebPanel = makeWebPanel
     }
 
     // A stale helper can outlive ChatGPT. Only prefer it while both processes
@@ -95,7 +95,7 @@ struct DotPlacement: Sendable {
                          trusted: AXIsProcessTrusted())
     }
 
-    func toggle(from window: NSWindow?, edge: SurfaceEdge, useBrowser: Bool) {
+    func toggle(from window: NSWindow?, edge: SurfaceEdge) {
         guard pending == nil else { return }
         // If ChatGPT started while the web panel was open, close the visible
         // surface first. The next open resolves the running apps afresh.
@@ -105,7 +105,7 @@ struct DotPlacement: Sendable {
         }
         let placement = DotPlacement.current(window, edge: edge)
         guard let pid = resolveDesktop() else {
-            openWeb(placement, useBrowser: useBrowser)
+            openWeb(placement)
             return
         }
         pending = Task { [weak window] in
@@ -115,24 +115,18 @@ struct DotPlacement: Sendable {
             guard !Task.isCancelled else { return }
             pending = nil
             if !handled, window?.isVisible == true {
-                openWeb(DotPlacement.current(window, edge: edge), useBrowser: useBrowser)
+                openWeb(DotPlacement.current(window, edge: edge))
             }
         }
     }
 
-    func openBrowser() {
-        if launchBrowser(DotWebNavigation.home) { webpage?.hide() }
-        else { NSSound.beep() }
-    }
-
     func showEmbedded(from window: NSWindow?, edge: SurfaceEdge) {
         guard pending == nil else { return }
-        openWeb(DotPlacement.current(window, edge: edge), useBrowser: false)
+        openWeb(DotPlacement.current(window, edge: edge))
     }
 
-    private func openWeb(_ placement: DotPlacement?, useBrowser: Bool) {
-        if useBrowser, launchBrowser(DotWebNavigation.home) { return }
-        let page = webpage ?? DotWebPanel()
+    private func openWeb(_ placement: DotPlacement?) {
+        let page = webpage ?? makeWebPanel()
         webpage = page
         page.show(at: placement)
     }
@@ -142,7 +136,7 @@ struct DotPlacement: Sendable {
         pending = nil
         webpage?.hide()
         if discard {
-            webpage?.web.stopLoading()
+            webpage?.stop()
             webpage = nil
         }
     }

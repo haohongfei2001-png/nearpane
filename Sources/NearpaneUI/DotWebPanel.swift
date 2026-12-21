@@ -2,13 +2,12 @@ import AppKit
 import WebKit
 import NearpaneCore
 
-/// Only a top-level, official HTTPS page is embedded. External links leave
-/// the panel, and auth redirects never get handed to the system browser.
+/// Top-level navigation stays inside Nearpane, including sign-in popups.
 enum DotWebNavigation {
     static let home = URL(string: "https://chatgpt.com/dots")!
-    enum Destination { case embedded, external, blocked }
+    enum Destination { case embedded, blocked }
 
-    static func destination(_ url: URL, userLink: Bool) -> Destination {
+    static func destination(_ url: URL) -> Destination {
         guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased(),
               url.user == nil, url.password == nil, url.port == nil || url.port == 443 else { return .blocked }
         switch host {
@@ -16,7 +15,7 @@ enum DotWebNavigation {
              "auth.chatgpt.com", "accounts.google.com", "appleid.apple.com",
              "account.apple.com", "login.live.com", "login.microsoftonline.com":
             return .embedded
-        default: return userLink ? .external : .blocked
+        default: return .blocked
         }
     }
 }
@@ -47,9 +46,14 @@ extension DotPlacement {
     private var userSize: CGSize?
     private var observingBack: NSKeyValueObservation?
     private var processExited = false
+    private(set) var popup: WKWebView?
+    private var active: WKWebView { popup ?? web }
+    private let closePopup = NSButton()
 
     override init() {
         let config = WKWebViewConfiguration()
+        // Keep the same persistent WebKit store across launches. WebKit owns
+        // sign-in data and expiry. Never import, export or replay credentials.
         config.websiteDataStore = .default()
         web = WKWebView(frame: .zero, configuration: config)
         panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 420, height: 660),
@@ -75,7 +79,7 @@ extension DotPlacement {
             (NSButton(), "bubble.left", "回到 dot", #selector(home)),
             (NSButton(), "arrow.clockwise", "重新载入", #selector(refresh)),
             (NSButton(), "arrow.left.and.right", "切换宽度", #selector(widen)),
-            (NSButton(), "safari", "在浏览器中打开 dot", #selector(browser))
+            (closePopup, "xmark.circle", "关闭弹窗并返回", #selector(endPopup))
         ]
         for (button, symbol, title, action) in actions {
             button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
@@ -88,11 +92,12 @@ extension DotPlacement {
             button.widthAnchor.constraint(equalToConstant: 25).isActive = true
             controls.addArrangedSubview(button)
         }
+        closePopup.isHidden = true
         back.isEnabled = false
         observingBack = web.observe(\.canGoBack, options: [.new]) { [weak self] _, _ in
             Task { @MainActor in
                 guard let self else { return }
-                self.back.isEnabled = self.web.canGoBack
+                self.back.isEnabled = self.popup == nil && self.web.canGoBack
             }
         }
         progress.style = .spinning
@@ -131,12 +136,18 @@ extension DotPlacement {
         } else { panel.center() }
         NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
-        panel.makeFirstResponder(web)
+        panel.makeFirstResponder(active)
         if web.url == nil && !web.isLoading { home() }
         else if processExited { refresh() }
     }
 
     func hide() { panel.orderOut(nil) }
+
+    func stop() {
+        hide()
+        endPopup()
+        web.stopLoading()
+    }
 
     func windowDidEndLiveResize(_ notification: Notification) { userSize = panel.frame.size }
 
@@ -152,15 +163,13 @@ extension DotPlacement {
         panel.setFrame(rect, display: true)
     }
 
-    @objc private func browser() {
-        if NSWorkspace.shared.open(DotWebNavigation.home) { hide() }
-        else { NSSound.beep() }
-    }
     @objc private func previous() { web.goBack() }
     @objc func home() {
+        endPopup()
         web.load(URLRequest(url: DotWebNavigation.home))
     }
     @objc private func refresh() {
+        if popup != nil { endPopup(); return }
         if web.url == nil || !status.isHidden { home() }
         else { web.reload() }
     }
@@ -169,56 +178,101 @@ extension DotPlacement {
                  decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         if action.targetFrame?.isMainFrame == false { decisionHandler(.allow); return }
         guard let url = action.request.url else { decisionHandler(.cancel); return }
-        let userLink = action.navigationType == .linkActivated && action.sourceFrame.isMainFrame
-        switch DotWebNavigation.destination(url, userLink: userLink) {
-        case .embedded:
-            if action.targetFrame == nil {
-                decisionHandler(.cancel)
-                web.load(action.request)
-            } else { decisionHandler(.allow) }
-        case .external:
-            decisionHandler(.cancel)
-            NSWorkspace.shared.open(url)
-        case .blocked:
-            decisionHandler(.cancel)
-            if action.targetFrame != nil {
-                failed("此跳转无法在面板内完成。请返回 dot，或用右上角的浏览器按钮打开官网。")
-            }
+        if url.absoluteString == "about:blank", webView === popup || action.targetFrame == nil {
+            decisionHandler(.allow)
+            return
         }
+        guard DotWebNavigation.destination(url) == .embedded else {
+            decisionHandler(.cancel)
+            if webView === active && action.targetFrame != nil && action.navigationType != .linkActivated {
+                failed("此页面不在 dot 的登录范围内。请关闭弹窗或返回 dot 后重试。")
+            } else { NSSound.beep() }
+            return
+        }
+        // Targetless navigations must reach createWebViewWith. Replaying
+        // their request on the opener would discard its sign-in context.
+        decisionHandler(.allow)
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        guard webView === web, popup == nil, action.targetFrame == nil,
+              let origin = action.sourceFrame.request.url,
+              DotWebNavigation.destination(origin) == .embedded,
+              let url = action.request.url,
+              url.absoluteString == "about:blank" || DotWebNavigation.destination(url) == .embedded,
+              let root = panel.contentView else { return nil }
+        // Use the exact configuration supplied by WebKit, preserving opener,
+        // postMessage and the website data store for the provider's callback.
+        let child = WKWebView(frame: root.bounds, configuration: configuration)
+        child.autoresizingMask = [.width, .height]
+        child.navigationDelegate = self
+        child.uiDelegate = self
+        popup = child
+        closePopup.isHidden = false
+        back.isEnabled = false
+        root.addSubview(child, positioned: .below, relativeTo: status)
+        web.isHidden = true
+        status.isHidden = true
+        panel.makeFirstResponder(child)
+        return child
+    }
+
+    func webViewDidClose(_ webView: WKWebView) {
+        if webView === popup { endPopup() }
+    }
+
+    @objc private func endPopup() {
+        guard let child = popup else { return }
+        popup = nil
+        child.navigationDelegate = nil
+        child.uiDelegate = nil
+        child.stopLoading()
+        child.removeFromSuperview()
+        closePopup.isHidden = true
+        back.isEnabled = web.canGoBack
+        status.isHidden = true
+        web.isHidden = false
+        panel.title = web.url?.host ?? "dot"
+        if !web.isLoading { progress.stopAnimation(nil) }
+        if panel.isVisible { panel.makeFirstResponder(web) }
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        guard webView === active else { return }
         progress.startAnimation(nil)
         status.isHidden = true
-        web.isHidden = false
-        processExited = false
+        webView.isHidden = false
+        if webView === web { processExited = false }
     }
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        panel.title = web.url?.host ?? "dot"
+        if webView === active { panel.title = webView.url?.host ?? "dot" }
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        progress.stopAnimation(nil)
+        if webView === active { progress.stopAnimation(nil) }
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        if webView === popup { endPopup(); return }
+        endPopup()
         processExited = true
         failed("网页已停止运行。点右上角的刷新按钮重新打开 dot。")
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        navigationFailed(error)
+        if webView === active { navigationFailed(error) }
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        navigationFailed(error)
+        if webView === active { navigationFailed(error) }
     }
     private func navigationFailed(_ error: Error) {
         let failure = error as NSError
         if failure.domain == NSURLErrorDomain && failure.code == NSURLErrorCancelled { return }
         if failure.domain == "WebKitErrorDomain" && failure.code == 102 { return }
-        failed("暂时无法载入 dot。请检查网络后点刷新，或在浏览器中打开。")
+        failed("暂时无法载入页面。请检查网络后重试，或点击气泡图标回到 dot。")
     }
     private func failed(_ message: String) {
         progress.stopAnimation(nil)
         status.stringValue = message
         status.isHidden = false
-        web.isHidden = true
+        active.isHidden = true
     }
 }

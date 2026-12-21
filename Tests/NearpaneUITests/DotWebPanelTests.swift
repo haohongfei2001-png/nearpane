@@ -17,51 +17,58 @@ struct DotWebPanelTests {
         #expect(DotPanelBridge.nativePID(desktopRunning: true, helpers: [42, 43], trusted: true) == nil)
     }
 
-    @Test func browserFallbackUsesOnlyTheOfficialURLAndResolvesOnEachPress() {
-        var opened: [URL] = []
+    @Test func missingDesktopUsesOneEmbeddedPanelAndRechecksOnOpen() async throws {
+        _ = NSApplication.shared
+        let page = DotWebPanel()
+        defer { page.panel.close() }
+        page.web.navigationDelegate = nil
+        page.web.loadHTMLString("<p>Nearpane local fixture</p>", baseURL: nil)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while page.web.isLoading && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        try #require(page.web.url != nil)
         var checks = 0
-        let bridge = DotPanelBridge(resolveDesktop: { checks += 1; return nil }, launchBrowser: { url in
-            opened.append(url)
-            return true
+        var creations = 0
+        let bridge = DotPanelBridge(resolveDesktop: { checks += 1; return nil }, makeWebPanel: {
+            creations += 1
+            return page
         })
-        bridge.toggle(from: nil, edge: .right, useBrowser: true)
-        bridge.toggle(from: nil, edge: .left, useBrowser: true)
-        #expect(checks == 2)
-        #expect(bridge.webpage == nil)
-        #expect(opened.map(\.absoluteString) == ["https://chatgpt.com/dots", "https://chatgpt.com/dots"])
+        bridge.toggle(from: nil, edge: .right)
+        #expect(page.panel.isVisible && bridge.webpage === page)
+        bridge.toggle(from: nil, edge: .right)
+        #expect(!page.panel.isVisible && checks == 1)
+        bridge.toggle(from: nil, edge: .right)
+        #expect(page.panel.isVisible && checks == 2 && creations == 1)
+        bridge.dismiss(discard: true)
+        #expect(bridge.webpage == nil && !page.panel.isVisible)
     }
 
-    @Test func webDestinationPersistsIndependentlyOfVisibility() async throws {
-        let store = MemoryConfigurationStore()
-        let host = HostSession(store: store, includeSampleModules: false)
-        await host.start()
-        #expect(host.configuration.dotUsesDefaultBrowser)
-        let chosen = await host.setDotUsesDefaultBrowser(false)
-        let visible = await host.setShowsDotShortcut(true)
-        let hidden = await host.setShowsDotShortcut(false)
-        #expect(chosen && visible && hidden)
-        #expect(!store.value.dotUsesDefaultBrowser && !store.value.showsDotShortcut)
-        let data = try JSONEncoder().encode(store.value)
-        var old = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        old.removeValue(forKey: "dotUsesDefaultBrowser")
-        let legacy = try JSONDecoder().decode(HostConfiguration.self, from: JSONSerialization.data(withJSONObject: old))
-        #expect(legacy.dotUsesDefaultBrowser)
+    @Test func oldBrowserSelectionCannotReenableExternalLaunch() throws {
+        var config = HostConfiguration()
+        config.showsDotShortcut = true
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? [String: Any])
+        for old in [true, false] {
+            json["dotUsesDefaultBrowser"] = old
+            let decoded = try JSONDecoder().decode(HostConfiguration.self, from: JSONSerialization.data(withJSONObject: json))
+            #expect(decoded.showsDotShortcut)
+            let saved = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(decoded)) as? [String: Any])
+            #expect(saved["dotUsesDefaultBrowser"] == nil)
+        }
     }
 
     @Test func redirectsStayInTheExpectedLoginFlow() throws {
         for host in ["chatgpt.com", "auth.openai.com", "appleid.apple.com",
                      "accounts.google.com", "login.microsoftonline.com"] {
             let url = try #require(URL(string: "https://" + host + "/"))
-            #expect(DotWebNavigation.destination(url, userLink: false) == .embedded)
+            #expect(DotWebNavigation.destination(url) == .embedded)
         }
         for address in ["file:///tmp/test", "http://chatgpt.com", "javascript:void(0)",
                         "https://chatgpt.com:444/dots", "https://example.org@chatgpt.com/"] {
             let url = try #require(URL(string: address))
-            #expect(DotWebNavigation.destination(url, userLink: true) == .blocked)
+            #expect(DotWebNavigation.destination(url) == .blocked)
         }
         let other = try #require(URL(string: "https://chatgpt.com.example.org/"))
-        #expect(DotWebNavigation.destination(other, userLink: false) == .blocked)
-        #expect(DotWebNavigation.destination(other, userLink: true) == .external)
+        #expect(DotWebNavigation.destination(other) == .blocked)
+        #expect(DotWebNavigation.destination(DotWebNavigation.home) == .embedded)
     }
 
     @Test(arguments: [188.0, 240, 350, 480, 680])
@@ -87,6 +94,38 @@ struct DotWebPanelTests {
         #expect(rect.width == 660 && rect.height == 484)
         #expect(rect.minY == board.maxY + 8)
         #expect(visible.contains(rect))
+    }
+
+    @Test func signInPopupPreservesTheOpenerAndReturnsToTheSamePage() async throws {
+        _ = NSApplication.shared
+        let page = DotWebPanel()
+        defer { page.stop(); page.panel.close() }
+        let parent = page.web
+        // Offline markup with no network subresources or real account. Only
+        // this fixture permits a programmatic popup in place of a user click.
+        parent.configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
+        let html = """
+        <html><head><meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'unsafe-inline'"></head>
+        <body>Local opener</body></html>
+        """
+        parent.loadHTMLString(html, baseURL: URL(string: "https://auth.openai.com/"))
+        let deadline = ContinuousClock.now + .seconds(6)
+        while parent.isLoading && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        try #require(!parent.isLoading)
+        _ = try await parent.evaluateJavaScript("window.sample = window.open('about:blank'); !!window.sample")
+        while (page.popup == nil || page.popup?.isLoading == true) && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let popup = try #require(page.popup)
+        let hasOpener = try await popup.evaluateJavaScript("!!window.opener") as? Bool
+        #expect(hasOpener == true)
+        #expect(popup.configuration.websiteDataStore === parent.configuration.websiteDataStore)
+        #expect(parent.isHidden && !popup.isHidden)
+        _ = try await popup.evaluateJavaScript("window.close(); true")
+        while page.popup != nil && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(page.popup == nil && !parent.isHidden)
+        #expect(page.web === parent)
     }
 
     @Test func panelRetainsItsPersistentWebViewWhenHidden() async throws {

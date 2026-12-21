@@ -32,7 +32,6 @@ public struct HostConfiguration: Codable, Equatable, Sendable {
     /// The sidebar remains visible as its edge rail when minimized.
     public var surfaceMinimized: Bool = false
     public var showsDotShortcut = false
-    public var dotUsesDefaultBrowser = true
     public var showsMenuBarIcon = true
     public var overviewShortcut: OverviewShortcutChoice = .nearpane
     public var candidateTrayConnected = true
@@ -58,7 +57,6 @@ public struct HostConfiguration: Codable, Equatable, Sendable {
         // surfaceHidden. Migrate that persisted user intent to the visible rail.
         surfaceMinimized = try c.decodeIfPresent(Bool.self, forKey: .surfaceMinimized) ?? legacyHidden
         surfaceHidden = c.contains(.surfaceMinimized) ? legacyHidden : false
-        dotUsesDefaultBrowser = try c.decodeIfPresent(Bool.self, forKey: .dotUsesDefaultBrowser) ?? true
         showsDotShortcut = try c.decodeIfPresent(Bool.self, forKey: .showsDotShortcut) ?? false
         showsMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showsMenuBarIcon) ?? true
         overviewShortcut = try c.decodeIfPresent(OverviewShortcutChoice.self, forKey: .overviewShortcut) ?? .nearpane

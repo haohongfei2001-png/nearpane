@@ -41,16 +41,7 @@ struct MainWindowGeneralSettings: View {
                 }))
                 .accessibilityIdentifier("settings-dot-shortcut")
                 if host.configuration.showsDotShortcut {
-                    Picker("桌面端不可用时", selection: Binding(get: { host.configuration.dotUsesDefaultBrowser }, set: { browser in
-                        Task { await host.setDotUsesDefaultBrowser(browser) }
-                    })) {
-                        Text("使用默认浏览器").tag(true)
-                        Text("在 Nearpane 内打开").tag(false)
-                    }
-                    .accessibilityIdentifier("settings-dot-web-destination")
-                    Text(host.configuration.dotUsesDefaultBrowser
-                        ? "优先使用桌面端。网页版沿用默认浏览器的登录状态。"
-                        : "优先使用桌面端。内嵌网页需单独登录，也可改用已登录的默认浏览器。")
+                    Text("优先使用 ChatGPT 桌面端。退出桌面端后，在 Nearpane 内打开网页版。首次使用需单独登录。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

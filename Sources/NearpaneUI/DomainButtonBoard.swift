@@ -223,8 +223,7 @@ private struct DomainButtons: View {
             domainButton(manifest)
         }
         if showsDotShortcut {
-            DotBoardKey(edge: edge, accent: host.configuration.accent.color,
-                        useBrowser: host.configuration.dotUsesDefaultBrowser) {
+            DotBoardKey(edge: edge, accent: host.configuration.accent.color) {
                 recoveryID = nil
                 NotebookTextEditor.finishSidebarEditing()
             }
@@ -288,7 +287,6 @@ private struct DomainButtons: View {
 private struct DotBoardKey: View {
     let edge: SurfaceEdge
     let accent: Color
-    let useBrowser: Bool
     let prepare: () -> Void
     @BoardState private var hovered = false
     @BoardState private var anchor = DotPanelAnchor()
@@ -296,7 +294,7 @@ private struct DotBoardKey: View {
     var body: some View {
         BoardKeyButton(id: "dot-shortcut") {
             prepare()
-            DotPanelBridge.shared.toggle(from: anchor.window, edge: edge, useBrowser: useBrowser)
+            DotPanelBridge.shared.toggle(from: anchor.window, edge: edge)
         } label: {
             Image(systemName: "ellipsis.message")
                 .font(.system(size: 20, weight: .regular))
@@ -312,10 +310,6 @@ private struct DotBoardKey: View {
             Button("在 Nearpane 内打开 dot") {
                 prepare()
                 DotPanelBridge.shared.showEmbedded(from: anchor.window, edge: edge)
-            }
-            Button("在默认浏览器中打开 dot") {
-                prepare()
-                DotPanelBridge.shared.openBrowser()
             }
         }
         .accessibilityLabel("打开或收起 dot")
