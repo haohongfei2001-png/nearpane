@@ -4,18 +4,34 @@ import SwiftUI
 
 private typealias HistoryState<Value> = SwiftUI.State<Value>
 
+/// A reload may change the requested revision before its inventory is ready.
+struct RetainedFileHistoryRead: Sendable {
+    struct Search: Hashable, Sendable {
+        let revision: UInt64
+        let query: String
+    }
+    let revision: UInt64
+    let inventory: TrayFileInventory
+
+    func search(_ query: String) -> Search { .init(revision: revision, query: query) }
+
+    func snapshot(matching query: String, index: FileArchiveIndex) async throws -> FileArchiveSnapshot {
+        try await index.snapshot(files: inventory.files, revision: revision, query: query)
+    }
+}
+
 /// Reads only committed saved copies. It never mounts the active board's import,
 /// rename, delete, attach or download-collection controls.
 @MainActor public struct RetainedFileHistory: View {
     private let module: FileTrayModule
-    @HistoryState private var inventory: TrayFileInventory?
+    @HistoryState private var read: RetainedFileHistoryRead?
     @HistoryState private var index = FileArchiveIndex()
     @HistoryState private var results: FileArchiveSnapshot?
     @HistoryState private var query = ""
     @HistoryState private var preview: SavedTrayFile?
     @HistoryState private var failed = false
     @HistoryState private var readRevision: UInt64 = 0
-    @HistoryState private var resultQuery: String?
+    @HistoryState private var resultRequest: RetainedFileHistoryRead.Search?
 
     public init(module: FileTrayModule) { self.module = module }
 
@@ -28,7 +44,9 @@ private typealias HistoryState<Value> = SwiftUI.State<Value>
                     Spacer()
                 }
                 ReadOnlyPreview(file: preview, root: module.savedFilesDirectory).id(preview.url)
-            } else if let inventory {
+            } else if let read, read.revision == readRevision {
+                let inventory = read.inventory
+                let request = read.search(query)
                 TextField("搜索文件", text: $query)
                     .textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("history-search-files")
@@ -39,7 +57,7 @@ private typealias HistoryState<Value> = SwiftUI.State<Value>
                     }
                 }
                 VStack {
-                    if let results, resultQuery == query {
+                    if let results, resultRequest == request {
                         if results.files.isEmpty {
                             ContentUnavailableView(inventory.incomplete ? "暂时无法显示全部文件" :
                                                    (query.isEmpty ? "还没有文件" : "没有匹配的文件"),
@@ -59,12 +77,11 @@ private typealias HistoryState<Value> = SwiftUI.State<Value>
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .task(id: query) {
-                    let requested = query
-                    guard let snapshot = try? await index.snapshot(files: inventory.files, revision: readRevision, query: requested),
-                          !Task.isCancelled, requested == query else { return }
+                .task(id: request) {
+                    guard let snapshot = try? await read.snapshot(matching: request.query, index: index),
+                          !Task.isCancelled, request.revision == readRevision, request.query == query else { return }
                     results = snapshot
-                    resultQuery = requested
+                    resultRequest = request
                 }
             } else if failed {
                 ContentUnavailableView("暂时无法读取文件", systemImage: "doc.questionmark")
@@ -73,15 +90,19 @@ private typealias HistoryState<Value> = SwiftUI.State<Value>
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .task(id: readRevision) {
+        .task(id: readRevision) { [revision = readRevision] in
+            guard !Task.isCancelled, revision == readRevision else { return }
             failed = false
-            inventory = nil
+            read = nil
             results = nil
+            resultRequest = nil
             do {
                 let snapshot = try await module.retainedInventory()
-                guard !Task.isCancelled else { return }
-                inventory = snapshot
-            } catch { if !Task.isCancelled { failed = true } }
+                guard !Task.isCancelled, revision == readRevision else { return }
+                read = .init(revision: revision, inventory: snapshot)
+            } catch {
+                if !Task.isCancelled, revision == readRevision { failed = true }
+            }
         }
     }
 

@@ -352,12 +352,12 @@
       },
       "filteredCapture": {
         "addedSource": "riftlet-filtered-capture.swift",
-        "addedSHA256": "411c9b2ba04a2dc78f3058aaedcabe443d1f300f7019d4b2f57984eafe77b18c",
+        "addedSHA256": "bdab9a5f62990e78b4e3439268be4d5d4a1aeabf5e67aac237837f56742c8015",
         "files": {
           "InteractiveScreenshotController.swift": {
             "patch": "riftlet-filtered-InteractiveScreenshotController.patch",
-            "patchSHA256": "a23394ecb11e21958dc8ff0170fbf36503b2171b11eca39c0c55298e8e935c3f",
-            "compiledSHA256": "7f8300d9b5c1c876429b8dd65958558149f80b3c30c6e6eb1a301f150ccfee9a"
+            "patchSHA256": "cd7c34e910ace847ded03d3f09dbb4f902a7f232c90228d4d43f521d1304e34d",
+            "compiledSHA256": "92c613490a92439bfe234c49bef55ebdda073315ee395bf310a8233e2966a1a0"
           },
           "InteractiveScreenshotSystemCapture.swift": {
             "patch": "riftlet-filtered-InteractiveScreenshotSystemCapture.patch",
@@ -365,7 +365,7 @@
             "compiledSHA256": "83ced5a5e1e4a002e8b9549a425dd02c5d1f9c941eb6dfe7a79351e5b9289e92"
           }
         },
-        "compiledSHA256": "5196da38464faefed07f38167b1853c41ab53a8247706a752930d7c930e4692f"
+        "compiledSHA256": "a366965889e9299740ed63d0214f0d6b09c87b0261bec9d6ac1067207041ce46"
       },
       "warehouseCore": {
         "patchSHA256": "e1033405e599344650b8249ce357d31d0e2490501bc90b408148be2908f1fe6e",

@@ -32,6 +32,41 @@ private struct ProbeFailure: Error { let description: String }
 /// windows or requesting TCC. Real screenshot acceptance is recorded separately.
 @MainActor @Suite(.serialized, .timeLimit(.minutes(1)))
 struct FilteredScreenshotCaptureTests {
+
+    @Test @MainActor func retiringAnOlderFilteredCaptureDoesNotClearItsSuccessor() {
+        final class Job {}
+        let retired = Job(), successor = Job()
+        var current: Job? = retired
+        InteractiveScreenshotFilteredCapture.clearRetiredCapture(retired, ifCurrent: &current)
+        #expect(current == nil)
+        current = successor
+        InteractiveScreenshotFilteredCapture.clearRetiredCapture(retired, ifCurrent: &current)
+        #expect(current === successor)
+    }
+    @Test func nativeHitRefreshesKnownMovingWindowWithoutSelectingThroughUnknownHit() throws {
+        let first = InteractiveScreenshotWindow(id: 19, ownerPID: 228, rect: CGRect(x: 0, y: 0, width: 80, height: 80))
+        let moved = InteractiveScreenshotWindow(id: 19, ownerPID: 228, rect: CGRect(x: 100, y: 0, width: 80, height: 80))
+        var current = first
+        var now: TimeInterval = 10
+        var nativeID: UInt32 = 19
+        var reads = 0
+        let controller = InteractiveScreenshotController(
+            outputDirectory: FileManager.default.temporaryDirectory,
+            permission: InteractiveScreenshotPermission(), capturer: InteractiveScreenshotSystemCapture(),
+            displays: { [] }, windows: { reads += 1; return [current] }, presentsPanels: false,
+            windowHit: { _ in nativeID }, windowUptime: { now })
+        #expect(controller.window(at: CGPoint(x: 20, y: 20)) == first)
+        now += 0.010; current = moved
+        #expect(controller.window(at: CGPoint(x: 120, y: 20)) == moved)
+        #expect(reads == 2)
+        now += 0.010; nativeID = 99
+        #expect(controller.window(at: CGPoint(x: 120, y: 20)) == nil)
+        #expect(reads == 2)
+        nativeID = 19; current = first
+        #expect(controller.window(at: CGPoint(x: 20, y: 20)) == nil)
+        #expect(reads == 2, "A second contradiction is bounded by the same cache interval")
+    }
+
     private func target(_ rect: CGRect, displays: [InteractiveScreenshotDisplay]) -> InteractiveScreenshotTarget {
         .init(rect: CGRect(x: rect.minX, y: 1080 - rect.maxY, width: rect.width, height: rect.height),
               quartzRect: rect, displays: displays, window: nil)

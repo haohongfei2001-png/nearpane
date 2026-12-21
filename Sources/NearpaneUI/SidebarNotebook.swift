@@ -175,7 +175,10 @@ import SwiftUI
     }
 
     func cachedRecord(_ id: UUID) -> Record? {
-        taskDrafts.first(where: { $0.id == id }) ?? noteRecords[id] ?? taskRecordsByID[id]
+        if let draft = taskDrafts.first(where: { $0.id == id }) {
+            return taskRecordsByID[id].map { $0.presentingTaskDraft(draft) } ?? draft
+        }
+        return noteRecords[id] ?? taskRecordsByID[id]
     }
 
     func stageTask(_ item: Record) {

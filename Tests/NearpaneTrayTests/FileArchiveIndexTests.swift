@@ -9,6 +9,19 @@ struct FileArchiveIndexTests {
             savedAt: savedAt, importedFrom: origin.map { URL(fileURLWithPath: $0) })
     }
 
+    @Test func delayedRetainedSearchCannotLabelOlderFilesWithTheNewReadRevision() async throws {
+        let index = FileArchiveIndex()
+        let oldFile = file("old report.txt"), newFile = file("new report.txt")
+        let old = RetainedFileHistoryRead(revision: 1, inventory: .init(files: [oldFile], incomplete: true))
+        let current = RetainedFileHistoryRead(revision: 2, inventory: .init(files: [newFile], incomplete: false))
+        #expect(old.search("report") != current.search("report"))
+        let first = try await current.snapshot(matching: "report", index: index)
+        let delayed = try await old.snapshot(matching: "report", index: index)
+        let repeated = try await current.snapshot(matching: "report", index: index)
+        #expect(first.files == [newFile] && delayed.files == [oldFile] && repeated.files == [newFile])
+        #expect(repeated.allIDs == [newFile.id])
+    }
+
     @Test func searchKeepsInventoryOrderAndHiddenSelectionIdentities() async throws {
         let records = [file("报告 12.PDF"), file("notes.txt"), file("报告 2.pdf"), file("café.txt")]
         let index = FileArchiveIndex()

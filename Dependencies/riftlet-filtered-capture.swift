@@ -423,9 +423,10 @@ final class InteractiveScreenshotFilteredCapture: InteractiveScreenshotCapturing
             guard previous.cancellation.isCancelled || previous.worker == nil else { throw InteractiveScreenshotError.captureFailed(-1) }
             _ = await previous.worker?.result
             try await previous.drain.stopAndDrain()
-            current = nil
+            Self.clearRetiredCapture(previous, ifCurrent: &current)
         }
         try Task.checkCancellation()
+        guard current == nil else { throw InteractiveScreenshotError.captureFailed(-1) }
         if request.mode == .window { return try await windowCapture.capture(request, outputDirectory: outputDirectory) }
         let plan = try FilteredScreenshotPlan(target: request.target, policy: pixelPolicy)
         let job = Job(); current = job
@@ -445,6 +446,12 @@ final class InteractiveScreenshotFilteredCapture: InteractiveScreenshotCapturing
             task.cancel()
             Task { @MainActor in job.cancel(timedOut: false) }
         })
+    }
+
+    /// A different retry may have resumed first while this caller awaited the
+    /// same retired job. Only clear the slot if it still belongs to that job.
+    static func clearRetiredCapture<Owner: AnyObject>(_ retired: Owner, ifCurrent current: inout Owner?) {
+        if current === retired { current = nil }
     }
 
     private func perform(_ request: InteractiveScreenshotRequest, plan: FilteredScreenshotPlan,

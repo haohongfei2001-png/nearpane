@@ -709,7 +709,13 @@ public final class FileTrayModule: HostModule {
             mutationRevision = actionRevision
             needsFileRefresh = true
             mutationIssue = "“\(file.url.lastPathComponent)”已移动或不可用，请放回后重新读取。"
-            Task { await refresh() }
+            // This passive scan must not overtake an explicit retry that
+            // started after the stale copy was detected.
+            let initialRead = readRevision, session = generation
+            Task {
+                guard generation == session, readRevision == initialRead else { return }
+                await refresh()
+            }
             return nil
         }
     }
@@ -735,11 +741,16 @@ public final class FileTrayModule: HostModule {
     }
 
     func recoverMovedCopies() async {
+        let session = generation
+        let action = mutationRevision
+        let recoveryRead = readRevision &+ 1
         await refresh()
-        if readIssue == nil && needsFileRefresh {
-            needsFileRefresh = false
-            mutationIssue = nil
-        }
+        // A superseded refresh can return without publishing its result.
+        // Only this request may clear the stale-copy notice it was retrying.
+        guard generation == session, mutationRevision == action,
+              readRevision == recoveryRead, readIssue == nil, needsFileRefresh else { return }
+        needsFileRefresh = false
+        mutationIssue = nil
     }
 
     @discardableResult func removeFiles(_ ids: Set<UUID>) async -> Set<UUID> {

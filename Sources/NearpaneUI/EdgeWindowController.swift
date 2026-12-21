@@ -451,25 +451,17 @@ public final class EdgeWindowController: NSWindowController {
         }
     }
 
-    private func configureNotebookGrip(layout: DualSurfaceLayout, viewport: WorkbenchViewport,
+    func configureNotebookGrip(layout: DualSurfaceLayout, viewport: WorkbenchViewport,
                                        size: CGSize, enabled: Bool, anchor: PanelAnchor) {
         guard enabled, let rect = layout.content.frame(for: BuiltinCatalog.memo) else {
-            notebookGrip.isHidden = true
-            if notebookGrip.dragging {
-                notebookGrip.cancelDrag()
-                clearNotebookPreview(refit: true)
-            }
-            notebookGrip.removeFromSuperview()
+            withdrawNotebookGrip()
             return
         }
         let limits = DisplaySettings.notebookHeightRange
         let otherHeight = layout.column == nil ? max(0, layout.content.contentHeight - rect.height) : 0
         let ceiling = min(limits.upperBound, (viewport.height - otherHeight).rounded(.down))
         guard ceiling > limits.lowerBound, rect.height >= limits.lowerBound else {
-            if !notebookGrip.dragging {
-                notebookGrip.isHidden = true
-                notebookGrip.removeFromSuperview()
-            }
+            withdrawNotebookGrip()
             return
         }
         let fromBottom = anchor != .bottom
@@ -479,6 +471,15 @@ public final class EdgeWindowController: NSWindowController {
                                                       width: 36, height: 8),
                                        height: rect.height, range: limits.lowerBound...ceiling,
                                        fromBottom: fromBottom)
+    }
+
+    private func withdrawNotebookGrip() {
+        notebookGrip.isHidden = true
+        if notebookGrip.dragging {
+            notebookGrip.cancelDrag()
+            clearNotebookPreview(refit: true)
+        }
+        notebookGrip.removeFromSuperview()
     }
 
     func resizeNotebook(to value: CGFloat, from start: CGFloat, ended: Bool) {
