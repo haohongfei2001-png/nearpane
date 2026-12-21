@@ -52,6 +52,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() }}
         with:
+          retention-days: 14
           name: Nearpane-workbench-test-diagnostics
           path: |
             build/unified-workbench-evidence/swift-tests.log
@@ -70,6 +71,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() && hashFiles('build/unified-workbench-evidence/runner-receipt.json') != '' }}
         with:
+          retention-days: 14
           name: Nearpane-workbench-native-diagnostics
           path: |
             build/unified-workbench-evidence/native
@@ -82,6 +84,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() && hashFiles('Nearpane-unified-workbench-candidate.zip') != '' }}
         with:
+          retention-days: 14
           name: Nearpane-unified-workbench-candidate
           path: Nearpane-unified-workbench-candidate.zip
           if-no-files-found: error
@@ -92,6 +95,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() && hashFiles('build/unified-workbench-evidence/real-player/runner-player-receipt.json') != '' }}
         with:
+          retention-days: 14
           name: Nearpane-workbench-real-player-diagnostics
           path: build/unified-workbench-evidence/real-player
           if-no-files-found: error
@@ -121,6 +125,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
+          retention-days: 14
           name: Nearpane-unified-workbench-evidence
           path: build/unified-workbench-evidence
           if-no-files-found: warn
