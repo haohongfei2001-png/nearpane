@@ -19,6 +19,21 @@ struct HostLyricsPresentationTests {
         return PlaybackSnapshot(player: .appleMusic, selection: selection, anchor: nil, state: .playing)
     }
 
+    @Test func nativePlayerProbeChecksSidebarHeightSeparatelyFromSessionLifetime() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let probe = try SidebarPlaybackProbe(directory: root)
+        defer { probe.stop() }
+        let playing = playingSnapshot()
+        let pause = PlaybackSnapshot(player: playing.player, selection: playing.selection,
+                                     anchor: nil, state: .paused)
+        #expect(probe.matches(playing, hasTrack: true, offersCard: true))
+        #expect(!probe.matches(pause, hasTrack: true, offersCard: true))
+        #expect(probe.matches(pause, hasTrack: true, offersCard: false))
+        #expect(probe.matches(playing, hasTrack: true, offersCard: true))
+        #expect(probe.matches(.empty, hasTrack: false, offersCard: false))
+    }
+
     @Test func layoutRefreshFollowsPlaybackEvenWithoutAMountedCard() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-lyric-presentation-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
