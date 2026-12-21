@@ -23,12 +23,22 @@ import NearpaneTray
         self.display = display
         self.selection = selection
         content = display?.content ?? .full
-        preferences = DualSurfacePolicy.enabled(host.registry.preferences, content: content,
+        let available = DualSurfacePolicy.enabled(host.registry.preferences, content: content,
             fullscreen: display?.isFullscreenPresentation == true)
             .filter { preference in host.registry.manifests.contains { $0.id == preference.id } }
+        // Music is ambient content. It never owns a key, a favorite slot, or
+        // mutable selection. Re-evaluate playback when the last tool closes.
+        preferences = available.filter { $0.id != BuiltinCatalog.lyrics }
         if let id = selection.activeModuleID, preferences.contains(where: { $0.id == id }),
            !ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation) {
             activeID = id
+        } else if !selection.overflowExpanded,
+                  !selection.prefersColumn || display?.isFullscreenPresentation == true,
+                  !host.configuration.surfaceHidden,
+                  available.contains(where: { $0.id == BuiltinCatalog.lyrics }),
+                  (modules?.lyricsHeight ?? 0) > 0,
+                  !ModulePresentation.needsRecovery(BuiltinCatalog.lyrics, registry: host.registry, installation: modules?.installation) {
+            activeID = BuiltinCatalog.lyrics
         } else { activeID = nil }
         #if canImport(NearpaneTray)
         captureActive = activeID == BuiltinCatalog.screenshots && modules?.tray.captureSessionActive == true
@@ -50,7 +60,6 @@ import NearpaneTray
             captureButtonIndex: direct.firstIndex { $0.id == BuiltinCatalog.screenshots },
             voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 0,
             trayImageCount: modules?.trayImageCount ?? 0, trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0,
-            fileRows: modules?.fileRows ?? 0, fileFeedbackHeight: modules?.fileFeedbackHeight ?? 0,
             lyricsHeight: modules?.lyricsHeight ?? 0, notesHeight: notesHeight,
             notesMinimumHeight: 88,
             voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80, edge: edge,
@@ -81,7 +90,7 @@ struct WorkbenchPlacement {
                      source: WorkbenchComposition, obstacles: [CGRect], wasCompact: Bool, floating: Bool,
                      resizing: WorkbenchResizeGeometry? = nil, maximumPanelThickness: Double? = nil) {
         guard let full = settings.panel(on: screen, fallbackEdge: edge),
-              !source.preferences.isEmpty else { return nil }
+              !source.preferences.isEmpty || source.activeID == BuiltinCatalog.lyrics else { return nil }
         let safe = screen.visibleFrame
         let visible = CGRect(x: safe.x, y: safe.y, width: safe.width, height: safe.height)
         var strip = CGRect(x: full.x, y: full.y, width: full.width, height: full.height)
@@ -99,7 +108,6 @@ struct WorkbenchPlacement {
         let minimumWorkspaceHeight: Double
         switch source.activeID {
         case BuiltinCatalog.screenshots: minimumWorkspaceHeight = 76 + (source.modules?.trayFeedbackHeight ?? 0)
-        case BuiltinCatalog.files: minimumWorkspaceHeight = 76 + (source.modules?.fileFeedbackHeight ?? 0)
         case BuiltinCatalog.memo, BuiltinCatalog.tasks: minimumWorkspaceHeight = 128
         case BuiltinCatalog.clock: minimumWorkspaceHeight = WorkbenchViewport.columnWidth
         case BuiltinCatalog.lyrics: minimumWorkspaceHeight = 104
@@ -265,7 +273,7 @@ struct WorkbenchPlacement {
         resizeRange = minimumThickness...maximumThickness
         resizeGeometry = .init(band: band, viewport: viewport, thickness: visibleThickness)
         layout = source.measure(in: viewport, settings: settings, edge: edge).0
-        guard layout.buttonBoard != nil else { return nil }
+        guard layout.buttonBoard != nil || layout.activeModuleID == BuiltinCatalog.lyrics else { return nil }
         let messages = [ordinaryConstraintMessage, constraintMessage].compactMap { $0 }
         self.constraintMessage = messages.isEmpty ? nil : messages.joined(separator: " ")
         let x: CGFloat, y: CGFloat
@@ -273,7 +281,7 @@ struct WorkbenchPlacement {
             x = min(band.maxX - layout.width, max(band.minX, visible.minX + position.x))
             y = min(band.maxY - layout.height, max(band.minY, visible.minY + position.y))
         } else if edge.isHorizontal {
-            let selectorStart = strip.midX - layout.compactButtonExtent / 2
+            let selectorStart = strip.midX - (layout.buttonBoard == nil ? layout.width : layout.compactButtonExtent) / 2
             let start = column ? strip.midX + WorkbenchViewport.columnWidth / 2 - layout.width : selectorStart
             x = min(band.maxX - layout.width, max(band.minX, start))
             y = edge == .top ? strip.maxY - layout.height : strip.minY
@@ -282,7 +290,9 @@ struct WorkbenchPlacement {
             switch settings.anchor {
             case .top: y = band.maxY - layout.height
             case .bottom: y = band.minY
-            case .center: y = max(band.minY, band.midY + layout.baseHeight / 2 - layout.height)
+            case .center:
+                let centered = band.midY + layout.baseHeight / 2 - layout.height + layout.centeredCaptureOffset
+                y = min(band.maxY - layout.height, max(band.minY, centered))
             }
         }
         frame = CGRect(x: min(visible.maxX - layout.width, max(visible.minX, x)),

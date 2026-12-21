@@ -42,6 +42,43 @@ enum LyricTextLayout {
     }
 }
 
+/// One panel owns one gesture, even when SwiftUI replaces the glyph view at
+/// a cue boundary. Inertia may continue a long line but never select a new one.
+@MainActor
+final class LyricWheelSession {
+    enum Action: Equatable { case none, scroll(CGFloat), browse(Int) }
+    private enum Owner { case idle, text, cue }
+    private var owner: Owner = .idle
+    private var originID: String?
+    private var lastWheelTime: TimeInterval?
+
+    func action(cueID: String, offset: CGFloat, limit: CGFloat, delta: CGFloat,
+                phase: NSEvent.Phase, momentum: NSEvent.Phase,
+                time: TimeInterval) -> Action {
+        let mouseWheel = phase.isEmpty && momentum.isEmpty
+        let freshWheel = mouseWheel && lastWheelTime.map { time - $0 >= 0.18 || time < $0 } != false
+        lastWheelTime = mouseWheel ? time : nil
+        if phase.contains(.began) || phase.contains(.mayBegin) || freshWheel {
+            owner = .idle
+            originID = cueID
+        }
+        if phase.contains(.cancelled) || momentum.contains(.cancelled) {
+            originID = nil
+            return .none
+        }
+        guard originID == cueID, owner != .cue, delta.isFinite, delta != 0 else { return .none }
+        let target = min(limit, max(0, offset - delta))
+        if target != offset {
+            owner = .text
+            return .scroll(target)
+        }
+        guard owner == .idle, momentum.isEmpty, !phase.contains(.ended),
+              abs(delta) > 0.5 else { return .none }
+        owner = .cue
+        return .browse(delta < 0 ? 1 : -1)
+    }
+}
+
 /// Native shaping is cached by text, typography and width. Only the clip mask changes per frame.
 public struct LyricGlyphText: NSViewRepresentable {
     public let cue: LyricDomain.Cue
@@ -53,6 +90,13 @@ public struct LyricGlyphText: NSViewRepresentable {
     public let fontSize: CGFloat
     public let dark: Bool
     public let browse: @MainActor (Int) -> Void
+    private var session: LyricWheelSession?
+
+    func sharingWheel(_ session: LyricWheelSession) -> Self {
+        var copy = self
+        copy.session = session
+        return copy
+    }
 
     public init(cue: LyricDomain.Cue, anchor: LyricDomain.PlaybackAnchor?, sourceAdvanceMS: Int64,
                 userAdvanceMS: Int64, tokenHighlight: Bool, animate: Bool, fontSize: CGFloat,
@@ -63,6 +107,7 @@ public struct LyricGlyphText: NSViewRepresentable {
     }
     public func makeNSView(context: Context) -> LyricGlyphView { LyricGlyphView(frame: .zero) }
     public func updateNSView(_ view: LyricGlyphView, context: Context) {
+        if let session { view.wheelSession = session }
         let sum = sourceAdvanceMS.addingReportingOverflow(userAdvanceMS)
         view.configure(cue: cue, anchor: sum.overflow ? nil : anchor, advance: sum.overflow ? 0 : sum.partialValue,
                        tokenHighlight: tokenHighlight && !sum.overflow, animate: animate && !sum.overflow, fontSize: fontSize,
@@ -103,7 +148,9 @@ public final class LyricGlyphView: NSView {
     private var drewUpcomingCue = false
     private var timer: Timer?
     private var browse: (@MainActor (Int) -> Void)?
-    private var lastBrowseAt: TimeInterval = 0
+    fileprivate var wheelSession = LyricWheelSession()
+    private var thumbOpacity: CGFloat = 0
+    private var thumbFade: Task<Void, Never>?
     public override var isFlipped: Bool { true }
     public override var acceptsFirstResponder: Bool { false }
 
@@ -126,13 +173,18 @@ public final class LyricGlyphView: NSView {
         self.dark = dark; self.browse = browse
         if changed {
             cachedWidth = -1; verticalOffset = 0; manuallyScrolled = false
+            thumbFade?.cancel(); thumbOpacity = 0
             setAccessibilityLabel(cue.text)
         }
         let upcoming = cue.sourceStartMS.flatMap { start in lookup().map { $0 < start } } ?? false
         if redraw || upcoming != drewUpcomingCue { needsDisplay = true }
         if changed || clockChanged { scheduleClock() }
     }
-    public override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); scheduleClock() }
+    public override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { thumbFade?.cancel(); thumbOpacity = 0 }
+        scheduleClock()
+    }
     public override func layout() {
         super.layout()
         let widthChanged = abs(cachedWidth - bounds.width) > 0.5
@@ -241,7 +293,7 @@ public final class LyricGlyphView: NSView {
         if highlightTokens, !manuallyScrolled, let time, let cue,
            let active = cue.tokens.last(where: { $0.sourceStartMS <= time }),
            let row = tokenBoxes[active.id]?.first?.row {
-            verticalOffset = min(max(0, totalHeight - viewportHeight), CGFloat(max(0, row - 1)) * lineHeight)
+            verticalOffset = min(max(0, totalHeight - viewportHeight), CGFloat(max(0, row - (viewportHeight >= 2 * lineHeight ? 1 : 0))) * lineHeight)
         }
         verticalOffset = min(verticalOffset, max(0, totalHeight - viewportHeight))
         let inset = max(0, (bounds.height - viewportHeight) / 2)
@@ -283,13 +335,13 @@ public final class LyricGlyphView: NSView {
         context.restoreGState()
         // Native overflow affordance, outside the shaped text area. It reports
         // real scroll geometry rather than adding fabricated lyric characters.
-        if totalHeight > viewportHeight + 0.5, viewportHeight > 0 {
+        if thumbOpacity > 0, totalHeight > viewportHeight + 0.5, viewportHeight > 0 {
             let thumb = min(viewportHeight, max(8, viewportHeight * viewportHeight / totalHeight))
             let fraction = verticalOffset / (totalHeight - viewportHeight)
             let rect = CGRect(x: bounds.maxX - 2.5,
                               y: inset + (viewportHeight - thumb) * fraction,
                               width: 2, height: thumb)
-            context.setFillColor(LyricPalette.secondary(dark: dark).withAlphaComponent(0.55).cgColor)
+            context.setFillColor(NSColor.white.withAlphaComponent(thumbOpacity * (dark ? 0.55 : 0.95)).cgColor)
             context.addPath(CGPath(roundedRect: rect, cornerWidth: 1, cornerHeight: 1, transform: nil))
             context.fillPath()
         }
@@ -323,14 +375,39 @@ public final class LyricGlyphView: NSView {
         RunLoop.main.add(timer, forMode: .common)
     }
     @objc private func clockTick() { needsDisplay = true; scheduleClock() }
+    private func flashThumb() {
+        thumbFade?.cancel()
+        thumbOpacity = 1
+        thumbFade = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(430))
+                let steps = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 1 : 8
+                for index in 1...steps {
+                    try Task.checkCancellation()
+                    guard let self else { return }
+                    self.thumbOpacity = 1 - CGFloat(index) / CGFloat(steps)
+                    self.needsDisplay = true
+                    if index < steps { try await Task.sleep(for: .milliseconds(16)) }
+                }
+            } catch { return }
+        }
+    }
+
     public override func scrollWheel(with event: NSEvent) {
-        let previous = verticalOffset
-        verticalOffset = min(max(0, totalHeight - viewportHeight), max(0, verticalOffset - event.scrollingDeltaY))
-        if abs(previous - verticalOffset) > 0.1 {
-            manuallyScrolled = true; needsDisplay = true
-        } else if abs(event.scrollingDeltaY) > 0.5, ProcessInfo.processInfo.systemUptime - lastBrowseAt > 0.25 {
-            lastBrowseAt = ProcessInfo.processInfo.systemUptime
-            browse?(event.scrollingDeltaY < 0 ? 1 : -1)
+        guard let cue else { return }
+        let delta = event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1 : lineHeight)
+        let action = wheelSession.action(cueID: cue.id, offset: verticalOffset,
+            limit: max(0, totalHeight - viewportHeight), delta: delta,
+            phase: event.phase, momentum: event.momentumPhase, time: event.timestamp)
+        switch action {
+        case .none: break
+        case let .scroll(offset):
+            verticalOffset = offset
+            manuallyScrolled = true
+            flashThumb()
+            needsDisplay = true
+        case let .browse(direction):
+            browse?(direction)
         }
     }
 }

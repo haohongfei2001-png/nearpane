@@ -138,7 +138,7 @@ enum SettingsExperienceAcceptance {
             // New Stable profiles intentionally leave these modules disabled.
             // Exercise their pages only after the normal Host action enables
             // the fixture's linked domains; production defaults stay intact.
-            for id in [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.tasks] {
+            for id in [BuiltinCatalog.screenshots, BuiltinCatalog.tasks] {
                 let result = await host.handle(.setEnabled(id, true))
                 let ready = result == .accepted
                     && host.registry.preferences.contains { $0.id == id && $0.enabled }
@@ -284,11 +284,6 @@ enum SettingsExperienceAcceptance {
                   },
                   "The selected screenshot's visible sequence label survives archive session teardown and recreation.")
 
-            navigation.showModule(BuiltinCatalog.files)
-            try await picture("12-file-settings-light")
-            visible("settings-file-duration", "file-duration-loaded")
-            check("file-settings-independent", navigation.moduleID == BuiltinCatalog.files,
-                  "File settings have their own destination, independent of screenshots.")
             navigation.showModule(BuiltinCatalog.lyrics)
             try await picture("13-music-settings-light")
             visible("nearpane-lyrics-translation", "music-settings-present-while-stopped")
@@ -327,7 +322,7 @@ enum SettingsExperienceAcceptance {
                 }
             }
 
-            navigation.showModule(BuiltinCatalog.files)
+            navigation.showModule(BuiltinCatalog.screenshots)
             let page = navigation.selectedPageIdentifier
             let module = navigation.moduleID
             for _ in 0..<3 {
@@ -339,14 +334,14 @@ enum SettingsExperienceAcceptance {
             let reopenStarted = ContinuousClock().now
             let reopened = openMainWindow()
             try await measureOpen("reopened-settings-page-usable", from: reopenStarted,
-                                  control: "settings-file-duration", expectedContext: {
+                                  control: "settings-tray-duration", expectedContext: {
                 reopened === window && singleWindow() && navigation.selectedPageIdentifier == page
                     && navigation.moduleID == module
             })
             check("reopen-retains-context", reopened === window && window.isVisible && singleWindow()
                   && navigation.selectedPageIdentifier == page && navigation.moduleID == module,
-                  "Closing and reopening preserves the selected file settings page and the same window controller.")
-            try await picture("17-reopened-file-settings")
+                  "Closing and reopening preserves the selected screenshot settings page and the same window controller.")
+            try await picture("17-reopened-screenshot-settings")
             let noDeveloperNavigation = !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("settings-nav-diagnostics", in: window)
                 && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.desktop, in: window)
                 && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.voice, in: window)
@@ -384,7 +379,6 @@ enum SettingsExperienceAcceptance {
         case "np.fullscreen.enabled": return (["显示纵向按钮板"], toggle)
         case "settings-tray-default-capture": return (["默认截图方式"], ["AXPopUpButton"])
         case "settings-tray-duration": return (["截图在侧栏的显示时长"], ["AXPopUpButton"])
-        case "settings-file-duration": return (["文件在侧栏的显示时长"], ["AXPopUpButton"])
         case "nearpane-lyrics-translation": return (["显示翻译"], toggle)
         default: return nil
         }

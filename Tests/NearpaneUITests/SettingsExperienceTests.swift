@@ -8,6 +8,18 @@ import LyricPlayback
 #endif
 
 @MainActor struct SettingsExperienceTests {
+    @Test func settingsPanesGrowTogetherThroughThePreviousBreakpoint() {
+        #expect(SettingsView.sidebarWidth(for: 720) == 164)
+        #expect(SettingsView.sidebarWidth(for: 960) == 184)
+        for halfPoint in 1440...1919 {
+            let width = CGFloat(halfPoint) / 2
+            let left = SettingsView.sidebarWidth(for: width)
+            let nextLeft = SettingsView.sidebarWidth(for: width + 0.5)
+            #expect(nextLeft >= left)
+            #expect(width + 0.5 - nextLeft >= width - left)
+        }
+    }
+
     @Test func archiveSettingsReturnToTheExactOrigin() {
         let navigation = SettingsNavigation()
         navigation.showScreenshotArchive()
@@ -87,8 +99,8 @@ import LyricPlayback
         navigation.select(.settings)
         #expect(navigation.moduleID == BuiltinCatalog.screenshots)
         #expect(!navigation.canGoBack)
-        navigation.selectModule(BuiltinCatalog.files)
-        #expect(navigation.moduleID == BuiltinCatalog.files)
+        navigation.selectModule(BuiltinCatalog.lyrics)
+        #expect(navigation.moduleID == BuiltinCatalog.lyrics)
         #expect(!navigation.canGoBack)
     }
 
@@ -140,11 +152,11 @@ import LyricPlayback
         navigation.showLibrary()
         navigation.recoverUnavailableDestination(availablePages: settings.availablePages)
         #expect(navigation.section == .library)
-        #expect(await host.handle(.setEnabled(BuiltinCatalog.files, true)) == .accepted)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.tasks, true)) == .accepted)
         navigation.recoverUnavailableDestination(availablePages: settings.availablePages)
-        #expect(settings.availablePages.filter { $0.section == .library } == [.fileArchive])
-        #expect(navigation.page == .fileArchive)
-        #expect(await host.handle(.setEnabled(BuiltinCatalog.files, false)) == .accepted)
+        #expect(settings.availablePages.filter { $0.section == .library } == [.tasksArchive])
+        #expect(navigation.page == .tasksArchive)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.tasks, false)) == .accepted)
         navigation.recoverUnavailableDestination(availablePages: settings.availablePages)
         #expect(settings.availablePages.filter { $0.section == .library }.isEmpty)
         #expect(navigation.section == .library)
@@ -160,13 +172,12 @@ import LyricPlayback
         let host = modules.makeHost(store: MemoryConfigurationStore())
         let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
             previewExposure: SettingsPreviewExposure(), domains: modules, placementChanged: {})
-        for page in [SettingsPage.lyrics, .tray, .files, .memoArchive, .general, .dimensions, .displays, .permissions] {
+        for page in [SettingsPage.lyrics, .tray, .memoArchive, .general, .dimensions, .displays, .permissions] {
             #expect(settings.availablePages.contains(page))
         }
-        // The official screenshot package is not preinstalled in this fixture and
-        // the file module is disabled. Their repositories remain unavailable,
-        // while their independently saved preferences are still accessible.
-        for page in [SettingsPage.screenshotArchive, .fileArchive,
+        #expect(!host.registry.manifests.contains { $0.id == "com.holdsnow.nearpane.files" })
+        // Screenshot preferences remain available without an installed package.
+        for page in [SettingsPage.screenshotArchive,
                      .voice, .voiceArchive, .wordArchive, .windowManagement, .windowRules,
                      .desktop, .diagnostics, .data] {
             #expect(!settings.availablePages.contains(page))
@@ -174,7 +185,7 @@ import LyricPlayback
     }
 
     #if canImport(NearpaneTray)
-    @Test func inactiveAndUninstalledBoardsKeepTheirSettingsWithoutOpeningCaptureOrFiles() async throws {
+    @Test func inactiveScreenshotPreferencesDoNotOpenCaptureOrCreateLegacyFileStorage() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("inactive-settings-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let support = root.appendingPathComponent("Nearpane")
@@ -196,20 +207,19 @@ import LyricPlayback
         navigation.showModule(BuiltinCatalog.screenshots)
         navigation.recoverUnavailableDestination(availablePages: settings.availablePages)
         #expect(navigation.moduleID == BuiltinCatalog.screenshots && navigation.selectedPageIdentifier == "tray")
-        #expect(settings.availablePages.contains(.files) && settings.availablePages.contains(.lyrics))
-        #expect(!settings.availablePages.contains(.screenshotArchive) && !settings.availablePages.contains(.fileArchive))
+        #expect(settings.availablePages.contains(.lyrics))
+        #expect(!settings.availablePages.contains(.screenshotArchive))
         modules.tray.setDefaultCapture(.region)
         modules.tray.setScreenshotDisplaySeconds(600)
-        modules.fileTray.setFileDisplaySeconds(1800)
-        #expect(modules.tray.preferencesIssue == nil && modules.fileTray.preferencesIssue == nil)
-        #expect(!modules.tray.active && !modules.tray.connected && !modules.fileTray.active)
+        #expect(modules.tray.preferencesIssue == nil)
+        #expect(!modules.tray.active && !modules.tray.connected)
         #expect(host.registry.preferences.allSatisfy { !$0.enabled })
         #expect(!FileManager.default.fileExists(atPath: screenshots.appendingPathComponent("queue.sqlite").path))
-        #expect(!FileManager.default.fileExists(atPath: modules.fileTray.savedFilesDirectory.path))
+        #expect(!FileManager.default.fileExists(atPath: support.appendingPathComponent("Tray Files").path))
         let restored = EmbeddedModules(support: support, testSession: support, installation: installation)
         #expect(restored.tray.defaultCapture == .region && restored.tray.screenshotDisplaySeconds == 600)
-        #expect(restored.fileTray.fileDisplaySeconds == 1800)
-        #expect(!restored.tray.active && !restored.fileTray.active)
+        #expect(!restored.tray.active)
+        #expect(!FileManager.default.fileExists(atPath: screenshots.appendingPathComponent("files").path))
     }
     #endif
 

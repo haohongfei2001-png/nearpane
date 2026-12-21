@@ -1,4 +1,6 @@
 import AppKit
+import CoreTransferable
+import UniformTypeIdentifiers
 import Darwin
 import Foundation
 
@@ -496,25 +498,43 @@ actor TrayFileStore: TrayFileStorage {
     }
 }
 
-enum TrayContentSlot: Equatable, Hashable {
-    case shot(UUID), camera, file(UUID), spacer
+struct ArchiveFileExport: Identifiable, Transferable {
+    let file: SavedTrayFile
+    let root: URL
+    var id: UUID { file.id }
 
-    static func visible(shots: [UUID], files: [UUID], camera: Bool, capacity: Int = 4) -> [Self] {
-        let limit = min(4, max(2, capacity))
-        let images = shots.map(Self.shot), docs = files.map(Self.file)
-        let entry: [Self] = camera ? [.camera] : []
-        if images.isEmpty {
-            return entry + Array(docs.prefix(limit - entry.count))
+    func provider() -> NSItemProvider {
+        let provider = NSItemProvider()
+        provider.register(self)
+        return provider
+    }
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .fileURL) { (item: Self) in
+            // Keep the saved copy's native file URL, including its UUID parent
+            // for duplicate names. Never substitute the original import path.
+            try FileQuickLookSession.ownedURL(item.file, root: item.root).dataRepresentation
         }
-        if docs.isEmpty {
-            return Array(images.prefix(limit - entry.count)) + entry
-        }
-        // The one-row layout must retain the real camera/cancel cell. Extra
-        // files remain in the same continuous warehouse below the latest row.
-        if limit == 2 { return camera ? [images[0], .camera] : [images[0], docs[0]] }
-        let count = min(images.count, limit - entry.count - 1)
-        let remaining = limit - count - entry.count
-        let tail = Array(docs.prefix(remaining))
-        return Array(images.prefix(count)) + entry + tail
+        .suggestedFileName { $0.file.url.lastPathComponent }
     }
 }
+
+extension TrayFileFingerprint {
+    static func read(_ url: URL) throws -> Self {
+        guard url.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else {
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        }
+        guard info.st_mode & S_IFMT == S_IFREG, info.st_size >= 0 else {
+            throw CocoaError(.fileReadUnsupportedScheme)
+        }
+        return .init(identity: .init(device: info.st_dev, inode: info.st_ino,
+            birthSeconds: info.st_birthtimespec.tv_sec, birthNanoseconds: info.st_birthtimespec.tv_nsec),
+            size: info.st_size, modifiedSeconds: info.st_mtimespec.tv_sec,
+            modifiedNanoseconds: info.st_mtimespec.tv_nsec, changedSeconds: info.st_ctimespec.tv_sec,
+            changedNanoseconds: info.st_ctimespec.tv_nsec)
+    }
+}
+
+struct TrayFileSourceChanged: Error {}

@@ -10,8 +10,9 @@ struct FullscreenColumn {
     let workspaceWidth: CGFloat
     let defaultFraction: CGFloat
 
-    init?(screen: ScreenGeometry, settings: DisplaySettings, buttons: Int, obstacles: [SurfaceRect]) {
-        guard buttons > 0, settings.fullscreenTools.enabled else { return nil }
+    init?(screen: ScreenGeometry, settings: DisplaySettings, buttons: Int, obstacles: [SurfaceRect],
+          musicOnly: Bool = false) {
+        guard buttons > 0 || musicOnly, settings.fullscreenTools.enabled else { return nil }
         let safe = screen.visibleFrame
         let inset = FullscreenRailMetrics.edgeInset
         let usable = CGRect(x: safe.x, y: safe.y, width: safe.width, height: safe.height).insetBy(dx: inset, dy: inset)
@@ -22,8 +23,9 @@ struct FullscreenColumn {
         let top = edge == .top || (!edge.isHorizontal && (corner == .topLeft || corner == .topRight))
         side = left ? .left : .right
         defaultFraction = top ? 0 : 1
-        let width = min(usable.width, WorkbenchVisualPolicy.width(in: safe.width, settings: settings) + WorkbenchViewport.columnInset)
-        workspaceWidth = width - WorkbenchViewport.columnInset
+        let insetForKeys = musicOnly ? 0 : WorkbenchViewport.columnInset
+        let width = min(usable.width, WorkbenchVisualPolicy.width(in: safe.width, settings: settings) + insetForKeys)
+        workspaceWidth = width - insetForKeys
         let strip = CGRect(x: left ? usable.minX : usable.maxX - width, y: usable.minY, width: width, height: usable.height)
         // Probe the *expanded* width even when collapsed. Opening the board
         // beside a notch/control must not shift the button the user just hit.

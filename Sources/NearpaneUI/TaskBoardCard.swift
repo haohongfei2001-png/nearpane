@@ -182,7 +182,9 @@ struct TaskBoardRow: View {
                 identifier: "task-board-editor-" + task.id.uuidString,
                 accessibilityHelp: isSidebar ? nil : (task.localDayKey ?? "日期不详"),
                 isSidebarEditor: isSidebar,
-                fontSize: 13, foreground: SidebarTextColor.primary, focusRequest: focusRequest,
+                fontSize: 13, lineSpacing: 1,
+                foreground: task.isCompleted && !completedOnly ? SidebarTextColor.secondary : SidebarTextColor.primary,
+                focusRequest: focusRequest,
                 onFocusChanged: { [onFocusAcquired, onFocusChanged] editing in
                     if editing { onFocusAcquired() }
                     onFocusChanged(editing)
@@ -194,7 +196,6 @@ struct TaskBoardRow: View {
                 revision: notebook.taskRevision, session: editorSession,
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
                 .frame(height: shownHeight)
-                .opacity(task.isCompleted && !completedOnly ? 0.5 : 1)
             NativeActionButton(symbol: "trash", label: "删除待办",
                 identifier: "task-board-delete-" + task.id.uuidString, symbolSize: 12,
                 windowAction: { window in

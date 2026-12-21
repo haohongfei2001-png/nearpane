@@ -16,10 +16,10 @@ public struct EdgeSurfaceView: View {
     @ViewState private var localDomainSelection = DualSurfaceSelection()
     @ViewState private var localNotebookEditorSession = NotebookTextEditor.Session()
     @ViewState private var localTaskBoardSession = TaskBoardSession()
-    #if canImport(NearpaneTray)
+    #if NEARPANE_LEGACY_FILES && canImport(NearpaneTray)
     @ViewState private var localFileBoardSession = FileBoardSession()
-    #endif
     @ViewState private var fileDropTargeted = false
+    #endif
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     public init(host: HostSession, modules: EmbeddedModules? = nil,
@@ -38,7 +38,9 @@ public struct EdgeSurfaceView: View {
     private var eligiblePreferences: [ModulePreference] {
         DualSurfacePolicy.enabled(host.registry.preferences, content: content,
                                   fullscreen: display?.isFullscreenPresentation == true)
-            .filter { preference in host.registry.manifests.contains { $0.id == preference.id } }
+            .filter { preference in
+                preference.id != BuiltinCatalog.lyrics && host.registry.manifests.contains { $0.id == preference.id }
+            }
     }
     private var favoriteDomainIDs: Set<String> {
         Set(DualSurfacePolicy.favorites(eligiblePreferences).map(\.id))
@@ -59,6 +61,7 @@ public struct EdgeSurfaceView: View {
                                preservingIntent revision: UInt64? = nil) -> Bool {
         guard eligiblePreferences.contains(where: { $0.id == id }),
               !ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation) else { return false }
+        #if NEARPANE_LEGACY_FILES && canImport(NearpaneTray)
         if automatic {
             guard !host.configuration.surfaceHidden, display?.interactionVisible != false else { return false }
             let editor = display?.notebookEditorSession ?? localNotebookEditorSession
@@ -69,11 +72,12 @@ public struct EdgeSurfaceView: View {
             return domainSelection.presentAutomatically(id, favoriteIDs: favoriteDomainIDs,
                 interactionInProgress: busy, preservingIntent: revision)
         }
+        #endif
         domainSelection.selectManually(id, favoriteIDs: favoriteDomainIDs)
         return true
     }
 
-    #if canImport(NearpaneTray)
+    #if NEARPANE_LEGACY_FILES && canImport(NearpaneTray)
     private func acceptFileDrop(_ providers: [NSItemProvider]) -> Bool {
         let filesEnabled = eligiblePreferences.contains { $0.id == BuiltinCatalog.files }
         guard filesEnabled, let files = modules?.fileTray else { return false }
@@ -199,7 +203,9 @@ public struct EdgeSurfaceView: View {
         }
         .onChange(of: host.registry.preferences) { _, preferences in
             display?.boardChanged?()
-            domainSelection.reconcile(availableModuleIDs: Set(preferences.filter(\.enabled).map(\.id)))
+            domainSelection.reconcile(availableModuleIDs: Set(preferences.filter {
+                $0.enabled && $0.id != BuiltinCatalog.lyrics
+            }.map(\.id)))
         }
         .onChange(of: selectedModuleNeedsRecovery, initial: true) { _, needsRecovery in
             if needsRecovery {
@@ -219,21 +225,18 @@ public struct EdgeSurfaceView: View {
             if next == BuiltinCatalog.screenshots { Task { await modules?.tray.prepareCaptureDomain() } }
             #endif
             updateDesktopExposure(activeID: next)
-            if old != next { display?.selectionChanged?(next) }
+            // Automatic music must not become a saved fullscreen tool. A
+            // manual tool giving way to it counts as closing that tool.
+            if old != next { display?.selectionChanged?(next == BuiltinCatalog.lyrics ? nil : next) }
         }
         .onChange(of: display?.interactionVisible) { _, _ in updateDesktopExposure(activeID: activeID) }
-        .onChange(of: modules?.lyricsHeight ?? 0) { old, next in
-            // The primary session receives the real playback event
-            // before Host startup; secondary surfaces keep local choices.
-            if display?.secondary == true, next > 0, old <= 0 {
-                presentDomain(BuiltinCatalog.lyrics, automatic: true)
-            }
-            if next <= 0 { domainSelection.endAutomaticPresentation(BuiltinCatalog.lyrics) }
-        }
-        #if canImport(NearpaneTray)
+        #if NEARPANE_LEGACY_FILES && canImport(NearpaneTray)
         .onChange(of: modules?.fileTray.importedFilesRevision ?? 0) { old, next in
             if next != old { presentDomain(BuiltinCatalog.files, automatic: true) }
         }
+        .onDrop(of: [.fileURL], isTargeted: $fileDropTargeted, perform: acceptFileDrop)
+        #endif
+        #if canImport(NearpaneTray)
         .onChange(of: captureActive, initial: true) { old, active in
             if old != active { display?.boardChanged?() }
             if active {
@@ -244,7 +247,6 @@ public struct EdgeSurfaceView: View {
                 }
             }
         }
-        .onDrop(of: [.fileURL], isTargeted: $fileDropTargeted, perform: acceptFileDrop)
         #endif
     }
 
@@ -276,7 +278,7 @@ public struct EdgeSurfaceView: View {
                 let viewport = composition.workspaceViewport ?? rect
                 workspaceViewport(id: id, layout: layout, rect: rect, viewport: viewport)
                     .background(alignment: .topLeading) {
-                        DomainWorkspaceInteraction(active: !showsOverflow && !domainSelection.manuallySelected) {
+                        DomainWorkspaceInteraction(active: id != BuiltinCatalog.lyrics && !showsOverflow && !domainSelection.manuallySelected) {
                             domainSelection.adoptCurrentDomain(id)
                         }
                         .frame(width: rect.width, height: rect.height)
@@ -357,6 +359,7 @@ public struct EdgeSurfaceView: View {
                     voice
                 case BuiltinCatalog.screenshots:
                     screenshots
+                #if NEARPANE_LEGACY_FILES
                 case BuiltinCatalog.files:
                     #if canImport(NearpaneTray)
                     if let files = modules?.fileTray {
@@ -367,6 +370,7 @@ public struct EdgeSurfaceView: View {
                     #else
                     EmptyView()
                     #endif
+                #endif
                 case BuiltinCatalog.tasks:
                     if let notebook = modules?.notebook {
                         TaskBoardCard(notebook: notebook, session: display?.taskBoardSession ?? localTaskBoardSession)
@@ -376,8 +380,7 @@ public struct EdgeSurfaceView: View {
                 case BuiltinCatalog.lyrics:
                     #if canImport(NearpaneLyricsModule)
                     if let lyrics = modules?.lyrics {
-                        HostLyricsCard(lyrics: lyrics, presented: display?.interactionVisible != false,
-                            onContentUse: { domainSelection.adoptCurrentDomain(BuiltinCatalog.lyrics) })
+                        HostLyricsCard(lyrics: lyrics, presented: display?.interactionVisible != false)
                     }
                     #else
                     EmptyView()

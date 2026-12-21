@@ -85,9 +85,15 @@ public struct SettingsView: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
+    /// Keep both panes growing as the window widens. SwiftUI places the shared
+    /// boundary on the display grid, without a 20 pt jump at the old breakpoint.
+    static func sidebarWidth(for windowWidth: CGFloat) -> CGFloat {
+        min(184, max(164, windowWidth * 0.21))
+    }
+
     public var body: some View {
         GeometryReader { bounds in
-            let sidebarWidth = bounds.size.width >= 850 ? 184.0 : 164.0
+            let sidebarWidth = Self.sidebarWidth(for: bounds.size.width)
             HStack(spacing: 0) {
                 sidebar.frame(width: sidebarWidth)
                     .background(.regularMaterial)
@@ -153,7 +159,7 @@ public struct SettingsView: View {
                     case .modules:
                         EmptyView()
                     case .library:
-                        navigationGroup(pages: [.voiceArchive, .screenshotArchive, .fileArchive, .memoArchive, .tasksArchive, .wordArchive, .lyricReader])
+                        navigationGroup(pages: [.voiceArchive, .screenshotArchive, .memoArchive, .tasksArchive, .wordArchive, .lyricReader])
                     case .settings:
                         navigationGroup(pages: [.general, .displays, .dimensions, .permissions, .app])
                         if profileImport != nil && !host.isPublicRelease { navigationGroup(pages: [.data]) }
@@ -175,14 +181,13 @@ public struct SettingsView: View {
     }
 
     private var settingsModules: [ModuleManifest] {
-        let configurable = Set([BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.lyrics, BuiltinCatalog.clock])
+        let configurable = Set([BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics, BuiltinCatalog.clock])
         return host.registry.preferences.compactMap { preference in
             return host.registry.manifests.first { $0.id == preference.id && configurable.contains($0.id) }
         }.filter { manifest in
             switch manifest.id {
             case BuiltinCatalog.voice: return availablePages.contains(.voice)
             case BuiltinCatalog.screenshots: return availablePages.contains(.tray)
-            case BuiltinCatalog.files: return availablePages.contains(.files)
             case BuiltinCatalog.lyrics: return availablePages.contains(.lyrics)
             default: return true
             }
@@ -268,10 +273,6 @@ public struct SettingsView: View {
             Button { navigation.showModule(BuiltinCatalog.voice) } label: { Image(systemName: "gearshape").warehouseToolTarget() }
                 .buttonStyle(.borderless).help("语音设置").accessibilityLabel("语音设置")
                 .accessibilityIdentifier("archive-voice-settings")
-        } else if navigation.page == .fileArchive {
-            Button { navigation.showModule(BuiltinCatalog.files) } label: { Image(systemName: "gearshape").warehouseToolTarget() }
-                .buttonStyle(.borderless).help("文件板设置").accessibilityLabel("文件板设置")
-                .accessibilityIdentifier("archive-file-settings")
         } else if navigation.page == .screenshotArchive {
             Button { navigation.showModule(BuiltinCatalog.screenshots) } label: { Image(systemName: "gearshape").warehouseToolTarget() }
                 .buttonStyle(.borderless).help("截图设置").accessibilityLabel("截图设置")
@@ -337,10 +338,9 @@ public struct SettingsView: View {
             // Preference documents belong to the Host profile. Reading or
             // editing them does not require a running or installed capability.
             case .voice: return hasDomains
-            case .tray, .files: return hasDomains
+            case .tray: return hasDomains
             case .voiceArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.voice)
             case .screenshotArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.screenshots)
-            case .fileArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.files)
             case .memoArchive, .wordArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.memo)
             case .tasksArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.tasks)
             case .module: return navigation.moduleID.map { id in host.registry.manifests.contains { $0.id == id } } ?? false
@@ -411,14 +411,6 @@ public struct SettingsView: View {
             #else
             EmptyView()
             #endif
-        case .fileArchive:
-            #if canImport(NearpaneTray)
-            if let domains { FileArchiveView(module: domains.fileTray, navigation: navigation.fileArchive).padding(.horizontal, 28).padding(.bottom, 12) }
-            #else
-            EmptyView()
-            #endif
-        case .files:
-            fileSettings
         case .general:
             MainWindowGeneralSettings(host: host, menuVisibilityChanged: menuVisibilityChanged,
                                       permissions: domains?.permissions)
@@ -478,12 +470,6 @@ public struct SettingsView: View {
         }
     }
 
-    @ViewBuilder private var fileSettings: some View {
-        #if canImport(NearpaneTray)
-        if let domains { FileBehaviorSettings(module: domains.fileTray, permissions: domains.permissions) }
-        #endif
-    }
-
     @ViewBuilder private var genericModule: some View {
         if let id = navigation.moduleID,
            let manifest = host.registry.manifests.first(where: { $0.id == id }) {
@@ -515,7 +501,6 @@ public struct SettingsView: View {
         switch library {
         case .voice: navigation.showVoiceArchive()
         case .screenshots: navigation.showScreenshotArchive()
-        case .files: navigation.showFileArchive()
         case .notes: navigation.showModuleContent(BuiltinCatalog.memo)
         case .tasks: navigation.showModuleContent(BuiltinCatalog.tasks)
         case .vocabulary: navigation.showNotebookLibrary("vocabulary")

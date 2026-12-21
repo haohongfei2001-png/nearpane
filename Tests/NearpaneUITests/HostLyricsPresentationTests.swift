@@ -19,13 +19,16 @@ struct HostLyricsPresentationTests {
         return PlaybackSnapshot(player: .appleMusic, selection: selection, anchor: nil, state: .playing)
     }
 
-    @Test func presentationEventTracksRealMediaArrivalWithoutMountOrPauseReplay() async throws {
+    @Test func layoutRefreshFollowsPlaybackEvenWithoutAMountedCard() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-lyric-presentation-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let lyrics = HostLyrics(directory: directory, verificationOnly: true)
         defer { lyrics.stop() }
         var beginnings = 0
-        lyrics.presentationBegan = { beginnings += 1 }
+        var releases = 0
+        lyrics.heightDidChange = { [weak lyrics] in
+            if (lyrics?.height ?? 0) > 0 { beginnings += 1 } else { releases += 1 }
+        }
         try lyrics.start()
         #expect(beginnings == 0 && lyrics.height == 0 && !lyrics.hasRenderableTrack)
 
@@ -47,7 +50,8 @@ struct HostLyricsPresentationTests {
         lyrics.setMounted(true, surface: surface)
         lyrics.setHostHidden(false)
         await Task.yield()
-        #expect(beginnings == 1 && lyrics.height > 0)
+        #expect(beginnings == 1 && releases == 1 && lyrics.height == 0 && lyrics.hasRenderableTrack)
+        #expect(!lyrics.module.model.isVisible)
 
         #expect(lyrics.installVerificationSnapshot(.empty))
         #expect(beginnings == 1 && lyrics.height == 0 && !lyrics.hasRenderableTrack)
@@ -57,7 +61,7 @@ struct HostLyricsPresentationTests {
         #expect(lyrics.installVerificationSnapshot(playing))
         lyrics.setMounted(false, surface: surface)
         await Task.yield()
-        #expect(beginnings == 2 && lyrics.height == 0 && !lyrics.hasRenderableTrack)
+        #expect(beginnings == 2 && releases == 2 && lyrics.height == 0 && !lyrics.hasRenderableTrack)
     }
 
     @Test func hostWiresTheFirstArrivalBeforeViewsAndRespectsLaterManualSelection() async throws {
@@ -75,27 +79,79 @@ struct HostLyricsPresentationTests {
         #expect(lyrics.installVerificationSnapshot(playingSnapshot()))
         #expect(modules.domainSelection.activeModuleID == nil && lyrics.height == 0)
         await host.start()
-        #expect(modules.domainSelection.activeModuleID == BuiltinCatalog.lyrics)
-        #expect(!modules.domainSelection.overflowExpanded && !modules.domainSelection.manuallySelected)
+        func source(_ selection: DualSurfaceSelection, _ display: SurfaceDisplay? = nil) -> WorkbenchComposition {
+            WorkbenchComposition(host: host, modules: modules, display: display, selection: selection)
+        }
+        let selection = modules.domainSelection
+        #expect(selection.activeModuleID == nil && !selection.overflowExpanded && !selection.manuallySelected)
+        #expect(source(selection).preferences.map(\.id) == [BuiltinCatalog.memo])
+        #expect(source(selection).activeID == BuiltinCatalog.lyrics)
         #expect(!lyrics.module.model.isVisible)
 
-        // Closing the automatically shown card is durable across later mounts.
-        modules.domainSelection.closeDomain()
-        modules.domainSelection.collapseOverflow()
-        let surface = UUID()
-        lyrics.setMounted(true, surface: surface)
-        lyrics.setHostHidden(false)
-        await Task.yield()
-        #expect(modules.domainSelection.activeModuleID == nil)
-
-        modules.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        selection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        #expect(source(selection).activeID == BuiltinCatalog.memo)
         #expect(lyrics.installVerificationSnapshot(.empty))
         #expect(lyrics.installVerificationSnapshot(playingSnapshot()))
-        #expect(modules.domainSelection.activeModuleID == BuiltinCatalog.memo)
-        #expect(modules.domainSelection.manuallySelected && !modules.domainSelection.overflowExpanded)
+        #expect(source(selection).activeID == BuiltinCatalog.memo)
+        #expect(selection.manuallySelected && !selection.overflowExpanded)
+        selection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        #expect(source(selection).activeID == BuiltinCatalog.lyrics)
+        #expect(selection.activeModuleID == nil)
+
+        // The fullscreen rail has an independent selection. A deliberate
+        // desktop minimization must not be undone by a playback refresh.
+        selection.setMinimized(true)
+        #expect(source(selection).activeID == nil)
+        let rail = SurfaceDisplay()
+        rail.isFullscreenPresentation = true
+        rail.content = .toolsOnly
+        rail.domainSelection.setMinimized(true)
+        #expect(source(rail.domainSelection, rail).activeID == BuiltinCatalog.lyrics)
+        rail.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        #expect(source(rail.domainSelection, rail).activeID == BuiltinCatalog.memo)
+        rail.domainSelection.closeDomain()
+        #expect(source(rail.domainSelection, rail).activeID == BuiltinCatalog.lyrics)
+        selection.setMinimized(false)
+        #expect(modules.installLyricsVerificationState("paused"))
+        #expect(source(selection).activeID == nil && source(rail.domainSelection, rail).activeID == nil)
+        #expect(modules.installLyricsVerificationState("playing"))
+        #expect(source(selection).activeID == BuiltinCatalog.lyrics)
+        selection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
         #expect(await host.handle(.setEnabled(BuiltinCatalog.lyrics, false)) == .accepted)
         #expect(lyrics.installVerificationSnapshot(playingSnapshot()))
         #expect(lyrics.height == 0 && modules.domainSelection.activeModuleID == BuiltinCatalog.memo)
+        host.stop()
+        await modules.finishStopping()
+    }
+
+    @Test func musicCanOwnTheEntireSurfaceWithoutAHiddenSelectorOrAGap() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-ambient-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let modules = EmbeddedModules(support: directory.appendingPathComponent("Nearpane"), testSession: directory)
+        var configuration = HostConfiguration()
+        configuration.modules = BuiltinCatalog.productManifests.map {
+            .init(id: $0.id, enabled: $0.id == BuiltinCatalog.lyrics)
+        }
+        let host = modules.makeHost(store: MemoryConfigurationStore(configuration))
+        await host.start()
+        defer { host.stop() }
+        let bounds = SurfaceRect(width: 1920, height: 1080)
+        let screen = ScreenGeometry(id: "music-only", frame: bounds, visibleFrame: bounds)
+        for state in ["playing", "paused", "noLyrics", "exited"] {
+            try #require(modules.installLyricsVerificationState(state))
+            let source = WorkbenchComposition(host: host, modules: modules, display: nil, selection: modules.domainSelection)
+            #expect(source.preferences.isEmpty)
+            let placement = WorkbenchPlacement(screen: screen, settings: .init(), edge: .right, source: source,
+                                               obstacles: [], wasCompact: false, floating: false)
+            if state == "playing" || state == "noLyrics" {
+                let layout = try #require(placement?.layout)
+                #expect(layout.activeModuleID == BuiltinCatalog.lyrics && layout.buttonBoard == nil)
+                #expect(layout.height == (state == "playing" ? 192 : 104))
+                #expect(layout.content.frame(for: BuiltinCatalog.lyrics)?.y == 0)
+            } else {
+                #expect(placement == nil)
+            }
+        }
         host.stop()
         await modules.finishStopping()
     }

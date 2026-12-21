@@ -121,11 +121,13 @@ private struct ToolPresentation: Equatable {
         display.id = screen.id; display.primaryID = screen.id
         display.presentationEdge = next.edge
         display.displayAspectRatio = screen.frame.width / max(1, screen.frame.height)
-        let eligible = WorkbenchComposition(host: host, modules: domains, display: display,
-                                            selection: domainSelection).preferences
-        guard settings.fullscreenTools.enabled && !eligible.isEmpty else { hide(); return }
+        let source = WorkbenchComposition(host: host, modules: domains, display: display,
+                                          selection: domainSelection)
+        let eligible = source.preferences
+        guard settings.fullscreenTools.enabled,
+              !eligible.isEmpty || source.activeID == BuiltinCatalog.lyrics else { hide(); return }
         if changed {
-            if let expanded {
+            if let expanded, expanded != .lyrics {
                 let candidates = [expanded.moduleID, domainSelection.activeModuleID, savedSelection,
                                   domains.selectedDomainID, eligible.first?.id]
                 if let id = candidates.compactMap({ $0 }).first(where: { id in eligible.contains { $0.id == id } }),
@@ -206,7 +208,9 @@ private struct ToolPresentation: Equatable {
         let source = WorkbenchComposition(host: host, modules: domains, display: display, selection: domainSelection)
         let direct = DualSurfacePolicy.favorites(source.preferences).count
         let buttons = direct + (direct < source.preferences.count ? 1 : 0)
-        guard let column = FullscreenColumn(screen: screen, settings: settings, buttons: buttons, obstacles: controls) else { return false }
+        guard buttons > 0 || source.activeID == BuiltinCatalog.lyrics,
+              let column = FullscreenColumn(screen: screen, settings: settings, buttons: buttons, obstacles: controls,
+                                             musicOnly: buttons == 0) else { return false }
         self.column = column
         let fraction = dragFraction ?? settings.fullscreenTools.verticalFraction
         let viewport = column.viewport(at: fraction)
@@ -214,6 +218,7 @@ private struct ToolPresentation: Equatable {
         let layout = source.measure(in: viewport, settings: settings, edge: state.edge).0
         let frame = column.frame(for: layout, at: fraction)
         if window.frame != frame { window.setFrame(frame, display: false) }
+        dragMargin.isHidden = buttons == 0
         dragMargin.frame = CGRect(x: column.side == .left ? 0 : frame.width - 6, y: 0,
                                  width: 6, height: frame.height)
         window.contentView?.layoutSubtreeIfNeeded()

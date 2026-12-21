@@ -262,7 +262,7 @@ class PublicReleaseGates(unittest.TestCase):
         for name in ("INSTALL.md", "PRIVACY.md"):
             path = release.ROOT / "docs/release" / release.VERSION / name
             self.assertTrue(path.is_file(), str(path))
-            for module in ("截图板", "文件板", "记事本", "待办板"):
+            for module in ("截图板", "记事本", "待办板", "音乐板"):
                 self.assertIn(module, path.read_text())
 
     def test_resource_reuse_requires_identical_info_upstream_and_runtime_bytes(self):

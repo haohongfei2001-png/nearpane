@@ -19,7 +19,7 @@ private typealias ViewState<T> = State<T>
     var domainSelection = DualSurfaceSelection()
     let notebookEditorSession = NotebookTextEditor.Session()
     let taskBoardSession = TaskBoardSession()
-    #if canImport(NearpaneTray)
+    #if NEARPANE_LEGACY_FILES && canImport(NearpaneTray)
     let fileBoardSession = FileBoardSession()
     #endif
     var isFullscreenPresentation = false

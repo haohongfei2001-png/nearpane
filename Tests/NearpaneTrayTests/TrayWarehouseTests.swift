@@ -20,9 +20,9 @@ struct TrayWarehouseTests {
               mediaType: "image/png", capturedAt: capturedAt, firstSeenAt: date,
               importedAt: importedAt ?? date, origin: .synthetic)
     }
-    private func module(_ root: URL, store: QueueStore, files: (any TrayFileStorage)? = nil,
+    private func module(_ root: URL, store: QueueStore,
                         productAttachments: Bool = false) -> TrayModule {
-        TrayModule(productAttachments: productAttachments, fileStore: files) { changed, report in
+        TrayModule(productAttachments: productAttachments) { changed, report in
             TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
                       pin: { throw LibraryError.incompatible }, permission: { _, _ in .denied }, notify: changed, report: report)
         }
@@ -1012,31 +1012,27 @@ struct TrayWarehouseTests {
         third.close(); tray.stop(); await tray.finishStopping()
     }
 
-    @Test func filesStayOnTheirIndependentBoardAndScreenshotSettingsDoNotOverwriteTheirDuration() async throws {
+    @Test func screenshotStartupPreservesDormantFilesAndTheirLegacySettings() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-file-separation-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
+        let directory = root.appendingPathComponent("files")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let oldCopy = directory.appendingPathComponent("old-copy.txt")
+        let bytes = Data("legacy file contents".utf8)
+        try bytes.write(to: oldCopy)
+        try TrayDisplayPreferences(screenshotSeconds: 60, fileSeconds: 1800, collectDownloads: true).save(in: root)
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
-        let files = TrayFileStore(root: root.appendingPathComponent("files"))
-        let tray = module(root, store: store, files: files)
-        let board = FileTrayModule(store: files)
-        try tray.start(); await tray.connect(); try board.start()
-        let originals = (0..<7).map { root.appendingPathComponent("item-\($0).txt") }
-        for file in originals { try Data(file.lastPathComponent.utf8).write(to: file) }
-        await board.importFiles(originals)
-        #expect(board.files.count == 7 && board.rowCount == 2)
-        #expect(Set(board.visibleIDs).count == 7 && board.fileDisplaySeconds == nil)
-        #expect(tray.slots == [.camera] && tray.latestSlots == [.camera] && tray.visibleIDs.isEmpty)
-        board.setFileDisplaySeconds(60)
+        let tray = module(root, store: store)
+        try tray.start()
+        await tray.connect()
+        #expect(tray.active && tray.connected && tray.slots == [.camera] && tray.visibleIDs.isEmpty)
         tray.setScreenshotDisplaySeconds(30)
+        tray.stop()
+        await tray.finishStopping()
         let preferences = try TrayDisplayPreferences.load(in: root)
-        #expect(preferences.fileSeconds == 60 && preferences.screenshotSeconds == 30)
-        #expect(board.files.count == 7)
-        board.stop(); await board.finishStopping()
-        #expect(tray.active && tray.connected && tray.slots == [.camera])
-        let preserved = try await files.recent(now: Date().addingTimeInterval(90))
-        #expect(preserved.count == 7)
-        for file in preserved { #expect(try Data(contentsOf: file.url) == Data(file.url.lastPathComponent.utf8)) }
-        tray.stop(); await tray.finishStopping()
+        #expect(preferences.fileSeconds == 1800 && preferences.collectDownloads && preferences.screenshotSeconds == 30)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path) == ["old-copy.txt"])
+        #expect(try Data(contentsOf: oldCopy) == bytes)
     }
 
     @Test func nativeWarehouseCellDoesNotActivateThePanelBeforePinningTheBrowserDraft() {

@@ -40,7 +40,8 @@ public struct WorkspaceDisplaySettings: View {
             Form {
                 Section("颜色") { AccentSettings(host: host) }
                 if let screen = selectedScreen {
-                    Section("侧栏材质") {
+                    let target = screens.firstIndex { $0.id == screen.id }.map { "显示器 \($0 + 1)" }
+                    Section(screens.count > 1 ? "侧栏材质 · " + (target ?? "当前显示器") : "侧栏材质") {
                         PanelGlassEditor(saved: (host.configuration.displays[screen.id] ?? .init()).glass,
                             withdrawal: previewExposure?.glassWithdrawal ?? 0,
                             preview: { glass in

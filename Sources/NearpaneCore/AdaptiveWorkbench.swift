@@ -1,25 +1,69 @@
 import Foundation
 
-/// Every domain owns one stable 56 × 56 slot. Capture mode controls are
-/// composed inside the camera slot; an active screenshot session never grows
-/// the selector, moves later buttons or changes the panel's reserved extent.
+/// One physical grid shared by the selector and its temporary camera cover.
+/// Only the air between keys changes. The ink and the 56 pt hit areas stay fixed.
 public struct WorkbenchButtonGrid: Equatable, Sendable {
     public let frames: [SurfaceRect]
     public let width: Double
     public let height: Double
+    /// Slot whose centre coincides with the camera before capture began.
+    public let captureSlot: Int?
 
-    public init(count: Int, horizontal: Bool, thickness: Double, captureIndex: Int? = nil) {
-        let count = max(0, count)
-        let columns = DualSurfacePolicy.buttonBoardColumns(count: count, horizontal: horizontal,
+    public init(count: Int, horizontal: Bool, thickness: Double, captureIndex: Int? = nil,
+                anchoredAtBottom: Bool = false, centeredVertically: Bool = false) {
+        let idle = max(0, count)
+        let camera = captureIndex.flatMap { (0..<idle).contains($0) ? $0 : nil }
+        let total = camera == nil ? idle : max(3, idle)
+        let columns = DualSurfacePolicy.buttonBoardColumns(count: total, horizontal: horizontal,
                                                             thickness: thickness)
-        frames = (0..<count).map { index in
-            SurfaceRect(x: 6 + Double(index % columns) * 60,
-                        y: 6 + Double(index / columns) * 60,
-                        width: 56, height: 56)
+        let rows = (total + columns - 1) / columns
+        // Prefer quarter points for a pair. Leave exactly enough room for
+        // a third key to appear in the middle without moving the camera.
+        let pairLayout = !horizontal && idle == 2 && thickness.isFinite && thickness >= 188
+        let widePair = pairLayout && camera == nil
+        let tracks = widePair ? 3 : columns
+        let pitch: Double
+        if horizontal || tracks < 2 || !thickness.isFinite {
+            pitch = 60
+        } else {
+            let withInset = floor((thickness - 68) / Double(tracks - 1))
+            let target = floor(thickness / (pairLayout ? 4 : Double(tracks)))
+            pitch = max(pairLayout ? 60 : 58, min(72, withInset, target))
         }
-        let rows = (count + columns - 1) / columns
-        width = count > 0 ? Double(columns) * 60 + 8 : 0
-        height = count > 0 ? Double(rows) * 60 + 8 : 0
+        let xStep = widePair ? pitch * 2 : pitch
+        let inset = pitch == 58 ? 5.0 : 6.0
+        let gridWidth = total == 0 ? 0 : 2 * inset + 56 + Double(columns - 1) * xStep
+        width = gridWidth
+        height = total == 0 ? 0 : Double(rows) * 60 + 8
+        let expanded = camera != nil && idle < 3
+        if expanded && columns == 3 && !horizontal {
+            captureSlot = idle == 1 ? 1 : (camera == 0 ? 0 : 2)
+        } else if expanded && columns == 1 && !horizontal, let camera {
+            if anchoredAtBottom { captureSlot = camera + 3 - idle }
+            else if centeredVertically { captureSlot = idle == 1 ? 1 : camera * 2 }
+            else { captureSlot = camera }
+        } else {
+            captureSlot = camera
+        }
+
+        frames = (0..<total).map { index in
+            // On a horizontal edge a two-high selector grows to the right.
+            // The original keys stay in their column. For a narrow standing
+            // selector with one key keep its top centre and add a pair below.
+            if expanded && horizontal && columns == 2 {
+                return SurfaceRect(x: index == 2 ? 66 : 6, y: index == 1 ? 66 : 6,
+                                   width: 56, height: 56)
+            }
+            if expanded && !horizontal && columns == 2 && idle == 1 {
+                let x = index == 0 ? (gridWidth - 56) / 2 : inset + Double(index - 1) * xStep
+                return SurfaceRect(x: x, y: index == 0 ? 6 : 66, width: 56, height: 56)
+            }
+            let row = index / columns
+            let inRow = min(columns, total - row * columns)
+            let start = (gridWidth - 56 - Double(inRow - 1) * xStep) / 2
+            return SurfaceRect(x: start + Double(index % columns) * xStep,
+                               y: 6 + Double(row) * 60, width: 56, height: 56)
+        }
     }
 }
 
@@ -48,9 +92,14 @@ public struct WorkbenchViewport: Equatable, Sendable {
     public static func needsColumn(height: Double, width: Double, preferences: [ModulePreference],
                                    wasCompact: Bool, captureActive: Bool = false,
                                    extraShortcut: Bool = false, displayAspectRatio: Double = 16.0 / 9.0) -> Bool {
-        let direct = DualSurfacePolicy.favorites(preferences)
-        let count = direct.count + (extraShortcut ? 1 : 0) + (direct.count < preferences.count ? 1 : 0)
-        let selector = WorkbenchButtonGrid(count: count, horizontal: false, thickness: width).height
+        let buttons = DualSurfacePolicy.buttons(preferences)
+        let direct = DualSurfacePolicy.favorites(buttons)
+        let count = direct.count + (extraShortcut ? 1 : 0) + (direct.count < buttons.count ? 1 : 0)
+        // Include the three-key cover in the steady pressure calculation.
+        // Clicking a camera must not be what flips a selector to a column.
+        let canCapture = preferences.contains { $0.enabled && $0.id == BuiltinCatalog.screenshots }
+        let selector = WorkbenchButtonGrid(count: canCapture ? max(3, count) : count,
+                                           horizontal: false, thickness: width).height
         let imageRow = 76.0
         let minimum = preferences.reduce(0.0) { current, item in
             let required: Double
@@ -63,15 +112,11 @@ public struct WorkbenchViewport: Equatable, Sendable {
             case BuiltinCatalog.voice: required = 144
             case BuiltinCatalog.screenshots: required = imageRow
             case BuiltinCatalog.memo, BuiltinCatalog.tasks: required = 128
-            case BuiltinCatalog.files: required = imageRow
             case BuiltinCatalog.clock: required = 32
             default: required = 104
             }
             return max(current, required)
         }
-        // Capture modes now occupy the camera's existing 56 × 56 slot.
-        // Starting or changing a mode cannot add selector rows or move the
-        // panel anchor; only the normal image viewport contributes to pressure.
         let required = selector + minimum
         return height < required + DualSurfacePolicy.boardGap + (wasCompact ? 24 : 0)
     }
@@ -86,7 +131,7 @@ extension SurfaceLayout {
         switch id {
         case BuiltinCatalog.memo, BuiltinCatalog.tasks:
             height = shared ? available : min(available, rect.height)
-        case BuiltinCatalog.lyrics, BuiltinCatalog.files, BuiltinCatalog.screenshots:
+        case BuiltinCatalog.lyrics, BuiltinCatalog.screenshots:
             height = min(available, rect.height)
         default: return self
         }

@@ -86,6 +86,7 @@ private struct DomainButtons: View {
     @BoardState private var recoveryID: String?
     var keyAlignment: Alignment = .top
 
+    private var buttons: [ModulePreference] { DualSurfacePolicy.buttons(preferences) }
     private var directEntries: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
     private var directIDs: Set<String> { Set(directEntries.map(\.id)) }
     private var compactPreferences: [ModulePreference] {
@@ -94,11 +95,11 @@ private struct DomainButtons: View {
         return directEntries + [current]
     }
     private var manifests: [ModuleManifest] {
-        (overflow ? preferences : compactPreferences).compactMap { preference in
+        (overflow ? buttons : compactPreferences).compactMap { preference in
             host.registry.manifests.first { $0.id == preference.id }
         }
     }
-    private var hasOverflow: Bool { preferences.count > directEntries.count }
+    private var hasOverflow: Bool { buttons.count > directEntries.count }
     private var showsModes: Bool {
         captureSessionActive && selection.activeModuleID == BuiltinCatalog.screenshots
     }
@@ -107,26 +108,25 @@ private struct DomainButtons: View {
         let grid = WorkbenchButtonGrid(
             count: manifests.count + (overflow || hasOverflow ? 1 : 0),
             horizontal: edge.isHorizontal, thickness: thickness,
-            captureIndex: showsModes ? manifests.firstIndex { $0.id == BuiltinCatalog.screenshots } : nil)
+            captureIndex: showsModes ? manifests.firstIndex { $0.id == BuiltinCatalog.screenshots } : nil,
+            anchoredAtBottom: keyAlignment == .bottom, centeredVertically: keyAlignment == .center)
         GeometryReader { bounds in
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
-                    SelectorLayout(grid: grid) { cells }
-                        // Align only spare space. A tall grid still scrolls in
-                        // reading order, including the camera's extra modes.
+                    board(grid)
                         .frame(maxWidth: .infinity, minHeight: bounds.size.height, alignment: keyAlignment)
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.never)
                 #if canImport(NearpaneTray)
                 .onChange(of: modules?.tray.captureSelection, initial: true) { _, mode in
-                    if let mode, showsModes {
-                        revealModes(mode, in: bounds.size, proxy: proxy)
+                    if let mode, showsModes, grid.height > bounds.size.height {
+                        proxy.scrollTo(mode, anchor: .center)
                     }
                 }
                 .onChange(of: bounds.size) { _, size in
-                    if let mode = modules?.tray.captureSelection, showsModes {
-                        revealModes(mode, in: size, proxy: proxy)
+                    if let mode = modules?.tray.captureSelection, showsModes, grid.height > size.height {
+                        proxy.scrollTo(mode, anchor: .center)
                     }
                 }
                 #endif
@@ -202,28 +202,23 @@ private struct DomainButtons: View {
         #endif
     }
 
-    #if canImport(NearpaneTray)
-    private func revealModes(_ mode: TrayCapture, in size: CGSize, proxy: ScrollViewProxy) {
-        if size.height >= 176 {
-            proxy.scrollTo(BuiltinCatalog.screenshots)
+    @ViewBuilder private func board(_ grid: WorkbenchButtonGrid) -> some View {
+        #if canImport(NearpaneTray)
+        if showsModes, grid.captureSlot != nil, let modules {
+            // Replace rather than overlay the original controls: no hidden keys
+            // can take a click, focus, or accessibility action during capture.
+            TrayCaptureModeBoard(module: modules.tray, grid: grid, accent: host.configuration.accent.color)
         } else {
-            proxy.scrollTo(mode, anchor: .center)
+            SelectorLayout(grid: grid) { cells }
         }
+        #else
+        SelectorLayout(grid: grid) { cells }
+        #endif
     }
-    #endif
 
     @ViewBuilder private var cells: some View {
         ForEach(manifests) { manifest in
-            #if canImport(NearpaneTray)
-            if showsModes, manifest.id == BuiltinCatalog.screenshots, let modules {
-                TrayCaptureModeColumn(module: modules.tray)
-                    .id(BuiltinCatalog.screenshots)
-            } else {
-                domainButton(manifest)
-            }
-            #else
             domainButton(manifest)
-            #endif
         }
         if overflow || hasOverflow { moreButton }
     }
@@ -287,12 +282,17 @@ private struct DomainButtonCell: View {
     let selected: Bool
     let action: () -> Void
     @BoardState private var hovered = false
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Button(action: action) {
             Image(systemName: manifest.id == BuiltinCatalog.screenshots ? "camera" : manifest.symbol)
-                .font(.system(size: 20, weight: selected ? .semibold : .regular))
-                .foregroundStyle(selected ? host.configuration.accent.color : Color(nsColor: SidebarTextColor.secondary))
+                // Optical correction for the wider camera symbol is independent
+                // of button count, board width, and capture state.
+                .font(.system(size: manifest.id == BuiltinCatalog.screenshots ? 19 : 20,
+                              weight: selected ? .medium : .regular))
+                .foregroundStyle(selected && contrast != .increased
+                    ? host.configuration.accent.color : Color(nsColor: SidebarTextColor.secondary))
                 .frame(width: 56, height: 56)
                 .background {
                     DomainKeyFinish(selected: selected, hovered: hovered, accent: host.configuration.accent.color)
@@ -321,14 +321,13 @@ private struct DomainKeyFinish: View {
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
         let ink = selected ? accent : Color.primary
-        let level = (selected ? 0.15 : 0.0) + (hovered ? 0.065 : 0)
-        let edge = contrast == .increased ? 0.82 : (selected ? 0.28 : 0.12)
-        shape.fill(LinearGradient(colors: [ink.opacity(level), ink.opacity(level * 0.60)],
-                                  startPoint: .top, endPoint: .bottom))
+        let level = selected ? (hovered ? 0.135 : 0.095) : (hovered ? 0.055 : 0)
+        let edge = contrast == .increased ? 0.82 : (selected ? 0.20 : 0.12)
+        shape.fill(ink.opacity(level))
             .overlay {
-                shape.strokeBorder(ink.opacity(selected || hovered ? edge : 0),
+                shape.strokeBorder((contrast == .increased ? Color.primary : ink).opacity(selected || hovered ? edge : 0),
                                    lineWidth: contrast == .increased ? 1.5 : 1 / max(1, displayScale))
             }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)

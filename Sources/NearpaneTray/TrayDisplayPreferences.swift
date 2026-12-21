@@ -1,7 +1,8 @@
 import Foundation
 import RiftletCore
 
-/// Expiry changes presentation only. Download collection is independently opt-in.
+/// Legacy file settings round-trip for rollback. No collector or file store is
+/// initialized from these fields by the screenshot module.
 struct TrayDisplayPreferences: Codable, Equatable {
     var version = 1
     var screenshotSeconds: TimeInterval? = 120

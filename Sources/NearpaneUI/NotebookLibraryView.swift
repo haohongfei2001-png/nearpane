@@ -12,6 +12,7 @@ enum NotebookLibraryKind { case notes, tasks, vocabulary }
 struct NotebookLibraryView: View {
     let notebook: SidebarNotebook
     let kind: NotebookLibraryKind
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var navigation: SettingsNavigation?
     @ViewState private var query = ""
     @ViewState private var selectedDate: Date?
@@ -447,7 +448,7 @@ struct NotebookLibraryView: View {
                         }
                     }
                     .onChange(of: focusRevision) { _, _ in
-                        withAnimation(.easeOut(duration: 0.18)) { scrollToSelection(proxy) }
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { scrollToSelection(proxy) }
                     }
                 }
             }

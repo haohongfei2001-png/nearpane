@@ -142,8 +142,10 @@ import Testing
     }
 
     @Test func horizontalButtonsAndFoldedAnchorStayPutWhenWorkspaceChanges() throws {
-        let domains = [BuiltinCatalog.lyrics, BuiltinCatalog.files, BuiltinCatalog.memo,
-                       BuiltinCatalog.tasks, BuiltinCatalog.screenshots]
+        // Only manually selectable workspaces consume slots. The synthetic
+        // playback workspace below must preserve this same button reference.
+        let domains = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.screenshots,
+                       BuiltinCatalog.clock, BuiltinCatalog.voice]
         for edge in [SurfaceEdge.top, .bottom] {
             for width in [1024.0, 1280, 1440, 1920] {
                 let usable = SurfaceRect(x: -width, y: 35, width: width, height: 900)
@@ -156,14 +158,15 @@ import Testing
                         let ids = Array(domains.prefix(count))
                         func layout(_ active: String?) throws -> PanelSizeLayout {
                             try #require(PanelSizeLayout(settings: settings, screen: screen, edge: edge,
-                                content: .toolsOnly, voice: false, tray: active == BuiltinCatalog.screenshots,
+                                content: .toolsOnly, voice: active == BuiltinCatalog.voice,
+                                tray: active == BuiltinCatalog.screenshots,
                                 floating: false, toolOrder: ids, lyricsHeight: 192, notesHeight: 280,
                                 activeModuleID: active, favoriteButtonCount: min(count, 4),
                                 enabledButtonCount: count, usesDualSurface: true))
                         }
                         let closed = try layout(nil)
                         let firstCenter = closed.frame.x + 6 + 28
-                        for id in ids {
+                        for id in ids + [BuiltinCatalog.lyrics] {
                             let open = try layout(id)
                             #expect(open.frame.width > closed.frame.width)
                             #expect(abs(open.frame.x - closed.frame.x) < 0.01)
@@ -179,8 +182,9 @@ import Testing
 
     @Test func horizontalRailIgnoresBackgroundSelectionAndExpandsAtOriginalButtons() async throws {
         _ = NSApplication.shared
-        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.memo,
-                   BuiltinCatalog.tasks, BuiltinCatalog.clock]
+        // The host has no live factories. Voice is a synthetic fifth key.
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks,
+                   BuiltinCatalog.clock, BuiltinCatalog.voice]
         let favorites = Set(ids.prefix(4))
         var configuration = HostConfiguration()
         configuration.modules = BuiltinCatalog.manifests.map {
@@ -205,10 +209,10 @@ import Testing
             let rail = try #require(controller.requestedFrame)
             #expect(rail.width == 68 && rail.height >= 68)
             #expect(edge == .top ? rail.maxY == buttons.maxY : rail.minY == buttons.minY)
-            #expect(!controller.domainSelection.presentAutomatically(BuiltinCatalog.files, favoriteIDs: favorites))
+            #expect(!controller.domainSelection.presentAutomatically(BuiltinCatalog.screenshots, favoriteIDs: favorites))
             controller.place(on: screen, primary: screen.id, content: .toolsOnly)
             #expect(controller.requestedFrame == rail && controller.domainSelection.activeModuleID == nil)
-            controller.domainSelection.toggle(BuiltinCatalog.files, favoriteIDs: favorites)
+            controller.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: favorites)
             controller.place(on: screen, primary: screen.id, content: .toolsOnly)
             let opened = try #require(controller.requestedFrame)
             #expect(opened.minX == rail.minX || opened.maxX == rail.maxX)
@@ -216,7 +220,7 @@ import Testing
             #expect(opened.width > rail.width && host.configuration.surfaceMinimized)
             controller.place(on: screen, primary: screen.id, content: .toolsOnly)
             #expect(controller.requestedFrame == opened)
-            controller.domainSelection.toggle(BuiltinCatalog.files, favoriteIDs: favorites)
+            controller.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: favorites)
             controller.place(on: screen, primary: screen.id, content: .toolsOnly)
             #expect(controller.requestedFrame == rail)
             #expect(await host.setSurfaceMinimized(false))
@@ -228,7 +232,7 @@ import Testing
     @Test func wideWorkspaceClampsToScreenWithoutMovingTheFoldedReference() throws {
         let safe = SurfaceRect(x: 1450, y: -300, width: 440, height: 680)
         let screen = ScreenGeometry(id: "narrow-horizontal", frame: safe, visibleFrame: safe)
-        let ids = [BuiltinCatalog.voice, BuiltinCatalog.files, BuiltinCatalog.memo,
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.memo,
                    BuiltinCatalog.tasks, BuiltinCatalog.clock]
         func layout(_ active: String?) throws -> PanelSizeLayout {
             try #require(PanelSizeLayout(settings: .init(), screen: screen, edge: .top,
@@ -382,7 +386,7 @@ import Testing
         let frame = SurfaceRect(x: 10_000, width: 1024, height: 760)
         let screen = ScreenGeometry(id: "fixed-notebook", frame: frame, visibleFrame: frame)
         let order = [BuiltinCatalog.memo, BuiltinCatalog.screenshots, BuiltinCatalog.tasks,
-                     BuiltinCatalog.files, BuiltinCatalog.clock]
+                     BuiltinCatalog.clock, BuiltinCatalog.voice]
         let cases: [(Int, SurfaceEdge, PanelAnchor)] = [
             (1, .bottom, .top), (2, .bottom, .top), (3, .bottom, .top), (5, .bottom, .top),
             (2, .left, .center), (2, .right, .bottom)
@@ -648,8 +652,10 @@ import Testing
 
     @Test func shortRestoredCapturePanelDoesNotGrowSidewaysWhenWidthCannotHelp() async throws {
         _ = NSApplication.shared
-        let order = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.memo,
-                     BuiltinCatalog.tasks, BuiltinCatalog.clock]
+        // Five registered test tools still need two rows at 240 pt. Four
+        // now fit on a single row and would not exercise compact restoration.
+        let order = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks,
+                     BuiltinCatalog.clock, BuiltinCatalog.voice]
         let favorites = Set(order.prefix(4))
         var configuration = HostConfiguration()
         configuration.modules = BuiltinCatalog.manifests.map {

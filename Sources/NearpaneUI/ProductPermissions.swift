@@ -59,7 +59,7 @@ public struct ProductPermissionRequirement: Identifiable, Equatable, Sendable {
     /// dragging, taking a screenshot or opening the workbench.
     var isAttachmentPermission: Bool {
         guard case .automation = id else { return false }
-        return modules.contains(BuiltinCatalog.screenshots) || modules.contains(BuiltinCatalog.files)
+        return modules.contains(BuiltinCatalog.screenshots)
     }
 }
 

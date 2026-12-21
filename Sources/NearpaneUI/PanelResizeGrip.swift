@@ -49,6 +49,21 @@ final class PanelResizePointer: @unchecked Sendable {
     private var moved = false
     private var notebookEdge = false
     private var drag: (point: CGPoint, start: Double, press: UInt32)?
+    private var pointerTracking: NSTrackingArea?
+    private var hovered = false {
+        didSet { if oldValue != hovered { needsDisplay = true } }
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        guard pointerTracking == nil else { return }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        pointerTracking = area
+    }
+    override func mouseEntered(with event: NSEvent) { hovered = true }
+    override func mouseExited(with event: NSEvent) { hovered = false }
 
     func configure(size: CGSize, screen: ScreenGeometry, edge: SurfaceEdge, thickness: Double,
                    range newRange: ClosedRange<Double>, enabled: Bool) {
@@ -83,10 +98,16 @@ final class PanelResizePointer: @unchecked Sendable {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        guard notebookEdge else { return }
-        NSColor.secondaryLabelColor.withAlphaComponent(0.35).setFill()
-        NSBezierPath(roundedRect: .init(x: bounds.midX - 8, y: bounds.midY - 1,
-                                      width: 16, height: 2), xRadius: 1, yRadius: 1).fill()
+        guard notebookEdge || hovered || dragging else { return }
+        // Only the paint changes. The hit band never expands into the editor.
+        let ink = dragging ? NSColor.controlAccentColor : NSColor.labelColor
+        let highContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        ink.withAlphaComponent(dragging || highContrast ? 0.9 : hovered ? 0.56 : 0.26).setFill()
+        let length: CGFloat = notebookEdge ? 16 : 22
+        let size = edge.isHorizontal ? CGSize(width: length, height: 2) : CGSize(width: 2, height: length)
+        let rect = CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2,
+                          width: size.width, height: size.height)
+        NSBezierPath(roundedRect: rect, xRadius: 1, yRadius: 1).fill()
     }
 
     override func resetCursorRects() {
@@ -98,10 +119,11 @@ final class PanelResizePointer: @unchecked Sendable {
         guard let drag else { return }
         PanelResizePointer.shared.end(drag.press)
         self.drag = nil
+        needsDisplay = true
         activityChanged?(false)
     }
     override func viewWillMove(toWindow newWindow: NSWindow?) {
-        if newWindow !== window { cancelDrag() }
+        if newWindow !== window { hovered = false; cancelDrag() }
         super.viewWillMove(toWindow: newWindow)
     }
     override func mouseDown(with event: NSEvent) {
@@ -109,6 +131,7 @@ final class PanelResizePointer: @unchecked Sendable {
         moved = false
         let press = PanelResizePointer.currentPress
         drag = (window.convertPoint(toScreen: event.locationInWindow), thickness, press)
+        needsDisplay = true
         PanelResizePointer.shared.begin(press)
         activityChanged?(true)
     }

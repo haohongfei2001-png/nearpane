@@ -66,7 +66,7 @@ struct ProductPermissionsTests {
 
     @Test func browserAutomationOnlyAppearsForAttachmentAndRemainsReadableInSettings() async throws {
         let target = ProductPermissionRequirement(browser, title: "浏览器", purpose: "附加",
-            modules: [BuiltinCatalog.screenshots, BuiltinCatalog.files])
+            modules: [BuiltinCatalog.screenshots])
         let permissions = ProductPermissions(read: { _ in .denied },
             request: { _ in Issue.record("A guide must not request access") },
             open: { _ in Issue.record("A guide must not open System Settings") },
@@ -80,12 +80,10 @@ struct ProductPermissionsTests {
         permissions.guide(moduleID: BuiltinCatalog.screenshots)
         for _ in 0..<100 where !permissions.isGuidancePresented { await Task.yield() }
         #expect(permissions.guidanceRequirements.map(\.id) == [.screenCapture])
-        for id in [BuiltinCatalog.files, BuiltinCatalog.screenshots] {
-            permissions.dismissGuidance()
-            permissions.guide(moduleID: id, forAttachment: true)
-            for _ in 0..<100 where !permissions.isGuidancePresented { await Task.yield() }
-            #expect(permissions.guidanceRequirements.map(\.id) == [browser])
-        }
+        permissions.dismissGuidance()
+        permissions.guide(moduleID: BuiltinCatalog.screenshots, forAttachment: true)
+        for _ in 0..<100 where !permissions.isGuidancePresented { await Task.yield() }
+        #expect(permissions.guidanceRequirements.map(\.id) == [browser])
     }
 
     private func settled(_ permissions: ProductPermissions) async {

@@ -20,7 +20,6 @@ public final class EmbeddedModules {
     #if canImport(NearpaneVoice)
     public let voice: VoiceModule
     public let tray: TrayModule
-    public let fileTray: FileTrayModule
     let voicePasteboard: NSPasteboard
     #if DEBUG
     private let desktopVisualVoice: VoiceDesktopVerification?
@@ -130,20 +129,6 @@ public final class EmbeddedModules {
         0
         #endif
     }
-    var fileRows: Int {
-        #if canImport(NearpaneTray)
-        fileTray.rowCount
-        #else
-        0
-        #endif
-    }
-    var fileFeedbackHeight: Double {
-        #if canImport(NearpaneTray)
-        fileTray.feedbackHeight
-        #else
-        0
-        #endif
-    }
     let windowPreviews: WindowContentPreview
     public func connectIndependentStageObservation() {
         guard IndependentStagePolicy.candidateHasScope else { return }
@@ -197,9 +182,6 @@ public final class EmbeddedModules {
         tray.attachmentPermissionRequired = { [weak self] in
             self?.permissions.guide(moduleID: BuiltinCatalog.screenshots, forAttachment: true)
         }
-        fileTray.attachmentPermissionRequired = { [weak self] in
-            self?.permissions.guide(moduleID: BuiltinCatalog.files, forAttachment: true)
-        }
         #endif
         permissions.start(presentAutomaticGuidance: presentAutomaticGuidance) { [weak self, weak host] in
             guard let self, let host, host.isRunning else { return [] }
@@ -218,7 +200,7 @@ public final class EmbeddedModules {
     private func permissionRequirements(host: HostSession,
                                         management: Bool = false) -> [ProductPermissionRequirement] {
         let enabled = Set(host.registry.preferences.filter {
-            // Embedded file/notebook/task boards have no downloadable package.
+            // Embedded notebook/task boards have no downloadable package.
             // Package integrity is checked once by the real module-start path;
             // permission UI refreshes must not rehash signed payloads on main.
             ($0.enabled || management) && (!PublicReleasePreset.moduleIDs.contains($0.id) ||
@@ -238,8 +220,7 @@ public final class EmbeddedModules {
                 purpose: "用于截取窗口、区域或全屏。不会自动录制或上传。", modules: [BuiltinCatalog.screenshots],
                 guidanceTitle: "允许 Nearpane 截图"))
         }
-        // Both independent boards use the Host's click-to-attach transport.
-        // Neither plain file dragging nor local intake needs browser access.
+        // Only screenshot attachment needs browser access.
         func includesTarget(_ bundle: String) -> Bool {
             if NSRunningApplication.runningApplications(withBundleIdentifier: bundle).contains(where: { !$0.isTerminated }) {
                 return true
@@ -248,12 +229,12 @@ public final class EmbeddedModules {
             // not launch it or probe Apple Events just to render this page.
             return management && NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) != nil
         }
-        let attachmentModules = enabled.intersection([BuiltinCatalog.screenshots, BuiltinCatalog.files])
+        let attachmentModules = enabled.intersection([BuiltinCatalog.screenshots])
         if !attachmentModules.isEmpty {
             for (bundle, title) in [("com.google.Chrome", "Chrome"), ("com.microsoft.edgemac", "Microsoft Edge")]
             where includesTarget(bundle) {
                 requirements.append(.init(.automation(bundle), title: title + " 自动化",
-                    purpose: "将你点击的截图或文件附加到浏览器草稿；不会发送消息。", modules: attachmentModules))
+                    purpose: "将你点击的截图附加到浏览器草稿，不会发送消息。", modules: attachmentModules))
             }
         }
         if enabled.contains(BuiltinCatalog.lyrics) {
@@ -289,13 +270,12 @@ public final class EmbeddedModules {
             return "随手记还有未保存的内容。请在仓库中重试保存后，再继续安装。"
         }
         #if canImport(NearpaneVoice)
-        if fileTray.isBusy { return "请等待文件保存或附加操作结束，再继续安装。" }
         if await tray.updateRequiresTrayToFinish() { return "请等待截图或草稿附加操作结束，再继续安装。" }
         if installation == nil, !PublicReleasePreset.isActive, voice.updateRequiresVoiceToFinish {
             return "请先暂停收音，并等待语音处理或播放结束，再继续安装。"
         }
         #endif
-        // The Stable host still drains real file/capture work and restores its
+        // The Stable host still drains real capture work and restores its
         // ordinary boundary windows. Unshipped Voice/Spaces supervisors are not
         // part of that product's update or quit readiness.
         guard installation == nil, !PublicReleasePreset.isActive else { return nil }
@@ -331,9 +311,6 @@ public final class EmbeddedModules {
         workRect = candidate && supportsWindowManagement ? CandidateWorkRect(support: support.deletingLastPathComponent()) : nil
         #if canImport(NearpaneVoice)
         voicePasteboard = testSession.map { NSPasteboard(name: .init("com.holdsnow.nearpane.acceptance." + $0.lastPathComponent)) } ?? .general
-        fileTray = FileTrayModule(existingRoot: testSession == nil
-            ? support.deletingLastPathComponent().appendingPathComponent("Riftlet/files", isDirectory: true)
-            : support.appendingPathComponent("Tray Files", isDirectory: true), productAttachments: candidate && testSession == nil)
         tray = TrayModule(existingRoot: support.deletingLastPathComponent().appendingPathComponent("Riftlet", isDirectory: true), testSession: testSession, localOnly: testSession != nil && candidate && !boundDraft,
                          productAttachments: candidate && testSession == nil,
                          moduleResources: installation?.resources(for: BuiltinCatalog.screenshots))
@@ -365,7 +342,6 @@ public final class EmbeddedModules {
         ]
         #if canImport(NearpaneVoice)
         result[BuiltinCatalog.screenshots] = { [tray] in tray }
-        result[BuiltinCatalog.files] = { [fileTray] in fileTray }
         result[BuiltinCatalog.voice] = { [voice] in voice }
         #endif
         #if canImport(NearpaneLyricsModule)
@@ -399,19 +375,6 @@ public final class EmbeddedModules {
         #if canImport(NearpaneLyricsModule)
         lyrics?.openingFailed = { [weak host, weak lyrics = self.lyrics] in
             if let lyrics { host?.registry.reportFailure(BuiltinCatalog.lyrics, from: lyrics) }
-        }
-        // Playback may arrive while Host startup is still awaiting another
-        // module. Wire the event here so no mounted SwiftUI observer is required.
-        lyrics?.presentationBegan = { [weak self, weak host] in
-            guard let self, let host else { return }
-            let available = DualSurfacePolicy.enabled(host.registry.preferences)
-            guard !host.configuration.surfaceHidden,
-                  available.contains(where: { $0.id == BuiltinCatalog.lyrics }),
-                  !ModulePresentation.needsRecovery(BuiltinCatalog.lyrics, registry: host.registry,
-                                                    installation: self.installation) else { return }
-            let favorites = Set(DualSurfacePolicy.favorites(available).map(\.id))
-            self.domainSelection.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites,
-                interactionInProgress: self.blocksAutomaticBoardPresentation)
         }
         #endif
         return host
@@ -465,7 +428,6 @@ public final class EmbeddedModules {
         #if canImport(NearpaneVoice)
         await voice.waitForTransition()
         await tray.finishStopping()
-        await fileTray.finishStopping()
         #endif
     }
 

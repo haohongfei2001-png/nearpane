@@ -40,9 +40,6 @@ import NearpaneTray
         if disabled.contains(BuiltinCatalog.screenshots), !Task.isCancelled, await modules.tray.hasRetainedScreenshots() {
             available.insert(BuiltinCatalog.screenshots)
         }
-        if disabled.contains(BuiltinCatalog.files), !Task.isCancelled, await modules.fileTray.hasRetainedFiles() {
-            available.insert(BuiltinCatalog.files)
-        }
         #endif
         return available
     }
@@ -62,8 +59,6 @@ import NearpaneTray
             }
             switch manifest.id {
             #if canImport(NearpaneTray)
-            case BuiltinCatalog.files:
-                RetainedFileHistory(module: modules.fileTray)
             case BuiltinCatalog.screenshots:
                 RetainedScreenshotHistory(module: modules.tray)
             #endif

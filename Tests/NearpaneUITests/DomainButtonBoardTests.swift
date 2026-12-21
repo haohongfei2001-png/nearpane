@@ -13,11 +13,11 @@ import LyricUI
 struct DomainButtonBoardTests {
     private let preferences: [ModulePreference] = [
         .init(id: BuiltinCatalog.memo, enabled: true),
-        .init(id: BuiltinCatalog.files, enabled: true, pinned: false)
+        .init(id: BuiltinCatalog.desktop, enabled: true, pinned: false)
     ]
     private let overflowPreferences: [ModulePreference] = [
         .init(id: BuiltinCatalog.memo, enabled: true),
-        .init(id: BuiltinCatalog.files, enabled: true, pinned: false),
+        .init(id: BuiltinCatalog.desktop, enabled: true, pinned: false),
         .init(id: BuiltinCatalog.voice, enabled: true),
         .init(id: BuiltinCatalog.screenshots, enabled: true),
         .init(id: BuiltinCatalog.tasks, enabled: true, pinned: false),
@@ -39,21 +39,21 @@ struct DomainButtonBoardTests {
 
     @Test func automaticMoreChoiceExposesTheWorkspaceAndItsNextManualRepeatClosesIt() async throws {
         let selection = DualSurfaceSelection()
-        selection.presentAutomatically(BuiltinCatalog.files, favoriteIDs: [BuiltinCatalog.memo])
+        selection.presentAutomatically(BuiltinCatalog.desktop, favoriteIDs: [BuiltinCatalog.memo])
         #expect(selection.overflowExpanded && !selection.manuallySelected)
         let panel = makePanel(selection: selection, preferences: overflowPreferences)
         defer { panel.orderOut(nil); panel.close() }
 
-        let automaticChoice = try await requireNode("nearpane-domain-" + BuiltinCatalog.files, in: panel)
+        let automaticChoice = try await requireNode("nearpane-domain-" + BuiltinCatalog.desktop, in: panel)
         #expect(Self.press(automaticChoice))
-        #expect(selection.activeModuleID == BuiltinCatalog.files)
+        #expect(selection.activeModuleID == BuiltinCatalog.desktop)
         #expect(selection.manuallySelected && !selection.overflowExpanded)
 
         // Reopen the real More button, then repeat the now-manual domain choice.
         let more = try await requireNode("nearpane-domain-more", in: panel)
         #expect(Self.press(more))
         #expect(selection.overflowExpanded)
-        let manualChoice = try await requireNode("nearpane-domain-" + BuiltinCatalog.files, in: panel)
+        let manualChoice = try await requireNode("nearpane-domain-" + BuiltinCatalog.desktop, in: panel)
         #expect(Self.press(manualChoice))
         #expect(selection.activeModuleID == nil)
         #expect(!selection.manuallySelected && !selection.overflowExpanded)
@@ -71,12 +71,17 @@ struct DomainButtonBoardTests {
     }
 
     @Test(arguments: [220.0, 240, 280, 420])
-    func allFiveStableDomainsAreDirectlyClickableAtSupportedWidths(width: Double) async throws {
-        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.lyrics,
-                   BuiltinCatalog.memo, BuiltinCatalog.tasks]
-        let preferences = ids.enumerated().map { ModulePreference(id: $0.element, enabled: true, pinned: $0.offset < 4) }
+    func stableSelectorKeepsOnlyManualToolsAtSupportedWidths(width: Double) async throws {
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
+            coreFactories: [BuiltinCatalog.lyrics: { RecoveryMusicModule() }], publicRelease: true)
+        host.registry.restore((ids + [BuiltinCatalog.lyrics, BuiltinCatalog.files]).map {
+            ModulePreference(id: $0, enabled: true)
+        })
         let selection = DualSurfaceSelection()
-        let panel = makePanel(selection: selection, preferences: preferences, width: width)
+        let source = WorkbenchComposition(host: host, modules: nil, display: nil, selection: selection)
+        #expect(Set(source.preferences.map(\.id)) == Set(ids))
+        let panel = makePanel(selection: selection, host: host, preferences: source.preferences, width: width)
         defer { panel.orderOut(nil); panel.close() }
         for id in ids {
             let button = try await requireNode("nearpane-domain-" + id, in: panel)
@@ -86,7 +91,9 @@ struct DomainButtonBoardTests {
             let afterRepeat = id == BuiltinCatalog.screenshots ? id : nil
             #expect(selection.activeModuleID == afterRepeat && !selection.overflowExpanded)
         }
-        #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "nearpane-domain-more" })
+        let forbidden = ["nearpane-domain-more", "nearpane-domain-" + BuiltinCatalog.lyrics,
+                         "nearpane-domain-" + BuiltinCatalog.files]
+        #expect(!Self.nodes(in: panel).contains { forbidden.contains(Self.identifier($0) ?? "") })
     }
 
     @Test func cameraFromMinimizedSelectorRemainsAnActionAndProtectsItsWorkspace() async throws {
@@ -128,7 +135,9 @@ struct DomainButtonBoardTests {
         hosting.frame = CGRect(x: 0, y: 0, width: 580, height: 620)
         panel.contentView = hosting
         panel.setContentSize(NSSize(width: 580, height: 620))
-        for id in [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.files] {
+        #expect(!host.registry.manifests.contains { $0.id == BuiltinCatalog.files })
+        #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "module-enabled-" + BuiltinCatalog.files })
+        for id in [BuiltinCatalog.memo, BuiltinCatalog.tasks] {
             let information = try await requireNode("module-info-" + id, in: panel)
             #expect(!Self.press(information))
             _ = try await requireNode("module-enabled-" + id, in: panel)
@@ -148,8 +157,8 @@ struct DomainButtonBoardTests {
     }
 
     @Test(arguments: [false, true])
-    func unavailableMusicStaysOnTheSidebarWithoutSelectingABlankWorkspace(missingInstallation: Bool) async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("music-recovery-button-" + UUID().uuidString)
+    func unavailableCameraStaysOnTheSidebarWithoutSelectingABlankWorkspace(missingInstallation: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("camera-recovery-button-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let installation = missingInstallation ? OfficialModuleStore(root: root.appendingPathComponent("Modules"),
             catalog: nil, hostBuild: PublicReleasePreset.build) : nil
@@ -157,25 +166,25 @@ struct DomainButtonBoardTests {
         let runtime = RecoveryMusicModule()
         runtime.failOnStart = !missingInstallation
         let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
-            coreFactories: [BuiltinCatalog.lyrics: { runtime }])
-        try await host.registry.setEnabled(BuiltinCatalog.lyrics, true)
+            coreFactories: [BuiltinCatalog.screenshots: { runtime }])
+        try await host.registry.setEnabled(BuiltinCatalog.screenshots, true)
         defer { host.registry.stopAll() }
-        #expect(host.registry.states[BuiltinCatalog.lyrics] == (missingInstallation ? .resident : .degraded))
-        if let installation { #expect(installation.state(BuiltinCatalog.lyrics) == .notInstalled) }
+        #expect(host.registry.states[BuiltinCatalog.screenshots] == (missingInstallation ? .resident : .degraded))
+        if let installation { #expect(installation.state(BuiltinCatalog.screenshots) == .notInstalled) }
         var destinations: [String] = []
         modules.openManagementPage = { id, page in destinations.append(id + ":" + (page ?? "")) }
         let selection = modules.domainSelection
         let panel = makePanel(selection: selection, host: host,
-            preferences: [.init(id: BuiltinCatalog.lyrics, enabled: true)], modules: modules)
+            preferences: [.init(id: BuiltinCatalog.screenshots, enabled: true)], modules: modules)
         defer { panel.orderOut(nil); panel.close() }
-        let button = try await requireNode("nearpane-domain-" + BuiltinCatalog.lyrics, in: panel)
+        let button = try await requireNode("nearpane-domain-" + BuiltinCatalog.screenshots, in: panel)
         #expect(Self.press(button))
         #expect(selection.activeModuleID == nil && !selection.overflowExpanded)
         #expect(destinations.isEmpty)
         await modules.finishStopping()
     }
 
-    @Test func idleSuspendedAndPermissionRequiredMusicStayUsableAndRuntimeFailureOnlyClosesItsBoard() async throws {
+    @Test func idleSuspendedAndFailedMusicNeverClaimAKeyOrDisplaceAnActiveTool() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("music-runtime-board-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let modules = EmbeddedModules(support: root, testSession: root)
@@ -187,9 +196,15 @@ struct DomainButtonBoardTests {
         var managementRequests: [String] = []
         modules.openManagementPage = { id, page in managementRequests.append(id + ":" + (page ?? "")) }
         let selection = modules.domainSelection
-        let panel = makePanel(selection: selection, host: host,
-            preferences: [.init(id: BuiltinCatalog.lyrics, enabled: true)], modules: modules)
-        defer { panel.orderOut(nil); panel.close() }
+        try await host.registry.setEnabled(BuiltinCatalog.memo, true)
+        selection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        func checkManualSelection() {
+            let surface = WorkbenchComposition(host: host, modules: modules, display: nil, selection: selection)
+            #expect(surface.activeID == BuiltinCatalog.memo)
+            #expect(!surface.preferences.contains { $0.id == BuiltinCatalog.lyrics })
+            #expect(selection.activeModuleID == BuiltinCatalog.memo)
+            #expect(managementRequests.isEmpty)
+        }
         for state in [ModuleState.resident, .suspended, .permissionRequired] {
             if state == .suspended { host.registry.suspend(BuiltinCatalog.lyrics) }
             if state == .permissionRequired {
@@ -198,15 +213,36 @@ struct DomainButtonBoardTests {
             }
             #expect(host.registry.states[BuiltinCatalog.lyrics] == state)
             #expect(!ModulePresentation.needsRecovery(BuiltinCatalog.lyrics, registry: host.registry, installation: nil))
-            let button = try await requireNode("nearpane-domain-" + BuiltinCatalog.lyrics, in: panel)
-            #expect(Self.press(button))
-            #expect(selection.activeModuleID == BuiltinCatalog.lyrics)
-            selection.closeDomain()
+            checkManualSelection()
         }
+        // A permission-required runtime is not suspendable. Re-enable it to
+        // exercise a real suspend/resume failure on a resident runtime.
         try await host.registry.setEnabled(BuiltinCatalog.lyrics, false)
         try await host.registry.setEnabled(BuiltinCatalog.lyrics, true)
-        selection.selectManually(BuiltinCatalog.lyrics, favoriteIDs: [BuiltinCatalog.lyrics])
-        let workspace = NSHostingView(rootView: EdgeSurfaceView(host: host, modules: modules)
+        try #require(host.registry.states[BuiltinCatalog.lyrics] == .resident)
+        runtime.failOnResume = true
+        host.registry.suspend(BuiltinCatalog.lyrics)
+        try #require(host.registry.states[BuiltinCatalog.lyrics] == .suspended)
+        host.registry.resume(BuiltinCatalog.lyrics)
+        #expect(host.registry.states[BuiltinCatalog.lyrics] == .degraded)
+        checkManualSelection()
+        selection.closeDomain()
+        let idle = WorkbenchComposition(host: host, modules: modules, display: nil, selection: selection)
+        #expect(idle.activeID == nil)
+        await modules.finishStopping()
+    }
+
+    #if canImport(NearpaneLyricsModule)
+    // The fallback itself remains accessible when mounted in isolation. Never
+    // force the idle card onto the desktop to exercise these native controls.
+    @Test func isolatedIdleCardOffersAWorkingNativePlayerPicker() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("music-picker-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root, testSession: root)
+        let lyrics = try #require(modules.lyrics)
+        let panel = makePanel(selection: modules.domainSelection)
+        defer { panel.orderOut(nil); panel.close() }
+        let workspace = NSHostingView(rootView: HostLyricsCard(lyrics: lyrics)
             .frame(width: 228, height: 360).environment(\.accessibilityEnabled, true)
             .transaction { $0.disablesAnimations = true })
         workspace.sizingOptions = []
@@ -244,29 +280,11 @@ struct DomainButtonBoardTests {
         #endif
         popup.selectItem(at: previous)
         #expect(popup.sendAction(popup.action, to: popup.target))
-        #expect(selection.activeModuleID == BuiltinCatalog.lyrics)
+        #expect(modules.domainSelection.activeModuleID == nil)
         #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "nearpane-lyrics-choose-player" })
-        #expect(managementRequests.isEmpty)
-        runtime.failOnResume = true
-        host.registry.suspend(BuiltinCatalog.lyrics)
-        host.registry.resume(BuiltinCatalog.lyrics)
-        #expect(host.registry.states[BuiltinCatalog.lyrics] == .degraded)
-        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-        while selection.activeModuleID != nil, ContinuousClock.now < deadline {
-            panel.contentView?.layoutSubtreeIfNeeded()
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        #expect(selection.activeModuleID == nil)
-        #expect(managementRequests.isEmpty)
-        let disappearanceDeadline = ContinuousClock.now.advanced(by: .seconds(2))
-        while Self.nodes(in: panel).contains(where: { Self.identifier($0) == "nearpane-lyrics-idle-player" }),
-              ContinuousClock.now < disappearanceDeadline {
-            panel.contentView?.layoutSubtreeIfNeeded()
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "nearpane-lyrics-idle-player" })
         await modules.finishStopping()
     }
+    #endif
 
     @Test func domainButtonsAreIconOnlyWithoutLosingVoiceOverNamesOrHitArea() async throws {
         let selection = DualSurfaceSelection()

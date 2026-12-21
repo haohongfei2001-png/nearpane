@@ -559,7 +559,7 @@ public final class EdgeWindowController: NSWindowController {
             domainSelection.closeDomain()
         } else {
             let prefs = DualSurfacePolicy.enabled(host.registry.preferences, content: placement.content)
-                .filter { pref in host.registry.manifests.contains { $0.id == pref.id } }
+                .filter { pref in pref.id != BuiltinCatalog.lyrics && host.registry.manifests.contains { $0.id == pref.id } }
             guard let id = prefs.first(where: { $0.id == lastDomain })?.id ?? prefs.first?.id else { return }
             domainSelection.selectManually(id, favoriteIDs: Set(DualSurfacePolicy.favorites(prefs).map(\.id)))
         }

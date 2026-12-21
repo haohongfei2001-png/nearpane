@@ -89,7 +89,7 @@ public final class HostSession {
             mayStart: { id in
                 // The notebook is embedded in the Host and never passes through
                 // the downloadable-module installation/signature gate.
-                if publicRelease && [BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks].contains(id) { return true }
+                if publicRelease && [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(id) { return true }
                 return await moduleMayStart(id)
             })
         let permissions = MockPermissionBroker()

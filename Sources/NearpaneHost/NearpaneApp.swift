@@ -1270,8 +1270,6 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 settingsNavigation.showPermissions()
             } else if page == "modules" {
                 settingsNavigation.showModules()
-            } else if id == BuiltinCatalog.files, page == "library" {
-                settingsNavigation.showFileArchive()
             } else if (id == BuiltinCatalog.memo || id == BuiltinCatalog.tasks),
                       page == "library" || page?.hasPrefix("record:") == true {
                 if page == "library" {

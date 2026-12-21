@@ -64,7 +64,7 @@ struct PanelResizeGripTests {
         var configuration = HostConfiguration()
         configuration.preferredDisplayID = main.id
         configuration.edge = edge
-        let enabled = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.files, BuiltinCatalog.screenshots]
+        let enabled = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.screenshots]
         configuration.modules = BuiltinCatalog.productManifests.map {
             ModulePreference(id: $0.id, enabled: enabled.contains($0.id), pinned: false)
         }
@@ -275,8 +275,11 @@ struct PanelResizeGripTests {
         let (host, store, controller) = await fixture(.right)
         defer { controller.removePlacement(); controller.close(); host.stop() }
         let window = try #require(controller.window)
-        // Four buttons need two rows at 240 pt. In this band only the
-        // one-row, wider layout has enough room for the writing viewport.
+        // Four full-size keys fit at 240 pt. Start just below that threshold,
+        // then cross it in both directions while the user still holds the grip.
+        #expect(await host.updateDisplaySettings(id: main.id) { $0.measures[.panelWidth] = Measure(232) })
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        try #require(window.frame.width == 232)
         let short = ScreenGeometry(id: main.id, frame: main.frame,
             visibleFrame: .init(x: 0, y: 620, width: 1440, height: 250), backingScale: main.backingScale)
         let normalWidth = window.frame.width
@@ -285,7 +288,7 @@ struct PanelResizeGripTests {
         try #require(column.width == normalWidth + CGFloat(WorkbenchViewport.columnInset))
         let drag = try gesture(window, .right)
         try drag(.leftMouseDown, 0)
-        for distance: CGFloat in [2, 10, 4, 60] {
+        for distance: CGFloat in [2, 7, 8, 10, 4, 60] {
             try drag(.leftMouseDragged, distance)
             #expect(window.frame.minX == column.minX - distance && window.frame.maxX == column.maxX)
             #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)

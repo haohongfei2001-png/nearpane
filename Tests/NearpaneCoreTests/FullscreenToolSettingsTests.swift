@@ -176,34 +176,37 @@ struct FullscreenToolSettingsTests {
             usesDualSurface: true))
         #expect(buttonsOnly.content.voice.height == 0)
         #expect(buttonsOnly.content.screenshots.height == 0)
-        #expect(buttonsOnly.content.contentHeight == 128)
+        #expect(buttonsOnly.content.contentHeight == 68)
 
         let screenshot = try #require(FullscreenWorkspaceLayout(on: screen, settings: settings,
             enabledModuleIDs: enabled, activeModuleID: BuiltinCatalog.screenshots,
             favoriteButtonCount: 4, usesDualSurface: true))
         #expect(screenshot.content.screenshots.height > 0)
         #expect(screenshot.content.voice.height == 0)
-        #expect(screenshot.content.screenshots.y >= 136)
+        #expect(screenshot.content.screenshots.y >= 76)
     }
 
-    @Test func dualSurfaceFullscreenRejectsSpacesOnlyAndRetainsIdleMusicAccess() throws {
+    @Test func dualSurfaceFullscreenSuppressesIdleMusicAndNeverAddsAPlayerKey() throws {
         #expect(FullscreenWorkspaceLayout(on: screen(0, 0), settings: .init(),
             enabledModuleIDs: [], usesDualSurface: true) == nil)
         #expect(FullscreenWorkspaceLayout(on: screen(0, 0), settings: .init(),
             enabledModuleIDs: [BuiltinCatalog.desktop], activeModuleID: BuiltinCatalog.desktop,
             favoriteButtonCount: 1, usesDualSurface: true) == nil)
+        #expect(FullscreenWorkspaceLayout(on: screen(0, 0), settings: .init(),
+            enabledModuleIDs: [BuiltinCatalog.desktop, BuiltinCatalog.lyrics, BuiltinCatalog.files],
+            favoriteButtonCount: 1, usesDualSurface: true) == nil)
         let music = try #require(FullscreenWorkspaceLayout(on: screen(0, 0), settings: .init(),
-            enabledModuleIDs: [BuiltinCatalog.desktop, BuiltinCatalog.lyrics],
+            enabledModuleIDs: [BuiltinCatalog.desktop, BuiltinCatalog.lyrics], lyricsHeight: 192,
             favoriteButtonCount: 1, usesDualSurface: true))
         #expect(music.visibleModuleIDs == [BuiltinCatalog.lyrics])
-        #expect(music.content.buttonBoard?.height == 68)
-        #expect(music.content.frame(for: BuiltinCatalog.lyrics) == nil)
+        #expect(music.content.buttonBoard == nil)
+        #expect(music.content.frame(for: BuiltinCatalog.lyrics)?.height == 192)
         #expect(music.content.frame(for: BuiltinCatalog.desktop) == nil)
     }
 
     @Test func fullscreenAndOrdinaryUseExactlyTheSameContentComposition() throws {
         let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks,
-                   BuiltinCatalog.clock, BuiltinCatalog.files]
+                   BuiltinCatalog.clock]
         for edge in SurfaceEdge.allCases {
             var settings = DisplaySettings()
             settings.edge = edge
@@ -229,8 +232,8 @@ struct FullscreenToolSettingsTests {
     @Test func moreKeepsTheClosedSurfaceScreenOriginUntilItsGrowthNeedsScreenClamping() throws {
         let rect = SurfaceRect(x: 0, y: 0, width: 1440, height: 900)
         let screen = ScreenGeometry(id: "overflow-origin", frame: rect, visibleFrame: rect)
-        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files,
-                   BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.lyrics]
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, "fixture.extra",
+                   BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, "fixture.sample"]
         for edge in SurfaceEdge.allCases {
             var settings = DisplaySettings()
             settings.edge = edge

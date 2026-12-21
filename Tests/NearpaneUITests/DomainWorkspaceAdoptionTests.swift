@@ -1,4 +1,4 @@
-#if DEBUG && canImport(NearpaneTray) && canImport(NearpaneLyricsModule)
+#if NEARPANE_LEGACY_FILES && DEBUG && canImport(NearpaneTray) && canImport(NearpaneLyricsModule)
 import AppKit
 import SwiftUI
 import Testing

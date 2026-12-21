@@ -19,11 +19,11 @@ import RiftletCapture
 
     // Inspect the live AX buttons in configured order, independently of the
     // layout calculator. Each domain keeps one 56 pt slot inside the 68 pt board;
-    // active capture modes subdivide the camera slot without moving later buttons.
+    // capture temporarily replaces all of them with three full-size mode keys.
     static func hasColumn(_ keys: [String], in window: NSWindow, folded: Bool, left: Bool = false,
                           capturing mode: TrayCapture? = nil) -> Bool {
         let frame = window.frame
-        let length = CGFloat(keys.count) * 60 + 8
+        let length = CGFloat(mode == nil ? keys.count : 3) * 60 + 8
         if folded {
             guard abs(frame.width - 68) <= 0.5, abs(frame.height - length) <= 0.5,
                   UnifiedWorkbenchAcceptance.visibleDomainIDs(in: window).isEmpty else { return false }
@@ -31,11 +31,20 @@ import RiftletCapture
             guard frame.width > 76, frame.height >= length - 0.5 else { return false }
         }
         let x = left ? frame.minX + 6 : frame.maxX - 62
+        if let mode {
+            guard UnifiedWorkbenchAcceptance.captureSlotFrame(mode, in: window) != nil,
+                  keys.allSatisfy({ UnifiedWorkbenchAcceptance.nativeControlFrame($0, in: window) == nil })
+            else { return false }
+            let frames = TrayCapture.menuCases.compactMap { choice in
+                let key = choice == mode ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: choice)
+                return UnifiedWorkbenchAcceptance.nativeControlFrame(key, in: window)
+            }.sorted { $0.maxY > $1.maxY }
+            return frames.count == 3 && frames.enumerated().allSatisfy { index, button in
+                abs(button.minX - x) <= 0.5 && abs(button.maxY - (frame.maxY - 6 - CGFloat(index) * 60)) <= 0.5
+            }
+        }
         for (index, key) in keys.enumerated() {
-            let slot: CGRect?
-            if key == "nearpane-domain-" + BuiltinCatalog.screenshots, let mode {
-                slot = UnifiedWorkbenchAcceptance.captureSlotFrame(mode, in: window)
-            } else { slot = UnifiedWorkbenchAcceptance.nativeControlFrame(key, in: window) }
+            let slot = UnifiedWorkbenchAcceptance.nativeControlFrame(key, in: window)
             guard let button = slot,
                   abs(button.width - 56) <= 0.5, abs(button.height - 56) <= 0.5,
                   abs(button.minX - x) <= 0.5,
@@ -135,12 +144,10 @@ import RiftletCapture
         let cancel = "tray-capture-cancel"
         let modes: [TrayCapture] = [.window, .region, .fullScreen]
         func buttons(capturing active: TrayCapture? = nil) -> [String] {
-            host.registry.preferences.filter(\.enabled).flatMap { preference -> [String] in
-                if preference.id == BuiltinCatalog.screenshots, let active {
-                    return modes.map { $0 == active ? cancel : "tray-capture-mode-" + String(describing: $0) }
-                }
-                return ["nearpane-domain-" + preference.id]
+            if let active {
+                return modes.map { $0 == active ? cancel : "tray-capture-mode-" + String(describing: $0) }
             }
+            return host.registry.preferences.filter(\.enabled).map { "nearpane-domain-" + $0.id }
         }
         var checks: [[String: Any]] = []
         var pictures: [[String: Any]] = []
@@ -620,7 +627,7 @@ import RiftletCapture
             }
             let frames = keys.compactMap { UnifiedWorkbenchAcceptance.nativeControlFrame($0, in: window) }
             try require(name + "-three-mode-slots-with-active-cover",
-                frames.count == 4 && keys.contains(lyrics) && keys.contains(cancel) &&
+                frames.count == 3 && !keys.contains(lyrics) && keys.contains(cancel) &&
                 UnifiedWorkbenchAcceptance.nativeControlFrame("tray-capture-mode-" + String(describing: mode), in: window) == nil &&
                 modules.tray.defaultCapture == .window,
                 detail: ["keys": keys, "frames": frames.map(NSStringFromRect)])
@@ -798,6 +805,7 @@ import RiftletCapture
             try await click(camera, in: window)
             try await verifyCapture(.window, in: window, name: "active-tray-restarts-saved-capture")
             try await picture("09-right-camera-restarted", window)
+            try await click(cancel, in: window)
             try await click(lyrics, in: window)
             try await verifyExpanded("paused-lyrics-expanded", sameAs: window, from: rightRail)
             try require("switch-to-lyrics-ends-capture", !modules.tray.captureSessionActive &&
@@ -1367,19 +1375,10 @@ import RiftletCapture
                 abs(a.width - b.width) <= 0.5 && abs(a.height - b.height) <= 0.5
         }
         func usableHitArea(_ frame: CGRect) -> Bool {
-            if frame.width >= 20 && frame.height >= 20 { return true }
-            let modes: [TrayCapture] = [.window, .region, .fullScreen]
-            guard identifier == "tray-capture-cancel" || modes.contains(where: {
-                identifier == "tray-capture-mode-" + String(describing: $0)
-            }) else { return false }
-            // The camera alone divides its fixed 56pt slot into three targets.
-            // Require the live slot contract before accepting a narrower hit area.
-            return modes.contains { mode in
-                guard let slot = UnifiedWorkbenchAcceptance.captureSlotFrame(mode, in: window),
-                      let target = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window),
-                      same(frame, target) else { return false }
-                return slot.contains(target)
+            if identifier == "tray-capture-cancel" || identifier.hasPrefix("tray-capture-mode-") {
+                return abs(frame.width - 56) <= 1 && abs(frame.height - 56) <= 1
             }
+            return frame.width >= 20 && frame.height >= 20
         }
         while ContinuousClock.now < deadline {
             guard window.isVisible, let frame = physicalControlFrame(identifier, in: window),

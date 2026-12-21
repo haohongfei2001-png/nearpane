@@ -141,21 +141,28 @@ struct ArchiveNativeTransferTests {
         window.isReleasedWhenClosed = false
         window.level = .floating
         defer { window.orderOut(nil); window.close() }
+        #if NEARPANE_LEGACY_FILES
         let files = FileTrayModule(existingRoot: root.appendingPathComponent("saved"))
         try files.start()
         defer { files.stop() }
+        #endif
         var sources: [URL] = []
         for index in 1...3 {
             let url = root.appendingPathComponent("sample-\(index).txt")
             try Data("synthetic archive control \(index)".utf8).write(to: url)
             sources.append(url)
         }
+        #if NEARPANE_LEGACY_FILES
         await files.importFiles(sources)
         let records = files.archivedFiles
         try #require(records.count == 3)
-        let fileHashes = try records.map { hash(try Data(contentsOf: $0.url)) }
+        let controlURLs = records.map(\.url)
+        #else
+        let controlURLs = sources
+        #endif
+        let fileHashes = try controlURLs.map { hash(try Data(contentsOf: $0)) }
         let control = ControlSource(frame: CGRect(origin: .zero, size: rect.size))
-        control.urls = records.map(\.url)
+        control.urls = controlURLs
         window.contentView = control
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
@@ -267,6 +274,7 @@ struct ArchiveNativeTransferTests {
             return CGPoint(x: frame.midX, y: frame.midY)
         }
 
+        #if NEARPANE_LEGACY_FILES
         let fileNavigation = FileArchiveNavigationState()
         fileNavigation.selectAll(in: records.map(\.id))
         show(FileArchiveView(module: files, navigation: fileNavigation))
@@ -277,7 +285,7 @@ struct ArchiveNativeTransferTests {
         fileNavigation.selection.ids.remove(records[1].id)
         let single = try await center("file-archive-item-" + records[1].id.uuidString)
         try await trial("unselected-file", from: single, expected: [fileHashes[1]])
-
+        #endif
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
         var images: [AssetRecord] = []
         let day = Calendar.current.startOfDay(for: .now).addingTimeInterval(3600)

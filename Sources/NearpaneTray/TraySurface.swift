@@ -112,23 +112,6 @@ public struct TraySurface: View {
                                         .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
                                 }.buttonStyle(TrayEntryStyle()).accessibilityLabel("开始" + module.defaultCapture.label).accessibilityIdentifier("tray-camera-entry")
                             }
-                        case .file(let id):
-                            if let file = module.files.first(where: { $0.id == id }) {
-                                VStack(spacing: 2) {
-                                    SavedFileIcon(url: file.url, size: 24)
-                                    Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
-                                }
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .onDrag {
-                                        onContentUse()
-                                        guard let root = module.savedFilesDirectory,
-                                              (try? FileQuickLookSession.ownedURL(file, root: root)) != nil
-                                        else { return NSItemProvider() }
-                                        return ArchiveFileExport(file: file, root: root).provider()
-                                    }
-                                    .help(file.url.lastPathComponent).accessibilityLabel(file.url.lastPathComponent)
-                                    .accessibilityIdentifier("tray-saved-file-" + id.uuidString)
-                            }
                         }
                     }
                     .frame(width: cell.width, height: cell.height)
@@ -260,85 +243,109 @@ private struct TrayFeedbackView: View {
     }
 }
 
-/// Three screenshot modes share the camera's original 56 × 56 slot.
-/// Each mode occupies one equal-width segment; no selector row or panel extent
-/// is added when capture begins. The cancel cover moves within its own segment.
-public struct TrayCaptureModeColumn: View {
+/// The selector is temporarily owned by capture. Only these three buttons exist
+/// in the hit-test and accessibility trees. A spare slot is just board material.
+public struct TrayCaptureModeBoard: View {
     private let module: TrayModule
-    @Namespace private var cover
+    private let grid: WorkbenchButtonGrid
+    private let accent: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let slot = CGFloat(56)
-    private var segment: CGFloat { slot / 3 }
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.displayScale) private var displayScale
 
-    public init(module: TrayModule) { self.module = module }
+    public init(module: TrayModule, grid: WorkbenchButtonGrid, accent: Color = .accentColor) {
+        self.module = module
+        self.grid = grid
+        self.accent = accent
+    }
+
+    struct Key: Identifiable, Equatable {
+        let id: TrayCapture
+        let frame: SurfaceRect
+
+        func symbol(selected: TrayCapture?) -> String {
+            selected == id ? "xmark" : id.symbol
+        }
+    }
+
+    /// Reserve the camera's actual slot for the launch mode for the whole
+    /// session. Selecting a different mode moves only the cover, never the keys.
+    static func keys(grid: WorkbenchButtonGrid, launch: TrayCapture) -> [Key] {
+        let modes = TrayCapture.menuCases
+        guard let camera = grid.captureSlot, grid.frames.indices.contains(camera),
+              grid.frames.count >= modes.count, modes.contains(launch) else { return [] }
+        let first = min(max(0, camera - 1), grid.frames.count - modes.count)
+        var order = modes.filter { $0 != launch }
+        order.insert(launch, at: camera - first)
+        return order.enumerated().map { Key(id: $0.element, frame: grid.frames[first + $0.offset]) }
+    }
 
     public var body: some View {
-        HStack(spacing: 0) {
-            ForEach(TrayCapture.menuCases, id: \.self) { action in
-                let selected = module.captureSelection == action
-                Button { module.pressBoardMode(action) } label: {
-                    ZStack {
-                        if selected {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(LinearGradient(colors: [Color.accentColor.opacity(0.23),
-                                                              Color.accentColor.opacity(0.11)],
-                                                     startPoint: .top, endPoint: .bottom))
-                                .matchedGeometryEffect(id: "capture-cover", in: cover)
-                                .allowsHitTesting(false)
-                        }
-                        // The glyph remains in its original position as modes change.
-                        // The whole covered key cancels, including its lower X.
-                        Image(systemName: action.symbol)
-                            .font(.system(size: 13, weight: selected ? .semibold : .regular))
-                            .frame(width: segment - 2, height: 18)
-                            .offset(y: -3)
-                        if selected {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 8, weight: .bold))
-                                .foregroundStyle(Color(nsColor: .labelColor))
-                                .frame(width: 14, height: 14)
-                                .background(.primary.opacity(0.12), in: Circle())
-                                .offset(y: 15)
-                                .allowsHitTesting(false)
-                        }
+        let keys = Self.keys(grid: grid, launch: module.boardCaptureDefault)
+        let selected = module.captureSelection
+        ZStack(alignment: .topLeading) {
+            Color.clear.frame(width: grid.width, height: grid.height)
+                .allowsHitTesting(false).accessibilityHidden(true)
+            if let current = keys.first(where: { $0.id == selected }) {
+                let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+                // Slide only the tinted plate. The X replaces the symbol and
+                // changes hit semantics synchronously with the real controller.
+                shape.fill(accent.opacity(contrast == .increased ? 0.22 : 0.13))
+                    .overlay {
+                        shape.strokeBorder((contrast == .increased ? Color.primary : accent).opacity(contrast == .increased ? 0.90 : 0.32),
+                                           lineWidth: contrast == .increased ? 1.5 : 1 / max(1, displayScale))
                     }
-                    .frame(width: segment, height: slot)
-                    .contentShape(Rectangle())
+                    .frame(width: current.frame.width, height: current.frame.height)
+                    .offset(x: current.frame.x, y: current.frame.y)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.13), value: selected)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            ForEach(keys) { key in
+                let cancel = key.id == selected
+                Button {
+                    module.pressBoardMode(key.id)
+                } label: {
+                    Image(systemName: key.symbol(selected: selected))
+                        .font(.system(size: 20, weight: cancel ? .semibold : .regular))
+                        .contentTransition(.identity)
+                        .frame(width: key.frame.width, height: key.frame.height)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(CaptureSegmentStyle(selected: selected))
-                .accessibilityLabel(module.captureLabel(for: action))
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .accessibilityHint(selected ? module.activeCaptureFeedback ?? "" : "")
-                .accessibilityIdentifier(selected ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: action))
-                .id(action)
+                .buttonStyle(CaptureModeStyle(selected: cancel, accent: accent))
+                .allowsWindowActivationEvents()
+                .accessibilityLabel(module.captureLabel(for: key.id))
+                .accessibilityAddTraits(cancel ? .isSelected : [])
+                .accessibilityHint(cancel ? module.activeCaptureFeedback ?? "" : "")
+                .accessibilityIdentifier(cancel ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: key.id))
+                .offset(x: key.frame.x, y: key.frame.y)
+                .id(key.id)
             }
         }
-        .frame(width: slot, height: slot)
-        .clipped()
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: module.captureSelection)
+        .frame(width: grid.width, height: grid.height, alignment: .topLeading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("截图方式")
     }
 }
 
-private struct CaptureSegmentStyle: ButtonStyle {
+private struct CaptureModeStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
-    let selected: Bool
-    @ViewState private var hovered = false
     @Environment(\.colorSchemeContrast) private var contrast
+    @ViewState private var hovered = false
+    let selected: Bool
+    let accent: Color
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
-        let emphasis = configuration.isPressed ? 0.18 : (hovered ? 0.09 : 0)
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        let emphasis = configuration.isPressed ? 0.13 : (hovered ? 0.06 : 0)
         return configuration.label
-            .foregroundStyle(selected && contrast != .increased ? Color.accentColor : Color.primary)
+            .foregroundStyle(selected && contrast != .increased ? accent : Color(nsColor: SidebarTextColor.primary))
             .background(shape.fill(Color.primary.opacity(emphasis)))
             .overlay {
-                if selected || hovered || configuration.isPressed {
-                    shape.strokeBorder((selected ? Color.accentColor : Color.primary)
-                        .opacity(contrast == .increased ? 0.90 : 0.36),
-                        lineWidth: contrast == .increased ? 1.5 : 1 / max(1, displayScale))
+                if hovered || configuration.isPressed {
+                    shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.90 : 0.12),
+                                       lineWidth: contrast == .increased ? 1.5 : 1 / max(1, displayScale))
                         .allowsHitTesting(false)
                 }
             }

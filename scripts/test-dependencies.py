@@ -336,6 +336,22 @@ class ActualBuildInputTests(unittest.TestCase):
         self.sources = self.binary / "RiftletCapture.build/sources"
         self.sources.parent.mkdir(parents=True)
         self.write_sources(self.paths)
+        self.tray = self.binary / "NearpaneTray.build/sources"
+        self.tray.parent.mkdir()
+        self.tray.write_text("/tray/Host/TrayModule.swift\n/tray/Host/TraySurface.swift\n")
+
+    def test_retired_file_board_cannot_be_packaged_with_screenshot_history(self):
+        current = self.tray.read_text()
+        for name in ("FileTrayModule.swift", "TrayFiles.swift", "DownloadFileCollection.swift"):
+            with self.subTest(name=name):
+                self.tray.write_text(current + "/tray/Host/" + name + "\n")
+                with self.assertRaisesRegex(ValueError, "Retired file board"):
+                    self.gate.verify(self.root, self.binary)
+
+    def test_empty_tray_input_list_does_not_count_as_a_clean_build(self):
+        self.tray.write_text("")
+        with self.assertRaisesRegex(ValueError, "Incomplete screenshot tray"):
+            self.gate.verify(self.root, self.binary)
 
     def write_sources(self, paths):
         self.sources.write_text("\n".join(map(str, paths)) + "\n")

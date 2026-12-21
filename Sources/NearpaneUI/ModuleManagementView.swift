@@ -48,10 +48,6 @@ struct ModuleManagementView: View {
     private var historyCandidates: Set<String> {
         var ids = Set((disabled + available).map(\.id))
         #if canImport(NearpaneTray)
-        // An accepted batch can finish after its board is switched off.
-        if ids.contains(BuiltinCatalog.files), let files = modules?.fileTray, files.active || files.isBusy {
-            ids.remove(BuiltinCatalog.files)
-        }
         if ids.contains(BuiltinCatalog.screenshots), modules?.tray.active == true {
             ids.remove(BuiltinCatalog.screenshots)
         }
@@ -193,7 +189,8 @@ private struct ModuleManagementRow: View {
         (!PublicReleasePreset.hostModuleIDs.contains(manifest.id) || enabled) && canOpen(manifest.id)
     }
     private var showsFavoriteChoice: Bool {
-        enabled && DualSurfacePolicy.enabled(host.registry.preferences).count > DualSurfacePolicy.directEntryLimit
+        enabled && DualSurfacePolicy.hasButton(manifest.id) &&
+            DualSurfacePolicy.buttons(host.registry.preferences).count > DualSurfacePolicy.directEntryLimit
     }
     private var orderedEnabledIDs: [String] {
         host.registry.preferences.filter {
@@ -319,7 +316,7 @@ private struct ModuleManagementRow: View {
 
     private var destinationHelp: String {
         switch manifest.id {
-        case BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.memo, BuiltinCatalog.tasks:
+        case BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks:
             "打开仓库"
         case BuiltinCatalog.lyrics: "查看完整歌词"
         default: "打开模块设置"

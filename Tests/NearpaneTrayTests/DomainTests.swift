@@ -1740,7 +1740,9 @@ extension TrayDomainTests {
               ContinuousClock.now < permissionDeadline { await Task.yield() }
         try #require(tray.mayAttach)
         #expect(tray.boardFeedback == AttachmentAccessPrompt.afterGrant(item: "截图"))
+        #if NEARPANE_LEGACY_FILES
         #expect(SavedFileAttachmentOutcome.permissionGranted.message == AttachmentAccessPrompt.afterGrant(item: "文件"))
+        #endif
         #expect(requests.filter { $0 } == [true])
         #expect(pins == (initiallyDisabled ? 0 : 1))
         #expect(await transport.appends == 0)

@@ -56,6 +56,7 @@ struct DisplayPlacementSettings: View {
                         Text("下方").tag(SurfaceEdge.bottom)
                     }.pickerStyle(.segmented).accessibilityIdentifier("sidebar-position")
                     SidebarThicknessSetting(host: host, screen: screen, stillCurrent: stillCurrent)
+                        .id(screen.id + edge.rawValue)
                     if let issue = host.sidebarPlacementStatus[screen.id] {
                         Text(issue).font(.caption).foregroundStyle(.secondary)
                             .accessibilityIdentifier("sidebar-placement-issue")
@@ -120,34 +121,46 @@ struct SidebarThicknessSetting: View {
     let screen: ScreenGeometry
     let stillCurrent: (ScreenGeometry) -> Bool
     @ViewState private var draftValue: Double?
+    @ViewState private var revision: UInt64 = 0
 
     var body: some View {
         let settings = host.configuration.displays[screen.id] ?? .init()
         let horizontal = (settings.edge ?? host.configuration.edge).isHorizontal
         let extent = horizontal ? screen.visibleFrame.height : screen.visibleFrame.width
+        let current = horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings)
+                                 : WorkbenchVisualPolicy.width(in: extent, settings: settings)
         LabeledContent(horizontal ? "高度" : "宽度") {
             VStack(alignment: .leading, spacing: 8) {
                 Slider(value: Binding(get: {
-                    draftValue ?? (horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings) : WorkbenchVisualPolicy.width(in: extent, settings: settings))
+                    draftValue ?? current
                 }, set: { draftValue = $0 }),
                     in: horizontal ? WorkbenchVisualPolicy.heightRange(in: extent) : WorkbenchVisualPolicy.widthRange(in: extent),
                     step: 10, onEditingChanged: { editing in
                         guard !editing else {
-                            draftValue = horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings) : WorkbenchVisualPolicy.width(in: extent, settings: settings)
+                            revision &+= 1
+                            draftValue = draftValue ?? current
                             return
                         }
-                        let value = draftValue ?? (horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings) : WorkbenchVisualPolicy.width(in: extent, settings: settings))
-                        draftValue = nil
-                        guard stillCurrent(screen) else { return }
+                        let value = draftValue ?? current
+                        guard stillCurrent(screen) else { draftValue = nil; return }
+                        let saving = revision
                         Task {
-                            await host.updateDisplaySettings(id: screen.id) {
+                            _ = await host.updateDisplaySettings(id: screen.id) {
                                 $0.measures[horizontal ? .panelHeight : .panelWidth] = Measure(value.rounded())
                                 $0.measures[.reservedWidth] = nil
                             }
+                            // A newer press owns the thumb. Never flash an older saved value.
+                            if revision == saving { draftValue = nil }
                         }
                     })
                     .accessibilityLabel(horizontal ? "侧栏高度" : "侧栏宽度").accessibilityIdentifier("sidebar-width")
-                HStack { Text("紧凑"); Spacer(); Text("宽松") }.font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Text("紧凑")
+                    Spacer()
+                    Text("\(Int((draftValue ?? current).rounded())) pt").monospacedDigit()
+                    Spacer()
+                    Text("宽松")
+                }.font(.caption).foregroundStyle(.secondary)
             }.frame(maxWidth: 360)
         }
     }

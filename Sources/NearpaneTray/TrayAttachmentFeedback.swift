@@ -1,6 +1,12 @@
 import Foundation
 import RiftletCore
 
+enum AttachmentAccessPrompt {
+    static func afterGrant(item: String) -> String {
+        "浏览器已授权。请回到目标草稿，再点一次\(item)。"
+    }
+}
+
 /// User-facing acknowledgement of a completed browser input, distinct from a
 /// confirmed new attachment or remote upload. This projection never changes
 /// the persisted receipt, authorizes a retry, or consumes an original image.

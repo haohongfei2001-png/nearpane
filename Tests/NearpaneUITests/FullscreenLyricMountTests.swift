@@ -14,7 +14,7 @@ import LyricPlayback
             title: "挂载测试", artists: [], album: nil, durationMS: 100_000, versionTags: [])
         let selection = LyricDomain.Selection(playerBundleID: PlayerID.appleMusic.bundleID,
             sessionID: UUID(), generation: 1, recording: recording)
-        let snapshot = PlaybackSnapshot(player: .appleMusic, selection: selection, anchor: nil, state: .paused,
+        let snapshot = PlaybackSnapshot(player: .appleMusic, selection: selection, anchor: nil, state: .playing,
             capabilities: .init(canPlay: true, canPause: true, canNext: false, canPrevious: false, canSeek: false))
         try lyrics.start()
         #expect(lyrics.installVerificationSnapshot(snapshot))

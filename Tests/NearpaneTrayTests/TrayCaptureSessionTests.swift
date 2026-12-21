@@ -4,6 +4,7 @@ import Testing
 import ImageIO
 import UniformTypeIdentifiers
 import RiftletCore
+import struct NearpaneCore.WorkbenchButtonGrid
 @testable import RiftletCapture
 @testable import NearpaneTray
 
@@ -965,8 +966,31 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func captureBoardUsesExactlyThreeWholeKeysAndCoversOnlyTheSelectedSymbol() throws {
+        for width in [68.0, 160, 220, 240, 420] {
+            for count in 1...5 {
+                for camera in 0..<count {
+                    let grid = WorkbenchButtonGrid(count: count, horizontal: width == 160,
+                                                   thickness: width, captureIndex: camera)
+                    let anchor = try #require(grid.captureSlot)
+                    for launch in TrayCapture.menuCases {
+                        let keys = TrayCaptureModeBoard.keys(grid: grid, launch: launch)
+                        #expect(Set(keys.map(\.id)) == Set(TrayCapture.menuCases))
+                        #expect(keys.count == 3)
+                        #expect(keys.first(where: { $0.id == launch })?.frame == grid.frames[anchor])
+                        #expect(keys.allSatisfy { $0.frame.width == 56 && $0.frame.height == 56 })
+                        for choice in TrayCapture.menuCases {
+                            #expect(keys.filter { $0.symbol(selected: choice) == "xmark" }.map(\.id) == [choice])
+                            #expect(keys.allSatisfy { $0.id == choice || $0.symbol(selected: choice) == $0.id.symbol })
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test(arguments: [false, true])
-    func boardModeColumnUsesOneFixedSlotForThreeIconOnlyTargets(disableAnimations: Bool) async throws {
+    func wholeBoardReplacesTheSelectedModeWithAFullSizeCancelTarget(vertical: Bool) async throws {
         let f = try CaptureFixture(defaultMode: .window)
         try f.module.start()
         await f.module.connect()
@@ -974,31 +998,37 @@ struct TrayCaptureSessionTests {
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000)
             : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
-        let size = CGSize(width: 316, height: 188)
+        let grid = WorkbenchButtonGrid(count: 3, horizontal: false,
+            thickness: vertical ? 68 : 240, captureIndex: 1)
+        let size = CGSize(width: grid.width + 248, height: max(grid.height, 144))
         let panel = NSPanel(contentRect: CGRect(origin: origin, size: size),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         panel.level = .floating
         let view = NSHostingView(rootView: HStack(alignment: .top, spacing: 8) {
-            TrayCaptureModeColumn(module: f.module).frame(width: 56, height: 56)
+            TrayCaptureModeBoard(module: f.module, grid: grid)
             TraySurface(f.module, left: true, settings: .init(), imagesOnly: true)
                 .frame(width: 240, height: 144)
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .environment(\.accessibilityEnabled, true)
-        .transaction { $0.disablesAnimations = disableAnimations })
+        .transaction { $0.disablesAnimations = vertical })
         panel.contentView = view
         panel.orderFront(nil)
         defer { panel.orderOut(nil); panel.close(); f.module.stop() }
 
+        // Camera in the middle starts window capture. Its former slot is
+        // initially the cancel key. Switch to each neighbor without reordering.
         for (index, mode) in TrayCapture.menuCases.enumerated() {
+            let position = try #require([TrayCapture.region, .window, .fullScreen].firstIndex(of: mode))
+            let expected = grid.frames[position]
             let id = "tray-capture-mode-" + String(describing: mode)
             if index > 0 {
                 let button = try #require(Self.accessibilityNode(id, in: panel))
                 #expect(Self.accessibilityPress(button))
             }
-            try await until("selecting a mode inside the fixed camera slot", diagnostics: {
+            try await until("moving the cancel cover between full-size mode keys", diagnostics: {
                 let cover = Self.accessibilityNode("tray-capture-cancel", in: panel)
                 let frame = cover.map(Self.accessibilityFrame)
                 return "selection=\(String(describing: f.module.captureSelection)) active=\(f.module.captureSessionActive) " +
@@ -1008,12 +1038,10 @@ struct TrayCaptureSessionTests {
                 view.layoutSubtreeIfNeeded()
                 guard let cancel = Self.accessibilityNode("tray-capture-cancel", in: panel) else { return false }
                 let frame = Self.accessibilityFrame(cancel)
-                let expectedWidth = 56.0 / 3.0
-                let expectedMinX = panel.frame.minX + CGFloat(index) * expectedWidth
-                return abs(frame.width - expectedWidth) < 1 && abs(frame.height - 56) < 1
+                return abs(frame.width - 56) < 1 && abs(frame.height - 56) < 1
                     && panel.frame.contains(frame)
-                    && abs(panel.frame.maxY - frame.midY - 28) < 1
-                    && abs(frame.minX - expectedMinX) < 1
+                    && abs(panel.frame.maxY - frame.maxY - expected.y) < 1
+                    && abs(frame.minX - panel.frame.minX - expected.x) < 1
                     && f.module.captureSelection != nil
                     && f.controller.isActive
                     && panel.level == InteractiveScreenshotController.controlsWindowLevel
@@ -1027,10 +1055,15 @@ struct TrayCaptureSessionTests {
             #expect(Self.accessibilityNode("screenshot-capture-controls", in: panel) == nil)
             #expect(f.controller.currentMode == mode.mode && f.module.captureSelection == mode)
             #expect(f.module.defaultCapture == .window && f.output.requests.isEmpty)
-            #expect(abs(frame.minX - (panel.frame.minX + CGFloat(index) * (56.0 / 3.0))) < 1)
+            #expect(f.module.boardCaptureDefault == .window)
+            let local = view.convert(panel.convertPoint(fromScreen: CGPoint(x: frame.midX, y: frame.midY)), from: nil)
+            #expect(view.hitTest(local) != nil)
             for other in TrayCapture.menuCases where other != mode {
                 let otherID = "tray-capture-mode-" + String(describing: other)
                 let otherButton = try #require(Self.accessibilityNode(otherID, in: panel))
+                let otherFrame = Self.accessibilityFrame(otherButton)
+                #expect(abs(otherFrame.width - 56) < 1 && abs(otherFrame.height - 56) < 1)
+                #expect(!otherFrame.intersects(frame))
                 #expect(Self.objectValue(otherButton, "accessibilityLabel") as? String == other.label)
                 #expect((Self.objectValue(otherButton, "accessibilityHelp") as? String ?? "").isEmpty)
             }
@@ -1043,7 +1076,7 @@ struct TrayCaptureSessionTests {
         }
         let cancel = try #require(Self.accessibilityNode("tray-capture-cancel", in: panel))
         #expect(Self.accessibilityPress(cancel))
-        try await until("releasing fixed-slot capture controls") { panel.level == .floating }
+        try await until("releasing whole-board capture controls") { panel.level == .floating }
         #expect(!f.controller.isActive && f.output.requests.isEmpty)
         #expect(!panel.isKeyWindow && !panel.isMainWindow)
         await f.close()

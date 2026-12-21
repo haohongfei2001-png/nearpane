@@ -21,27 +21,6 @@ extension ArchiveSelection {
     }
 }
 
-struct ArchiveFileExport: Identifiable, Transferable {
-    let file: SavedTrayFile
-    let root: URL
-    var id: UUID { file.id }
-
-    func provider() -> NSItemProvider {
-        let provider = NSItemProvider()
-        provider.register(self)
-        return provider
-    }
-
-    static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .fileURL) { (item: Self) in
-            // Keep the saved copy's native file URL, including its UUID parent
-            // for duplicate names. Never substitute the original import path.
-            try FileQuickLookSession.ownedURL(item.file, root: item.root).dataRepresentation
-        }
-        .suggestedFileName { $0.file.url.lastPathComponent }
-    }
-}
-
 /// A receiver may ask for an admitted image even after the UI has gone
 /// away. Until demand this is just a manifest and root, without a task, file
 /// handle, decoded image, or deletion lock.

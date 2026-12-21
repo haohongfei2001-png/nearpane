@@ -34,6 +34,20 @@ def verify(root: Path, binary_dir: Path) -> str:
         path = names.get(name)
         if path is None or hashlib.sha256(path.read_bytes()).hexdigest() != spec["compiledSHA256"]:
             raise ValueError("Actual compiled capture input is missing or differs from the lock: " + name)
+    # Stable 0.0.19+ keeps historical file storage in Git, outside the app.
+    # Check the real compile list as a stale build plan can bypass the manifest.
+    source_list = binary_dir / "NearpaneTray.build/sources"
+    tray = {Path(line.strip()).name for line in source_list.read_text().splitlines() if line.strip()}
+    if not {"TrayModule.swift", "TraySurface.swift"}.issubset(tray):
+        raise ValueError("Incomplete screenshot tray compiler inputs")
+    retired = {
+        "DownloadFileCollection.swift", "DroppedFileURLs.swift", "FileArchiveIndex.swift",
+        "FileBoardInput.swift", "FileQuickLook.swift", "FileTrayModule.swift",
+        "RetainedFileHistory.swift", "SavedFileAttachment.swift", "SavedFileAttachmentProgram.swift",
+        "SavedFileIcon.swift", "TrayFiles.swift",
+    }
+    if retired & tray:
+        raise ValueError("Retired file board in tray inputs: " + ", ".join(sorted(retired & tray)))
     return adaptation["compiledSHA256"]
 
 
