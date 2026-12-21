@@ -2,7 +2,11 @@
 
 The static website lives under `website/` and is independent of the native macOS app.
 
-**Design baseline:** The homepage hero restores the approved 2026-11-10 R2 product-panel artwork from `assets/r2-original-product-panel.webp` (555×810), used as one intact visual asset rather than redrawn in HTML/CSS. This is a crop from the original website design screenshot, not a live native macOS capture. Preserve its aspect ratio and do not replace it with reconstructed windows or separate thumbnail cards.
+**Design baseline.** The first public Nearpane design was R2, titled “整个桌面。一侧掌握。”. This edition uses the original 2026-11-09 design project's source at `75b42ad01afccfffc5a83788e463450029865c91`. It supersedes the earlier GitHub screenshot reconstruction. The R2 stylesheet and interactive demo are preserved in `src/globals.css` and `src/components/product-demo.{tsx,css}`. The R2 wordmark is local to the homepage. The Mac app, site icons, social image and support pages retain the production artwork.
+
+**Editing the homepage.** Edit `src/page.tsx`, `src/boards.tsx`, `src/information.tsx` and their scoped additions. Run `npm ci && npm run check && npm run build` in `website/src` with Node 22. Commit the updated static entry point and its two production assets (`index.html`, `assets/home.css`, `assets/home.js`) with the sources. Pages serves them directly. No client CDN dependencies are required. The original Tailwind reset precedes R2's rules. The existing `assets/styles.css` remains in use by the support pages.
+
+The header and closing action retain neutral fallbacks. The existing release module runs after React hydration so it can update both links from the same verified manifest. The older preview WebP and its reconstructed script are not used by the interactive homepage.
 
 **Hosting:** GitHub Pages, published by `.github/workflows/publish-nearpane-website.yml` from `main`. No Vercel, backend, framework, database, or paid build service is necessary.
 
@@ -35,16 +39,4 @@ python3 -m http.server 4173 --directory website
 node website/tests/browser.cjs
 ```
 
-The browser test serves only this authored local site. It checks the desktop/mobile layout, the exact original R2 panel image and native aspect ratio, current module availability copy, the continuous-notebook section and body-only paper presentation with warehouse-only date/search access, original 4K music image loads and mode switch, release gating against GO, READY and HOLD states, separately labeled immutable historical downloads, document pages and horizontal overflow. It writes screenshots and a machine-readable receipt to `../website-verification` outside the published website. `WEBSITE_EVIDENCE_DIR`, `NEARPANE_WEBSITE_URL` and `CHROMIUM_BIN` may select another evidence directory, test server or installed Chrome/Chromium. The test uses a unique temporary browser profile and removes only that profile after closing the browser; it never accesses the user’s existing browser profile. It never attempts to download or execute a package.
-
-
-### Original R2 homepage design
-
-The product panel is restored directly from the approved 2026-11-10 06:33:08 R2 homepage screenshot as `assets/r2-original-product-panel.webp`, a 555×810 crop. Display this image as one intact visual composition with its native aspect ratio. Do not reconstruct the editor, sidecar, voice panel, capture tray or four workspace previews in CSS; do not replace the image with four individual thumbnail cards. The image is a website design reference, not a live native macOS capture. The homepage wordmark uses the currently approved blue brand asset `assets/brand/nearpane-logo.png`. The original 4K Music Board screenshots and `assets/music/provenance.json` remain unchanged.
-
-
-## Website restoration baseline
-
-The original R2 product-panel image is the hero visual source of truth. The surrounding page remains live HTML/CSS: headline, navigation, Music Board, Spaces status, screenshot/file module descriptions, continuous Notebook, To-do Board, module overview and download calls to action. The image itself must remain intact at its native 555:810 aspect ratio; no hand-recreated replacement or cropped thumbnail treatment.
-
-Keep the current blue brand asset, current versioned signed download routing (`release.json` + `assets/release.js`), release notes, help, privacy and credits pages. Do not modify the release manifest, signed DMG, SHA-256, updater signature data, music screenshots or music provenance.
+The browser test serves only this authored local site. It checks the desktop/mobile layout, the original R2 panel bounds, switching spaces, activating individual windows, drafting with screenshots and checking tasks, current module availability copy, the continuous-notebook section and body-only paper presentation with warehouse-only date/search access, original 4K music image loads and mode switch, release gating against GO, READY and HOLD states, separately labeled immutable historical downloads, document pages and horizontal overflow. It writes screenshots and a machine-readable receipt to `../website-verification` outside the published website. `WEBSITE_EVIDENCE_DIR`, `NEARPANE_WEBSITE_URL` and `CHROMIUM_BIN` may select another evidence directory, test server or installed Chrome/Chromium. The test uses a unique temporary browser profile and removes only that profile after closing the browser; it never accesses the user’s existing browser profile. It never attempts to download or execute a package.

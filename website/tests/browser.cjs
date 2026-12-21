@@ -100,57 +100,60 @@ async function assertRelease(page, expected) {
       assert.match(moduleOverview, /待办板.*内置.*默认关闭/);
       await assertRelease(page, manifest);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      const panel = await page.$eval('.hero-panel-image', img => ({
-        src: img.getAttribute('src'),
-        loaded: img.complete && img.naturalWidth === 555 && img.naturalHeight === 810,
-        visible: getComputedStyle(img).display !== 'none' && img.getBoundingClientRect().width > 0,
-        ratio: img.getBoundingClientRect().height / img.getBoundingClientRect().width
-      }));
-      assert.equal(panel.src, 'assets/r2-original-product-panel.webp');
-      assert(panel.loaded, 'The exact original R2 product panel must load at its native 555×810 resolution');
-      assert(panel.visible, 'The original R2 product panel must be the visible hero artwork');
-      assert(Math.abs(panel.ratio - 810/555) < 0.02, 'The original R2 panel aspect ratio must remain intact');
-      assert.equal(await page.$eval('.hero-machine-r2 .mac-surface', el => getComputedStyle(el).display === 'none'), true,
-        'Do not display a reconstructed HTML/CSS panel over or beside the original R2 artwork');
-      const brand = await page.evaluate(() => {
-        const headerLogo = document.querySelector('.header .wordmark img');
-        const footerLogo = document.querySelector('.closing-logo img');
-        return {
-          headerSrc: headerLogo?.getAttribute('src') || null,
-          headerLoaded: Boolean(headerLogo?.complete && headerLogo?.naturalWidth > 0),
-          headerText: document.querySelector('.header .wordmark')?.textContent?.trim() || '',
-          footerSrc: footerLogo?.getAttribute('src') || null,
-          footerAlt: footerLogo?.getAttribute('alt') || null,
-          headerWidth: document.querySelector('.header-inner')?.getBoundingClientRect().width || 0
-        };
-      });
-      assert.equal(brand.headerSrc, 'assets/brand/nearpane-logo.png', 'Homepage header must use the current approved blue image-based brand');
-      assert(brand.headerLoaded, 'Approved homepage brand image must load');
-      assert.equal(brand.headerText, '', 'Do not restore the superseded black/orange text wordmark');
-      assert.equal(brand.footerSrc, 'assets/brand/nearpane-logo.png', 'Homepage closing mark must use the same approved brand asset');
-      assert.equal(brand.footerAlt, 'Nearpane');
-      assert(brand.headerWidth <= 1250.5, 'R2 header content width must remain aligned to the original 1250px container');
-      assert.equal(await page.$eval('.hero-panel-image', el => getComputedStyle(el).display !== 'none'), true,
-        'The original R2 product panel image must remain the visible hero artwork');
-      assert.equal(await page.$eval('.hero-machine-r2 .mac-surface', el => getComputedStyle(el).display), 'none',
-        'Do not show the hidden reconstructed duplicate alongside the original artwork');
+      const hero = '.hero-product-frame';
+      const active = () => page.$eval('.hero-product-frame .np-space-current .np-space-background',
+        el => el.getAttribute('aria-label'));
+      assert.equal(await page.$$eval('.hero-product-frame .np-space-preview', all => all.length), 4);
+      assert(await page.$eval('.hero-product-frame .np-desktop', el =>
+        getComputedStyle(el).opacity === '1' && el.getBoundingClientRect().width > 0));
+      assert(await page.$eval('.hero-product-frame .np-rail', el => {
+        const rail = el.getBoundingClientRect();
+        const frame = el.closest('.hero-product-frame').getBoundingClientRect();
+        return rail.width > 100 && rail.top >= frame.top && rail.bottom <= frame.bottom + 1 &&
+          rail.left >= frame.left && rail.right <= frame.right + 1;
+      }), 'The entire live R2 panel must fit its original frame');
+      for (const selector of ['.brand-link .brand', '.footer-wordmark .brand']) {
+        assert.equal(await page.$eval(selector, el => el.textContent), 'nearpane');
+        assert.equal(await page.$eval(selector + ' .brand-edge', el => getComputedStyle(el).backgroundColor),
+          'rgb(239, 96, 60)', 'The original edition uses the orange edge wordmark');
+      }
+      assert.equal(await page.$eval('.site-header .nav-inner', el => el.scrollWidth <= el.clientWidth), true);
+      assert.match(await active(), /代码与资料/);
       assert(await page.evaluate(() => Boolean(document.querySelector('#capture').compareDocumentPosition(document.querySelector('#notebook')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'Notebook section must follow the capture section in document order');
       assert.equal(await page.$eval('.notebook-caption', el => getComputedStyle(el).position), 'static', 'Notebook caption must stay in normal document flow');
       await page.screenshot({ path: path.join(out, viewport.name + '-hero.png') });
       report.screenshots.push(viewport.name + '-hero.png');
-      assert.equal(await page.$eval('.hero-device-link a', node => node.getAttribute('href')), '#spaces',
-        'The original R2 product-panel link must lead to the full Spaces introduction');
+      // Verify the actual frame, miniature geometry and current scene change together.
+      await page.click(hero + ' .np-space-demo');
+      assert.match(await active(), /设计与评审/);
+      assert(await page.$(hero + ' .np-active-scene .np-window-design.np-window-front'));
+      await page.$eval('.hero-product-frame .np-window-hit[aria-label*="项目记录"]', b => b.click());
+      assert.match(await active(), /想法与记录/);
+      assert.match(await page.$eval('.hero-product-frame .np-active-scene .np-window-front', e => e.innerText), /项目记录/);
+      await page.$eval('.hero-product-frame .np-window-hit[data-cue="window"]', b => b.click());
+      assert.match(await active(), /代码与资料/);
+      await page.$eval('#spaces .experience-mode-switch button:last-child', b => b.click());
+      assert.match(await page.$eval('#spaces .np-space-current .np-space-background', b => b.ariaLabel), /工作区/);
+      await page.$eval('#spaces .workspace-controls button:last-child', b => b.click());
+      assert.match(await page.$eval('#spaces .np-space-current .np-space-background', b => b.ariaLabel), /想法与记录/);
+      await page.$eval('#capture .np-shot', b => b.click());
+      assert.equal(await page.$$eval('#capture .np-detail-attachment', all => all.length), 1);
+      await page.$eval('#custom button[aria-label="打开待办"]', b => b.click());
+      await page.$eval('#custom .np-module-tasks button', b => b.click());
+      assert(await page.$('#custom .np-module-tasks button:first-child.np-task-done'));
+      const moduleHelp = await page.$$eval('#available a', all => all.map(a => a.getAttribute('href')));
+      assert.deepEqual(moduleHelp, ['music', 'riftlet', 'files', 'notebook', 'tasks'].map(id => 'help.html#' + id));
       const localAnchors = await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].map(link => link.getAttribute('href')).filter(href => href.length > 1));
       assert(await page.evaluate(anchors => anchors.every(id => document.getElementById(id.slice(1))), localAnchors), 'All in-page navigation targets must exist');
       const heroImageRequests = [];
       page.on('requestfailed', request => heroImageRequests.push(request.url()));
       assert.equal(await page.$eval('#music-scene', img => img.getAttribute('src')), 'assets/music/desktop-controls.webp');
       assert.equal(await page.$eval('#music-scene', img => img.complete && img.naturalWidth === 3840), true, 'Original 4K music capture must load at native dimensions');
-      const heroCaption = await page.$eval('.hero-media-bottom span', node => node.textContent);
+      const heroCaption = await page.$eval('.hero-visual .product-caption span', node => node.textContent);
       assert.match(heroCaption, /空间与语音示意/);
       assert.match(heroCaption, /本版尚未开放/);
       assert.match(await page.$eval('#spaces', el => el.innerText), /Spaces 模块正在开发中/, 'The full Spaces section must state that the module is still in development');
-      assert.equal(await page.$eval('.hero-media-bottom a', node => node.getAttribute('href')), '#spaces');
+      assert.equal(await page.$eval('.hero-visual .product-caption a', node => node.getAttribute('href')), '#spaces');
       await page.$eval('#music', el => el.scrollIntoView());
       await page.$eval('#music-scene', img => img.decode());
       await (await page.$('#music')).screenshot({ path: path.join(out, viewport.name + '-music.png') });
@@ -161,6 +164,7 @@ async function assertRelease(page, expected) {
       await page.$eval('#music-scene', img => img.decode());
       await (await page.$('.music-showcase')).screenshot({ path: path.join(out, viewport.name + '-reading.png') });
       report.screenshots.push(viewport.name + '-reading.png');
+      assert.deepEqual(heroImageRequests, [], 'All showcase images should load');
       await page.goto(report.baseURL + 'release-notes.html', { waitUntil: 'networkidle0' });
       assert.equal(await assertRelease(page, manifest), historicalReleases.length);
       assert.equal(await page.$eval('.release-integrity', el => el.hidden), manifest.status === 'HOLD');
@@ -179,6 +183,9 @@ async function assertRelease(page, expected) {
           if (manifest.status === 'GO') {
             const version = await page.$eval('.document-meta', el => el.textContent);
             assert(version.includes(`Nearpane ${manifest.version}（${manifest.build}）`), file + ': stale release identity');
+          }
+          if (file === 'help.html') {
+            for (const href of moduleHelp) assert(await page.$(href.slice(href.indexOf('#'))), href);
           }
           const body = await page.$eval('.document-body', el => el.innerText);
           assert.match(body, /点击按钮板上的相机[^\n]*按默认方式开始截图/, file + ': camera starts the default capture mode');
@@ -204,6 +211,8 @@ async function assertRelease(page, expected) {
         }
         return request.continue();
       });
+      await holdPage.goto(report.baseURL, { waitUntil: 'networkidle0' });
+      await assertRelease(holdPage, hold);
       await holdPage.goto(report.baseURL + 'release-notes.html', { waitUntil: 'networkidle0' });
       assert.equal(await assertRelease(holdPage, hold), historicalReleases.length);
       assert(await holdPage.$eval('.release-integrity', el => el.hidden));
