@@ -9,6 +9,14 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
     /// Slot whose centre coincides with the camera before capture began.
     public let captureSlot: Int?
 
+    /// Only these three slots have controls during capture. Other slots
+    /// retain the board size but are entirely available for dragging.
+    package var captureSlots: Range<Int>? {
+        guard let captureSlot, frames.count >= 3 else { return nil }
+        let first = min(max(0, captureSlot - 1), frames.count - 3)
+        return first..<(first + 3)
+    }
+
     public init(count: Int, horizontal: Bool, thickness: Double, captureIndex: Int? = nil,
                 anchoredAtBottom: Bool = false, centeredVertically: Bool = false) {
         let idle = max(0, count)

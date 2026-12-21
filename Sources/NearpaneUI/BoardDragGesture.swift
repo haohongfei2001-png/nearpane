@@ -28,7 +28,7 @@ import NearpaneCore
 
     /// AppKit window coordinates, excluding the workspace and the gutter.
     /// The visible board can be taller than the keys, or a shorter scroller.
-    func configure(board rect: CGRect?, buttons: Int, alignment: PanelAnchor = .top,
+    func configure(board rect: CGRect?, buttons: Int, captureIndex: Int? = nil, alignment: PanelAnchor = .top,
                    column: Bool = true, thickness: Double? = nil, in panel: NSWindow? = nil) {
         guard let rect, !rect.isEmpty, buttons > 0 else {
             board = .null
@@ -38,12 +38,13 @@ import NearpaneCore
             return
         }
         let grid = WorkbenchButtonGrid(count: buttons, horizontal: false,
-            thickness: column ? WorkbenchViewport.columnWidth : (thickness ?? rect.width))
+            thickness: column ? WorkbenchViewport.columnWidth : (thickness ?? rect.width), captureIndex: captureIndex)
         let spare = max(0, rect.height - grid.height)
         let inset = alignment == .top ? 0 : (alignment == .center ? spare / 2 : spare)
         let top = rect.maxY - inset
         let left = rect.midX - grid.width / 2
-        let regions = grid.frames.map { key -> CGRect in
+        let occupied = grid.captureSlots ?? grid.frames.indices
+        let regions = grid.frames[occupied].map { key -> CGRect in
             let x = left + key.x + key.width / 2 - 16
             if grid.height > rect.height {
                 // Unknown scroll offset. Keep each icon lane native even

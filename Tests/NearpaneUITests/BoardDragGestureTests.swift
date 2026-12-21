@@ -63,6 +63,32 @@ struct BoardDragGestureTests {
         #expect(try !held(260, 36))
     }
 
+    @Test func everyUnusedCaptureSlotCanStartADragWithoutTakingTheThreeModeButtons() throws {
+        for count in 4...5 {
+            let height = CGFloat(count * 60 + 8)
+            let panel = makePanel(height: height)
+            defer { panel.close() }
+            let drag = panel.boardDrag
+            let board = CGRect(x: 0, y: 0, width: 68, height: height)
+            for camera in 0..<count {
+                drag.configure(board: board, buttons: count, captureIndex: camera, in: panel)
+                let first = min(max(0, camera - 1), count - 3)
+                for slot in 0..<count {
+                    let y = height - 34 - CGFloat(slot * 60)
+                    let claimed = drag.receive(try mouse(.leftMouseDown, 34, y, in: panel), in: panel)
+                    #expect(claimed == !(first..<(first + 3)).contains(slot))
+                    if claimed {
+                        _ = drag.receive(try mouse(.leftMouseDragged, 34, y + 12, in: panel), in: panel)
+                        #expect(drag.isDragging)
+                        _ = drag.receive(try mouse(.leftMouseUp, 34, y + 12, in: panel), in: panel)
+                    }
+                }
+            }
+            drag.configure(board: board, buttons: count, in: panel)
+            #expect(try !drag.receive(mouse(.leftMouseDown, 34, 34, in: panel), in: panel))
+        }
+    }
+
     @Test func followingTheWindowDoesNotDoubleTheDeltaAndReturningHomeCommitsOnce() throws {
         let panel = makePanel()
         defer { panel.close() }

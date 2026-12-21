@@ -14,6 +14,11 @@ import NearpaneTray
     let display: SurfaceDisplay?
     let activeID: String?
     let captureActive: Bool
+    var activeCameraIndex: Int? {
+        guard captureActive else { return nil }
+        let direct = DualSurfacePolicy.favorites(preferences)
+        return direct.firstIndex { $0.id == BuiltinCatalog.screenshots } ?? (extraShortcut ? direct.count : nil)
+    }
     var visibleButtonCount: Int {
         let direct = DualSurfacePolicy.favorites(preferences).count
         let count = direct + (direct < preferences.count ? 1 : 0) + (extraShortcut ? 1 : 0)
@@ -62,7 +67,7 @@ import NearpaneTray
             favoriteButtonCount: direct.count,
             activeModuleID: activeID, overflowExpanded: selection.overflowExpanded,
             showsActiveOverflowButton: extraShortcut, captureSessionActive: captureActive,
-            captureButtonIndex: direct.firstIndex { $0.id == BuiltinCatalog.screenshots },
+            captureButtonIndex: activeCameraIndex,
             voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 0,
             trayImageCount: modules?.trayImageCount ?? 0, trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0,
             lyricsHeight: modules?.lyricsHeight ?? 0, notesHeight: notesHeight,

@@ -486,7 +486,8 @@ public final class EdgeWindowController: NSWindowController {
                 let alignment: PanelAnchor = edge.isHorizontal ? (edge == .bottom ? .bottom : .top) : config.anchor
                 panel.boardDrag.configure(board: CGRect(x: board.x, y: frame.height - board.y - board.height,
                                                        width: board.width, height: board.height),
-                                          buttons: source.visibleButtonCount, alignment: alignment, in: panel)
+                                          buttons: source.visibleButtonCount, captureIndex: source.activeCameraIndex,
+                                          alignment: alignment, in: panel)
             } else { panel.boardDrag.configure(board: nil, buttons: 0) }
         }
         temporarilyExpanded = column && layout.activeModuleID != nil
