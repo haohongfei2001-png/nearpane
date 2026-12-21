@@ -10,6 +10,67 @@ import Testing
 /// codesign and a fresh isolated profile. No network or signature test doubles.
 @MainActor
 struct DevelopmentModuleTests {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_SIGNED_LYRICS_139"] != nil &&
+                       ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"] != nil))
+    func interruptedRemovalOfPublishedMusicDoesNotTriggerAutomaticReinstallation() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let zip = URL(fileURLWithPath: try #require(env["NEARPANE_SIGNED_LYRICS_139"]))
+        let appPath = try #require(env["NEARPANE_DEVELOPMENT_APP"])
+        let app = try #require(Bundle(path: appPath))
+        let data = try Data(contentsOf: zip)
+        try #require(data.count == 66058)
+        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        try #require(digest == "bd74b48025ee713f8df984dbc12b3320304c5e13aa378bb838ff909b5330d678")
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let item = fixture.music
+        let directory = fixture.container(item)
+        let personal = fixture.userData.appendingPathComponent("saved.lrc")
+        let original = Data("[00:00.10]retained text\n[00:01.12]second line".utf8)
+        try original.write(to: personal)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try OfficialModuleStore.unpack(zip, directory, item)
+        try OfficialModuleStore.checkSignature(fixture.installed(item), item)
+        // Durable removal intent and a missing receipt, but a real 139
+        // signed payload is still present. The bundled replacement must
+        // remain dormant through a failed cleanup and two cold opens.
+        try Data("removed\n".utf8).write(to: fixture.tombstone(item), options: .atomic)
+        func reopen() async throws -> OfficialModuleStore {
+            let store = OfficialModuleStore(root: fixture.root, bundle: app)
+            try #require(store.hasBundledArchive(item.id))
+            await store.prepare()
+            #expect(store.state(item.id) == .notInstalled)
+            #expect(await !store.permitsStart(item.id))
+            #expect(try Data(contentsOf: personal) == original)
+            return store
+        }
+        let interrupted = try await reopen()
+        try #require(interrupted.pendingCleanup.contains(item.id))
+        try OfficialModuleStore.checkSignature(fixture.installed(item), item)
+        let parent = directory.deletingLastPathComponent().path
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: parent)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: parent) }
+        await #expect(throws: (any Error).self) { try await interrupted.remove(item.id) }
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: parent)
+        let retry = try await reopen()
+        #expect(retry.pendingCleanup.contains(item.id))
+        // A non-writable parent can still allow deletion of some children.
+        // Check the removal marker and container, not a half-deleted signature.
+        #expect(FileManager.default.fileExists(atPath: directory.path))
+        #expect(FileManager.default.fileExists(atPath: fixture.tombstone(item).path))
+        try await retry.remove(item.id)
+        let removed = try await reopen()
+        #expect(!removed.pendingCleanup.contains(item.id))
+        #expect(!FileManager.default.fileExists(atPath: directory.path))
+        try await removed.install(item.id)
+        let final = OfficialModuleStore(root: fixture.root, bundle: app)
+        await final.prepare()
+        #expect(await final.permitsStart(item.id))
+        #expect(!FileManager.default.fileExists(atPath: fixture.tombstone(item).path))
+        try OfficialModuleStore.checkSignature(fixture.installed(item), item)
+        #expect(try Data(contentsOf: personal) == original)
+    }
+
     @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"] != nil))
     func isolatedDevelopmentModulesKeepTheirPublishedSeals() async throws {
         let path = try #require(ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"])
