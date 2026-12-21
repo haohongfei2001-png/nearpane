@@ -40,6 +40,36 @@ class DevTests(unittest.TestCase):
         latest = (self.root / ".build/dev/latest").read_text()
         return json.loads((self.root / latest / "report.json").read_text())
 
+    def test_appearance_and_rail(self):
+        for group, suite in (("visual", "PaneAppearanceTests"), ("panel", "CompactRailPlacementTests")):
+            with self.subTest(group=group):
+                self.cli("verify", group)
+                command = self.receipt()["steps"][0]["command"]
+                self.assertIn(suite, command[command.index("--filter") + 1].split("|"))
+
+    def test_batch_is_union_and_runs_swift_once(self):
+        patterns = set()
+        for group in ("panel", "visual", "screenshot"):
+            self.cli("verify", group)
+            patterns.update(self.receipt()["steps"][0]["command"][-1].split("|"))
+        self.cli("verify", "panel", "visual", "screenshot", "panel", "--wait")
+        steps = self.receipt()["steps"]
+        self.assertEqual([s["step"] for s in steps], ["test"])
+        self.assertCountEqual(steps[0]["command"][-1].split("|"), patterns)
+
+    def test_all_dominates_and_packaging_releases_only_shared_lock(self):
+        (self.scripts / "verify-packages.py").write_text(
+            "import fcntl\n"
+            "with open('.git/nearpane-appkit.lock') as gui, open('.build/dev/run.lock') as local:\n"
+            "    fcntl.flock(gui, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+            "    try: fcntl.flock(local, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+            "    except BlockingIOError: pass\n"
+            "    else: raise AssertionError('lost worktree lock')\n")
+        self.cli("verify", "visual", "all", "panel")
+        steps = self.receipt()["steps"]
+        self.assertEqual([s["step"] for s in steps], ["test", "build", "package"])
+        self.assertNotIn("--filter", steps[0]["command"])
+
     def test_full_and_scoped(self):
         self.cli("verify", "all")
         steps = self.receipt()["steps"]
@@ -98,7 +128,7 @@ exit 1
         (policy / "policy.test.cjs").write_text("require('node:test')('fixture', () => {})")
         if not shutil.which("node"):
             self.skipTest("node unavailable")
-        self.cli("-C", str(self.root), "verify", "dot")
+        self.cli("-C", str(self.root), "verify", "dot", "visual", "dot")
         steps = self.receipt()["steps"]
         self.assertEqual([s["step"] for s in steps], ["chromium-policy", "test"])
         self.assertEqual(steps[0]["tests"], 1)

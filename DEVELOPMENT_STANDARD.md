@@ -125,7 +125,7 @@
 
 - 集成者维护公共接口与最终回归。视觉、dot、窗口等并行工作使用独立工作区，改动重叠时约定单一修改方。开始和集成前核对分支差异、远端与在途 CI。复用同提交、配置、场景的有效证据，不重复派发。按问题中心、当前版开发核验和 Git 差异交接，不另建状态台账。
 - 云端批量检索和修改，按第 8 节选择验证环境。先跑受影响用例，跨模块集成跑完整 Swift 原生测试、调试包校验和既定 CI。交互与性能按第 10 节补足实际场景。失败后定位修复并复验，针对缺口补测。保留原有断言、CI 夹具及实机要求。
-- Mac 与云端 macOS 复用 `scripts/dev`。旧工作区可执行集成工作区的 `scripts/dev -C <目标工作区根目录> verify dot`，无需切分支。用这个入口时同工作区构建互斥，同一 Git 仓库的 AppKit 测试互斥。遇到 BUSY 先看占用任务，转做独立工作。直接运行旧脚本和其他克隆不受锁保护，另行协调真实桌面。
+- Mac 与云端 macOS 复用 `scripts/dev`。旧工作区可执行集成工作区的 `scripts/dev -C <目标工作区根目录> verify dot`，无需切分支。用这个入口时同工作区构建互斥，同一 Git 仓库的 AppKit 测试互斥。默认遇到 BUSY 转做独立工作。需要等候其他工作区的 AppKit 测试时可在 test 或 verify 后加 `--wait`，由本机排队，等待中源码变动则停止。AppKit 结束后立即释放共享锁，打包继续保护本工作区。直接运行旧脚本和其他克隆不受锁保护，另行协调真实桌面。
 - 原始输出留在本工作区 `.build/dev/<运行目录>/`，只回传摘要。长任务等待完成再取一次结果，异常只读对应日志片段。报告绑定提交、未提交差异和工具版本。INCOMPLETE、STALE、SOURCE_CHANGED、零测试和失败均不可作为通过证据。脏工作区结果只用于迭代。不要把本地日志、账号信息或截图提交到 Git。
 
 | 命令 | 实际范围 |
@@ -134,6 +134,7 @@
 | `scripts/dev test --filter 'BoardDragGestureTests'` | 自选 Swift Testing 过滤条件。去掉过滤参数跑全部 |
 | `scripts/dev verify dot` | dot 原生测试，存在 Chromium 导航策略用例时一并运行。真实登录和重启另验 |
 | `scripts/dev verify panel`、`visual`、`screenshot`、`music` | 对应专项，测试选择见 [scripts/dev](scripts/dev) 的 FILTERS |
+| `scripts/dev verify panel visual` | 同一轮多个专项合并去重，只启动一次原生测试。包含 dot 时保留 Chromium 策略测试，包含 all 时仍跑完整回归和打包 |
 | `scripts/dev build` | 复用工作区缓存打 debug 包并校验，不安装、不发布 |
 | `scripts/dev verify all` | Chromium 策略（如有）、未过滤的原生测试、debug 构建和包校验，遇错即停 |
 | `scripts/dev report` | 读取最近结果并复核源码状态。完整步骤及耗时见同目录 report.json |

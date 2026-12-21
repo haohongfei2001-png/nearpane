@@ -21,8 +21,8 @@ OUT = Path(".build/dev")
 APP = Path("build/debug/Nearpane.app")
 FILTERS = {
     "dot": "Dot.*Tests",
-    "panel": "BoardDragGestureTests|DomainButtonBoardTests|Fullscreen.*Tests|PanelResizeGripTests|SidebarToolRailTests",
-    "visual": "SidebarVisual.*Tests|SettingsExperienceTests|DomainButtonBoardTests|PanelGlassSettingsTests|SurfaceGlassTests|RefinedPlacementTests|MainWindowNavigationTests",
+    "panel": "CompactRailPlacementTests|BoardDragGestureTests|DomainButtonBoardTests|Fullscreen.*Tests|PanelResizeGripTests|SidebarToolRailTests",
+    "visual": "PaneAppearanceTests|SidebarVisual.*Tests|SettingsExperienceTests|DomainButtonBoardTests|PanelGlassSettingsTests|SurfaceGlassTests|RefinedPlacementTests|MainWindowNavigationTests",
     "screenshot": "LocalScreenshotDraftTests|Screenshot.*Tests|FilteredScreenshotCaptureTests|DomainButtonBoardTests|TraySequenceTests",
     "music": "NearpaneLyricsTests|HostLyricsPresentationTests|FullscreenLyricMountTests",
 }
@@ -55,10 +55,10 @@ def snapshot():
 
 
 @contextlib.contextmanager
-def lock(path):
+def lock(path, wait=False):
     with path.open("a+") as handle:
         try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(handle, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
         except BlockingIOError:
             handle.seek(0)
             raise SystemExit("BUSY " + handle.read(240).strip())
@@ -85,16 +85,22 @@ def doctor():
 
 def plan(args):
     steps = []
+    suites = getattr(args, "suite", [])
+    full = "all" in suites
     policy = Path("scripts/dot-chromium/policy.test.cjs")
-    if getattr(args, "suite", None) in ("dot", "all") and policy.exists():
+    if (full or "dot" in suites) and policy.exists():
         steps.append(("chromium-policy", ["node", "--test", "--test-reporter=tap", str(policy)]))
     if args.action in ("test", "verify"):
         command = ["bash", "scripts/test-native-appkit.sh", "--no-parallel"]
-        pattern = args.filter if args.action == "test" else FILTERS.get(args.suite)
+        # A union preserves every requested filter and starts SwiftPM/AppKit once.
+        pattern = getattr(args, "filter", None)
+        if suites and not full:
+            terms = (term for suite in suites for term in FILTERS[suite].split("|"))
+            pattern = "|".join(dict.fromkeys(terms))
         if pattern:
             command += ["--filter", pattern]
         steps.append(("test", command))
-    if args.action == "build" or getattr(args, "suite", None) == "all":
+    if args.action == "build" or full:
         steps += [("build", ["bash", "scripts/build-app.sh", "debug"]),
                   ("package", [sys.executable, "scripts/verify-packages.py", str(APP)])]
     return steps
@@ -191,12 +197,14 @@ def execute(args):
     if os.getenv("NEARPANE_RUN_ID") or os.getenv("NEARPANE_FOUNDATION_ONLY") == "1":
         raise SystemExit("For custom output paths or foundation builds use the underlying scripts.")
     OUT.mkdir(parents=True, exist_ok=True)
-    with contextlib.ExitStack() as stack:
-        locks = [stack.enter_context(lock(OUT / "run.lock"))]
+    with lock(OUT / "run.lock") as local, contextlib.ExitStack() as gui:
+        locks = [local]
+        source = snapshot()
         if args.action != "build":
             common = Path(git("rev-parse", "--git-common-dir"))
-            locks.append(stack.enter_context(lock(common / "nearpane-appkit.lock")))
-        source = snapshot()
+            locks.append(gui.enter_context(lock(common / "nearpane-appkit.lock", args.wait)))
+            if args.wait and snapshot() != source:
+                raise SystemExit("SOURCE_CHANGED while waiting for AppKit. Recheck the target.")
         folder = Path(tempfile.mkdtemp(dir=str(OUT), prefix=time.strftime("%Y%m%d-%H%M%S-")))
         data = dict(args=sys.argv[1:], source=source, system=platform.platform(),
                     runner=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
@@ -204,6 +212,10 @@ def execute(args):
         save(data, folder)
         for name, command in plan(args):
             step = run_step(name, command, folder, locks)
+            if name == "test":
+                # Other worktrees may test during our isolated build and package checks.
+                gui.close()
+                locks = [local]
             data["steps"].append(step)
             if step["exit"]:
                 data.update(state="FAIL", exit=step["exit"])
@@ -224,9 +236,12 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True)
     actions.add_parser("doctor", help="local worktrees and build tools")
     actions.add_parser("build", help="debug build and package verification")
-    actions.add_parser("test", help="native tests").add_argument("--filter")
-    actions.add_parser("verify", help="focused tests or full tests + debug package").add_argument(
-        "suite", choices=[*FILTERS, "all"])
+    test = actions.add_parser("test", help="native tests")
+    test.add_argument("--filter")
+    verify = actions.add_parser("verify", help="one or more suites, or all + debug package")
+    verify.add_argument("suite", nargs="+", choices=[*FILTERS, "all"])
+    for action in (test, verify):
+        action.add_argument("--wait", action="store_true", help="wait locally for the AppKit lock")
     actions.add_parser("report", help="latest result, checked against current sources")
     args = parser.parse_args()
     os.chdir(args.C)
