@@ -3797,3 +3797,11 @@ macOS 26.7.2（25G332），Apple 芯片，临时用户资料和开发工程包�
 - **NP-SCREENSHOT-NATIVE-EXPERIENCE-001**　163f456b，macOS 27.0 arm64，临时签名工程包及独立组件。修正窗口清单滞后和旧手势残留。单屏七张成图与系统一致，60 Hz 面板连续 96 次更新后与整面重画一致。逐帧高刷新率与跨屏待验。d234b263 更新离线预览检查，见[验收范围](docs/release/0.0.19/DEVELOPMENT.md)。
 - **NP-NOTE-SEARCH-FOCUS-001、NP-NOTE-IME-COMPOSITION-001**　0ce40309，macOS 26.7.3 arm64，临时签名。[简体拼音及 TextEdit 对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/50749153994)覆盖首次查找、组词、重开及已有查询，焦点和重启保留通过。关闭已复测的搜索焦点路径。
 - **NP-010-QUIT-UPDATE-BLOCK-001、NP-AVOIDANCE-CROSS-DISPLAY-001**　同包[退出矩阵](https://github.com/haohongfei2001-png/nearpane/actions/runs/50750541750)通过全屏返回重试和关闭目标，开启台前调度时未观察到最小化，整体失败。[单屏有无宿主对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/50751835402)核实普通退出恢复，无宿主时也出现相同最小化现象。仍需原双屏复查及退出升级。
+
+### 2026-12-22 · 140 双屏与模块复核
+
+- **NP-014-EDGE-CLEARANCE-AND-ANCHOR-001**　c7a057b8、6d466680。两屏四侧共 16 个原生按钮全部命中，四键板连续两次避让后位置稳定。外沿留白和板内手势的起拖门槛统一为 4 点。
+- **NP-AVOIDANCE-CROSS-DISPLAY-001**　ae1ad2b8。双屏普通释放精确复原，缩略图误报消失。总览后实际尺寸仍有差异。测试窗口拒绝外部位置和大小写入时仍有相同的大幅重排。
+- **NP-SCREENSHOT-NATIVE-EXPERIENCE-001**　120 与 155 Hz 各 96 次更新，终态像素一致。另做逐帧抽样，保留合帧和真实拖动未覆盖的边界。
+- **NP-NOTE-SEARCH-FOCUS-001**　查找重开读数偶发不符。dcfbd4e2 拆分三项断言，继续跟踪。**NP-011-FEEDBACK-PREVIEW-001** 两种宽度长短文可见性、返回编辑和防误发通过。
+- **NP-MODULE-REMOVE-001**　fae1a71c。139 签名截图模块在临时目录模拟卸载中断和重试清理失败，离线重开后重试成功，个人测试数据逐字节一致。详见[开发核验](docs/release/0.0.19/DEVELOPMENT.md)。
