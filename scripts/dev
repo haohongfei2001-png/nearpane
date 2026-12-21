@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Nearpane developer entry point. Run from the target worktree."""
+import argparse
+import contextlib
+from collections import deque
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = Path(".build/dev")
+APP = Path("build/debug/Nearpane.app")
+FILTERS = {
+    "dot": "Dot.*Tests",
+    "panel": "BoardDragGestureTests|DomainButtonBoardTests|Fullscreen.*Tests|PanelResizeGripTests|SidebarToolRailTests",
+    "visual": "SidebarVisual.*Tests|SettingsExperienceTests|DomainButtonBoardTests|PanelGlassSettingsTests|MainWindowNavigationTests",
+    "screenshot": "Screenshot.*Tests|FilteredScreenshotCaptureTests|DomainButtonBoardTests|TraySequenceTests",
+    "music": "NearpaneLyricsTests|HostLyricsPresentationTests|FullscreenLyricMountTests",
+}
+COMPLETE = re.compile(r"Test run with ([1-9]\d*) tests?\b.* passed\b")
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args]).decode().strip()
+
+
+def snapshot():
+    # Include dirty content, not just filenames. Never write source into logs.
+    head = git("rev-parse", "HEAD")
+    changes = subprocess.check_output(["git", "ls-files", "-z", "--others", "--exclude-standard"])
+    diff = subprocess.check_output(["git", "diff", "--no-ext-diff", "--binary", "HEAD", "--"])
+    if not (changes or diff):
+        return head
+    digest = hashlib.sha256(diff)
+    for raw in changes.split(b"\0"):
+        if raw:
+            path = Path(os.fsdecode(raw))
+            digest.update(raw + b"\0")
+            if path.is_symlink():
+                digest.update(os.readlink(raw))
+            else:
+                with path.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1048576), b""):
+                        digest.update(chunk)
+    return head + "+dirty-" + digest.hexdigest()[:16]
+
+
+@contextlib.contextmanager
+def lock(path):
+    with path.open("a+") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            handle.seek(0)
+            raise SystemExit("BUSY " + handle.read(240).strip())
+        handle.seek(0)
+        handle.truncate()
+        print(os.getpid(), Path.cwd().name, *sys.argv[1:], file=handle, flush=True)
+        yield handle
+
+
+def doctor():
+    print(git("status", "-sb", "--untracked-files=normal")[:700])
+    print("Related worktrees (local refs):")
+    for line in git("worktree", "list").splitlines():
+        if "019" in line or str(Path.cwd()) in line:
+            print(line)
+    missing = [cmd for cmd in ("bash", "xcrun", "swift", "cargo") if not shutil.which(cmd)]
+    if "cargo" in missing and os.access("build/window-engine/toolchain/portable/bin/cargo", os.X_OK):
+        missing.remove("cargo")
+    print(platform.system(), platform.machine(), "missing:", ", ".join(missing) or "none")
+    if missing or sys.platform != "darwin":
+        return 2
+    return subprocess.call(["xcrun", "--find", "swiftc"])
+
+
+def plan(args):
+    steps = []
+    policy = Path("scripts/dot-chromium/policy.test.cjs")
+    if getattr(args, "suite", None) in ("dot", "all") and policy.exists():
+        steps.append(("chromium-policy", ["node", "--test", "--test-reporter=tap", str(policy)]))
+    if args.action in ("test", "verify"):
+        command = ["bash", "scripts/test-native-appkit.sh", "--no-parallel"]
+        pattern = args.filter if args.action == "test" else FILTERS.get(args.suite)
+        if pattern:
+            command += ["--filter", pattern]
+        steps.append(("test", command))
+    if args.action == "build" or getattr(args, "suite", None) == "all":
+        steps += [("build", ["bash", "scripts/build-app.sh", "debug"]),
+                  ("package", [sys.executable, "scripts/verify-packages.py", str(APP)])]
+    return steps
+
+
+def binary_digest():
+    with (APP / "Contents/MacOS/NearpaneHost").open("rb") as stream:
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: stream.read(1048576), b""):
+            digest.update(chunk)
+        return digest.hexdigest()
+
+
+def run_step(name, command, folder, locks):
+    path = folder / (name + ".log")
+    start = time.monotonic()
+    with path.open("wb") as stream:
+        try:
+            code = subprocess.call(command, stdout=stream, stderr=subprocess.STDOUT,
+                                   pass_fds=tuple(handle.fileno() for handle in locks))
+        except OSError as error:
+            stream.write(str(error).encode())
+            code = 127
+    result = dict(step=name, command=command, exit=code, seconds=round(time.monotonic()-start, 2),
+                  bytes=path.stat().st_size)
+    if name == "test" and code == 0:
+        with path.open(errors="replace") as stream:
+            last = ""
+            for line in stream:
+                if "Test run with " in line:
+                    last = line
+        match = COMPLETE.search(last)
+        if not match:
+            result.update(exit=1, reason="No completed nonempty Swift Testing pass")
+        else:
+            result["tests"] = int(match[1])
+    if name == "chromium-policy" and code == 0:
+        match = re.search(r"^# pass ([1-9]\d*)$", path.read_text(), re.M)
+        if not match:
+            result.update(exit=1, reason="No passing Chromium policy tests")
+        else:
+            result["tests"] = int(match[1])
+    if name == "package" and code == 0:
+        result["binary_sha256"] = binary_digest()
+    return result
+
+
+def save(data, folder):
+    data["folder"] = str(folder)
+    temp = folder / "report.tmp"
+    temp.write_text(json.dumps(data, indent=2) + "\n")
+    temp.replace(folder / "report.json")
+    temp.write_text(str(folder))
+    temp.replace(OUT / "latest")
+
+
+def show(data):
+    print(data["state"], data["source"], " ".join(data["args"]), data["folder"])
+    for step in data["steps"]:
+        print(step["step"], "exit", step["exit"], str(step["seconds"])+"s", step["bytes"], "bytes",
+              str(step["tests"])+" tests" if "tests" in step else step.get("reason", ""))
+        if step["exit"]:
+            path = Path(data["folder"]) / (step["step"] + ".log")
+            tail, errors = deque(maxlen=5), {}
+            with path.open(errors="replace") as stream:
+                for line in stream:
+                    line = line.rstrip()[:220]
+                    tail.append(line)
+                    if re.search(r"error:|✘|failed|Traceback|fatal:", line, re.I):
+                        errors[line] = None
+                        if len(errors) == 6:
+                            break
+            for line in errors or tail:
+                print(line)
+    print("Local checks only. Desktop, account, release and CI evidence separate.")
+    return data["exit"]
+
+
+def execute(args):
+    if os.getenv("NEARPANE_RUN_ID") or os.getenv("NEARPANE_FOUNDATION_ONLY") == "1":
+        raise SystemExit("For custom output paths or foundation builds use the underlying scripts.")
+    OUT.mkdir(parents=True, exist_ok=True)
+    with contextlib.ExitStack() as stack:
+        locks = [stack.enter_context(lock(OUT / "run.lock"))]
+        if args.action != "build":
+            common = Path(git("rev-parse", "--git-common-dir"))
+            locks.append(stack.enter_context(lock(common / "nearpane-appkit.lock")))
+        source = snapshot()
+        folder = Path(tempfile.mkdtemp(dir=str(OUT), prefix=time.strftime("%Y%m%d-%H%M%S-")))
+        data = dict(args=sys.argv[1:], source=source, system=platform.platform(),
+                    runner=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                    state="INCOMPLETE", exit=2, steps=[])
+        save(data, folder)
+        for name, command in plan(args):
+            step = run_step(name, command, folder, locks)
+            data["steps"].append(step)
+            if step["exit"]:
+                data.update(state="FAIL", exit=step["exit"])
+                break
+            if snapshot() != source:
+                data.update(state="SOURCE_CHANGED", exit=2)
+                break
+            save(data, folder)
+        else:
+            data.update(state="PASS", exit=0)
+        save(data, folder)
+        return show(data)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("-C", type=Path, default=ROOT, help="target Nearpane worktree")
+    actions = parser.add_subparsers(dest="action", required=True)
+    actions.add_parser("doctor", help="local worktrees and build tools")
+    actions.add_parser("build", help="debug build and package verification")
+    actions.add_parser("test", help="native tests").add_argument("--filter")
+    actions.add_parser("verify", help="focused tests or full tests + debug package").add_argument(
+        "suite", choices=[*FILTERS, "all"])
+    actions.add_parser("report", help="latest result, checked against current sources")
+    args = parser.parse_args()
+    os.chdir(args.C)
+    if not Path("scripts/test-native-appkit.sh").is_file() or Path(git("rev-parse", "--show-toplevel")) != Path.cwd():
+        parser.error("expected a Nearpane worktree root")
+    if getattr(args, "filter", None) == "":
+        parser.error("empty test filter")
+    if args.action == "doctor":
+        return doctor()
+    if args.action == "report":
+        if not (OUT / "latest").exists():
+            raise SystemExit("No local report in this worktree.")
+        folder = Path((OUT / "latest").read_text())
+        data = json.loads((folder / "report.json").read_text())
+        stale = data["source"] != snapshot() or data["runner"] != hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+        for step in data["steps"]:
+            if "binary_sha256" in step:
+                try:
+                    stale |= step["binary_sha256"] != binary_digest()
+                except OSError:
+                    stale = True
+        if stale:
+            data.update(state="STALE (was " + data["state"] + ")", exit=2)
+        return show(data)
+    return execute(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

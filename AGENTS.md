@@ -16,7 +16,9 @@
 
 ## 1. 开始任务前
 
-1. 阅读 [产品宪章](PRODUCT_CONSTITUTION.md) 和 [开发规范](DEVELOPMENT_STANDARD.md)。
+**0.0.19 开发入口**　先用 `scripts/dev doctor` 看本地分支、工作区和工具，另核对远端。按[开发规范 §12](DEVELOPMENT_STANDARD.md#12-ai-执行与上下文连续性)复用已有上下文，云端改代码，必要时在 Mac 一次提交一组验证。日常按需选专项，例如 `scripts/dev verify dot`，集成用 `scripts/dev verify all`，回看用 `scripts/dev report`。专项、完整 Swift 测试、既有 CI 与真实桌面证据分开。
+
+1. 首次进入项目阅读 [产品宪章](PRODUCT_CONSTITUTION.md) 和 [开发规范](DEVELOPMENT_STANDARD.md)。同一任务继续时复用已读且未变的规则，按差异补读。
 2. 阅读 [问题中心](ISSUE_CENTER.md) 当前版本部分，确认问题状态、根因、依赖和验收范围。
 3. 涉及界面时阅读 [视觉权威](design/NEARPANE-VISUAL-AUTHORITY.md)；涉及按钮板/工作板时阅读 [双板规范](design/DUAL-SURFACE-INTERACTION.md)；涉及记事本时阅读 [连续记事本规范](design/CONTINUOUS-NOTEBOOK.md)；涉及品牌时阅读 [品牌权威](design/NEARPANE-BRAND-AUTHORITY.md)。
 4. 核对目标分支、PR、最新提交和 Actions。不要依据旧 PR 描述、历史报告或过期分支推断当前状态。

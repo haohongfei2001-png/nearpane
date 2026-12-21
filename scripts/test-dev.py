@@ -1,0 +1,99 @@
+"""Exercise the CLI in a disposable repo. No Swift, GUI, network or user app."""
+from pathlib import Path
+import fcntl
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+class DevTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.scripts = self.root / "scripts"
+        self.scripts.mkdir()
+        shutil.copy(Path(__file__).with_name("dev"), self.scripts)
+        (self.root / ".gitignore").write_text(".build/\nbuild/\n")
+        self.runner = self.scripts / "test-native-appkit.sh"
+        self.runner.write_text("echo '✔ Test run with 1 test in 1 suite passed after 0.02 seconds.'\n")
+        (self.scripts / "build-app.sh").write_text(
+            'd=build/debug/Nearpane.app/Contents/MacOS\nmkdir -p "$d"\ntouch "$d/NearpaneHost"\n')
+        (self.scripts / "verify-packages.py").write_text("import sys\nassert sys.argv[1].endswith('Nearpane.app')\n")
+        for command in (["init", "-q"], ["add", "."], ["-c", "user.name=Test", "-c",
+                        "user.email=test@example.invalid", "commit", "-qm", "fixture"]):
+            subprocess.run(["git", *command], cwd=self.root, check=True)
+
+    def cli(self, *args, code=0):
+        env = os.environ.copy()
+        for key in ("NEARPANE_RUN_ID", "NEARPANE_FOUNDATION_ONLY"):
+            env.pop(key, None)
+        result = subprocess.run(["scripts/dev", *args], cwd=self.root, env=env,
+                                text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertEqual(result.returncode, code, result.stdout)
+        return result.stdout
+
+    def receipt(self):
+        latest = (self.root / ".build/dev/latest").read_text()
+        return json.loads((self.root / latest / "report.json").read_text())
+
+    def test_full_and_scoped(self):
+        self.cli("verify", "all")
+        steps = self.receipt()["steps"]
+        self.assertEqual([s["step"] for s in steps], ["test", "build", "package"])
+        self.assertNotIn("--filter", steps[0]["command"])
+        self.assertIn("PASS", self.cli("report"))
+        self.cli("verify", "dot")
+        self.assertEqual(self.receipt()["steps"][0]["command"][-2:], ["--filter", "Dot.*Tests"])
+        self.assertEqual(len(self.receipt()["steps"]), 1)
+
+    def test_package_failure_and_replaced_binary(self):
+        self.cli("build")
+        (self.root / "build/debug/Nearpane.app/Contents/MacOS/NearpaneHost").write_text("different")
+        self.assertIn("STALE", self.cli("report", code=2))
+        (self.scripts / "verify-packages.py").write_text("raise SystemExit(4)")
+        self.assertIn("FAIL", self.cli("build", code=4))
+
+    def test_empty_and_truncated(self):
+        for line in ["Test run with 0 tests passed", "Test run started", "Test run with 4 tests failed"]:
+            self.runner.write_text(f"echo '{line}'\n")
+            self.assertIn("No completed", self.cli("test", code=1))
+
+    def test_failure_stops_build(self):
+        self.runner.write_text("for i in {1..200}; do echo 'error: example'; done\nexit 7\n")
+        self.assertEqual(self.cli("verify", "all", code=7).count("error: example"), 1)
+        self.assertFalse((self.root / "build").exists())
+        self.cli("report", code=7)
+
+    def test_dirty_and_changed(self):
+        path = self.root / "new.swift"
+        path.write_text("a")
+        self.cli("test")
+        path.write_text("b")
+        self.assertIn("STALE", self.cli("report", code=2))
+        self.runner.write_text(self.runner.read_text() + "echo c > new.swift\n")
+        self.assertIn("SOURCE_CHANGED", self.cli("verify", "all", code=2))
+
+    def test_target_and_chromium(self):
+        policy = self.scripts / "dot-chromium"
+        policy.mkdir()
+        (policy / "policy.test.cjs").write_text("require('node:test')('fixture', () => {})")
+        if not shutil.which("node"):
+            self.skipTest("node unavailable")
+        self.cli("-C", str(self.root), "verify", "dot")
+        steps = self.receipt()["steps"]
+        self.assertEqual([s["step"] for s in steps], ["chromium-policy", "test"])
+        self.assertEqual(steps[0]["tests"], 1)
+
+    def test_common_lock_does_not_block_build(self):
+        with (self.root / ".git/nearpane-appkit.lock").open("w") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            self.assertIn("BUSY", self.cli("test", code=1))
+            self.cli("build")
+
+
+if __name__ == "__main__":
+    unittest.main()
