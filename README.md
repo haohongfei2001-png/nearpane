@@ -1,74 +1,129 @@
-# Nearpane
+# Historical branch index
 
-Nearpane 是 macOS 桌面伴随式工作台。它把截图、文件、音乐、连续记事本、待办及桌面空间调度整合为一个产品；日常操作以侧栏内的直接使用为主，主窗口负责模块管理、资料仓库和设置。
+These retired branch tips are retained for recovery only. This is an isolated archive, outside main and the release graph.
 
-## 当前开发与发行状态
-
-- **最新公开 Stable 正式版为 [0.0.13（133）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.13)**，适用于 Apple 芯片 Mac 和 macOS 26 或更高版本。[官网下载](https://nearpane.com/#download) · [使用说明](docs/release/0.0.13/INSTALL.md) · [版本说明](docs/release/0.0.13/RELEASE-NOTES.md)
-- [PR #75](https://github.com/haohongfei2001-png/nearpane/pull/75) 已合并。该版本对应的应用源码为 [405fd899](https://github.com/haohongfei2001-png/nearpane/commit/405fd899283e47745b845076f3f5529ff9565a0b)。已安装旧版可从菜单栏选择「检查更新」。
-- **Beta R4：** 由 [PR #16](https://github.com/haohongfei2001-png/nearpane/pull/16) 独立推进，尚未正式发行。R4 的工程候选和未完成能力不属于 Stable 正式版。
-
-候选构建、签名/公证、安装升级验收和公开发行是不同阶段。不得把工程构建或 PR 状态描述成已公开发行。
-
-## 当前产品规则
-
-[0.0.13 起的连续记录与自适应工作台规范](design/ADAPTIVE-WORKBENCH-013.md) 适用于记事本换日、按实际尺寸避让、最小化和截图操作。
-
-- 侧栏不提供进入 Nearpane 主窗口的按钮、菜单或跳转；菜单栏原有「打开 Nearpane」和「设置」入口保留。
-- 点击相机按默认方式开始截图，同时显示截图板。三种模式和取消按钮位于按钮板。取消截图后仍可使用截图板。
-- 截图板和文件板彼此独立。每个板默认呈现最近四项；第五项及更早历史在同一侧栏托盘内向下滚动查看，向上回到最新端。不得增加「更多」、仓库入口或引导页替代连续历史。
-- 临时呈现、使用和自动收起不删除历史，也不改写原始时间顺序。
-- 记事本是一份连续正文。跨日且约 30 分钟未编辑后，侧栏留出新一天的书写区，向下滚动可查看之前的内容。侧栏只呈现可直接编辑的正文，不显示日期、搜索或待办。日期与内容检索属于主窗口仓库；待办是独立模块。
-- Stable 与 Beta R4 保持发行和开发边界。Stable 不因 R4 尚未完成而改变产品定位或引入未经验证的调度能力。
-
-## 权威文档
-
-| 主题 | 唯一主要依据 |
-| --- | --- |
-| 产品定位、所有者裁决、产品边界 | [PRODUCT_CONSTITUTION.md](PRODUCT_CONSTITUTION.md) |
-| 开发流程与工程原则 | [DEVELOPMENT_STANDARD.md](DEVELOPMENT_STANDARD.md) · [AGENTS.md](AGENTS.md) |
-| 视觉、布局和侧栏行为 | [视觉设计权威](design/NEARPANE-VISUAL-AUTHORITY.md) |
-| 按钮板与领域工作板 | [双板交互规范](design/DUAL-SURFACE-INTERACTION.md) |
-| 连续记事本 | [连续记事本规范](design/CONTINUOUS-NOTEBOOK.md) |
-| App 图标与 Logo | [品牌设计权威](design/NEARPANE-BRAND-AUTHORITY.md) |
-| 当前缺陷、状态与验收要求 | [ISSUE_CENTER.md](ISSUE_CENTER.md) |
-| 历史决策与版本索引 | [仓库历史索引](docs/repository-history.md) |
-
-遇到冲突时，以最新明确的所有者裁决和产品宪章为准；旧设计稿、历史报告、代码和测试夹具不能反向改变现行产品目标。
-
-## 仓库结构
-
-| 路径 | 职责 |
-| --- | --- |
-| `Sources/` | Nearpane 宿主、界面、模块和应用服务源码 |
-| `Products/LyricTile/` | 集成在 Nearpane 中的音乐模块源码及供应组件 |
-| `Engine/` | 原生窗口与空间调度引擎 |
-| `Tests/` | 单元、集成、原生行为和回归测试 |
-| `Dependencies/` | 固定版本的上游共享组件及依赖锁 |
-| `Resources/`、`services/` | 产品资源与服务 |
-| `scripts/`、`.github/workflows/` | 构建、验证、CI 和发行自动化 |
-| `design/`、`architecture/`、`decisions/` | 当前设计权威、架构和决策依据 |
-| `docs/` | 产品文档、发行记录、研究与验收证据 |
-| `engineering/` | 原生窗口引擎、R4 Beta 和底层工程研究/验证 |
-| `website/` | Nearpane 官网源码 |
-
-仓库清理原则和历史资料保留边界见 [docs/REPOSITORY-STRUCTURE.md](docs/REPOSITORY-STRUCTURE.md)。
-
-## 构建与测试
-
-要求 macOS 26 或更高版本、Apple 芯片 Mac、Swift 工具链和 Python 3。首次全量构建按 [依赖锁](Dependencies/README.md) 获取共享组件；校验缓存后可使用 `NEARPANE_OFFLINE=1`。
-
-```sh
-scripts/test.sh
-scripts/build-app.sh debug
-scripts/build-app.sh release
-scripts/verify-standalone.sh
-```
-
-构建产物是候选，不会自动替换日常安装或发布安装包。真实 macOS 行为、签名/公证、干净安装、自动升级和正式发行必须分别按其实际证据记录。
-
-## 开发分支
-
-- `main` 是长期集成与正式发行基线。后续 Stable 从最新 `main` 开始，保留[问题中心](ISSUE_CENTER.md)中未完成的验证。
-- Beta R4 继续留在 PR #16 和 `pro/independent-stage-engine-20261126`，不得覆盖 Stable、官网正式下载、更新源或日常安装。
-- 不建立永久 develop、每版本分支、按 AI 工具或日期分裂的产品主线。合并前核对提交继承和 PR 依赖；删除分支前确认没有活跃 PR、自动化或发行流程引用。
+- [audit/held-drag-presession-131](https://github.com/haohongfei2001-png/nearpane/commit/b06cabbed36a0464b84bef7c4ec378cea027d5f0) `b06cabbed36a0464b84bef7c4ec378cea027d5f0`
+- [audit/signed-131-qualification](https://github.com/haohongfei2001-png/nearpane/commit/4850a442254b0bf75ce398bc83dde69bb4bc7e5c) `4850a442254b0bf75ce398bc83dde69bb4bc7e5c`
+- [audit/stable-009-download-source-closure](https://github.com/haohongfei2001-png/nearpane/commit/32e5e14d3aa6331d60ae7d5dd5bbc48d2aa549dd) `32e5e14d3aa6331d60ae7d5dd5bbc48d2aa549dd`
+- [audit/stable-009-installed-login](https://github.com/haohongfei2001-png/nearpane/commit/75233a9a6a7da757ab1acd1d8e369574575bd2b3) `75233a9a6a7da757ab1acd1d8e369574575bd2b3`
+- [audit/stable-009-lyrics-current-line](https://github.com/haohongfei2001-png/nearpane/commit/cdab6cdd1b879c35c7b137fbda704c252b64877d) `cdab6cdd1b879c35c7b137fbda704c252b64877d`
+- [audit/stable-009-media-transfer](https://github.com/haohongfei2001-png/nearpane/commit/602b4c74771d2b7d2cd2afb6451ee5a13cd3bf37) `602b4c74771d2b7d2cd2afb6451ee5a13cd3bf37`
+- [audit/stable-009-task-add-focus](https://github.com/haohongfei2001-png/nearpane/commit/c46a630c9944c41708886d310fffffa464697963) `c46a630c9944c41708886d310fffffa464697963`
+- [checks/stable-013-collection](https://github.com/haohongfei2001-png/nearpane/commit/5e239a9a289501782bb60bdf0f69a213adea00e2) `5e239a9a289501782bb60bdf0f69a213adea00e2`
+- [checks/stable-013-modules](https://github.com/haohongfei2001-png/nearpane/commit/eb5474fb7c39a489db96ac170ddd6b4444d99a7d) `eb5474fb7c39a489db96ac170ddd6b4444d99a7d`
+- [checks/stable-013-recovery](https://github.com/haohongfei2001-png/nearpane/commit/9344de99fe8be244c3d206eee730aa648d2b2f42) `9344de99fe8be244c3d206eee730aa648d2b2f42`
+- [checks/stable-013-signed](https://github.com/haohongfei2001-png/nearpane/commit/f4e626aa00cb38609c3896975290c10a68796a41) `f4e626aa00cb38609c3896975290c10a68796a41`
+- [codex/continuous-notebook-20261205](https://github.com/haohongfei2001-png/nearpane/commit/58f19b21e00857fe2832443972873832a00b22e8) `58f19b21e00857fe2832443972873832a00b22e8`
+- [docs/013-adaptive-workbench-direction](https://github.com/haohongfei2001-png/nearpane/commit/11effcbaee2d1cdb369a3dbe142d9cf8cb29c4c8) `11effcbaee2d1cdb369a3dbe142d9cf8cb29c4c8`
+- [docs/013-direct-capture-button](https://github.com/haohongfei2001-png/nearpane/commit/429a81c9fb12513571ededadfafd5e518d6c83b7) `429a81c9fb12513571ededadfafd5e518d6c83b7`
+- [docs/governance-consolidation-20261212](https://github.com/haohongfei2001-png/nearpane/commit/90d024f8fa26680b9a0b95a0b9a06fe929c55fe2) `90d024f8fa26680b9a0b95a0b9a06fe929c55fe2`
+- [docs/stable-136-verified](https://github.com/haohongfei2001-png/nearpane/commit/75d8f7b93ff9c659ab394714a0bcc460d8d3adec) `75d8f7b93ff9c659ab394714a0bcc460d8d3adec`
+- [explore/0.0.19-library-search-chrome](https://github.com/haohongfei2001-png/nearpane/commit/5dd893c54bed19282d0d424142a79bebd83108d2) `5dd893c54bed19282d0d424142a79bebd83108d2`
+- [explore/0.0.20-suspended-board-continuity](https://github.com/haohongfei2001-png/nearpane/commit/bd443b4ea3d3da32f75b9a6dfd1fb03fa1ee1c75) `bd443b4ea3d3da32f75b9a6dfd1fb03fa1ee1c75`
+- [explore/0.0.22-screenshot-grid-snapshot](https://github.com/haohongfei2001-png/nearpane/commit/782c82b0404d7fa4e998732656ed115f85c56481) `782c82b0404d7fa4e998732656ed115f85c56481`
+- [feat/015-multiple-lyric-sources](https://github.com/haohongfei2001-png/nearpane/commit/ecb0105d57b9cee2b0ff2f919886248f6ac54cc0) `ecb0105d57b9cee2b0ff2f919886248f6ac54cc0`
+- [feature/0.0.5-screenshot-maturity](https://github.com/haohongfei2001-png/nearpane/commit/8d9fa5770848b4cf0e489192113871b942975b14) `8d9fa5770848b4cf0e489192113871b942975b14`
+- [feature/approved-blue-brand](https://github.com/haohongfei2001-png/nearpane/commit/a82e59322494f8fa038149285af2fea496efeefa) `a82e59322494f8fa038149285af2fea496efeefa`
+- [feature/stable-007-release-candidate](https://github.com/haohongfei2001-png/nearpane/commit/454d67e0e26c2c8efcc51f3129ac598c5c95177f) `454d67e0e26c2c8efcc51f3129ac598c5c95177f`
+- [fix/0.0.16-workspace-polish](https://github.com/haohongfei2001-png/nearpane/commit/2a5d92aa54050892b442aea44787311bb7e08a18) `2a5d92aa54050892b442aea44787311bb7e08a18`
+- [fix/0.0.17-development-candidate](https://github.com/haohongfei2001-png/nearpane/commit/2bb51286e96bd47fc32423c3356c8b9657705995) `2bb51286e96bd47fc32423c3356c8b9657705995`
+- [fix/0.0.17-empty-task-paper](https://github.com/haohongfei2001-png/nearpane/commit/d46a354f8735c1c8a1f0260b45bbbdd3f2ac7de8) `d46a354f8735c1c8a1f0260b45bbbdd3f2ac7de8`
+- [fix/0.0.17-integrated-polish](https://github.com/haohongfei2001-png/nearpane/commit/d46a354f8735c1c8a1f0260b45bbbdd3f2ac7de8) `d46a354f8735c1c8a1f0260b45bbbdd3f2ac7de8`
+- [fix/0.0.17-lyrics-bounded-title-fallback](https://github.com/haohongfei2001-png/nearpane/commit/8c75433a17c0075d2243fb434c574364024ec27a) `8c75433a17c0075d2243fb434c574364024ec27a`
+- [fix/0.0.17-screenshot-batch-contrast](https://github.com/haohongfei2001-png/nearpane/commit/cba491699fd8eac94d2cfcd59c773dedd1b7cb71) `cba491699fd8eac94d2cfcd59c773dedd1b7cb71`
+- [fix/0.0.17-task-narrow-wrap](https://github.com/haohongfei2001-png/nearpane/commit/7409db504f1e7893ceee46ceb05d8937f6cd64f8) `7409db504f1e7893ceee46ceb05d8937f6cd64f8`
+- [fix/0.0.17-task-overflow-cue](https://github.com/haohongfei2001-png/nearpane/commit/7b8195a0938388c77933695c40691c4c27d91c6e) `7b8195a0938388c77933695c40691c4c27d91c6e`
+- [fix/0.0.17-task-overflow-cue-native](https://github.com/haohongfei2001-png/nearpane/commit/a6edce2d8b362ea4ccb8e0b31a5347e7ad10fdc1) `a6edce2d8b362ea4ccb8e0b31a5347e7ad10fdc1`
+- [fix/0.0.18-capture-retry-feedback](https://github.com/haohongfei2001-png/nearpane/commit/f2e50c57754b67f0244ba85cffead35c8de8f10a) `f2e50c57754b67f0244ba85cffead35c8de8f10a`
+- [fix/0.0.18-file-open-feedback](https://github.com/haohongfei2001-png/nearpane/commit/41556d4483b862be1554036e5e0a1a5be317979d) `41556d4483b862be1554036e5e0a1a5be317979d`
+- [fix/0.0.18-integrated-development](https://github.com/haohongfei2001-png/nearpane/commit/fe049bd63808503a801a8c18398638f7f6c05051) `fe049bd63808503a801a8c18398638f7f6c05051`
+- [fix/0.0.18-lyric-monotonic-position](https://github.com/haohongfei2001-png/nearpane/commit/fb3d5e5648f0fc3eb47c68c873352b2112c209b6) `fb3d5e5648f0fc3eb47c68c873352b2112c209b6`
+- [fix/0.0.3-preview-rounding](https://github.com/haohongfei2001-png/nearpane/commit/900f361fabd3a010408bc3ff6992ede0715ad440) `900f361fabd3a010408bc3ff6992ede0715ad440`
+- [fix/0.0.3-scaled-chatgpt-preview](https://github.com/haohongfei2001-png/nearpane/commit/164e150d2a022f68ee48a7dda0f21415f0a56bf7) `164e150d2a022f68ee48a7dda0f21415f0a56bf7`
+- [fix/015-chinese-lyric-coverage](https://github.com/haohongfei2001-png/nearpane/commit/492d8f09f1e8e7a4066bb292a1439e84500270a8) `492d8f09f1e8e7a4066bb292a1439e84500270a8`
+- [fix/015-file-press-orderout](https://github.com/haohongfei2001-png/nearpane/commit/fe77b1db0f47bb9d93360f8e5550a3818446e003) `fe77b1db0f47bb9d93360f8e5550a3818446e003`
+- [fix/015-four-module-artifact-qualification](https://github.com/haohongfei2001-png/nearpane/commit/64d7867f3a511432c4ed5bdae64771c6cb59f298) `64d7867f3a511432c4ed5bdae64771c6cb59f298`
+- [fix/015-lyric-keyword-fallback](https://github.com/haohongfei2001-png/nearpane/commit/219308c770c1fd082e9d83b10209b02141afb7da) `219308c770c1fd082e9d83b10209b02141afb7da`
+- [fix/015-lyric-unusable-payload-fallback](https://github.com/haohongfei2001-png/nearpane/commit/b75285ae6b3e0a6b6973cf56a055ed23e4ef6f0f) `b75285ae6b3e0a6b6973cf56a055ed23e4ef6f0f`
+- [fix/015-native-fullscreen-fixture-geometry](https://github.com/haohongfei2001-png/nearpane/commit/cd1e7dfefe025d5f21865b4eece79507f8e66479) `cd1e7dfefe025d5f21865b4eece79507f8e66479`
+- [fix/015-native-point-ownership](https://github.com/haohongfei2001-png/nearpane/commit/8749cb063fb94e66e71f841e9198c60201a0ad0c) `8749cb063fb94e66e71f841e9198c60201a0ad0c`
+- [fix/015-native-window-hit-selection](https://github.com/haohongfei2001-png/nearpane/commit/bb0b9a9bf09d1f24e6ca17e4481d28fc9524c0fc) `bb0b9a9bf09d1f24e6ca17e4481d28fc9524c0fc`
+- [fix/015-reader-qa-observation](https://github.com/haohongfei2001-png/nearpane/commit/8646d257bd89dec4b602c443e656c9b4c8494ff2) `8646d257bd89dec4b602c443e656c9b4c8494ff2`
+- [fix/015-recovery-panel-stable-status](https://github.com/haohongfei2001-png/nearpane/commit/5e88f8ec98fa10339a3bcade209a3d46917d6213) `5e88f8ec98fa10339a3bcade209a3d46917d6213`
+- [fix/015-retained-history-partial-regression](https://github.com/haohongfei2001-png/nearpane/commit/7e14bb44bfd652a077c26eaffe72e1520d721419) `7e14bb44bfd652a077c26eaffe72e1520d721419`
+- [fix/015-screenshot-probe-marker-placement](https://github.com/haohongfei2001-png/nearpane/commit/f8aef426c496c88a80a5fca586adfc948b7e8a17) `f8aef426c496c88a80a5fca586adfc948b7e8a17`
+- [fix/015-simplified-lyrics-global-coverage](https://github.com/haohongfei2001-png/nearpane/commit/70dcd6bd9be051fd20b4b4c19bdb34097208917b) `70dcd6bd9be051fd20b4b4c19bdb34097208917b`
+- [fix/015-verified-offline-artist-aliases](https://github.com/haohongfei2001-png/nearpane/commit/f0a3a14a0dbe86dd70ddd82df5951829e7a620b6) `f0a3a14a0dbe86dd70ddd82df5951829e7a620b6`
+- [fix/notes-fixed-user-viewport](https://github.com/haohongfei2001-png/nearpane/commit/5ea975eefbc90a929ab02e9ff4c721c037f386c3) `5ea975eefbc90a929ab02e9ff4c721c037f386c3`
+- [fix/screenshot-confirmed-shot-mode-switch](https://github.com/haohongfei2001-png/nearpane/commit/8fee4f31a3d83df40173f8748712e251bf67ecd1) `8fee4f31a3d83df40173f8748712e251bf67ecd1`
+- [fix/screenshot-tray-rollover-flicker](https://github.com/haohongfei2001-png/nearpane/commit/8752125586a2033eb97a6eb1008c917515309f16) `8752125586a2033eb97a6eb1008c917515309f16`
+- [fix/stable-008-core-reliability](https://github.com/haohongfei2001-png/nearpane/commit/a1b712f2e72da91b042ff990adf2519bc446fd4c) `a1b712f2e72da91b042ff990adf2519bc446fd4c`
+- [fix/stable-009-accepted-native-actions](https://github.com/haohongfei2001-png/nearpane/commit/50962c14d82f7089a1e8db687aa6b58b0ed60b63) `50962c14d82f7089a1e8db687aa6b58b0ed60b63`
+- [fix/stable-013-publication](https://github.com/haohongfei2001-png/nearpane/commit/5a4eaf3d2d8418137a67825bc5694d12ad910595) `5a4eaf3d2d8418137a67825bc5694d12ad910595`
+- [fix/stable-015-module-installer-98bba8d](https://github.com/haohongfei2001-png/nearpane/commit/bab117fbcad8a3f3357ea84ed93692bf20cf91e8) `bab117fbcad8a3f3357ea84ed93692bf20cf91e8`
+- [fix/stable-015-riftlet134-a9c79f1](https://github.com/haohongfei2001-png/nearpane/commit/89f52da230975351eb05117246fa635065c95a65) `89f52da230975351eb05117246fa635065c95a65`
+- [fix/website-r2-fidelity](https://github.com/haohongfei2001-png/nearpane/commit/1ec15d5b9285a21b83e6172e36985023aaeab331) `1ec15d5b9285a21b83e6172e36985023aaeab331`
+- [fix/website-r2-panel-exact-20261206](https://github.com/haohongfei2001-png/nearpane/commit/f0479dc74ca71dd85e52c6ff82251e3ecb83cba5) `f0479dc74ca71dd85e52c6ff82251e3ecb83cba5`
+- [fix/website-r2-panel-native-asset-20261206](https://github.com/haohongfei2001-png/nearpane/commit/76d79626d8f19c656ba7b20106495ef7b226d12e) `76d79626d8f19c656ba7b20106495ef7b226d12e`
+- [integration/0.0.18-capture-lyrics](https://github.com/haohongfei2001-png/nearpane/commit/1c33109219e0c948bbcf8c4c1e293dfdd28843fa) `1c33109219e0c948bbcf8c4c1e293dfdd28843fa`
+- [integration/0.0.18-lyric-coverage-timing](https://github.com/haohongfei2001-png/nearpane/commit/4e28a949ce47f368e6bd5bb7c2475255068f053a) `4e28a949ce47f368e6bd5bb7c2475255068f053a`
+- [integration/0.0.18-same-build](https://github.com/haohongfei2001-png/nearpane/commit/4e856fa834a00bc0812e67083a898374488ae68c) `4e856fa834a00bc0812e67083a898374488ae68c`
+- [integration/0.0.19-0.0.20-search-continuity](https://github.com/haohongfei2001-png/nearpane/commit/b7b73240808840c59a9dbd264cfcb2bf5f9e156f) `b7b73240808840c59a9dbd264cfcb2bf5f9e156f`
+- [integration/nearpane-native-screenshot-experience](https://github.com/haohongfei2001-png/nearpane/commit/44e65e91ccd67af1ab9db1311c076ed87ff4ae7d) `44e65e91ccd67af1ab9db1311c076ed87ff4ae7d`
+- [integration/nearpane-screenshot-notebook-acceptance](https://github.com/haohongfei2001-png/nearpane/commit/feca2c052c79eebea9a66f20aa420e8493c2517d) `feca2c052c79eebea9a66f20aa420e8493c2517d`
+- [pro/stable-0.0.15-hidden-resize-20261217](https://github.com/haohongfei2001-png/nearpane/commit/7d9715bcc99b76d27d35ca3f7d0376c4f9187826) `7d9715bcc99b76d27d35ca3f7d0376c4f9187826`
+- [qa/0.0.14-clean-install-final](https://github.com/haohongfei2001-png/nearpane/commit/e7dca72bfed3a5301c2f96f6eab80c4bd9adffaf) `e7dca72bfed3a5301c2f96f6eab80c4bd9adffaf`
+- [qa/0.0.14-final-business-replay](https://github.com/haohongfei2001-png/nearpane/commit/a9213f30cd4e453056c2dd6b57e16222f020cf2b) `a9213f30cd4e453056c2dd6b57e16222f020cf2b`
+- [qa/0.0.14-fullscreen-host-child](https://github.com/haohongfei2001-png/nearpane/commit/56e36ee86a806f500eb989150a7da3425d34718c) `56e36ee86a806f500eb989150a7da3425d34718c`
+- [qa/0.0.14-fullscreen-quit-replay](https://github.com/haohongfei2001-png/nearpane/commit/26e95989cae9e12dd8dacd51408fb71e9cc15eb1) `26e95989cae9e12dd8dacd51408fb71e9cc15eb1`
+- [qa/0.0.14-install-process-identity](https://github.com/haohongfei2001-png/nearpane/commit/df80a36c420c5e4bc3f43f222a98231fd600d17a) `df80a36c420c5e4bc3f43f222a98231fd600d17a`
+- [qa/0.0.14-release-qualification](https://github.com/haohongfei2001-png/nearpane/commit/af0307cc37af86624e52fc37d660f385cabf1123) `af0307cc37af86624e52fc37d660f385cabf1123`
+- [qa/0.0.14-release-recovery](https://github.com/haohongfei2001-png/nearpane/commit/17f054d72dba25590d33aa259c81cf7b93cc8ee1) `17f054d72dba25590d33aa259c81cf7b93cc8ee1`
+- [qa/0.0.14-retention-replay](https://github.com/haohongfei2001-png/nearpane/commit/b2b27642b79285e3d5e2db0ddb00a8903ff5a218) `b2b27642b79285e3d5e2db0ddb00a8903ff5a218`
+- [qa/0.0.14-signed-transfer](https://github.com/haohongfei2001-png/nearpane/commit/623ca8f9adc9b863ba0aeaeae855b435a4df28b3) `623ca8f9adc9b863ba0aeaeae855b435a4df28b3`
+- [qa/0.0.15-immediate-xcode27](https://github.com/haohongfei2001-png/nearpane/commit/f987a5e058ddabb68b71c5e3da898a0719c77da8) `f987a5e058ddabb68b71c5e3da898a0719c77da8`
+- [qa/0.0.15-upgrade-observer-2c7a786](https://github.com/haohongfei2001-png/nearpane/commit/74547fcb55c386c9d24f13fbdd235e4c15b4bd85) `74547fcb55c386c9d24f13fbdd235e4c15b4bd85`
+- [qa/0.0.16-spaces-137](https://github.com/haohongfei2001-png/nearpane/commit/67de52e6ae7e27a226b2a867cdc8192f444ca583) `67de52e6ae7e27a226b2a867cdc8192f444ca583`
+- [qa/0.0.16-unified-profile-continuity](https://github.com/haohongfei2001-png/nearpane/commit/158a79bce40a479a53b6269c7ad15671b2c6b80e) `158a79bce40a479a53b6269c7ad15671b2c6b80e`
+- [qa/0.0.18-independent-lyric-source-audit](https://github.com/haohongfei2001-png/nearpane/commit/5a86ebf33a67c0be6a47b6a5a0ee78012b2620a5) `5a86ebf33a67c0be6a47b6a5a0ee78012b2620a5`
+- [qa/0.0.18-native-authored-audio-clock](https://github.com/haohongfei2001-png/nearpane/commit/d28e4aeeb7576caeffffce0823a947bdd9f365ba) `d28e4aeeb7576caeffffce0823a947bdd9f365ba`
+- [qa/0.0.18-native-authored-audio-isolated-cadence](https://github.com/haohongfei2001-png/nearpane/commit/5cd03e9c01c70ee5d735b2d66fae754ce7866f13) `5cd03e9c01c70ee5d735b2d66fae754ce7866f13`
+- [qa/0.0.18-native-authored-audio-receipt](https://github.com/haohongfei2001-png/nearpane/commit/5502eeaaea93a73eca0aa26df2a91e81bf0978d5) `5502eeaaea93a73eca0aa26df2a91e81bf0978d5`
+- [qa/0.0.18-pending-lyric-switch](https://github.com/haohongfei2001-png/nearpane/commit/3b249538787a7d8db13f83c571a7ca8467b57da6) `3b249538787a7d8db13f83c571a7ca8467b57da6`
+- [qa/015-capture-focus-136](https://github.com/haohongfei2001-png/nearpane/commit/dbb936907cdfe74eb21c61358efbd77e034b1580) `dbb936907cdfe74eb21c61358efbd77e034b1580`
+- [qa/015-capture-native-136](https://github.com/haohongfei2001-png/nearpane/commit/96f8bde39cf6981949578e406681d8696d000c4d) `96f8bde39cf6981949578e406681d8696d000c4d`
+- [qa/015-final-136](https://github.com/haohongfei2001-png/nearpane/commit/d397d8fefce5d97b6e919ac87fc6be0c2bcef506) `d397d8fefce5d97b6e919ac87fc6be0c2bcef506`
+- [qa/015-music-aac-136](https://github.com/haohongfei2001-png/nearpane/commit/c74110f7e83c2e17f6e71abf5aaa30a37f2045b8) `c74110f7e83c2e17f6e71abf5aaa30a37f2045b8`
+- [qa/015-permission-136](https://github.com/haohongfei2001-png/nearpane/commit/b260151716fdea1eca1b515b28a8409d704e9f56) `b260151716fdea1eca1b515b28a8409d704e9f56`
+- [qa/015-public-asset-check](https://github.com/haohongfei2001-png/nearpane/commit/64aa95ab092e89bd1fbf208b732496fa4c8ac431) `64aa95ab092e89bd1fbf208b732496fa4c8ac431`
+- [qa/015-recovery-dns-136](https://github.com/haohongfei2001-png/nearpane/commit/fcf9d20082f23fd37348fe487f211ae259821771) `fcf9d20082f23fd37348fe487f211ae259821771`
+- [qa/015-signed-business-136](https://github.com/haohongfei2001-png/nearpane/commit/b123f95f85742e432ed0bd02146fdd4d975b336e) `b123f95f85742e432ed0bd02146fdd4d975b336e`
+- [qa/015-signed-replay](https://github.com/haohongfei2001-png/nearpane/commit/bb70192db1214a4025dd561c283ad8097cc0cd73) `bb70192db1214a4025dd561c283ad8097cc0cd73`
+- [qa/015-signed-update-recovery-136](https://github.com/haohongfei2001-png/nearpane/commit/b188e1751e59f5965519ab694ebe21519b92d681) `b188e1751e59f5965519ab694ebe21519b92d681`
+- [qa/015-tagged-music-136](https://github.com/haohongfei2001-png/nearpane/commit/ce10800cda3b3446cdf5b1fb37259c366161ca39) `ce10800cda3b3446cdf5b1fb37259c366161ca39`
+- [qa/015-update-recovery-20261217](https://github.com/haohongfei2001-png/nearpane/commit/8615c28142ce5ff2ca98ffd3d08de699f72093a7) `8615c28142ce5ff2ca98ffd3d08de699f72093a7`
+- [qa/015-upgrade-134-136](https://github.com/haohongfei2001-png/nearpane/commit/06e95a102720c5db7791003155a4138205add88e) `06e95a102720c5db7791003155a4138205add88e`
+- [qa/015-upgrade-choices-136](https://github.com/haohongfei2001-png/nearpane/commit/6711354b2f40d2958135867728b949990dd7f27d) `6711354b2f40d2958135867728b949990dd7f27d`
+- [qa/stable127-displays-20261208](https://github.com/haohongfei2001-png/nearpane/commit/a4e7331d63094cc55cfa6fc4ea06f88a4269c0f4) `a4e7331d63094cc55cfa6fc4ea06f88a4269c0f4`
+- [qa/stable127-lyric-settings-20261208](https://github.com/haohongfei2001-png/nearpane/commit/74537461c57f3e3a16d3aae045f2b9b7a4731e9a) `74537461c57f3e3a16d3aae045f2b9b7a4731e9a`
+- [release/0.0.0-public-20261129](https://github.com/haohongfei2001-png/nearpane/commit/48970b6f441a014b5e66c6c1db961d9e01941ea8) `48970b6f441a014b5e66c6c1db961d9e01941ea8`
+- [release/0.0.0-site-download-gate-20261129](https://github.com/haohongfei2001-png/nearpane/commit/4d4b8128e1645e1c809846ba1af55d5c8e06b9e5) `4d4b8128e1645e1c809846ba1af55d5c8e06b9e5`
+- [release/0.0.3-publication-118](https://github.com/haohongfei2001-png/nearpane/commit/6e0b2fd62af72a36e736a039993b83c002935516) `6e0b2fd62af72a36e736a039993b83c002935516`
+- [release/018-website](https://github.com/haohongfei2001-png/nearpane/commit/f50e0718026deac8be178353b258b2ded69a3087) `f50e0718026deac8be178353b258b2ded69a3087`
+- [release/134-help-privacy](https://github.com/haohongfei2001-png/nearpane/commit/3537aaec39a69541c45cb946b615ff88bf0b538c) `3537aaec39a69541c45cb946b615ff88bf0b538c`
+- [release/134-public-sparkle-feed](https://github.com/haohongfei2001-png/nearpane/commit/bc17f7fdd34810f95a73326d75d8ecca5744aeda) `bc17f7fdd34810f95a73326d75d8ecca5744aeda`
+- [release/136-public-update](https://github.com/haohongfei2001-png/nearpane/commit/b7bfaf18589fd051d7dc5242b2c90e8722347052) `b7bfaf18589fd051d7dc5242b2c90e8722347052`
+- [release/official-018](https://github.com/haohongfei2001-png/nearpane/commit/24bb441600b13345165098d745dd059327728ec6) `24bb441600b13345165098d745dd059327728ec6`
+- [restore/approved-r2-space-preview-and-current-content-20261206](https://github.com/haohongfei2001-png/nearpane/commit/730ab2a4e81c384e8175331b67c59c9d131b7c3a) `730ab2a4e81c384e8175331b67c59c9d131b7c3a`
+- [restore/original-r2-site-with-current-downloads-20261206](https://github.com/haohongfei2001-png/nearpane/commit/4d1bac6efee5d7023ad7b38bb4a0fd33a2a5cfb4) `4d1bac6efee5d7023ad7b38bb4a0fd33a2a5cfb4`
+- [restore/original-r2-website](https://github.com/haohongfei2001-png/nearpane/commit/83d160fc2dcc1924b863fe65c1b1dee6d8b6faaf) `83d160fc2dcc1924b863fe65c1b1dee6d8b6faaf`
+- [test/0.0.16-lyrics-playhead](https://github.com/haohongfei2001-png/nearpane/commit/28ba603041c3bdbda7b9ce54ae51c5812fbf81ce) `28ba603041c3bdbda7b9ce54ae51c5812fbf81ce`
+- [test/015-fullscreen-baseline-contentrect-dispatch](https://github.com/haohongfei2001-png/nearpane/commit/0e1629cea833361b2426f3f10653e3d3d6b7f951) `0e1629cea833361b2426f3f10653e3d3d6b7f951`
+- [test/015-fullscreen-baseline-original-dispatch](https://github.com/haohongfei2001-png/nearpane/commit/440580292699cdbbdf0cc2618a0fe840ec2ee888) `440580292699cdbbdf0cc2618a0fe840ec2ee888`
+- [test/015-fullscreen-geometry-baseline](https://github.com/haohongfei2001-png/nearpane/commit/25b0296d179f0719281dcb837d6bbf451d37e121) `25b0296d179f0719281dcb837d6bbf451d37e121`
+- [test/015-lyric-reader-xcode27](https://github.com/haohongfei2001-png/nearpane/commit/ceb2b632d7eea6195f213d7ef3f31eebc30e065a) `ceb2b632d7eea6195f213d7ef3f31eebc30e065a`
+- [test/015-native-picker-lifecycle](https://github.com/haohongfei2001-png/nearpane/commit/837fe133c370add2eb12192f78c1393a2869159f) `837fe133c370add2eb12192f78c1393a2869159f`
+- [test/015-native-point-ownership](https://github.com/haohongfei2001-png/nearpane/commit/c8e1437bc9ccf5a7b79c8966df3e53088d32ddc4) `c8e1437bc9ccf5a7b79c8966df3e53088d32ddc4`
+- [test/015-reader-ocr-replay](https://github.com/haohongfei2001-png/nearpane/commit/625b2e8b50190fcb181124da2fcf367100463ea3) `625b2e8b50190fcb181124da2fcf367100463ea3`
+- [test/keep-initial-hero-screenshot-20261206](https://github.com/haohongfei2001-png/nearpane/commit/0ad0c1275de4f33c5860a35f39c4696cb913a790) `0ad0c1275de4f33c5860a35f39c4696cb913a790`
+- [website/restore-original-r2-20261221](https://github.com/haohongfei2001-png/nearpane/commit/80c166ce283f522f482ca8510779af0669a2850e) `80c166ce283f522f482ca8510779af0669a2850e`
