@@ -3791,3 +3791,9 @@ macOS 26.7.2（25G332），Apple 芯片，临时用户资料和开发工程包�
 - **NP-014-EDGE-CLEARANCE-AND-ANCHOR-001、NP-STAGE-MANAGER-AVOIDANCE-001**　macOS 26.7.3（25G342）arm64，独立开发应用和临时签名工程包。[7c8b8e8c 旧路径](https://github.com/haohongfei2001-png/nearpane/actions/runs/50731761233/artifacts/17408559896)在 Chrome 全屏中把控制板从 y=593 拖到 507，离中心 21 pt 轻点后无法展开。0ce40309 去掉事件重放，保留同位置实测。[复测回执与原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/50733241489/artifacts/17410810349)记录全屏浏览器 34 项通过。8 组台前调度对照未见缩略图被覆盖。仍保留 NP-AVOIDANCE-CROSS-DISPLAY-001 的普通应用窗口恢复复查。
 - **NP-NOTE-SEARCH-FOCUS-001、NP-010-NOTE-BODY-VISIBILITY-001**　同次主窗口测试通过首次点击编辑、查找首键和关闭重开。未强制刷新主窗口，0、1、2、4 秒均显示两行中文，合成图组内相同。未覆盖系统拼音候选窗。**NP-TRAY-DRAG-CRASH-001** 同次独立接收端拖放通过，保留历史崩溃首因追踪。
 - **NP-011-OFFLINE-MODULE-001**　macOS 27.0（26A428）arm64，本机 a8f7b5fd 临时签名工程包和独立副本。复现并修正旧开发包版本条件。已校验原始 132 签名模块的离线安装、启动、移除、重开和恢复，132、133、134、136、139 截图兼容测试通过。详见[操作与证据边界](docs/release/0.0.19/DEVELOPMENT.md)。未执行发行或真实覆盖升级。
+
+### 2026-12-21 · 140 工程包截图、输入和退出对照
+
+- **NP-SCREENSHOT-NATIVE-EXPERIENCE-001**　163f456b，macOS 27.0 arm64，临时签名工程包及独立组件。修正窗口清单滞后和旧手势残留。单屏七张成图与系统一致，60 Hz 面板连续 96 次更新后与整面重画一致。逐帧高刷新率与跨屏待验。d234b263 更新离线预览检查，见[验收范围](docs/release/0.0.19/DEVELOPMENT.md)。
+- **NP-NOTE-SEARCH-FOCUS-001、NP-NOTE-IME-COMPOSITION-001**　0ce40309，macOS 26.7.3 arm64，临时签名。[简体拼音及 TextEdit 对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/50749153994)覆盖首次查找、组词、重开及已有查询，焦点和重启保留通过。关闭已复测的搜索焦点路径。
+- **NP-010-QUIT-UPDATE-BLOCK-001、NP-AVOIDANCE-CROSS-DISPLAY-001**　同包[退出矩阵](https://github.com/haohongfei2001-png/nearpane/actions/runs/50750541750)通过全屏返回重试和关闭目标，开启台前调度时未观察到最小化，整体失败。[单屏有无宿主对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/50751835402)核实普通退出恢复，无宿主时也出现相同最小化现象。仍需原双屏复查及退出升级。
