@@ -165,7 +165,21 @@ struct FullscreenControlProbe: Equatable, Sendable {
                 return
             }
             previousMiss = false
-            if result != controls { controls = result; changed() }
+            // Moving off a button also moves it outside our sampling grid.
+            // During a chain of moves keep earlier, now out-of-view blockers
+            // until the current rail is clear. The 40th hit alone cannot
+            // cover the old footprint of a four-key rail.
+            func underRail(_ control: SurfaceRect) -> Bool {
+                let frame = CGRect(x: control.x, y: control.y, width: control.width, height: control.height)
+                return !rail.intersection(frame).isEmpty
+            }
+            var obstacles = result
+            if result.contains(where: underRail) {
+                for prior in controls where obstacles.count < 40 && !underRail(prior) && !obstacles.contains(prior) {
+                    obstacles.append(prior)
+                }
+            }
+            if obstacles != controls { controls = obstacles; changed() }
         }
     }
 }

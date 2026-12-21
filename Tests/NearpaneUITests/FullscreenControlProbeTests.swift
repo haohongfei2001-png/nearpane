@@ -64,6 +64,49 @@ struct FullscreenControlProbeTests {
         }
     }
 
+    @Test @MainActor func aSecondObstacleCannotBounceFourButtonsBackOntoTheFirst() async throws {
+        let bounds = SurfaceRect(width: 900, height: 1100)
+        var settings = DisplaySettings()
+        settings.edge = .left
+        let column = try #require(FullscreenColumn(screen: ScreenGeometry(id: "secondary", frame: bounds,
+            visibleFrame: bounds), settings: settings, buttons: 4, obstacles: []))
+        let probe = owner()
+        let monitor = FullscreenControlMonitor()
+        monitor.reset(to: probe)
+        let preferred = 0.5
+        var position = column.automaticFraction(preferred: preferred, controls: [])
+        let initial = column.top(position)
+        let left = column.bounds.minX
+        let obstacles = [initial - 142, initial + 56].map {
+            CGRect(x: left + 8, y: probe.desktopTop - $0, width: 24, height: 24)
+        }
+        func frame() -> CGRect {
+            CGRect(x: left, y: column.top(position) - column.railHeight, width: 68, height: column.railHeight)
+        }
+        let anchor = frame()
+        for step in 0..<6 {
+            let rail = frame()
+            let points = probe.samples(anchor: anchor, rail: rail)
+            let hits = obstacles.compactMap { box -> SurfaceRect? in
+                guard let point = points.first(where: { box.contains($0) }) else { return nil }
+                return probe.obstruction(role: "AXButton", frame: box, at: point)
+            }
+            if step < 2 { try #require(hits.count == 1) }
+            let reading = monitor.sample(rail: rail, now: Double(step),
+                reader: { _, _, _ in hits }, valid: { true }, changed: {})
+            let task = try #require(reading)
+            await task.value
+            position = column.automaticFraction(preferred: preferred, controls: monitor.controls, previous: position)
+            if step == 5 { #expect(monitor.controls.isEmpty) }
+            if step >= 1 {
+                let adjusted = frame()
+                let ax = CGRect(x: adjusted.minX, y: probe.desktopTop - adjusted.maxY,
+                                width: adjusted.width, height: adjusted.height)
+                #expect(!obstacles.contains(where: { ax.intersects($0) }))
+            }
+        }
+    }
+
     @Test func acceptsSmallControlsButNeverTreatsDocumentsOrStaleHitsAsControls() {
         let probe = owner()
         let box = CGRect(x: 0, y: 30, width: 64, height: 32)
