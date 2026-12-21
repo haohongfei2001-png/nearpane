@@ -121,19 +121,15 @@ struct SidebarThicknessSetting: View {
                     Text(horizontal ? "高度" : "宽度")
                     Spacer(minLength: 12)
                     HStack(spacing: 14) {
-                        Slider(value: track, in: range.lowerBound...max(range.upperBound, range.lowerBound + 1),
-                               onEditingChanged: { active in
+                        NativePreferenceSlider(label: horizontal ? "侧栏高度" : "侧栏宽度",
+                                               identifier: "sidebar-width", value: track, range: range) { active in
                             dragging = active
                             if active {
                                 revision &+= 1
                             } else if let draft {
                                 commit(draft, at: edge)
                             }
-                        })
-                        .disabled(range.upperBound == range.lowerBound)
-                        .accessibilityLabel(horizontal ? "侧栏高度" : "侧栏宽度")
-                        .accessibilityValue("\(Int(value.rounded())) pt")
-                        .accessibilityIdentifier("sidebar-width")
+                        }
                         Text("\(Int(value.rounded())) pt").font(.system(size: 12)).monospacedDigit()
                             .frame(width: 62, height: 27).background(.primary.opacity(0.035), in: .rect(cornerRadius: 8))
                             .accessibilityHidden(true)

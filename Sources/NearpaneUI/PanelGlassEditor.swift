@@ -76,18 +76,18 @@ struct PanelGlassEditor: View {
                     .accessibilityIdentifier("glass-mode")
             }
             HStack(spacing: 14) {
-                Slider(value: Binding(get: { edit.draft?.overallTransparency ?? saved.overallTransparency ?? 24 },
+                NativePreferenceSlider(label: "侧栏透明度", identifier: "glass-overall",
+                    value: Binding(get: { edit.draft?.overallTransparency ?? saved.overallTransparency ?? 24 },
                     set: { value in
                         var next = saved
                         next.overallTransparency = value.rounded()
                         edit.change(next, preview: preview)
                         if !tracking { edit.commit(saved: saved, preview: preview, apply: apply) }
-                    }), in: 0...100, onEditingChanged: { editing in
+                    }), range: 0...100) { editing in
                         tracking = editing
                         if editing { edit.begin() }
                         else { edit.commit(saved: saved, preview: preview, apply: apply) }
-                    })
-                    .accessibilityLabel("侧栏透明度").accessibilityIdentifier("glass-overall")
+                    }
                 Text("\(Int((edit.draft?.overallTransparency ?? saved.overallTransparency ?? 24).rounded()))%")
                     .monospacedDigit().frame(width: 58, height: 26)
                     .background(.primary.opacity(0.04), in: .rect(cornerRadius: 8))

@@ -56,11 +56,43 @@ public struct AccentSettings: View {
             Circle().fill(host.configuration.accent.color).frame(width: 12, height: 12)
                 .overlay(Circle().strokeBorder(.primary.opacity(0.15), lineWidth: 0.6))
                 .accessibilityHidden(true)
-            Picker("强调色", selection: Binding(get: { host.configuration.accent }, set: { value in Task { await host.setAccent(value) } })) {
-                ForEach(ProductAccent.allCases, id: \.self) { accent in Text(accent.label).tag(accent) }
-            }
-            .labelsHidden().pickerStyle(.menu).fixedSize()
-            .accessibilityLabel("强调色").accessibilityIdentifier("nearpane-accent")
+            AccentPicker(selection: host.configuration.accent) { value in
+                Task { await host.setAccent(value) }
+            }.fixedSize()
+        }
+    }
+}
+
+struct AccentPicker: NSViewRepresentable {
+    let selection: ProductAccent
+    let select: (ProductAccent) -> Void
+
+    final class Control: NSPopUpButton {
+        var selectAccent: ((ProductAccent) -> Void)?
+
+        @objc func changed() {
+            let choices = ProductAccent.allCases
+            guard choices.indices.contains(indexOfSelectedItem) else { return }
+            selectAccent?(choices[indexOfSelectedItem])
+        }
+    }
+
+    func makeNSView(context: Context) -> Control {
+        let popup = Control(frame: .zero, pullsDown: false)
+        popup.addItems(withTitles: ProductAccent.allCases.map(\.label))
+        popup.target = popup
+        popup.action = #selector(Control.changed)
+        popup.setAccessibilityLabel("强调色")
+        popup.setAccessibilityIdentifier("nearpane-accent")
+        (popup.cell as? NSPopUpButtonCell)?.setAccessibilityLabel("强调色")
+        return popup
+    }
+
+    func updateNSView(_ popup: Control, context: Context) {
+        popup.selectAccent = select
+        popup.isEnabled = context.environment.isEnabled
+        if let i = ProductAccent.allCases.firstIndex(of: selection), popup.indexOfSelectedItem != i {
+            popup.selectItem(at: i)
         }
     }
 }
