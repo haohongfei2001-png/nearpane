@@ -26,7 +26,7 @@
 | P0 | **NP-010-QUIT-UPDATE-BLOCK-001** | [#82](https://github.com/haohongfei2001-png/nearpane/issues/82) 的 140 工程包已通过全屏返回后重试、关闭目标、单屏两次总览后正常退出，原最小化组合仍有失败 | 验证退出升级、安装失败或取消、异常恢复和资料保留。 |
 | P1 | **NP-AVOIDANCE-CROSS-DISPLAY-001** | 140 已过滤台前调度缩略图及自身写入的短暂画面延迟。双屏普通退出恢复通过。总览返回后仍未精确复原，对外只读的测试窗口也从横坐标 70、宽度 1672 变成 246、1428 | 继续核对台前调度开关、无宿主、混合缩放及拔插。区分系统重排与用户调整。 |
 | P1 | **NP-SCREENSHOT-NATIVE-EXPERIENCE-001** | 140 单屏七次成图与系统一致。120 和 155 Hz 的 2 倍屏选区终态与整面绘制一致。采样中有重复帧，未见遮罩异常或边缘倒退 | 检查真实鼠标连续拖动、帧间停顿、全屏和混合缩放跨屏取景。 |
-| P1/P2 | **NP-011-LYRICS-TITLE-001、NP-011-LYRICS-VERSION-001、NP-011-LYRICS-CACHE-READ-001、NP-011-LYRICS-INDEX-LIMIT-001、NP-LYRICS-PERSISTENCE-001、NP-011-LYRICS-TIMING-001、NP-011-LYRICS-OFFLINE-MENU-001** | [#83](https://github.com/haohongfei2001-png/nearpane/issues/83) 及 NP-015-LYRICS-COVERAGE-001。140 两次离线读回 9 份自动缓存，简体呈现保留时间轴，旧错版绑定被拦截。自动匹配率未测定 | 真实中英文曲库分组统计匹配、错版、简体优先、缓存、断网和时间轴。 |
+| P1/P2 | **NP-011-LYRICS-TITLE-001、NP-011-LYRICS-VERSION-001、NP-011-LYRICS-CACHE-READ-001、NP-011-LYRICS-INDEX-LIMIT-001、NP-LYRICS-PERSISTENCE-001、NP-011-LYRICS-TIMING-001、NP-011-LYRICS-OFFLINE-MENU-001** | [#83](https://github.com/haohongfei2001-png/nearpane/issues/83) 及 NP-015-LYRICS-COVERAGE-001。140 两次离线读回 9 份自动缓存，简体呈现保留时间轴，旧错版绑定被拦截。侧栏状态测试通过，云端真实音乐测试停在系统授权弹窗。自动匹配率未测定 | 真实中英文曲库分组统计匹配、错版、简体优先、缓存、断网和时间轴。 |
 | P1 | **NP-014-EDGE-CLEARANCE-AND-ANCHOR-001** | 四边拖动、顶底边及副屏恢复通过。140 修正外沿起拖、20 点按钮漏检及多处障碍导致的往返。双屏四侧原生按钮识别 16/16 | 复查四边切换、顶部贴合及缩略图动态变化时的实际间距。 |
 | P1 | **NP-TRAY-DRAG-CRASH-001** | 140 已修复隐藏后迟到的拖放。独立接收应用多图拖放、按住时刷新及 71 项内存检测通过，未定位旧版堆损坏原因 | 覆盖持有原件、列表刷新、取消和拒收并保留崩溃诊断。 |
 | P1 | **NP-010-NOTE-BODY-VISIBILITY-001** | 140 云端主窗口切换后 0、1、2、4 秒的中文正文均可见，采样间隙仍可能漏检 | 检查窗口层级、焦点和可见正文的同步记录。 |
