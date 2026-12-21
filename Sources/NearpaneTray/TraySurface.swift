@@ -340,7 +340,8 @@ private struct CaptureModeStyle: ButtonStyle {
         let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
         let emphasis = configuration.isPressed ? 0.13 : (hovered ? 0.06 : 0)
         return configuration.label
-            .foregroundStyle(selected && contrast != .increased ? accent : Color(nsColor: SidebarTextColor.primary))
+            .foregroundStyle(BoardSymbolStyle(accent: selected ? accent : nil,
+                                              fallback: Color(nsColor: SidebarTextColor.primary)))
             .background(shape.fill(Color.primary.opacity(emphasis)))
             .overlay {
                 if hovered || configuration.isPressed {

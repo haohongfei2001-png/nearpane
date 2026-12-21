@@ -24,6 +24,33 @@ struct DomainButtonBoardTests {
         .init(id: BuiltinCatalog.clock, enabled: true, pinned: false)
     ]
 
+    @Test func activeSymbolsRemainLegibleOnTintedKeysInBothAppearances() {
+        for scheme in [ColorScheme.light, .dark] {
+            var environment = EnvironmentValues()
+            environment.colorScheme = scheme
+            let dark = scheme == .dark
+            // Native board samples in standard contrast, including the
+            // selected key tint and the capture key's pressed overlay.
+            let base: Float = dark ? 0.18 : 0.94
+            func luminance(_ c: Color.Resolved) -> Float {
+                0.2126 * c.linearRed + 0.7152 * c.linearGreen + 0.0722 * c.linearBlue
+            }
+            for accent in ProductAccent.allCases {
+                let tint = accent.color.resolve(in: environment)
+                let ink = BoardSymbolStyle(accent: accent.color, fallback: .primary)
+                    .resolve(in: environment).resolve(in: environment)
+                func channel(_ value: Float) -> Float {
+                    let plate = base * 0.87 + min(1, max(0, value)) * 0.13
+                    return plate * 0.87 + (dark ? 0.13 : 0)
+                }
+                let surface = Color.Resolved(red: channel(tint.red), green: channel(tint.green), blue: channel(tint.blue))
+                let a = luminance(ink), b = luminance(surface)
+                let ratio = (max(a,b) + 0.05) / (min(a,b) + 0.05)
+                #expect(ratio >= 3, "\(accent) in \(scheme)")
+            }
+        }
+    }
+
     @Test func moduleRecoveryRouteMatchesTheActualAvailableRecoveryAction() {
         #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
             requiresApplicationReplacement: true, hasBundledArchive: true) == .obtainCompleteApplication)

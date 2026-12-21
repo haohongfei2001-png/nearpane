@@ -282,7 +282,6 @@ private struct DomainButtonCell: View {
     let selected: Bool
     let action: () -> Void
     @BoardState private var hovered = false
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Button(action: action) {
@@ -291,17 +290,12 @@ private struct DomainButtonCell: View {
                 // of button count, board width, and capture state.
                 .font(.system(size: manifest.id == BuiltinCatalog.screenshots ? 19 : 20,
                               weight: selected ? .medium : .regular))
-                .foregroundStyle(selected && contrast != .increased
-                    ? host.configuration.accent.color : Color(nsColor: SidebarTextColor.secondary))
+                .foregroundStyle(BoardSymbolStyle(accent: selected ? host.configuration.accent.color : nil,
+                                                  fallback: Color(nsColor: SidebarTextColor.secondary)))
                 .frame(width: 56, height: 56)
-                .background {
-                    DomainKeyFinish(selected: selected, hovered: hovered, accent: host.configuration.accent.color)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
                 .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DomainKeyFinish(selected: selected, hovered: hovered, accent: host.configuration.accent.color))
         .onHover { hovered = $0 }
         .boardActivationEvents()
         .accessibilityLabel(ModulePresentation.title(manifest))
@@ -312,7 +306,7 @@ private struct DomainButtonCell: View {
 
 /// Only the paint animates. A parent layout change must never interpolate
 /// the button's event target away from the anchored point on the desktop.
-private struct DomainKeyFinish: View {
+private struct DomainKeyFinish: ButtonStyle {
     let selected: Bool
     let hovered: Bool
     let accent: Color
@@ -320,17 +314,23 @@ private struct DomainKeyFinish: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.displayScale) private var displayScale
 
-    var body: some View {
+    func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
         let ink = selected ? accent : Color.primary
-        let level = selected ? (hovered ? 0.135 : 0.095) : (hovered ? 0.055 : 0)
+        let active = hovered || configuration.isPressed
+        let level = selected ? (active ? 0.13 : 0.095) : (hovered ? 0.055 : 0)
         let edge = contrast == .increased ? 0.82 : (selected ? 0.20 : 0.12)
-        shape.fill(ink.opacity(level))
-            .overlay {
-                shape.strokeBorder((contrast == .increased ? Color.primary : ink).opacity(selected || hovered ? edge : 0),
-                                   lineWidth: contrast == .increased ? 1.5 : 1 / max(1, displayScale))
-            }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
+        return configuration.label.background {
+            shape.fill(ink.opacity(level))
+                .overlay { shape.fill(Color.primary.opacity(configuration.isPressed ? 0.08 : 0)) }
+                .overlay {
+                    shape.strokeBorder((contrast == .increased ? Color.primary : ink).opacity(selected || active ? edge : 0),
+                                       lineWidth: contrast == .increased ? 1.5 : 1 / max(1, displayScale))
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
+        }
     }
 }
 
