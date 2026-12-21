@@ -69,23 +69,81 @@ struct DotPlacement: Sendable {
 
 @MainActor final class DotPanelBridge {
     static let shared = DotPanelBridge()
-    private var busy = false
+    private var pending: Task<Void, Never>?
+    private(set) var webpage: DotWebPanel?
+    private let resolveDesktop: () -> pid_t?
+    private let launchBrowser: (URL) -> Bool
 
-    func toggle(from window: NSWindow?, edge: SurfaceEdge) {
-        guard !busy else { return }
+    init(resolveDesktop: @escaping () -> pid_t? = { DotPanelBridge.desktopPID() },
+         launchBrowser: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) }) {
+        self.resolveDesktop = resolveDesktop
+        self.launchBrowser = launchBrowser
+    }
+
+    // A stale helper can outlive ChatGPT. Only prefer it while both processes
+    // are running and the user's existing accessibility permission is present.
+    static func nativePID(desktopRunning: Bool, helpers: [pid_t], trusted: Bool) -> pid_t? {
+        guard desktopRunning, trusted, helpers.count == 1 else { return nil }
+        return helpers.first
+    }
+
+    private static func desktopPID() -> pid_t? {
+        let desktop = NSRunningApplication.runningApplications(withBundleIdentifier: "com.openai.codex")
+        let helpers = NSRunningApplication.runningApplications(withBundleIdentifier: "com.openai.sky.app")
+        return nativePID(desktopRunning: desktop.contains { !$0.isTerminated && $0.isFinishedLaunching },
+                         helpers: helpers.filter { !$0.isTerminated }.map(\.processIdentifier),
+                         trusted: AXIsProcessTrusted())
+    }
+
+    func toggle(from window: NSWindow?, edge: SurfaceEdge, useBrowser: Bool) {
+        guard pending == nil else { return }
+        // If ChatGPT started while the web panel was open, close the visible
+        // surface first. The next open resolves the running apps afresh.
+        if let webpage, webpage.panel.isVisible {
+            webpage.hide()
+            return
+        }
         let placement = DotPlacement.current(window, edge: edge)
-        let apps = NSRunningApplication.runningApplications(withBundleIdentifier: "com.openai.sky.app")
-        let pid = apps.count == 1 ? apps.first?.processIdentifier : nil
-        busy = true
-        Task {
-            defer { busy = false }
+        guard let pid = resolveDesktop() else {
+            openWeb(placement, useBrowser: useBrowser)
+            return
+        }
+        pending = Task { [weak window] in
             let handled = await Task.detached(priority: .userInitiated) {
-                guard let pid, AXIsProcessTrusted() else { return false }
-                return DotMenu.toggle(pid: pid, placement: placement)
+                DotMenu.toggle(pid: pid, placement: placement)
             }.value
-            if !handled, let url = URL(string: "https://chatgpt.com/dots") {
-                if !NSWorkspace.shared.open(url) { NSSound.beep() }
+            guard !Task.isCancelled else { return }
+            pending = nil
+            if !handled, window?.isVisible == true {
+                openWeb(DotPlacement.current(window, edge: edge), useBrowser: useBrowser)
             }
+        }
+    }
+
+    func openBrowser() {
+        if launchBrowser(DotWebNavigation.home) { webpage?.hide() }
+        else { NSSound.beep() }
+    }
+
+    func showEmbedded(from window: NSWindow?, edge: SurfaceEdge) {
+        guard pending == nil else { return }
+        openWeb(DotPlacement.current(window, edge: edge), useBrowser: false)
+    }
+
+    private func openWeb(_ placement: DotPlacement?, useBrowser: Bool) {
+        if useBrowser, launchBrowser(DotWebNavigation.home) { return }
+        let page = webpage ?? DotWebPanel()
+        webpage = page
+        page.show(at: placement)
+    }
+
+    func dismiss(discard: Bool = false) {
+        pending?.cancel()
+        pending = nil
+        webpage?.hide()
+        if discard {
+            webpage?.web.stopLoading()
+            webpage = nil
         }
     }
 }

@@ -40,8 +40,19 @@ struct MainWindowGeneralSettings: View {
                     Task { await host.setShowsDotShortcut(visible) }
                 }))
                 .accessibilityIdentifier("settings-dot-shortcut")
-                Text("使用 ChatGPT 菜单栏里的 dot。未开启菜单栏入口或辅助功能权限时，打开 dot 网页。")
-                    .font(.caption).foregroundStyle(.secondary)
+                if host.configuration.showsDotShortcut {
+                    Picker("桌面端不可用时", selection: Binding(get: { host.configuration.dotUsesDefaultBrowser }, set: { browser in
+                        Task { await host.setDotUsesDefaultBrowser(browser) }
+                    })) {
+                        Text("使用默认浏览器").tag(true)
+                        Text("在 Nearpane 内打开").tag(false)
+                    }
+                    .accessibilityIdentifier("settings-dot-web-destination")
+                    Text(host.configuration.dotUsesDefaultBrowser
+                        ? "优先使用桌面端。网页版沿用默认浏览器的登录状态。"
+                        : "优先使用桌面端。内嵌网页需单独登录，也可改用已登录的默认浏览器。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             Section("菜单栏") {
                 Toggle("显示 Nearpane 图标", isOn: Binding(get: { host.configuration.showsMenuBarIcon }, set: { visible in

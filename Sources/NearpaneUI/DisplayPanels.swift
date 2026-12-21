@@ -548,7 +548,10 @@ import NearpaneCore
         guard value != suspended else { return }
         let previous = windowDispatchEligible
         suspended = value
-        if value { clearWallpaperTracking() }
+        if value {
+            clearWallpaperTracking()
+            DotPanelBridge.shared.dismiss()
+        }
         if missionControlReader != nil {
             sampleGeneration = UUID(); missionControl = .unknown
             missionControlDispatchEvidence = value ? "sessionSuspended" : "waitingForDock"
@@ -640,6 +643,11 @@ import NearpaneCore
 
     public func update(screens: [ScreenGeometry], presentingOnly displayID: String? = nil) {
         guard !stopped, !withdrawingForTermination else { return }
+        if !host.configuration.showsDotShortcut {
+            DotPanelBridge.shared.dismiss(discard: true)
+        } else if suspended || host.configuration.surfaceHidden {
+            DotPanelBridge.shared.dismiss()
+        }
         // A click may unfold the panel once. Later observation ticks must leave it
         // folded if the user subsequently closes the temporary expansion.
         let explicitOpenings = pendingSpaceOpenings
@@ -664,7 +672,7 @@ import NearpaneCore
             demand[id]?.hasCurrentDesktopWindows = true
         }
         let lyricsActive = (domains?.lyricsHeight ?? 0) > 0 && prefs.contains { $0.id == BuiltinCatalog.lyrics && $0.enabled }
-        let auxiliaryTools = prefs.contains { $0.enabled && [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock].contains($0.id) }
+        let auxiliaryTools = host.configuration.showsDotShortcut || prefs.contains { $0.enabled && [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock].contains($0.id) }
             || !host.registry.pinnedModules.isEmpty
         let ordinary = coordinator.resolve(
             screens: screens, preferred: host.configuration.preferredDisplayID,
@@ -710,7 +718,7 @@ import NearpaneCore
         // An inaccessible sidebar never authorizes changing another app's
         // frame. Preserve its last committed reservation on this path.
         let boundaryFullscreen = suppressed.filter { $0 != ownRail || fullscreen.hasNativePresentation(on: $0) }
-        let hasTools = prefs.contains { $0.enabled && BuiltinCatalog.sidebarTools.contains($0.id) } || !host.registry.pinnedModules.isEmpty
+        let hasTools = host.configuration.showsDotShortcut || prefs.contains { $0.enabled && BuiltinCatalog.sidebarTools.contains($0.id) } || !host.registry.pinnedModules.isEmpty
         let plans = ordinary.map { plan -> DisplaySurfacePlan in
             let content: PanelContent
             if paired.contains(plan.id) {
@@ -862,6 +870,7 @@ import NearpaneCore
     /// existing asynchronous shutdown, then call stop() as usual.
     public func withdrawForTermination() {
         withdrawingForTermination = true
+        DotPanelBridge.shared.dismiss(discard: true)
         stopObservingClicks()
         fullscreen.hide()
         primary.hide()
@@ -872,6 +881,7 @@ import NearpaneCore
         guard !stopped else { return }
         let previous = windowDispatchEligible
         stopped = true
+        DotPanelBridge.shared.dismiss(discard: true)
         boundary?.thicknessConstraintsDidChange = nil
         domains?.permissions.settingsHandoffChanged = nil
         publishOwnership(previous: previous)

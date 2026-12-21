@@ -1,0 +1,224 @@
+import AppKit
+import WebKit
+import NearpaneCore
+
+/// Only a top-level, official HTTPS page is embedded. External links leave
+/// the panel, and auth redirects never get handed to the system browser.
+enum DotWebNavigation {
+    static let home = URL(string: "https://chatgpt.com/dots")!
+    enum Destination { case embedded, external, blocked }
+
+    static func destination(_ url: URL, userLink: Bool) -> Destination {
+        guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased(),
+              url.user == nil, url.password == nil, url.port == nil || url.port == 443 else { return .blocked }
+        switch host {
+        case "chatgpt.com", "www.chatgpt.com", "auth.openai.com", "auth0.openai.com",
+             "auth.chatgpt.com", "accounts.google.com", "appleid.apple.com",
+             "account.apple.com", "login.live.com", "login.microsoftonline.com":
+            return .embedded
+        default: return userLink ? .external : .blocked
+        }
+    }
+}
+
+extension DotPlacement {
+    /// The web layout needs room for the composer even on a 240 pt rail.
+    /// Prefer the space below the board. A short screen can use the side.
+    func webFrame(preferred: CGSize? = nil) -> CGRect {
+        let width = min(visible.width, preferred?.width ?? min(560, max(420, board.width)))
+        let height = min(visible.height, preferred?.height ?? 700)
+        let size = CGSize(width: width, height: height)
+        if let point = origin(for: size) { return CGRect(origin: point, size: size) }
+        let room = max(visible.maxY - board.maxY, board.minY - visible.minY) - DualSurfacePolicy.boardGap
+        if room >= 320 {
+            let reduced = CGSize(width: width, height: min(height, room))
+            if let point = origin(for: reduced) { return CGRect(origin: point, size: reduced) }
+        }
+        return CGRect(x: visible.midX - width / 2, y: visible.midY - height / 2, width: width, height: height)
+    }
+}
+
+@MainActor final class DotWebPanel: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindowDelegate {
+    let panel: NSPanel
+    let web: WKWebView
+    private let status = NSTextField(wrappingLabelWithString: "")
+    private let progress = NSProgressIndicator()
+    private let back = NSButton()
+    private var userSize: CGSize?
+    private var observingBack: NSKeyValueObservation?
+    private var processExited = false
+
+    override init() {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .default()
+        web = WKWebView(frame: .zero, configuration: config)
+        panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 420, height: 660),
+                        styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        super.init()
+        panel.title = "dot"
+        panel.identifier = .init("nearpane-dot-web")
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.isFloatingPanel = true
+        panel.level = .floating
+        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient]
+        panel.minSize = CGSize(width: 350, height: 320)
+        panel.delegate = self
+        web.navigationDelegate = self
+        web.uiDelegate = self
+        web.allowsBackForwardNavigationGestures = true
+        web.setAccessibilityIdentifier("nearpane-dot-web-content")
+        let controls = NSStackView()
+        controls.spacing = 8
+        let actions: [(NSButton, String, String, Selector)] = [
+            (back, "chevron.backward", "后退", #selector(previous)),
+            (NSButton(), "bubble.left", "回到 dot", #selector(home)),
+            (NSButton(), "arrow.clockwise", "重新载入", #selector(refresh)),
+            (NSButton(), "arrow.left.and.right", "切换宽度", #selector(widen)),
+            (NSButton(), "safari", "在浏览器中打开 dot", #selector(browser))
+        ]
+        for (button, symbol, title, action) in actions {
+            button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+            button.imagePosition = .imageOnly
+            button.isBordered = false
+            button.target = self
+            button.action = action
+            button.toolTip = title
+            button.setAccessibilityLabel(title)
+            button.widthAnchor.constraint(equalToConstant: 25).isActive = true
+            controls.addArrangedSubview(button)
+        }
+        back.isEnabled = false
+        observingBack = web.observe(\.canGoBack, options: [.new]) { [weak self] _, _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.back.isEnabled = self.web.canGoBack
+            }
+        }
+        progress.style = .spinning
+        progress.controlSize = .small
+        progress.isDisplayedWhenStopped = false
+        controls.addArrangedSubview(progress)
+        let accessory = NSTitlebarAccessoryViewController()
+        accessory.layoutAttribute = .right
+        accessory.view = controls
+        controls.frame.size = NSSize(width: 200, height: 26)
+        panel.addTitlebarAccessoryViewController(accessory)
+        status.isHidden = true
+        status.alignment = .center
+        status.textColor = .secondaryLabelColor
+        status.font = .systemFont(ofSize: 12)
+        let root = NSView()
+        panel.contentView = root
+        for view in [web, status] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            root.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            web.topAnchor.constraint(equalTo: root.topAnchor), web.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            web.leadingAnchor.constraint(equalTo: root.leadingAnchor), web.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            status.centerYAnchor.constraint(equalTo: root.centerYAnchor),
+            status.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 24),
+            status.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -24)
+        ])
+    }
+
+    func show(at placement: DotPlacement?) {
+        if let placement, let top = NSScreen.screens.first?.frame.maxY {
+            let target = placement.webFrame(preferred: userSize)
+            panel.setFrame(CGRect(x: target.minX, y: top - target.maxY,
+                                  width: target.width, height: target.height), display: false)
+        } else { panel.center() }
+        NSApp.activate()
+        panel.makeKeyAndOrderFront(nil)
+        panel.makeFirstResponder(web)
+        if web.url == nil && !web.isLoading { home() }
+        else if processExited { refresh() }
+    }
+
+    func hide() { panel.orderOut(nil) }
+
+    func windowDidEndLiveResize(_ notification: Notification) { userSize = panel.frame.size }
+
+    @objc private func widen() {
+        guard let screen = panel.screen else { return }
+        let bounds = screen.visibleFrame
+        var rect = panel.frame
+        let width = min(bounds.width, rect.width < 720 ? 960 : 420)
+        let x = rect.midX > bounds.midX ? rect.maxX - width : rect.minX
+        rect.origin.x = max(bounds.minX, min(x, bounds.maxX - width))
+        rect.size.width = width
+        userSize = rect.size
+        panel.setFrame(rect, display: true)
+    }
+
+    @objc private func browser() {
+        if NSWorkspace.shared.open(DotWebNavigation.home) { hide() }
+        else { NSSound.beep() }
+    }
+    @objc private func previous() { web.goBack() }
+    @objc func home() {
+        web.load(URLRequest(url: DotWebNavigation.home))
+    }
+    @objc private func refresh() {
+        if web.url == nil || !status.isHidden { home() }
+        else { web.reload() }
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+        if action.targetFrame?.isMainFrame == false { decisionHandler(.allow); return }
+        guard let url = action.request.url else { decisionHandler(.cancel); return }
+        let userLink = action.navigationType == .linkActivated && action.sourceFrame.isMainFrame
+        switch DotWebNavigation.destination(url, userLink: userLink) {
+        case .embedded:
+            if action.targetFrame == nil {
+                decisionHandler(.cancel)
+                web.load(action.request)
+            } else { decisionHandler(.allow) }
+        case .external:
+            decisionHandler(.cancel)
+            NSWorkspace.shared.open(url)
+        case .blocked:
+            decisionHandler(.cancel)
+            if action.targetFrame != nil {
+                failed("此跳转无法在面板内完成。请返回 dot，或用右上角的浏览器按钮打开官网。")
+            }
+        }
+    }
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        progress.startAnimation(nil)
+        status.isHidden = true
+        web.isHidden = false
+        processExited = false
+    }
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        panel.title = web.url?.host ?? "dot"
+    }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        progress.stopAnimation(nil)
+    }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        processExited = true
+        failed("网页已停止运行。点右上角的刷新按钮重新打开 dot。")
+    }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        navigationFailed(error)
+    }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        navigationFailed(error)
+    }
+    private func navigationFailed(_ error: Error) {
+        let failure = error as NSError
+        if failure.domain == NSURLErrorDomain && failure.code == NSURLErrorCancelled { return }
+        if failure.domain == "WebKitErrorDomain" && failure.code == 102 { return }
+        failed("暂时无法载入 dot。请检查网络后点刷新，或在浏览器中打开。")
+    }
+    private func failed(_ message: String) {
+        progress.stopAnimation(nil)
+        status.stringValue = message
+        status.isHidden = false
+        web.isHidden = true
+    }
+}
