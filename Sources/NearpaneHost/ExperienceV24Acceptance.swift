@@ -1390,6 +1390,7 @@ import RiftletCapture
     }
 
     static func click(_ identifier: String, in window: NSWindow,
+                      inKeyPadding: Bool = false,
                       requireTopmost: Bool = false,
                       nativeControlResult: (@MainActor () -> Bool)? = nil,
                       afterMouseUp: (@MainActor () async throws -> Void)? = nil) async throws {
@@ -1409,7 +1410,9 @@ import RiftletCapture
                   usableHitArea(frame), window.frame.insetBy(dx: -0.5, dy: -0.5).contains(frame) else {
                 try await Task.sleep(for: .milliseconds(40)); continue
             }
-            let before = window.frame, point = NSPoint(x: frame.midX, y: frame.midY)
+            if inKeyPadding && abs(frame.width - 56) > 0.5 { throw Failure("Expected a full-size rail key") }
+            let before = window.frame
+            let point = NSPoint(x: inKeyPadding ? frame.minX + 7 : frame.midX, y: frame.midY)
             guard await UnifiedWorkbenchAcceptance.movePointer(to: point) else { throw Failure("Pointer did not reach " + identifier) }
             try await Task.sleep(for: .milliseconds(60))
             guard let current = physicalControlFrame(identifier, in: window),

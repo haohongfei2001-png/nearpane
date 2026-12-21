@@ -6,23 +6,19 @@ import NearpaneCore
 
 @MainActor @Suite(.serialized)
 struct BoardDragGestureTests {
-    private final class Panel: NSPanel {
-        let drag = BoardDragGesture()
-        override func sendEvent(_ event: NSEvent) {
-            if drag.receive(event, in: self, replay: { super.sendEvent($0) }) { return }
-            super.sendEvent(event)
-        }
-    }
-
-    private func makePanel(width: CGFloat = 68, height: CGFloat = 188) -> Panel {
+    private func makePanel(width: CGFloat = 68, height: CGFloat = 188) -> EdgePanel {
         _ = NSApplication.shared
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) :
             CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
-        let panel = Panel(contentRect: CGRect(origin: origin, size: CGSize(width: width, height: height)),
+        let panel = EdgePanel(contentRect: CGRect(origin: origin, size: CGSize(width: width, height: height)),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
-        panel.drag.changed = { _, _ in }
+        panel.hidesOnDeactivate = false
+        panel.becomesKeyOnlyIfNeeded = true
+        panel.isMovable = false
+        panel.level = .floating
+        panel.boardDrag.changed = { _, _ in }
         return panel
     }
 
@@ -36,7 +32,7 @@ struct BoardDragGestureTests {
     @Test func paddingAndGapsAreDraggableButTheWorkspaceAndIconCentresStayNative() throws {
         let panel = makePanel(width: 316, height: 310)
         defer { panel.close() }
-        let drag = panel.drag
+        let drag = panel.boardDrag
         let board = CGRect(x: 248, y: 10, width: 68, height: 280)
         func held(_ x: CGFloat, _ y: CGFloat, flags: NSEvent.ModifierFlags = []) throws -> Bool {
             drag.receive(try mouse(.leftMouseDown, x, y, in: panel, flags: flags), in: panel, replay: { _ in })
@@ -71,10 +67,10 @@ struct BoardDragGestureTests {
         let panel = makePanel()
         defer { panel.close() }
         let start = panel.frame
-        panel.drag.configure(board: CGRect(origin: .zero, size: start.size), buttons: 3)
+        panel.boardDrag.configure(board: CGRect(origin: .zero, size: start.size), buttons: 3)
         var tops = [CGFloat]()
         var commits = [CGFloat]()
-        panel.drag.changed = { [weak panel] top, ended in
+        panel.boardDrag.changed = { [weak panel] top, ended in
             tops.append(top)
             if ended { commits.append(top) }
             panel?.setFrameOrigin(CGPoint(x: start.minX, y: top - start.height))
@@ -82,16 +78,16 @@ struct BoardDragGestureTests {
         func send(_ type: NSEvent.EventType, dy: CGFloat) throws {
             let point = panel.convertPoint(fromScreen: CGPoint(x: start.minX + 12, y: start.midY + dy))
             let event = try mouse(type, point.x, point.y, in: panel)
-            #expect(panel.drag.receive(event, in: panel) { _ in Issue.record("A drag became a click") })
+            #expect(panel.boardDrag.receive(event, in: panel) { _ in Issue.record("A drag became a click") })
         }
         try send(.leftMouseDown, dy: 0)
         try send(.leftMouseDragged, dy: -2)
-        #expect(panel.drag.isTracking && !panel.drag.isDragging && tops.isEmpty)
+        #expect(panel.boardDrag.isTracking && !panel.boardDrag.isDragging && tops.isEmpty)
         try send(.leftMouseDragged, dy: -23)
-        #expect(panel.drag.isDragging)
+        #expect(panel.boardDrag.isDragging)
         try send(.leftMouseDragged, dy: -80)
         try send(.leftMouseUp, dy: 0)
-        #expect(!panel.drag.isTracking && !panel.drag.isDragging && panel.frame == start)
+        #expect(!panel.boardDrag.isTracking && !panel.boardDrag.isDragging && panel.frame == start)
         #expect(tops == [start.maxY - 23, start.maxY - 80, start.maxY])
         #expect(commits == [start.maxY])
     }
@@ -99,7 +95,7 @@ struct BoardDragGestureTests {
     @Test func cancelledOrReplacedControlsNeverInheritAStaleRelease() throws {
         let panel = makePanel()
         defer { panel.close() }
-        let drag = panel.drag
+        let drag = panel.boardDrag
         let board = CGRect(origin: .zero, size: panel.frame.size)
         var cancellations = 0
         var changes = 0
@@ -131,12 +127,12 @@ struct BoardDragGestureTests {
         let margin = PanelDragMargin(frame: CGRect(x: 62, y: 0, width: 6, height: 188))
         let root = try #require(panel.contentView)
         root.addSubview(margin)
-        panel.drag.configure(board: root.bounds, buttons: 3, in: panel)
+        panel.boardDrag.configure(board: root.bounds, buttons: 3, in: panel)
         var commits = [CGFloat]()
-        panel.drag.changed = { value, ended in if ended { commits.append(value) } }
+        panel.boardDrag.changed = { value, ended in if ended { commits.append(value) } }
         func send(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) throws {
             let event = try mouse(type, x, y, in: panel)
-            #expect(panel.drag.receive(event, in: panel) { _ in Issue.record("Unexpected click") })
+            #expect(panel.boardDrag.receive(event, in: panel) { _ in Issue.record("Unexpected click") })
         }
         try send(.leftMouseDown, 65, 94)
         try send(.leftMouseUp, 65, 95)
@@ -167,7 +163,11 @@ struct BoardDragGestureTests {
         NSApp.postEvent(down, atStart: true)
         while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(),
                                           inMode: .default, dequeue: true) {
-            NSApp.sendEvent(event)
+            // Exercise the production panel locally even if another app owns
+            // activation after a cross-process drag. WindowServer delivery is
+            // independently checked by the native fullscreen browser scenario.
+            if event.windowNumber == panel.windowNumber { panel.sendEvent(event) }
+            else { NSApp.sendEvent(event) }
         }
     }
 
@@ -176,8 +176,8 @@ struct BoardDragGestureTests {
         defer { panel.orderOut(nil); panel.close() }
         let target = EventProbe(frame: CGRect(origin: .zero, size: panel.frame.size))
         panel.contentView = target
-        panel.drag.configure(board: target.bounds, buttons: 1, in: panel)
-        panel.orderFront(nil)
+        panel.boardDrag.configure(board: target.bounds, buttons: 1, in: panel)
+        panel.orderFrontRegardless()
         try click(in: panel, x: 34)
         #expect(target.downs == [.leftMouseDown] && target.releases == 1)
         try click(in: panel, x: 12)
@@ -198,9 +198,9 @@ struct BoardDragGestureTests {
         let container = NSView(frame: host.frame)
         container.addSubview(host)
         panel.contentView = container
-        panel.drag.configure(board: host.bounds, buttons: 1, in: panel)
-        panel.drag.changed = { _, _ in Issue.record("A tap moved the panel") }
-        panel.orderFront(nil)
+        panel.boardDrag.configure(board: host.bounds, buttons: 1, in: panel)
+        panel.boardDrag.changed = { _, _ in Issue.record("A tap moved the panel") }
+        panel.orderFrontRegardless()
         // Let SwiftUI mount before the first click on slower WindowServers.
         await Task.yield()
         host.layoutSubtreeIfNeeded()
