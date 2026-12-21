@@ -11,6 +11,8 @@ const repository = 'https://github.com/haohongfei2001-png/nearpane';
 // These immutable, previously published products remain available while a new
 // release is on HOLD. They must never substitute for the current download CTA.
 const historicalReleases = [
+  { version: '0.0.14', build: 134 },
+  { version: '0.0.13', build: 133 },
   { version: '0.0.12', build: 132 },
   { version: '0.0.7', build: 127 },
   { version: '0.0.5', build: 123 },
