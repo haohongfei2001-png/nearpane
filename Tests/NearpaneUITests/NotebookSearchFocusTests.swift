@@ -527,9 +527,15 @@ struct NotebookSearchFocusTests {
         try checkInputWindow()
         let receiver = try #require(window.firstResponder as? NSTextView, "\(focusState())")
         #expect(receiver === nativeSearch(in: host)?.currentEditor(), "\(focusState())")
+        #expect(receiver.string.isEmpty, "Closing search must clear the shared field editor.")
         receiver.insertText("again", replacementRange: NSRange(location: NSNotFound, length: 0))
+        let edited = receiver.string
         let reopened = try #require(accessibilityNode(host, identifier: "notebook-search"))
-        #expect((objectValue(reopened, "accessibilityValue") as? String ?? legacyValue(reopened, "AXValue") as? String) == "again")
+        let observed = objectValue(reopened, "accessibilityValue") as? String ?? legacyValue(reopened, "AXValue") as? String
+        let field = nativeSearch(in: host)?.stringValue
+        #expect(edited == "again", "\(focusState())")
+        #expect(field == "again", "\(focusState())")
+        #expect(observed == "again", "editor=\(edited.debugDescription) field=\(String(describing: field)) \(focusState())")
         #expect(notebook.continuousText == original)
     }
 
