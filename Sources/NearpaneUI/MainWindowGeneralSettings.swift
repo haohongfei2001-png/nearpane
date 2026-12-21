@@ -35,6 +35,14 @@ struct MainWindowGeneralSettings: View {
                 }
                 if let loginIssue { Text(loginIssue).font(.caption).foregroundStyle(.secondary) }
             }
+            Section("按钮板") {
+                Toggle("显示 dot 按钮", isOn: Binding(get: { host.configuration.showsDotShortcut }, set: { visible in
+                    Task { await host.setShowsDotShortcut(visible) }
+                }))
+                .accessibilityIdentifier("settings-dot-shortcut")
+                Text("使用 ChatGPT 菜单栏里的 dot。未开启菜单栏入口或辅助功能权限时，打开 dot 网页。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("菜单栏") {
                 Toggle("显示 Nearpane 图标", isOn: Binding(get: { host.configuration.showsMenuBarIcon }, set: { visible in
                     Task { if await host.setShowsMenuBarIcon(visible) { menuVisibilityChanged(host.configuration.showsMenuBarIcon) } }

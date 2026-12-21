@@ -297,6 +297,7 @@ public struct EdgeSurfaceView: View {
                     edge: selectorEdge, thickness: selectorEdge.isHorizontal ? rect.height : rect.width,
                     settings: settings, modules: modules,
                     captureSessionActive: captureActive,
+                    showsDotShortcut: composition.showsDotShortcut,
                     keyAlignment: composition.column == nil ? .top : columnKeyAlignment)
                     .place(in: rect)
                     .opacity(showsOverflow ? 0 : 1)

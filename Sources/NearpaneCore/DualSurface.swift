@@ -224,6 +224,7 @@ public struct DualSurfaceLayout: Equatable, Sendable {
     /// Length of the persistent selector alone. A temporary active shortcut,
     /// capture control or expanded workspace does not move its screen anchor.
     public let compactButtonExtent: Double
+    public let showsDotShortcut: Bool
     /// AppKit y adjustment for a centre-anchored column changing from two
     /// idle keys to three capture keys. The idle rail stays two keys tall.
     public let centeredCaptureOffset: Double
@@ -240,7 +241,7 @@ public struct DualSurfaceLayout: Equatable, Sendable {
     public init(width: Double, height: Double, settings: DisplaySettings = .init(),
                 content: PanelContent = .full, enabledModuleIDs: [String],
                 favoriteButtonCount: Int, activeModuleID: String?, overflowExpanded: Bool = false,
-                showsActiveOverflowButton: Bool = false,
+                showsActiveOverflowButton: Bool = false, showsDotShortcut: Bool = false,
                 captureSessionActive: Bool = false, captureButtonIndex: Int? = nil,
                 voiceCompact: Bool = false, trayRows: Int = 0, trayImageCount: Int = 0,
                 trayHasHistory: Bool = false, trayFeedbackHeight: Double = 0,
@@ -276,7 +277,10 @@ public struct DualSurfaceLayout: Equatable, Sendable {
         let modes = viewport != nil && captureSessionActive && selected == BuiltinCatalog.screenshots
         let camera = captureButtonIndex ?? (currentButtonCount > 0 ? favoriteCount : enabled.firstIndex(of: BuiltinCatalog.screenshots))
         let boardThickness = column == nil ? thickness : WorkbenchViewport.columnWidth
-        let count = favoriteCount + currentButtonCount + (showsOverflow ? 1 : 0) + (showsCancel ? 1 : 0)
+        // An external action never participates in module selection or pinning.
+        self.showsDotShortcut = showsDotShortcut
+        let persistentCount = favoriteCount + (showsDotShortcut ? 1 : 0)
+        let count = persistentCount + currentButtonCount + (showsOverflow ? 1 : 0) + (showsCancel ? 1 : 0)
         let centered = column != nil && settings.anchor == .center
         let keys = WorkbenchButtonGrid(count: count, horizontal: horizontal, thickness: boardThickness,
                                        captureIndex: modes ? camera : nil, centeredVertically: centered)
@@ -287,7 +291,7 @@ public struct DualSurfaceLayout: Equatable, Sendable {
             centeredCaptureOffset = 0
         }
         let buttonExtent = horizontal ? keys.width : keys.height
-        compactButtonExtent = DualSurfacePolicy.buttonBoardExtent(itemCount: favoriteCount,
+        compactButtonExtent = DualSurfacePolicy.buttonBoardExtent(itemCount: persistentCount,
             horizontal: horizontal, showsOverflow: showsOverflow, thickness: boardThickness)
         let menu = WorkbenchButtonGrid(
             count: overflowExpanded && showsOverflow ? enabled.count + 1 + (viewport == nil && captureSessionActive ? 1 : 0) : 0,

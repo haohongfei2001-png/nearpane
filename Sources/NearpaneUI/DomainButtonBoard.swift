@@ -32,13 +32,14 @@ struct DomainButtonBoard: View {
     let settings: DisplaySettings
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
+    var showsDotShortcut = false
     var keyAlignment: Alignment = .top
 
     var body: some View {
         DomainButtons(host: host, selection: selection, preferences: preferences,
             edge: edge, thickness: thickness, settings: settings, modules: modules,
             captureSessionActive: captureSessionActive, overflow: false,
-            keyAlignment: keyAlignment)
+            showsDotShortcut: showsDotShortcut, keyAlignment: keyAlignment)
     }
 }
 
@@ -83,6 +84,7 @@ private struct DomainButtons: View {
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
     let overflow: Bool
+    var showsDotShortcut = false
     @BoardState private var recoveryID: String?
     var keyAlignment: Alignment = .top
 
@@ -106,7 +108,7 @@ private struct DomainButtons: View {
 
     var body: some View {
         let grid = WorkbenchButtonGrid(
-            count: manifests.count + (overflow || hasOverflow ? 1 : 0),
+            count: manifests.count + (showsDotShortcut ? 1 : 0) + (overflow || hasOverflow ? 1 : 0),
             horizontal: edge.isHorizontal, thickness: thickness,
             captureIndex: showsModes ? manifests.firstIndex { $0.id == BuiltinCatalog.screenshots } : nil,
             anchoredAtBottom: keyAlignment == .bottom, centeredVertically: keyAlignment == .center)
@@ -220,6 +222,12 @@ private struct DomainButtons: View {
         ForEach(manifests) { manifest in
             domainButton(manifest)
         }
+        if showsDotShortcut {
+            DotBoardKey(edge: edge, accent: host.configuration.accent.color) {
+                recoveryID = nil
+                NotebookTextEditor.finishSidebarEditing()
+            }
+        }
         if overflow || hasOverflow { moreButton }
     }
 
@@ -273,6 +281,33 @@ private struct DomainButtons: View {
         .boardActivationEvents()
         .accessibilityLabel(overflow ? "收起更多功能" : "显示更多功能")
         .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-close" : "nearpane-domain-more")
+    }
+}
+
+private struct DotBoardKey: View {
+    let edge: SurfaceEdge
+    let accent: Color
+    let prepare: () -> Void
+    @BoardState private var hovered = false
+    @BoardState private var anchor = DotPanelAnchor()
+
+    var body: some View {
+        BoardKeyButton(id: "dot-shortcut") {
+            prepare()
+            DotPanelBridge.shared.toggle(from: anchor.window, edge: edge)
+        } label: {
+            Image(systemName: "ellipsis.message")
+                .font(.system(size: 20, weight: .regular))
+                .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+                .frame(width: 56, height: 56)
+                .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .background { DotWindowReader(anchor: anchor).allowsHitTesting(false).accessibilityHidden(true) }
+        }
+        .buttonStyle(DomainKeyFinish(selected: false, hovered: hovered, accent: accent))
+        .onHover { hovered = $0 }
+        .boardActivationEvents()
+        .accessibilityLabel("打开或收起 dot")
+        .accessibilityIdentifier("nearpane-dot-shortcut")
     }
 }
 

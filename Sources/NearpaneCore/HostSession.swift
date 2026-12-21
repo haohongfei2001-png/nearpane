@@ -435,6 +435,10 @@ public final class HostSession {
         return await persistSettings(updatePresentation: false, change: { $0.edge = edge; $0.preferredDisplayID = displayID })
     }
 
+    @discardableResult public func setShowsDotShortcut(_ visible: Bool) async -> Bool {
+        await persistSettings(change: { $0.showsDotShortcut = visible })
+    }
+
     @discardableResult public func setShowsMenuBarIcon(_ visible: Bool) async -> Bool {
         await persistSettings(updatePresentation: false, change: { $0.showsMenuBarIcon = visible })
     }

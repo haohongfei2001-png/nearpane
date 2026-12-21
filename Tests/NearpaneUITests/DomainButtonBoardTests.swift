@@ -507,6 +507,102 @@ struct DomainButtonBoardTests {
         })
     }
 
+    @Test func dotShortcutUsesARealFourthKeyAndPreservesTheWorkspace() async throws {
+        let store = MemoryConfigurationStore()
+        let host = HostSession(store: store, includeSampleModules: false, publicRelease: true)
+        await host.start()
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        host.registry.restore(ids.map { ModulePreference(id: $0, enabled: true) })
+        let selection = DualSurfaceSelection(activeModuleID: BuiltinCatalog.memo)
+        func composition() -> WorkbenchComposition {
+            WorkbenchComposition(host: host, modules: nil, display: nil, selection: selection)
+        }
+        #expect(composition().visibleButtonCount == 3)
+        let enabled = await host.setShowsDotShortcut(true)
+        #expect(enabled && store.value.showsDotShortcut)
+        let source = composition()
+        #expect(source.visibleButtonCount == 4)
+        #expect(source.preferences.count == 3 && !source.extraShortcut)
+        let (layout, _) = source.measure(in: .init(width: 240, height: 720), settings: .init(), edge: .right)
+        #expect(layout.showsDotShortcut && layout.buttonBoard?.height == 68)
+        let (compact, _) = source.measure(in: .init(width: 240, height: 720, column: .right),
+                                           settings: .init(), edge: .right)
+        #expect(compact.compactButtonExtent == 248)
+        let panel = makePanel(selection: selection, host: host, preferences: source.preferences)
+        defer { panel.orderOut(nil); panel.close() }
+        let dot = try await requireNode("nearpane-dot-shortcut", in: panel)
+        #expect(Self.value(dot, "accessibilityLabel") as? String == "打开或收起 dot")
+        let frame = try #require(Self.accessibilityHitBounds("nearpane-dot-shortcut", in: panel))
+        #expect(abs(frame.width - 56) <= 4 && abs(frame.height - 56) <= 4)
+        // The coarse grid above measures size. Sample both edges at pixel
+        // centres so the first 4 pt sample does not bias the button centre.
+        let content = try #require(panel.contentView)
+        let hits = (0..<240).filter { x in
+            let point = CGPoint(x: panel.frame.minX + Double(x) + 0.5, y: frame.midY)
+            guard let target = content.accessibilityHitTest(point) as? NSObject else { return false }
+            return Self.identifier(target) == "nearpane-dot-shortcut"
+        }
+        #expect(hits == Array(179..<235))
+        let disabled = await host.setShowsDotShortcut(false)
+        #expect(disabled && !store.value.showsDotShortcut)
+        #expect(composition().visibleButtonCount == 3)
+        #expect(selection.activeModuleID == BuiltinCatalog.memo)
+    }
+
+    @Test(arguments: [220.0, 240, 280])
+    func dotKeepsTheCameraCoverInTheOriginalBoard(width: Double) throws {
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        for edge in SurfaceEdge.allCases {
+            for column in [nil, SurfaceEdge.right] {
+                let viewport = WorkbenchViewport(width: width, height: edge.isHorizontal ? 140 : 680, column: column)
+                func layout(_ capturing: Bool) -> DualSurfaceLayout {
+                    DualSurfaceLayout(width: width, height: viewport.height, enabledModuleIDs: ids,
+                        favoriteButtonCount: 3, activeModuleID: BuiltinCatalog.screenshots,
+                        showsDotShortcut: true, captureSessionActive: capturing, captureButtonIndex: 0,
+                        edge: edge, viewport: viewport)
+                }
+                let idle = layout(false)
+                let active = layout(true)
+                #expect(idle.buttonBoard != nil && active.buttonBoard == idle.buttonBoard)
+                #expect(active.compactButtonExtent == idle.compactButtonExtent)
+                #expect(active.overflowBoard == nil)
+            }
+        }
+    }
+
+    @Test func dotPlacementUsesTheTriggerScreenAndLeavesTheBoardUsable() throws {
+        let screen = CGRect(x: -1920, y: -200, width: 1920, height: 1050)
+        let size = CGSize(width: 476, height: 743)
+        let board = CGRect(x: -240, y: -200, width: 240, height: 68)
+        let placement = DotPlacement(board: board, visible: screen, edge: .right)
+        #expect(placement.origin(for: size) == CGPoint(x: -476, y: -124))
+        #expect(placement.origin(for: .init(width: 4000, height: 600)) == nil)
+        #expect(placement.origin(for: .zero) == nil)
+        for edge in SurfaceEdge.allCases {
+            let rail = CGRect(x: edge == .left ? -1920 : -240, y: 450, width: 240, height: 248)
+            let current = DotPlacement(board: rail, visible: screen, edge: edge)
+            let origin = try #require(current.origin(for: size))
+            let result = CGRect(origin: origin, size: size)
+            #expect(screen.contains(result))
+            #expect(!result.intersects(rail))
+        }
+    }
+
+    @Test func dotMenuKeepsUnreadStateAndLegacyProfilesOptIn() throws {
+        #expect(DotMenu.matches("Dot"))
+        #expect(DotMenu.matches("Dot, unread messages"))
+        #expect(!DotMenu.matches("Dot Settings"))
+        #expect(!DotMenu.matches(""))
+        var configuration = HostConfiguration()
+        configuration.showsDotShortcut = true
+        let data = try JSONEncoder().encode(configuration)
+        #expect(try JSONDecoder().decode(HostConfiguration.self, from: data).showsDotShortcut)
+        var legacy = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        legacy.removeValue(forKey: "showsDotShortcut")
+        let oldData = try JSONSerialization.data(withJSONObject: legacy)
+        #expect(try !JSONDecoder().decode(HostConfiguration.self, from: oldData).showsDotShortcut)
+    }
+
     private func makePanel(selection: DualSurfaceSelection, host: HostSession? = nil,
         preferences: [ModulePreference]? = nil, modules: EmbeddedModules? = nil, width: Double = 240) -> NSPanel {
         _ = NSApplication.shared
@@ -653,7 +749,7 @@ struct DomainButtonBoardTests {
         } else {
             DomainButtonBoard(host: host, selection: selection, preferences: preferences,
                 edge: .right, thickness: thickness, settings: .init(), modules: modules,
-                captureSessionActive: false)
+                captureSessionActive: false, showsDotShortcut: host.configuration.showsDotShortcut)
         }
     }
 }

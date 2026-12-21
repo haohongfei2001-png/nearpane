@@ -144,7 +144,7 @@ private struct ToolPresentation: Equatable {
                                           selection: domainSelection)
         let eligible = source.preferences
         guard settings.fullscreenTools.enabled,
-              !eligible.isEmpty || source.activeID == BuiltinCatalog.lyrics else { hide(); return }
+              source.visibleButtonCount > 0 || source.activeID == BuiltinCatalog.lyrics else { hide(); return }
         if changed {
             if let expanded, expanded != .lyrics {
                 let candidates = [expanded.moduleID, domainSelection.activeModuleID, savedSelection,
@@ -239,7 +239,7 @@ private struct ToolPresentation: Equatable {
               let column = FullscreenColumn(screen: screen, settings: settings, buttons: reserved, obstacles: cutouts,
                                              musicOnly: buttons == 0) else { return false }
         let gesture = (window as? ToolPanel)?.boardDrag
-        let binding = source.preferences.map(\.id).joined(separator: "|") +
+        let binding = source.selectorIDs.joined(separator: "|") +
             (source.captureActive ? "/capture" : "/selector") + (domainSelection.overflowExpanded ? "/more" : "")
         if binding != lastBinding {
             gesture?.cancel()

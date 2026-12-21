@@ -437,7 +437,7 @@ public final class EdgeWindowController: NSWindowController {
         }
         selection.setMinimized(userMinimized)
         let source = WorkbenchComposition(host: host, modules: modules, display: display, selection: selection)
-        let nextRailBinding = source.preferences.map(\.id) + [source.captureActive ? "capture" : "selector",
+        let nextRailBinding = source.selectorIDs + [source.captureActive ? "capture" : "selector",
             selection.overflowExpanded ? "more" : "standard", userMinimized ? "manual" : "adaptive"]
         if railBinding != nextRailBinding {
             clearRailGesture()
@@ -458,7 +458,7 @@ public final class EdgeWindowController: NSWindowController {
         guard let presentation = WorkbenchPlacement(screen: screen, settings: config, edge: edge,
                 source: source, obstacles: obstacles,
                 wasCompact: autoCompact, floating: floating, resizing: resizing, maximumPanelThickness: thicknessLimit) else {
-            let blocked = !nativeStageThumbnailFrames.isEmpty && !source.preferences.isEmpty
+            let blocked = !nativeStageThumbnailFrames.isEmpty && source.visibleButtonCount > 0
             placementNeedsRecovery = blocked
             host.reportSidebarPlacement(blocked
                 ? "系统缩略图占满了当前边缘，侧栏暂时无法显示。请在此选择其他停靠位置；原有宽度与资料已保留。"

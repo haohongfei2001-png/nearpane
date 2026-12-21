@@ -14,6 +14,10 @@ import NearpaneTray
     let display: SurfaceDisplay?
     let activeID: String?
     let captureActive: Bool
+    let showsDotShortcut: Bool
+    var selectorIDs: [String] {
+        preferences.map(\.id) + (showsDotShortcut ? ["dot-shortcut"] : [])
+    }
     var activeCameraIndex: Int? {
         guard captureActive else { return nil }
         let direct = DualSurfacePolicy.favorites(preferences)
@@ -21,7 +25,7 @@ import NearpaneTray
     }
     var visibleButtonCount: Int {
         let direct = DualSurfacePolicy.favorites(preferences).count
-        let count = direct + (direct < preferences.count ? 1 : 0) + (extraShortcut ? 1 : 0)
+        let count = direct + (showsDotShortcut ? 1 : 0) + (direct < preferences.count ? 1 : 0) + (extraShortcut ? 1 : 0)
         return captureActive ? max(3, count) : count
     }
     var extraShortcut: Bool {
@@ -33,6 +37,7 @@ import NearpaneTray
         self.display = display
         self.selection = selection
         content = display?.content ?? .full
+        showsDotShortcut = host.configuration.showsDotShortcut && [.full, .toolsOnly, .compact].contains(content)
         let available = DualSurfacePolicy.enabled(host.registry.preferences, content: content,
             fullscreen: display?.isFullscreenPresentation == true)
             .filter { preference in host.registry.manifests.contains { $0.id == preference.id } }
@@ -66,7 +71,8 @@ import NearpaneTray
             settings: settings, content: content, enabledModuleIDs: preferences.map(\.id),
             favoriteButtonCount: direct.count,
             activeModuleID: activeID, overflowExpanded: selection.overflowExpanded,
-            showsActiveOverflowButton: extraShortcut, captureSessionActive: captureActive,
+            showsActiveOverflowButton: extraShortcut, showsDotShortcut: showsDotShortcut,
+            captureSessionActive: captureActive,
             captureButtonIndex: activeCameraIndex,
             voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 0,
             trayImageCount: modules?.trayImageCount ?? 0, trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0,
@@ -129,7 +135,7 @@ struct WorkbenchPlacement {
                      source: WorkbenchComposition, obstacles: [CGRect], wasCompact: Bool, floating: Bool,
                      resizing: WorkbenchResizeGeometry? = nil, maximumPanelThickness: Double? = nil) {
         guard let full = settings.panel(on: screen, fallbackEdge: edge),
-              !source.preferences.isEmpty || source.activeID == BuiltinCatalog.lyrics else { return nil }
+              source.visibleButtonCount > 0 || source.activeID == BuiltinCatalog.lyrics else { return nil }
         let safe = screen.visibleFrame
         let visible = CGRect(x: safe.x, y: safe.y, width: safe.width, height: safe.height)
         var strip = CGRect(x: full.x, y: full.y, width: full.width, height: full.height)
@@ -190,7 +196,7 @@ struct WorkbenchPlacement {
         if edge.isHorizontal && !obstacles.isEmpty && band.width < WorkbenchViewport.columnWidth { return nil }
         let compact = resizing != nil ? wasCompact : !edge.isHorizontal && (needsSpaceRail || needsAnchoredColumn || WorkbenchViewport.needsColumn(
             height: band.height, width: strip.width, preferences: source.preferences, wasCompact: wasCompact,
-            captureActive: source.captureActive, extraShortcut: source.extraShortcut,
+            captureActive: source.captureActive, extraShortcut: source.extraShortcut, showsDotShortcut: source.showsDotShortcut,
             displayAspectRatio: screen.frame.width / max(1, screen.frame.height)))
         autoCompact = compact
         let column = resizing.map { $0.viewport.column != nil } ?? (compact || source.selection.prefersColumn)

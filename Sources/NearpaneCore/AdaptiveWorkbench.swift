@@ -99,10 +99,11 @@ public struct WorkbenchViewport: Equatable, Sendable {
     /// workspaces. Opening a different tool must not flip the selector under the pointer.
     public static func needsColumn(height: Double, width: Double, preferences: [ModulePreference],
                                    wasCompact: Bool, captureActive: Bool = false,
-                                   extraShortcut: Bool = false, displayAspectRatio: Double = 16.0 / 9.0) -> Bool {
+                                   extraShortcut: Bool = false, showsDotShortcut: Bool = false,
+                                   displayAspectRatio: Double = 16.0 / 9.0) -> Bool {
         let buttons = DualSurfacePolicy.buttons(preferences)
         let direct = DualSurfacePolicy.favorites(buttons)
-        let count = direct.count + (extraShortcut ? 1 : 0) + (direct.count < buttons.count ? 1 : 0)
+        let count = direct.count + (showsDotShortcut ? 1 : 0) + (extraShortcut ? 1 : 0) + (direct.count < buttons.count ? 1 : 0)
         // Include the three-key cover in the steady pressure calculation.
         // Clicking a camera must not be what flips a selector to a column.
         let canCapture = preferences.contains { $0.enabled && $0.id == BuiltinCatalog.screenshots }
