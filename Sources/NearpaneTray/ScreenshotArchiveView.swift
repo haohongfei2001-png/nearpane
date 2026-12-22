@@ -197,7 +197,7 @@ struct ScreenshotArchiveGridSnapshot {
                 }
             }
             if !deletionFailures.isEmpty {
-                Text("还有 \(deletionFailures.count) 张截图未能删除。请稍后再点垃圾桶重试。")
+                Text("还有 \(deletionFailures.count) 张截图未能删除。点垃圾桶只重试删除这些截图。")
                     .font(.caption).foregroundStyle(.secondary)
                     .accessibilityIdentifier("screenshot-archive-deletion-notice")
             } else if let copyNotice {
@@ -228,6 +228,7 @@ struct ScreenshotArchiveGridSnapshot {
             copyNotice = nil
         }
         .onChange(of: navigation.selectedID) { _, _ in
+            deletionFailures = []
             copyNotice = nil
             detailPresentation = UUID()
         }
@@ -286,8 +287,16 @@ struct ScreenshotArchiveGridSnapshot {
         .frame(minHeight: 32)
     }
 
+    // A retry owns only failed IDs that are still selected, even after Select All.
+    private var batchDeletionIDs: Set<UUID> {
+        let selected = navigation.selection.ids
+        return deletionFailures.isEmpty ? selected : selected.intersection(deletionFailures)
+    }
+
     private var selectionToolbar: some View {
         let count = navigation.selection.ids.count
+        let targets = batchDeletionIDs
+        let generation = navigation.queryGeneration
         return HStack(spacing: 10) {
             Text("已选 \(count) 项")
                 .font(.subheadline.weight(.medium).monospacedDigit())
@@ -303,15 +312,18 @@ struct ScreenshotArchiveGridSnapshot {
                 .accessibilityIdentifier("screenshot-archive-selection-done")
             if !readOnly {
                 Button(role: .destructive) {
-                    delete(entries.filter { navigation.selection.ids.contains($0.id) }.map(\.record))
+                    guard generation == navigation.queryGeneration, navigation.selectedID == nil,
+                          targets == batchDeletionIDs else { return }
+                    delete(entries.filter { targets.contains($0.id) }.map(\.record))
                 } label: {
                     Image(systemName: "trash")
                         .frame(width: 26, height: 24)
                         .contentShape(Rectangle())
                 }
-                .disabled(count == 0 || deleting || !currentSnapshot)
+                .disabled(targets.isEmpty || deleting || !currentSnapshot)
                 .accessibilityLabel(deleting ? "正在删除" : "删除所选截图")
-                .help("删除所选截图。外部原件和已发送的附件不受影响。")
+                .accessibilityHint(deletionFailures.isEmpty ? "删除所选的 \(count) 张截图" : "只重试删除失败的 \(targets.count) 张截图")
+                .help(deletionFailures.isEmpty ? "删除所选截图。外部原件和已发送的附件不受影响。" : "只重试删除失败的 \(targets.count) 张截图")
                 .accessibilityIdentifier("screenshot-archive-delete-selected")
             }
         }
@@ -612,12 +624,13 @@ struct ScreenshotArchiveGridSnapshot {
         guard currentSnapshot, !readOnly, !deleting, !records.isEmpty, module.archiveSession == session else { return }
         let requested = Set(records.map(\.id))
         let allowed: Set<UUID>
-        if let detailID = navigation.selectedID, selectedEntry?.id == detailID {
+        if let detailID = navigation.selectedID {
+            guard selectedEntry?.id == detailID else { return }
             allowed = [detailID]
         } else {
-            allowed = navigation.selection.ids.intersection(Set(entries.map(\.id)))
+            allowed = batchDeletionIDs
         }
-        guard requested.isSubset(of: allowed) else { return }
+        guard requested == allowed else { return }
         let generation = navigation.queryGeneration
         readToken = UUID()
         deleting = true

@@ -106,7 +106,7 @@ struct ScreenshotArchiveScrollTests {
         #expect(try await store.asset(id: first.id) != nil)
     }
 
-    enum DeletionPath: CaseIterable, Sendable { case mixed, retry, detail, detailRetry, readOnly }
+    enum DeletionPath: CaseIterable, Sendable { case mixed, retry, retryAfterSelectAll, detail, detailRetry, readOnly }
 
     @Test(arguments: DeletionPath.allCases)
     func archiveTrashActsOnTheSelectionInOnePress(path: DeletionPath) async throws {
@@ -139,7 +139,7 @@ struct ScreenshotArchiveScrollTests {
         }
         let blocked = last.image.fileName
         module.moveArchiveFileToTrash = { source in
-            if (path == .retry || path == .detailRetry) && source.lastPathComponent == blocked { throw CocoaError(.fileWriteNoPermission) }
+            if (path == .retry || path == .retryAfterSelectAll || path == .detailRetry) && source.lastPathComponent == blocked { throw CocoaError(.fileWriteNoPermission) }
             try move(source)
         }
         let navigation = ScreenshotArchiveNavigationState()
@@ -191,6 +191,30 @@ struct ScreenshotArchiveScrollTests {
             }
             #expect(try FileManager.default.contentsOfDirectory(atPath: trash.path) == [last.image.fileName])
             #expect(try await store.isRetiredMedia(last.id))
+        } else if path == .retryAfterSelectAll {
+            try await pressOnce("screenshot-archive-select")
+            try await pressOnce(tile(missing))
+            try await pressOnce(tile(last))
+            try await until("initial two targets", diagnostics: diagnostics) {
+                navigation.selection.ids == [missing.id, last.id] && present(batch)
+            }
+            try await pressOnce(batch)
+            try await until("only blocked deletion remains", diagnostics: diagnostics) {
+                navigation.selection.ids == [last.id] && present(notice) && !present(tile(missing))
+            }
+            try await pressOnce("screenshot-archive-select-all")
+            try await until("select all includes unrelated originals", diagnostics: diagnostics) {
+                navigation.selection.ids == [owned.id, replaced.id, last.id] && present(notice)
+            }
+            module.moveArchiveFileToTrash = move
+            try await pressOnce(batch)
+            try await until("retry does not consume new selections", diagnostics: diagnostics) {
+                navigation.selection.ids == [owned.id, replaced.id] && !present(notice) &&
+                    !present(tile(last)) && present(tile(owned)) && present(tile(replaced))
+            }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: trash.path) == [last.image.fileName])
+            #expect(FileManager.default.fileExists(atPath: original(owned).path))
+            #expect(try await Set(store.assets(includeUsed: true).map(\.id)) == [owned.id, replaced.id])
         } else if path == .readOnly || path == .detail {
             try await pressOnce(tile(path == .readOnly ? owned : missing))
             try await until("opened detail", diagnostics: diagnostics) { present("screenshot-library-copy") }
