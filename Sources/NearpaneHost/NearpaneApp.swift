@@ -445,7 +445,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private var panels: DisplayPanels?
     private var desktopAvailability = DesktopSessionAvailability()
     private var wakeReadback: Task<Void, Never>?
-    private let presentationPause = DesktopPresentationPause()
+    let presentationPause = DesktopPresentationPause()
     private var sessionUnavailable: Bool { desktopAvailability.unavailable || presentationPause.isActive }
     private var surface: EdgeWindowController?
     private let settingsScreens = SettingsScreenInventory()
@@ -1273,35 +1273,37 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         _ = action("打开 Nearpane", #selector(openMainWindow))
         _ = action("设置", #selector(showGeneralSettings))
         _ = action("侧栏最小化", #selector(toggleSurface))
-        presentationPause.install(in: menu) { [weak self] in self?.applyDesktopSessionState() }
+        presentationPause.changed = { [weak self] in self?.applyDesktopSessionState() }
         menu.addItem(.separator())
-        _ = action("数据与存储…", #selector(showPersonalData))
-        _ = action("使用帮助", #selector(showGettingStarted))
-        _ = action("启动诊断…", #selector(showLaunchDiagnostics))
         _ = action("检查更新", #selector(checkForUpdates))
         menu.addItem(.separator())
         _ = action("退出 Nearpane", #selector(quit))
         return menu
     }
 
-    @objc private func showPersonalData() {
+    private func showPersonalData() {
         guard !presentationPause.isPrivate, terminationTask == nil else { return }
         showSettings()
         NearpaneDataPanel.shared.show(attachedTo: settings?.window)
     }
 
-    @objc private func showGettingStarted() {
+    private func showGettingStarted() {
         guard !presentationPause.isPrivate, terminationTask == nil else { return }
         settingsNavigation.showGettingStarted()
         showSettings()
     }
 
-    @objc private func showLaunchDiagnostics() { LaunchRecovery.showDiagnostics() }
+    private func pauseSidebar(for duration: Duration?, privacy: Bool = false) {
+        guard host?.isRunning == true, terminationTask == nil, !presentationPause.isPrivate,
+              settings?.window?.attachedSheet == nil, NSApp.modalWindow == nil else { return }
+        if privacy { presentationPause.togglePrivacy() }
+        else { presentationPause.pause(for: duration) }
+    }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        let canPresent = host?.isRunning == true && terminationTask == nil
-            && settings?.window?.attachedSheet == nil && NSApp.modalWindow == nil
-        presentationPause.refresh(menu, available: canPresent)
+        for item in menu.items {
+            item.isHidden = presentationPause.isPrivate && item.action != #selector(toggleSurface) && item.action != #selector(quit)
+        }
         if let settings = menu.items.first(where: { $0.action == #selector(showGeneralSettings) }) {
             let issue = modules?.boundary?.actionableAdjustmentIssue
             settings.toolTip = issue.map { $0 + " 可在「设置 → 侧栏」中处理。" }
@@ -1309,8 +1311,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 accessibilityDescription: "窗口避让需要处理，请查看侧栏设置")
         }
         guard let entry = menu.items.first(where: { $0.action == #selector(toggleSurface) }) else { return }
-        entry.title = panels?.isSidebarMinimized == true ? "恢复侧栏" : "侧栏最小化"
-        entry.isEnabled = host?.isRunning == true && !presentationPause.isActive
+        entry.title = presentationPause.resumeTitle ?? (panels?.isSidebarMinimized == true ? "恢复侧栏" : "侧栏最小化")
+        entry.isEnabled = host?.isRunning == true || presentationPause.isActive
     }
 
     @objc private func openMainWindow() { requestMainWindow() }
@@ -1500,6 +1502,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     @objc private func toggleSurface() {
+        if presentationPause.isPrivate { presentationPause.togglePrivacy(); return }
+        if presentationPause.pausesAvoidance { presentationPause.resumeSidebar(); return }
         #if canImport(SaytileKit)
         guard profileSwitch == nil else { return }
         #endif
@@ -1887,16 +1891,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             session.traceStartup("acceptance-dispatch-end")
             let menu = makeStatusMenu()
             let entries = menu.items.filter { !$0.isSeparatorItem }
-            guard entries.map(\.title) == ["打开 Nearpane", "设置", "侧栏最小化", "演示模式", "暂停侧栏与避让",
-                                          "数据与存储…", "使用帮助", "启动诊断…", "检查更新", "退出 Nearpane"],
+            guard entries.map(\.title) == ["打开 Nearpane", "设置", "侧栏最小化", "检查更新", "退出 Nearpane"],
                   entries.allSatisfy({ item in
-                      if item.title == "暂停侧栏与避让" {
-                          guard let actions = item.submenu?.items else { return false }
-                          return actions.map(\.title) == ["15 分钟", "1 小时", "直到重新启动"]
-                              && actions.allSatisfy { $0.target === presentationPause && $0.action.map { presentationPause.responds(to: $0) } == true }
-                      }
-                      let target: NSObject = item.title == "演示模式" ? presentationPause : self
-                      return item.target === target && item.action.map { target.responds(to: $0) } == true
+                      item.target === self && item.action.map { self.responds(to: $0) } == true
                   }) else {
                 throw CocoaError(.featureUnsupported)
             }
@@ -1975,12 +1972,19 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         Form {
             Section { BundledDomainVersions() }
             if let updater { ApplicationUpdateSettings(updater: updater) }
-            if host?.configuration.showsMenuBarIcon == false {
-                Section("帮助与恢复") {
-                    Button("数据与存储…") { [weak self] in self?.showPersonalData() }
-                    Button("使用帮助") { [weak self] in self?.showGettingStarted() }
-                    Button("启动诊断…") { [weak self] in self?.showLaunchDiagnostics() }
+            Section("临时隐藏") {
+                Menu("暂停侧栏与避让") {
+                    Button("15 分钟") { [weak self] in self?.pauseSidebar(for: .seconds(900)) }
+                    Button("1 小时") { [weak self] in self?.pauseSidebar(for: .seconds(3600)) }
+                    Button("直到重新启动") { [weak self] in self?.pauseSidebar(for: nil) }
                 }
+                Button("演示模式") { [weak self] in self?.pauseSidebar(for: nil, privacy: true) }
+                    .help("隐藏侧栏和主窗口，暂停系统截图收录。请从菜单栏结束演示。")
+            }
+            Section("帮助与恢复") {
+                Button("数据与存储…") { [weak self] in self?.showPersonalData() }
+                Button("使用帮助") { [weak self] in self?.showGettingStarted() }
+                Button("启动诊断…") { LaunchRecovery.showDiagnostics() }
             }
             #if canImport(RiftletCore) && canImport(SaytileKit)
             if let feedback { Section { ProductFeedbackSettings(controller: feedback) } }
