@@ -2,6 +2,7 @@ import AppKit
 import Combine
 import SwiftUI
 import NearpaneCore
+import NearpaneUI
 #if canImport(Sparkle)
 import Sparkle
 #endif
@@ -546,12 +547,14 @@ extension ApplicationUpdater: SPUUpdaterDelegate {
 
 struct ApplicationUpdateSettings: View {
     @ObservedObject var updater: ApplicationUpdater
+    let modules: EmbeddedModules?
     #if canImport(Sparkle)
     @ObservedObject private var driver: EmbeddedUpdateUserDriver
     #endif
 
-    init(updater: ApplicationUpdater) {
+    init(updater: ApplicationUpdater, modules: EmbeddedModules? = nil) {
         self.updater = updater
+        self.modules = modules
         #if canImport(Sparkle)
         driver = updater.userDriver
         #endif
@@ -590,6 +593,9 @@ struct ApplicationUpdateSettings: View {
                         .accessibilityIdentifier("np.update.install-now")
                 }
                 if updater.installationDeferred {
+                    if let modules, modules.hasPendingWriting {
+                        modules.writingCopyButton
+                    }
                     Button("继续安装") { updater.continueInstallation() }
                         .accessibilityIdentifier("np.update.continue")
                 }

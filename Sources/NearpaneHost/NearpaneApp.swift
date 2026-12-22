@@ -1126,7 +1126,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             return true
         }) else { return false }
         guard await preparation.check(.notebook, reason: {
-            "记事本或待办还有未保存的内容。请在仓库中恢复保存后重试。"
+            "记事本或待办尚未保存。可先另存文字副本，恢复写入后重试。"
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
         guard await preparation.check(.update, reason: {
             updater?.status ?? "更新尚未准备完成，请稍后重试。"
@@ -1177,7 +1177,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             "最新的记事本或待办内容尚未保存，请恢复保存后重试。"
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
         return await preparation.check(.notebook, reason: {
-            "最后的编辑尚未保存，请在仓库中恢复保存后重试。"
+            "最后的编辑尚未保存。可先另存文字副本，恢复写入后重试。"
         }, operation: { modules?.prepareNotebookShutdown() != false })
     }
 
@@ -1189,7 +1189,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         let windowResult = failure.stage == .windows ? terminationPreparation?.windowResult : nil
         let detailsTitle: String?
         switch failure.stage {
-        case .notebook: detailsTitle = "查看记事本"
+        case .notebook: detailsTitle = "另存文字副本…"
         case .update, .feedback:
             // Without an install callback the retry action already opens this page.
             detailsTitle = installing && retry == nil ? nil : (failure.stage == .update ? "查看更新" : "查看反馈")
@@ -1205,7 +1205,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             case .keepWorking: break
             case .settings:
                 switch failure.stage {
-                case .notebook: settingsNavigation.showNotebookLibrary()
+                case .notebook: return // Handled in the recovery panel without navigating.
                 case .update, .feedback: settingsNavigation.showApplicationServices()
                 case .startup, .profile, .windows, .configuration, .modules, .desktop: settingsNavigation.showGeneral()
                 }
@@ -1216,6 +1216,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                     if retry?() != true { settingsNavigation.showApplicationServices(); showSettings() }
                 } else { NSApp.terminate(nil) }
             }
+        }
+        panel.isPrivatePresentation = { [weak self] in self?.presentationPause.isPrivate ?? true }
+        if failure.stage == .notebook {
+            panel.offerCopy = { [weak self] window in self?.modules?.offerWritingCopy(in: window) }
         }
         terminationFailurePanel = panel
         panel.present()
@@ -1410,6 +1414,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private func applyDesktopSessionState() {
         statusItem?.isVisible = presentationPause.isActive || (host?.configuration.showsMenuBarIcon ?? true)
         if presentationPause.isPrivate {
+            terminationFailurePanel?.cancelCopyForPrivacy()
             NearpaneDataPanel.shared.hide()
             settings?.window?.orderOut(nil)
         }
@@ -1509,7 +1514,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     @objc private func showSettings() {
-        guard !presentationPause.isPrivate || terminationTask != nil else { return }
+        guard !presentationPause.isPrivate else { return }
         settingsNavigation.prepareFirstOpen(currentModuleID: modules?.selectedDomainID)
         guard !terminationCommitted else { return }
         #if canImport(SaytileKit)
@@ -1975,7 +1980,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private var applicationServices: some View {
         Form {
             Section { BundledDomainVersions() }
-            if let updater { ApplicationUpdateSettings(updater: updater) }
+            if let updater { ApplicationUpdateSettings(updater: updater, modules: modules) }
             if host?.configuration.showsMenuBarIcon == false {
                 Section("帮助与恢复") {
                     Button("数据与存储…") { [weak self] in self?.showPersonalData() }

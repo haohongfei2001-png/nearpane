@@ -74,6 +74,7 @@ public final class EmbeddedModules {
         #endif
     }
     private var loadedNotebook: SidebarNotebook?
+    public var hasPendingWriting: Bool { loadedNotebook?.hasUnsavedChanges == true }
     private weak var usage: UsageMeter?
     var notebook: SidebarNotebook {
         if let loadedNotebook { return loadedNotebook }
@@ -288,7 +289,7 @@ public final class EmbeddedModules {
 
     @MainActor public func updateRelaunchBlock() async -> String? {
         guard await finishNotebookSaving() else {
-            return "随手记还有未保存的内容。请在仓库中重试保存后，再继续安装。"
+            return "随手记或待办尚未保存。可先另存文字副本，恢复写入后再继续安装。"
         }
         #if canImport(NearpaneVoice)
         if await tray.updateRequiresTrayToFinish() { return "请等待截图或草稿附加操作结束，再继续安装。" }

@@ -4,6 +4,32 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct QuickNotesShutdownTests {
+    @Test func failedTaskSaveHasAnIndependentCopyEvenWithoutOpenBoards() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root, testSession: root)
+        let notebook = modules.notebook
+        _ = try #require(notebook.appendTaskBlock(body: "已保存待办"))
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let saved = root.appendingPathComponent("untouched.json")
+        try FileManager.default.moveItem(at: primary, to: saved)
+        try FileManager.default.createDirectory(at: primary, withIntermediateDirectories: false)
+        _ = notebook.appendTaskBlock(body: "新增待办未写入")
+        #expect(!modules.prepareNotebookShutdown() && modules.hasPendingWriting)
+        #expect(await modules.updateRelaunchBlock()?.contains("待办") == true)
+        let destination = root.appendingPathComponent("copy.txt")
+        try modules.exportPendingWriting(to: destination) { _ in Issue.record("Cannot export pending task") }
+        await notebook.exportWriter.finish()
+        let text = try String(contentsOf: destination, encoding: .utf8)
+        #expect(text.contains("新增待办未写入") && text.contains("已保存待办"))
+        #expect(modules.hasPendingWriting && !modules.prepareNotebookShutdown())
+        try FileManager.default.removeItem(at: primary)
+        try FileManager.default.moveItem(at: saved, to: primary)
+        #expect(await modules.finishNotebookSaving())
+        #expect(SidebarNotebook(directory: root).taskRecords.count == 2)
+        await modules.finishStopping()
+    }
+
     @Test func stableShutdownHasNoExperimentalSupervisorButStillPersistsDisabledWritingModules() async throws {
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("stable-quit-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)

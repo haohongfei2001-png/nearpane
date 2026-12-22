@@ -6,6 +6,41 @@ import Testing
 
 @MainActor @Suite(.serialized)
 struct ApplicationTerminationPreparationTests {
+    @Test func privateRecoveryGuardsClicksBeforeAndAfterDrainWithoutDroppingRetry() {
+        _ = NSApplication.shared
+        var hidden = true, copies = 0
+        var choices = [WindowRecoveryPanel.Choice]()
+        let panel = WindowRecoveryPanel(installing: false, canResumeInstall: false,
+                                        detailsTitle: "另存文字副本…", status: { "保存超时" }) { choices.append($0) }
+        panel.isPrivatePresentation = { hidden }
+        panel.offerCopy = { window in
+            #expect(window === panel)
+            copies += 1
+        }
+        defer { panel.offerCopy = nil }
+        panel.settingsButton.performClick(nil)
+        #expect(copies == 0 && choices.isEmpty && panel.displayedStatus.contains("演示模式"))
+        panel.preparationDidFinish()
+        panel.settingsButton.performClick(nil)
+        #expect(copies == 0 && choices.isEmpty && panel.retryButton.isEnabled)
+        hidden = false
+        panel.settingsButton.performClick(nil)
+        #expect(copies == 1 && choices.isEmpty)
+        hidden = true
+        panel.retryButton.performClick(nil)
+        #expect(choices == [.retry])
+
+        let expired = WindowRecoveryPanel(installing: true, canResumeInstall: false,
+                                          detailsTitle: nil, status: { "安装暂缓" }) { choices.append($0) }
+        expired.isPrivatePresentation = { hidden }
+        expired.preparationDidFinish()
+        expired.retryButton.performClick(nil)
+        #expect(choices == [.retry] && expired.displayedStatus.contains("演示模式"))
+        hidden = false
+        expired.retryButton.performClick(nil)
+        #expect(choices == [.retry, .retry])
+    }
+
     @Test func aNoncooperativeSaveGetsABoundedRefusalAndCannotCommitAfterItCompletes() async throws {
         var replies: [ApplicationTerminationPreparation.Failure] = []
         var saving: CheckedContinuation<Bool, Never>?

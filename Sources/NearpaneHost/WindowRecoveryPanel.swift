@@ -14,12 +14,16 @@ final class WindowRecoveryPanel: NSPanel {
     let retryButton = NSButton()
     let settingsButton = NSButton()
     private let readStatus: @MainActor () -> String
+    var isPrivatePresentation: @MainActor () -> Bool = { false }
+    var offerCopy: (@MainActor (NSWindow) -> Void)?
+    private let retryOpensSettings: Bool
     var displayedStatus: String { detail.stringValue }
 
     init(installing: Bool, canResumeInstall: Bool, detailsTitle: String? = "查看设置",
          status: @escaping @MainActor () -> String,
          completion: @escaping @MainActor (Choice) -> Void) {
         self.completion = completion
+        retryOpensSettings = installing && !canResumeInstall
         readStatus = status
         super.init(contentRect: NSRect(x: 0, y: 0, width: 420, height: 160),
                    styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -122,6 +126,7 @@ final class WindowRecoveryPanel: NSPanel {
 
     // A fresh menu/Sparkle request supersedes the old prompt, never its checks.
     func invalidate() {
+        cancelCopyForPrivacy()
         completion = nil
         retryButton.isEnabled = false
         orderOut(nil)
@@ -133,11 +138,27 @@ final class WindowRecoveryPanel: NSPanel {
         action(choice)
     }
 
+    func cancelCopyForPrivacy() {
+        if let sheet = attachedSheet as? NSSavePanel { sheet.cancel(nil) }
+    }
+
+    private func mayRevealDetails() -> Bool {
+        guard completion != nil else { return false }
+        guard isPrivatePresentation() else { return true }
+        detail.stringValue = "演示模式已隐藏私人内容。请先结束演示模式，再查看详情或另存文字。"
+        return false
+    }
+
     @objc private func retry() {
         guard retryButton.isEnabled else { return }
+        if retryOpensSettings && !mayRevealDetails() { return }
         resolve(.retry)
     }
-    @objc private func openSettings() { resolve(.settings) }
+    @objc private func openSettings() {
+        guard mayRevealDetails() else { return }
+        if let offerCopy { offerCopy(self) }
+        else { resolve(.settings) }
+    }
     @objc private func keepWorking() { resolve(.keepWorking) }
     override func cancelOperation(_ sender: Any?) { keepWorking() }
     override func close() { keepWorking(); super.close() }
