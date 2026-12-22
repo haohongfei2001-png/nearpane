@@ -224,6 +224,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-VISUAL / NP-NOTE-SEARCH-FOCUS-001**　[105659cb 云端 ARM64](https://github.com/haohongfei2001-png/nearpane/actions/runs/51123120624) 已通过，含 2183 项套件（有条件跳过）、双板、记事本、全屏 147、普通避让 8、Chrome、设置 142（含模块 82）及离线恢复。台前调度为观察。独立拼音探针仍有 6 处已删除的仓库总入口，[c575f3db](https://github.com/haohongfei2001-png/nearpane/commit/c575f3db) 只适配 020 路径，保留原始哈希与首击、TextEdit、重开判据。Mac 双探针编译、旧版隔离及改写拒绝通过，待云端实际输入。
+
 **NP-020-SAYTILE / VISUAL / SHOT · [fdfc6ba2](https://github.com/haohongfei2001-png/nearpane/commit/fdfc6ba2)**　全屏两三键布局收音中点截图，原行程按三键计算，36 组布局中 24 组相机位移 30 或 60 pt。按可用组合预留行程后 36 组不偏移，未增加空按钮。Mac 专项 103、全量 2187（含 5 跳过）、dot 17 及开发包通过。补跑独立 AppKit 接收器真实拖放，对照、三组仓库、侧栏按住时刷新共 5 轮 13 项，数量、顺序、SHA-256 全部吻合。
 
 **NP-020-SAYTILE / VISUAL · [459a5736](https://github.com/haohongfei2001-png/nearpane/commit/459a5736)**　最小化和全屏截图三键给收音键让位后，拖动仍按连续三格命中。Mac 离屏原生鼠标事件遍历 4–6 键、相机与收音全部排列及三种启动模式，984 次中心命中中误拦 186 次（收音 96、截图 90）。视图和拖动共用落位后为 0，空槽可拖。专项 138、全量 2186（含 5 跳过）、dot 17 项及开发包通过，未开麦。
