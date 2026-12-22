@@ -50,7 +50,9 @@ REQUIRED_CHECKS = (
 )
 FORBIDDEN_HELPERS = ("NearpaneSpacesEngine", "NearpaneSpaceAction", "NearpaneCornerGuardian",
                      "NearpaneFrameController.app", "NearpaneFixtureWindows.app")
-PUBLIC_ENTITLEMENTS = {"com.apple.security.automation.apple-events": True}
+# The native voice board captures audio in the host, separately from dot.
+PUBLIC_ENTITLEMENTS = {"com.apple.security.automation.apple-events": True,
+                       "com.apple.security.device.audio-input": True}
 # Public resource release 462167680. These bytes have already been downloaded
 # anonymously and verified; a rebuild at the same URL must reuse this exact seal.
 PUBLISHED_RIFTLET = {
@@ -818,7 +820,7 @@ def verify_app(app, *, distribution):
             require(sha(path) == item["sha256"] and path.stat().st_size == item["byteCount"], "Bundled module differs from the signed catalog")
     bundle_signature(app, HOST_ID, distribution=distribution)
     signed = signing.gate.entitlements(app)
-    require(signed == PUBLIC_ENTITLEMENTS, "Public Host entitlements differ from the first-release permission scope")
+    require(signed == PUBLIC_ENTITLEMENTS, "Public Host entitlements differ from the approved host capabilities")
     component = dot_bundle.verify(app)
     bundle_signature(component, dot_bundle.BUNDLE_ID, distribution=distribution)
     architectures = host_architectures(app, distribution=distribution)

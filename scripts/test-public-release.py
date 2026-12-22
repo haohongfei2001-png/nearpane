@@ -442,6 +442,13 @@ class PublicReleaseGates(unittest.TestCase):
             for module in ("截图板", "记事本", "待办板", "音乐板"):
                 self.assertIn(module, path.read_text())
 
+    def test_voice_input_is_available_to_the_host_without_other_new_capabilities(self):
+        approved = {"com.apple.security.automation.apple-events": True,
+                    "com.apple.security.device.audio-input": True}
+        native = plistlib.loads((release.ROOT / "Resources/NearpaneHost.entitlements").read_bytes())
+        self.assertEqual(native, approved)
+        self.assertEqual(release.PUBLIC_ENTITLEMENTS, approved)
+
     def test_embedded_saytile_requires_usage_text_and_its_own_verified_resources(self):
         with tempfile.TemporaryDirectory() as tmp:
             resources = Path(tmp).resolve()
