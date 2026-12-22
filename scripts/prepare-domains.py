@@ -244,9 +244,19 @@ def voice_bindings(cache, pin, updates=None):
     # The verified upstream directory remains byte-for-byte intact.
     adjustment = pin.get("captureReadiness")
     suffix = "-" + adjustment["compiledSHA256"] if adjustment else ""
+    paragraph = pin.get("naturalParagraph")
+    if paragraph:
+        # Bind only the new-recording trigger. Never rewrite stored paragraphs.
+        require(not updates, "Review the paragraph adaptation before changing the voice pin")
+        suffix += "-" + paragraph["compiledSHA256"]
     dest = cache / ("voice-" + key(pin) + ("-" + key(updates) if updates else "") + suffix)
     links = {"Upstream": cache / key(pin) / "Sources/SaytileKit",
              "Nearpane": ROOT / "Sources/NearpaneSaytileBridge"}
+    if paragraph:
+        timeline = cache / ("voice-timeline-" + paragraph["compiledSHA256"])
+        module_bindings(cache, timeline, {}, links["Upstream"] / "TranscriptTimeline.swift",
+                        "saytile-natural-paragraph.patch", paragraph)
+        links["TranscriptTimeline.swift"] = timeline / "TranscriptTimeline.swift"
     # Compile the shared source in both modules, using only the locked regular file.
     for path, target in pin.get("sharedSources", {}).items():
         links[PurePosixPath(path).name] = cache / key(pin) / target

@@ -426,7 +426,7 @@ public struct SettingsView: View {
         SettingsPage.allCases.filter { page in
             if host.isPublicRelease {
                 switch page {
-                case .voice, .voiceArchive, .wordArchive, .windowManagement, .windowRules, .desktop, .diagnostics:
+                case .wordArchive, .windowManagement, .windowRules, .desktop, .diagnostics:
                     return false
                 default: break
                 }
@@ -617,7 +617,7 @@ public struct SettingsView: View {
     private var dataManagement: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Text(host.isPublicRelease ? "截图、本地歌词与随手记保存在 Nearpane 的资料中。停用或删除模块不会清除这些内容。" : "语音、截图与随手记保存在当前 Nearpane 资料中。停用模块不会清除这些内容。")
+                Text(host.isPublicRelease ? "语音原音和文字、截图、本地歌词与随手记保存在 Nearpane 的资料中。停用或删除模块不会清除这些内容。" : "语音、截图与随手记保存在当前 Nearpane 资料中。停用模块不会清除这些内容。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button("打开仓库", action: navigation.showLibrary)
                 if let profileImport {

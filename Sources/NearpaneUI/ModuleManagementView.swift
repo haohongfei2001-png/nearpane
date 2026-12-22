@@ -99,7 +99,7 @@ struct ModuleManagementView: View {
                     switch section {
                     case .enabled:
                         VStack(alignment: .leading, spacing: 7) {
-                            if !host.isPublicRelease {
+                            if !host.isPublicRelease || buttons.count > 1 {
                                 sectionHeader("已启用", count: enabled.count, detail: nil, resetOrder: buttons.count > 1)
                             }
                             if enabled.isEmpty {
@@ -310,8 +310,6 @@ private struct ModuleManagementRow: View {
                     Menu {
                         Button("上移") { move(.up) }.disabled(!canMove(.up))
                         Button("下移") { move(.down) }.disabled(!canMove(.down))
-                        Divider()
-                        Button("恢复默认排列") { Task { await host.restoreDefaultModuleOrder() } }
                     } label: {
                         Image(systemName: "ellipsis").frame(width: 26, height: 26).contentShape(Rectangle())
                     }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
@@ -378,6 +376,12 @@ private struct ModuleManagementRow: View {
                         }
                     }
                 }
+            #if canImport(NearpaneVoice)
+            case BuiltinCatalog.voice:
+                Text(modules.voice.latestPreview).lineLimit(4)
+                    .font(.system(size: 14)).lineSpacing(5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            #endif
             #if canImport(NearpaneTray)
             case BuiltinCatalog.screenshots:
                 TrayModulePreview(module: modules.tray)
@@ -429,7 +433,7 @@ private struct ModuleManagementRow: View {
 
     private var destinationHelp: String {
         switch manifest.id {
-        case BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks:
+        case BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.voice:
             "打开仓库"
         case BuiltinCatalog.lyrics: "查看完整歌词"
         default: "打开模块设置"

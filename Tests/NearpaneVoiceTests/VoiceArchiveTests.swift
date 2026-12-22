@@ -4,6 +4,63 @@ import SaytileKit
 @testable import NearpaneVoice
 
 @MainActor @Suite struct VoiceArchiveTests {
+    @Test(arguments: ["-wal", "-shm", "-journal"])
+    func orphanRecoveryFilesAreNotAnEmptyVoiceStore(_ suffix: String) async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let db = dir.appendingPathComponent("Saytile.sqlite")
+        let recovery = dir.appendingPathComponent("Saytile.sqlite" + suffix)
+        let original = Data("recovery".utf8)
+        try original.write(to: recovery)
+        let module = VoiceModule(directory: dir, requireExistingPermissions: true)
+        #expect(throws: (any Error).self) { try module.start() }
+        #expect(!module.active)
+        #expect(!FileManager.default.fileExists(atPath: db.path))
+        #expect(try Data(contentsOf: recovery) == original)
+    }
+
+    @Test func wholeParagraphCopySpansPagesAndFreezesTheVisibleRevision() async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in
+            Issue.record("Reading and copying never start audio")
+            return ScriptedInput(notify)
+        })
+        try module.start()
+        await module.waitForTransition()
+        let midnight = Calendar.current.startOfDay(for: Date())
+        func add(_ time: Int, _ text: String) async throws -> UUID {
+            let row = try await store.createRecording(createdAt: midnight.addingTimeInterval(Double(time)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecording(id: row.id)
+            return row.id
+        }
+        _ = try await add(-20, "开头")
+        for i in 0..<70 { _ = try await add(i, "字") }
+        let end = try await add(70, "结尾")
+        await module.refresh()
+        let text = "开头" + String(repeating: "字", count: 70)
+        #expect(module.hasEarlier)
+        #expect(module.boardParagraphs.count == 1)
+        #expect(module.copiedParagraph(nil) == text + "结尾")
+        let first = try #require(module.boardParagraphs.first?.id)
+        _ = try await store.saveEdit(recordingID: end, text: "修订")
+        #expect(module.copiedParagraph(first) == text + "结尾")
+        #expect(module.copiedParagraph(first, editing: end, draft: "草稿") == text + "草稿")
+        _ = try await add(100, "新段落")
+        await module.refresh()
+        #expect(module.boardParagraphs.count == 2)
+        #expect(module.copiedParagraph(nil) == "新段落")
+        #expect(module.copiedParagraph(first) == text + "修订")
+        #expect(module.copiedParagraph(-100) == nil)
+        module.stop()
+        await module.waitForTransition()
+        #expect(module.copiedParagraph(nil) == nil)
+    }
+
     @Test func archiveUsesNaturalParagraphsSearchesOldVersionsAndKeepsThePanelSeparate() async throws {
         let dir = VoiceTests().directory()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -44,7 +101,7 @@ import SaytileKit
         #expect(entry.id == ids[0] && page.hasNewer)
         let following = try await module.archiveMembers(of: paragraph.id, window: .starting(at: entry.position + 1))
         #expect(following.entries.map(\.recording.text) == ["用户已修订"])
-        #expect(try await module.archiveParagraphText(paragraph.id, pageSize: 1) == "原文 100\n用户已修订")
+        #expect(try await module.archiveParagraphText(paragraph.id) == "原文 100用户已修订")
         for term in ["原文 102", "待核对", "已修订"] {
             #expect(try await module.archivePage(.latest, query: term).rows.map(\.id) == [paragraph.id])
         }
@@ -57,7 +114,7 @@ import SaytileKit
         let saved = try await module.archivePage(.latest, query: "")
         #expect(saved.rows.count == 3)
         #expect(!module.active && module.capture == .paused)
-        #expect(try await module.archiveParagraphText(paragraph.id, pageSize: 1) == "原文 100\n用户已修订")
+        #expect(try await module.archiveParagraphText(paragraph.id) == "原文 100用户已修订")
     }
 
     @Test func onlyTheExplicitParagraphPlaysAndCaptureIsNeverBorrowed() async throws {

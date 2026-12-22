@@ -26,7 +26,10 @@ import NearpaneTray
     var visibleButtonCount: Int {
         let direct = DualSurfacePolicy.favorites(preferences).count
         let count = direct + (showsDotShortcut ? 1 : 0) + (direct < preferences.count ? 1 : 0) + (extraShortcut ? 1 : 0)
-        return captureActive ? max(3, count) : count
+        return captureActive ? max(hasLiveVoiceKey ? 4 : 3, count) : count
+    }
+    private var hasLiveVoiceKey: Bool {
+        modules?.voiceKeyLive == true && DualSurfacePolicy.favorites(preferences).contains { $0.id == BuiltinCatalog.voice }
     }
     var extraShortcut: Bool {
         DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: activeID) != nil
@@ -76,7 +79,8 @@ import NearpaneTray
             showsActiveOverflowButton: extraShortcut, showsDotShortcut: showsDotShortcut,
             captureSessionActive: captureActive,
             captureButtonIndex: activeCameraIndex,
-            voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 0,
+            voiceCompact: modules?.voiceCompact ?? false,
+            liveVoiceKey: hasLiveVoiceKey, trayRows: modules?.trayRowCount ?? 0,
             trayImageCount: modules?.trayImageCount ?? 0, trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0,
             lyricsHeight: modules?.lyricsHeight ?? 0, notesHeight: notesHeight,
             notesMinimumHeight: 88,

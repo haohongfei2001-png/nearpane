@@ -1036,6 +1036,22 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func reservedVoiceKeyDoesNotObscureAnyCaptureTarget() throws {
+        for count in 4...6 {
+            for camera in 0..<count {
+                for voice in 0..<count where voice != camera {
+                    let grid = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 240, captureIndex: camera)
+                    for launch in TrayCapture.menuCases {
+                        let keys = TrayCaptureModeBoard.keys(grid: grid, launch: launch, reservedSlot: voice)
+                        #expect(keys.count == 3)
+                        #expect(!keys.contains { $0.frame == grid.frames[voice] })
+                        #expect(keys.first { $0.id == launch }?.frame == grid.frames[camera])
+                    }
+                }
+            }
+        }
+    }
+
     @Test func captureBoardUsesExactlyThreeWholeKeysAndCoversOnlyTheSelectedSymbol() throws {
         for width in [68.0, 160, 220, 240, 420] {
             for count in 1...5 {

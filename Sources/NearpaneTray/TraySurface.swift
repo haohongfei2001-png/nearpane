@@ -263,7 +263,9 @@ public struct TrayCaptureModeBoard: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.displayScale) private var displayScale
 
-    public init(module: TrayModule, grid: WorkbenchButtonGrid, accent: Color = .accentColor) {
+    private let reservedSlot: Int?
+    public init(module: TrayModule, grid: WorkbenchButtonGrid, accent: Color = .accentColor, reservedSlot: Int? = nil) {
+        self.reservedSlot = reservedSlot
         self.module = module
         self.grid = grid
         self.accent = accent
@@ -280,20 +282,25 @@ public struct TrayCaptureModeBoard: View {
 
     /// Reserve the camera's actual slot for the launch mode for the whole
     /// session. Selecting a different mode moves only the cover, never the keys.
-    static func keys(grid: WorkbenchButtonGrid, launch: TrayCapture) -> [Key] {
+    static func keys(grid: WorkbenchButtonGrid, launch: TrayCapture, reservedSlot: Int? = nil) -> [Key] {
         let modes = TrayCapture.menuCases
         guard let camera = grid.captureSlot, let slots = grid.captureSlots, slots.contains(camera),
               slots.count == modes.count, modes.contains(launch) else { return [] }
-        let first = slots.lowerBound
+        let candidates = grid.frames.indices.filter { $0 != reservedSlot && $0 != camera }
+        let adjacent = candidates.sorted {
+            abs($0 - camera) == abs($1 - camera) ? $0 < $1 : abs($0 - camera) < abs($1 - camera)
+        }
+        guard camera != reservedSlot, adjacent.count >= 2 else { return [] }
+        let used = ([camera] + adjacent.prefix(2)).sorted()
         var order = modes.filter { $0 != launch }
-        order.insert(launch, at: camera - first)
-        return order.enumerated().map { Key(id: $0.element, frame: grid.frames[first + $0.offset]) }
+        order.insert(launch, at: used.prefix { $0 < camera }.count)
+        return zip(order, used).map { Key(id: $0.0, frame: grid.frames[$0.1]) }
     }
 
     public var body: some View { controls(selected: module.captureSelection) }
 
     @ViewBuilder func controls(selected: TrayCapture?) -> some View {
-        let keys = Self.keys(grid: grid, launch: module.boardCaptureDefault)
+        let keys = Self.keys(grid: grid, launch: module.boardCaptureDefault, reservedSlot: reservedSlot)
         ZStack(alignment: .topLeading) {
             Color.clear.frame(width: grid.width, height: grid.height)
                 .allowsHitTesting(false).accessibilityHidden(true)

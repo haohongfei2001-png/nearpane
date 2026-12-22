@@ -6,13 +6,14 @@ import SwiftUI
 /// each variant once. No bundle lookup, network access or font substitution.
 public struct WorkbenchGlyph: View {
     public enum Kind: String, CaseIterable, Sendable {
-        case about, basic, dot, look, modules, music, note, privacy, region, screen, settings, shots, side, storage, todo, window
+        case about, basic, dot, look, modules, music, note, privacy, region, screen, settings, shots, side, storage, todo, voice, window
         public static func module(_ id: String) -> Self? {
             switch id {
             case BuiltinCatalog.memo: .note
             case BuiltinCatalog.screenshots: .shots
             case BuiltinCatalog.lyrics: .music
             case BuiltinCatalog.tasks: .todo
+            case BuiltinCatalog.voice: .voice
             default: nil
             }
         }
@@ -55,6 +56,9 @@ public struct WorkbenchGlyph: View {
     }
 
     private static let paths: [String: String] = [
+        "voice-regular": #"<g fill="none" stroke="currentColor" stroke-width="1.57" stroke-linecap="round"><rect x="8.45" y="2.25" width="7.1" height="12.1" rx="3.55"/><path d="M5.05 10.05v.82a6.95 6.95 0 0 0 13.9 0v-.82M12 17.93v3.6M8.83 21.53h6.34"/></g>"#,
+        "voice-small": #"<g fill="none" stroke="currentColor" stroke-width="1.82" stroke-linecap="round"><rect x="8.55" y="2.35" width="6.9" height="11.8" rx="3.45"/><path d="M5 10v.9a7 7 0 0 0 14 0V10M12 18v3.5M9 21.5h6"/></g>"#,
+        "voice-selected": #"<rect x="7.97" y="1.7" width="8.06" height="13.06" rx="4.03" fill="currentColor"/><path d="M4.87 10.02v.9a7.13 7.13 0 0 0 14.26 0v-.9M12 18.1v3.35M8.9 21.45h6.2" stroke="currentColor" stroke-width="1.88" stroke-linecap="round" fill="none"/>"#,
         "about-regular": ##"<g fill="none" stroke="#000000" stroke-width="1.57" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.32" fill="none"/><circle cx="12" cy="7.87" r="0.38" fill="#000000"/><path d="M11 11.63h1.15v4.84h1.15"/></g>"##,
         "about-small": ##"<g fill="none" stroke="#000000" stroke-width="1.82" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.32" fill="none"/><circle cx="12" cy="7.87" r="0.38" fill="#000000"/><path d="M11 11.63h1.15v4.84h1.15"/></g>"##,
         "basic-regular": ##"<g fill="none" stroke="#000000" stroke-width="1.57" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 7.25h9.4m4.8 0h4.2M2.8 16.75H7m4.8 0h9.4"/><circle cx="14.6" cy="7.25" r="2.36" fill="none"/><circle cx="9.4" cy="16.75" r="2.36" fill="none"/></g>"##,

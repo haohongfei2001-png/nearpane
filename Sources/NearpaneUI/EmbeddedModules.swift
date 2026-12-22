@@ -105,6 +105,13 @@ public final class EmbeddedModules {
         translation = service
         service.bind(notebook: notebook, generation: generation)
     }
+    var voiceKeyLive: Bool {
+        #if canImport(NearpaneVoice)
+        voice.isListening
+        #else
+        false
+        #endif
+    }
     var voiceMinimumHeight: Double {
         #if canImport(NearpaneVoice)
         voice.sidebarMinimumHeight
@@ -294,7 +301,7 @@ public final class EmbeddedModules {
         }
         #if canImport(NearpaneVoice)
         if await tray.updateRequiresTrayToFinish() { return "请等待截图或草稿附加操作结束，再继续安装。" }
-        if installation == nil, !PublicReleasePreset.isActive, voice.updateRequiresVoiceToFinish {
+        if voice.updateRequiresVoiceToFinish {
             return "请先暂停收音，并等待语音处理或播放结束，再继续安装。"
         }
         #endif
