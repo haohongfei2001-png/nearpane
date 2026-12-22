@@ -1,5 +1,5 @@
 'use strict'
-const { app, dialog, systemPreferences, BrowserWindow, Menu, screen, session, WebContentsView, ipcMain } = require('electron')
+const { app, dialog, systemPreferences, BaseWindow, Menu, powerMonitor, screen, session, WebContentsView, ipcMain } = require('electron')
 const path = require('node:path')
 const readline = require('node:readline')
 const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, boardZoom, canDownload, voiceAllowed } = require('./policy.cjs')
@@ -25,7 +25,7 @@ if (require('./package.json').name === 'nearpane-dot-local') {
 }
 // DotChromiumPanel understands this specific exit as a busy helper.
 if (!app.requestSingleInstanceLock()) app.exit(73)
-let panel, root, popup, store, quitting = false, ready = false, message = ''
+let panel, root, popup, store, quitting = false, message = ''
 let sized = false, beforeLogin
 function onScreen(frame) {
   return fitFrame(frame, screen.getDisplayMatching(frame).workArea)
@@ -112,12 +112,20 @@ function setPlaybackMuted(mute) {
     }
   }
 }
+// Persist only what the website marks as durable in its existing partition.
+// Never export, extend or recreate session cookies.
+function checkpoint() {
+  if (!store || !store.isPersistent()) return Promise.resolve()
+  store.flushStorageData()
+  return store.cookies.flushStore().catch(() => {})
+}
 function concealed() {
   setPlaybackMuted(true)
   // Muting playback does not end recording. Tear down an authorized
   // document, keeping the persistent website partition and the host intact.
   if (!revokeVoice() || quitting || !root) return
   dismissChild(popup)
+  releaseControls()
   const previous = root
   root = undefined
   previous.clearDelay()
@@ -127,8 +135,8 @@ function concealed() {
 function finish() {
   if (quitting) return
   quitting = true
-  store?.flushStorageData()
-  Promise.resolve(store?.cookies.flushStore()).catch(() => {}).finally(() => {
+  releaseControls()
+  checkpoint().finally(() => {
     for (const page of [popup, root]) {
       if (page?.webContents && !page.webContents.isDestroyed()) page.webContents.close()
     }
@@ -184,6 +192,37 @@ function command(line) {
   const [x, y, width, height] = line.slice(5).split(' ').map(Number)
   if (width >= 320 && width <= 1800 && height >= 260 && height <= 3000) show({ x, y, width, height })
 }
+// The board usually has only one renderer. A short grace period avoids
+// process churn across login redirects and successive status changes.
+let controls, retire
+const shell = require('node:fs').readFileSync(path.join(__dirname, 'controls.html'), 'utf8')
+function releaseControls() {
+  clearTimeout(retire)
+  retire = undefined
+  if (!controls) return
+  const view = controls
+  controls = undefined
+  if (!panel.isDestroyed()) panel.contentView.removeChildView(view)
+  if (!view.webContents.isDestroyed()) view.webContents.close({ waitForBeforeUnload: false })
+}
+function ensureControls() {
+  if (controls) return
+  const view = new WebContentsView({ webPreferences: {
+    ...preferences, partition: 'dot-controls', preload: path.join(__dirname, 'controls.cjs')
+  } })
+  controls = view
+  const wc = view.webContents
+  view.setVisible(false)
+  panel.contentView.addChildView(view, 0)
+  wc.on('will-navigate', e => e.preventDefault())
+  wc.setWindowOpenHandler(() => ({ action: 'deny' }))
+  wc.once('did-finish-load', () => {
+    if (controls !== view) return
+    view.ready = true
+    render()
+  })
+  wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(shell)).catch(() => {})
+}
 function compactBar(page) {
   return !popup && !page.login && !page.hint && !page.stalled && !page.slow &&
     (message === '附件已保存' || (!message && micAllowed))
@@ -194,11 +233,20 @@ function layout() {
   const [width, height] = panel.getContentSize()
   const hasBar = (inBoard && page.login) || page.hint || message || page.slow || page.stalled || popup || micAllowed
   const compact = compactBar(page)
-  const top = !hasBar ? 0 : compact && width >= 186 ? 36 : width < 300 ? 56 : 40
+  const top = !hasBar ? 0 : compact ? 36 : width < 300 ? 56 : 40
+  if (controls) {
+    const needed = !page.painted || top > 0
+    controls.setVisible(needed && !!controls.ready)
+    if (needed) {
+      clearTimeout(retire)
+      retire = undefined
+      controls.setBounds({ x: 0, y: 0, width, height: page.painted ? top : height })
+    } else if (!retire) retire = setTimeout(releaseControls, 1200)
+  }
   page.setBounds({ x: 0, y: top, width, height: Math.max(1, height - top) })
   if (inBoard && !page.webContents.isDestroyed()) {
     // Preserve the mobile layout at narrow board widths, without site scripts.
-    const zoom = boardZoom(width, height - top, !!page.login)
+    const zoom = boardZoom(width, height, !!page.login)
     if (Math.abs(page.webContents.getZoomFactor() - zoom) > 0.001) page.webContents.setZoomFactor(zoom)
   }
 }
@@ -209,11 +257,13 @@ function render() {
   const provider = inBoard && page.login ? [page.host, page.hint].filter(Boolean).join(' · ') : page.hint
   // A microphone grant outlives a call. It is not a recording indicator.
   const notice = message || page.stalled || page.slow || provider || (micAllowed ? '本页可用麦克风' : '')
-  const label = message ? '知道了' : micAllowed ? '撤销并重载' : popup ? '返回上一步' : page.paintingError ? '重新打开' : page.hint || page.stalled ? '重新开始' : notice ? '返回 dot' : ''
+  const label = message ? '知道了' : micAllowed ? '撤销并重载' : popup ? '返回' : page.paintingError ? '重新打开' : page.hint || page.stalled ? '重新开始' : notice ? '返回 dot' : ''
   panel.setTitle(page.host ? 'dot · ' + page.host : 'Nearpane · dot')
   const action = message ? 'dismiss' : micAllowed ? 'revoke' : 'back'
-  if (ready) panel.webContents.send('dot-status', notice || (popup ? '登录' : '正在打开 dot…'),
-    label, !page.painted && !page.paintingError, action, compactBar(page))
+  const loading = !page.painted && !page.paintingError
+  if (loading || label) ensureControls()
+  if (controls?.ready) controls.webContents.send('dot-status',
+    notice || (popup ? '登录' : '正在打开 dot…'), label, loading, action, compactBar(page), !page.painted)
   page.setVisible(page.painted)
   layout()
 }
@@ -342,7 +392,10 @@ function createPage(options = {}, child = false) {
       const u = new URL(url)
       page.stalled = ''
       page.host = u.hostname
+      const wasLogin = page.login
       page.login = loginInfo(u)
+      if (!page.login && u.origin === new URL(home).origin &&
+          (wasLogin || (!sameDocument && page === root))) checkpoint()
       page.hint = page.login?.hint || ''
       if (!sameDocument && page.login) page.painted = false
       if (page === popup) resumeOpener(false)
@@ -463,27 +516,22 @@ app.whenReady().then(() => {
       if (state === 'completed') notify('附件已保存')
     })
   })
-  panel = new BrowserWindow({
+  panel = new BaseWindow({
     show: false, title: 'Nearpane · dot', width: 420, height: 700,
     minWidth: inBoard ? 128 : 350, minHeight: inBoard ? 96 : 320,
     transparent: inBoard, backgroundColor: inBoard ? '#00000000' : '#ffffff',
     frame: !inBoard, movable: !inBoard, resizable: !inBoard, hasShadow: !inBoard,
     alwaysOnTop: true, fullscreenable: false,
-    acceptFirstMouse: true, minimizable: false,
-    webPreferences: { ...preferences, partition: 'dot-controls', preload: path.join(__dirname, 'controls.cjs') }
+    acceptFirstMouse: true, minimizable: false
   })
   if (inBoard) {
+    panel.contentView.setBackgroundColor('#00000000')
     panel.contentView.setBorderRadius(15)
     panel.setAlwaysOnTop(true, 'floating', 1)
     panel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
   }
-  // Only signed local controls use a preload. Remote views cannot navigate
-  // the controls or ask the host to load an arbitrary URL.
-  panel.webContents.on('will-navigate', e => e.preventDefault())
-  panel.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  panel.webContents.on('did-finish-load', () => { ready = true; render() })
   ipcMain.on('dot-return', (e, action) => {
-    if (e.sender !== panel.webContents || e.senderFrame !== panel.webContents.mainFrame) return
+    if (!controls || e.sender !== controls.webContents || e.senderFrame !== e.sender.mainFrame || !root) return
     // A delayed dismiss click must never revoke access or reload a draft.
     if (action === 'dismiss') {
       if (!message) return
@@ -499,12 +547,26 @@ app.whenReady().then(() => {
     else if (popup) dismissChild(popup)
     else if (root) loadHome()
   })
-  const controls = require('node:fs').readFileSync(path.join(__dirname, 'controls.html'), 'utf8')
-  panel.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(controls))
+  // Never carry a microphone grant across screen lock or sleep. Recreate
+  // an authorized document only when the user returns to a visible board.
+  const pause = () => {
+    if (micAllowed || asking) concealed()
+    checkpoint()
+  }
+  const resume = () => {
+    if (!quitting && panel.isVisible()) {
+      if (!root) { createPage(); loadHome() }
+      setPlaybackMuted(false)
+    }
+  }
+  powerMonitor.on('suspend', pause)
+  powerMonitor.on('lock-screen', pause)
+  powerMonitor.on('resume', resume)
+  powerMonitor.on('unlock-screen', resume)
   screen.on('display-removed', refit)
   screen.on('display-metrics-changed', refit)
   panel.on('focus', focusPage)
-  panel.on('hide', concealed)
+  panel.on('hide', () => { concealed(); checkpoint() })
   panel.on('show', () => { if (panel.isVisible()) setPlaybackMuted(false) })
   panel.on('resize', layout)
   panel.on('will-resize', () => { sized = true; beforeLogin = undefined })

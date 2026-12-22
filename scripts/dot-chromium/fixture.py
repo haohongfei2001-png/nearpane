@@ -61,7 +61,7 @@ async function requestSystemAudio() { return true }
     const probe = async () => {
       const isolated = session.fromPartition('platform-check')
       if (isolated.isPersistent()) throw Error('expected volatile session')
-      const win = new BrowserWindow({show: false, webPreferences: {...preferences, session: isolated}})
+      const win = new (require('electron').BrowserWindow)({show: false, webPreferences: {...preferences, session: isolated}})
       const wc = win.webContents
       const url = require('./policy.cjs').base + '/capability'
       wc.setWindowOpenHandler(() => ({action: 'deny'}))
@@ -117,8 +117,8 @@ async function requestSystemAudio() { return true }
     process.on('uncaughtException', err => { console.error(err.stack);app.exit(3) })
     const time = Date.now()
     const qa = async () => {
-      if (!ready) await require('node:events').once(panel.webContents, 'did-finish-load')
-      const ui = script => panel.webContents.executeJavaScript(script)
+      if (!controls.ready) await require('node:events').once(controls.webContents, 'did-finish-load')
+      const ui = script => controls?.ready ? controls.webContents.executeJavaScript(script) : Promise.resolve('')
       if (!await ui("document.getElementById('note').textContent.length > 0")) throw Error('no controls')
       console.log('controls ready (ms)', Date.now() - time)
       if (process.env.DOT_FIXTURE !== 'return') return
@@ -136,7 +136,7 @@ async function requestSystemAudio() { return true }
       }, 'no login page')
       console.log('PASS blank handoff to login (ms)', Date.now() - onset)
       if (!root.webContents.getBackgroundThrottling()) throw Error('opener remained unthrottled')
-      if (BrowserWindow.getAllWindows().length !== 1 || popup.webContents.session !== store) throw Error('child')
+      if (BaseWindow.getAllWindows().length !== 1 || popup.webContents.session !== store) throw Error('child')
       if (popup.getBounds().y !== 40) throw Error('overlay')
       if (!popup.login || beforeLogin || panel.getSize()[0] !== 420) throw Error('login escaped board')
       // Exercise the request itself. Hiding the constructor alone leaves
@@ -224,6 +224,10 @@ async function requestSystemAudio() { return true }
       await slow
       await check(async () => root.getBounds().y === 0 && !await localAction(), 'stale status after load')
       console.log('PASS slow page warning and automatic recovery')
+      const conversation = root.webContents
+      await check(() => !controls, 'idle renderer still attached', 3500)
+      if (conversation !== wc || wc.isDestroyed()) throw Error('idle disposed conversation')
+      console.log('PASS status renderer retired without replacing conversation')
       // Check an actual download event without saving a file or opening a sheet.
       panel.showInactive()
       const policy = require('./policy.cjs')
@@ -329,6 +333,21 @@ async function requestSystemAudio() { return true }
       console.log('PASS native right-click selection, frame and edit flags')
       if (!app.commandLine.hasSwitch('use-fake-device-for-media-stream') || wc.getURL() !== base+'/slow')
         throw Error('not isolated')
+      const sameDraft = () => wc.executeJavaScript("document.querySelector('textarea')?.value === 'board'")
+      powerMonitor.emit('suspend')
+      powerMonitor.emit('resume')
+      command('hide')
+      panel.showInactive()
+      command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 185 420')
+      if (wc !== root.webContents || !await sameDraft()) throw Error('draft lost while switching boards')
+      notify('附件已保存')
+      await check(async () => await localAction() === '知道了', 'missing compact notice')
+      await check(async () => await ui("document.documentElement.scrollWidth <= innerWidth && document.querySelector('aside').scrollHeight <= innerHeight"), 'compact notice overflow')
+      await ui("document.getElementById('return').click()")
+      await check(() => !message && root.getBounds().y === 0, 'compact notice not dismissed')
+      if (!await sameDraft()) throw Error('notification reset the draft')
+      command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 240 510')
+      console.log('PASS unsent draft survives simulated sleep, collapse and 185pt notice')
       const audioRequest = {isMainFrame:true, requestingUrl:wc.getURL(),mediaTypes:['audio']}
       if (await grantAudio(wc,'media',{...audioRequest,mediaTypes:['video']}) || count) throw Error('camera')
       const device = process.env.DOT_DEVICE_TEST === '1'
@@ -432,6 +451,15 @@ async function requestSystemAudio() { return true }
       if (!(audioResult.size > 0 && audioResult.peak > 0.001 && audioResult.packets > 0)) throw Error('silent loopback: '+JSON.stringify(audioResult))
       console.log('PASS WebRTC decoded peak', audioResult.peak, 'packets', audioResult.packets)
       const closed = require('node:events').once(wc,'destroyed')
+      if (process.env.DOT_TEST_LOCK === '1') {
+        powerMonitor.emit('lock-screen')
+        await closed
+        if (micAllowed || root || controls) throw Error('capture retained on lock')
+        powerMonitor.emit('unlock-screen')
+        if (!root || root.webContents === wc || micAllowed) throw Error('grant reused on unlock')
+        console.log('PASS simulated lock drops microphone grant; unlock recreates the document')
+        return finish()
+      }
       if (device) await ui("document.getElementById('return').click()")
       else command('hide')
       await closed
@@ -445,7 +473,7 @@ async function requestSystemAudio() { return true }
     """
     marker = '  createPage()\n  loadHome()'
     assert marker in text
-    text = text.replace(marker, test+marker)
+    text = text.replace(marker, marker+test)
     # Keep the QA name and paths independent of either shipping profile.
     start = text.index("app.setName('Nearpane Dot')")
     end = text.index("// DotChromiumPanel understands", start)

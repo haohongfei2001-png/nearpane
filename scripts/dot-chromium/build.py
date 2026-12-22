@@ -37,8 +37,16 @@ arch, digest = {
     'x86_64': ('x64', '5f24b6b10fdc4c40ca1ff4927cc4f7f29a3743f63230a4970d10c282f5b8ab2f')
 }[platform.machine()]
 archive = Path(f'electron-{tag}-darwin-{arch}.zip')
+def archive_digest(file):
+    # Stream the archive instead of allocating its entire 116 MiB at build time.
+    result = hashlib.sha256()
+    with file.open('rb') as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b''):
+            result.update(block)
+    return result.hexdigest()
+
 def matches(file):
-    return file.is_file() and hashlib.sha256(file.read_bytes()).hexdigest() == digest
+    return file.is_file() and archive_digest(file) == digest
 
 if not matches(archive):
     with tempfile.TemporaryDirectory(dir=out) as tmp:
