@@ -443,10 +443,23 @@ app.whenReady().then(() => {
     }
     // Keep Chromium's native Save As sheet. No path is set on the user's behalf.
     item.setSaveDialogOptions({ title: '保存 dot 附件', showsTagField: false })
+    // After Chromium exhausts its retries a resumable transfer can stay
+    // interrupted forever. There is no downloads shelf in the board.
+    let interrupted = false, finished = false
+    item.on('updated', (_, state) => {
+      if (state !== 'interrupted') return
+      // Cancelling synchronously re-enters Chromium's download observers.
+      setImmediate(() => {
+        if (finished || interrupted || item.getState() !== 'interrupted') return
+        interrupted = true
+        item.cancel()
+      })
+    })
     item.once('done', (_, state) => {
+      finished = true
       if (quitting || !root || active() !== root || root.webContents !== wc ||
           wc.isDestroyed() || !panel.isVisible() || root.login) return
-      if (state === 'interrupted') notify('附件下载中断，请重新下载。')
+      if (interrupted || state === 'interrupted') notify('附件下载中断，请重新下载。')
       if (state === 'completed') notify('附件已保存')
     })
   })

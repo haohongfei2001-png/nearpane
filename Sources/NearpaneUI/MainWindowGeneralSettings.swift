@@ -41,7 +41,7 @@ struct MainWindowGeneralSettings: View {
                 }))
                 .accessibilityIdentifier("settings-dot-shortcut")
                 if host.configuration.showsDotShortcut {
-                    Text("点按打开或收起 dot 呈现板。首次使用需在板内登录。右键可打开本地截图草稿。")
+                    Text("点按打开或收起 dot，首次使用请在板内登录。右键打开本地截图草稿。停用按钮会关闭网页，请先保存未发送的内容。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

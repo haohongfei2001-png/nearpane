@@ -248,7 +248,7 @@ async function requestSystemAudio() { return true }
       console.log('PASS interactive blob selected Save As without setting a path')
       // Only the loopback fixture supplies a path, after checking the native sheet.
       const tempFile = path.join(scratch, 'fixture-save.txt')
-      const saved = new Promise((resolve,reject) => {
+      const nextDownload = () => new Promise((resolve,reject) => {
         store.once('will-download', (event, item, owner) => {
           if (owner !== wc || wc.getURL() !== base+'/slow' || item.getSavePath() ||
               item.getSaveDialogOptions()?.title !== '保存 dot 附件') {
@@ -259,13 +259,26 @@ async function requestSystemAudio() { return true }
           item.once('done', (_, state) => resolve(state))
         })
       })
-      await wc.executeJavaScript(`(() => {
-        const a = document.createElement('a')
-        a.download = 'fixture-save.txt'
-        a.href = URL.createObjectURL(new Blob(['Nearpane 你好']))
-        a.click()
-      })()`, true)
-      if (await saved !== 'completed' || require('node:fs').readFileSync(tempFile,'utf8') !== 'Nearpane 你好')
+      const attemptDownload = async () => {
+        const result = nextDownload()
+        await wc.executeJavaScript(`(() => {
+          const a = document.createElement('a')
+          a.download = 'fixture-save.txt'
+          a.href = '/attachment'
+          a.click()
+        })()`, true)
+        return Promise.race([result, new Promise(r => setTimeout(() => r('timeout'), 9000))])
+      }
+      const broken = await attemptDownload()
+      if (!['interrupted','cancelled'].includes(broken) || require('node:fs').existsSync(tempFile))
+        throw Error('incomplete transfer: '+broken)
+      await check(async () => message.includes('下载中断') && await localAction() === '知道了',
+        'missing interruption feedback')
+      await ui("document.getElementById('return').click()")
+      await check(() => !message && wc.getURL() === base+'/slow', 'interruption lost document')
+      console.log('PASS truncated download rejected, retry in same document')
+      await wc.executeJavaScript("fetch('/restore').then(r => r.ok)")
+      if (await attemptDownload() !== 'completed' || require('node:fs').readFileSync(tempFile,'utf8') !== 'Nearpane 你好')
         throw Error('download did not persist')
       await check(async () => await localAction() === '知道了', 'download status')
       await ui("document.getElementById('return').click()")
@@ -452,6 +465,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     tag = 'fixture' + uuid.uuid4().hex
     outcome = threading.Event()
+    restored = threading.Event()
     results = []
     class Page(BaseHTTPRequestHandler):
         def log_message(self, *args): pass
@@ -486,6 +500,21 @@ if __name__ == '__main__':
             elif self.path in ('/icon.svg', '/late.svg'):
                 time.sleep(0.085 if self.path == '/icon.svg' else 1.1)
                 body = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#12dd28"/></svg>'
+            elif self.path == '/restore':
+                restored.set()
+                body = 'ok'
+            elif self.path == '/attachment':
+                complete = restored.is_set()
+                data = 'Nearpane 你好'.encode() if complete else b'partial'
+                self.send_response(200)
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('Content-Type', 'application/octet-stream')
+                self.send_header('Content-Disposition', 'attachment; filename="fixture-save.txt"')
+                self.send_header('Content-Length', str(len(data)) if complete else '4096')
+                self.end_headers()
+                self.wfile.write(data)
+                self.close_connection = True
+                return
             elif self.path == '/slow':
                 time.sleep(5)
                 body = '<p>Ready</p>'
