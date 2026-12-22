@@ -99,17 +99,29 @@ test('board scales to compact controls without enlarging the login window', () =
 
 // Exercise the actual shell entry points with a controlled Electron boundary.
 // No window, device, network, keychain or user profile is opened.
-function shellFixture(flushStore, voice = false) {
+function shellFixture(flushStore, voice = false, board = false) {
   const vm = require('node:vm')
   const script = require('node:fs').readFileSync(require.resolve('./main.cjs'), 'utf8')
   const calls = [], timers = new Map()
   const app = {
     enableSandbox() {}, setName() {}, requestSingleInstanceLock: () => true,
+    commandLine: { getSwitchValue: () => '', appendSwitch() {} },
     on() {}, whenReady: () => new Promise(() => {}), quit: () => calls.push('quit')
   }
+  class LocalControls {
+    constructor() {
+      const wc = new (require('node:events').EventEmitter)()
+      this.webContents = Object.assign(wc, {
+        loadURL: async () => {}, setWindowOpenHandler() {}, send() {},
+        isDestroyed: () => false, close: () => calls.push('controls closed')
+      })
+    }
+    setVisible() {}
+    setBounds() {}
+  }
   const context = vm.createContext({
-    __dirname, process: { argv: [] }, setImmediate,
-    require: id => id === 'electron' ? { app } : id === './package.json' ? {} : require(id),
+    __dirname, process: { argv: board ? ['--nearpane-board'] : [] }, setImmediate,
+    require: id => id === 'electron' ? { app, WebContentsView: LocalControls } : id === './package.json' ? {} : require(id),
     setTimeout(fn, ms) { timers.set(fn, ms); return fn },
     clearTimeout(fn) { timers.delete(fn) },
     sessionStub: {
@@ -253,4 +265,39 @@ test('visible results stay immediate and a queued result is dropped on navigatio
   f.navigate()
   f.show()
   assert.deepEqual(f.seen, ['附件已保存'])
+})
+
+test('collapse retires only the local status renderer and resumes the existing login or error page', () => {
+  for (const state of [{ login: {}, hint: '登录' }, { paintingError: true, hint: '请重试' }, { slow: '正在加载' }]) {
+    const { context, timers, calls } = shellFixture(() => Promise.resolve(), false, true)
+    const run = code => require('node:vm').runInContext(code, context)
+    let visible = true
+    Object.assign(context.panelStub, {
+      setTitle() {}, isVisible: () => visible, hide() { visible = false },
+      getContentSize: () => [240, 510]
+    })
+    context.panelStub.contentView.addChildView = () => {}
+    Object.assign(context.pageStub, state, { painted: !state.paintingError, downloads: {}, setBounds() {}, setVisible() {} })
+    Object.assign(context.pageStub.webContents, { getZoomFactor: () => 1, setZoomFactor() {} })
+    const initial = run('render(); controls')
+    assert.ok(initial)
+    run("command('hide')")
+    visible = true
+    run('panelShown()')
+    assert.equal(run('controls'), initial)
+    assert.equal(timers.size, 0)
+    run("command('hide'); render(); layout()")
+    assert.equal(timers.size, 1)
+    const [release, delay] = timers.entries().next().value
+    assert.equal(delay, 1200)
+    release()
+    initial.webContents.emit('did-finish-load')
+    assert.equal(run('render(); controls'), undefined)
+    assert.deepEqual(calls, ['controls closed'])
+    visible = true
+    run('panelShown()')
+    assert.equal(run('root'), context.pageStub)
+    assert.ok(run('controls') && run('controls') !== initial)
+    assert.equal(timers.size, 0)
+  }
 })

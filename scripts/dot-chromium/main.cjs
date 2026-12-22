@@ -132,8 +132,14 @@ async function checkpoint() {
   } catch { /* A retiring partition may already be closed. */ }
   try { await store.cookies.flushStore() } catch { /* Best effort before normal Electron shutdown. */ }
 }
-function concealed() {
+function concealed(hiding = false) {
   setPlaybackMuted(true)
+  // Only the local status strip can be discarded on collapse. Keep the
+  // existing grace period for quick switches, including during sign-in.
+  if (hiding && inBoard && !controlsParked) {
+    controlsParked = true
+    scheduleControlsRelease()
+  }
   // Muting playback does not end recording. Tear down an authorized
   // document, keeping the persistent website partition and the host intact.
   if (!revokeVoice() || quitting || !root) return
@@ -202,7 +208,7 @@ function show(frame) {
 function command(line) {
   if (line === 'quit') return finish()
   if (line === 'hide') {
-    concealed()
+    concealed(true)
     return panel.hide()
   }
   if (inBoard) {
@@ -218,8 +224,11 @@ function command(line) {
 }
 // The board usually has only one renderer. A short grace period avoids
 // process churn across login redirects and successive status changes.
-let controls, retire
+let controls, retire, controlsParked = false
 const shell = require('node:fs').readFileSync(path.join(__dirname, 'controls.html'), 'utf8')
+function scheduleControlsRelease() {
+  if (controls && !retire) retire = setTimeout(releaseControls, 1200)
+}
 function releaseControls() {
   clearTimeout(retire)
   retire = undefined
@@ -259,13 +268,13 @@ function layout() {
   const compact = compactBar(page)
   const top = !hasBar ? 0 : compact ? 36 : width < 300 ? 56 : 40
   if (controls) {
-    const needed = !page.painted || top > 0
+    const needed = !controlsParked && (!page.painted || top > 0)
     controls.setVisible(needed && !!controls.ready)
     if (needed) {
       clearTimeout(retire)
       retire = undefined
       controls.setBounds({ x: 0, y: 0, width, height: page.painted ? top : height })
-    } else if (!retire) retire = setTimeout(releaseControls, 1200)
+    } else scheduleControlsRelease()
   }
   page.setBounds({ x: 0, y: top, width, height: Math.max(1, height - top) })
   if (inBoard && !page.webContents.isDestroyed()) {
@@ -285,7 +294,7 @@ function render() {
   panel.setTitle(page.host ? 'dot · ' + page.host : 'Nearpane · dot')
   const action = message ? 'dismiss' : micAllowed ? 'revoke' : 'back'
   const loading = !page.painted && !page.paintingError
-  if (loading || label) ensureControls()
+  if (!controlsParked && (loading || label)) ensureControls()
   if (controls?.ready) controls.webContents.send('dot-status',
     notice || (popup ? '登录' : '正在打开 dot…'), label, loading, action, compactBar(page), !page.painted)
   page.setVisible(page.painted)
@@ -353,7 +362,11 @@ function showDownloadResult() {
   notify(result === 'completed' ? '附件已保存' : '附件下载中断，请重新下载。')
 }
 function panelShown() {
-  if (!panel.isVisible()) return
+  if (!panel.isVisible() || quitting) return
+  if (controlsParked) {
+    controlsParked = false
+    render()
+  }
   setPlaybackMuted(false)
   showDownloadResult()
 }
@@ -614,7 +627,7 @@ app.whenReady().then(() => {
   screen.on('display-removed', refit)
   screen.on('display-metrics-changed', refit)
   panel.on('focus', focusPage)
-  panel.on('hide', () => { if (!quitting) { concealed(); checkpoint() } })
+  panel.on('hide', () => { if (!quitting) { concealed(true); checkpoint() } })
   panel.on('show', panelShown)
   panel.on('resize', layout)
   panel.on('will-resize', () => { sized = true; beforeLogin = undefined })
