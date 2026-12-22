@@ -97,7 +97,8 @@ async function assertRelease(page, expected) {
       assert.equal(moduleLabel, 'Nearpane 模块与获取方式');
       assert.match(moduleOverview, /音乐板.*预装.*默认启用/);
       assert.match(moduleOverview, /截图板 Riftlet.*按需下载/);
-      assert.match(moduleOverview, /文件板.*内置.*默认关闭/);
+      assert.match(moduleOverview, /dot.*内置入口.*按需开启/);
+      assert.doesNotMatch(moduleOverview, /文件板.*内置.*默认关闭/);
       assert.match(moduleOverview, /记事本.*内置.*默认启用/);
       assert.match(moduleOverview, /待办板.*内置.*默认关闭/);
       await assertRelease(page, manifest);
@@ -144,7 +145,7 @@ async function assertRelease(page, expected) {
       await page.$eval('#custom .np-module-tasks button', b => b.click());
       assert(await page.$('#custom .np-module-tasks button:first-child.np-task-done'));
       const moduleHelp = await page.$$eval('#available a', all => all.map(a => a.getAttribute('href')));
-      assert.deepEqual(moduleHelp, ['music', 'riftlet', 'files', 'notebook', 'tasks'].map(id => 'help.html#' + id));
+      assert.deepEqual(moduleHelp, ['music', 'riftlet', 'dot', 'notebook', 'tasks'].map(id => 'help.html#' + id));
       const localAnchors = await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].map(link => link.getAttribute('href')).filter(href => href.length > 1));
       assert(await page.evaluate(anchors => anchors.every(id => document.getElementById(id.slice(1))), localAnchors), 'All in-page navigation targets must exist');
       const heroImageRequests = [];
