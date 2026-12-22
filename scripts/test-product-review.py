@@ -57,6 +57,36 @@ class ProductReviewTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "NP-MENU"):
                 review.priorities(root)
 
+    def test_shallow_review_includes_old_merged_and_unmerged_peers(self):
+        import os
+        script = Path(__file__).resolve().with_name("fetch-review-peers.sh")
+        with tempfile.TemporaryDirectory() as tmp:
+            origin, work = Path(tmp)/"origin", Path(tmp)/"review"
+            origin.mkdir()
+            def git(root, *args):
+                return subprocess.check_output(["git", "-c", "user.name=Test", "-c",
+                    "user.email=test@example.invalid", *args], cwd=root, text=True).strip()
+            git(origin, "init", "-q", "-b", "dev/stable-020")
+            git(origin, "config", "uploadpack.allowFilter", "true")
+            git(origin, "commit", "--allow-empty", "-qm", "fork")
+            fork = git(origin, "rev-parse", "HEAD")
+            git(origin, "branch", "dev/020-included")
+            git(origin, "branch", "dev/019-retired")
+            git(origin, "checkout", "-qb", "dev/020-pending")
+            git(origin, "commit", "--allow-empty", "-qm", "independent work")
+            git(origin, "checkout", "-q", "dev/stable-020")
+            for i in range(70):
+                git(origin, "commit", "--allow-empty", "-qm", str(i))
+            git(origin, "clone", "-q", "--depth=2", origin.as_uri(), str(work))
+            head = git(work, "rev-parse", "HEAD")
+            subprocess.run(["bash", str(script)], cwd=work, check=True,
+                           env=dict(os.environ, GITHUB_REF_NAME="dev/stable-020",
+                                    GITHUB_REF="refs/heads/dev/stable-020"))
+            for peer in ("included", "pending"):
+                self.assertEqual(git(work, "merge-base", "HEAD", "origin/dev/020-" + peer), fork)
+            self.assertFalse(git(work, "for-each-ref", "refs/remotes/origin/dev/019-*"))
+            self.assertEqual(git(work, "rev-parse", "HEAD"), head)
+
     def test_missing_guard_and_deleted_tests_across_branches(self):
         import os
         with tempfile.TemporaryDirectory() as tmp:
