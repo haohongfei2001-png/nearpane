@@ -139,7 +139,10 @@ function concealed(hiding = false) {
   setPlaybackMuted(true)
   // Only the local status strip can be discarded on collapse. Keep the
   // existing grace period for quick switches, including during sign-in.
-  if (hiding) pendingShow = undefined
+  if (hiding) {
+    pendingShow = undefined
+    rebuiltControls = false
+  }
   if (hiding && inBoard && !controlsParked) {
     controlsParked = true
     scheduleControlsRelease()
@@ -255,7 +258,7 @@ function command(line) {
 }
 // The board usually has only one renderer. A short grace period avoids
 // process churn across login redirects and successive status changes.
-let controls, retire, controlsParked = false
+let controls, retire, controlsParked = false, rebuiltControls = false
 let actionIdentity, actionRevision = 0
 const shell = require('node:fs').readFileSync(path.join(__dirname, 'controls.html'), 'utf8')
 function scheduleControlsRelease() {
@@ -269,7 +272,8 @@ function releaseControls() {
   const view = controls
   controls = undefined
   if (!panel.isDestroyed()) panel.contentView.removeChildView(view)
-  if (!view.webContents.isDestroyed()) view.webContents.close({ waitForBeforeUnload: false })
+  const wc = view.webContents
+  if (wc && !wc.isDestroyed()) wc.close({ waitForBeforeUnload: false })
 }
 function ensureControls() {
   if (controls) return
@@ -280,6 +284,25 @@ function ensureControls() {
   const wc = view.webContents
   view.setVisible(false)
   panel.contentView.addChildView(view, 0)
+  function lostControls() {
+    if (quitting || controls !== view) return
+    releaseControls()
+    // Only the local status strip may restart. Keep the conversation and
+    // its drafts in place, and do not loop if even the replacement fails.
+    if (!root || panel.isDestroyed()) return
+    if (!panel.isVisible() || interruptions.size || controlsParked) {
+      controlsParked = true
+      return
+    }
+    if (rebuiltControls) {
+      controlsParked = true
+      return
+    }
+    rebuiltControls = true
+    render()
+  }
+  wc.once('render-process-gone', lostControls)
+  wc.once('destroyed', lostControls)
   wc.on('will-navigate', e => e.preventDefault())
   wc.setWindowOpenHandler(() => ({ action: 'deny' }))
   wc.once('did-finish-load', () => {
@@ -524,7 +547,7 @@ function createPage(options = {}, child = false) {
     }
     if (page === active()) render()
   }
-  function failed() {
+  function failed(lost = false) {
     clearDelay()
     page.downloads = {}
     if (page === popup) resumeOpener(false)
@@ -532,7 +555,7 @@ function createPage(options = {}, child = false) {
     page.stalled = ''
     page.login = null
     page.paintingError = true
-    page.hint = '页面未能载入，请检查网络后重试。'
+    page.hint = lost ? '页面已中断，未发送的内容可能丢失。' : '页面未能载入，请检查网络后重试。'
     if (page === active()) render()
   }
   wc.on('did-start-navigation', e => { if (e.isMainFrame && !e.isSameDocument) started() })
@@ -565,7 +588,14 @@ function createPage(options = {}, child = false) {
     page.stalled = ''
     if (page === active()) render()
   })
-  wc.on('render-process-gone', failed)
+  wc.on('render-process-gone', () => {
+    if (quitting || (page !== root && page !== popup)) return
+    // The old document can no longer use its grant. Keep network failures
+    // separate: a failed navigation alone does not prove capture stopped.
+    if (page === root) revokeVoice()
+    if (page === active()) message = ''
+    failed(true)
+  })
   wc.on('destroyed', clearDelay)
   wc.on('will-attach-webview', event => event.preventDefault())
   wc.on('will-frame-navigate', event => {

@@ -121,7 +121,10 @@ async function requestSystemAudio() { return true }
       const ui = script => controls?.ready ? controls.webContents.executeJavaScript(script) : Promise.resolve('')
       if (!await ui("document.getElementById('note').textContent.length > 0")) throw Error('no controls')
       console.log('controls ready (ms)', Date.now() - time)
-      if (process.env.DOT_FIXTURE !== 'return') return
+      if (process.env.DOT_FIXTURE !== 'return') {
+        await fetch(require('./policy.cjs').base + '/qa-controls-ready')
+        return
+      }
       const check = async (fn, why, ms = 2200) => {
         const deadline = Date.now() + ms
         while (!(await fn())) {
@@ -218,6 +221,26 @@ async function requestSystemAudio() { return true }
       await back
       if (wc.getURL() !== home || root.getBounds().y !== 0) throw Error('failed to recover')
       console.log('PASS image success and 404, one choice, pending action and host return')
+      // Local event injection before the first media request. The document has
+      // a simulated grant but no live device. Do not crash a system process.
+      if (wc.getURL() !== home || !home.startsWith('http://localhost:')) throw Error('not loopback')
+      micAllowed = true
+      notify('附件已保存')
+      wc.emit('render-process-gone', {}, {reason:'crashed'})
+      await check(async () => !micAllowed && !message && !root.painted &&
+        await localAction() === '重新打开', 'dead chat kept its old grant or notice')
+      await new Promise(r => setTimeout(r, 80))
+      if (root.painted || !root.paintingError) throw Error('unexpected retry')
+      const again = require('node:events').once(wc, 'did-finish-load')
+      await ui("document.getElementById('return').click()")
+      await again
+      await check(() => root.painted && !root.paintingError && !micAllowed, 'explicit recovery failed')
+      // The synthetic home alternates between a saved marker and an opener.
+      // A third visit presents the opener again. Dismiss it through the UI.
+      await check(async () => popup?.painted && await localAction() === '返回', 'missing opener on recovery')
+      await ui("document.getElementById('return').click()")
+      await check(() => !popup && root.webContents === wc && !micAllowed, 'recovery opener stuck')
+      console.log('PASS simulated renderer loss retires page grant until explicit reopen')
       const delayedImage = wc.loadURL(base + '/auth/delayed')
       await require('node:events').once(wc, 'dom-ready')
       await check(() => root.painted && wc.isLoading(), 'slow image blocked form', 650)
@@ -447,6 +470,15 @@ async function requestSystemAudio() { return true }
           !await wc.executeJavaScript("qaStream.getAudioTracks()[0].readyState === 'live'"))
         throw Error('expired dismiss hit the replacement revoke button')
       console.log('PASS an expired notice cannot revoke voice or reload the conversation')
+      // Only the isolated fixture's local, script-free status strip is lost.
+      const former = controls.webContents
+      former.emit('render-process-gone', {}, {reason: 'crashed'})
+      await check(async () => controls?.webContents !== former && await localAction() === '撤销并重载',
+        'lost status strip left no way to stop voice')
+      if (!former.isDestroyed() || root?.webContents !== wc || !micAllowed ||
+          !await sameDraft() || !await wc.executeJavaScript("qaStream.getAudioTracks()[0].readyState === 'live'"))
+        throw Error('recovery replaced the chat or lost the voice control')
+      console.log('PASS recovered local controls without closing the chat or touching the draft')
       // A nonempty Opus container can encode silence. Check the decoded
       // waveform on a second loopback peer, with no signaling service, no
       // external ICE servers, no physical microphone and no speaker output.
@@ -547,6 +579,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     tag = 'fixture' + uuid.uuid4().hex
     outcome = threading.Event()
+    status_ready = threading.Event()
     restored = threading.Event()
     results = []
     class Page(BaseHTTPRequestHandler):
@@ -611,6 +644,9 @@ if __name__ == '__main__':
                 body = """<script>if (window.opener) {
                     window.opener.postMessage('ok',location.origin); window.close()
                 }</script>"""
+            elif self.path == '/qa-controls-ready':
+                status_ready.set()
+                body = 'ok'
             elif self.path in ['/opener','/stored']:
                 results.append(self.path)
                 outcome.set()
@@ -647,10 +683,14 @@ if __name__ == '__main__':
         raise SystemExit(0)
     for attempt in range(2):
         outcome.clear()
+        status_ready.clear()
         with subprocess.Popen([exe, str(server.server_port)], stdin=subprocess.PIPE) as child:
             try:
-                if not outcome.wait(10):
-                    raise RuntimeError((child.poll(),results))
+                # A warm website may finish before the independent strip.
+                # Do not send quit until both report in the same 10 s budget.
+                deadline = time.monotonic() + 10
+                if not outcome.wait(10) or not status_ready.wait(max(0, deadline - time.monotonic())):
+                    raise RuntimeError((child.poll(), results, status_ready.is_set()))
                 if not attempt:
                     # A second host must not open the same profile while the
                     # first instance owns it. Swift can retry only this exit.

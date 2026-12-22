@@ -399,3 +399,30 @@ test('status button keeps each press bound to its original action', () => {
   events.click()
   assert.deepEqual(clicks.at(-1), ['dot-return', 'revoke', 3])
 })
+
+test('a crashed local status strip is replaced once without reopening the website', () => {
+  const { context, calls } = shellFixture(() => Promise.resolve(), true, true)
+  const run = code => require('node:vm').runInContext(code, context)
+  Object.assign(context.panelStub, {
+    setTitle() {}, isVisible: () => true, getContentSize: () => [240, 510]
+  })
+  context.panelStub.contentView.addChildView = () => {}
+  Object.assign(context.pageStub, { painted: true, downloads: {}, setBounds() {}, setVisible() {} })
+  Object.assign(context.pageStub.webContents, { getZoomFactor: () => 1, setZoomFactor() {} })
+  const first = run('render(); controls')
+  const revision = run('actionRevision')
+  first.webContents.emit('render-process-gone', {}, { reason: 'crashed' })
+  const second = run('controls')
+  assert.ok(second && second !== first)
+  assert.ok(run('actionRevision') > revision)
+  first.webContents.emit('destroyed')
+  assert.equal(run('controls'), second)
+  assert.equal(run('root'), context.pageStub)
+  assert.equal(run('micAllowed'), true)
+  // No infinite respawn if the replacement cannot start.
+  second.webContents.emit('render-process-gone', {}, { reason: 'launch-failed' })
+  assert.equal(run('controls'), undefined)
+  assert.deepEqual(calls, ['controls closed', 'controls closed'])
+  run("micAllowed = false; root.hint = '登录'; concealed(true); panelShown()")
+  assert.ok(run('controls'))
+})
