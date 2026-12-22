@@ -4,6 +4,7 @@ import os
 import SQLite3
 import Testing
 @testable import NearpaneHost
+@testable import NearpaneCore
 
 struct ArchiveTransferIntegrityTests {
     private func fixture(_ run: (URL, URL) throws -> Void) throws {
@@ -143,6 +144,67 @@ struct ArchiveTransferIntegrityTests {
         let off = try #require(panel.historyChange)
         #expect(await off.value)
         #expect(!archive.historyEnabled)
+    }
+
+    @MainActor @Test func backupRequiresTheCurrentModuleChoiceEvenAfterASaveFailure() async throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: base) }
+        let root = base.appendingPathComponent("source/Nearpane")
+        let target = base.appendingPathComponent("target")
+        try fm.createDirectory(at: target, withIntermediateDirectories: true)
+        let blocked = OSAllocatedUnfairLock(initialState: false)
+        let store = FileConfigurationStore(url: root.appendingPathComponent("host-configuration.json"),
+                                           activeProfile: true, beforeWrite: {
+            if blocked.withLock({ $0 }) { throw CocoaError(.fileWriteOutOfSpace) }
+        })
+        var initial = HostConfiguration()
+        initial.modules = [.init(id: BuiltinCatalog.memo, enabled: true)]
+        try await store.save(initial)
+        let host = HostSession(store: store, publicRelease: true)
+        await host.start()
+        defer { host.stop() }
+        let panel = NearpaneDataPanel()
+        panel.testDestination = target
+        defer { panel.hide() }
+        panel.configure(root: root, host: host) { true }
+        func backup() async throws -> [URL] {
+            panel.backup()
+            for _ in 0..<200 where panel.isTransferring { try await Task.sleep(for: .milliseconds(5)) }
+            try #require(!panel.isTransferring)
+            return try fm.contentsOfDirectory(at: target, includingPropertiesForKeys: nil)
+        }
+
+        panel.backup()
+        panel.stop()
+        for _ in 0..<200 where panel.isTransferring { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(panel.transferMessage.contains("已取消"))
+        #expect(try fm.contentsOfDirectory(atPath: target.path).isEmpty)
+
+        blocked.withLock { $0 = true }
+        try #require(await host.handle(.setEnabled(BuiltinCatalog.memo, false)) == .rejected(.configurationWriteFailed))
+        let rejected = try await backup()
+        #expect(rejected.isEmpty)
+        #expect(panel.transferMessage.contains("设置") && !panel.transferMessage.contains("记事本"))
+        #expect(try await store.load().modules.first(where: { $0.id == BuiltinCatalog.memo })?.enabled == true)
+        blocked.withLock { $0 = false }
+        let saved = try await backup()
+        #expect(saved.count == 1)
+        let result = try #require(saved.first)
+        let copy = FileConfigurationStore(url: result.appendingPathComponent("Nearpane/host-configuration.json"))
+        #expect(try await copy.load().modules.first(where: { $0.id == BuiltinCatalog.memo })?.enabled == false)
+        #expect(try await store.load().modules.first(where: { $0.id == BuiltinCatalog.memo })?.enabled == false)
+        // A rejected placement never became live. It must not block the
+        // next copy or override the previous durable choice.
+        let edge = host.configuration.edge
+        blocked.withLock { $0 = true }
+        try #require(await host.setPlacement(edge: edge == .right ? .left : .right, displayID: nil) == false)
+        let next = try await backup()
+        #expect(next.count == 2)
+        let other = try #require(next.first { $0 != result })
+        let second = FileConfigurationStore(url: other.appendingPathComponent("Nearpane/host-configuration.json"))
+        #expect(try await second.load().edge == edge)
+        #expect(host.isRunning)
     }
 
     @MainActor @Test func cancelledPreparationEndsTransferAndAllowsImmediateRetry() async throws {

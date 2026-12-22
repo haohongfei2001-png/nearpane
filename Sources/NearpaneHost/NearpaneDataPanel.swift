@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import NearpaneUI
+import NearpaneCore
 
 private actor DailyNotebookRecovery {
     func change(_ archive: PersonalArchive, enabled: Bool) throws {
@@ -23,6 +24,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     private weak var window: NSWindow?
     private var picker: NSOpenPanel?
     private var archive: PersonalArchive?
+    private weak var configurationHost: HostSession?
     private var prepare: (@MainActor () async -> Bool)?
     private var acceptsWrites: @MainActor () -> Bool = { true }
     private(set) var historyChange: Task<Bool, Never>?
@@ -51,11 +53,12 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     var transferMessage: String { status }
 #endif
 
-    func configure(root: URL, acceptsWrites: @escaping @MainActor () -> Bool = { true },
+    func configure(root: URL, host: HostSession? = nil, acceptsWrites: @escaping @MainActor () -> Bool = { true },
                    prepare: @escaping @MainActor () async -> Bool) {
         hide()
         self.acceptsWrites = acceptsWrites
         archive = PersonalArchive(root: root)
+        configurationHost = host
         self.prepare = prepare
         schedule()
     }
@@ -217,9 +220,18 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
                     operation = nil
                 }
             }
-            if flush {
+            guard generation == epoch else { return }
+            if flush, !Task.isCancelled {
                 guard await prepare?() == true else {
-                    if generation == epoch { message("记事本仍有未保存的内容。请重试保存后再备份。", warning: true) }
+                    if generation == epoch { message("记事本或待办仍有未保存的内容。请重试保存后再备份。", warning: true) }
+                    return
+                }
+                // A consistent copy of the old configuration can still lose a
+                // live module choice. Drain the same ordered writer as quit,
+                // without stopping the host or replaying rejected changes.
+                if !Task.isCancelled, generation == epoch, let host = configurationHost,
+                   !(await host.finishConfigurationSaving(retryFailed: true)) {
+                    if generation == epoch { message("设置尚未保存。请检查磁盘空间和写入权限后再备份。", warning: true) }
                     return
                 }
             }

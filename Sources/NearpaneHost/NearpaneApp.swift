@@ -799,14 +799,6 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             modules.setPresentationPause(active: true, privacy: presentationPause.isPrivate,
                                          pauseAvoidance: presentationPause.pausesAvoidance)
         }
-        NearpaneDataPanel.shared.configure(root: support.appendingPathComponent("Nearpane", isDirectory: true),
-            acceptsWrites: { [weak self] in
-                guard let self else { return false }
-                return self.terminationTask == nil && !self.terminationCommitted
-            }) { [weak modules] in
-            await modules?.finishNotebookSaving() ?? false
-        }
-        NearpaneDataPanel.shared.writingModules = modules
         connectManagementNavigation(modules)
         if independent { modules.connectIndependentStageObservation() }
         if let selectionService, testSession == nil, candidate, let id = UUID(uuidString: support.lastPathComponent) {
@@ -844,6 +836,14 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         let session = modules.makeHost(store: store, provider: provider)
         host = session
+        NearpaneDataPanel.shared.configure(root: support.appendingPathComponent("Nearpane", isDirectory: true),
+            host: session, acceptsWrites: { [weak self] in
+                guard let self else { return false }
+                return self.terminationTask == nil && !self.terminationCommitted
+            }) { [weak modules] in
+            await modules?.finishNotebookSaving() ?? false
+        }
+        NearpaneDataPanel.shared.writingModules = modules
         session.usage.startRelease(exclude: testSession != nil || independent || !activeProfile || passiveDisplayID != nil)
         session.setDesktopPause(.screensAsleep, paused: desktopAvailability.desktopAsleep)
         session.setDesktopPause(.inactiveSession, paused: desktopAvailability.sessionRestricted || presentationPause.isActive)
