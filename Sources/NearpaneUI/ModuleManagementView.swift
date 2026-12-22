@@ -81,6 +81,8 @@ struct ModuleManagementView: View {
         }
     }
 
+    private let columns = [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)]
+    @Environment(\.workbenchCompact) private var compact
     private var moduleList: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
@@ -93,20 +95,24 @@ struct ModuleManagementView: View {
                     switch section {
                     case .enabled:
                         VStack(alignment: .leading, spacing: 7) {
-                            sectionHeader("已启用", count: enabled.count, detail: enabled.count > 1 ? "拖动调整按钮顺序" : nil, resetOrder: enabled.count > 1)
+                            if !host.isPublicRelease {
+                                sectionHeader("已启用", count: enabled.count, detail: nil, resetOrder: enabled.count > 1)
+                            }
                             if enabled.isEmpty {
                                 MainWindowEmptyState(symbol: "rectangle.righthalf.inset.filled", title: "选择你的第一个工具",
                                                      message: host.isPublicRelease ? "从下方启用需要的模块，侧栏会随内容自然展开。" : "从下方启用语音、截图或歌词，侧栏会随内容自然展开。")
                                     .frame(height: 134)
                             } else {
                                 VStack(spacing: 0) {
-                                    ForEach(enabled) { manifest in
-                                        row(manifest, enabled: true, movable: true)
+                                    LazyVGrid(columns: columns, spacing: 16) {
+                                        ForEach(enabled) { manifest in
+                                            row(manifest, enabled: true, movable: DualSurfacePolicy.hasButton(manifest.id))
+                                        }
                                     }
                                     Color.clear.frame(height: 12)
                                         .contentShape(Rectangle())
                                         .dropDestination(for: String.self) { ids, _ in
-                                            guard let id = ids.first, enabled.contains(where: { $0.id == id }) else { return false }
+                                            guard let id = ids.first, DualSurfacePolicy.hasButton(id), enabled.contains(where: { $0.id == id }) else { return false }
                                             Task { await host.moveModule(id, before: nil) }
                                             return true // The drop is accepted; its save result remains asynchronous.
                                         }
@@ -118,21 +124,23 @@ struct ModuleManagementView: View {
                         if !available.isEmpty {
                             VStack(alignment: .leading, spacing: 7) {
                                 sectionHeader("可安装", count: available.count, detail: "按需添加")
-                                ForEach(available) { manifest in row(manifest, enabled: false, movable: false) }
+                                LazyVGrid(columns: columns, spacing: 16) {
+                                    ForEach(available) { manifest in row(manifest, enabled: false, movable: false) }
+                                }
                             }
                         }
                     case .disabled:
                         if !disabled.isEmpty {
                             VStack(alignment: .leading, spacing: 7) {
                                 sectionHeader("未启用", count: disabled.count, detail: "随时添加")
-                                VStack(spacing: 0) {
+                                LazyVGrid(columns: columns, spacing: 16) {
                                     ForEach(disabled) { manifest in row(manifest, enabled: false, movable: false) }
                                 }
                             }
                         }
                     }
                 }
-            }.padding(.horizontal, 28).padding(.bottom, 28)
+            }.padding(.horizontal, compact ? 22 : 34).padding(.bottom, 28)
         }
         .scrollIndicators(.never)
         .accessibilityIdentifier("module-management")
@@ -174,6 +182,8 @@ struct ModuleManagementView: View {
 }
 
 private struct ModuleManagementRow: View {
+    @Environment(\.workbenchCompact) private var compact
+    private var previewHeight: CGFloat { compact ? 74 : 94 }
     let host: HostSession
     let modules: EmbeddedModules?
     let switches: ModuleSwitchCoordinator
@@ -194,7 +204,7 @@ private struct ModuleManagementRow: View {
     }
     private var orderedEnabledIDs: [String] {
         host.registry.preferences.filter {
-            $0.enabled && (!PublicReleasePreset.moduleIDs.contains($0.id) ||
+            $0.enabled && DualSurfacePolicy.hasButton($0.id) && (!PublicReleasePreset.moduleIDs.contains($0.id) ||
                 (modules?.installation?.isInstalled($0.id) ?? true))
         }.map(\.id)
     }
@@ -219,63 +229,158 @@ private struct ModuleManagementRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 14) {
-            if movable {
-                detail.draggable(manifest.id) {
-                    Label(ModulePresentation.title(manifest), systemImage: manifest.symbol)
-                        .padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 7) {
+                detail
+                if let installation = modules?.installation, PublicReleasePreset.moduleIDs.contains(manifest.id) {
+                    OfficialModuleControls(host: host, modules: modules, switches: switches, installation: installation, id: manifest.id, moduleTitle: ModulePresentation.title(manifest))
+                } else {
+                Toggle("启用" + ModulePresentation.title(manifest), isOn: Binding(get: {
+                    host.registry.preferences.first(where: { $0.id == manifest.id })?.enabled == true
+                }, set: { value in Task { await switches.setEnabled(manifest.id, value, host: host, modules: modules) } }))
+                .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                .disabled(switches.changing.contains(manifest.id))
+                .accessibilityIdentifier("module-enabled-" + manifest.id)
                 }
-            } else { detail }
-            if let openHistory {
-                Button("查看历史资料", action: openHistory)
-                    .controlSize(.small)
-                    .accessibilityIdentifier("module-history-" + manifest.id)
             }
-            if enabled && host.registry.states[manifest.id] == .degraded {
-                Button("重试") { Task { await switches.setEnabled(manifest.id, true, host: host, modules: modules) } }
-                    .controlSize(.small).accessibilityIdentifier("module-retry-" + manifest.id)
-            }
-            if showsFavoriteChoice {
-                let favorites = DualSurfacePolicy.favorites(host.registry.preferences)
-                let isFavorite = favorites.contains { $0.id == manifest.id }
-                let favoriteCount = favorites.count
-                Button {
-                    Task { _ = await host.setFavorite(manifest.id, !isFavorite) }
-                } label: {
-                    Image(systemName: isFavorite ? "pin.fill" : "pin")
-                        .font(.system(size: 13, weight: .medium))
-                        .frame(width: 26, height: 26)
-                        .contentShape(Rectangle())
+            if enabled {
+                if hasDestination && (manifest.id == BuiltinCatalog.memo || manifest.id == BuiltinCatalog.screenshots) {
+                    Button { if hasDestination { open(manifest.id) } } label: {
+                        previewBody.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(manifest.id == BuiltinCatalog.memo ? "继续写作" : "查看截图仓库")
+                    .accessibilityIdentifier("module-preview-" + manifest.id)
+                } else {
+                    previewBody.background {
+                        if manifest.id == BuiltinCatalog.tasks, let notebook = modules?.notebook {
+                            TaskUndoContext(history: notebook.taskRecovery)
+                        }
+                    }
                 }
-                .buttonStyle(.plain)
-                .help(isFavorite ? "从常用按钮移除" :
-                    (favoriteCount >= DualSurfacePolicy.favoriteLimit ? "加入常用按钮并替换最后一个常用入口" : "加入常用按钮"))
-                .accessibilityLabel(isFavorite ? "从常用按钮移除" : "加入常用按钮")
-                .accessibilityIdentifier("module-favorite-" + manifest.id)
             }
-            if let installation = modules?.installation, PublicReleasePreset.moduleIDs.contains(manifest.id) {
-                OfficialModuleControls(host: host, modules: modules, switches: switches, installation: installation, id: manifest.id, moduleTitle: ModulePresentation.title(manifest))
-            } else {
-            Toggle("启用" + ModulePresentation.title(manifest), isOn: Binding(get: {
-                host.registry.preferences.first(where: { $0.id == manifest.id })?.enabled == true
-            }, set: { value in Task { await switches.setEnabled(manifest.id, value, host: host, modules: modules) } }))
-            .labelsHidden().toggleStyle(.switch).controlSize(.small)
-            .disabled(switches.changing.contains(manifest.id))
-            .accessibilityIdentifier("module-enabled-" + manifest.id)
-            }
+            HStack(spacing: 6) {
+                if movable {
+                    Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
+                        .frame(width: 30, height: 26).contentShape(Rectangle())
+                        .draggable(manifest.id) {
+                            Label(ModulePresentation.title(manifest), systemImage: manifest.symbol)
+                                .padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                        }
+                        .help("拖动调整按钮顺序").accessibilityLabel("拖动调整按钮顺序")
+                }
+                if enabled, manifest.id == BuiltinCatalog.tasks, let notebook = modules?.notebook {
+                    TaskRecoveryNotice(notebook: notebook)
+                }
+                Spacer(minLength: 0)
+                if let openHistory {
+                    Button("查看历史资料", action: openHistory)
+                        .controlSize(.small)
+                        .accessibilityIdentifier("module-history-" + manifest.id)
+                }
+                if enabled && host.registry.states[manifest.id] == .degraded {
+                    Button("重试") { Task { await switches.setEnabled(manifest.id, true, host: host, modules: modules) } }
+                        .controlSize(.small).accessibilityIdentifier("module-retry-" + manifest.id)
+                }
+                if showsFavoriteChoice {
+                    let favorites = DualSurfacePolicy.favorites(host.registry.preferences)
+                    let isFavorite = favorites.contains { $0.id == manifest.id }
+                    let favoriteCount = favorites.count
+                    Button {
+                        Task { _ = await host.setFavorite(manifest.id, !isFavorite) }
+                    } label: {
+                        Image(systemName: isFavorite ? "pin.fill" : "pin")
+                            .font(.system(size: 13, weight: .medium))
+                            .frame(width: 26, height: 26)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(isFavorite ? "从常用按钮移除" :
+                        (favoriteCount >= DualSurfacePolicy.favoriteLimit ? "加入常用按钮并替换最后一个常用入口" : "加入常用按钮"))
+                    .accessibilityLabel(isFavorite ? "从常用按钮移除" : "加入常用按钮")
+                    .accessibilityIdentifier("module-favorite-" + manifest.id)
+                }
+                if movable {
+                    Menu {
+                        Button("上移") { move(.up) }.disabled(!canMove(.up))
+                        Button("下移") { move(.down) }.disabled(!canMove(.down))
+                        Divider()
+                        Button("恢复默认排列") { Task { await host.restoreDefaultModuleOrder() } }
+                    } label: {
+                        Image(systemName: "ellipsis").frame(width: 26, height: 26).contentShape(Rectangle())
+                    }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                        .accessibilityLabel("调整" + ModulePresentation.title(manifest) + "顺序")
+                }
+            }.frame(minHeight: enabled ? 26 : 0)
         }
-        .padding(.vertical, 16)
-        .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1) }
+        .frame(minHeight: enabled ? 164 : 80, alignment: .top)
+        .padding(17)
+        .background(Color(nsColor: .textBackgroundColor).opacity(0.64), in: RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.primary.opacity(0.075), lineWidth: 0.7))
         .overlay(alignment: .top) {
             if targeted { RoundedRectangle(cornerRadius: 1).fill(host.configuration.accent.color).frame(height: 2) }
         }
         .contentShape(Rectangle())
         .dropDestination(for: String.self) { ids, _ in
-            guard movable, let id = ids.first, id != manifest.id,
+            guard movable, let id = ids.first, id != manifest.id, DualSurfacePolicy.hasButton(id),
                   host.registry.preferences.contains(where: { $0.id == id && $0.enabled }) else { return false }
             Task { await host.moveModule(id, before: manifest.id) }
             return true
         } isTargeted: { targeted = movable && $0 }
+    }
+
+    private var previewBody: some View {
+        preview.frame(maxWidth: .infinity, minHeight: previewHeight, maxHeight: previewHeight, alignment: .leading)
+            .clipped()
+    }
+
+    @ViewBuilder private var preview: some View {
+        if let modules {
+            switch manifest.id {
+            case BuiltinCatalog.memo:
+                let notebook = modules.notebook
+                if notebook.readable {
+                    let excerpt = notebook.continuousText.suffix(240).split(separator: "\n").suffix(3)
+                    Text(excerpt.isEmpty ? "还没有记录" : excerpt.joined(separator: "\n"))
+                        .lineSpacing(6).lineLimit(compact ? 3 : 4).font(.system(size: 13))
+                } else { Text("暂时无法读取").foregroundStyle(.secondary) }
+            case BuiltinCatalog.tasks:
+                let notebook = modules.notebook
+                let tasks = Array(notebook.currentTasks.lazy.filter { !$0.isEmpty }.prefix(3))
+                if !notebook.readable { Text("暂时无法读取").foregroundStyle(.secondary) }
+                else if tasks.isEmpty { Text("没有未完成的待办").foregroundStyle(.secondary) }
+                else {
+                    VStack(alignment: .leading, spacing: compact ? 0 : 3) {
+                        ForEach(tasks) { task in
+                            HStack(spacing: 6) {
+                                NativeActionButton(symbol: "circle", label: "标为完成，" + task.body,
+                                    identifier: "module-complete-" + task.id.uuidString, symbolSize: 15,
+                                    windowAction: { window in
+                                        // A delayed press must never reopen an already finished task.
+                                        guard let live = notebook.record(task.id), !live.isEmpty,
+                                              !live.isCompleted, hasDestination else { return false }
+                                        NotebookTextEditor.finishMarkedText(matching: { $0 == "task-board-editor-" + task.id.uuidString })
+                                        notebook.taskRecovery.takeFocus(in: window)
+                                        return notebook.taskRecovery.toggleCompletion(task.id)
+                                    })
+                                    .frame(width: 24, height: compact ? 24 : 28)
+                                    .disabled(!hasDestination)
+                                Text(task.body).lineLimit(1).accessibilityHidden(true)
+                            }
+                        }
+                    }
+                }
+            #if canImport(NearpaneTray)
+            case BuiltinCatalog.screenshots:
+                TrayModulePreview(module: modules.tray)
+            #endif
+            #if canImport(NearpaneLyricsModule)
+            case BuiltinCatalog.lyrics:
+                if let lyrics = modules.lyrics { ModuleSongPreview(model: lyrics.module.model) }
+            #endif
+            default: Text(manifest.summary).font(.callout).foregroundStyle(.secondary).lineLimit(3)
+            }
+        }
     }
 
     private var detail: some View {
@@ -324,28 +429,35 @@ private struct ModuleManagementRow: View {
     }
 
     private var detailLabel: some View {
-        HStack(spacing: 14) {
-            Image(systemName: manifest.symbol)
-                .font(.system(size: 20, weight: .regular))
-                .foregroundStyle(enabled ? host.configuration.accent.color : .secondary)
-                .frame(width: 38, height: 38)
-                .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+        HStack(spacing: 9) {
+            WorkbenchGlyph(.module(manifest.id), size: 23, fallback: manifest.symbol)
+                .foregroundStyle(enabled ? Color.primary : .secondary)
+                .frame(width: 40, height: 40)
+                .background(.primary.opacity(0.028), in: Circle())
+                .overlay(Circle().strokeBorder(.primary.opacity(0.10), lineWidth: 0.6))
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 8) {
-                    Text(ModulePresentation.title(manifest)).font(.system(size: 14, weight: .semibold))
+                    Text(ModulePresentation.title(manifest)).font(.system(size: 15, weight: .semibold)).lineLimit(1).fixedSize()
                     if let state = ModulePresentation.status(host.registry.states[manifest.id] ?? .available) {
                         Text(state).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
                     } else if showsFavoriteChoice && !DualSurfacePolicy.favorites(host.registry.preferences).contains(where: { $0.id == manifest.id }) {
                         Text("更多").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
                     }
                 }
-                Text(manifest.summary).font(.system(size: 12)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true).lineLimit(2)
+                if !enabled {
+                    Text(manifest.summary).font(.system(size: 11)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true).lineLimit(2)
+                } else if manifest.id == BuiltinCatalog.tasks, let notebook = modules?.notebook, notebook.readable {
+                    Text("\(notebook.currentTasks.filter { !$0.isEmpty }.count) 项未完成").font(.caption).foregroundStyle(.secondary)
+                } else if manifest.id == BuiltinCatalog.memo {
+                    Text("连续记录").font(.caption).foregroundStyle(.secondary)
+                } else if manifest.id == BuiltinCatalog.screenshots {
+                    Text("最近截图").font(.caption).foregroundStyle(.secondary)
+                } else if manifest.id == BuiltinCatalog.lyrics {
+                    Text("播放时自动显示").font(.caption).foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: 2)
-            if hasDestination {
-                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
-            }
         }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }
 }

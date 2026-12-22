@@ -15,9 +15,9 @@ private actor DailyNotebookRecovery {
 /// This panel deliberately has no delete operation and no path into a live
 /// database. Recovery uses an independent, verified directory in Finder.
 @MainActor
-final class NearpaneDataPanel: NSObject, NSWindowDelegate, ObservableObject {
+final class NearpaneDataPanel: NSObject, ObservableObject {
     static let shared = NearpaneDataPanel()
-    private var window: NSWindow?
+    private weak var window: NSWindow?
     private var picker: NSOpenPanel?
     private var archive: PersonalArchive?
     private var prepare: (@MainActor () async -> Bool)?
@@ -97,29 +97,18 @@ final class NearpaneDataPanel: NSObject, NSWindowDelegate, ObservableObject {
         NSWorkspace.shared.open(archive.history)
     }
 
-    func show(attachedTo parent: NSWindow?) {
-        guard let parent, parent.attachedSheet == nil, archive != nil, window == nil else { return }
-        let panel = NSWindow(contentViewController: NSHostingController(rootView: DataStorageView(model: self)))
-        panel.title = "数据与存储"
-        panel.styleMask = [.titled]
-        panel.isReleasedWhenClosed = false
-        panel.delegate = self
-        window = panel
-        parent.beginSheet(panel) { [weak self, weak panel] _ in
-            guard let self, let panel, self.window === panel else { return }
-            self.reset()
-            self.window = nil
+    // The retained host owns the window. Leaving this page must not cancel
+    // an in-flight copy or recreate its progress model.
+    func content(in parent: NSWindow) -> some View {
+        ScrollView {
+            DataStorageView(model: self).frame(maxWidth: .infinity, alignment: .leading)
+        }.onAppear { [weak parent] in
+            self.window = parent
+            if !self.busy && self.report == nil { self.refresh() }
         }
-        refresh()
     }
 
     func hide() {
-        reset()
-        if let window { window.sheetParent?.endSheet(window) }
-        window = nil
-    }
-
-    func windowWillClose(_ notification: Notification) {
         reset()
         window = nil
     }
@@ -266,7 +255,7 @@ private struct DataStorageView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
             HStack {
-                Text("数据与存储").font(.title2.weight(.semibold))
+                Text("资料占用").font(.headline)
                 Spacer()
                 if let report = model.report {
                     Text(ByteCountFormatter.string(fromByteCount: report.size, countStyle: .file))
@@ -274,7 +263,6 @@ private struct DataStorageView: View {
                 }
                 Button("刷新", systemImage: "arrow.clockwise") { model.refresh() }
                     .labelStyle(.iconOnly).disabled(model.busy)
-                Button("完成") { model.hide() }.keyboardShortcut(.cancelAction).disabled(model.busy)
             }
             if let available = model.report?.free {
                 Text("磁盘可用 " + ByteCountFormatter.string(fromByteCount: available, countStyle: .file))
@@ -339,6 +327,6 @@ private struct DataStorageView: View {
                     Button("在访达中查看") { NSWorkspace.shared.activateFileViewerSelecting([result]) }
                 }
             }.font(.callout).frame(minHeight: 36)
-        }.padding(22).frame(width: 530)
+        }.padding(.horizontal, 26).padding(.bottom, 22)
     }
 }

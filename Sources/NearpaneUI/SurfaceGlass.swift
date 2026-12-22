@@ -256,20 +256,16 @@ struct SurfaceGlassRendering: View {
         let refined = role == .controls || role == .reading
         let edgeStrength = reduceTransparency ? 1 : appearance.materialOpacity
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        let rimStrength = edgeStrength * (role == .space ? 0.8 : 1)
-        let rim = LinearGradient(colors: [
-            Color.white.opacity((dark ? 0.29 : 0.81) * rimStrength),
-            Color.white.opacity((dark ? 0.10 : 0.32) * rimStrength),
-            Color.black.opacity((dark ? 0.24 : 0.10) * rimStrength)
-        ], startPoint: .topLeading, endPoint: .bottomTrailing)
+        let edge = Color.primary.opacity((dark ? 0.17 : 0.105) * edgeStrength)
         ZStack {
             if appearance.materialOpacity > 0 {
                 SurfaceCardMaterial(radius: radius, opacity: appearance.materialOpacity,
                                     material: refined ? .sidebar : .underWindowBackground)
             }
             if appearance.washes.count > 1 {
-                shape.fill(LinearGradient(colors: appearance.washes.map { appearance.tint.opacity($0) },
-                                          startPoint: .topLeading, endPoint: .bottomTrailing))
+                // A single even veil, keeping the user's transparency endpoints intact.
+                let alpha = appearance.washes.reduce(0, +) / Double(appearance.washes.count)
+                shape.fill(appearance.tint.opacity(alpha))
             } else {
                 shape.fill(appearance.tint.opacity(appearance.opacity))
             }
@@ -279,12 +275,10 @@ struct SurfaceGlassRendering: View {
                 if increasedContrast {
                     shape.strokeBorder(Color.primary.opacity(0.65), lineWidth: 1)
                 } else {
-                    // One directional, neutral rim replaces the two uniform
-                    // stacked outlines; its lower edge recedes into the desk.
-                    shape.strokeBorder(rim, lineWidth: max(refined ? 0.75 : 0, 1 / max(1, displayScale)))
+                    shape.strokeBorder(edge, lineWidth: max(0.65, 1 / max(1, displayScale)))
                 }
             }
-            .shadow(color: .black.opacity((dark ? 0.12 : 0.065) * edgeStrength), radius: 5, y: 2)
+            .shadow(color: .black.opacity((dark ? 0.10 : 0.045) * edgeStrength), radius: 5, y: 2)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

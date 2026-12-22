@@ -162,8 +162,8 @@ enum SettingsModuleLifecycleAcceptance {
             pictures.append(try await UnifiedWorkbenchAcceptance.capture(target ?? window, name: name, to: output))
         }
         func openArchive(_ page: String) async throws {
-            if navigation.selectedSectionIdentifier != "library" {
-                try await action("main-nav-library", "open-library-for-" + page) { navigation.selectedSectionIdentifier == "library" }
+            if navigation.selectedSectionIdentifier == "settings" {
+                try await action("main-go-back", "exit-settings-for-" + page) { navigation.selectedSectionIdentifier != "settings" }
             }
             if navigation.selectedPageIdentifier != page {
                 try await action("settings-nav-" + page, "open-archive-" + page) { navigation.selectedPageIdentifier == page }
@@ -245,7 +245,8 @@ enum SettingsModuleLifecycleAcceptance {
             try await action("module-enabled-" + id, "native-disable-" + id) { !enabled(id) }
             let disabled = try await FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json")).load()
             try require("disabled-state-persisted-" + id, disabled.modules.contains { $0.id == id && !$0.enabled })
-            try await action("main-nav-library", "disabled-warehouse-recovers-" + id) {
+            let remaining = page == "memoArchive" ? "tasksArchive" : "memoArchive"
+            try await action("settings-nav-" + remaining, "disabled-warehouse-recovers-" + id) {
                 navigation.selectedSectionIdentifier == "library" && navigation.selectedPageIdentifier != page
             }
             try require("disabled-warehouse-entry-and-page-closed-" + id,
@@ -428,7 +429,7 @@ enum SettingsModuleLifecycleAcceptance {
         try require("removed-module-offers-install-control", await waitUntil {
             has("module-download-" + BuiltinCatalog.screenshots) && !has("module-actions-" + BuiltinCatalog.screenshots)
         })
-        try await action("main-nav-library", "uninstalled-warehouse-recovers") {
+        try await action("settings-nav-memoArchive", "uninstalled-warehouse-recovers") {
             navigation.selectedSectionIdentifier == "library" && navigation.selectedPageIdentifier != "screenshotArchive"
         }
         try require("uninstalled-warehouse-entry-closed", !has("settings-nav-screenshotArchive") && !has("screenshot-library-copy"))

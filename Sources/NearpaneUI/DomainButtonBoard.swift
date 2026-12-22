@@ -135,7 +135,7 @@ private struct DomainButtons: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { SurfaceGlass(radius: 23, settings: settings.glass, role: .controls) }
+        .background { SurfaceGlass(radius: 33, settings: settings.glass, role: .controls) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(overflow ? "全部功能按钮" : "功能按钮板")
         .background {
@@ -211,11 +211,42 @@ private struct DomainButtons: View {
             // can take a click, focus, or accessibility action during capture.
             TrayCaptureModeBoard(module: modules.tray, grid: grid, accent: host.configuration.accent.color)
         } else {
-            SelectorLayout(grid: grid) { cells }
+            selector(grid)
         }
         #else
-        SelectorLayout(grid: grid) { cells }
+        selector(grid)
         #endif
+    }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.paneAppearance) private var appearance
+
+    /// Only the highlight travels. Each native button and the gaps available
+    /// to the board drag gesture stay put throughout a module switch.
+    private func selector(_ grid: WorkbenchButtonGrid) -> some View {
+        let items = manifests
+        return SelectorLayout(grid: grid) { cells }
+            .background(alignment: .topLeading) {
+                if let index = items.firstIndex(where: { $0.id == selection.activeModuleID }),
+                   grid.frames.indices.contains(index),
+                   !ModulePresentation.needsRecovery(items[index].id, registry: host.registry,
+                                                      installation: modules?.installation) {
+                    let frame = grid.frames[index]
+                    Capsule().fill(Color.primary.opacity(scheme == .dark ? 0.135 : 0.067))
+                        .overlay {
+                            if contrast == .increased || appearance.highContrast {
+                                Capsule().strokeBorder(.primary.opacity(0.76), lineWidth: 1.5)
+                            }
+                        }
+                        .frame(width: 58, height: 42)
+                        .frame(width: frame.width, height: frame.height)
+                        .offset(x: frame.x, y: frame.y)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.174), value: index)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
     }
 
     @ViewBuilder private var cells: some View {
@@ -249,6 +280,14 @@ private struct DomainButtons: View {
                 return
             }
             if manifest.id == BuiltinCatalog.screenshots {
+                #if canImport(NearpaneTray)
+                if selection.manuallySelected, selection.activeModuleID == manifest.id,
+                   let tray = modules?.tray, tray.connected, !tray.captureSessionActive {
+                    tray.endBoardCapture()
+                    selection.closeDomain()
+                    return
+                }
+                #endif
                 host.usage.used(.screenshot)
             } else if selection.activeModuleID != manifest.id {
                 if manifest.id == BuiltinCatalog.memo { host.usage.used(.notebook) }
@@ -339,6 +378,7 @@ private struct DotBoardKey: View {
         }
         .help("打开或收起 dot")
         .accessibilityLabel("打开或收起 dot")
+        .environment(\.isDotBoardKey, true)
         .accessibilityIdentifier("nearpane-dot-shortcut")
     }
 }
@@ -352,13 +392,8 @@ private struct DomainButtonCell: View {
 
     var body: some View {
         BoardKeyButton(id: manifest.id, action: action) {
-            Image(systemName: manifest.id == BuiltinCatalog.screenshots ? "camera" : manifest.symbol)
-                // Optical correction for the wider camera symbol is independent
-                // of button count, board width, and capture state.
-                .font(.system(size: manifest.id == BuiltinCatalog.screenshots ? 19 : 20,
-                              weight: selected ? .medium : .regular))
-                .foregroundStyle(BoardSymbolStyle(accent: selected ? host.configuration.accent.color : nil,
-                                                  fallback: Color(nsColor: SidebarTextColor.primary)))
+            WorkbenchGlyph(.module(manifest.id), selected: selected, fallback: manifest.symbol)
+                .foregroundStyle(Color(nsColor: SidebarTextColor.primary).opacity(selected || hovered ? 1 : 0.73))
                 .frame(width: 56, height: 56)
                 .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
@@ -373,35 +408,41 @@ private struct DomainButtonCell: View {
 
 /// Only the paint animates. A parent layout change must never interpolate
 /// the button's event target away from the anchored point on the desktop.
+private enum DotBoardKeyMarker: EnvironmentKey { static let defaultValue = false }
+private extension EnvironmentValues {
+    var isDotBoardKey: Bool {
+        get { self[DotBoardKeyMarker.self] }
+        set { self[DotBoardKeyMarker.self] = newValue }
+    }
+}
+
 private struct DomainKeyFinish: ButtonStyle {
+    @Environment(\.isDotBoardKey) private var isDot
     let selected: Bool
     let hovered: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.displayScale) private var displayScale
-
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var systemSolid
     @Environment(\.paneAppearance) private var appearance
 
     func makeBody(configuration: Configuration) -> some View {
-        let dark = scheme == .dark
         let edge = contrast == .increased || appearance.highContrast
-        let solid = systemSolid || appearance.opaque
         let down = configuration.isPressed
-        let fill: Color = selected
-            ? (dark ? Color(white: 0.32) : .white).opacity(solid ? 1 : 0.80)
-            : Color.primary.opacity(hovered ? 0.055 : 0)
-        return configuration.label.background {
-            Circle().fill(fill)
-                .overlay { Circle().fill(Color.primary.opacity(down ? 0.10 : 0)) }
-                .overlay {
-                    Circle().strokeBorder(edge ? Color.primary : Color.white.opacity(dark ? 0.21 : 0.72),
-                                          lineWidth: edge ? 1.5 : 1 / max(1, displayScale))
-                        .opacity(selected || (edge && (hovered || down)) ? 1 : 0)
+        let fill = Color.primary.opacity(down ? (selected ? 0.07 : 0.135) : hovered && !selected ? 0.045 : 0)
+        return configuration.label
+            .opacity(isDot ? 0 : 1)
+            .overlay {
+                if isDot {
+                    WorkbenchGlyph(.dot, selected: selected).allowsHitTesting(false)
+                        .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
                 }
-                .frame(width: 44, height: 44)
-                .shadow(color: .black.opacity(selected ? 0.11 : 0), radius: 3, y: 1.5)
+            }.background {
+            Capsule().fill(fill)
+                .overlay {
+                    if edge && !selected && (down || hovered) {
+                        Capsule().strokeBorder(Color.primary.opacity(0.76), lineWidth: 1.5)
+                    }
+                }
+                .frame(width: 58, height: 42)
                 .scaleEffect(down && !reduceMotion ? 0.94 : 1)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)

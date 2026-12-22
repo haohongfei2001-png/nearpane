@@ -280,13 +280,17 @@ enum SettingsExperienceAcceptance {
             } else {
                 check("screenshot-fixture-visible", false, "The generated archive fixture did not expose a selectable screenshot.")
             }
-            try await input("archive-tray-settings", "archive-to-settings", expected: {
+            try await input("main-nav-settings", "archive-to-settings", expected: {
+                navigation.selectedSectionIdentifier == "settings"
+                    && !contentVisible("screenshot-library-copy") && !contentVisible("main-nav-modules")
+            }, fallback: navigation.showGeneral)
+            try await input("main-module-nav-" + BuiltinCatalog.screenshots, "screenshot-preferences", expected: {
                 navigation.selectedPageIdentifier == "tray" && navigation.selectedSectionIdentifier == "settings"
             }, fallback: { navigation.showModule(BuiltinCatalog.screenshots) })
             try await picture("11-screenshot-settings-light")
             visible("settings-tray-default-capture", "screenshot-default-loaded")
             visible("settings-tray-duration", "screenshot-duration-loaded")
-            check("screenshot-back-origin", navigation.canGoBack, "The archive origin is retained while editing screenshot settings.")
+            check("screenshot-back-origin", navigation.hasSettingsOrigin, "The archive origin is retained while editing screenshot settings.")
             try await input("main-go-back", "settings-return-to-archive", expected: {
                 navigation.selectedPageIdentifier == "screenshotArchive"
             }, fallback: navigation.showScreenshotArchive)
@@ -298,7 +302,7 @@ enum SettingsExperienceAcceptance {
                       row["role"] as? String == "AXStaticText"
                           && ["label", "title", "value"].contains { (row[$0] as? String) == sampleTitle }
                   },
-                  "The selected screenshot's visible sequence label survives archive session teardown and recreation.")
+                  "The selected screenshot's visible sequence label survives the same-window settings visit.")
 
             navigation.showModule(BuiltinCatalog.lyrics)
             try await picture("13-music-settings-light")

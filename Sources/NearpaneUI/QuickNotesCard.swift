@@ -26,9 +26,16 @@ extension SidebarNotebook {
     }
 
     /// Wrapping is the expensive part while the sidebar is being resized.
-    /// Derive the viewport and overflow cue from the same measurement.
-    static func taskRowLayout(_ body: String, width: Double, isSidebar: Bool) -> (height: Double, overflows: Bool) {
-        let measured = max(28, QuickNotesMetrics.textHeight(body, width: width, size: 13, spacing: 1))
+    /// The editor and overflow cue must use the same type size. On narrow
+    /// sidebars leave enough room for short Chinese phrases before wrapping.
+    static func taskFontSize(width: CGFloat, isSidebar: Bool, compact: Bool) -> CGFloat {
+        if isSidebar { return width < 128 ? 13 : 14 }
+        return compact ? 13 : 15
+    }
+
+    static func taskRowLayout(_ body: String, width: Double, isSidebar: Bool, compact: Bool = false) -> (height: Double, overflows: Bool) {
+        let font = taskFontSize(width: width, isSidebar: isSidebar, compact: compact)
+        let measured = max(28, QuickNotesMetrics.textHeight(body, width: width, size: font, spacing: 1))
         let height = isSidebar ? min(80, measured) : measured
         return (height, measured > height)
     }

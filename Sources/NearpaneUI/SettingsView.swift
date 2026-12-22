@@ -49,12 +49,19 @@ struct ModuleSettingsAction {
 
 /// The application version belongs to About, without implementation component versions.
 public struct BundledDomainVersions: View {
-    public init() {}
+    private let build: InstalledBuild
+    public init(bundle: Bundle = .main) { build = InstalledBuild(bundle: bundle) }
 
     public var body: some View {
-        LabeledContent("Nearpane", value: InstalledBuild(bundle: .main).label)
-            .textSelection(.enabled)
-            .accessibilityIdentifier("settings-installed-version")
+        HStack(spacing: 14) {
+            BundledApplicationIconView().frame(width: 52, height: 52).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Nearpane").font(.system(size: 17, weight: .semibold))
+                Text(build.label).font(.body).foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("settings-installed-version")
+            }
+        }.padding(.vertical, 8)
     }
 }
 
@@ -69,6 +76,8 @@ public struct SettingsView: View {
     private let moduleSwitches: ModuleSwitchCoordinator
     private let profileImport: AnyView?
     private let applicationServices: AnyView?
+    private let dataStorage: AnyView?
+    @SettingsState private var mountedWork = false
     private let inventory: SettingsScreenInventory
     private let previewExposure: SettingsPreviewExposure
     private var screens: [ScreenGeometry] { inventory.screens }
@@ -76,12 +85,13 @@ public struct SettingsView: View {
     private let requestSecondary: (String) -> Void
     private let menuVisibilityChanged: (Bool) -> Void
     private let placementChanged: () -> Void
-    public init(host: HostSession, inventory: SettingsScreenInventory, previewExposure: SettingsPreviewExposure, navigation: SettingsNavigation = SettingsNavigation(), domains: EmbeddedModules? = nil, profileImport: AnyView? = nil, applicationServices: AnyView? = nil, requestSecondary: @escaping (String) -> Void = { _ in }, dismissSpaces: @escaping (String) -> Void = { _ in }, menuVisibilityChanged: @escaping (Bool) -> Void = { _ in }, placementChanged: @escaping () -> Void) {
+    public init(host: HostSession, inventory: SettingsScreenInventory, previewExposure: SettingsPreviewExposure, navigation: SettingsNavigation = SettingsNavigation(), domains: EmbeddedModules? = nil, profileImport: AnyView? = nil, applicationServices: AnyView? = nil, dataStorage: AnyView? = nil, requestSecondary: @escaping (String) -> Void = { _ in }, dismissSpaces: @escaping (String) -> Void = { _ in }, menuVisibilityChanged: @escaping (Bool) -> Void = { _ in }, placementChanged: @escaping () -> Void) {
         self.menuVisibilityChanged = menuVisibilityChanged
         self.navigation = navigation
         self.previewExposure = previewExposure
         self.profileImport = profileImport
         self.applicationServices = applicationServices
+        self.dataStorage = dataStorage
         self.dismissSpaces = dismissSpaces
         self.requestSecondary = requestSecondary
         self.domains = domains; self.host = host; self.inventory = inventory; self.placementChanged = placementChanged
@@ -94,30 +104,48 @@ public struct SettingsView: View {
     /// Keep both panes growing as the window widens. SwiftUI places the shared
     /// boundary on the display grid, without a 20 pt jump at the old breakpoint.
     static func sidebarWidth(for windowWidth: CGFloat) -> CGFloat {
-        min(195, max(164, windowWidth - 595))
+        min(180, max(161, 161 + (windowWidth - 800) * 0.14))
     }
 
     public var body: some View {
         GeometryReader { bounds in
             let sidebarWidth = Self.sidebarWidth(for: bounds.size.width)
+            let inSettings = navigation.section == .settings
+            let tight = bounds.size.width < 850 || bounds.size.height < 600
+            let page = navigation.workspacePage
             HStack(spacing: 0) {
                 sidebar.frame(width: sidebarWidth)
-
-                VStack(alignment: .leading, spacing: 0) {
-                    pageHeader
-                    content
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                Divider().opacity(0.42)
+                ZStack(alignment: .topLeading) {
+                    // Retain the original scroll view, text system and undo manager
+                    // across a visit. A cold preferences launch mounts no archive.
+                    if !inSettings || mountedWork {
+                        VStack(alignment: .leading, spacing: 0) {
+                            if !page.hasLibraryToolbar || emptyLibrary {
+                                if inSettings { Color.clear.frame(height: tight ? 66 : 88) }
+                                else { pageHeader.frame(minHeight: tight ? 66 : 88) }
+                            }
+                            content(for: page)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        }
+                        .onAppear { mountedWork = true }
+                        .disabled(inSettings)
+                        .allowsHitTesting(!inSettings).accessibilityHidden(inSettings)
+                        .opacity(inSettings ? 0 : 1)
+                    }
+                    if inSettings {
+                        VStack(alignment: .leading, spacing: 0) {
+                            pageHeader.frame(minHeight: tight ? 66 : 88)
+                            content(for: navigation.page)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        }
+                    }
                 }
-                .frame(width: max(0, bounds.size.width - sidebarWidth), height: bounds.size.height)
-                .background {
-                    let inset = UnevenRoundedRectangle(topLeadingRadius: 25, bottomLeadingRadius: 25, style: .continuous)
-                    let paper = colorScheme == .dark ? Color(white: 0.112) : Color(white: 0.986)
-                    inset.fill(LinearGradient(colors: (solid ? [1.0, 1] : [0.67, 0.91, 0.94, 0.80]).map {
-                        paper.opacity($0)
-                    }, startPoint: .top, endPoint: .bottom))
-                    .overlay(inset.strokeBorder(.white.opacity(colorScheme == .dark ? 0.09 : 0.58), lineWidth: 0.65))
-                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background((colorScheme == .dark ? Color(white: 0.112) : Color(white: 0.99)).opacity(solid ? 1 : 0.7))
             }
+            .environment(\.workbenchCompact, tight)
+            .background(WindowReference(navigation: navigation))
         }
         .scrollIndicators(.never)
         .onAppear(perform: recoverUnavailableDestination)
@@ -148,8 +176,7 @@ public struct SettingsView: View {
                 SurfaceCardMaterial(radius: 0, opacity: 1, material: .sidebar)
             }
             let glass = dark ? Color(white: 0.105) : Color(white: 0.978)
-            LinearGradient(colors: [glass.opacity(solid ? 1 : 0.28), glass.opacity(solid ? 1 : 0.09),
-                                    glass.opacity(solid ? 1 : 0.23)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            glass.opacity(solid ? 1 : 0.76)
         }
         .paneAppearance(host.configuration.paneAppearance)
         .nativeVerificationAccessibility()
@@ -159,53 +186,77 @@ public struct SettingsView: View {
         navigation.recoverUnavailableDestination(availablePages: availablePages)
     }
 
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                BundledApplicationIconView()
-                    .frame(width: 28, height: 28).accessibilityHidden(true)
-                Text("Nearpane").font(.system(size: 16, weight: .semibold))
-            }.padding(.horizontal, 22).padding(.top, 54).padding(.bottom, 18)
-            VStack(spacing: 4) {
-                ForEach(MainWindowSection.allCases) { section in
-                    if section == .settings && navigation.section == .settings {
-                        Button(section.title) { navigation.select(section) }
-                            .buttonStyle(.plain).font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.leading, 13).padding(.top, 14).padding(.bottom, 7)
-                            .accessibilityAddTraits(.isSelected).accessibilityIdentifier("main-nav-settings")
-                    } else {
-                        navigationButton(section.title, symbol: section.symbol, selected: navigation.section == section,
-                                         identifier: "main-nav-" + section.rawValue) { navigation.select(section) }
-                    }
-                }
-            }.padding(.horizontal, 12)
-            if navigation.section != .settings { Spacer().frame(height: 12) }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 3) {
-                    switch navigation.section {
-                    case .modules:
-                        EmptyView()
-                    case .library:
-                        navigationGroup(pages: [.voiceArchive, .screenshotArchive, .memoArchive, .tasksArchive, .wordArchive, .lyricReader])
-                    case .settings:
-                        navigationGroup(pages: [.general, .displays, .dimensions, .permissions, .app])
-                        if profileImport != nil && !host.isPublicRelease { navigationGroup(pages: [.data]) }
-                        if !settingsModules.isEmpty {
-                            Text("模块设置").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
-                                .padding(.horizontal, 10).padding(.top, 12).padding(.bottom, 4)
-                            ForEach(settingsModules) { manifest in
-                                navigationButton(ModulePresentation.title(manifest), symbol: manifest.symbol,
-                                    selected: navigation.moduleID == manifest.id,
-                                    identifier: "main-module-nav-" + manifest.id, compact: true) {
-                                    navigation.selectModule(manifest.id)
+
+    private var sidebar: some View { Sidebar(owner: self) }
+
+    private struct Sidebar: View {
+        let owner: SettingsView
+        @Environment(\.workbenchCompact) var compact
+        private var navigation: SettingsNavigation { owner.navigation }
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 0) {
+                if navigation.section == .settings {
+                    Button {
+                        navigation.exitSettings(availablePages: owner.availablePages)
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold))
+                            Text("返回" + navigation.returnLabel).lineLimit(1)
+                        }
+                        .padding(.horizontal, 12).frame(height: 34)
+                        .background(.primary.opacity(0.052), in: Capsule())
+                    }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
+                        .accessibilityIdentifier("main-go-back")
+                        .padding(.leading, 5).padding(.bottom, 16)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 3) {
+                            sectionLabel("设置")
+                            owner.navigationGroup(pages: [.general, .displays, .dimensions, .permissions, .data, .app])
+                            if !owner.settingsModules.isEmpty {
+                                sectionLabel("模块偏好").padding(.top, 14)
+                                ForEach(owner.settingsModules) { manifest in
+                                    owner.navigationButton(ModulePresentation.title(manifest), symbol: manifest.symbol,
+                                        selected: navigation.moduleID == manifest.id,
+                                        identifier: "main-module-nav-" + manifest.id, glyph: .module(manifest.id)) {
+                                        navigation.selectModule(manifest.id)
+                                    }
                                 }
                             }
                         }
                     }
-                }.padding(.horizontal, 12)
-            }.scrollIndicators(.never).accessibilityLabel("Nearpane 页面导航")
+                } else {
+                    HStack(spacing: 9) {
+                        BundledApplicationIconView().frame(width: 32, height: 32).accessibilityHidden(true)
+                        Text("Nearpane").font(.system(size: 18, weight: .semibold))
+                    }.padding(.leading, 9).padding(.bottom, compact ? 18 : 30)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 4) {
+                            if navigation.canGoBack && navigation.page.hasLibraryToolbar && !owner.emptyLibrary {
+                                Button { navigation.goBack() } label: {
+                                    Label("返回" + (navigation.backTitle ?? ""), systemImage: "chevron.left")
+                                        .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.leading, 12).frame(height: 32)
+                                }.buttonStyle(.plain).accessibilityIdentifier("main-go-back")
+                            }
+                            sectionLabel("仓库")
+                            owner.navigationGroup(pages: [.screenshotArchive, .memoArchive, .tasksArchive,
+                                                          .lyricReader, .voiceArchive, .wordArchive])
+                        }
+                    }
+                    owner.navigationButton("模块", symbol: "square.grid.2x2", selected: navigation.section == .modules,
+                                           identifier: "main-nav-modules", glyph: .modules) { navigation.select(.modules) }
+                    owner.navigationButton("设置", symbol: "gearshape", selected: false,
+                                           identifier: "main-nav-settings", glyph: .settings) { navigation.select(.settings) }
+                }
+            }
+            .padding(.horizontal, 12).padding(.top, compact ? 38 : 48)
+            .padding(.bottom, compact ? 12 : 20).accessibilityLabel("Nearpane 页面导航")
+        }
+
+        private func sectionLabel(_ label: String) -> some View {
+            Text(label).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                .padding(.leading, 13).padding(.bottom, 5).accessibilityAddTraits(.isHeader)
         }
     }
 
@@ -230,7 +281,8 @@ public struct SettingsView: View {
     private var pageTitle: String {
         if emptyLibrary { return "仓库" }
         if navigation.showsGettingStarted { return GettingStartedLanguage.preferred().pageTitle }
-        if navigation.page == .lyricReader { return navigation.page.label }
+        if navigation.page == .lyricReader { return navigation.page.navigationLabel }
+        if navigation.page == .data, dataStorage != nil { return "数据与存储" }
         if let detail = lyricsDetailTitle { return detail }
         if let id = navigation.moduleID,
            let manifest = host.registry.manifests.first(where: { $0.id == id }) {
@@ -252,7 +304,7 @@ public struct SettingsView: View {
     private var pageHeader: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
-                if navigation.canGoBack {
+                if navigation.canGoBack && navigation.section != .settings {
                     Button { navigation.goBack() } label: {
                         Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold))
                             .frame(width: 28, height: 28).contentShape(Rectangle())
@@ -261,7 +313,7 @@ public struct SettingsView: View {
                         .accessibilityLabel("返回" + (navigation.backTitle ?? ""))
                         .accessibilityIdentifier("main-go-back")
                 }
-                Text(pageTitle).font(.system(size: 22, weight: .semibold))
+                Text(pageTitle).font(.system(size: 23, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 12)
                 if navigation.page == .displays {
@@ -291,17 +343,11 @@ public struct SettingsView: View {
                       systemImage: "exclamationmark.circle")
                     .font(.callout).foregroundStyle(.orange)
             }
-        }.padding(.horizontal, navigation.page == .displays ? 32 : 24).padding(.top, 22).padding(.bottom, 15)
+        }.padding(.horizontal, navigation.page == .modules ? 34 : 28).padding(.vertical, 12)
     }
 
     @ViewBuilder private var headerAction: some View {
-        if navigation.page == .lyricReader {
-            Button { navigation.showModule(BuiltinCatalog.lyrics) } label: {
-                Image(systemName: "gearshape").warehouseToolTarget()
-            }
-            .buttonStyle(.borderless).help("音乐板设置").accessibilityLabel("音乐板设置")
-            .accessibilityIdentifier("archive-lyrics-settings")
-        } else if let id = navigation.moduleID {
+        if let id = navigation.moduleID {
             let action = ModuleSettingsAction(id: id,
                 installation: PublicReleasePreset.moduleIDs.contains(id) ? domains?.installation?.state(id) : nil,
                 enabled: host.registry.preferences.first { $0.id == id }?.enabled)
@@ -315,50 +361,41 @@ public struct SettingsView: View {
             Button { navigation.showModule(BuiltinCatalog.voice) } label: { Image(systemName: "gearshape").warehouseToolTarget() }
                 .buttonStyle(.borderless).help("语音设置").accessibilityLabel("语音设置")
                 .accessibilityIdentifier("archive-voice-settings")
-        } else if navigation.page == .screenshotArchive {
-            Button { navigation.showModule(BuiltinCatalog.screenshots) } label: { Image(systemName: "gearshape").warehouseToolTarget() }
-                .buttonStyle(.borderless).help("截图设置").accessibilityLabel("截图设置")
-                .accessibilityIdentifier("archive-tray-settings")
         }
     }
 
     @ViewBuilder private func navigationGroup(pages: [SettingsPage]) -> some View {
         ForEach(pages.filter { availablePages.contains($0) }) { page in
             let warning = page == .displays ? domains?.boundary?.actionableAdjustmentIssue : nil
-            navigationButton(page.label, symbol: page.symbol, selected: navigation.page == page,
-                             identifier: "settings-nav-" + page.rawValue, compact: true, warning: warning) {
+            navigationButton(page == .data && dataStorage != nil ? "数据与存储" : page.navigationLabel, symbol: page.symbol, selected: navigation.page == page,
+                             identifier: "settings-nav-" + page.rawValue, glyph: page.artwork, warning: warning) {
                 navigation.page = page
             }
         }
     }
 
     private func navigationButton(_ title: String, symbol: String, selected: Bool,
-                                  identifier: String, compact: Bool = false, warning: String? = nil,
+                                  identifier: String, glyph: WorkbenchGlyph.Kind? = nil, warning: String? = nil,
                                   action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 15, weight: .regular)).frame(width: 20)
-                    .foregroundStyle(BoardSymbolStyle(accent: selected ? host.configuration.accent.color : nil, fallback: .primary))
+                WorkbenchGlyph(glyph, size: navigation.section == .settings ? 19 : 21, selected: selected, fallback: symbol)
+                    .frame(width: 22).accessibilityHidden(true)
                 Text(title).font(.system(size: 14, weight: selected ? .semibold : .regular)).lineLimit(1)
-                    .foregroundStyle(BoardSymbolStyle(accent: selected ? host.configuration.accent.color : nil, fallback: .primary))
                 Spacer(minLength: 0)
                 if let warning {
                     Image(systemName: "exclamationmark.triangle")
                         .help(warning).accessibilityLabel("窗口避让需要处理")
                 }
             }
-            .padding(.horizontal, 12).frame(height: 36)
+            .padding(.horizontal, 12).frame(height: navigation.section == .settings ? 36 : 42)
             .background {
-                if selected && (compact || navigation.section == .modules) {
-                    RoundedRectangle(cornerRadius: 15, style: .continuous)
-                        .fill(colorScheme == .dark ? .white.opacity(0.13) : .white.opacity(0.75))
-                        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
-                            .strokeBorder(.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.65))
-                        .shadow(color: .black.opacity(0.07), radius: 2, y: 1)
+                if selected {
+                    Capsule().fill(.primary.opacity(colorScheme == .dark ? 0.13 : 0.065))
                 }
             }
             .overlay(alignment: .leading) {
-                if selected && compact && (sidebarContrast == .increased || host.configuration.paneAppearance.highContrast) {
+                if selected && (sidebarContrast == .increased || host.configuration.paneAppearance.highContrast) {
                     Capsule().fill(.primary).frame(width: 3, height: 18)
                 }
             }
@@ -399,7 +436,7 @@ public struct SettingsView: View {
                 return false
                 #endif
             case .diagnostics: return false
-            case .data: return !host.isPublicRelease && profileImport != nil
+            case .data: return dataStorage != nil || (!host.isPublicRelease && profileImport != nil)
             case .app: return applicationServices != nil
             default: return true
             }
@@ -426,26 +463,26 @@ public struct SettingsView: View {
         #endif
     }
 
-    @ViewBuilder private var content: some View {
-        if emptyLibrary {
+    @ViewBuilder private func content(for page: SettingsPage) -> some View {
+        if page.section == .library && !availablePages.contains(where: { $0.section == .library }) {
             VStack(spacing: 16) {
                 MainWindowEmptyState(symbol: "tray", title: "暂时没有启用的资料库",
                     message: "已有资料会继续保留。可在「模块」中查看历史资料或重新启用。")
                 Button("查看模块") { navigation.select(.modules) }
                     .accessibilityIdentifier("empty-library-modules")
             }.padding(24)
-        } else if navigation.page == .data && host.isPublicRelease {
+        } else if page == .data && host.isPublicRelease && dataStorage == nil {
             Button("打开仓库", action: navigation.showLibrary).padding(24)
-        } else if !availablePages.contains(navigation.page) {
+        } else if !availablePages.contains(page) {
             MainWindowEmptyState(symbol: "square.grid.2x2", title: "此版本未提供这个模块",
                                  message: "请在「模块」中选择可用的工具。已有资料会继续保留。")
         } else {
-            pageContent
+            pageContent(for: page)
         }
     }
 
-    @ViewBuilder private var pageContent: some View {
-        switch navigation.page {
+    @ViewBuilder private func pageContent(for page: SettingsPage) -> some View {
+        switch page {
         case .voiceArchive:
             #if canImport(NearpaneVoice)
             if let domains { VoiceArchiveView(module: domains.voice, openSettings: { navigation.showModule(BuiltinCatalog.voice) }).padding(.horizontal, 28).padding(.bottom, 12) }
@@ -454,7 +491,10 @@ public struct SettingsView: View {
             #endif
         case .screenshotArchive:
             #if canImport(NearpaneTray)
-            if let domains { ScreenshotArchiveView(module: domains.tray, openSettings: { navigation.showModule(BuiltinCatalog.screenshots) }, navigation: navigation.screenshotArchive).padding(.horizontal, 28).padding(.bottom, 12) }
+            if let domains {
+                ScreenshotArchiveView(module: domains.tray, openSettings: { navigation.showModule(BuiltinCatalog.screenshots) },
+                                      navigation: navigation.screenshotArchive).padding(.horizontal, 28).padding(.bottom, 12)
+            }
             #else
             EmptyView()
             #endif
@@ -465,25 +505,30 @@ public struct SettingsView: View {
             open: { navigation.showModuleContent($0) }, canOpen: { id in
                 let page = SettingsNavigation.contentPage(for: id)
                 return page == .module ? host.registry.manifests.contains { $0.id == id } : availablePages.contains(page)
-            }, initialModuleID: navigation.managedModuleID)
+            }, initialModuleID: navigation.workspaceModuleID)
         case .module: genericModule
         case .lyrics, .lyricReader:
             #if canImport(NearpaneLyricsModule)
             if let lyrics = domains?.lyrics {
-                HostLyricsManagementView(lyrics: lyrics, page: navigation.lyricsPage, openPermissions: navigation.showPermissions)
+                if page == .lyricReader {
+                    WorkbenchLyricsReader(lyrics: lyrics, model: lyrics.module.model, position: navigation.lyricReading)
+                } else {
+                    HostLyricsManagementView(lyrics: lyrics, page: navigation.lyricsPage, openPermissions: navigation.showPermissions)
+                }
             }
             #else
             EmptyView()
             #endif
         case .memoArchive, .tasksArchive, .wordArchive:
             if let notebook = domains?.notebook {
-                NotebookLibraryView(notebook: notebook, kind: navigation.page == .wordArchive ? .vocabulary : (navigation.page == .tasksArchive ? .tasks : .notes), navigation: navigation)
-                    .id(navigation.page)
+                NotebookLibraryView(notebook: notebook, kind: page == .wordArchive ? .vocabulary : (page == .tasksArchive ? .tasks : .notes), navigation: navigation)
+                    .id(page)
             }
         case .permissions:
             MainWindowPermissions(host: host, domains: domains, navigation: navigation,
                                   canUseModule: moduleArchiveAvailable)
-        case .data: dataManagement
+        case .data:
+            if let dataStorage { dataStorage } else { dataManagement }
         case .voice:
             #if canImport(NearpaneVoice)
             if let domains {
@@ -653,4 +698,30 @@ public struct SettingsView: View {
         }
         .scrollIndicators(.never)
     }
+}
+
+private extension SettingsPage {
+    var hasLibraryToolbar: Bool {
+        switch self {
+        case .screenshotArchive, .memoArchive, .tasksArchive, .lyricReader: true
+        default: false
+        }
+    }
+}
+
+private struct WindowReference: NSViewRepresentable {
+    let navigation: SettingsNavigation
+    final class Anchor: NSView {
+        weak var navigation: SettingsNavigation?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { navigation?.workWindow = window }
+        }
+    }
+    func makeNSView(context: Context) -> Anchor {
+        let anchor = Anchor()
+        anchor.navigation = navigation
+        return anchor
+    }
+    func updateNSView(_ view: Anchor, context: Context) { view.navigation = navigation }
 }

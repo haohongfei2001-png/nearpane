@@ -59,6 +59,20 @@ struct NotebookTextEditor: NSViewRepresentable {
     struct DateMarker: Equatable {
         var offset: Int
         var title: String
+
+        // The persisted day is a local calendar component, not a UTC timestamp.
+        // Keep IDs and text offsets unchanged and retain the year for older notes.
+        func displayTitle(year: Int) -> String {
+            let parts = title.split(separator: "-")
+            guard parts.count == 3, let y = Int(parts[0]), let m = Int(parts[1]), let d = Int(parts[2]),
+                  (1...12).contains(m), (1...31).contains(d) else { return title }
+            let calendar = Calendar(identifier: .gregorian)
+            guard let day = calendar.date(from: DateComponents(year: y, month: m, day: d, hour: 12)),
+                  calendar.component(.day, from: day) == d else { return title }
+            let weekday = ["日", "一", "二", "三", "四", "五", "六"][calendar.component(.weekday, from: day) - 1]
+            let prefix = y == year ? "" : "\(y) 年 "
+            return "\(prefix)\(m) 月 \(d) 日  周\(weekday)"
+        }
     }
 
     /// One notebook shares its insertion point across sidebar and main window.
@@ -836,6 +850,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             let glyphs = layoutManager.glyphRange(forBoundingRect: visible, in: textContainer)
             let characters = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
             var lineCounts: [Int: Int] = [:]
+            let year = Calendar(identifier: .gregorian).component(.year, from: Date())
             for marker in markers(in: characters) where marker.offset < storage.length {
                 let glyph = layoutManager.glyphIndexForCharacter(at: marker.offset)
                 var range = NSRange()
@@ -843,9 +858,9 @@ struct NotebookTextEditor: NSViewRepresentable {
                 let index = lineCounts[range.location, default: 0]
                 lineCounts[range.location] = index + 1
                 let point = layoutManager.location(forGlyphAt: glyph)
-                let title = marker.title as NSString
+                let title = marker.displayTitle(year: year) as NSString
                 let attributes: [NSAttributedString.Key: Any] = [
-                    .font: NSFont.systemFont(ofSize: 11, weight: .medium),
+                    .font: NSFont.systemFont(ofSize: 12, weight: .medium),
                     .foregroundColor: NSColor.secondaryLabelColor]
                 let labelWidth = title.size(withAttributes: attributes).width
                 let x = min(origin.x + line.minX + point.x, max(origin.x, bounds.width - labelWidth - 8))

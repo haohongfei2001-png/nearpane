@@ -152,7 +152,7 @@ enum UnifiedWorkbenchAcceptance {
             try await input("main-go-back", name: "module-content-return",
                             expected: { navigation.selectedPageIdentifier == "modules" }, fallback: navigation.showModules)
 
-            try await input("main-nav-library", name: "library-navigation",
+            try await input("settings-nav-screenshotArchive", name: "library-navigation",
                             expected: { navigation.selectedSectionIdentifier == "library" }, fallback: navigation.showLibrary)
             navigation.showVoiceArchive()
             try await picture("05-voice-library")
@@ -598,7 +598,7 @@ enum UnifiedWorkbenchAcceptance {
                         try await ExperienceV24Acceptance.click("main-nav-settings", in: window)
                         try check("main-window-resize-navigation-hit", navigation.selectedSectionIdentifier == "settings",
                                   detail: "A physical HID click reached the retained main window's Settings control and changed its navigation after geometry had already passed.", required: true)
-                        try await ExperienceV24Acceptance.click("main-nav-modules", in: window)
+                        try await ExperienceV24Acceptance.click("main-go-back", in: window)
                         let navigationConverged = try await waitForMainWindow("after-physical-navigation")
                         try check("main-window-resize-navigation-restored", navigation.selectedSectionIdentifier == "modules" && navigationConverged,
                                   detail: "A second physical click restores the existing module page, with the same main window still clear of the sidebar after its navigation layout settles.", required: true)

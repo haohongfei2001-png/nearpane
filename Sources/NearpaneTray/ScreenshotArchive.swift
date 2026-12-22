@@ -89,8 +89,8 @@ struct ScreenshotArchivePage {
     }
 }
 
-/// Keep the history usable while giving the selected screenshot the remaining
-/// width. A compact detail covers the retained list instead of rebuilding it.
+/// Preserve the grid in place beneath the reader. Only add a filmstrip if
+/// there is room for the entire standard reader and a usable thumbnail rail.
 struct ScreenshotArchiveLayout {
     static let paneSpacing: CGFloat = 12
     static let dividerWidth: CGFloat = 1
@@ -102,9 +102,9 @@ struct ScreenshotArchiveLayout {
 
     init(width: CGFloat, showingDetail: Bool) {
         let width = max(0, width)
-        showsDivider = showingDetail && width >= 600
+        showsDivider = showingDetail && width >= 900
         showsLibrary = !showingDetail || showsDivider
-        libraryWidth = showsDivider ? min(360, floor(width * 0.32)) : width
+        libraryWidth = showsDivider ? min(272, floor(width * 0.23)) : width
         detailWidth = showingDetail ? (showsDivider ? width - libraryWidth - Self.splitSpacing : width) : 0
     }
 }

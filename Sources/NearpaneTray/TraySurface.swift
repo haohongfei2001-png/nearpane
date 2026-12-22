@@ -286,23 +286,23 @@ public struct TrayCaptureModeBoard: View {
         return order.enumerated().map { Key(id: $0.element, frame: grid.frames[first + $0.offset]) }
     }
 
-    public var body: some View {
+    public var body: some View { controls(selected: module.captureSelection) }
+
+    @ViewBuilder func controls(selected: TrayCapture?) -> some View {
         let keys = Self.keys(grid: grid, launch: module.boardCaptureDefault)
-        let selected = module.captureSelection
         ZStack(alignment: .topLeading) {
             Color.clear.frame(width: grid.width, height: grid.height)
                 .allowsHitTesting(false).accessibilityHidden(true)
             if let current = keys.first(where: { $0.id == selected }) {
-                // Keep the hit rect at 56 pt. Only the glass disc moves.
-                Circle().fill(contrast == .increased ? Color.primary : accent)
+                // Only the paint moves. Hit regions and menu order are stable.
+                Capsule().fill(Color.primary.opacity(0.085))
                     .overlay {
-                        Circle().strokeBorder(.white.opacity(0.38), lineWidth: 1 / max(1, displayScale))
+                        if contrast == .increased { Capsule().strokeBorder(.primary, lineWidth: 1.5) }
                     }
-                    .frame(width: 46, height: 46)
-                    .shadow(color: accent.opacity(0.20), radius: 3, y: 1.5)
+                    .frame(width: 58, height: 42)
                     .frame(width: current.frame.width, height: current.frame.height)
                     .offset(x: current.frame.x, y: current.frame.y)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.174), value: selected)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -311,13 +311,19 @@ public struct TrayCaptureModeBoard: View {
                 BoardKeyButton(id: "capture-\(key.id)-\(cancel)") {
                     module.pressBoardMode(key.id)
                 } label: {
-                    Image(systemName: key.symbol(selected: selected))
-                        .font(.system(size: 20, weight: cancel ? .semibold : .regular))
+                    Group {
+                        if cancel {
+                            Image(systemName: "xmark").font(.system(size: 17, weight: .medium))
+                        } else {
+                            WorkbenchGlyph(key.id == .region ? .region : key.id == .window ? .window : .screen,
+                                           fallback: key.symbol(selected: selected))
+                        }
+                    }
                         .contentTransition(.identity)
                         .frame(width: key.frame.width, height: key.frame.height)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(CaptureModeStyle(selected: cancel, accent: accent))
+                .buttonStyle(CaptureModeStyle(selected: cancel))
                 .allowsWindowActivationEvents()
                 .accessibilityLabel(module.captureLabel(for: key.id))
                 .accessibilityAddTraits(cancel ? .isSelected : [])
@@ -339,23 +345,14 @@ private struct CaptureModeStyle: ButtonStyle {
     @Environment(\.colorSchemeContrast) private var contrast
     @ViewState private var hovered = false
     let selected: Bool
-    let accent: Color
-
-    @Environment(\.self) private var palette
-    private var cancelInk: Color {
-        let rgb = accent.resolve(in: palette)
-        let light = 0.2126 * rgb.linearRed + 0.7152 * rgb.linearGreen + 0.0722 * rgb.linearBlue
-        return light > 0.30 ? .black : .white
-    }
 
     func makeBody(configuration: Configuration) -> some View {
         let ink = Color(nsColor: SidebarTextColor.primary)
-        let foreground = contrast == .increased ? Color(nsColor: .textBackgroundColor) : cancelInk
         return configuration.label
-            .foregroundStyle(selected ? foreground : ink)
+            .foregroundStyle(ink.opacity(selected || hovered || contrast == .increased ? 1 : 0.74))
             .background {
-                Circle().fill(ink.opacity(configuration.isPressed ? 0.12 : hovered ? 0.06 : 0))
-                    .frame(width: 46, height: 46)
+                Capsule().fill(ink.opacity(configuration.isPressed ? 0.11 : hovered ? 0.045 : 0))
+                    .frame(width: 58, height: 42)
                     .allowsHitTesting(false)
             }
             .onHover { hovered = $0 }
@@ -741,6 +738,78 @@ struct ThumbnailHit: NSViewRepresentable {
         private var gestureMonitor: Any?
         private var outsideReleaseMonitor: Any?
         private var tracking: NSTrackingArea?
+        private var previewWork: Task<Void, Never>?
+        private var previewToken = UUID()
+        private var preview: NSPanel?
+
+        private func endPreview() {
+            previewWork?.cancel()
+            previewWork = nil
+            previewToken = UUID()
+            if let panel = preview {
+                panel.parent?.removeChildWindow(panel)
+                panel.orderOut(nil)
+                panel.contentView = nil
+                preview = nil
+            }
+        }
+
+        private func schedulePreview() {
+            endPreview()
+            guard let row, let module, module.active, downPoint == nil, activeDrag == nil,
+                  !mouseButtonIsDown(), let parent = window, parent.isVisible else { return }
+            let token = previewToken
+            let frame = convert(bounds, to: nil)
+            previewWork = Task { [weak self, weak parent, weak module] in
+                do { try await Task.sleep(for: .milliseconds(370)) } catch { return }
+                guard let self, let module, let parent, parent === self.window,
+                      token == self.previewToken, self.convert(self.bounds, to: nil) == frame else { return }
+                module.thumbnail(row, pixels: 768) { [weak self, weak parent, weak module] bitmap in
+                    guard let self, let bitmap, let parent, let module, module.active,
+                          self.window === parent, parent.isVisible, parent.occlusionState.contains(.visible),
+                          self.previewToken == token, self.row?.id == row.id, self.module === module,
+                          !self.isHiddenOrHasHiddenAncestor, !self.mouseButtonIsDown(),
+                          self.convert(self.bounds, to: nil) == frame,
+                          self.visibleRect.contains(self.convert(parent.mouseLocationOutsideOfEventStream, from: nil)),
+                          let screen = parent.screen else { return }
+                    let rect = TrayPreviewGeometry.frame(source: parent.frame, anchor: parent.convertToScreen(frame),
+                        work: screen.visibleFrame, pixels: CGSize(width: bitmap.width, height: bitmap.height))
+                    guard let rect else { return }
+                    // A transient child, like a tooltip: never takes focus, activates
+                    // the app, registers a document or receives any input.
+                    let panel = NSPanel(contentRect: rect, styleMask: [.borderless, .nonactivatingPanel],
+                        backing: .buffered, defer: true)
+                    panel.isReleasedWhenClosed = false
+                    panel.ignoresMouseEvents = true
+                    panel.isOpaque = false
+                    panel.backgroundColor = .clear
+                    panel.hasShadow = true
+                    panel.hidesOnDeactivate = false
+                    panel.isExcludedFromWindowsMenu = true
+                    panel.collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary]
+                    panel.setAccessibilityElement(false)
+                    let image = NSImageView(frame: CGRect(origin: .zero, size: rect.size))
+                    image.image = NSImage(cgImage: bitmap, size: rect.size)
+                    image.imageScaling = .scaleProportionallyUpOrDown
+                    image.wantsLayer = true
+                    image.layer?.cornerRadius = 12
+                    image.layer?.masksToBounds = true
+                    panel.contentView = image
+                    self.preview = panel
+                    parent.addChildWindow(panel, ordered: .above)
+                }
+            }
+        }
+
+        @objc private func clipChanged(_ note: Notification) { endPreview() }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let clip = enclosingScrollView?.contentView {
+                NotificationCenter.default.addObserver(self, selector: #selector(clipChanged(_:)),
+                    name: NSView.boundsDidChangeNotification, object: clip)
+            }
+        }
+
 
         func configure(row: AssetRecord, module: TrayModule) {
             let identity = OriginalIdentity(image: row.image, session: module.archiveSession)
@@ -809,12 +878,14 @@ struct ThumbnailHit: NSViewRepresentable {
             addTrackingArea(area); tracking = area
         }
         override func mouseEntered(with event: NSEvent) {
+            schedulePreview()
             module?.prepareAttachments()
             // Browsing history only needs thumbnails. Verify the full original
             // when the pointer reaches this image, not for every recycled cell.
             prepareOriginal()
         }
         override func mouseExited(with event: NSEvent) {
+            endPreview()
             // Leaving during a held drag must not cancel its ready continuation.
             guard downPoint == nil, activeDrag == nil else { return }
             cancelOriginalPreparation()
@@ -823,6 +894,7 @@ struct ThumbnailHit: NSViewRepresentable {
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func viewWillMove(toWindow newWindow: NSWindow?) {
             if window !== newWindow {
+                NotificationCenter.default.removeObserver(self, name: NSView.boundsDidChangeNotification, object: nil)
                 // A delayed original read must not start a system drag using
                 // a mouse-down from a detached/reparented collection cell.
                 // abort does not retire an already admitted AppKit session.
@@ -1069,8 +1141,9 @@ struct ThumbnailHit: NSViewRepresentable {
                 await completed.module.finishDrag(completed.row, session: completed.session)
             }
         }
-        override func scrollWheel(with event: NSEvent) { super.scrollWheel(with: event) }
+        override func scrollWheel(with event: NSEvent) { endPreview(); super.scrollWheel(with: event) }
         func abort() {
+            endPreview()
             cancelAttachmentPress()
             // Retire an earlier mouse-down. A system drag already in flight keeps
             // its frozen activeDrag until AppKit reports completion or cancellation.
@@ -1109,6 +1182,56 @@ struct ThumbnailHit: NSViewRepresentable {
             module.endBoardCapture()
             guard let press else { return false }
             Task { await module.finishPress(press) }; return true
+        }
+    }
+}
+
+enum TrayPreviewGeometry {
+    static func frame(source: CGRect, anchor: CGRect, work: CGRect, pixels: CGSize) -> CGRect? {
+        guard pixels.width > 0, pixels.height > 0, work.intersects(source) else { return nil }
+        let margin: CGFloat = 12
+        let area = work.insetBy(dx: margin, dy: margin)
+        let vertical = source.height > source.width
+        let leading = vertical ? source.midX > area.midX : source.midY > area.midY
+        let width = vertical ? (leading ? source.minX - area.minX : area.maxX - source.maxX) - margin : area.width
+        let height = vertical ? area.height : (leading ? source.minY - area.minY : area.maxY - source.maxY) - margin
+        guard width >= 120 && height >= 90 else { return nil }
+        let scale = min(min(392, width) / pixels.width, min(340, height) / pixels.height)
+        let w = pixels.width * scale, h = pixels.height * scale
+        let x = vertical ? (leading ? source.minX - margin - w : source.maxX + margin) : anchor.midX - w / 2
+        let y = vertical ? anchor.midY - h / 2 : (leading ? source.minY - margin - h : source.maxY + margin)
+        return CGRect(x: max(area.minX, min(area.maxX - w, x)), y: max(area.minY, min(area.maxY - h, y)),
+                      width: w, height: h)
+    }
+}
+
+/// Thumbnail strip for the module card. Reuse the tray cache, never open an archive.
+public struct TrayModulePreview: View {
+    let module: TrayModule
+    public init(module: TrayModule) { self.module = module }
+    public var body: some View {
+        let rows = Array(module.warehouseRows.prefix(3))
+        if rows.isEmpty { Text("还没有截图").foregroundStyle(.secondary) }
+        else {
+            GeometryReader { bounds in
+                let width = min(128, bounds.size.width * 0.45, bounds.size.height * 1.26)
+                let size = CGSize(width: width, height: width * 0.625)
+                let offset = min(width * 0.62, (bounds.size.width - width) * 0.45)
+                ZStack {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        let side: CGFloat = rows.count == 2 ? (index == 0 ? -0.6 : 0.6)
+                            : (index == 0 ? 0 : index == 1 ? -1 : 1)
+                        TrayImage(row: row, size: size, module: module)
+                            .frame(width: size.width, height: size.height)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.62)))
+                            .shadow(color: .black.opacity(0.09), radius: 3, y: 2)
+                            .rotationEffect(.degrees(8 * side))
+                            .offset(x: side * offset)
+                            .zIndex(index == 0 ? 1 : 0)
+                    }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }.accessibilityLabel("最近的 \(rows.count) 张截图")
         }
     }
 }
