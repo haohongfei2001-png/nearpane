@@ -1,0 +1,39 @@
+--- CaptureService.swift
++++ CaptureService.swift
+@@ -118,7 +118,10 @@
+     private static let epochCheckpoint = "capture-collection-epoch-v1"
+     private let retryDelays: [UInt64] = [150_000_000, 350_000_000, 800_000_000, 2_000_000_000, 5_000_000_000]
+ 
++    private let excludedDates: [DateInterval]
++
+     public init(store: QueueStore, privateRoot: URL, sourceDirectory: URL,
++                excludedDates: [DateInterval] = [],
+                 permitsRead: (@Sendable (URL) async -> Bool)? = nil,
+                 onChange: @escaping @Sendable () async -> Void = {},
+                 onImported: @escaping @Sendable (AssetRecord, ScreenshotSourceObservation) -> Void = { _, _ in },
+@@ -128,6 +131,7 @@
+         self.store = store
+         importer = PrivateAssetImporter(privateRoot: privateRoot, store: store)
+         self.sourceDirectory = sourceDirectory.standardizedFileURL
++        self.excludedDates = excludedDates
+         self.permitsRead = permitsRead
+         self.onChange = onChange; self.onIssue = onIssue; self.onDiagnostic = onDiagnostic
+         self.onImported = onImported
+@@ -661,6 +665,7 @@
+             guard CaptureSource.mayBeImage(url) else { continue }
+             do {
+                 let observation = try FileSignature.observe(at: url)
++                guard !excludedDates.contains(where: { $0.contains(observation.signature.createdAt) }) else { continue }
+                 candidates.append((url, observation.signature, observation.changedAt))
+             } catch CaptureError.notRegularFile { continue }
+             catch CaptureError.io(_, let code) where code == ELOOP { continue } // symlinks are never candidates
+@@ -752,6 +757,9 @@
+         for key in pendingHandoffs.keys.sorted() {
+             guard running else { break }
+             guard var item = pendingHandoffs[key] else { continue }
++            if excludedDates.contains(where: { $0.contains(item.signature.createdAt) }) {
++                pendingHandoffs.removeValue(forKey: key); changed = true; continue
++            }
+             if try await store.containsSource(key: key) {
+                 pendingHandoffs.removeValue(forKey: key); changed = true; continue
+             }

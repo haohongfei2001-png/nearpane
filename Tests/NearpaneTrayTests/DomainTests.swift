@@ -754,6 +754,55 @@ struct TrayDomainTests {
         #expect(drained)
     }
 
+    @Test func presentationSkipsPrivateCapturesAfterResumeAndReconnect() async throws {
+        let base = root()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let library = base.appendingPathComponent("library")
+        let source = base.appendingPathComponent("source")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        let store = try QueueStore(databaseURL: library.appendingPathComponent("queue.sqlite"))
+        let tray = TrayModule(productAttachments: true) { change, error in
+            TrayOwner(store: store, root: library, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                      pin: { throw LibraryError.incompatible }, permission: { _,_ in .denied }, notify: change, report: error)
+        }
+        let location = Location(source)
+        tray.captureLocation = { location }
+        func capture(_ name: String) throws {
+            let file = source.appendingPathComponent(name)
+            try makePNG(file)
+            let tag = try PropertyListSerialization.data(fromPropertyList: true, format: .binary, options: 0)
+            try #require(tag.withUnsafeBytes { setxattr(file.path, "com.apple.metadata:kMDItemIsScreenCapture", $0.baseAddress, $0.count, 0, 0) } == 0)
+        }
+        try tray.start()
+        defer { tray.stop() }
+        await tray.connect()
+        await tray.collect(from: source)
+        try #require(tray.collectionEnabled)
+        tray.setPresentationPause(active: true, privacy: true)
+        try await Task.sleep(for: .milliseconds(40))
+        try capture("private.png")
+        try await Task.sleep(for: .milliseconds(40))
+        tray.setPresentationPause(active: false, privacy: false)
+        for i in 1...2 {
+            let limit = ContinuousClock.now.advanced(by: .seconds(6))
+            while !tray.collectionEnabled && ContinuousClock.now < limit { try await Task.sleep(for: .milliseconds(20)) }
+            try #require(tray.collectionEnabled)
+            try capture("ordinary-\(i).png")
+            while tray.rows.count < i && ContinuousClock.now < limit { try await Task.sleep(for: .milliseconds(50)) }
+            try await Task.sleep(for: .milliseconds(250))
+            let records = try await store.assets()
+            #expect(records.count == i)
+            #expect(records.allSatisfy { $0.image.fileName != "private.png" })
+            if i == 1 {
+                tray.stop()
+                await tray.finishStopping()
+                try tray.start()
+                await tray.connect()
+            }
+        }
+        #expect(FileManager.default.fileExists(atPath: source.appendingPathComponent("private.png").path))
+    }
+
     @Test func actualFolderWatcherImportsOnlyTaggedNewScreenshotIntoTheOriginalStore() async throws {
         let base = root(); defer { try? FileManager.default.removeItem(at: base) }
         let dir = base.appendingPathComponent("library"), source = base.appendingPathComponent("source")

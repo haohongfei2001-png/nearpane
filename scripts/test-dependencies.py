@@ -221,7 +221,7 @@ class DependencyTests(unittest.TestCase):
         upstream = self.cache / resolver.key(pin) / "Sources/RiftletCapture"
         upstream.mkdir(parents=True)
         adaptation = {"addedSource": "riftlet-filtered-capture.swift", "addedSHA256": "", "files": {}}
-        for name in ("InteractiveScreenshotController.swift", "InteractiveScreenshotSystemCapture.swift"):
+        for name in ("InteractiveScreenshotController.swift", "InteractiveScreenshotSystemCapture.swift", "CaptureService.swift"):
             before = "let original = true\n"
             after = "let reviewed = true\n"
             (upstream / name).write_text(before)
