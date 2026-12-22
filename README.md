@@ -1,11 +1,11 @@
 # Nearpane
 
-Nearpane 是 macOS 桌面伴随式工作台。它把截图、文件、音乐、连续记事本、待办及桌面空间调度整合为一个产品；日常操作以侧栏内的直接使用为主，主窗口负责模块管理、资料仓库和设置。
+Nearpane 是 macOS 桌面伴随式工作台。侧栏提供截图、音乐、连续记事本、待办和可选的 dot 入口。主窗口管理模块、历史和设置。
 
 ## 当前开发与发行状态
 
-- **最新公开 Stable 正式版为 [0.0.18（139）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.18)**，适用于 Apple 芯片 Mac 和 macOS 26 或更高版本。[官网下载](https://nearpane.com/#download) · [使用说明](https://nearpane.com/help.html) · [版本说明](docs/release/0.0.18/RELEASE-NOTES.md)
-- [PR #108](https://github.com/haohongfei2001-png/nearpane/pull/108) 已合并。安装包对应[源码 24bb4416](https://github.com/haohongfei2001-png/nearpane/commit/24bb441600b13345165098d745dd059327728ec6)。已安装旧版可从菜单栏选择「检查更新」。[发行验证](docs/release/0.0.18/VERIFIED.md)
+- 最新正式版为 [0.0.19（140）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.19)，适用于 Apple 芯片 Mac 和 macOS 26 或更高版本。可在应用中检查更新或从[官网](https://nearpane.com/)下载。
+- [PR #112](https://github.com/haohongfei2001-png/nearpane/pull/112) 已合并。[发行源码](https://github.com/haohongfei2001-png/nearpane/commit/cfe150f996fa2b2c7f73873bdcc29502a4ce1209) · [安装与升级](docs/release/0.0.19/INSTALL.md) · [分项验收](docs/release/0.0.19/VERIFIED.md)。
 - **Beta R4：** 由 [PR #16](https://github.com/haohongfei2001-png/nearpane/pull/16) 独立推进，尚未正式发行。R4 的工程候选和未完成能力不属于 Stable 正式版。
 
 候选构建、签名/公证、安装升级验收和公开发行是不同阶段。不得把工程构建或 PR 状态描述成已公开发行。
@@ -16,7 +16,7 @@ Nearpane 是 macOS 桌面伴随式工作台。它把截图、文件、音乐、�
 
 - 侧栏不提供进入 Nearpane 主窗口的按钮、菜单或跳转；菜单栏原有「打开 Nearpane」和「设置」入口保留。
 - 点击相机按默认方式开始截图，同时显示截图板。三种模式和取消按钮位于按钮板。取消截图后仍可使用截图板。
-- 截图板和文件板彼此独立。每个板默认呈现最近四项；第五项及更早历史在同一侧栏托盘内向下滚动查看，向上回到最新端。不得增加「更多」、仓库入口或引导页替代连续历史。
+- 截图板首屏最多显示四项。向下滚动可查看历史，向上返回最近截图。文件板及文件仓库入口已退出正式版，旧资料保留在原位置。
 - 临时呈现、使用和自动收起不删除历史，也不改写原始时间顺序。
 - 记事本是一份连续正文。跨日且约 30 分钟未编辑后，侧栏留出新一天的书写区，向下滚动可查看之前的内容。侧栏只呈现可直接编辑的正文，不显示日期、搜索或待办。日期与内容检索属于主窗口仓库；待办是独立模块。
 - Stable 与 Beta R4 保持发行和开发边界。Stable 不因 R4 尚未完成而改变产品定位或引入未经验证的调度能力。
