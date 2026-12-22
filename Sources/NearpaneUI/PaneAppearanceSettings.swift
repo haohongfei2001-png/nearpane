@@ -24,12 +24,12 @@ extension PaneAppearance {
 
 extension View {
     func paneAppearance(_ appearance: PaneAppearance) -> some View {
-        // Keep window identity and any native text session when switching.
+        // The hosting window must keep inheriting macOS. Writing a preferred
+        // scheme there can feed the forced value back into Follow System.
         environment(\.paneAppearance, appearance)
             .transformEnvironment(\.colorScheme) { scheme in
                 if let chosen = appearance.scheme { scheme = chosen }
             }
-            .preferredColorScheme(appearance.scheme)
     }
 }
 

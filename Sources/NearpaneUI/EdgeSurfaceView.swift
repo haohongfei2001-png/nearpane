@@ -108,7 +108,9 @@ public struct EdgeSurfaceView: View {
         return host.panelPresentationSettings(on: id)
     }
     private var innerMaterialStrength: Double {
-        SurfaceGlassLevels(settings.glass, dark: scheme == .dark, reduceTransparency: reduceTransparency).innerMaterial
+        let look = host.configuration.paneAppearance
+        return SurfaceGlassLevels(settings.glass, dark: (look.scheme ?? scheme) == .dark,
+                                  reduceTransparency: reduceTransparency || look.opaque).innerMaterial
     }
     private var selectedEdge: SurfaceEdge { display?.presentationEdge ?? settings.edge ?? host.configuration.edge }
 
