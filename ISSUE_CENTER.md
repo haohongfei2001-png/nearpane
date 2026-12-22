@@ -247,6 +247,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-FOOTPRINT · [6e50a897](https://github.com/haohongfei2001-png/nearpane/commit/6e50a897)**　分开显示备份大小与当前目录的已分配空间，按需统计原音、资料库、笔记、历史、截图、模块等。Mac 两档宽度离屏实点及 47 项定向通过，含稀疏文件、硬链接去重、跨目录链接、特殊文件、取消与刷新。未统计目录外 dot、外部模型和更新包，未作可释放空间承诺。
+
 **NP-020-VOICE-BACKUP · [c86fcc19](https://github.com/haohongfei2001-png/nearpane/commit/c86fcc19)**　默认不带语音，单次可选已存转写或转写与原音，预览和结果说明缺项，不带草稿、历史修订或账号。Mac 跨页 27 段、26 份 WAV 解码，校验独立取回、损坏、链接、中断、低空间与选项复位。定向 140、全量 2213（跳过 5）、dot 20、调试包及隔离设置 142 通过。取回为独立文件，跨机导入仍待验。云端 [51158729631](https://github.com/haohongfei2001-png/nearpane/actions/runs/51158729631) 未获 ARM 主机，无步骤及附件。
 
 **NP-020-ISOLATION / 语音仓库 · [ab851712](https://github.com/haohongfei2001-png/nearpane/commit/ab851712)**　停用后并行查阅、启用、取消及异常曾互抢同一份资料，4 场景 8 处失败。现按关闭顺序交接，导出跟随仓库窗口。Mac 定向 87，另重复 12 轮，均通过。未启动麦克风，未操作系统目录选择器。
