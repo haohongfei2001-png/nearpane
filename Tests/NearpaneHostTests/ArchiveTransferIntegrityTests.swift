@@ -399,6 +399,47 @@ struct ArchiveTransferIntegrityTests {
         }
     }
 
+    @Test(arguments: ["Nearpane-Backup.json", "Riftlet/queue.sqlite-journal", "Riftlet/queue.sqlite-shm", "Riftlet/queue.sqlite-wal"])
+    func recoveryRejectsLateSourceChangesAndAllowsCleanRetry(path: String) throws {
+        try fixture { source, target in
+            let fm = FileManager.default
+            let root = source.appendingPathComponent("Nearpane")
+            let plain = PersonalArchive(root: root)
+            try Data("image".utf8).write(to: source.appendingPathComponent("Riftlet/media/a.png"))
+            let input = try plain.backup(to: target)
+            let item = input.appendingPathComponent(path)
+            let original = try? Data(contentsOf: item)
+            let concurrent = PersonalArchive(root: root) { destination in
+                if try FileManager.default.contentsOfDirectory(atPath: destination.path)
+                    .contains(where: { $0.hasPrefix(".nearpane-staging-") }) {
+                    try Data("changed".utf8).write(to: item, options: .atomic)
+                }
+                return Int64.max
+            }
+            #expect(throws: PersonalArchive.Failure.changed) { try concurrent.recover(input, to: target) }
+            #expect(try fm.contentsOfDirectory(atPath: target.path) == [input.lastPathComponent])
+            #expect(try Data(contentsOf: item) == Data("changed".utf8))
+            #expect(throws: PersonalArchive.Failure.invalid) { try plain.recover(input, to: target) }
+            if let original { try original.write(to: item) }
+            else { try fm.removeItem(at: item) }
+            let recovered = try plain.recover(input, to: target)
+            #expect(try Data(contentsOf: recovered.appendingPathComponent("Riftlet/media/a.png")) == Data("image".utf8))
+        }
+    }
+
+    @Test(arguments: ["-wal", "-shm", "-journal"])
+    func orphanedIndexSidecarsCannotSilentlyDisappear(suffix: String) throws {
+        try fixture { source, target in
+            let archive = PersonalArchive(root: source.appendingPathComponent("Nearpane"))
+            try Data("image".utf8).write(to: source.appendingPathComponent("Riftlet/media/a.png"))
+            let item = source.appendingPathComponent("Riftlet/queue.sqlite" + suffix)
+            try Data("pending".utf8).write(to: item)
+            #expect(throws: PersonalArchive.Failure.database) { try archive.backup(to: target) }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: target.path).isEmpty)
+            #expect(try Data(contentsOf: item) == Data("pending".utf8))
+        }
+    }
+
     enum IndexDamage: CaseIterable { case page, truncated, metadataOnly, viewInsteadOfTable }
 
     @Test(arguments: [false, true], IndexDamage.allCases)
@@ -473,7 +514,19 @@ struct ArchiveTransferIntegrityTests {
             try #require(sqlite3_open(source.appendingPathComponent(path).path, &db) == SQLITE_OK)
             try #require(sqlite3_exec(db, "PRAGMA journal_mode=WAL; CREATE TABLE assets(id TEXT);", nil, nil, nil) == SQLITE_OK)
             let backup = try archive.backup(to: target)
+            let cache = backup.appendingPathComponent(path + "-shm")
+            #expect(!FileManager.default.fileExists(atPath: cache.path))
+            try Data(count: 32768).write(to: cache)
+            for suffix in ["-wal", "-journal"] {
+                let pending = backup.appendingPathComponent(path + suffix)
+                try Data("pending".utf8).write(to: pending)
+                #expect(throws: PersonalArchive.Failure.invalid) { try archive.recover(backup, to: target) }
+                #expect(try Data(contentsOf: pending) == Data("pending".utf8))
+                try FileManager.default.removeItem(at: pending)
+            }
             let restored = try archive.recover(backup, to: target)
+            #expect(!FileManager.default.fileExists(atPath: restored.appendingPathComponent(path + "-shm").path))
+            #expect(try Data(contentsOf: cache) == Data(count: 32768))
             let copy = try Data(contentsOf: restored.appendingPathComponent(path))
             #expect(!copy.isEmpty)
             #expect(try Data(contentsOf: backup.appendingPathComponent(path)) == copy)

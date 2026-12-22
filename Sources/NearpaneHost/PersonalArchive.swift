@@ -228,6 +228,9 @@ struct PersonalArchive: Sendable {
         defer { sqlite3_close(from); sqlite3_close(to) }
         guard sqlite3_open_v2(try physical(source), &from, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOFOLLOW, nil) == SQLITE_OK,
               sqlite3_open_v2(try physical(target), &to, SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOFOLLOW, nil) == SQLITE_OK,
+              // The destination belongs only to this transfer. Avoid leaving a
+              // shared-memory file as SQLite switches the copied WAL header.
+              sqlite3_exec(to, "PRAGMA locking_mode=EXCLUSIVE", nil, nil, nil) == SQLITE_OK,
               let task = sqlite3_backup_init(to, "main", from, "main") else { throw Failure.database }
         let status = sqlite3_backup_step(task, -1)
         let finish = sqlite3_backup_finish(task)
@@ -240,6 +243,11 @@ struct PersonalArchive: Sendable {
         guard sqlite3_prepare_v2(to, "PRAGMA journal_mode=DELETE", -1, &mode, nil) == SQLITE_OK,
               sqlite3_step(mode) == SQLITE_ROW, let result = sqlite3_column_text(mode, 0),
               String(cString: result) == "delete" else { throw Failure.database }
+    }
+
+    private struct RecoverySource {
+        let files: [String: String]
+        let index: Item
     }
 
     func backup(to destination: URL) throws -> URL {
@@ -256,27 +264,40 @@ struct PersonalArchive: Sendable {
               let manifest = try? JSONDecoder().decode(Manifest.self, from: Data(contentsOf: url)),
               manifest.version == 1, !manifest.files.isEmpty else { throw Failure.invalid }
         return try transfer(from: PersonalArchive(root: source.appendingPathComponent("Nearpane")),
-                            destination: destination, expected: manifest.files)
+                            destination: destination, expected: RecoverySource(
+                                files: manifest.files, index: Item(group: .settings, path: Self.index, info: index)))
     }
 
-    // Commits in WAL mode can leave the main database's size and mtime unchanged.
-    // Track this separately: no sidecar belongs in the manifest or the recovered copy.
-    private func journalStamp() throws -> Item? {
-        let path = Self.database + "-wal"
-        guard let s = try Self.metadata(support.appendingPathComponent(path)) else { return nil }
-        guard s.st_mode & S_IFMT == S_IFREG else { throw Failure.unsafe }
-        guard s.st_size > 0 else { return nil }
-        return Item(group: .pictures, path: path, info: s)
+    // A live WAL can hold committed changes without touching the main file.
+    // SQLite maintains SHM for readers and may leave an idle rollback journal.
+    // A portable snapshot, in contrast, must be completely self-contained.
+    private func journalStamps(liveDatabase: Bool) throws -> [Item] {
+        var items: [Item] = []
+        for suffix in ["-wal", "-journal", "-shm"] {
+            let path = Self.database + suffix
+            guard let info = try Self.metadata(support.appendingPathComponent(path)) else { continue }
+            guard info.st_mode & S_IFMT == S_IFREG else { throw Failure.unsafe }
+            if liveDatabase && (suffix == "-shm" || info.st_size == 0) { continue }
+            items.append(Item(group: .pictures, path: path, info: info))
+        }
+        return items
     }
 
-    private func transfer(from original: Self, destination: URL, expected: [String: String]?) throws -> URL {
+    private func matchesIndex(_ expected: RecoverySource?) throws -> Bool {
+        guard let expected else { return true }
+        guard let info = try Self.metadata(support.appendingPathComponent(Self.index)),
+              info.st_mode & S_IFMT == S_IFREG else { return false }
+        return Item(group: .settings, path: Self.index, info: info) == expected.index
+    }
+
+    private func transfer(from original: Self, destination: URL, expected: RecoverySource?) throws -> URL {
         do {
             return try copyVerified(from: original, destination: destination, expected: expected)
         } catch CocoaError.fileWriteOutOfSpace { throw Failure.lowSpace }
         catch POSIXError.ENOSPC { throw Failure.lowSpace }
     }
 
-    private func copyVerified(from original: Self, destination: URL, expected: [String: String]?) throws -> URL {
+    private func copyVerified(from original: Self, destination: URL, expected: RecoverySource?) throws -> URL {
         let target = destination.resolvingSymlinksInPath().standardizedFileURL
         let enclosed = [root, support.appendingPathComponent("Riftlet")] + (expected == nil ? [] : [original.support])
         for dir in enclosed {
@@ -284,12 +305,16 @@ struct PersonalArchive: Sendable {
             guard target.path != path && !target.path.hasPrefix(path + "/") else { throw Failure.recursive }
         }
         let before = try original.report()
-        guard !before.items.isEmpty else { throw Failure.empty }
-        if let expected, Set(expected.keys) != Set(before.items.map(\.path)) { throw Failure.invalid }
-        let journal = try original.journalStamp()
-        if journal != nil {
-            guard expected == nil, before.items.contains(where: { $0.path == Self.database }) else { throw Failure.invalid }
+        let hasDatabase = before.items.contains { $0.path == Self.database }
+        let live = expected == nil && hasDatabase
+        let journal = try original.journalStamps(liveDatabase: live)
+        // Early exports can include SQLite’s inert SHM cache. Never copy it or
+        // open the source database. A WAL or rollback journal may contain data.
+        if !live && journal.contains(where: { !hasDatabase || $0.path != Self.database + "-shm" }) {
+            throw expected == nil ? Failure.database : Failure.invalid
         }
+        guard !before.items.isEmpty else { throw Failure.empty }
+        if let expected, Set(expected.files.keys) != Set(before.items.map(\.path)) { throw Failure.invalid }
         var remaining = before.size
         try Self.checkSpace(required: remaining, available: capacity(target))
         let id = UUID().uuidString
@@ -314,7 +339,7 @@ struct PersonalArchive: Sendable {
             } else {
                 let source = try Self.digest(input, entry: entry)
                 guard source.item == entry else { throw Failure.changed }
-                if let expected, source.hash != expected[entry.path] { throw Failure.invalid }
+                if let expected, source.hash != expected.files[entry.path] { throw Failure.invalid }
                 sourceHash = source.hash
                 try fm.copyItem(at: input, to: output)
             }
@@ -336,8 +361,10 @@ struct PersonalArchive: Sendable {
         // copying later ones. Recheck descriptor stamps without rehashing all media.
         let staged = PersonalArchive(root: stage.appendingPathComponent("Nearpane"))
         guard try original.report().items == before.items,
-              try original.journalStamp() == journal,
-              try staged.report().items == verified, try staged.journalStamp() == nil,
+              try original.journalStamps(liveDatabase: live) == journal,
+              try original.matchesIndex(expected),
+              try staged.report().items == verified,
+              try staged.journalStamps(liveDatabase: false).isEmpty,
               let info = try Self.metadata(index), info.st_mode & S_IFMT == S_IFREG,
               info.st_size == data.count, try Data(contentsOf: index) == data else { throw Failure.changed }
         try Task.checkCancellation()
