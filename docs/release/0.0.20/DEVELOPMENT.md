@@ -15,13 +15,13 @@ dev/stable-020 从 a92ac05e 分出，现以正式 0.0.19（140）为基线，开
 | 停推与修复 | prepare-update-appcast.py 已有签名空源，新增 check-update-transition.py 支持 hold、recover、readback 比对和三组升级回执 | 此命令不发布，停推不能撤回已下载包或关闭直接下载 |
 | 分阶段更新 | 默认给新正式更新源写入 Sparkle 86400 秒分组间隔。保留立即推送选项 | 需正式签名读回和分组验收。手动检查不受分组限制 |
 | 存储空间 | 按五类资料核算可备份文件，低空间提示，目标空间和中断保护，历史旧文件可定位 | 不代表整个磁盘实际占用。系统缓存、浏览状态、个人备份和模块安装包单独管理 |
-| 退出与恢复 | ApplicationTerminationPreparation、ApplicationUpdater、PublicBoundaryAvoidance 已有保护。复制时拦截退出和更新，暂停不改写偏好 | 台前调度、多屏、休眠恢复及真实升级必须复测 |
+| 退出与恢复 | 现有实现仍将普通窗口恢复与退出绑定。按 [NP-020-EXIT](../../../ISSUE_CENTER.md) 移除该依赖及旧位置回写，保留资料保护 | 台前调度、多屏、休眠恢复及真实升级必须复测 |
 | 首用 | 已有 NearpanePublicWelcomeShown。新增 NearpaneGettingStarted，使用同一权限页，按模块实际状态跳转 | 需要清洁用户样本验证首次成功使用，未把点开算成成功 |
 | 登录启动 | MainWindowGeneralSettings.swift 使用 SMAppService 注册、取消、读取系统审核状态 | 复测系统禁止和外部恢复 |
 | 安装与卸载 | 正式包已有 LSMultipleInstancesProhibited。新增 InstallationLocation.swift 与重装提示 | 移除应用默认保留资料。未增加自动抹除个人资料、钥匙串与第三方登录的工具 |
 | 权限恢复 | ProductPermissions.swift、MainWindowPermissions.swift 已有按需授权和状态回读，补首用快照处理 | 需在独立系统用户下验证拒绝、撤销和重新授权 |
-| 临时暂停 | 新增 DesktopPresentationPause.swift，支持两种时长、当前会话和立即恢复，接入原窗口恢复机制 | 定时器不得解除用户仍在使用的演示模式 |
-| 演示隐私 | 隐藏宿主、内嵌面板及草稿，暂停截图目录监听。演示保留留白，明确暂停避让才请求恢复窗口 | 无法控制已共享的画面、外部应用或系统截图。恢复后可能补收录 |
+| 临时暂停 | 新增 DesktopPresentationPause.swift，支持两种时长、当前会话和立即恢复，暂停时的旧位置回写待移除 | 定时器不得解除用户仍在使用的演示模式 |
+| 演示隐私 | 隐藏宿主、内嵌面板及草稿，暂停截图目录监听。演示保留留白，单独暂停避让的行为见 NP-020-EXIT | 无法控制已共享的画面、外部应用或系统截图。恢复后可能补收录 |
 | 性能能耗 | 复用现有进程树和能耗计数。新增 stable-maturity/resource-budget.py，支持时间、阈值、子进程和不完整结果 | 短采样不能代表 020、72 小时、电池或低内存机表现 |
 | 网络与离线 | OfficialModules.swift 已优先用内置归档，新增临时网络失败有限重试。保留签名、完整性和取消语义 | 无第二分发源、跨网络续传或国内多运营商实测 |
 | 使用统计 | UsageMeter.swift、services/usage 已具备自愿参与、活跃和留存汇总。明确区分运行与实际操作 | 141 没有上线验收回执。默认不启用，不拿下载量或参与标识充当人数 |
