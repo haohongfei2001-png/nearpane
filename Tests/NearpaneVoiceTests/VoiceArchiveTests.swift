@@ -117,6 +117,59 @@ import SaytileKit
         #expect(try await module.archiveParagraphText(paragraph.id) == "原文 100用户已修订")
     }
 
+    @Test func retryRequiresAvailableAudioAtClickAndRetainsSilentFailuresInOrder() async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        var input: ScriptedInput?
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in
+            let device = ScriptedInput(notify); input = device; return device
+        })
+        try module.start(); await module.waitForTransition()
+        func fail(_ time: Double, _ text: String, frames: Int64 = 1600) async throws -> UUID {
+            let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: time))
+            let folder = store.audioDirectory.appendingPathComponent(row.id.uuidString)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(repeating: 0, count: Int(frames * 2)).write(to: folder.appendingPathComponent("0001.caf"))
+            try await store.registerAudioChunk(recordingID: row.id, relativePath: row.id.uuidString + "/0001.caf", frames: frames)
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            if !text.isEmpty {
+                _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: false)
+            }
+            try await store.finishRecording(id: row.id)
+            try await store.failRecognition(ticket: ticket, message: "fixture")
+            return row.id
+        }
+        let empty = try await fail(100, "空音频", frames: 0)
+        let lost = try await fail(102, "已保存")
+        let valid = try await fail(104, "保留")
+        let silent = try await fail(190, "")
+        await module.refresh()
+        #expect(module.boardParagraphs.count == 2)
+        #expect(module.boardParagraphs.first?.retries.map(\.id) == [lost, valid])
+        #expect(module.boardParagraphs.last?.retries.map(\.id) == [silent])
+        #expect(module.boardParagraphs.last?.text == "")
+        #expect(module.copiedParagraph(module.boardParagraphs.first?.id) == "空音频已保存保留")
+        await module.retry(empty)
+        #expect(input == nil)
+        try await store.markAudioMissing(recordingID: lost, message: "missing")
+        await module.retry(lost)
+        #expect(input == nil)
+        #expect(module.rows.first { $0.id == lost }?.audioState == .missing)
+        #expect(module.boardParagraphs.first?.retries.map(\.id) == [valid])
+        await module.retry(valid)
+        #expect(input?.retried == valid)
+        await module.retry(silent)
+        #expect(input?.retried == silent)
+        try FileManager.default.removeItem(at: store.audioDirectory.appendingPathComponent(valid.uuidString + "/0001.caf"))
+        await module.retry(valid)
+        #expect(input?.retried == silent)
+        #expect(module.issue?.contains("原音") == true)
+        #expect(module.copiedParagraph(module.boardParagraphs.first?.id) == "空音频已保存保留")
+        #expect(input?.permissionRequests.isEmpty == true)
+        module.stop(); await module.waitForTransition()
+    }
+
     @Test func onlyTheExplicitParagraphPlaysAndCaptureIsNeverBorrowed() async throws {
         let dir = VoiceTests().directory()
         defer { try? FileManager.default.removeItem(at: dir) }

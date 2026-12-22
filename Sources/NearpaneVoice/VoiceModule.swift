@@ -83,12 +83,7 @@ private final class DomainInput: VoiceInput {
         // Do not trigger engine asset installation as a side effect of trying the voice button.
         if VoiceInputRoute.current() == .disconnected { throw AudioFailure.message(VoiceInputRoute.disconnected.label) }
         try await prepareConfiguration()
-        if !configuration.cloudEnabled {
-            let availability = await audio.nearpaneLocalAvailability()
-            guard availability.installed else { throw AudioFailure.message(availability.message) }
-        }
-        try Task.checkCancellation()
-        guard generation == captureGeneration else { throw CancellationError() }
+        try await checkReadiness(configuration, generation: generation)
         audio.completeStartupRecovery()
         await audio.start(requestPermission: requestPermission && !requireExistingPermissions)
     }
@@ -96,10 +91,21 @@ private final class DomainInput: VoiceInput {
         captureGeneration &+= 1
         await audio.pause()
     }
+    private func checkReadiness(_ route: RecognitionConfiguration, generation: UInt64) async throws {
+        if !route.cloudEnabled {
+            let availability = await audio.nearpaneLocalAvailability()
+            guard availability.installed else { throw AudioFailure.message(availability.message) }
+        }
+        try Task.checkCancellation()
+        guard generation == captureGeneration else { throw CancellationError() }
+    }
     func retry(_ id: UUID) async throws {
+        let generation = captureGeneration
         let selected = try profile?.configurationForInput() ?? RecognitionConfiguration()
         await configure(selected)
         let expected = try await VoiceRecognitionProfile.retryConfiguration(selected, for: id, in: recordings)
+        // Old audio may remain local even when new recordings can use the API.
+        try await checkReadiness(expected, generation: generation)
         audio.completeStartupRecovery()
         await audio.retry(recordingID: id, expectedConfiguration: expected)
     }
@@ -215,7 +221,8 @@ public final class VoiceModule: HostModule {
     private(set) var boardParagraphs: [BoardParagraph] = []
     public var isListening: Bool { capture == .speaking || capture == .listening }
     public var latestPreview: String {
-        boardParagraphs.last.map { String($0.text.suffix(160)) } ?? "点收音键开始说话"
+        guard let last = boardParagraphs.last else { return "点收音键开始说话" }
+        return last.text.isEmpty ? "有录音待重新识别" : String(last.text.suffix(160))
     }
 
     /// A stale context menu can only pause, never restart a later session.
@@ -665,8 +672,23 @@ public final class VoiceModule: HostModule {
     func loadEarlier() async {
         limit += 60; await refresh()
     }
+    // A file may have disappeared since startup recovery. Do not change the
+    // stored state or reset retries on a transient read failure.
+    nonisolated private static func audioReady(_ id: UUID, store: SaytileStore) async throws -> Bool {
+        let chunks = try await store.audioChunks(recordingID: id).filter { $0.frames > 0 }
+        guard !chunks.isEmpty else { return false }
+        for chunk in chunks {
+            try Task.checkCancellation()
+            let url = try await store.audioURL(for: chunk)
+            guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isReadableKey, .fileSizeKey]),
+                  values.isRegularFile == true, values.isReadable == true, (values.fileSize ?? 0) > 0 else { return false }
+        }
+        return true
+    }
+
     func retry(_ id: UUID) async {
-        guard active, !busy, !changingRecognition, rows.contains(where: { $0.id == id && $0.recognitionState == .failed }) else { return }
+        guard active, !busy, !changingRecognition,
+              rows.contains(where: { $0.id == id && $0.canRetryTranscription }) else { return }
         if recognitionProfile?.enabled == true, capture == .speaking || capture == .starting {
             issue = "请等待本次讲话结束后重试。"
             return
@@ -675,6 +697,19 @@ public final class VoiceModule: HostModule {
         let epoch = generation
         defer { if epoch == generation { busy = false } }
         do {
+            // Re-read before constructing an audio controller. Recovery or cleanup
+            // can invalidate a row between rendering the board and pressing retry.
+            let ready = try await withPanelRead { store in
+                guard let current = try await store.recording(id: id), current.canRetryTranscription else { return false }
+                return try await Self.audioReady(id, store: store)
+            }
+            guard active, epoch == generation else { return }
+            guard ready else {
+                issue = "录音状态已变化或原音不可读，未重试。"
+                await refresh()
+                return
+            }
+            issue = nil
             let device = try currentInput()
             try await device.retry(id)
             guard active, epoch == generation else { return }

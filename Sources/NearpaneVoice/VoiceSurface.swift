@@ -104,31 +104,32 @@ public struct VoiceSurface: View {
                                     }.font(.caption2)
                                 }
                                 ForEach(module.boardParagraphs) { paragraph in
-                                    TranscriptLine(text: paragraph.text, fontSize: fontSize,
-                                        lineSpacing: lineSpacing ?? (size.height >= 160 ? 5 : 0),
-                                        showsLiveEnd: module.isListening && paragraph.id == module.boardParagraphs.last?.id,
-                                        select: {
-                                            selectedParagraph = paragraph.id
-                                            if paragraph.id != module.boardParagraphs.last?.id { followsTail = false }
-                                        },
-                                        resolveEdit: { offset, window in
-                                            beginEdit(paragraph, offset: offset, window: window)
-                                        }) { window in
-                                            beginEdit(paragraph, offset: 0, window: window)
-                                        }
-                                        .background {
-                                            if selectedParagraph == paragraph.id && paragraph.id != module.boardParagraphs.last?.id {
-                                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                                    .fill(Color.saytileInk.opacity(0.10))
-                                                    .padding(.horizontal, -5)
-                                                    .allowsHitTesting(false)
+                                    if !paragraph.text.isEmpty {
+                                        TranscriptLine(text: paragraph.text, fontSize: fontSize,
+                                            lineSpacing: lineSpacing,
+                                            showsLiveEnd: module.isListening && paragraph.id == module.boardParagraphs.last?.id,
+                                            select: {
+                                                selectedParagraph = paragraph.id
+                                                if paragraph.id != module.boardParagraphs.last?.id { followsTail = false }
+                                            },
+                                            resolveEdit: { offset, window in
+                                                beginEdit(paragraph, offset: offset, window: window)
+                                            }) { window in
+                                                beginEdit(paragraph, offset: 0, window: window)
                                             }
-                                        }
-                                        .id(paragraph.id)
-                                }
-                                ForEach(module.rows.filter { $0.recognitionState == .failed }) { row in
-                                    Button("重试识别") { Task { await module.retry(row.id) } }
-                                        .font(.caption).help(row.lastError ?? "保留原音和文字")
+                                            .background {
+                                                if selectedParagraph == paragraph.id && paragraph.id != module.boardParagraphs.last?.id {
+                                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                                        .fill(Color.saytileInk.opacity(0.10))
+                                                        .padding(.horizontal, -5)
+                                                        .allowsHitTesting(false)
+                                                }
+                                            }
+                                            .id(paragraph.id)
+                                    }
+                                    ForEach(paragraph.retries) { row in
+                                        retryControl(row)
+                                    }
                                 }
                                 Color.clear.frame(height: 1).id("voice-tail")
                             }.frame(maxWidth: .infinity, alignment: .leading)
@@ -199,6 +200,26 @@ public struct VoiceSurface: View {
         }
     }
 
+    private func retryControl(_ row: Recording) -> some View {
+        let time = row.createdAt.formatted(Date.FormatStyle(date: .omitted, time: .standard, locale: Locale(identifier: "en_GB")))
+        return Button {
+            Task { await module.retry(row.id) }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "arrow.clockwise")
+                Text("重试识别")
+                Text(time).monospacedDigit().foregroundStyle(.secondary)
+            }
+            .font(.caption)
+            .frame(minHeight: 26)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!module.active || module.busy || module.changingRecognition)
+        .accessibilityLabel("重试识别，" + row.createdAt.formatted(date: .abbreviated, time: .standard))
+        .help(row.displayedError ?? "重新识别这段录音")
+    }
+
     private var copyControl: some View {
         Button {
             guard let value = module.copiedParagraph(selectedParagraph, editing: editing, draft: draft) else { return }
@@ -220,7 +241,7 @@ public struct VoiceSurface: View {
         }
         .buttonStyle(VoiceGlassControlStyle(copy: true))
         .focused($copyFocused)
-        .disabled(module.boardParagraphs.isEmpty)
+        .disabled(selectedParagraph == nil && (module.boardParagraphs.last?.text.isEmpty ?? true))
         .accessibilityIdentifier("voice-copy")
         .accessibilityLabel(copied ? "整段已复制" : "复制完整自然段")
         .help(copied ? "整段已复制" : "复制完整自然段")
