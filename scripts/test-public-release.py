@@ -337,6 +337,13 @@ class PublicReleaseGates(unittest.TestCase):
                             NearpaneReleasePreset=release.VERSION)
             for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription", "NSServices"):
                 metadata.pop(key, None)
+            for notice in (None, "unrelated speech module"):
+                if notice is not None:
+                    metadata["NSMicrophoneUsageDescription"] = notice
+                release.write_plist(app / "Contents/Info.plist", metadata)
+                with self.subTest(notice=notice), self.assertRaisesRegex(ValueError, "dot microphone notice"):
+                    release.verify_app(app, distribution=False)
+            metadata["NSMicrophoneUsageDescription"] = release.dot_bundle.MICROPHONE_NOTICE
             self.assertNotIn("NSDownloadsFolderUsageDescription", metadata)
             for stale in ("runtime", "permission"):
                 if stale == "permission":

@@ -11,6 +11,7 @@ SOURCE = Path(__file__).resolve().parent / "dot-chromium"
 COMPONENT = Path("Contents/Helpers/Nearpane Dot.app")
 BUNDLE_ID = "com.holdsnow.nearpane.dot-chromium"
 VERSION = "45.8.2"
+MICROPHONE_NOTICE = "仅当你允许 dot 使用语音时，麦克风音频才会发送给 ChatGPT。"
 SOURCES = ("main.cjs", "controls.cjs", "controls.html", "policy.cjs")
 PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot","version":"0.0.20"}'
 LOCAL_PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot-local","version":"0.0.20"}'
@@ -51,7 +52,7 @@ def verify(host):
     if (meta.get("CFBundleIdentifier"), meta.get("CFBundleExecutable"), meta.get("CFBundleVersion")) != (
             BUNDLE_ID, "Electron", VERSION):
         raise ValueError("Unexpected dot component identity or version")
-    if not meta.get("NSMicrophoneUsageDescription"):
+    if meta.get("NSMicrophoneUsageDescription") != MICROPHONE_NOTICE:
         raise ValueError("Missing dot microphone notice")
     engine = app / "Contents/Frameworks/Electron Framework.framework/Versions/A"
     for locale in ("en", "zh_CN", "zh_TW"):

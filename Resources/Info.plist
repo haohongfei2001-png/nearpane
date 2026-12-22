@@ -13,7 +13,7 @@
     <key>CFBundleVersion</key><string>141</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>NearpaneNativeAcceptanceSchema</key><integer>2</integer>
-    <key>NSMicrophoneUsageDescription</key><string>按下语音板的收音按钮后，Nearpane 使用麦克风将你的讲话转为文字。</string>
+    <key>NSMicrophoneUsageDescription</key><string>语音板收音时将讲话转为文字。仅当你允许 dot 使用语音时，麦克风音频才会发送给 ChatGPT。</string>
     <key>NSSpeechRecognitionUsageDescription</key><string>在你开启语音板后，Nearpane 使用语音识别生成并修订文字。</string>
     <key>NSAppleEventsUsageDescription</key><string>Nearpane 将你点击的截图附加到已确认的浏览器草稿，不发送消息。音乐板读取当前播放器状态，并执行你选择的播放控制。</string>
     <key>NSServices</key><array><dict>

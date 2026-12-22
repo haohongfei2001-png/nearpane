@@ -14,7 +14,7 @@ src = Path(__file__).resolve().parent
 out = src.parents[1] / '.build' / 'dot'
 out.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(src.parent))
-from dot_bundle import VERSION, BUNDLE_ID, COMPONENT, SOURCES, PACKAGE, LOCAL_PACKAGE, verify
+from dot_bundle import VERSION, BUNDLE_ID, COMPONENT, SOURCES, PACKAGE, LOCAL_PACKAGE, MICROPHONE_NOTICE, verify
 
 offline = sys.argv[1:] == ['--fixture']
 first = sys.argv[1:] == ['--first-login']
@@ -108,7 +108,7 @@ def update(bundle, changes):
     p.write_bytes(plistlib.dumps(info))
 
 update(app, dict(CFBundleIdentifier=identifier, CFBundleDisplayName=name, LSUIElement=True,
-                 NSMicrophoneUsageDescription='仅当你允许 dot 使用语音时，麦克风音频才会发送给 ChatGPT。',
+                 NSMicrophoneUsageDescription=MICROPHONE_NOTICE,
                  CFBundleName=name, ElectronAsarIntegrity={'Resources/app.asar':
                  {'algorithm':'SHA256','hash':hash_value}}))
 ent = target / 'jit.plist'

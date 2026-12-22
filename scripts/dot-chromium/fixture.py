@@ -261,12 +261,18 @@ async function requestSystemAudio() { return true }
         throw Error('not isolated')
       const audioRequest = {isMainFrame:true, requestingUrl:wc.getURL(),mediaTypes:['audio']}
       if (await grantAudio(wc,'media',{...audioRequest,mediaTypes:['video']}) || count) throw Error('camera')
-      if (await grantAudio(wc,'media',audioRequest) || count !== 1) throw Error('decline')
+      const device = process.env.DOT_DEVICE_TEST === '1'
+      if (device) {
+        const denied = await wc.executeJavaScript(`navigator.mediaDevices.getUserMedia({audio:true})
+          .then(() => 'unexpected access', e => e.name)`, true)
+        if (denied !== 'NotAllowedError' || count !== 1 || micAllowed) throw Error('decline: '+denied)
+        console.log('PASS getUserMedia denied before consent')
+      } else if (await grantAudio(wc,'media',audioRequest) || count !== 1) throw Error('decline')
       panel.hide()
       consent = true
       if (await grantAudio(wc,'media',audioRequest) || count !== 1) throw Error('hidden')
       panel.showInactive()
-      if (process.env.DOT_DEVICE_TEST === '1') {
+      if (device) {
         const result = await wc.executeJavaScript(`(async () => {
           window.qaStream = await navigator.mediaDevices.getUserMedia({audio:true})
           return qaStream.getAudioTracks()[0]?.readyState
@@ -287,18 +293,68 @@ async function requestSystemAudio() { return true }
         console.log('PASS synthetic Web Audio source (no device)')
       }
       await check(async () => micAllowed && await localAction() === '停止并重载','no end control')
-      const size = await wc.executeJavaScript(`new Promise(resolve => {
-        const r = new MediaRecorder(qaStream)
-        r.ondataavailable = e => resolve(e.data.size)
-        r.start()
-        setTimeout(() => r.stop(), 370)
-      })`)
-      if (!(size > 0)) throw Error('empty audio')
+      // A nonempty Opus container can encode silence. Check the decoded
+      // waveform on a second loopback peer, with no signaling service, no
+      // external ICE servers, no physical microphone and no speaker output.
+      const audioResult = await wc.executeJavaScript(`(async () => {
+        const ctx = new AudioContext({sinkId:{type:'none'}})
+        const tx = new RTCPeerConnection({iceServers:[]})
+        const rx = new RTCPeerConnection({iceServers:[]})
+        try {
+          await ctx.resume()
+          const received = new Promise(resolve => { rx.ontrack = e => resolve(e.streams[0]) })
+          const exchange = async (from, to, desc) => {
+            const ready = new Promise(resolve => {
+              from.onicecandidate = e => { if (!e.candidate) resolve() }
+            })
+            await from.setLocalDescription(desc)
+            await ready
+            await to.setRemoteDescription(from.localDescription)
+          }
+          tx.addTrack(qaStream.getAudioTracks()[0], qaStream)
+          await exchange(tx, rx, await tx.createOffer())
+          await exchange(rx, tx, await rx.createAnswer())
+          const stream = await received
+          const sink = new Audio()
+          sink.muted = true
+          sink.srcObject = stream
+          await sink.play()
+          const source = ctx.createMediaStreamSource(stream)
+          const meter = ctx.createAnalyser()
+          source.connect(meter).connect(ctx.destination)
+          const buf = new Float32Array(meter.fftSize)
+          const recorder = new MediaRecorder(qaStream)
+          const recorded = new Promise(resolve => {recorder.ondataavailable = e => resolve(e.data.size)})
+          recorder.start()
+          const started = performance.now()
+          let peak = 0
+          while (performance.now()-started < 6000) {
+            await new Promise(r => setTimeout(r, 25))
+            meter.getFloatTimeDomainData(buf)
+            for (const x of buf) peak = Math.max(peak, Math.abs(x))
+            if (peak > 0.001 && performance.now()-started > 700) break
+          }
+          recorder.stop()
+          const inbound = [...(await rx.getStats()).values()].find(s => s.type === 'inbound-rtp' && s.kind === 'audio')
+          sink.pause()
+          sink.srcObject = null
+          return {peak, size:await recorded, packets:inbound?.packetsReceived, energy:inbound?.totalAudioEnergy}
+        } finally {
+          tx.close()
+          rx.close()
+          await ctx.close()
+        }
+      })()`, true)
+      if (!(audioResult.size > 0 && audioResult.peak > 0.001 && audioResult.packets > 0)) throw Error('silent loopback: '+JSON.stringify(audioResult))
+      console.log('PASS WebRTC decoded peak', audioResult.peak, 'packets', audioResult.packets)
       const closed = require('node:events').once(wc,'destroyed')
-      command('hide')
+      if (device) await ui("document.getElementById('return').click()")
+      else command('hide')
       await closed
-      if (micAllowed || root || panel.isVisible()) throw Error('capture survived collapse')
-      console.log('PASS fake audio, media recorder bytes',size,'camera rejected, consent and capture shutdown')
+      if (micAllowed || (device ? !root || !panel.isVisible() : root || panel.isVisible()))
+        throw Error('incorrect stop or collapse')
+      console.log('PASS capture terminated by', device ? 'stop and reload' : 'board collapse')
+      console.log('PASS fake audio, media recorder bytes',audioResult.size,'camera rejected, consent and capture shutdown')
       finish()
     }
     qa().catch(e => {console.error(e.message);app.exit(2)})
@@ -428,13 +484,8 @@ if __name__ == '__main__':
     tag = "fixture"+uuid.uuid4().hex
     results.clear()
     return_test = True
-    import math, struct, wave
-    wav = Path(scratch.name) / 'tone.wav'
-    with wave.open(str(wav), 'wb') as tone:
-        tone.setparams((1, 2, 48000, 0, 'NONE', 'NONE'))
-        tone.writeframes(b''.join(struct.pack('<h', int(8000*math.sin(i*math.pi/60))) for i in range(48000)))
     with subprocess.Popen([exe, '--nearpane-board', '--use-fake-device-for-media-stream',
-                           '--use-file-for-fake-audio-capture=' + str(wav), '--disable-audio-output', str(server.server_port)], stdin=subprocess.PIPE,
+                           '--disable-audio-output', str(server.server_port)], stdin=subprocess.PIPE,
                           env=dict(os.environ, DOT_FIXTURE='return', DOT_DEVICE_TEST='1' if args.device else '0')) as proc:
         try:
             assert proc.wait(timeout=38) == 0
