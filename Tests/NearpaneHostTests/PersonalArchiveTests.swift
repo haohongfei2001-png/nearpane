@@ -1,6 +1,10 @@
 import Foundation
 import SQLite3
 import Testing
+#if canImport(SaytileKit)
+import NearpaneUI
+import SaytileKit
+#endif
 @testable import NearpaneHost
 
 struct PersonalArchiveTests {
@@ -34,6 +38,121 @@ struct PersonalArchiveTests {
         let url = base.appendingPathComponent(relative)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(string.utf8).write(to: url)
+    }
+
+#if canImport(SaytileKit)
+    @MainActor @Test func storagePanelExportsOnlyExplicitSpeechOnceWithoutStartingCapture() async throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: base) }
+        let root = base.appendingPathComponent("support/Nearpane")
+        try put("{}", "host-configuration.json", in: root)
+        let voice = root.appendingPathComponent("Voice")
+        let modules = EmbeddedModules(support: root, testSession: base)
+        let panel = NearpaneDataPanel()
+        defer { panel.hide() }
+        panel.writingModules = modules
+        panel.configure(root: root) { true }
+        panel.testDestination = base
+        func complete() async throws {
+            for _ in 0..<600 where panel.busy { try await Task.sleep(for: .milliseconds(5)) }
+            try #require(!panel.busy)
+        }
+        panel.selectSpeech(audio: true)
+        try await complete()
+        #expect(panel.voicePlan == nil && !fm.fileExists(atPath: voice.path))
+        let seed = try SaytileStore(directory: voice)
+        let record = try await seed.createRecording()
+        let ticket = try await seed.beginRecognition(recordingID: record.id)
+        _ = try await seed.applyRecognition(ticket: ticket, text: "只带走已保存的内容", isFinal: true)
+        try await seed.finishRecording(id: record.id)
+        try await seed.saveDraft(recordingID: record.id, text: "不带走")
+        try await seed.close()
+        panel.selectSpeech(audio: true)
+        try await complete()
+        try #require(panel.voicePlan?.summary.contains("原音缺失") == true)
+        panel.leavePage()
+        #expect(panel.voicePlan == nil)
+        panel.selectSpeech(audio: false)
+        try await complete()
+        try #require(panel.voicePlan?.includeAudio == false)
+        panel.backup()
+        try await complete()
+        #expect(panel.voicePlan == nil && panel.transferMessage.contains("不含原音"))
+        #expect(!modules.voice.active && !modules.voice.isListening)
+        let first = try #require(fm.contentsOfDirectory(at: base, includingPropertiesForKeys: nil)
+            .first { $0.lastPathComponent.hasPrefix("Nearpane Backup ") })
+        let restored = try PersonalArchive(root: root).recover(first, to: base)
+        let directory = restored.appendingPathComponent("VoiceExport")
+        let entry = try #require(fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).first)
+        let body = try String(contentsOf: entry.appendingPathComponent("语音转写.txt"), encoding: .utf8)
+        #expect(body.contains("只带走已保存的内容") && !body.contains("不带走"))
+        panel.backup()
+        try await complete()
+        let second = try #require(fm.contentsOfDirectory(at: base, includingPropertiesForKeys: nil)
+            .first { $0.lastPathComponent.hasPrefix("Nearpane Backup ") && $0.path != first.path })
+        #expect(!fm.fileExists(atPath: second.appendingPathComponent("VoiceExport").path))
+        let check = try SaytileStore(directory: voice)
+        #expect(try await check.loadDraft(recordingID: record.id) == "不带走")
+        try await check.close()
+        await modules.finishStopping()
+    }
+#endif
+
+    @Test(arguments: ["text", "wave", "bad", "link", "stop", "space", "edit"])
+    func speechSupplementHasItsOwnVerifiedNamespace(_ scenario: String) async throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? fm.removeItem(at: base) }
+        let root = base.appendingPathComponent("support/Nearpane")
+        try put("saved", "host-configuration.json", in: root)
+        try put("private", "Voice/Saytile.sqlite", in: root)
+        let archive = PersonalArchive(root: root)
+        let destination = base.appendingPathComponent("copies")
+        try fm.createDirectory(at: destination, withIntermediateDirectories: false)
+        let words = Data("段落与时间".utf8), wave = Data(repeating: 7, count: 512)
+        let size = words.count + (scenario == "text" ? 0 : wave.count)
+        let final: URL
+        do {
+            final = try await archive.backup(to: destination, voiceBytes: Int64(size)) { stage in
+                let fm = FileManager.default
+                let d = stage.appendingPathComponent("17")
+                try fm.createDirectory(at: d, withIntermediateDirectories: false)
+                try words.write(to: d.appendingPathComponent("语音转写.txt"))
+                let clip = d.appendingPathComponent("0001-001.wav")
+                if scenario != "text" { try wave.write(to: clip) }
+                switch scenario {
+                case "bad": try wave.write(to: d.appendingPathComponent("private.sqlite"))
+                case "link": try fm.createSymbolicLink(at: d.appendingPathComponent("0002-001.wav"), withDestinationURL: clip)
+                case "stop": throw CancellationError()
+                case "space": throw CocoaError(.fileWriteOutOfSpace)
+                case "edit": try words.write(to: root.appendingPathComponent("host-configuration.json"))
+                default: break
+                }
+            }
+        } catch {
+            #expect(!["text", "wave"].contains(scenario))
+            #expect(try fm.contentsOfDirectory(atPath: destination.path).isEmpty)
+            return
+        }
+        try #require(["text", "wave"].contains(scenario))
+        // Browsing the portable folders in Finder must not invalidate the archive.
+        try put("finder", "VoiceExport/.DS_Store", in: final)
+        try put("finder", "VoiceExport/17/.DS_Store", in: final)
+        let restore = try archive.recover(final, to: destination)
+        #expect(!fm.fileExists(atPath: restore.appendingPathComponent("VoiceExport/.DS_Store").path))
+        let relative = "VoiceExport/17/"
+        for folder in [final, restore] {
+            #expect(!fm.fileExists(atPath: folder.appendingPathComponent("Nearpane/Voice").path))
+            #expect(try Data(contentsOf: folder.appendingPathComponent(relative + "语音转写.txt")) == words)
+            let clip = folder.appendingPathComponent(relative + "0001-001.wav")
+            if scenario == "wave" { #expect(try Data(contentsOf: clip) == wave) }
+            else { #expect(!fm.fileExists(atPath: clip.path)) }
+        }
+        let damaged = final.appendingPathComponent(relative + (scenario == "wave" ? "0001-001.wav" : "语音转写.txt"))
+        try Data("changed".utf8).write(to: damaged)
+        #expect(throws: PersonalArchive.Failure.invalid) { _ = try archive.recover(final, to: destination) }
+        #expect(try fm.contentsOfDirectory(atPath: destination.path).count == 2)
     }
 
     @Test func pausedHistoryCanBeDisabledWithoutTouchingExposedFiles() throws {

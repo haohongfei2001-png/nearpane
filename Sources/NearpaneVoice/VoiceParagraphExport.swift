@@ -1,5 +1,6 @@
 import AVFoundation
 import Darwin
+import CryptoKit
 import Foundation
 import SaytileKit
 
@@ -57,7 +58,7 @@ struct VoiceParagraphExport: Sendable, Equatable {
         return result
     }
 
-    static func prepare(id: Int64, includeAudio: Bool, store: SaytileStore) async throws -> Self {
+    static func prepare(id: Int64, includeAudio: Bool, store: SaytileStore, keepEmpty: Bool = false) async throws -> Self {
         var entries: [TimelineEntry] = [], clips: [Clip] = [], lines: [String] = []
         var missing = 0, untranscribed = 0
         var window = TimelineWindow.starting(at: 0)
@@ -99,12 +100,12 @@ struct VoiceParagraphExport: Sendable, Equatable {
             guard last.position < Int64.max else { throw Failure.changed }
             window = .starting(at: last.position + 1)
         }
-        guard clips.count > 0 || untranscribed < entries.count else { throw Failure.empty }
+        guard keepEmpty || clips.count > 0 || untranscribed < entries.count else { throw Failure.empty }
         return Self(id: id, includeAudio: includeAudio, entries: entries, clips: clips,
                     text: lines.joined(separator: "\n"), missing: missing, untranscribed: untranscribed)
     }
 
-    func write(to destination: URL, store: SaytileStore) async throws -> URL {
+    func write(to destination: URL, store: SaytileStore, forBackup: Bool = false) async throws -> URL {
         try Task.checkCancellation()
         let target = destination.resolvingSymlinksInPath().standardizedFileURL
         let source = store.audioDirectory.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
@@ -126,11 +127,101 @@ struct VoiceParagraphExport: Sendable, Equatable {
             else { throw Failure.changed }
         }
         guard try Data(contentsOf: index) == data,
-              try await Self.prepare(id: id, includeAudio: includeAudio, store: store) == self
+              try await Self.prepare(id: id, includeAudio: includeAudio, store: store, keepEmpty: forBackup) == self
         else { throw Failure.changed }
         try Task.checkCancellation()
-        let folder = target.appendingPathComponent("Nearpane 语音 " + token.prefix(8))
+        let folder = target.appendingPathComponent(forBackup ? String(id) : "Nearpane 语音 " + token.prefix(8))
         try fm.moveItem(at: stage, to: folder)
         return folder
+    }
+}
+
+/// A portable supplement, not a copy of the speech database. Retain a small
+/// receipt for each paragraph, never all of the recordings or transcripts.
+public struct VoiceBackupPlan: Sendable, Equatable {
+    fileprivate struct Receipt: Sendable, Equatable {
+        let id: Int64
+        let digest: SHA256.Digest
+        let rows, files, incomplete, silent: Int
+        let bytes: Int64
+    }
+    fileprivate let paragraphs: [Receipt]
+    public let includeAudio: Bool
+    public var bytes: Int64 { paragraphs.reduce(0) { $0 + $1.bytes } }
+    public var summary: String {
+        let rows = paragraphs.reduce(0) { $0 + $1.rows }
+        let files = paragraphs.reduce(0) { $0 + $1.files }
+        let incomplete = paragraphs.reduce(0) { $0 + $1.incomplete }
+        let silent = paragraphs.reduce(0) { $0 + $1.silent }
+        var info = "\(paragraphs.count) 段语音，\(rows) 个片段"
+        info += includeAudio ? "，\(files) 个原音文件" : "，不含原音"
+        if incomplete > 0 { info += "，\(incomplete) 个片段原音缺失或不完整" }
+        if silent > 0 { info += "，\(silent) 个片段无转写" }
+        return info
+    }
+
+    fileprivate static func scan(_ store: SaytileStore, audio: Bool, writing plan: Self? = nil,
+                                 to destination: URL? = nil) async throws -> Self {
+        var receipts: [Receipt] = []
+        var cursor = TimelineWindow.latest
+        var upper: Int64?
+        var useful = false
+        while true {
+            try Task.checkCancellation()
+            let page = try await store.archiveParagraphPage(cursor, query: "", filter: .all, limit: 24)
+            for row in page.paragraphs.reversed() {
+                guard row.id >= 0, upper.map({ row.id < $0 }) ?? true else { throw VoiceParagraphExport.Failure.changed }
+                let part = try await VoiceParagraphExport.prepare(id: row.id, includeAudio: audio, store: store, keepEmpty: true)
+                let receipt = part.receipt
+                if let plan, let destination {
+                    guard plan.paragraphs.indices.contains(receipts.count),
+                          plan.paragraphs[receipts.count] == receipt else { throw VoiceParagraphExport.Failure.changed }
+                    _ = try await part.write(to: destination, store: store, forBackup: true)
+                }
+                receipts.append(receipt)
+                useful = useful || receipt.rows > receipt.silent || receipt.files > 0
+                upper = row.id
+            }
+            guard page.hasOlder else { break }
+            guard !page.paragraphs.isEmpty, let upper, upper > 0 else { throw VoiceParagraphExport.Failure.changed }
+            cursor = .ending(at: upper - 1)
+        }
+        if let plan, receipts != plan.paragraphs { throw VoiceParagraphExport.Failure.changed }
+        guard useful else { throw VoiceParagraphExport.Failure.empty }
+        return Self(paragraphs: receipts, includeAudio: audio)
+    }
+}
+
+extension VoiceParagraphExport {
+    fileprivate var receipt: VoiceBackupPlan.Receipt {
+        var hash = SHA256()
+        hash.update(data: Data(text.utf8))
+        for row in entries { hash.update(data: Data(row.recording.id.uuidString.utf8)) }
+        for clip in clips {
+            hash.update(data: Data("\(clip.name):\(clip.inode):\(clip.size):\(clip.frames):\(clip.seconds):\(clip.nanos)\n".utf8))
+        }
+        return .init(id: id, digest: hash.finalize(), rows: entries.count, files: clips.count,
+                     incomplete: missing, silent: untranscribed,
+                     bytes: clips.reduce(Int64(text.utf8.count)) { $0 + $1.size })
+    }
+}
+
+extension VoiceModule {
+    public func previewVoiceBackup(includeAudio: Bool) async throws -> VoiceBackupPlan {
+        guard !isListening else { throw VoiceParagraphExport.Failure.active }
+        return try await withArchiveRead { store in
+            try await VoiceBackupPlan.scan(store, audio: includeAudio)
+        }
+    }
+
+    /// Caller owns a fresh private staging folder and discards it on any error.
+    public func stageVoiceBackup(_ plan: VoiceBackupPlan, in folder: URL) async throws {
+        guard !isListening else { throw VoiceParagraphExport.Failure.active }
+        try await withArchiveRead { store in
+            _ = try await VoiceBackupPlan.scan(store, audio: plan.includeAudio, writing: plan, to: folder)
+            guard try await VoiceBackupPlan.scan(store, audio: plan.includeAudio) == plan else {
+                throw VoiceParagraphExport.Failure.changed
+            }
+        }
     }
 }

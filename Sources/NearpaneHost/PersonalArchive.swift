@@ -8,7 +8,7 @@ import SQLite3
 struct PersonalArchive: Sendable {
     enum Group: String, CaseIterable, Sendable {
         case notes = "记事本与待办", pictures = "截图与索引", previous = "旧版保存的文件"
-        case music = "歌词与缓存", settings = "主程序设置"
+        case music = "歌词与缓存", settings = "主程序设置", speech = "语音副本"
     }
     struct Item: Sendable, Equatable {
         let group: Group
@@ -49,6 +49,7 @@ struct PersonalArchive: Sendable {
         case missingAssets = "截图索引缺少资料表，未生成副本。请保留原目录，先另存截图原图，或选择另一份完整备份。"
         case previousFolder = "旧版文件板的 files 目录被文件占用。请先在访达中保留并移开该文件，再重试。"
         case empty = "还没有可备份的资料。"
+        case voiceUnavailable = "未找到可读取的语音记录。其他资料仍可单独备份。"
         var errorDescription: String? { rawValue }
     }
     private struct Manifest: Codable {
@@ -99,6 +100,7 @@ struct PersonalArchive: Sendable {
         case .previous: parts = ["Riftlet", "files"]
         case .pictures: parts = ["Riftlet", "media"]
         case .music: parts = ["Nearpane", "Lyrics"]
+        case .speech: return nil // Only portable copies, never a live voice database.
         }
         var url = support
         for part in parts {
@@ -245,7 +247,62 @@ struct PersonalArchive: Sendable {
               String(cString: result) == "delete" else { throw Failure.database }
     }
 
+    // Portable speech has a strictly separate namespace. Never infer paths
+    // from a manifest or treat a SQLite database, draft or loose media as input.
+    private static func speechFiles(in base: URL) throws -> [Item] {
+        let fm = FileManager.default
+        let folder = base.appendingPathComponent("VoiceExport")
+        guard try metadata(folder).map({ $0.st_mode & S_IFMT == S_IFDIR }) == true else { throw Failure.invalid }
+        var items: [Item] = []
+        for id in try fm.contentsOfDirectory(atPath: folder.path) where id != ".DS_Store" {
+            try Task.checkCancellation()
+            let dir = folder.appendingPathComponent(id)
+            guard let number = Int64(id), number >= 0, String(number) == id,
+                  try metadata(dir).map({ $0.st_mode & S_IFMT == S_IFDIR }) == true else { throw Failure.invalid }
+            let names = try fm.contentsOfDirectory(atPath: dir.path)
+            guard names.contains("语音转写.txt") else { throw Failure.invalid }
+            for name in names where name != ".DS_Store" {
+                try Task.checkCancellation()
+                guard name == "语音转写.txt" || name.range(of: #"\A[0-9]{4,19}-[0-9]{3,19}\.wav\z"#, options: .regularExpression) != nil,
+                      let info = try metadata(dir.appendingPathComponent(name)),
+                      info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1, info.st_size > 0 else { throw Failure.invalid }
+                items.append(Item(group: .speech, path: "VoiceExport/" + id + "/" + name, info: info))
+            }
+        }
+        guard !items.isEmpty else { throw Failure.invalid }
+        return items.sorted { $0.path < $1.path }
+    }
+
+    func requireVoiceDatabase() throws {
+        let voice = root.appendingPathComponent("Voice")
+        guard try Self.metadata(root).map({ $0.st_mode & S_IFMT == S_IFDIR }) == true,
+              try Self.metadata(voice).map({ $0.st_mode & S_IFMT == S_IFDIR }) == true,
+              let db = try Self.metadata(voice.appendingPathComponent("Saytile.sqlite")),
+              db.st_mode & S_IFMT == S_IFREG, db.st_nlink == 1, db.st_size > 0 else { throw Failure.voiceUnavailable }
+    }
+
+    func backup(to destination: URL, voiceBytes: Int64,
+                stageVoice: @Sendable (URL) async throws -> Void) async throws -> URL {
+        let target = destination.resolvingSymlinksInPath().standardizedFileURL
+        try validateTarget(target, excluding: [])
+        let before = try report()
+        guard voiceBytes > 0, voiceBytes <= Int64.max - before.size else { throw Failure.invalid }
+        try Self.checkSpace(required: before.size + voiceBytes, available: capacity(target))
+        let temp = target.appendingPathComponent(".nearpane-speech-" + UUID().uuidString)
+        try fm.createDirectory(at: temp, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: temp) }
+        let supplemental = temp.appendingPathComponent("VoiceExport")
+        try fm.createDirectory(at: supplemental, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        try await stageVoice(supplemental)
+        try Task.checkCancellation()
+        let files = try Self.speechFiles(in: temp)
+        guard files.reduce(Int64(0), { $0 + $1.size }) == voiceBytes, try report().items == before.items
+        else { throw Failure.changed }
+        return try transfer(from: self, destination: target, expected: nil, speech: (supplemental, files))
+    }
+
     private struct RecoverySource {
+        let version: Int
         let files: [String: String]
         let index: Item
     }
@@ -262,10 +319,10 @@ struct PersonalArchive: Sendable {
         guard let index = try Self.metadata(url), index.st_mode & S_IFMT == S_IFREG,
               index.st_size > 0, index.st_size <= 64 * 1024 * 1024,
               let manifest = try? JSONDecoder().decode(Manifest.self, from: Data(contentsOf: url)),
-              manifest.version == 1, !manifest.files.isEmpty else { throw Failure.invalid }
+              [1, 2].contains(manifest.version), !manifest.files.isEmpty else { throw Failure.invalid }
         return try transfer(from: PersonalArchive(root: source.appendingPathComponent("Nearpane")),
                             destination: destination, expected: RecoverySource(
-                                files: manifest.files, index: Item(group: .settings, path: Self.index, info: index)))
+                                version: manifest.version, files: manifest.files, index: Item(group: .settings, path: Self.index, info: index)))
     }
 
     // A live WAL can hold committed changes without touching the main file.
@@ -290,21 +347,32 @@ struct PersonalArchive: Sendable {
         return Item(group: .settings, path: Self.index, info: info) == expected.index
     }
 
-    private func transfer(from original: Self, destination: URL, expected: RecoverySource?) throws -> URL {
+    private func transfer(from original: Self, destination: URL, expected: RecoverySource?,
+                          speech: (URL, [Item])? = nil) throws -> URL {
         do {
-            return try copyVerified(from: original, destination: destination, expected: expected)
+            return try copyVerified(from: original, destination: destination, expected: expected, speech: speech)
         } catch CocoaError.fileWriteOutOfSpace { throw Failure.lowSpace }
         catch POSIXError.ENOSPC { throw Failure.lowSpace }
     }
 
-    private func copyVerified(from original: Self, destination: URL, expected: RecoverySource?) throws -> URL {
-        let target = destination.resolvingSymlinksInPath().standardizedFileURL
-        let enclosed = [root, support.appendingPathComponent("Riftlet")] + (expected == nil ? [] : [original.support])
+    private func validateTarget(_ target: URL, excluding extra: [URL]) throws {
+        let enclosed = [root, support.appendingPathComponent("Riftlet")] + extra
         for dir in enclosed {
             let path = dir.resolvingSymlinksInPath().standardizedFileURL.path
             guard target.path != path && !target.path.hasPrefix(path + "/") else { throw Failure.recursive }
         }
-        let before = try original.report()
+    }
+
+    private func copyVerified(from original: Self, destination: URL, expected: RecoverySource?,
+                              speech: (URL, [Item])?) throws -> URL {
+        let target = destination.resolvingSymlinksInPath().standardizedFileURL
+        try validateTarget(target, excluding: expected == nil ? [] : [original.support])
+        let restoresSpeech = expected?.version == 2
+        let withSpeech = restoresSpeech || speech != nil
+        func list(_ source: Self, speech: Bool) throws -> [Item] {
+            try source.report().items + (speech ? Self.speechFiles(in: source.support) : [])
+        }
+        let before = Report(items: try list(original, speech: restoresSpeech), free: nil)
         let hasDatabase = before.items.contains { $0.path == Self.database }
         let live = expected == nil && hasDatabase
         let journal = try original.journalStamps(liveDatabase: live)
@@ -313,7 +381,7 @@ struct PersonalArchive: Sendable {
         if !live && journal.contains(where: { !hasDatabase || $0.path != Self.database + "-shm" }) {
             throw expected == nil ? Failure.database : Failure.invalid
         }
-        guard !before.items.isEmpty else { throw Failure.empty }
+        guard !before.items.isEmpty || speech != nil else { throw Failure.empty }
         if let expected, Set(expected.files.keys) != Set(before.items.map(\.path)) { throw Failure.invalid }
         var remaining = before.size
         try Self.checkSpace(required: remaining, available: capacity(target))
@@ -351,7 +419,19 @@ struct PersonalArchive: Sendable {
             remaining -= entry.size
             copiedSinceCheck += entry.size
         }
-        let manifest = Manifest(version: 1, created: Date(), files: digests)
+        if let (folder, entries) = speech {
+            // Same-volume handoff: large WAV files are never duplicated in staging.
+            try fm.moveItem(at: folder, to: stage.appendingPathComponent("VoiceExport"))
+            guard try Self.speechFiles(in: stage) == entries else { throw Failure.changed }
+            for entry in entries {
+                try Task.checkCancellation()
+                let copy = try Self.digest(stage.appendingPathComponent(entry.path), entry: entry)
+                guard copy.item == entry else { throw Failure.changed }
+                digests[entry.path] = copy.hash
+                verified.append(copy.item)
+            }
+        }
+        let manifest = Manifest(version: withSpeech ? 2 : 1, created: Date(), files: digests)
         let data = try JSONEncoder().encode(manifest)
         guard data.count <= 64 * 1024 * 1024 else { throw Failure.invalid }
         let index = stage.appendingPathComponent(Self.index)
@@ -360,10 +440,10 @@ struct PersonalArchive: Sendable {
         // Validate the destination as well. Earlier files may have changed while
         // copying later ones. Recheck descriptor stamps without rehashing all media.
         let staged = PersonalArchive(root: stage.appendingPathComponent("Nearpane"))
-        guard try original.report().items == before.items,
+        guard try list(original, speech: restoresSpeech) == before.items,
               try original.journalStamps(liveDatabase: live) == journal,
               try original.matchesIndex(expected),
-              try staged.report().items == verified,
+              try list(staged, speech: withSpeech) == verified,
               try staged.journalStamps(liveDatabase: false).isEmpty,
               let info = try Self.metadata(index), info.st_mode & S_IFMT == S_IFREG,
               info.st_size == data.count, try Data(contentsOf: index) == data else { throw Failure.changed }

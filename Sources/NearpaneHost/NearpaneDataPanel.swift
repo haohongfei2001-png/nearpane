@@ -2,6 +2,9 @@ import AppKit
 import SwiftUI
 import NearpaneUI
 import NearpaneCore
+#if canImport(NearpaneVoice)
+import NearpaneVoice
+#endif
 
 private actor DailyNotebookRecovery {
     func change(_ archive: PersonalArchive, enabled: Bool) throws {
@@ -46,6 +49,10 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     @Published fileprivate var failure = false
     @Published fileprivate var result: URL?
     weak var writingModules: EmbeddedModules?
+#if canImport(NearpaneVoice)
+    @Published private(set) var voicePlan: VoiceBackupPlan?
+    @Published private(set) var planningVoice = false
+#endif
 #if DEBUG
     // Exercise the production save, cancellation and copy path without a modal picker.
     var testDestination: URL?
@@ -154,6 +161,10 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 
     func leavePage() {
         dismissPicker()
+#if canImport(NearpaneVoice)
+        // Speech is an explicit one-time choice, not a saved preference.
+        if voicePlan != nil { voicePlan = nil; message("") }
+#endif
         // Only the inventory scan belongs to the page. Never reset the transfer
         // guard or cancel a user-requested write when navigating away.
         guard operation != nil, !isTransferring else { return }
@@ -169,6 +180,10 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 
     private func reset() {
         epoch += 1
+#if canImport(NearpaneVoice)
+        voicePlan = nil
+        planningVoice = false
+#endif
         isTransferring = false
         operation?.cancel()
         operation = nil
@@ -181,18 +196,39 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         failure = false
     }
 
+    fileprivate var selectedBytes: Int64 {
+        let ordinary = report?.size ?? 0
+#if canImport(NearpaneVoice)
+        return ordinary + (voicePlan?.bytes ?? 0)
+#else
+        return ordinary
+#endif
+    }
+
+    fileprivate var canCancelTransfer: Bool {
+#if canImport(NearpaneVoice)
+        isTransferring || planningVoice
+#else
+        isTransferring
+#endif
+    }
+
     func stop() {
         operation?.cancel()
     }
 
     func refresh() {
         guard let archive else { return }
+        guard !busy else { return }
+#if canImport(NearpaneVoice)
+        voicePlan = nil
+#endif
         run("正在统计本机资料…", transferring: false, work: { try archive.report() }) { report in
             self.report = report
             if let free = report.free, free < 256 * 1024 * 1024 {
                 self.message("本机磁盘空间较少。请尽快腾出空间或备份到其他磁盘。", warning: true)
             } else {
-                self.message("备份不含语音板录音与转写、登录信息、应用程序及模块安装包。")
+                self.message("备份不含登录信息、应用程序及模块安装包。")
             }
         }
     }
@@ -203,7 +239,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     }
 
     private func run<T: Sendable>(_ progress: String, transferring: Bool, flush: Bool = false,
-                                  work: @escaping @Sendable () throws -> T,
+                                  work: @escaping @Sendable () async throws -> T,
                                   done: @escaping @MainActor (T) -> Void) {
         // Also check the callback of a sheet opened before termination began.
         guard !busy, !transferring || mayWrite() else { return }
@@ -218,6 +254,9 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
                     busy = false
                     isTransferring = false
                     operation = nil
+#if canImport(NearpaneVoice)
+                    planningVoice = false
+#endif
                 }
             }
             guard generation == epoch else { return }
@@ -293,8 +332,49 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         }
     }
 
+#if canImport(NearpaneVoice)
+    func selectSpeech(audio: Bool?) {
+        guard !busy, mayWrite(), let archive else { return }
+        voicePlan = nil
+        result = nil
+        message("")
+        guard let audio else { return }
+        guard let voice = writingModules?.voice else {
+            message("语音资料暂不可用。", warning: true)
+            return
+        }
+        planningVoice = true
+        run("正在核对语音片段…", transferring: false, work: {
+            try archive.requireVoiceDatabase()
+            return try await voice.previewVoiceBackup(includeAudio: audio)
+        }) { plan in
+            self.voicePlan = plan
+            self.message("请核对语音范围后再创建备份。")
+        }
+    }
+#endif
+
     func backup() {
         guard let archive else { return }
+#if canImport(NearpaneVoice)
+        if let plan = voicePlan, let voice = writingModules?.voice {
+            choose("备份未经加密。\(plan.summary)。只含已保存的语音文字与所选原音，不含草稿和修订历史。", "创建备份", destination: true) { folder in
+                guard self.voicePlan == plan else { return }
+                self.voicePlan = nil
+                self.run("正在核验并复制语音和其他资料…", transferring: true, flush: true, work: {
+                    try archive.requireVoiceDatabase()
+                    return try await archive.backup(to: folder, voiceBytes: plan.bytes) { stage in
+                        try await voice.stageVoiceBackup(plan, in: stage)
+                    }
+                }) { final in
+                    self.result = final
+                    self.message("已备份。\(plan.summary)。语音副本可在 VoiceExport 中查看。")
+                }
+            }
+            return
+        }
+        guard voicePlan == nil else { message("语音资料暂不可用，请重新选择。", warning: true); return }
+#endif
         choose("备份含私人资料，未经加密，不含语音板录音与转写。请选择可信位置。", "创建备份", destination: true) { folder in
             self.run("正在备份并校验，请暂停编辑和截图…", transferring: true, flush: true, work: {
                 try archive.backup(to: folder)
@@ -307,13 +387,17 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 
     func recover() {
         guard let archive else { return }
+#if canImport(NearpaneVoice)
+        voicePlan = nil
+#endif
         choose("选择包含 Nearpane-Backup.json 的备份文件夹。", "选择备份", destination: false) { source in
             self.choose("将资料取回到一个新文件夹。不会替换当前资料。", "取回副本", destination: true) { destination in
                 self.run("正在校验并取回副本…", transferring: true, work: {
                     try archive.recover(source, to: destination)
                 }) { final in
                     self.result = final
-                    self.message("已取回独立副本。当前应用中的内容未改变。")
+                    let speech = FileManager.default.fileExists(atPath: final.appendingPathComponent("VoiceExport").path)
+                    self.message(speech ? "已取回独立副本。转写与所选原音在 VoiceExport 中，未导入当前资料库。" : "已取回独立副本。当前应用中的内容未改变。")
                 }
             }
         }
@@ -329,10 +413,10 @@ private struct DataStorageView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
             HStack {
-                Text("资料占用").font(.headline)
+                Text("可备份资料").font(.headline)
                 Spacer()
-                if let report = model.report {
-                    Text(ByteCountFormatter.string(fromByteCount: report.size, countStyle: .file))
+                if model.report != nil {
+                    Text(ByteCountFormatter.string(fromByteCount: model.selectedBytes, countStyle: .file))
                         .font(.title3.monospacedDigit())
                 }
                 Button("刷新", systemImage: "arrow.clockwise") { model.refresh() }
@@ -345,7 +429,7 @@ private struct DataStorageView: View {
             GroupBox {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(PersonalArchive.Group.allCases, id: \.rawValue) { group in
-                        if group != .previous || (model.report?.count(group) ?? 0) > 0 {
+                        if group != .speech && (group != .previous || (model.report?.count(group) ?? 0) > 0) {
                             HStack {
                                 Text(group.rawValue)
                                 Spacer()
@@ -379,7 +463,27 @@ private struct DataStorageView: View {
             if model.historyWarning {
                 Text("文字历史暂不可用，请检查空间和资料权限。权限异常时关闭只停用保存，保留已有副本。").foregroundStyle(.red)
             }
-            Text("备份包含上方列出的资料，不含语音板录音与转写或 dot 登录信息。取回时创建独立副本，保留原目录结构，不覆盖当前资料。")
+#if canImport(NearpaneVoice)
+            if model.writingModules != nil {
+                HStack {
+                    Text("本次语音备份")
+                    Spacer()
+                    Picker("本次语音备份", selection: Binding(
+                        get: { model.voicePlan.map { $0.includeAudio ? 2 : 1 } ?? 0 },
+                        set: { model.selectSpeech(audio: $0 == 0 ? nil : $0 == 2) }
+                    )) {
+                        Text("不包含").tag(0)
+                        Text("仅转写").tag(1)
+                        Text("转写与原音").tag(2)
+                    }.labelsHidden().pickerStyle(.menu).fixedSize().disabled(model.busy)
+                }
+                if let plan = model.voicePlan {
+                    Text(plan.summary + " · " + ByteCountFormatter.string(fromByteCount: plan.bytes, countStyle: .file))
+                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+#endif
+            Text("默认只备份上方列出的资料。语音可另附为文字和音频，不含草稿与历史修订。取回只生成独立文件夹，不替换当前资料。")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("打开资料位置") { model.reveal(.notes) }
@@ -399,7 +503,7 @@ private struct DataStorageView: View {
                 Text(model.status).foregroundStyle(model.failure ? Color.red : Color.secondary)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 Spacer()
-                if model.isTransferring { Button("取消") { model.stop() } }
+                if model.canCancelTransfer { Button("取消") { model.stop() } }
                 if let result = model.result {
                     Button("在访达中查看") { NSWorkspace.shared.activateFileViewerSelecting([result]) }
                 }

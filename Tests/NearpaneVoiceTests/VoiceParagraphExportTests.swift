@@ -37,6 +37,56 @@ import AVFoundation
         return (row.id, files)
     }
 
+    @Test(arguments: [false, true])
+    func portableBackupPaginatesAndReportsGapsWithoutExposingDrafts(audio: Bool) async throws {
+        try await fixture { store, destination in
+            for n in 0..<27 {
+                let (id, _) = try await add(store, at: 100 + 1000 * n, text: n == 0 ? "" : "第\(n)段", chunks: n == 1 ? 0 : 1)
+                try await store.saveDraft(recordingID: id, text: "不要带走")
+            }
+            let module = VoiceModule(openStore: { store }, makeInput: { _, notify in
+                Issue.record("Export requested microphone input")
+                return ScriptedInput(notify)
+            })
+            try module.start()
+            await module.waitForTransition()
+            let plan = try await module.previewVoiceBackup(includeAudio: audio)
+            #expect(plan.summary.contains("27 段语音") && plan.summary.contains("1 个片段无转写"))
+            #expect(plan.summary.contains("1 个片段原音缺失") == audio)
+            try await module.stageVoiceBackup(plan, in: destination)
+            let fm = FileManager.default
+            let groups = try fm.contentsOfDirectory(at: destination, includingPropertiesForKeys: nil)
+            #expect(groups.count == 27)
+            var bytes: Int64 = 0
+            var recordings = 0
+            var texts = ""
+            for folder in groups {
+                for file in try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
+                    let data = try Data(contentsOf: file)
+                    bytes += Int64(data.count)
+                    if file.pathExtension == "wav" {
+                        recordings += 1
+                        #expect(try AVAudioFile(forReading: file).length == 1600)
+                    } else {
+                        #expect(file.lastPathComponent == "语音转写.txt")
+                        texts += String(decoding: data, as: UTF8.self)
+                    }
+                }
+            }
+            #expect(recordings == (audio ? 26 : 0) && bytes == plan.bytes)
+            #expect(!texts.contains("不要带走") && texts.contains("第26段") && texts.contains("第1段"))
+            #expect(texts.contains("原音缺失") == audio)
+            _ = try await add(store, at: 80000, text: "新段", chunks: 0)
+            let other = destination.appendingPathComponent("other")
+            try fm.createDirectory(at: other, withIntermediateDirectories: false)
+            await #expect(throws: VoiceParagraphExport.Failure.changed) {
+                try await module.stageVoiceBackup(plan, in: other)
+            }
+            module.stop()
+            await module.waitForTransition()
+        }
+    }
+
     @Test func exportSpansPagesWithoutDraftsOrAdjacentParagraphs() async throws {
         try await fixture { store, destination in
             let (owner, files) = try await add(store, at: 100, text: "旧文字", chunks: 2)
