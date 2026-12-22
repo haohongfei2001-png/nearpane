@@ -224,6 +224,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-VOICE-DRAFT / SETTINGS**　[f807bccb](https://github.com/haohongfei2001-png/nearpane/commit/f807bccbe4ed4d1ec84667b56d628b99f214a711) SQLite 拒写时档案曾在停用前后都读到旧稿，现读回新稿，取消、保存、换段、重开通过。[62152969](https://github.com/haohongfei2001-png/nearpane/actions/runs/51079819609) 已通过工作台 109 项，设置 59 项与模块前 78 项后，卸载卡片移入下方可安装区，未读到安装键。[0b357f20](https://github.com/haohongfei2001-png/nearpane/commit/0b357f204355f115b411e67de4d64687ea8f730f) 两档窗口复现并验证重新定位，未执行安装。Mac 2168 项含 5 跳过、0 失败，dot 9 项、开发包通过。另跑隔离整窗未过，首窗 66 次采样未在 WindowServer 列出，待复核前台空间和云端回执。
+
 **NP-010-QUIT-UPDATE-BLOCK-001 / SETTINGS**　[e9e3bb79](https://github.com/haohongfei2001-png/nearpane/commit/e9e3bb79d4cce533c71decae30fcd70b83ee1c43) 复现 dot 管道写满阻塞主线程，改后验证两轮背压、隐藏顺序、断读和退出 EOF。对 [62152969 云端](https://github.com/haohongfei2001-png/nearpane/actions/runs/51079819609) 窄窗历史键移出视口，[ca8ef3ec](https://github.com/haohongfei2001-png/nearpane/commit/ca8ef3ecb9e2c2a62c9496f1478d2a77564bcfcc) 本机强制二次布局先失败，重新定位后连续三轮四组原生点按通过。Mac 2167 项含 5 跳过、0 失败，dot 9 项及开发包通过。待云端复验、真实会话与签名更新。
 
 **NP-020-SETTINGS / ARCHIVES · [6b7b3a52](https://github.com/haohongfei2001-png/nearpane/commit/6b7b3a528b299f00d7a581919b84245ff1613537)**　Mac 740 × 520、920 × 660 原生离屏，记事本单独停用与记事本、待办同时停用共四组。经真实按钮打开六次历史表单，核验正文只读可选、独立剪贴板不串内容、完成后仍停用，记事本与增量文件字节不变。全套 2165 项含 5 跳过、0 失败，dot 9 项及开发包通过。
