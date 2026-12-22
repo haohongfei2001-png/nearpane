@@ -176,6 +176,85 @@ struct ConfigurationTests {
         await #expect(throws: (any Error).self) { try await store.load() }
     }
 
+    @Test func retiredValuesRecoverOnlyInTheActiveProfileAndPreserveOriginalBytes() async throws {
+        let url = temporaryURL(), folder = url.deletingLastPathComponent()
+        let fm = FileManager.default
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: folder) }
+        var saved = HostConfiguration(), display = DisplaySettings()
+        saved.modules = PublicReleasePreset.hostModuleOrder.map { ModulePreference(id: $0, enabled: false) }
+        saved.showsMenuBarIcon = false
+        saved.edge = .left
+        display.fullscreenTools.enabled = false
+        display.retiredGlassOverrides = .init()
+        display.retiredGlassOverrides?.innerTransparency = 101
+        display.retiredVisualOverrides = [.sideInset: .init(-1), .textSize: .init(14)]
+        saved.displays["primary"] = display
+        let original = try JSONEncoder().encode(saved)
+        try original.write(to: url)
+        let strict = FileConfigurationStore(url: url)
+        await #expect(throws: ConfigurationError.invalid) { try await strict.load() }
+        let active = FileConfigurationStore(url: url, activeProfile: true)
+        let recovered = try await active.load()
+        #expect(recovered.displays["primary"]?.retiredVisualOverrides == [.textSize: .init(14)])
+        #expect(recovered.displays["primary"]?.retiredGlassOverrides == nil)
+        #expect(try Data(contentsOf: url) == original)
+        let host = HostSession(store: active, includeSampleModules: false, publicRelease: true)
+        await host.start()
+        #expect(!host.configurationProtected && !host.configuration.showsMenuBarIcon)
+        #expect(host.configuration.edge == .left && !host.panelPresentationSettings(on: "primary").fullscreenTools.enabled)
+        #expect(host.registry.preferences.allSatisfy { !$0.enabled })
+        await host.setAccent(.purple)
+        #expect(await host.stopAfterSavingConfiguration())
+        let reopened = try await strict.load()
+        #expect(reopened.accent == .purple && reopened.edge == .left && !reopened.showsMenuBarIcon)
+        #expect(reopened.modules.allSatisfy { !$0.enabled })
+        let copies = try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("host-configuration-recovery-") }
+        try #require(copies.count == 1)
+        #expect(try Data(contentsOf: copies[0]) == original)
+    }
+
+    @Test(arguments: ["truncated", "future", "current-field"])
+    func unreadableStablePreferencesDoNotReapplyInstallDefaults(_ failure: String) async throws {
+        let url = temporaryURL(), folder = url.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var value = HostConfiguration()
+        if failure == "future" { value.version += 1 }
+        if failure == "current-field" {
+            var display = DisplaySettings()
+            display.glass.innerTransparency = 101
+            display.retiredVisualOverrides[.sideInset] = .init(-1)
+            value.displays["primary"] = display
+        }
+        let bytes = try failure == "truncated" ? Data("{".utf8) : JSONEncoder().encode(value)
+        try bytes.write(to: url)
+        var starts = 0
+        let host = HostSession(store: FileConfigurationStore(url: url, activeProfile: true),
+            includeSampleModules: false, coreFactories: [
+                BuiltinCatalog.lyrics: { starts += 1; return SampleModule(message: "music") },
+                BuiltinCatalog.memo: { starts += 1; return SampleModule(message: "memo") }
+            ], publicRelease: true)
+        await host.start()
+        #expect(host.configurationProtected && starts == 0)
+        #expect(!host.configuration.showsMenuBarIcon && !host.panelPresentationSettings(on: "any").fullscreenTools.enabled)
+        #expect(host.registry.preferences.count == 4 && host.registry.preferences.allSatisfy { !$0.enabled })
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.memo, true)) == .rejected(.configurationWriteFailed))
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.memo, false)) == .accepted)
+        #expect(await host.stopAfterSavingConfiguration())
+        #expect(try Data(contentsOf: url) == bytes)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == [url.lastPathComponent])
+        var restored = HostConfiguration()
+        restored.modules = [.init(id: BuiltinCatalog.memo, enabled: true), .init(id: BuiltinCatalog.lyrics, enabled: false)]
+        try await FileConfigurationStore(url: url).save(restored)
+        await host.start()
+        #expect(!host.configurationProtected && starts == 1 && host.configuration.showsMenuBarIcon)
+        #expect(host.registry.states[BuiltinCatalog.memo] == .resident)
+        #expect(host.registry.states[BuiltinCatalog.lyrics] == .disabled)
+        host.stop()
+    }
+
     @Test func testCorruptConfigurationIsPreservedThroughHostChanges() async throws {
         let url = temporaryURL()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }

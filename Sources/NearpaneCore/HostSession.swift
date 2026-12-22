@@ -16,6 +16,7 @@ public final class HostSession {
 
     public func panelPresentationSettings(on display: String) -> DisplaySettings {
         var settings = (configuration.displays[display] ?? .init()).applyingWorkbenchVisualPolicy()
+        if isPublicRelease && configurationProtected { settings.fullscreenTools.enabled = false }
         if let preview = glassPreviews[display] { settings.glass = preview }
         if let height = notebookHeightPreviews[display] { settings.notebookHeight = height }
         return settings
@@ -140,6 +141,15 @@ public final class HostSession {
         } catch {
             guard starting == refreshGeneration, !Task.isCancelled else { return }
             configuration = HostConfiguration()
+            if isPublicRelease {
+                // A read failure is not first launch. An empty preference list
+                // would opt this existing profile back into the install preset.
+                configuration.modules = registry.manifests.map { ModulePreference(id: $0.id, enabled: false) }
+                configuration.candidateTrayConnected = false
+                configuration.showsMenuBarIcon = false
+                configuration.overviewShortcut = .off
+                configuration.showsWindowThumbnails = false
+            }
             configurationProtected = true
             diagnostics.record(.configurationReadFailed)
         }
@@ -197,6 +207,14 @@ public final class HostSession {
             // admit a write. Enqueuing such a preference would leave every
             // subsequent normal quit retrying a deliberately read-only store.
             switch action {
+            case .setEnabled(_, false) where isPublicRelease:
+                let result = await router.route(action, userInitiated: true)
+                if result == .accepted {
+                    configuration.modules = registry.preferences
+                    presentationChanged?()
+                }
+                lastAction = result
+                return result
             case .setEnabled, .setPinned, .move:
                 lastAction = .rejected(.configurationWriteFailed)
                 return .rejected(.configurationWriteFailed)

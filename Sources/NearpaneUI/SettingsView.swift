@@ -287,7 +287,7 @@ public struct SettingsView: View {
                     .accessibilityIdentifier("module-spaces-pages")
             }
             if host.configurationProtected || host.configurationSaveFailed {
-                Label(host.configurationProtected ? "无法读取原配置，原文件已保留。" : "设置尚未保存，请检查资料目录。",
+                Label(host.configurationProtected ? "原配置无法读取，已保留原文件。本次设置更改不会保存。" : "设置尚未保存，请检查资料目录。",
                       systemImage: "exclamationmark.circle")
                     .font(.callout).foregroundStyle(.orange)
             }

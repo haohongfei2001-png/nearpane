@@ -182,7 +182,18 @@ private actor ConfigurationFileIO {
         let limit = 128 * 1024
         let data = try handle.read(upToCount: limit + 1) ?? Data()
         guard data.count <= limit else { throw ConfigurationError.invalid }
-        var configuration = try JSONDecoder().decode(HostConfiguration.self, from: data).validated()
+        let decoder = JSONDecoder()
+        var configuration: HostConfiguration
+        do {
+            configuration = try decoder.decode(HostConfiguration.self, from: data).validated()
+        } catch {
+            // Only a live profile may recover retired appearance fields. Import
+            // verification and normal writes still use the strict decoder.
+            guard clockFile != nil else { throw error }
+            decoder.userInfo[DisplaySettings.recoverRetiredValues] = true
+            configuration = try decoder.decode(HostConfiguration.self, from: data).validated()
+            try preserveOriginal(data, handle: handle, at: url)
+        }
         let inlineClock = configuration.clockTimeZoneID
         var clockNeedsAttention = false
         if let clockFile {
@@ -193,6 +204,26 @@ private actor ConfigurationFileIO {
             }
         }
         return Loaded(configuration: configuration, inlineClock: inlineClock, clockNeedsAttention: clockNeedsAttention)
+    }
+
+    private func preserveOriginal(_ bytes: Data, handle: FileHandle, at url: URL) throws {
+        var info = stat()
+        guard fstat(handle.fileDescriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_size == bytes.count else { throw ConfigurationError.invalid }
+        let backup = url.deletingLastPathComponent()
+            .appendingPathComponent("host-configuration-recovery-\(info.st_dev)-\(info.st_ino)")
+        do {
+            try bytes.write(to: backup, options: .withoutOverwriting)
+        } catch CocoaError.fileWriteFileExists {
+            let fd = open(backup.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+            let saved = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            defer { try? saved.close() }
+            var existing = stat()
+            guard fstat(fd, &existing) == 0, existing.st_mode & S_IFMT == S_IFREG,
+                  existing.st_size == bytes.count,
+                  try saved.read(upToCount: bytes.count + 1) == bytes else { throw ConfigurationError.invalid }
+        }
     }
 
     private func readClock(at file: URL, configuration: HostConfiguration) throws -> String? {
