@@ -247,6 +247,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-VOICE-BACKUP · [c86fcc19](https://github.com/haohongfei2001-png/nearpane/commit/c86fcc19)**　默认不带语音，单次可选已存转写或转写与原音，预览和结果说明缺项，不带草稿、历史修订或账号。Mac 跨页 27 段、26 份 WAV 解码，校验独立取回、损坏、链接、中断、低空间与选项复位。定向 140、全量 2213（跳过 5）、dot 20、调试包及隔离设置 142 通过。取回为独立文件，跨机导入仍待验。云端 [51158729631](https://github.com/haohongfei2001-png/nearpane/actions/runs/51158729631) 未获 ARM 主机，无步骤及附件。
+
 **NP-020-ISOLATION / 语音仓库 · [ab851712](https://github.com/haohongfei2001-png/nearpane/commit/ab851712)**　停用后并行查阅、启用、取消及异常曾互抢同一份资料，4 场景 8 处失败。现按关闭顺序交接，导出跟随仓库窗口。Mac 定向 87，另重复 12 轮，均通过。未启动麦克风，未操作系统目录选择器。
 
 **NP-020-DOWNGRADE / 记事本 · [ec313bb9](https://github.com/haohongfei2001-png/nearpane/commit/ec313bb9)**　原件丢失或改写后旧实现仍报已保存，Mac 首测 18 处断言失败。缺失时重建笔记与待办，外部版本冲突保留磁盘及内存稿，原件复位可重试。扩大回归发现合法合并也被拒，现核对整份回放，保留另一端的待办修改。定向 194、全量 2208（跳过 5）、dot 20 和调试包通过，隔离 141→140→141 源码读写复验通过。非签名整包降级。
