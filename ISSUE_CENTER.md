@@ -247,6 +247,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-ARCHIVES · [7f902065](https://github.com/haohongfei2001-png/nearpane/commit/7f902065)**　待办列表滚动后新条目不可见，选词期间点击添加可能保存半截内容。现保留输入焦点，只提交已确认文字。Mac 原生 130 项通过，180/280 pt 和组合输入等 5 项另测 8 轮。未代替系统拼音。[上轮 ARM](https://github.com/haohongfei2001-png/nearpane/actions/runs/51178515572) 15 分钟未获机器，0 步、无附件，待新提交复验。
+
 **NP-020-EARLY-RESCUE · [3ab413a8](https://github.com/haohongfei2001-png/nearpane/commit/3ab413a8)**　资料检查后若主设置被替换，配置读取可能等待管道写入者，目录改指另一份资料时也可能误写。Mac 隔离复现 15 处失败。现读写时复核路径、文件类型与身份，异常转只读。97 项中两项依赖开发包，补带包复测 5 项全部通过。未模拟跨设备同步。
 
 **NP-020-ISOLATION · [81a3ba99](https://github.com/haohongfei2001-png/nearpane/commit/81a3ba99)**　dot 状态栏单独失效会丢失停用麦克风入口，网页进程退出后旧提示及授权仍在。分别限次重建本地控件、撤销旧授权并等用户重开。Mac Node 22 项、隔离 Chromium 两种回环均通过，故障事件注入验证选区、附件、模拟音轨保留及收起和锁屏释放。未验证真实服务或系统级崩溃。
