@@ -87,16 +87,31 @@ struct CaptureFolderConsent: Codable, Equatable {
             if errno == ENOENT { return nil }
             throw CocoaError(.fileReadNoPermission)
         }
-        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        return try decode(FileHandle(fileDescriptor: fd, closeOnDealloc: true))
+    }
+
+    private static func decode(_ file: FileHandle) throws -> Self? {
         var info = stat()
-        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_uid == getuid(),
-              info.st_size > 0, info.st_size < 131072,
+        guard fstat(file.fileDescriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_uid == getuid(), info.st_nlink == 1 else { throw CocoaError(.fileReadCorruptFile) }
+        if info.st_size == 0 { return nil } // Revoked in place.
+        guard info.st_size > 0, info.st_size < 131072,
               let data = try file.read(upToCount: Int(info.st_size)), data.count == info.st_size
         else { throw CocoaError(.fileReadCorruptFile) }
         return try JSONDecoder().decode(Self.self, from: data)
     }
 
     static func forget(in library: URL) throws {
-        if unlink(location(in: library).path) != 0 && errno != ENOENT { throw CocoaError(.fileWriteNoPermission) }
+        let path = location(in: library).path
+        if unlink(path) == 0 || errno == ENOENT { return }
+        // The directory can deny removal while our private bookmark is writable.
+        // Validate and revoke that exact grant on one descriptor. Never follow a
+        // link, truncate an unknown file, or need to resolve the selected folder.
+        guard errno == EACCES || errno == EPERM else { throw CocoaError(.fileWriteNoPermission) }
+        let fd = open(path, O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
+        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        if try decode(file) != nil { try file.truncate(atOffset: 0) }
+        try file.synchronize()
     }
 }

@@ -407,6 +407,7 @@ public final class TrayModule: HostModule {
     @ObservationIgnored var captureLocation: @MainActor () -> any CaptureLocationProviding = { SystemCaptureLocationProvider() }
     @ObservationIgnored private var collectionAttempt = UUID()
     public private(set) var hasSavedCollection = false
+    public private(set) var collectionStopPending = false
 
     public func collect(from selected: URL) async { await collect(from: selected, provider: captureLocation()) }
     func collect(from selected: URL, provider: any CaptureLocationProviding, restoring: CaptureFolderConsent? = nil) async {
@@ -450,6 +451,7 @@ public final class TrayModule: HostModule {
             if let consent, restoring == nil {
                 failureContext = .privateStorage
                 try consent.save(in: owner.root)
+                collectionStopPending = false
             }
             hasSavedCollection = consent != nil
             collectionEnabled = true; clearCollectionIssue()
@@ -464,6 +466,8 @@ public final class TrayModule: HostModule {
 
     private func restoreCollection(in owner: TrayOwner) async {
         guard productAttachments, self.owner === owner else { return }
+        // Reconnect may retry a failed revocation, never the old grant.
+        if collectionStopPending { stopCollecting(); return }
         if privatePresentation { resumeSavedCollection = true; return }
         resumeSavedCollection = false
         do {
@@ -490,9 +494,14 @@ public final class TrayModule: HostModule {
         guard productAttachments, let owner else { clearCollectionIssue(); return }
         do {
             try CaptureFolderConsent.forget(in: owner.root)
+            collectionStopPending = false
             hasSavedCollection = false
             clearCollectionIssue()
-        } catch { reportCollectionIssue("本次收录已停止，但未能移除保存的目录授权。") }
+        } catch {
+            collectionStopPending = true
+            hasSavedCollection = true
+            reportCollectionIssue("本次已停止收录，但未能移除保存的目录授权。重开 Nearpane 后可能恢复收录，请恢复写入权限并重试停止。")
+        }
     }
     private func reportCollectionIssue(_ message: String) {
         generalIssue = message

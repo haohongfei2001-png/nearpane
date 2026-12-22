@@ -50,8 +50,12 @@ struct TrayBehaviorSettings: View {
                         .disabled(!module.active || !module.connected)
                         .accessibilityIdentifier("settings-tray-collection-folder")
                     if module.hasSavedCollection && module.active && module.connected {
-                        Button("重新连接文件夹") { Task { await module.recheckCollection() } }
-                        Button("取消文件夹选择") { module.stopCollecting() }
+                        if module.collectionStopPending {
+                            Button("重试停止收录") { module.stopCollecting() }
+                        } else {
+                            Button("重新连接文件夹") { Task { await module.recheckCollection() } }
+                            Button("取消文件夹选择") { module.stopCollecting() }
+                        }
                     }
                     if !module.active {
                         Text("启用截图板后可连接文件夹。").font(.caption).foregroundStyle(.secondary)
