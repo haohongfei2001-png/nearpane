@@ -1052,19 +1052,22 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             }
             return .terminateLater
         }
+        let request = updater?.terminationGeneration
         if NearpaneDataPanel.shared.isTransferring {
-            if presentationPause.isPrivate {
-                presentTerminationFailure(.init(stage: .transfer,
-                    reason: "复制期间已暂缓退出。请等复制完成后重试，或查看进度。", timedOut: false))
+            // A copy can start after installer preflight. Synchronous cancellation
+            // skips the async refusal callback, but must retire the same request.
+            if request != nil || presentationPause.isPrivate {
+                let reason = "正在复制资料。请等复制完成后重试，或查看进度。"
+                let retry = updater?.retryAfterRefusal(of: request, reason: reason)
+                presentTerminationFailure(.init(stage: .transfer, reason: reason, timedOut: false),
+                                          installing: request != nil, retry: retry)
             } else {
                 showPersonalData()
-                NearpaneDataPanel.shared.presentTransfer()
             }
             return .terminateCancel
         }
         terminationFailurePanel?.invalidate()
         terminationFailurePanel = nil
-        let request = updater?.terminationGeneration
         let isCurrent: @MainActor () -> Bool = { [weak self] in
             request == nil || self?.updater?.terminationGeneration == request
         }
@@ -1242,7 +1245,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             case .retry:
                 guard terminationTask == nil else { return }
                 if installing {
-                    if retry?() != true { settingsNavigation.showApplicationServices(); showSettings() }
+                    if retry?() != true && !presentationPause.isPrivate {
+                        settingsNavigation.showApplicationServices()
+                        showSettings()
+                    }
                 } else { NSApp.terminate(nil) }
             }
         }
@@ -1322,6 +1328,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         guard !presentationPause.isPrivate, terminationTask == nil else { return }
         settingsNavigation.showData()
         showSettings()
+        if NearpaneDataPanel.shared.isTransferring { NearpaneDataPanel.shared.presentTransfer() }
     }
 
     private func showGettingStarted() {
@@ -1434,7 +1441,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
     }
 
-    private func connectUpdater(_ updater: ApplicationUpdater, modules: EmbeddedModules) {
+    func connectUpdater(_ updater: ApplicationUpdater, modules: EmbeddedModules) {
         self.updater = updater
         updater.writingModules = modules
         updater.openManagement = { [weak self] in

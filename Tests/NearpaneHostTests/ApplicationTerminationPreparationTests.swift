@@ -2,6 +2,7 @@ import AppKit
 import Observation
 import Foundation
 import Testing
+import NearpaneUI
 @testable import NearpaneHost
 
 @MainActor @Suite(.serialized)
@@ -23,6 +24,58 @@ struct ApplicationTerminationPreparationTests {
     }
 
     #if DEBUG
+    #if canImport(SaytileKit) && canImport(RiftletCore)
+    @Test(arguments: [false, true])
+    func copyRefusalRetiresInstallerAndRequiresAnExplicitRecheckedRetry(isPrivate: Bool) async throws {
+        let app = NSApplication.shared
+        let host = HostAppDelegate()
+        if isPrivate { host.presentationPause.togglePrivacy() }
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = base.appendingPathComponent("support/Nearpane")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let data = NearpaneDataPanel.shared
+        try #require(!data.busy)
+        data.configure(root: root) { true }
+        data.testDestination = base
+        defer { data.testDestination = nil; data.hide() }
+        var installs = 0, checks = 0
+        let updater = ApplicationUpdater(allowNetwork: false, installationBlock: {
+            checks += 1
+            return data.isTransferring ? "资料复制中" : nil
+        })
+        defer { updater.stop() }
+        let modules = EmbeddedModules(support: root, testSession: base)
+        host.connectUpdater(updater, modules: modules)
+        try #require(updater.registerInstallationOnQuit(version: "test") { installs += 1 })
+        updater.willRequestInstallation()
+        let requested = try #require(updater.terminationGeneration)
+        let previous = Set(app.windows.map(ObjectIdentifier.init))
+        data.backup()
+        try #require(data.isTransferring)
+        #expect(host.applicationShouldTerminate(app) == .terminateCancel)
+        let prompt = app.windows.compactMap { $0 as? WindowRecoveryPanel }
+            .first { !previous.contains(ObjectIdentifier($0)) && $0.isVisible }
+        defer { prompt?.invalidate() }
+        #expect(prompt?.retryButton.title == "继续安装")
+        #expect(updater.terminationGeneration == nil && updater.installationDeferred)
+        #expect(updater.status.contains("复制") && installs == 0)
+        try #require(await SettingsModuleLifecycleAcceptance.waitUntil { !data.busy })
+        #expect(installs == 0 && checks == 0)
+        let panel = try #require(prompt)
+        if isPrivate {
+            panel.settingsButton.performClick(nil)
+            #expect(panel.isVisible && !host.pendingMainWindow)
+        }
+        // Never let an unexpected ordinary-quit button terminate the test host.
+        try #require(panel.retryButton.title == "继续安装" && panel.retryButton.isEnabled)
+        panel.retryButton.performClick(nil)
+        try #require(await SettingsModuleLifecycleAcceptance.waitUntil { installs == 1 })
+        #expect(updater.terminationGeneration != nil && updater.terminationGeneration != requested)
+        #expect(checks > 0 && !panel.isVisible && updater.installationRetry() == nil)
+    }
+    #endif
+
     @Test func privateQuitDuringCopyExplainsRefusalWithoutOpeningTheDataPage() throws {
         let app = NSApplication.shared
         let host = HostAppDelegate()
