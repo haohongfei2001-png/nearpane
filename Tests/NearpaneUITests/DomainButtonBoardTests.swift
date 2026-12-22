@@ -159,6 +159,32 @@ struct DomainButtonBoardTests {
         #expect(!Self.nodes(in: panel).contains { forbidden.contains(Self.identifier($0) ?? "") })
     }
 
+    #if canImport(NearpaneTray)
+    @Test func browsingOnlyScreenshotButtonOpensAndClosesWithoutCapture() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Riftlet"), withIntermediateDirectories: true)
+        let modules = EmbeddedModules(support: root.appendingPathComponent("Nearpane"), testSession: root)
+        let id = BuiltinCatalog.screenshots
+        let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
+            coreFactories: [id: { RecoveryMusicModule() }])
+        try await host.registry.setEnabled(id, true)
+        defer { host.registry.stopAll() }
+        modules.tray.setBuiltInCaptureEnabled(false)
+        try #require(modules.tray.builtInCaptureDisabled)
+        let selection = modules.domainSelection
+        let panel = makePanel(selection: selection, host: host,
+            preferences: [.init(id: id, enabled: true)], modules: modules)
+        defer { panel.orderOut(nil); panel.close() }
+        let key = try await requireNode("nearpane-domain-" + id, in: panel)
+        #expect(Self.press(key))
+        #expect(selection.activeModuleID == id && !modules.tray.captureSessionActive)
+        #expect(Self.press(key))
+        #expect(selection.activeModuleID == nil && !modules.tray.captureSessionActive)
+        await modules.finishStopping()
+    }
+    #endif
+
     @Test func cameraFromMinimizedSelectorRemainsAnActionAndProtectsItsWorkspace() async throws {
         let selection = DualSurfaceSelection()
         selection.setMinimized(true)

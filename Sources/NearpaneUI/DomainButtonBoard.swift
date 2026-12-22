@@ -255,6 +255,13 @@ private struct DomainButtons: View {
                 if manifest.id == BuiltinCatalog.tasks { host.usage.used(.tasks) }
             }
             if manifest.id == BuiltinCatalog.screenshots {
+                #if canImport(NearpaneTray)
+                if let tray = modules?.tray, tray.builtInCaptureDisabled || tray.captureSettingsUnavailable {
+                    selection.toggle(manifest.id, favoriteIDs: directIDs)
+                    selection.collapseOverflow()
+                    return
+                }
+                #endif
                 selection.selectManually(manifest.id, favoriteIDs: directIDs)
                 #if canImport(NearpaneTray)
                 modules?.tray.startBoardCapture()

@@ -10,11 +10,15 @@ struct TrayBehaviorSettings: View {
     var body: some View {
         Form {
             Section {
-                if module.builtInCaptureDisabled {
-                    Text("内置截图已关闭。收录系统截图不受影响。").font(.caption)
-                    Button("开启内置截图") { module.enableBuiltInCapture() }
-                } else if module.canRepairCapturePreferences {
-                    Button("保留原件并开启内置截图") { module.enableBuiltInCapture() }
+                if module.canRepairCapturePreferences {
+                    Button("保留原件并开启内置截图") { module.setBuiltInCaptureEnabled(true) }
+                } else if !module.captureSettingsUnavailable {
+                    Toggle("内置截图", isOn: Binding(get: { !module.builtInCaptureDisabled },
+                                                  set: { module.setBuiltInCaptureEnabled($0) }))
+                        .accessibilityIdentifier("settings-tray-built-in-capture")
+                    if module.builtInCaptureDisabled {
+                        Text("点按截图板可浏览或收起。收录系统截图不受影响。").font(.caption)
+                    }
                 }
                 Picker("默认截图方式", selection: Binding(get: { module.defaultCapture },
                                                      set: { module.setDefaultCapture($0) })) {

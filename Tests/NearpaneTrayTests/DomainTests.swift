@@ -768,6 +768,8 @@ struct TrayDomainTests {
         let location = Location(source)
         await module.collect(from: source, provider: location)
         try #require(module.collectionEnabled)
+        module.setBuiltInCaptureEnabled(false)
+        #expect(!module.captureEntry && module.builtInCaptureDisabled && module.collectionEnabled)
         let starts = await location.starts, stops = await location.stops
         #expect(starts == 1)
         module.surfaceHidden(true)
