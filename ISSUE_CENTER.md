@@ -184,7 +184,7 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
-**NP-020-VISUAL**　关联 NP-020-SETTINGS、NP-020-ARCHIVES。独立分支 `feature/native-workbench-020` 的 `4d81e029` 对应交互稿 `77747a5`。macOS 27.0 原生测试 32 组 273 项通过，包含同窗设置、返回保留选区、截图翻页与筛选、签名样本离线恢复。常规宽度单图阅读，内容宽度达到 900 pt 保留缩略图列。待集成复核实际播放器、系统保存面板、多屏、中文输入法、VoiceOver 与逐像素差异。
+**NP-020-VISUAL**　关联 NP-020-SETTINGS、NP-020-ARCHIVES。独立分支 `feature/native-workbench-020` 的 `02dcdba9` 对照确认稿 `77747a5`。macOS 27.0 原生窗口离屏对照 26 个页面及状态，另核对设置返回前后的编辑器和选区。保留 68 pt 竖排按钮板、56 pt 命中区、宽窗缩略图列与原生设置控件。52 组原生测试共 388 项通过、零失败，另 1 项跨应用真实拖放因需隔离桌面及事件投递权限而跳过。覆盖模块预览点按和待办撤销、筛选后结束多选、短窗缩略图完整显示、窄栏待办、长文本和同窗返回。可用 `NativeWorkbenchTests` 与 `NativeWorkbenchServicesTests` 复验，设置 `NEARPANE_VISUAL_V2_SAMPLE_DIR` 导出 PNG，选填 `NEARPANE_REFERENCE_MEDIA` 目录内的 0–6.png 截图和 7.png 封面。尚未集成或发布。待复核前台材质、真实播放器和授权、跨应用拖放、系统保存面板、多屏、中文输入法与 VoiceOver 全流程。
 
 **NP-011-AVOIDANCE-JOURNAL-001**　140 在隔离目录验证超限日志、保留未知所有者、四阶段中断及重开恢复。两扇真实自建窗口在测试进程中断后，权限或日志写入受阻仍保留记录，恢复条件后退出成功。持续移动时继续保留记录。总览重排和退出升级单独跟踪。
 
