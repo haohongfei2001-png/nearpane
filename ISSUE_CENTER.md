@@ -247,6 +247,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-RESTORE · [b43a0e7c](https://github.com/haohongfei2001-png/nearpane/commit/b43a0e7c)**　取回后可另行核对、确认加入笔记和待办。按原 ID 去重，连续正文整段避开冲突。Mac 510/850 pt 离屏实点，空库、已有内容、临时输入、撤回、重复、篡改、拒写重试及编辑重开通过。定向 51，全套报告 2221（跳过 5），dot 20、调试包通过。未做跨物理设备迁移，其他模块仍保留独立副本。
+
 **NP-020-CI · [7c9bd57b](https://github.com/haohongfei2001-png/nearpane/commit/7c9bd57b)**　[ARM64 51164561155](https://github.com/haohongfei2001-png/nearpane/actions/runs/51164561155) 的 tests.log 定位到语音历史两条 #expect 展开后类型检查超时。两组来源与正文条件均保留，抽成显式类型谓词。Mac 语音 58 项通过，待新提交云端复核。
 
 **NP-020-RESTORE · [27b57237](https://github.com/haohongfei2001-png/nearpane/commit/27b57237)**　同窗预览时间、来源、目标、分类文件数、空间及语音范围。确认后重验清单与目标目录身份，再逐项校验取回。Mac 定向 49，两档宽度离屏实点及取消、隐藏、切换、替换清单或目标和内容损坏通过。现仅恢复独立副本，应用内续编待做。
