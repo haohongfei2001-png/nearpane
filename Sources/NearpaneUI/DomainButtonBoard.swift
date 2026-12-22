@@ -223,7 +223,7 @@ private struct DomainButtons: View {
             domainButton(manifest)
         }
         if showsDotShortcut {
-            DotBoardKey(edge: edge, modules: modules) {
+            DotBoardKey(host: host, edge: edge, modules: modules) {
                 host.usage.used(.dot)
                 recoveryID = nil
                 NotebookTextEditor.finishSidebarEditing()
@@ -292,6 +292,7 @@ private struct DomainButtons: View {
 }
 
 private struct DotBoardKey: View {
+    let host: HostSession
     let edge: SurfaceEdge
     let modules: EmbeddedModules?
     let prepare: () -> Void
@@ -318,7 +319,9 @@ private struct DotBoardKey: View {
             if let tray = modules?.tray {
                 Button("打开本地截图草稿") {
                     prepare()
-                    tray.presentLocalDraft(from: anchor.window, edge: edge)
+                    tray.presentLocalDraft(from: anchor.window, edge: edge) { [weak host] in
+                        host?.configuration.paneAppearance ?? .init()
+                    }
                 }
             }
             #endif
