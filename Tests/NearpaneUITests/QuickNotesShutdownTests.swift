@@ -3,7 +3,76 @@ import Testing
 import NearpaneCore
 @testable import NearpaneUI
 
+#if canImport(NearpaneVoice)
+@testable import NearpaneVoice
+import SaytileKit
+#endif
+
 @MainActor struct QuickNotesShutdownTests {
+    #if canImport(NearpaneVoice)
+    @Test func failedVoiceDraftSurvivesLaterSuccessRetirementAndUpdateRetry() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root, testSession: root)
+        let voice = modules.voice
+        let folder = root.appendingPathComponent("Voice")
+        func execute(_ sql: String) throws {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+            process.arguments = ["-init", "/dev/null", folder.appendingPathComponent("Saytile.sqlite").path, sql]
+            try process.run()
+            process.waitUntilExit()
+            try #require(process.terminationStatus == 0)
+        }
+        try voice.start()
+        await voice.waitForTransition()
+        let (first, second) = try await voice.withPanelRead { store in
+            let a = try await store.createRecording(), b = try await store.createRecording()
+            for row in [a, b] {
+                try await store.finishRecording(id: row.id)
+                _ = try await store.saveEdit(recordingID: row.id, text: "原文")
+            }
+            return (a.id, b.id)
+        }
+        await voice.refresh()
+        try execute("""
+            CREATE TRIGGER reject_draft BEFORE INSERT ON editing_drafts
+            WHEN NEW.text LIKE '失败%' BEGIN SELECT RAISE(ABORT, 'fixture'); END;
+            """)
+        voice.stageDraft(second, text: "失败后取消")
+        #expect(await !modules.finishVoiceDraftSaving())
+        #expect(await voice.discardDraft(second))
+        #expect(await modules.finishVoiceDraftSaving())
+        voice.stageDraft(second, text: "失败后修订")
+        #expect(await !modules.finishVoiceDraftSaving())
+        #expect(await voice.saveEdit(second, text: "手动修订"))
+        #expect(await modules.finishVoiceDraftSaving())
+        voice.stageDraft(first, text: "失败旧稿")
+        voice.stageDraft(first, text: "失败新稿")
+        voice.stageDraft(second, text: "另一段")
+        #expect(await voice.editText(first) == "失败新稿")
+        #expect(await modules.updateRelaunchBlock()?.contains("语音草稿") == true)
+        voice.stop()
+        await voice.waitForTransition()
+        #expect(await modules.updateRelaunchBlock()?.contains("语音草稿") == true)
+        let copy = root.appendingPathComponent("rescue.txt")
+        try modules.exportVoiceDrafts(to: copy) { _ in Issue.record("Voice draft export failed") }
+        await modules.notebook.exportWriter.finish()
+        let saved = try String(contentsOf: copy, encoding: .utf8)
+        #expect(saved.trimmingCharacters(in: .whitespacesAndNewlines) == "失败新稿")
+        #expect(modules.hasPendingVoiceDrafts)
+        try execute("DROP TRIGGER reject_draft")
+        #expect(await modules.updateRelaunchBlock() == nil)
+        #expect(!voice.active && !voice.isListening && !modules.hasPendingVoiceDrafts)
+        let reopened = try SaytileStore(directory: folder)
+        #expect(try await reopened.loadDraft(recordingID: first) == "失败新稿")
+        #expect(try await reopened.loadDraft(recordingID: second) == "另一段")
+        #expect(try await reopened.recording(id: first)?.text == "原文")
+        try await reopened.close()
+        await modules.finishStopping()
+    }
+    #endif
+
     @Test func writingCopyNeedsNeitherScreenshotDatabaseNorOldFileBoard() async throws {
         let fm = FileManager.default
         let support = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)

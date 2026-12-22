@@ -594,6 +594,9 @@ struct ApplicationUpdateSettings: View {
                     if let modules = updater.writingModules, modules.hasPendingWriting {
                         modules.writingCopyButton
                     }
+                    if let modules = updater.writingModules, modules.hasPendingVoiceDrafts {
+                        modules.voiceCopyButton
+                    }
                     Button("继续安装") { updater.continueInstallation() }
                         .accessibilityIdentifier("np.update.continue")
                 }

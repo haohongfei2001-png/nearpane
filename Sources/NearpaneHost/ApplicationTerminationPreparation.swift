@@ -9,6 +9,7 @@ final class ApplicationTerminationPreparation {
     enum Stage: String {
         case startup = "结束启动任务"
         case notebook = "保存记事本和待办"
+        case voiceDraft = "保存语音草稿"
         case update = "准备安装更新"
         case feedback = "保存反馈"
         case profile = "完成资料切换"

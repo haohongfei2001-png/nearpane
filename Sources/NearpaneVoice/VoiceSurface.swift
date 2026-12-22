@@ -165,7 +165,7 @@ public struct VoiceSurface: View {
                 if module.microphoneDenied {
                     // Permission guidance shares the same board as saved text.
                     microphonePermissionButton
-                } else if let issue = module.issue ?? module.insertionNotice {
+                } else if let issue = module.draftSaveIssue ?? module.issue ?? module.insertionNotice {
                     Text(issue).font(.caption2).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
                         .lineLimit(2).help(issue)
                 }

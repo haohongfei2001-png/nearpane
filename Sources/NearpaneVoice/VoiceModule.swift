@@ -172,6 +172,17 @@ public final class VoiceModule: HostModule {
     @ObservationIgnored private var transition: Task<Void, Never>?
     @ObservationIgnored private var updates: Task<Void, Never>?
     @ObservationIgnored private var draftWrite: Task<Bool, Never>?
+    // Only failed autosaves live here. The serial writer is the sole owner of
+    // settlement, so a later edit can clear only its own recording's failure.
+    private var failedDrafts: [UUID: String] = [:]
+    public var pendingDraftCopy: String? {
+        guard !failedDrafts.isEmpty else { return nil }
+        return failedDrafts.sorted { $0.key.uuidString < $1.key.uuidString }
+            .map(\.value).joined(separator: "\n\n")
+    }
+    var draftSaveIssue: String? {
+        failedDrafts.isEmpty ? nil : "语音草稿未保存。请恢复写入后重试。"
+    }
     @ObservationIgnored private var revisionObserver: NSObjectProtocol?
     @ObservationIgnored private var notifiedRefresh: Task<Void, Never>?
     // Observed only in a dedicated acceptance session; text never leaves the domain.
@@ -375,7 +386,6 @@ public final class VoiceModule: HostModule {
         notifiedRefresh?.cancel(); notifiedRefresh = nil
         let closingGeneration = generation
         let previous = transition, oldInput = input, oldStore = store, writes = draftWrite
-        draftWrite = nil
         input = nil; store = nil; audioRecoveryReady = false; rows = []; boardParagraphs = []; capture = .paused; control = .init(.paused, 0)
         busy = false; hasEarlier = false; issue = nil; limit = 60
         transition = Task {
@@ -745,6 +755,7 @@ public final class VoiceModule: HostModule {
         do {
             let text = try await withPanelRead { store in
                 _ = await previous?.value
+                if let retained = failedDrafts[id] { return retained }
                 return try await store.loadDraft(recordingID: id) ?? row.text
             }
             return generation == epoch ? text : nil
@@ -755,12 +766,23 @@ public final class VoiceModule: HostModule {
     func stageDraft(_ id: UUID, text: String) {
         guard active, store != nil else { return }
         acceptanceEvent?("userEdit")
-        _ = queueEdit(failure: "修改草稿未能保存。") { try await $0.saveDraft(recordingID: id, text: text) }
+        _ = queueEdit(failure: nil) { [self] store in
+            do {
+                try await store.saveDraft(recordingID: id, text: text)
+                settleDraft(id)
+            } catch {
+                failedDrafts[id] = text
+                throw error
+            }
+        }
     }
 
     func discardDraft(_ id: UUID) async -> Bool {
         let epoch = generation
-        guard let change = queueEdit(failure: "无法取消修改草稿。", { try await $0.clearDraft(recordingID: id) }) else { return false }
+        guard let change = queueEdit(failure: "无法取消修改草稿。", { [self] store in
+            try await store.clearDraft(recordingID: id)
+            settleDraft(id)
+        }) else { return false }
         let saved = await change.value
         return saved && epoch == generation
     }
@@ -768,21 +790,70 @@ public final class VoiceModule: HostModule {
     @discardableResult func saveEdit(_ id: UUID, text: String) async -> Bool {
         guard active, rows.contains(where: { $0.id == id }) else { return false }
         let epoch = generation
-        guard let change = queueEdit(failure: "修改尚未保存，请重试。", { _ = try await $0.saveEdit(recordingID: id, text: text) }),
+        guard let change = queueEdit(failure: "修改尚未保存，请重试。", { [self] store in
+            _ = try await store.saveEdit(recordingID: id, text: text)
+            settleDraft(id)
+        }),
               await change.value, epoch == generation else { return false }
         await refresh()
         return epoch == generation
     }
 
+    private func settleDraft(_ id: UUID) {
+        failedDrafts[id] = nil
+    }
+
+    private func retryFailedDrafts(in store: SaytileStore) async {
+        for (id, text) in failedDrafts {
+            do {
+                try await store.saveDraft(recordingID: id, text: text)
+                settleDraft(id)
+            } catch { continue } // Keep this draft and still try other recordings.
+        }
+    }
+
+    private func drainEdits() async {
+        while let tail = draftWrite {
+            _ = await tail.value
+            if draftWrite == tail { draftWrite = nil }
+        }
+    }
+
+    /// No store access for an idle module. A failed edit survives board changes,
+    /// module retirement and a refused quit. Never restart capture to save it.
+    public func finishDraftSaving() async -> Bool {
+        await drainEdits()
+        guard !failedDrafts.isEmpty else { return true }
+        if active {
+            guard let write = queueEdit(failure: nil, { [self] store in
+                await retryFailedDrafts(in: store)
+            }) else { return false }
+            _ = await write.value
+        } else {
+            // Serialize with both the retiring writer and a concurrent restart.
+            let previous = transition
+            let retry = Task { [self] in
+                await previous?.value
+                guard !failedDrafts.isEmpty, let archive = try? openStore() else { return }
+                await retryFailedDrafts(in: archive)
+                try? await archive.close()
+            }
+            transition = retry
+            await retry.value
+        }
+        await drainEdits()
+        return failedDrafts.isEmpty
+    }
+
     /// Every admitted edit participates in both user ordering and the store-close barrier.
-    func queueEdit(failure: String, _ operation: @escaping @MainActor (SaytileStore) async throws -> Void) -> Task<Bool, Never>? {
+    func queueEdit(failure: String?, _ operation: @escaping @MainActor (SaytileStore) async throws -> Void) -> Task<Bool, Never>? {
         guard active, let store else { return nil }
         let previous = draftWrite, epoch = generation
         let change = Task { [weak self] in
             _ = await previous?.value
             do { try await operation(store); return true }
             catch {
-                if self?.generation == epoch { self?.issue = failure }
+                if self?.generation == epoch, let failure { self?.issue = failure }
                 return false
             }
         }

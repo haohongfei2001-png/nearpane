@@ -54,20 +54,51 @@ extension EmbeddedModules {
             }).frame(width: 124, height: 28)
     }
 
-    public func offerWritingCopy(in window: NSWindow) {
+    public var hasPendingVoiceDrafts: Bool {
+        #if canImport(NearpaneVoice)
+        return voice.pendingDraftCopy != nil
+        #else
+        return false
+        #endif
+    }
+
+    public var voiceCopyButton: some View {
+        NativeActionButton(title: "另存语音草稿…", label: "另存未保存的语音草稿",
+            identifier: "np.update.voice-copy", windowAction: { [weak self] window in
+                guard let self, let window, window.attachedSheet == nil else { return false }
+                offerWritingCopy(in: window, voiceDrafts: true)
+                return true
+            }).frame(width: 124, height: 28)
+    }
+
+    func exportVoiceDrafts(to url: URL, onFailure: @escaping @MainActor (Error) -> Void) throws {
+        #if canImport(NearpaneVoice)
+        guard let text = voice.pendingDraftCopy else { throw CocoaError(.fileReadUnknown) }
+        notebook.exportWriter.enqueue(.init(body: text, dateMarkers: []), to: url,
+                                      newFileOnly: true, onFailure: onFailure)
+        #else
+        throw CocoaError(.featureUnsupported)
+        #endif
+    }
+
+    public func offerWritingCopy(in window: NSWindow, voiceDrafts: Bool = false) {
         guard window.attachedSheet == nil else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.plainText]
-        panel.nameFieldStringValue = "Nearpane 记事本与待办.txt"
-        panel.message = "另存当前记事本和待办的文字，包括尚未保存的修改。请选择新文件。另存后仍需重试保存。"
+        panel.nameFieldStringValue = voiceDrafts ? "Nearpane 语音草稿.txt" : "Nearpane 记事本与待办.txt"
+        panel.message = voiceDrafts
+            ? "只另存未保存的语音草稿文字，不含录音。请选择新文件。另存后仍需重试保存。"
+            : "另存当前记事本和待办的文字，包括尚未保存的修改。请选择新文件。另存后仍需重试保存。"
         panel.beginSheetModal(for: window) { [weak self, weak window] response in
             guard response == .OK, let url = panel.url, let self else { return }
             let failed: @MainActor (Error) -> Void = { [weak window] error in
                 if let window, window.isVisible { NSAlert(error: error).beginSheetModal(for: window) }
                 else { NSApp.presentError(error) }
             }
-            do { try self.exportPendingWriting(to: url, onFailure: failed) }
-            catch { failed(error) }
+            do {
+                if voiceDrafts { try self.exportVoiceDrafts(to: url, onFailure: failed) }
+                else { try self.exportPendingWriting(to: url, onFailure: failed) }
+            } catch { failed(error) }
         }
     }
 }

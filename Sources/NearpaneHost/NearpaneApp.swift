@@ -1145,6 +1145,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         guard await preparation.check(.notebook, reason: {
             "最新的记事本或待办内容尚未保存，请恢复保存后重试。"
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
+        guard await preparation.check(.voiceDraft, reason: {
+            "语音草稿尚未保存，请恢复写入后重试。"
+        }, operation: { await modules?.finishVoiceDraftSaving() != false }) else { return false }
         if PublicReleasePreset.isActive {
             modules?.boundary?.stopForExit()
         } else {
@@ -1174,6 +1177,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         guard await preparation.check(.notebook, reason: {
             "最新的记事本或待办内容尚未保存，请恢复保存后重试。"
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
+        guard await preparation.check(.voiceDraft, reason: {
+            "最后的语音草稿尚未保存，请恢复写入后重试。"
+        }, operation: { await modules?.finishVoiceDraftSaving() != false }) else { return false }
         return await preparation.check(.notebook, reason: {
             "最后的编辑尚未保存。可先另存文字副本，恢复写入后重试。"
         }, operation: { modules?.prepareNotebookShutdown() != false })
@@ -1187,6 +1193,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         let detailsTitle: String?
         switch failure.stage {
         case .notebook: detailsTitle = "另存文字副本…"
+        case .voiceDraft: detailsTitle = "另存语音草稿…"
         case .update, .feedback:
             // Without an install callback the retry action already opens this page.
             detailsTitle = installing && retry == nil ? nil : (failure.stage == .update ? "查看更新" : "查看反馈")
@@ -1202,7 +1209,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             case .keepWorking: break
             case .settings:
                 switch failure.stage {
-                case .notebook: return // Handled in the recovery panel without navigating.
+                case .notebook, .voiceDraft: return // Handled in the recovery panel without navigating.
                 case .update, .feedback: settingsNavigation.showApplicationServices()
                 case .startup, .profile, .windows, .configuration, .modules, .desktop: settingsNavigation.showGeneral()
                 }
@@ -1215,8 +1222,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             }
         }
         panel.isPrivatePresentation = { [weak self] in self?.presentationPause.isPrivate ?? true }
-        if failure.stage == .notebook {
-            panel.offerCopy = { [weak self] window in self?.modules?.offerWritingCopy(in: window) }
+        if failure.stage == .notebook || failure.stage == .voiceDraft {
+            panel.offerCopy = { [weak self] window in
+                self?.modules?.offerWritingCopy(in: window, voiceDrafts: failure.stage == .voiceDraft)
+            }
         }
         terminationFailurePanel = panel
         panel.present()
@@ -2032,6 +2041,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 showSettings()
                 throw NSError(domain: "com.holdsnow.nearpane.profile", code: 2,
                               userInfo: [NSLocalizedDescriptionKey: "随手记还有未保存的内容。请在仓库中重试保存后，再切换资料。"])
+            }
+            guard await modules.finishVoiceDraftSaving() else {
+                profileSwitch = nil
+                throw NSError(domain: "com.holdsnow.nearpane.profile", code: 4,
+                              userInfo: [NSLocalizedDescriptionKey: "语音草稿尚未保存，请恢复写入后再切换资料。"])
             }
             settingsPreview.withdraw()
             replaceProfileContent(ProgressView("正在保存资料并停止模块…").padding())
