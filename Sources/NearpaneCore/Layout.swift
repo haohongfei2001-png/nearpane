@@ -204,25 +204,15 @@ public enum LayoutComposer {
         }
         let gaps = zip(ids, ids.dropFirst()).reduce(0.0) { $0 + gap($1.0, $1.1) }
         func total() -> Double { lengths.values.reduce(0, +) + gaps }
-        func reduce(_ id: String, to minimum: Double) {
-            guard let old = lengths[id], old > minimum, total() > available else { return }
-            lengths[id] = max(minimum, old - (total() - available))
-        }
-        if horizontal && !hasWindows && total() > available {
-            // A few excess points must not clip the final tool when the text
-            // panels can comfortably yield them. Without Spaces, preserve all
-            // full controls; scroll the natural content only after these reading
-            // widths are exhausted, instead of stowing otherwise usable tools.
-            reduce(BuiltinCatalog.voice, to: WorkbenchVisualPolicy.horizontalPausedVoiceWidth)
-            reduce(BuiltinCatalog.memo, to: 160)
-            reduce(BuiltinCatalog.tasks, to: 160)
-        }
-        if hasWindows {
+        // Keep a selected board at its natural size. Shared surfaces use
+        // discrete steps even while the Spaces directory is temporarily empty,
+        // so adjacent controls do not jump when the first window appears.
+        if (hasWindows || ids.count > 1) && total() > available {
             func collapse(_ id: String, to minimum: Double) {
                 // Capacity priorities apply to boards sharing the same surface.
                 // One selected domain keeps its natural content extent; the outer
                 // viewport can scroll without compacting that sole working board.
-                guard ids.count > 1, let old = lengths[id], old > minimum, total() > available else { return }
+                guard let old = lengths[id], old > minimum, total() > available else { return }
                 // Compact states are discrete. Never shave arbitrary points from a
                 // line, button or content cell merely to make the arithmetic fit.
                 lengths[id] = minimum

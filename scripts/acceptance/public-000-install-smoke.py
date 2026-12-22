@@ -12,6 +12,7 @@ import errno
 import fcntl
 import hashlib
 import importlib
+import importlib.util
 import json
 import os
 import platform
@@ -27,7 +28,13 @@ import sys
 import time
 import uuid
 
-from r4_install_draft import committed_package, install_assets
+# Also loaded by path from private-upgrade-smoke, where the acceptance
+# directory is not on sys.path. Resolve the sibling from this checkout.
+_draft_spec = importlib.util.spec_from_file_location(
+    "r4_install_draft", Path(__file__).resolve().with_name("r4_install_draft.py"))
+_draft = importlib.util.module_from_spec(_draft_spec)
+_draft_spec.loader.exec_module(_draft)
+committed_package, install_assets = _draft.committed_package, _draft.install_assets
 
 REPOSITORY = "haohongfei2001-png/nearpane"
 HOST = "com.holdsnow.nearpane.alpha"

@@ -117,7 +117,7 @@ actor SpacesEngineWorker {
             while true {
                 step = "poll"; pollCount += 1
                 let firstPoll = pollCount == 1, created = tracing ? ProcessInfo.processInfo.systemUptime : 0
-                let (response, entered, actualPriority) = try await Task.detached(priority: priority) {
+                let (response, entered, actualPriority, resumedPriority) = try await Task.detached(priority: priority) {
                     let entered = tracing ? ProcessInfo.processInfo.systemUptime : 0
                     let actualPriority = Task.currentPriority.rawValue
                     if firstPoll {
@@ -125,7 +125,15 @@ actor SpacesEngineWorker {
                             "epoch": epoch, "ticket": ticket, "requestStartUptime": started,
                             "taskCreatedUptime": created, "taskStartedUptime": entered, "taskPriority": actualPriority])
                     }
-                    return (try channel.exchange(UInt32(NP_SW_POLL), ticket: ticket, request: originalInput == nil ? nil : payload), entered, actualPriority)
+                    let response = try channel.exchange(UInt32(NP_SW_POLL), ticket: ticket,
+                                                        request: originalInput == nil ? nil : payload)
+                    // Sleep on the same detached task. Cancellation still reaches
+                    // the worker immediately, without a second actor round trip
+                    // per pending reply or a busy loop on a cancelled parent.
+                    if response.transport == NP_PENDING {
+                        try? await Task.sleep(for: .milliseconds(2), tolerance: .microseconds(200))
+                    }
+                    return (response, entered, actualPriority, Task.currentPriority.rawValue)
                 }.value
                 if tracing {
                     completedPollCount += 1
@@ -133,12 +141,7 @@ actor SpacesEngineWorker {
                     pollPriorities.insert(actualPriority)
                 }
                 if response.transport == NP_PENDING {
-                    let waiting = await Task.detached(priority: priority) {
-                        let before = Task.currentPriority.rawValue
-                        try? await Task.sleep(for: .milliseconds(2))
-                        return (before, Task.currentPriority.rawValue)
-                    }.value
-                    if tracing { waitPriorities.insert(waiting.0); waitPriorities.insert(waiting.1) }
+                    if tracing { waitPriorities.insert(actualPriority); waitPriorities.insert(resumedPriority) }
                     continue
                 }
                 step = "terminal-receipt"

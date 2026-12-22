@@ -37,9 +37,10 @@ struct HiddenWindowTests {
         await host.start()
         #expect(host.configuration.surfaceMinimized && !host.configuration.surfaceHidden)
         controller.place(screens: [screen])
-        // Placement alone stays hidden; the ordinary presenter can now show the
-        // retained 44pt rail instead of perpetuating the old invisible sidebar.
-        #expect(controller.window?.frame.width == 44)
+        // Placement alone stays hidden. A saved collapse uses the current
+        // selector column, including its real hit areas and edge insets.
+        #expect(controller.hasPlacement)
+        #expect(controller.window?.frame.width == CGFloat(WorkbenchViewport.columnWidth))
         #expect(controller.window?.isVisible == false)
         controller.close()
         host.stop()

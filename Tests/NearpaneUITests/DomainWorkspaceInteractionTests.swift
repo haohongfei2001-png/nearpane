@@ -111,6 +111,13 @@ struct DomainWorkspaceInteractionTests {
     }
 }
 
+// The fixture sends individual phases on this thread. AppKit's concurrent
+// tracker may wait inside the first send for a future event from that same
+// thread. Use synchronous document scrolling for this in-process fixture.
+@MainActor private final class WorkspaceInputEditor: NSTextView {
+    override class var isCompatibleWithResponsiveScrolling: Bool { false }
+}
+
 @MainActor private final class WorkspaceInputFixture {
     let panel: EdgePanel
     let selection = DualSurfaceSelection()
@@ -119,7 +126,7 @@ struct DomainWorkspaceInteractionTests {
     let inside = WorkspaceActionWitness()
     let outside = WorkspaceActionWitness()
     let scroll = NSScrollView(frame: NSRect(x: 20, y: 20, width: 130, height: 80))
-    let editor = NSTextView(frame: NSRect(x: 0, y: 0, width: 130, height: 600))
+    let editor = WorkspaceInputEditor(frame: NSRect(x: 0, y: 0, width: 130, height: 600))
     let outsideEditor = NSTextView(frame: NSRect(x: 260, y: 20, width: 130, height: 80))
     let drag = WorkspaceDragWitness(frame: NSRect(x: 160, y: 20, width: 50, height: 80))
 
