@@ -5,7 +5,8 @@ import NearpaneCore
 
 /// Use only the component embedded in this build. No installed browser, user-supplied
 /// executable, network listener or account data crosses the host boundary.
-@MainActor final class DotChromiumPanel {
+@MainActor final class DotChromiumPanel: DotPanelLifecycle {
+    static let shared = DotChromiumPanel()
     private var process: Process?
     private var input: FileHandle?
     private var shown = false
@@ -120,7 +121,7 @@ struct DotBoardSurface: NSViewRepresentable {
     }
     private var scheduled = false
     private var unavailable = false
-    private var renderer: DotChromiumPanel { DotPanelBridge.shared.chromium }
+    private var renderer: DotChromiumPanel { .shared }
     private let status = NSTextField(labelWithString: "正在打开 dot…")
 
     private lazy var retryButton: NSButton = {

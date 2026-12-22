@@ -4,6 +4,7 @@ import NearpaneCore
 
 /// All panels share one Host. Secondary controllers are deliberately constructed without domain modules.
 @MainActor public final class DisplayPanels {
+    private let dotPanel: any DotPanelLifecycle
     private let host: HostSession, primary: EdgeWindowController
     private let pointer = WorkspacePointerRegistry()
     private var coordinator = MultiDisplayPresentationCoordinator()
@@ -162,7 +163,9 @@ import NearpaneCore
     init(host: HostSession, primary: EdgeWindowController, domains: EmbeddedModules? = nil,
          boundary: PublicBoundaryAvoidance? = nil,
          navigation: NativeSidebarNavigation = .init(), missionControlReader: MissionControlVisibilityReader? = nil,
+         dotPanel: any DotPanelLifecycle = DotChromiumPanel.shared,
          present: @escaping (EdgeWindowController) -> Void) {
+        self.dotPanel = dotPanel
         self.navigation = navigation
         self.workRect = domains?.workRect
         self.domains = domains
@@ -553,7 +556,7 @@ import NearpaneCore
             #if canImport(NearpaneTray)
             domains?.tray.hideLocalDraft()
             #endif
-            DotPanelBridge.shared.dismiss()
+            dotPanel.hide()
         }
         if missionControlReader != nil {
             sampleGeneration = UUID(); missionControl = .unknown
@@ -646,15 +649,11 @@ import NearpaneCore
 
     public func update(screens: [ScreenGeometry], presentingOnly displayID: String? = nil) {
         guard !stopped, !withdrawingForTermination else { return }
-        #if canImport(NearpaneTray)
         if !host.configuration.showsDotShortcut || suspended || host.configuration.surfaceHidden {
+            #if canImport(NearpaneTray)
             domains?.tray.hideLocalDraft()
-        }
-        #endif
-        if !host.configuration.showsDotShortcut {
-            DotPanelBridge.shared.dismiss(discard: true)
-        } else if suspended || host.configuration.surfaceHidden {
-            DotPanelBridge.shared.dismiss()
+            #endif
+            dotPanel.hide()
         }
         // A click may unfold the panel once. Later observation ticks must leave it
         // folded if the user subsequently closes the temporary expansion.
@@ -881,7 +880,7 @@ import NearpaneCore
         #if canImport(NearpaneTray)
         domains?.tray.hideLocalDraft()
         #endif
-        DotPanelBridge.shared.dismiss(discard: true)
+        dotPanel.stop()
         stopObservingClicks()
         fullscreen.hide()
         primary.hide()
@@ -892,7 +891,7 @@ import NearpaneCore
         guard !stopped else { return }
         let previous = windowDispatchEligible
         stopped = true
-        DotPanelBridge.shared.dismiss(discard: true)
+        dotPanel.stop()
         boundary?.thicknessConstraintsDidChange = nil
         domains?.permissions.settingsHandoffChanged = nil
         publishOwnership(previous: previous)

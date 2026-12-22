@@ -22,11 +22,8 @@ struct DotWindowReader: NSViewRepresentable {
     }
 }
 
-@MainActor final class DotPanelBridge {
-    static let shared = DotPanelBridge()
-    let chromium = DotChromiumPanel()
-
-    func dismiss(discard: Bool = false) {
-        if discard { chromium.stop() } else { chromium.hide() }
-    }
+/// Visibility changes must never be interpreted as a request to end a session.
+@MainActor protocol DotPanelLifecycle: AnyObject {
+    func hide()
+    func stop()
 }

@@ -5,6 +5,31 @@ import NearpaneCore
 
 @MainActor @Suite(.serialized)
 struct DotWebPanelTests {
+    @Test func hidingShortcutSuspendsTheBoardWithoutDiscardingTheWebSession() async {
+        @MainActor final class Recorder: DotPanelLifecycle {
+            var events: [String] = []
+            func hide() { events.append("hide") }
+            func stop() { events.append("stop") }
+        }
+        _ = NSApplication.shared
+        let host = HostSession(store: MemoryConfigurationStore())
+        await host.start()
+        let controller = EdgeWindowController(host: host)
+        let renderer = Recorder()
+        let panels = DisplayPanels(host: host, primary: controller, dotPanel: renderer, present: { _ in })
+        defer { panels.stop(); controller.close(); host.stop() }
+        for visible in [true, false, true] {
+            let changed = await host.setShowsDotShortcut(visible)
+            #expect(changed)
+            panels.update(screens: [])
+        }
+        #expect(renderer.events == ["hide"])
+        panels.setSuspended(true)
+        #expect(renderer.events == ["hide", "hide"])
+        panels.withdrawForTermination()
+        #expect(renderer.events.last == "stop")
+    }
+
     @Test func onlyUseBundledRendererAndRejectInvalidFrames() {
         #expect(DotChromiumPanel.executable(in: .main) == nil)
         for size in [CGSize(width: 127, height: 400), CGSize(width: 240, height: 95),
