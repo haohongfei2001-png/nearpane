@@ -58,8 +58,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 |---|---|---|---|
 | P1（Beta） | **NP-WINDOW-PREVIEW-STREAM-001** | 八窗口原生场景曾通过，但此前出现 7/8 活动流和首帧缺失；仍需重复压力验收确认瞬态与资源清理修复。 | 保留八个真实窗口，逐窗核对实时帧、身份、尺寸、启动失败、首帧超时及后续变化。 |
 | P1（Beta） | **NP-R4-LYRIC-VIEWPORT-001** | 八工作组压力场景中音乐板进度控件缺失，精确 content bounds 与根因尚未确定。 | 在同一原生场景记录滚动前后内容边界、控件矩形和播放器状态；不得弱化断言或删除压力场景。 |
-| P1（Beta） | **NP-R4-RESTART-001** | [原生回放](https://github.com/haohongfei2001-png/nearpane/actions/runs/48873133379)在崩溃归还后未完成同资料重启切换。[019 合入首测](https://github.com/haohongfei2001-png/nearpane/actions/runs/51024102311)首个目标和焦点核实，待办已落盘但 AX 返回错误。 | 仅在按下前重新定位原窗口。按下后不重复操作，核对目标、单次变更和落盘。要求同一重启进程完成首次切换、新增、关闭、应用退出、冷预览和清理。 |
-| P1（Beta） | **NP-R4-SWITCH-001** | 已减少目录探测、编号与标题转换及后台轮询开销。首个窗口变化、焦点确认、全组可用是三个不同指标。 | 同版本记录普通和混合切换的中位数、尾延迟、缺测与失败。单独核对原生分屏归还、桌面手势和实际首帧。 |
+| P1（Beta） | **NP-R4-RESTART-001** | [原生回放](https://github.com/haohongfei2001-png/nearpane/actions/runs/48873133379)在崩溃归还后未完成同资料重启切换。[019 合入首测](https://github.com/haohongfei2001-png/nearpane/actions/runs/51024102311)首个目标和焦点核实，待办已落盘但 AX 返回错误。 | [c0415761 复验](https://github.com/haohongfei2001-png/nearpane/actions/runs/51031057199/attempts/2)已通过待办单次变更、原资料重启、新窗、关闭、应用退出和冷预览。桌面留白定位失败，未发出显示桌面点击，需补验。 |
+| P1（Beta） | **NP-R4-SWITCH-001** | [c0415761](https://github.com/haohongfei2001-png/nearpane/actions/runs/51031057199/attempts/2) 全流程 22 次和混合 15 次，目标组可用中位 828/816 ms，P95 2101/2260 ms，未达目标。此为云端物理轮询上界，非画面呈帧。 | 同版本记录普通和混合切换的中位数、尾延迟、缺测与失败。单独核对原生分屏归还、桌面手势和实际首帧。 |
 
 ## 3. 已验证范围与明确边界
 

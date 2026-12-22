@@ -127,7 +127,8 @@ if full {
         .target(name: "NearpaneTray", dependencies: ["NearpaneCore", "RiftletCore", "RiftletCapture", "RiftletAdapters", "RiftletUI", "CSQLite"],
                 path: cache + "tray-" + tray.key, exclude: retiredFileSources, sources: ["Host", "Upstream"],
                 swiftSettings: [.swiftLanguageMode(.v5)]),
-        .testTarget(name: "NearpaneTrayTests", dependencies: ["NearpaneTray", "NearpaneCore", "RiftletCore", "RiftletCapture"],
+        .target(name: "AppKitTestLoop", path: "Tests/AppKitTestLoop", publicHeadersPath: "."),
+        .testTarget(name: "NearpaneTrayTests", dependencies: ["AppKitTestLoop", "NearpaneTray", "NearpaneCore", "RiftletCore", "RiftletCapture"],
                     exclude: retiredFileTests),
         .target(name: "NearpaneVoice", dependencies: ["NearpaneCore", "SaytileKit", "SaytileVoiceUI"]),
         .testTarget(name: "NearpaneVoiceTests", dependencies: ["NearpaneVoice", "SaytileKit", "CAudio"])

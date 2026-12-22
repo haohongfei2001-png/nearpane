@@ -2547,13 +2547,24 @@ import Security
 
     private static func blankDesktopPoint(beside frame: CGRect) -> CGPoint? {
         guard let bounds = targetBounds() else { return nil }
+        return blankDesktopPoint(beside: frame, on: bounds) { point in
+            WallpaperRevealMonitor.isBlankDesktop(at: point, windowNumber: physicalWindow(at: point))
+        }
+    }
+
+    static func blankDesktopPoint(beside frame: CGRect, on bounds: CGRect,
+                                  confirmed: (CGPoint) -> Bool) -> CGPoint? {
+        guard !bounds.isEmpty, !frame.isEmpty, bounds.intersects(frame) else { return nil }
+        func usable(_ point: CGPoint) -> Bool {
+            bounds.contains(point) && !frame.contains(point) && confirmed(point)
+        }
         for y in [0.25, 0.5, 0.75, 0.15, 0.85] {
             for x in [0.25, 0.5, 0.75, 0.15, 0.85] {
                 // Cursor readback uses a representable logical screen point;
                 // a fractional grid candidate must not fail its own exact hover.
                 let point = CGPoint(x: (bounds.minX + bounds.width * x).rounded(),
                                     y: (bounds.minY + bounds.height * y).rounded())
-                if WallpaperRevealMonitor.isBlankDesktop(at: point, windowNumber: physicalWindow(at: point)) { return point }
+                if usable(point) { return point }
             }
         }
         // An automatically laid-out window can cover every interior grid point.
@@ -2566,8 +2577,7 @@ import Security
             CGPoint(x: (frame.maxX + bounds.maxX) / 2, y: frame.midY)
         ] {
             let point = CGPoint(x: candidate.x.rounded(), y: candidate.y.rounded())
-            guard bounds.contains(point), !frame.contains(point) else { continue }
-            if WallpaperRevealMonitor.isBlankDesktop(at: point, windowNumber: physicalWindow(at: point)) { return point }
+            if usable(point) { return point }
         }
         // The workbench can cover that whole side margin while leaving a narrow
         // gap at the display edge. Its middle is still a candidate only: the
@@ -2575,9 +2585,20 @@ import Security
         for x in [bounds.minX + 2, bounds.maxX - 2] {
             for fraction in [0.25, 0.5, 0.75] {
                 let point = CGPoint(x: x.rounded(), y: (bounds.minY + bounds.height * fraction).rounded())
-                guard bounds.contains(point), !frame.contains(point) else { continue }
-                if WallpaperRevealMonitor.isBlankDesktop(at: point, windowNumber: physicalWindow(at: point)) { return point }
+                if usable(point) { return point }
             }
+        }
+        // A full-height panel and a centered Dock can cover the entire grid
+        // and both margin midpoints. Probe the actual window gutter, then the
+        // ends of the Dock strip. Geometry alone never authorizes a click.
+        for x in [frame.minX - 4, frame.maxX + 4, frame.minX - 2, frame.maxX + 2] {
+            let point = CGPoint(x: x.rounded(), y: frame.midY.rounded())
+            if usable(point) { return point }
+        }
+        let stripY = (frame.maxY + min(12, (bounds.maxY - frame.maxY) / 2)).rounded()
+        for fraction in [0.05, 0.95, 0.10, 0.90, 0.15, 0.85] {
+            let point = CGPoint(x: (bounds.minX + bounds.width * fraction).rounded(), y: stripY)
+            if usable(point) { return point }
         }
         return nil
     }

@@ -7,6 +7,23 @@ struct IndependentStageAcceptanceScopeTests {
     private let first = StageGroupScope(display: UUID(), nativeSpace: UUID())
     private let second = StageGroupScope(display: UUID(), nativeSpace: UUID())
 
+    @MainActor @Test func wallpaperProbeUsesOnlyVerifiedGapsAroundTheRealSmallScreenLayout() {
+        for origin in [CGPoint.zero, CGPoint(x: -1024, y: -240)] {
+            let display = CGRect(origin: origin, size: CGSize(width: 1024, height: 768))
+            let active = CGRect(x: origin.x, y: origin.y + 31, width: 776, height: 678)
+            for gap in [CGRect(x: 776, y: 31, width: 6, height: 678),
+                        CGRect(x: 32, y: 710, width: 72, height: 40), .zero] {
+                let blank = gap.offsetBy(dx: origin.x, dy: origin.y)
+                let result = IndependentStageAcceptance.blankDesktopPoint(beside: active, on: display) { point in
+                    #expect(display.contains(point) && !active.contains(point))
+                    return blank.contains(point)
+                }
+                if blank.isEmpty { #expect(result == nil) }
+                else { #expect(result.map { blank.contains($0) } == true) }
+            }
+        }
+    }
+
     @MainActor @Test func externalButtonDiscoveryDoesNotBindASelectionToTheEarlierOwnershipPeriod() throws {
         let navigation = NativeSidebarNavigation(beginUserActivity: { {} })
         let beforeDiscovery = navigation.generation, oldEpoch = navigation.ownershipEpoch

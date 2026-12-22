@@ -418,9 +418,12 @@ enum StageWindowPhysicalReader {
                 }
             }
         }
-        guard AXIsProcessTrusted(), NPProbeReadOnlyCatalog() == 1, let homeNumber = UInt64(home.record), homeNumber > 0,
+        // Validate the actual opening inventory instead of asking WindowServer
+        // for a separate probe per window. Always read the closing inventory anew.
+        guard AXIsProcessTrusted(), let homeNumber = UInt64(home.record), homeNumber > 0,
               StageManagerPreference.read() == false,
-              let inventory = NPReadInventory() as? [[String:Any]],
+              let openingInventory = NPCopyValidatedCatalog(),
+              let inventory = openingInventory as? [[String:Any]],
               OrdinaryDesktopMembership.matches(display:home.display,record:homeNumber,uuid:home.uuid,exclusive:true,
                   inventory:inventory,members:[homeNumber]) else { throw StageSwitchError.unavailable }
         step = "front-focus"
@@ -538,9 +541,9 @@ enum StageWindowPhysicalReader {
             guard finalForwardMatches == true else { throw StageSwitchError.interrupted }
             step = "final-inventory"
             finalInventory = NPReadInventory() as? NSArray
-            finalInventoryMatches = finalInventory == inventory as NSArray
+            finalInventoryMatches = finalInventory == openingInventory as NSArray
             guard finalInventoryMatches == true else {
-                if let finalInventory { rejectedInventory = (inventory as NSArray, finalInventory) }
+                if let finalInventory { rejectedInventory = (openingInventory as NSArray, finalInventory) }
                 throw StageSwitchError.interrupted
             }
         }
