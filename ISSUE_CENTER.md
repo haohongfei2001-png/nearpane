@@ -224,6 +224,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**020 并行审查**　[51113453350](https://github.com/haohongfei2001-png/nearpane/actions/runs/51113453350) 固定 64 层截断共同祖先。Mac 用 a25ff235 浅克隆重现 dot、语音、精简三支均找不到基线。42ffb063 改取受审提交及同版分支的完整历史，按需取文件。三支祖先均核对，完整审查和 9 项离线测试通过，含未合入分支。
+
 **NP-020-ARCHIVES**　[51103772244](https://github.com/haohongfei2001-png/nearpane/actions/runs/51103772244) 仅设置失败，附件显示前 60+48 项无失败，页签已切换时未读到截图。72bd5eb3 删除从列表重选的兜底，沿用原等待界限，进仓库和重新启用均须同一帧读到原 UUID、标题和复制按钮。错图同名、分帧及错标题均拒绝。Mac 原生 2180 项含跳过 5，dot 17，整窗 142/142（含生命周期 82），待云端复验。
 
 **NP-020-ARCHIVES / TASK-FOCUS**　[c945354e](https://github.com/haohongfei2001-png/nearpane/commit/c945354e6a58b775e6c1bd29e74c6636443a5a4f) 截图与语音仓库清空检索时，未提交的拼音会把旧查询带回。刷新保留候选，明确清空才取消组字并保留焦点。Mac 原生 NSTextView 组字注入、语音页清除按钮通过，原生 2179 项含跳过 5，dot 17，整窗 141 项通过，台前调度只读 9 个采样无交叠。真实系统拼音仍待验。[云端 ff969e1d](https://github.com/haohongfei2001-png/nearpane/actions/runs/51103772244) 编译、原生套件、工作台、全屏、普通与 Chrome 通过，设置步骤仍失败，待核对回执。
