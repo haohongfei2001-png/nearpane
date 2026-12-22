@@ -266,7 +266,7 @@ public struct VoiceSurface: View {
         .help(module.capture.isRunning ? "暂停收音" : "开始或恢复收音")
         .accessibilityIdentifier("voice-capture-toggle")
         .accessibilityLabel(module.capture.isRunning ? "暂停收音" : "开始或恢复收音")
-        .accessibilityValue(module.control.state == .standby ? "待命" : module.control.state == .recognizing ? "正在识别" : "暂停")
+        .accessibilityValue(module.captureStatus)
     }
 
     func copy(_ text: String, to pasteboard: NSPasteboard) -> Bool {

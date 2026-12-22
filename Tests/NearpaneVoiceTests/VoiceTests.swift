@@ -13,16 +13,20 @@ final class ScriptedInput: VoiceInput {
     var closed = false
     var onShutdown: (() -> Void)?
     var permissionDenied = false
-    var pendingStart: (() async -> Void)?
+    var pendingStart: (() async throws -> Void)?
+    private(set) var captureIntent: UUID?
+    func setCaptureIntent(_ id: UUID?) { captureIntent = id }
+    var resumeRequested = false
     private(set) var permissionRequests: [Bool] = []
     init(_ update: @escaping (CaptureState, Float, String?) -> Void) { self.update = update }
     func start(requestPermission: Bool) async throws {
         permissionRequests.append(requestPermission)
         if permissionDenied { throw CocoaError(.fileReadNoPermission) }
-        if let pendingStart { await pendingStart(); return }
+        resumeRequested = true
+        if let pendingStart { try await pendingStart(); return }
         update(.listening, 0, nil)
     }
-    func pause() async { update(.paused, 0, nil) }
+    func pause() async { resumeRequested = false; update(.paused, 0, nil) }
     func retry(_ id: UUID) async { retried = id }
     var played: [UUID] = []
     var playbackID: UUID?
@@ -261,6 +265,100 @@ extension VoiceTests {
         }
         #expect(calls == 2 && !view.isEditable && view.isSelectable)
         #expect(!window.isVisible && !window.isKeyWindow)
+    }
+
+    @Test func failedStartsRetireTheDeviceRequestAndLeaveArchiveUsable() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var input: ScriptedInput?
+        let module = VoiceModule(openStore: { try SaytileStore(directory: dir) }, makeInput: { _, update in
+            let device = ScriptedInput(update)
+            device.permissionDenied = true
+            input = device
+            return device
+        })
+        try module.start()
+        await module.waitForTransition()
+        await module.toggle(requestPermission: false)
+        let device = try #require(input)
+        #expect(device.captureIntent == nil && module.issue != nil)
+        device.permissionDenied = false
+        device.pendingStart = { [weak device] in device?.update(.interrupted("输入设备断开"), 0, nil) }
+        await module.toggle(requestPermission: false)
+        #expect(!device.resumeRequested && device.captureIntent == nil)
+        #expect(module.issue == "输入设备断开")
+        #expect(module.canPlayArchive)
+        device.pendingStart = nil
+        await module.toggle(requestPermission: false)
+        #expect(module.isListening && device.captureIntent != nil && module.issue == nil)
+        device.update(.interrupted("临时断开"), 0, nil)
+        #expect(!module.canPlayArchive)
+        let stop = try #require(module.interruptForHost(.session))
+        await stop.value
+        #expect(module.canPlayArchive && !device.resumeRequested)
+        module.stop()
+        await module.waitForTransition()
+    }
+
+    @Test func crossBoardPauseDisarmsStartupAndReconnectionWithoutClaimingLiveAudio() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var input: ScriptedInput?
+        let module = VoiceModule(openStore: { try SaytileStore(directory: dir) }, makeInput: { _, update in
+            let device = ScriptedInput(update)
+            input = device
+            device.pendingStart = { update(.starting, 0, nil) }
+            return device
+        })
+        try module.start()
+        await module.waitForTransition()
+        await module.toggle(requestPermission: false)
+        let device = try #require(input)
+        #expect(!module.isListening && module.updateRequiresVoiceToFinish)
+        #expect(module.canPauseFromButtonBoard && module.captureStatus == "正在启动收音")
+        await module.pauseFromButtonBoard()
+        #expect(module.capture == .paused && !device.resumeRequested)
+        device.pendingStart = nil
+        await module.toggle(requestPermission: false)
+        #expect(module.isListening)
+        device.update(.interrupted("等待输入设备"), 0, nil)
+        #expect(!module.isListening && device.resumeRequested)
+        #expect(module.canPauseFromButtonBoard && module.captureStatus == "收音中断")
+        await module.pauseFromButtonBoard()
+        await module.pauseFromButtonBoard()
+        #expect(module.capture == .paused && !device.resumeRequested)
+        #expect(device.permissionRequests == [false, false])
+        #expect(!module.canPauseFromButtonBoard && module.captureStatus == "暂停")
+        module.stop()
+        await module.waitForTransition()
+    }
+
+    @Test func lateReadinessFailureCannotReplaceHostPause() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let entered = AsyncStream<Void>.makeStream()
+        var pending: CheckedContinuation<Void, Never>?
+        let module = VoiceModule(openStore: { try SaytileStore(directory: dir) }, makeInput: { _, update in
+            let device = ScriptedInput(update)
+            device.pendingStart = {
+                await withCheckedContinuation { pending = $0; entered.continuation.yield() }
+                throw CocoaError(.fileReadNoPermission)
+            }
+            return device
+        })
+        var started = entered.stream.makeAsyncIterator()
+        try module.start()
+        await module.waitForTransition()
+        let start = Task { await module.toggle(requestPermission: false) }
+        _ = await started.next()
+        let pause = module.interruptForHost(.fullscreen)
+        await pause?.value
+        pending?.resume()
+        await start.value
+        #expect(module.issue == VoiceHostInterruption.fullscreen.message)
+        #expect(module.canPlayArchive && !module.isListening)
+        module.stop()
+        await module.waitForTransition()
     }
 
     @Test func aRetiredStartCannotClearANewSessionWaitingForItsOwnFirstPCM() async throws {

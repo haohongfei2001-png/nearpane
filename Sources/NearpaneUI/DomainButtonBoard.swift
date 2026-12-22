@@ -423,7 +423,7 @@ private struct DomainButtonCell: View {
         #if canImport(NearpaneVoice)
         .accessibilityValue(announcesCapture ? "正在收音" : "")
         .contextMenu {
-            if announcesCapture, let modules {
+            if manifest.id == BuiltinCatalog.voice, let modules, modules.voice.canPauseFromButtonBoard {
                 Button("暂停收音") { Task { await modules.voice.pauseFromButtonBoard() } }
             }
         }

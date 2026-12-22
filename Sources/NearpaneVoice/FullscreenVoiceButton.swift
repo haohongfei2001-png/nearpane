@@ -31,7 +31,7 @@ public struct FullscreenVoiceButton: View {
         }
         .buttonStyle(.plain).disabled(unavailable != nil)
         .accessibilityLabel(title)
-        .accessibilityValue(module.control.state == .standby ? "待命" : module.control.state == .recognizing ? "正在识别" : "暂停")
+        .accessibilityValue(module.captureStatus)
         .accessibilityIdentifier("np.fullscreen.voice")
         .help(unavailable ?? title)
         .onAppear { microphone = AVCaptureDevice.authorizationStatus(for: .audio) }

@@ -157,9 +157,9 @@ public final class VoiceModule: HostModule {
     @ObservationIgnored private var waitingForPanelReads: CheckedContinuation<Void, Never>?
     @ObservationIgnored private var audioRecoveryReady = false
     @ObservationIgnored private var input: (any VoiceInput)?
-    @ObservationIgnored private var intent: UUID?
+    private var intent: UUID?
     @ObservationIgnored private var awaitingFirstPCM = false
-    @ObservationIgnored private var boundaryPause: Task<Void, Never>?
+    private var boundaryPause: Task<Void, Never>?
     typealias ManualInputFactory = (SaytileStore) throws -> NearpaneManualInsertion
     @ObservationIgnored private var makeManualInput: ManualInputFactory?
     @ObservationIgnored private var manualInput: NearpaneManualInsertion?
@@ -236,9 +236,25 @@ public final class VoiceModule: HostModule {
         return last.text.isEmpty ? "有录音待重新识别" : String(last.text.suffix(160))
     }
 
+    // A device can be armed before first PCM or while waiting for a reconnect.
+    // Only isListening permits a live waveform or a recording announcement.
+    public var canPauseFromButtonBoard: Bool {
+        active && intent != nil && !busy && !changingRecognition && boundaryPause == nil
+    }
+
+    var captureStatus: String {
+        switch capture {
+        case .starting: "正在启动收音"
+        case .listening: "待命"
+        case .speaking: "正在识别"
+        case .interrupted: intent == nil ? "暂停" : "收音中断"
+        case .paused: "暂停"
+        }
+    }
+
     /// A stale context menu can only pause, never restart a later session.
     public func pauseFromButtonBoard() async {
-        guard isListening, !busy else { return }
+        guard canPauseFromButtonBoard else { return }
         await toggle(requestPermission: false, pauseOnly: true)
     }
 
@@ -463,11 +479,11 @@ public final class VoiceModule: HostModule {
         defer { if generation == epoch { busy = false } }
         await waitForTransition()
         guard active, generation == epoch else { return }
-        if pauseOnly && !isListening { return }
+        if pauseOnly && intent == nil { return }
         issue = nil
         do {
             let device = try currentInput()
-            if capture.isRunning {
+            if pauseOnly || capture.isRunning {
                 if let intent { LocalToolStage.voicePaused.emit(intent) }
                 device.setCaptureIntent(nil)
                 intent = nil
@@ -481,18 +497,28 @@ public final class VoiceModule: HostModule {
                 device.setCaptureIntent(id)
                 LocalToolStage.voiceStarted.emit(id)
                 acceptanceEvent?("userStart")
-                try await device.start(requestPermission: requestPermission)
-                if active, generation == epoch, intent == id, !capture.isRunning { intent = nil; awaitingFirstPCM = false }
+                var failure: Error?
+                do { try await device.start(requestPermission: requestPermission) }
+                catch { failure = error }
+                // A host pause owns the outcome once it has revoked this start.
+                guard active, generation == epoch, intent == id else { return }
+                if failure != nil || !capture.isRunning {
+                    // A failed engine start can still be armed for a device reconnect.
+                    // Disarm it before making playback or a fresh user start available.
+                    if failure != nil || capture == .paused { LocalToolStage.voiceInterrupted.emit(id) }
+                    let message = failure is CancellationError ? nil : (failure?.localizedDescription ?? issue)
+                    intent = nil
+                    awaitingFirstPCM = false
+                    device.setCaptureIntent(nil)
+                    await device.pause()
+                    guard active, generation == epoch else { return }
+                    issue = message
+                }
             }
             guard active, generation == epoch else { return }
             trackRevisions(); await refresh()
         } catch {
-            if generation == epoch {
-                if let intent { LocalToolStage.voiceInterrupted.emit(intent) }
-                intent = nil
-                awaitingFirstPCM = false
-                if !(error is CancellationError) { issue = error.localizedDescription }
-            }
+            if generation == epoch { issue = error.localizedDescription }
         }
     }
 
@@ -558,7 +584,13 @@ public final class VoiceModule: HostModule {
         return result
     }
 
-    var canPlayArchive: Bool { active && capture == .paused && !busy && !changingRecognition }
+    // A completed host pause keeps the interruption reason on screen.
+    // A transient device interruption can still resume and must stay exclusive.
+    private var captureIsStopped: Bool {
+        !capture.isRunning && intent == nil && boundaryPause == nil
+    }
+
+    var canPlayArchive: Bool { active && captureIsStopped && !busy && !changingRecognition }
 
     @discardableResult func playArchiveParagraph(_ paragraph: TimelineParagraph) -> Task<Void, Never>? {
         guard canPlayArchive, paragraph.hasAudio else { return nil }
@@ -729,7 +761,7 @@ public final class VoiceModule: HostModule {
 
     func enableAPI(language: LanguagePreference, workspace: String, region: String, expertKey: String,
                    fusionKey: String, consent: Bool) async throws {
-        guard let recognitionProfile, !busy, !changingRecognition, capture == .paused else {
+        guard let recognitionProfile, !busy, !changingRecognition, captureIsStopped else {
             throw AudioFailure.message("请先暂停收音，再启用 API。")
         }
         changingRecognition = true

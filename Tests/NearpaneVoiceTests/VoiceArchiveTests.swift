@@ -199,6 +199,14 @@ import SaytileKit
         await module.toggle(requestPermission: false)
         #expect(module.capture == .listening && module.playArchiveParagraph(paragraph) == nil)
         #expect(module.capture == .listening)
+        let pause = try #require(module.interruptForHost(.fullscreen))
+        #expect(module.playArchiveParagraph(paragraph) == nil)
+        await pause.value
+        let resumed = try #require(module.playArchiveParagraph(paragraph))
+        await resumed.value
+        #expect(device.playbackID == paragraph.firstRecordingID && device.permissionRequests == [false])
+        module.stopArchivePlayback()
+        await module.toggle(requestPermission: false)
         await module.toggle(requestPermission: false)
         let immediate = try #require(module.playArchiveParagraph(paragraph))
         module.stop(); await module.waitForTransition()
