@@ -81,21 +81,43 @@ package struct LibrarySearchField: NSViewRepresentable {
     package func updateNSView(_ field: NSTextField, context: Context) {
         context.coordinator.text = $text
         field.isEnabled = context.environment.isEnabled
-        if (field.currentEditor() as? NSTextView)?.hasMarkedText() != true, field.stringValue != text {
-            field.stringValue = text
-        }
+        context.coordinator.synchronize(field, query: text)
     }
 
     @MainActor package final class Coordinator: NSObject, NSTextFieldDelegate {
         var text: Binding<String>
-        init(text: Binding<String>) { self.text = text }
+        private var committed: String
+        private var applyingModel = false
+
+        init(text: Binding<String>) {
+            self.text = text
+            committed = text.wrappedValue
+        }
+
+        func synchronize(_ field: NSTextField, query: String) {
+            let editor = field.currentEditor() as? NSTextView
+            // An ordinary layout must preserve marked text. An explicit reset
+            // from the archive must also clear the shared AppKit field editor.
+            guard query != committed || editor == nil else { return }
+            applyingModel = true
+            defer { applyingModel = false }
+            committed = query
+            if let editor, editor.hasMarkedText() {
+                editor.inputContext?.discardMarkedText()
+                editor.unmarkText()
+            }
+            if field.stringValue != query || (editor != nil && editor?.string != query) {
+                field.stringValue = query
+            }
+            if query.isEmpty { editor?.setSelectedRange(.init(location: 0, length: 0)) }
+        }
 
         package func controlTextDidChange(_ notification: Notification) {
             // Provisional pinyin must not clear a selection or change pages.
-            guard let field = notification.object as? NSTextField,
-                  (field.currentEditor() as? NSTextView)?.hasMarkedText() != true,
-                  text.wrappedValue != field.stringValue else { return }
-            text.wrappedValue = field.stringValue
+            guard !applyingModel, let field = notification.object as? NSTextField,
+                  (field.currentEditor() as? NSTextView)?.hasMarkedText() != true else { return }
+            committed = field.stringValue
+            if text.wrappedValue != committed { text.wrappedValue = committed }
         }
     }
 }

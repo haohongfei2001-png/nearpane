@@ -185,17 +185,22 @@ struct SidebarVisualV2RenderTests {
                 try #require(back.accessibilityPerformPress())
                 let list = try await accessibility(in: window, requiring: ["voice-archive-clear-search"])
                 let clear = try #require(list.first { $0.accessibilityIdentifier() == "voice-archive-clear-search" })
-                try #require(clear.accessibilityPerformPress())
-                for _ in 0..<50 where module.archiveLocation != VoiceArchiveLocation() {
-                    try await Task.sleep(for: .milliseconds(10))
-                }
-                #expect(module.archiveLocation == VoiceArchiveLocation())
                 let content = try #require(window.contentView)
                 let field = try #require(nativeViews(in: content).compactMap { $0 as? NSTextField }
                     .first { $0.accessibilityIdentifier() == "voice-archive-search" })
                 try #require(field.isEnabled && field.isEditable && !field.visibleRect.isEmpty)
                 try #require(window.makeFirstResponder(field))
                 let editor = try #require(field.currentEditor() as? NSTextView)
+                try #require(editor.string == "看海")
+                editor.setMarkedText("lang", selectedRange: .init(location: 4, length: 0),
+                                     replacementRange: .init(location: 2, length: 0))
+                try #require(editor.hasMarkedText() && module.archiveLocation.query == "看海")
+                try #require(clear.accessibilityPerformPress())
+                for _ in 0..<50 where module.archiveLocation != VoiceArchiveLocation() || !editor.string.isEmpty {
+                    try await Task.sleep(for: .milliseconds(10))
+                }
+                #expect(module.archiveLocation == VoiceArchiveLocation())
+                #expect(field.currentEditor() === editor && !editor.hasMarkedText() && editor.string.isEmpty)
                 editor.setMarkedText("jin", selectedRange: .init(location: 3, length: 0), replacementRange: .init(location: 0, length: 0))
                 try #require(editor.hasMarkedText())
                 field.delegate?.controlTextDidChange?(.init(name: NSControl.textDidChangeNotification, object: field))

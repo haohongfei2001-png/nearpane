@@ -43,9 +43,26 @@ import RiftletCore
         editor.insertText("图", replacementRange: editor.markedRange())
         #expect(nav.query == "图" && nav.queryGeneration != original)
         #expect(nav.selection.ids.isEmpty && nav.parked == [id])
+        func refresh() {
+            host.rootView = LibrarySearchField(text: $nav.query, prompt: "搜索截图",
+                                               identifier: "screenshot-archive-search")
+            host.layoutSubtreeIfNeeded()
+        }
+        refresh()
+        editor.setMarkedText("pian", selectedRange: .init(location: 4, length: 0),
+                             replacementRange: .init(location: 1, length: 0))
+        refresh()
+        try #require(editor.hasMarkedText() && nav.query == "图")
+        // The clear button, or “查看全部”, changes the model while a
+        // candidate is still in the field editor. It must cancel that candidate.
         nav.query = ""
+        refresh()
         nav.reconcile([id], hasOlder: false)
         #expect(nav.scrollID == id && nav.selection.ids == [id] && !panel.isKeyWindow)
+        #expect(!editor.hasMarkedText() && editor.string.isEmpty && field.stringValue.isEmpty)
+        #expect(field.currentEditor() === editor && editor.selectedRange().location == 0)
+        editor.insertText("新", replacementRange: editor.selectedRange())
+        #expect(nav.query == "新" && editor.string == "新")
     }
 
     @Test func finishingSelectionAlsoClearsHiddenMatchesWithoutLeavingSearch() {
