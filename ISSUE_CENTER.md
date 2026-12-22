@@ -224,6 +224,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-SETTINGS / ARCHIVES / STORAGE-EXIT · [5f253c6d](https://github.com/haohongfei2001-png/nearpane/commit/5f253c6df4cf990844541960f29ec4390609caaa)**　[3339e913 云端](https://github.com/haohongfei2001-png/nearpane/actions/runs/51067673846) 工作台 109 项通过，设置前 59 项通过，后续停用记事本找不到历史按钮。Mac 两种尺寸均复现，滚动后才创建按钮。验收先滚动再核对原控件、可见范围和操作，未放宽判据。四边、宽度、全屏开关及停用后配置回读通过。退出期间阻止新复制并等候已受理的文字历史更改，失败、重试通过。全量 2158 项含 5 项跳过，开发包通过。待云端完整模块往返、升级实测。
+
 **NP-020-PAUSE / DATA / SAYTILE · [65171c70](https://github.com/haohongfei2001-png/nearpane/commit/65171c702bb0b10e675052a392ba918fe3eb6def)**　Mac 27 隔离目录先复现后修正演示记录失败后漏排、撤销收录后误排，按原图身份复核无结束回调重开、修改时间变化和再次授权。备份与取回拦截等长改写、临时副本和清单损坏，6 例及重试通过。全量 2155 项含 5 项跳过，开发包通过。其中语音另以 12 个进程补测 6 组文件，首音、完整 PCM、重开一致。本机缺默认转写模型，未验识别和真麦。待验真实授权目录、无法落盘期间进程中断、跨机及满盘。
 
 **NP-020-TASK-FOCUS / NP-020-SETTINGS · [b7915573](https://github.com/haohongfei2001-png/nearpane/commit/b79155732fccca3454f073d227e2ead6edc57e69)**　[4c4690df 云端](https://github.com/haohongfei2001-png/nearpane/actions/runs/51058704338) Chrome 37 项通过，工作台和设置仍失败。Mac 27.0 arm64 离屏复现后修正全窗装饰、隐藏工作区遮挡和通用开关操作，740/920 点窗口实测进出仓库、设置往返、单次保存与模块停用。105786e8 修正焦点重试打断组词、续写、等长替换或改选区，原生编辑器 7 种情形通过。开发包构建通过，全量 2152 项含 5 项跳过，dot 9/9。待 macOS 26 云端复核及真实输入法切应用验证。
