@@ -224,6 +224,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-VOICE-DRAFT · [0e9f6bf8](https://github.com/haohongfei2001-png/nearpane/commit/0e9f6bf88f1ebce63d6a323deb0ee40bf0ea69c7)**　Mac 临时库 130 条转写，先复现编辑行及整段滚出后复制回旧文、无法保存。按录音和段落位置修正，复验含草稿的整段复制、独立重开、拒绝无效编号。专项 72 项，全套 2162 项含 5 跳过、0 失败，dot 9 项与开发包通过。[83da9d78 云端](https://github.com/haohongfei2001-png/nearpane/actions/runs/51075942970) 未获 macOS arm64 执行器，零步骤，设置生命周期仍待云端复核。
+
 **NP-020-SAYTILE · [f4952221](https://github.com/haohongfei2001-png/nearpane/commit/f49522219dfc4abb5318920f34aceb96785e3a90)**　Mac 隔离库与脚本输入复现并修正启动失败仍等重连、迟到错误覆盖全屏暂停、已暂停却不能回放。首帧前及断线时右键可停，重复停止不重启。专项 76 项，全套 2161 项含 5 跳过、0 失败，dot 9 项与开发包通过。真实麦克风及热插拔待验。
 
 **NP-020-SETTINGS / ARCHIVES / STORAGE-EXIT · [5f253c6d](https://github.com/haohongfei2001-png/nearpane/commit/5f253c6df4cf990844541960f29ec4390609caaa)**　[3339e913 云端](https://github.com/haohongfei2001-png/nearpane/actions/runs/51067673846) 工作台 109 项通过，设置前 59 项通过，后续停用记事本找不到历史按钮。Mac 两种尺寸均复现，滚动后才创建按钮。验收先滚动再核对原控件、可见范围和操作，未放宽判据。四边、宽度、全屏开关及停用后配置回读通过。退出期间阻止新复制并等候已受理的文字历史更改，失败、重试通过。全量 2158 项含 5 项跳过，开发包通过。待云端完整模块往返、升级实测。
