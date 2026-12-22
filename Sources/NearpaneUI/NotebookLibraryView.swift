@@ -496,7 +496,7 @@ struct NotebookLibraryView: View {
                                     // The same native row may still be cached
                                     // after it stopped matching the filter.
                                     focusRequest: addedTaskID == task.id ? Int(clamping: focusRevision) : 0,
-                                    onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } },
+                                    onFocusRequestFinished: { if addedTaskID == task.id { addedTaskID = nil } },
                                     onFocusChanged: { editing in
                                         // A search result remains an editor until its native
                                         // session ends, even if the replacement no longer matches.

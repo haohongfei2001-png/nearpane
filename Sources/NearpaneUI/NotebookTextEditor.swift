@@ -170,7 +170,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     var lineSpacing: CGFloat = 0
     var foreground: NSColor? = nil
     var focusRequest: Int = 0
-    var onFocusAcquired: () -> Void = {}
+    var onFocusRequestFinished: () -> Void = {}
     var startsAtEnd = false
     var onFocusChanged: (Bool) -> Void = { _ in }
     var onEndTaskEditing: (() -> Void)? = nil
@@ -457,11 +457,35 @@ struct NotebookTextEditor: NSViewRepresentable {
             schedulePendingFocus()
         }
 
+        // A responder can receive more input without changing identity, text
+        // length or caret offset. Observe just the queued handoff, never copy
+        // the entire notebook to decide whether a retry is still wanted.
+        @MainActor private final class FocusSource: NSObject {
+            private(set) var changed = false
+            private weak var editor: NSTextView?
+            private let markedRange: NSRange
+
+            init(_ editor: NSTextView) {
+                self.editor = editor
+                markedRange = editor.markedRange()
+                super.init()
+                for name in [NSText.didChangeNotification, NSTextView.didChangeSelectionNotification] {
+                    NotificationCenter.default.addObserver(self, selector: #selector(didEdit(_:)),
+                                                           name: name, object: editor)
+                }
+            }
+
+            @objc private func didEdit(_ notification: Notification) { changed = true }
+            var hasNewInput: Bool { changed || editor?.markedRange() != markedRange }
+            deinit { NotificationCenter.default.removeObserver(self) }
+        }
+
         private func schedulePendingFocus() {
             requestGeneration &+= 1
             guard pendingFocusRequest, let panel = window else { return }
             let generation = requestGeneration
             weak var previous = panel.firstResponder
+            let source = (previous as? NSTextView).map { FocusSource($0) }
             // A non-key sidebar can start an explicit edit. Once the request
             // is queued, a newly chosen key window supersedes it.
             weak var initialKeyWindow = NSApp.keyWindow
@@ -473,12 +497,22 @@ struct NotebookTextEditor: NSViewRepresentable {
                     guard let self, let panel, self.requestGeneration == generation,
                           self.pendingFocusRequest, self.window === panel,
                           let owner = self.delegate as? Coordinator else { return }
+                    // Consume cancelled requests in the board as well. A lazy
+                    // row remount must not resurrect an abandoned handoff.
+                    @MainActor func finishRequest() {
+                        guard self.requestGeneration == generation, self.delegate === owner,
+                              self.pendingFocusRequest else { return }
+                        self.pendingFocusRequest = false
+                        owner.parent.onFocusRequestFinished()
+                    }
                     let stillRequested = panel.isKeyWindow ||
                         (!startedKey && NSApp.keyWindow === initialKeyWindow)
+                    let alreadyFocused = panel.firstResponder === self
                     guard stillRequested, panel.attachedSheet == nil,
+                          alreadyFocused || source?.hasNewInput != true,
                           panel.firstResponder === previous || panel.firstResponder === panel ||
                           panel.firstResponder === self || panel.firstResponder == nil else {
-                        self.pendingFocusRequest = false
+                        finishRequest()
                         return
                     }
                     guard panel.focusForEditing(self) else {
@@ -487,15 +521,16 @@ struct NotebookTextEditor: NSViewRepresentable {
                         if retry, panel.canBecomeKey, !self.isHiddenOrHasHiddenAncestor,
                            panel.firstResponder === previous || panel.firstResponder === self {
                             attempt(retry: false)
+                        } else {
+                            finishRequest()
                         }
                         return
                     }
                     guard self.requestGeneration == generation, self.delegate === owner else { return }
-                    self.pendingFocusRequest = false
-                    if !self.hasMarkedText() {
+                    if !alreadyFocused && !self.hasMarkedText() {
                         self.setSelectedRange(NSRange(location: (self.string as NSString).length, length: 0))
                     }
-                    owner.parent.onFocusAcquired()
+                    finishRequest()
                 }
             }
             attempt(retry: true)

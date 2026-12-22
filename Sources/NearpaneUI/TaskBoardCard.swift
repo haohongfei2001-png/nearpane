@@ -91,7 +91,7 @@ struct TaskBoardCard: View {
                                 ForEach(current) { task in
                                     TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width,
                                         focusRequest: addedTaskID == task.id ? addRevision : 0,
-                                        onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } },
+                                        onFocusRequestFinished: { if addedTaskID == task.id { addedTaskID = nil } },
                                         editorSession: session.editor(for: task.id))
                                         .id(task.id)
                                 }
@@ -173,7 +173,7 @@ struct TaskBoardRow: View {
     var compact = false
     var completedOnly = false
     var focusRequest = 0
-    var onFocusAcquired: () -> Void = {}
+    var onFocusRequestFinished: () -> Void = {}
     var onFocusChanged: (Bool) -> Void = { _ in }
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityEnabled) private var accessibilityEnabled
@@ -199,7 +199,7 @@ struct TaskBoardRow: View {
                 fontSize: SidebarNotebook.taskFontSize(width: editorWidth, isSidebar: isSidebar, compact: compact), lineSpacing: 1,
                 foreground: task.isCompleted && !completedOnly ? SidebarTextColor.secondary : SidebarTextColor.primary,
                 focusRequest: focusRequest,
-                onFocusAcquired: onFocusAcquired,
+                onFocusRequestFinished: onFocusRequestFinished,
                 onFocusChanged: onFocusChanged,
                 onEndTaskEditing: { [notebook, id = task.id, onFocusChanged] in
                     notebook.endTaskEditing(id)

@@ -321,17 +321,19 @@ struct TaskAdditionFocusTests {
         for (id, body) in added { #expect(reopened.record(id)?.body == body) }
     }
 
-    enum Destination: Sendable { case original, peer, otherWindow }
+    enum Destination: Sendable { case original, peer, otherWindow, composing, typing, replacing, targetSelection }
 
-    @Test(arguments: [Destination.original, .peer, .otherWindow])
+    @Test(arguments: [Destination.original, .peer, .otherWindow, .composing, .typing, .replacing, .targetSelection])
     func taskFocusSurvivesOneRefusedTransitionUnlessUserMovedOn(destination: Destination) async throws {
         _ = NSApplication.shared
         let panel = try #require(makePanel(size: CGSize(width: 400, height: 200)) as? TaskFocusPanel)
         defer { panel.close() }
-        var text = ""
+        var completions = 0
+        var text = destination == .targetSelection ? "准备资料" : ""
         func content(_ request: Int) -> some View {
             NotebookTextEditor(text: Binding(get: { text }, set: { text = $0 }),
-                               identifier: "task-handoff", focusRequest: request)
+                               identifier: "task-handoff", focusRequest: request,
+                               onFocusRequestFinished: { completions += 1 })
         }
         let container = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
         let previous = NSTextView(frame: NSRect(x: 0, y: 110, width: 150, height: 40))
@@ -346,6 +348,10 @@ struct TaskAdditionFocusTests {
         try await settle(host) { editor(in: host, id: "task-handoff") != nil }
         let target = try #require(editor(in: host, id: "task-handoff"))
         try #require(panel.makeFirstResponder(previous))
+        if destination == .replacing {
+            previous.string = "旧"
+            previous.setSelectedRange(NSRange(location: 1, length: 0))
+        }
         panel.refuseOnce = target
         let other = makePanel(size: panel.frame.size)
         defer { other.close() }
@@ -354,12 +360,42 @@ struct TaskAdditionFocusTests {
             case .original: break
             case .peer: _ = panel?.makeFirstResponder(peer)
             case .otherWindow: other.makeKeyAndOrderFront(nil)
+            case .composing:
+                previous.setMarkedText("ni", selectedRange: NSRange(location: 2, length: 0),
+                                       replacementRange: NSRange(location: NSNotFound, length: 0))
+            case .typing:
+                previous.insertText("继续", replacementRange: NSRange(location: NSNotFound, length: 0))
+            case .replacing:
+                previous.insertText("新", replacementRange: NSRange(location: 0, length: 1))
+            case .targetSelection:
+                _ = panel?.makeFirstResponder(target)
+                target.setSelectedRange(NSRange(location: 0, length: 2))
             }
         }
         host.rootView = content(1)
         try await settle(host) { panel.refuseOnce == nil }
         await nextMainTurn()
         await nextMainTurn()
+        #expect(completions == 1)
+        if destination == .replacing {
+            #expect(panel.firstResponder === previous)
+            #expect(previous.string == "新" && text.isEmpty)
+            return
+        }
+        if destination == .composing || destination == .typing {
+            #expect(panel.firstResponder === previous)
+            if destination == .composing {
+                #expect(previous.hasMarkedText())
+                previous.insertText("你", replacementRange: NSRange(location: NSNotFound, length: 0))
+            }
+            #expect(previous.string == (destination == .composing ? "你" : "继续"))
+            #expect(text.isEmpty && peer.string.isEmpty)
+            return
+        }
+        if destination == .targetSelection {
+            #expect(panel.firstResponder === target)
+            #expect(target.selectedRange() == NSRange(location: 0, length: 2))
+        }
         if destination == .otherWindow {
             #expect(other.isKeyWindow)
             #expect(panel.firstResponder === previous)
