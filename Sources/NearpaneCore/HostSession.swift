@@ -137,10 +137,14 @@ public final class HostSession {
             configuration = loaded
             configuration.displays = configuration.displays.mapValues { $0.applyingWorkbenchVisualPolicy() }
             clockNeedsAttention = store.clockNeedsAttention
-            configurationProtected = false
+            configurationProtected = isPublicRelease && store.activeConfigurationMissing
         } catch {
             guard starting == refreshGeneration, !Task.isCancelled else { return }
             configuration = HostConfiguration()
+            clockNeedsAttention = false
+            configurationProtected = true
+        }
+        if configurationProtected {
             if isPublicRelease {
                 // A read failure is not first launch. An empty preference list
                 // would opt this existing profile back into the install preset.
@@ -150,7 +154,6 @@ public final class HostSession {
                 configuration.overviewShortcut = .off
                 configuration.showsWindowThumbnails = false
             }
-            configurationProtected = true
             diagnostics.record(.configurationReadFailed)
         }
         pendingModulePreferences = nil
@@ -340,7 +343,8 @@ public final class HostSession {
     @discardableResult private func persistSettings(updatePresentation: Bool = true, clockOnly: Bool = false,
         change: @escaping @MainActor (inout HostConfiguration) -> Void,
         committed: @escaping @MainActor (HostConfiguration, HostConfiguration) -> Void = { _, _ in }) async -> Bool {
-        guard isRunning, !configurationProtected else { return false }
+        // A standalone clock edit cannot replace the missing main document.
+        guard isRunning, !configurationProtected || (clockOnly && store.activeConfigurationMissing) else { return false }
         let previous = configurationSave
         configurationSaveRevision += 1
         let revision = configurationSaveRevision

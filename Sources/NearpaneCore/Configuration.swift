@@ -116,9 +116,12 @@ public protocol ConfigurationStore {
     func save(_ configuration: HostConfiguration) async throws
     func saveClock(_ configuration: HostConfiguration) async throws
     var clockNeedsAttention: Bool { get }
+    /// Only stores with an independent clock sidecar may report this state.
+    var activeConfigurationMissing: Bool { get }
 }
 extension ConfigurationStore {
     public var clockNeedsAttention: Bool { false }
+    public var activeConfigurationMissing: Bool { false }
     public func saveClock(_ configuration: HostConfiguration) async throws { try await save(configuration) }
 }
 
@@ -127,6 +130,7 @@ public final class FileConfigurationStore: ConfigurationStore {
     public let url: URL
     private let clockFile: URL?
     public private(set) var clockNeedsAttention = false
+    public private(set) var activeConfigurationMissing = false
     private var inlineClock: String?
     private let beforeWrite: (@Sendable () throws -> Void)?
     public init(url: URL, activeProfile: Bool = false) {
@@ -142,7 +146,9 @@ public final class FileConfigurationStore: ConfigurationStore {
     }
 
     public func load() async throws -> HostConfiguration {
+        activeConfigurationMissing = false
         let loaded = try await ConfigurationFileIO.shared.load(url: url, clockFile: clockFile)
+        activeConfigurationMissing = loaded.activeConfigurationMissing
         inlineClock = loaded.inlineClock
         clockNeedsAttention = loaded.clockNeedsAttention
         return loaded.configuration
@@ -170,13 +176,27 @@ private actor ConfigurationFileIO {
         var configuration: HostConfiguration
         var inlineClock: String?
         var clockNeedsAttention: Bool
+        var activeConfigurationMissing = false
     }
 
     func load(url: URL, clockFile: URL?) throws -> Loaded {
         let handle: FileHandle
         do { handle = try FileHandle(forReadingFrom: url) }
         catch let error as CocoaError where [.fileNoSuchFile, .fileReadNoSuchFile].contains(error.code) {
-            return applyingClock(clockFile, to: .init())
+            var result = applyingClock(clockFile, to: .init())
+            // Stable seeds the main file before publishing a generation. A
+            // missing document after validation is not an empty install preset.
+            // Also recognize standalone profiles carrying older local data.
+            if let clockFile {
+                let root = url.deletingLastPathComponent()
+                let evidence = [clockFile, root.appendingPathComponent("sidebar-notebook.json"),
+                                root.deletingLastPathComponent().appendingPathComponent("profile.version")]
+                result.activeConfigurationMissing = evidence.contains { file in
+                    var info = stat()
+                    return lstat(file.path, &info) == 0 || errno != ENOENT
+                }
+            }
+            return result
         }
         defer { try? handle.close() }
         let limit = 128 * 1024

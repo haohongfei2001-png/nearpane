@@ -9,6 +9,52 @@ import SQLite3
 import NearpaneTray
 
 @MainActor struct CandidateProfileFirstRunTests {
+    @Test func losingOnlyStableSettingsDoesNotReinstallTheFirstRunPreset() async throws {
+        let home = try emptyHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let profile = try await CandidateProfile.open(in: home, publicRelease: true)
+        let generation = profile.1
+        let file = generation.appendingPathComponent("Nearpane/host-configuration.json")
+        var starts = 0
+        func session() -> HostSession {
+            HostSession(store: FileConfigurationStore(url: file, activeProfile: true),
+                        includeSampleModules: false, coreFactories: [
+                            BuiltinCatalog.lyrics: { starts += 1; return SampleModule(message: "music") },
+                            BuiltinCatalog.memo: { starts += 1; return SampleModule(message: "memo") }
+                        ], publicRelease: true)
+        }
+        let fresh = session()
+        await fresh.start()
+        #expect(!fresh.configurationProtected && starts == 2)
+        #expect(await fresh.handle(.setEnabled(BuiltinCatalog.lyrics, false)) == .accepted)
+        #expect(await fresh.stopAfterSavingConfiguration())
+        let saved = try Data(contentsOf: file)
+        try FileManager.default.removeItem(at: file)
+        starts = 0
+        // A cold open still has to reject an incomplete generation. Also cover
+        // loss AFTER lease validation, before the host's asynchronous read.
+        #expect(throws: (any Error).self) { try profile.0.activeGeneration(publicRelease: true) }
+        for _ in 0..<2 {
+            let existing = session()
+            await existing.start()
+            #expect(existing.configurationProtected && starts == 0)
+            #expect(!existing.configuration.showsMenuBarIcon)
+            #expect(!existing.panelPresentationSettings(on: "primary").fullscreenTools.enabled)
+            #expect(existing.registry.preferences.allSatisfy { !$0.enabled })
+            #expect(await existing.stopAfterSavingConfiguration())
+            #expect(!FileManager.default.fileExists(atPath: file.path))
+        }
+        try saved.write(to: file, options: .atomic)
+        #expect(try profile.0.activeGeneration(publicRelease: true).path == generation.path)
+        starts = 0
+        let restored = session()
+        await restored.start()
+        #expect(!restored.configurationProtected && starts == 1)
+        #expect(restored.registry.states[BuiltinCatalog.lyrics] == .disabled)
+        #expect(await restored.stopAfterSavingConfiguration())
+        withExtendedLifetime(profile) {}
+    }
+
     @Test(arguments: ["corrupt", "missing-assets"])
     func publicLaunchIsIndependentOfAnUnusableScreenshotStore(_ failure: String) async throws {
         let home = try emptyHome()
