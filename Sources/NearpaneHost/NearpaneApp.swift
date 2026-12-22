@@ -1125,12 +1125,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             await startupTask?.value
             return true
         }) else { return false }
-        guard await preparation.check(.notebook, reason: {
-            "记事本或待办还有未保存的内容。请在仓库中恢复保存后重试。"
-        }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
-        guard await preparation.check(.update, reason: {
-            updater?.status ?? "更新尚未准备完成，请稍后重试。"
-        }, operation: { await updater?.permitsTermination(for: installation) != false }) else { return false }
+        // Stop feedback edits before the single live update check. Every
+        // stage also validates that this is still the same install request.
         #if canImport(SaytileKit)
         guard await preparation.check(.feedback, reason: {
             feedback?.draftSaveIssue ?? feedback?.notice ?? "反馈尚未保存，请完成当前操作后重试。"
@@ -1145,8 +1141,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             return true
         }) else { return false }
         #endif
-        // Every awaited step can yield to an editor. Save again before window
-        // restoration, then close the final editing race in the committing turn.
+        // Flush before stopping services, then cover edits made during the drain.
         guard await preparation.check(.notebook, reason: {
             "最新的记事本或待办内容尚未保存，请恢复保存后重试。"
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }

@@ -82,7 +82,10 @@ final class NearpaneDataPanel: NSObject, NSWindowDelegate, ObservableObject {
             } catch {
                 if generation == epoch { message(error.localizedDescription, warning: true) }
             }
-            if self.archive?.root == archive.root { schedule() }
+            if self.archive?.root == archive.root {
+                if clear { hasHistoryFolder = archive.hasHistoryFolder }
+                else { schedule() }
+            }
         }
     }
 

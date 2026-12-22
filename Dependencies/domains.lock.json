@@ -366,11 +366,11 @@
           },
           "CaptureService.swift": {
             "patch": "riftlet-presentation-privacy.patch",
-            "patchSHA256": "027debe58828ee1bf82b0c84b4c229dd9156f30f54c63d5b4f99a7d6e27ec58d",
+            "patchSHA256": "a50514a28463fe97e2e8a17c19c20416ed697f58230d2b56ae8172fd6740b41d",
             "compiledSHA256": "37009bb8397caf02add134445c2a2d7bce56906f6fb08b24379d2cfb6496f0f9"
           }
         },
-        "compiledSHA256": "59179e6dd4bd8456d0d89a5513929114949f0e2013501b1cae4816f5d327283e"
+        "compiledSHA256": "6b1bc0c5cbf3287d00db56841b12c0162c9aab76dab08a770f5c0f646055c111"
       },
       "warehouseCore": {
         "patchSHA256": "e1033405e599344650b8249ce357d31d0e2490501bc90b408148be2908f1fe6e",

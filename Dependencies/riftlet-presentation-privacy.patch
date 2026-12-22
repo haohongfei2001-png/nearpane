@@ -1,9 +1,6 @@
 --- CaptureService.swift
 +++ CaptureService.swift
-@@ -118,7 +118,10 @@
-     private static let epochCheckpoint = "capture-collection-epoch-v1"
-     private let retryDelays: [UInt64] = [150_000_000, 350_000_000, 800_000_000, 2_000_000_000, 5_000_000_000]
- 
+@@ -121,4 +121,7 @@
 +    private let excludedDates: [DateInterval]
 +
      public init(store: QueueStore, privateRoot: URL, sourceDirectory: URL,
