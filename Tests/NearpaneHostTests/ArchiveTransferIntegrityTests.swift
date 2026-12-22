@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import os
 import SQLite3
@@ -284,6 +285,48 @@ struct ArchiveTransferIntegrityTests {
             let retry = try plain.backup(to: target)
             let copy = try plain.recover(retry, to: target)
             #expect(try Data(contentsOf: copy.appendingPathComponent(path)) == current)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func damagedIndexPagesCannotProduceAHealthyArchive(recovering: Bool) throws {
+        try fixture { source, target in
+            let fm = FileManager.default
+            let archive = PersonalArchive(root: source.appendingPathComponent("Nearpane"))
+            let path = "Riftlet/queue.sqlite"
+            let original = source.appendingPathComponent(path)
+            let sql = "PRAGMA page_size=4096; CREATE TABLE assets(value TEXT); INSERT INTO assets VALUES ('截图');"
+            do {
+                var db: OpaquePointer?
+                defer { sqlite3_close(db) }
+                try #require(sqlite3_open(original.path, &db) == SQLITE_OK)
+                try #require(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK)
+            }
+            let input = try recovering ? archive.backup(to: target) : source
+            let queue = input.appendingPathComponent(path)
+            let good = try Data(contentsOf: queue)
+            var damaged = good
+            // Preserve the SQLite header, schema and file length. Page two is
+            // the assets table; a physical page copy alone still succeeds.
+            try #require(damaged.count >= 8192 && damaged[4096] == 0x0d)
+            damaged[4096] = 0
+            try damaged.write(to: queue)
+            if recovering {
+                // Model an old backup that faithfully copied a broken database.
+                let url = input.appendingPathComponent("Nearpane-Backup.json")
+                var manifest = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+                manifest["files"] = [path: Data(SHA256.hash(data: damaged)).base64EncodedString()]
+                try JSONSerialization.data(withJSONObject: manifest).write(to: url)
+                #expect(throws: PersonalArchive.Failure.database) { try archive.recover(input, to: target) }
+                #expect(try fm.contentsOfDirectory(atPath: target.path) == [input.lastPathComponent])
+            } else {
+                #expect(throws: PersonalArchive.Failure.database) { try archive.backup(to: target) }
+                #expect(try fm.contentsOfDirectory(atPath: target.path).isEmpty)
+            }
+            #expect(try Data(contentsOf: queue) == damaged)
+            try good.write(to: original)
+            let retry = try archive.backup(to: target)
+            _ = try archive.recover(retry, to: target)
         }
     }
 

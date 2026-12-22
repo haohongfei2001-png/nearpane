@@ -169,19 +169,38 @@ struct PersonalArchive: Sendable {
         return (Data(hash.finalize()).base64EncodedString(), Item(group: entry.group, path: entry.path, info: s))
     }
 
+    // NSURL may normalize /private/var back to /var. SQLite NOFOLLOW
+    // requires the physical path all the way through the parent directory.
+    private static func physical(_ url: URL) throws -> String {
+        guard let dir = realpath(url.deletingLastPathComponent().path, nil) else { throw Failure.database }
+        defer { free(dir) }
+        return String(cString: dir) + "/" + url.lastPathComponent
+    }
+
+    // Page copying and manifest comparison cannot detect damage that already
+    // existed in the source. Check only the isolated copy, including on recovery
+    // of older backups. Never scan the live queue while the user is capturing.
+    private static func verifyDatabase(_ copy: URL) throws {
+        try Task.checkCancellation()
+        var db: OpaquePointer?, statement: OpaquePointer?
+        defer { sqlite3_finalize(statement); sqlite3_close(db) }
+        guard sqlite3_open_v2(try physical(copy), &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOFOLLOW, nil) == SQLITE_OK
+        else { throw Failure.database }
+        sqlite3_progress_handler(db, 10_000, { _ in Task.isCancelled ? 1 : 0 }, nil)
+        guard sqlite3_prepare_v2(db, "PRAGMA integrity_check(1)", -1, &statement, nil) == SQLITE_OK,
+              sqlite3_step(statement) == SQLITE_ROW, let result = sqlite3_column_text(statement, 0),
+              String(cString: result) == "ok", sqlite3_step(statement) == SQLITE_DONE else {
+            try Task.checkCancellation()
+            throw Failure.database
+        }
+    }
+
     // Copy committed WAL content through SQLite rather than picking up a torn trio
     // of database, -wal and -shm files. Never open an imported database to recover.
     private static func snapshotDatabase(_ source: URL, to target: URL) throws {
         for suffix in ["-wal", "-shm", "-journal"] {
             let file = URL(fileURLWithPath: source.path + suffix)
             if let info = try metadata(file), info.st_mode & S_IFMT != S_IFREG { throw Failure.unsafe }
-        }
-        // NSURL may normalize /private/var back to /var. SQLite NOFOLLOW
-        // requires the physical path all the way through the parent directory.
-        func physical(_ url: URL) throws -> String {
-            guard let dir = realpath(url.deletingLastPathComponent().path, nil) else { throw Failure.database }
-            defer { free(dir) }
-            return String(cString: dir) + "/" + url.lastPathComponent
         }
         var from: OpaquePointer?, to: OpaquePointer?
         defer { sqlite3_close(from); sqlite3_close(to) }
@@ -279,6 +298,7 @@ struct PersonalArchive: Sendable {
             }
             let copy = try Self.digest(output, entry: entry)
             if let sourceHash, copy.hash != sourceHash { throw Failure.changed }
+            if entry.path == Self.database { try Self.verifyDatabase(output) }
             digests[entry.path] = copy.hash
             verified.append(copy.item)
             remaining -= entry.size
