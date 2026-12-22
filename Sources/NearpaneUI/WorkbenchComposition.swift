@@ -28,9 +28,11 @@ import NearpaneTray
         let count = direct + (showsDotShortcut ? 1 : 0) + (direct < preferences.count ? 1 : 0) + (extraShortcut ? 1 : 0)
         return captureActive ? max(hasLiveVoiceKey ? 4 : 3, count) : count
     }
-    private var hasLiveVoiceKey: Bool {
-        modules?.voiceKeyLive == true && DualSurfacePolicy.favorites(preferences).contains { $0.id == BuiltinCatalog.voice }
+    var liveVoiceIndex: Int? {
+        guard modules?.voiceKeyLive == true else { return nil }
+        return DualSurfacePolicy.favorites(preferences).firstIndex { $0.id == BuiltinCatalog.voice }
     }
+    private var hasLiveVoiceKey: Bool { liveVoiceIndex != nil }
     var extraShortcut: Bool {
         DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: activeID) != nil
     }

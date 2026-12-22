@@ -284,14 +284,8 @@ public struct TrayCaptureModeBoard: View {
     /// session. Selecting a different mode moves only the cover, never the keys.
     static func keys(grid: WorkbenchButtonGrid, launch: TrayCapture, reservedSlot: Int? = nil) -> [Key] {
         let modes = TrayCapture.menuCases
-        guard let camera = grid.captureSlot, let slots = grid.captureSlots, slots.contains(camera),
-              slots.count == modes.count, modes.contains(launch) else { return [] }
-        let candidates = grid.frames.indices.filter { $0 != reservedSlot && $0 != camera }
-        let adjacent = candidates.sorted {
-            abs($0 - camera) == abs($1 - camera) ? $0 < $1 : abs($0 - camera) < abs($1 - camera)
-        }
-        guard camera != reservedSlot, adjacent.count >= 2 else { return [] }
-        let used = ([camera] + adjacent.prefix(2)).sorted()
+        let used = grid.captureSlots(reserving: reservedSlot)
+        guard let camera = grid.captureSlot, used.count == modes.count, modes.contains(launch) else { return [] }
         var order = modes.filter { $0 != launch }
         order.insert(launch, at: used.prefix { $0 < camera }.count)
         return zip(order, used).map { Key(id: $0.0, frame: grid.frames[$0.1]) }

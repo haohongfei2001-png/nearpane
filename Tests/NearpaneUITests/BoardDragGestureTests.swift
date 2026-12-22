@@ -3,6 +3,9 @@ import SwiftUI
 import Testing
 import NearpaneCore
 @testable import NearpaneUI
+#if canImport(NearpaneTray)
+@testable import NearpaneTray
+#endif
 
 @MainActor @Suite(.serialized)
 struct BoardDragGestureTests {
@@ -88,6 +91,35 @@ struct BoardDragGestureTests {
             #expect(try !drag.receive(mouse(.leftMouseDown, 34, 34, in: panel), in: panel))
         }
     }
+
+    #if canImport(NearpaneTray)
+    @Test func captureAndLiveVoiceKeepNativeCentresRegardlessOfButtonOrder() throws {
+        for count in 4...6 {
+            let gridHeight = CGFloat(count * 60 + 8)
+            let panel = makePanel(height: gridHeight)
+            defer { panel.close() }
+            let drag = panel.boardDrag
+            let board = CGRect(x: 0, y: 0, width: 68, height: gridHeight)
+            for camera in 0..<count {
+                let grid = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68, captureIndex: camera)
+                for voice in 0..<count where voice != camera {
+                    drag.configure(board: board, buttons: count, captureIndex: camera, liveVoiceIndex: voice, in: panel)
+                    for launch in TrayCapture.menuCases {
+                        let keys = TrayCaptureModeBoard.keys(grid: grid, launch: launch, reservedSlot: voice)
+                        try #require(keys.count == 3)
+                        for (index, frame) in grid.frames.enumerated() {
+                            let y = gridHeight - frame.y - frame.height / 2
+                            let claimed = drag.receive(try mouse(.leftMouseDown, 34, y, in: panel), in: panel)
+                            let empty = index != voice && !keys.contains { $0.frame == frame }
+                            #expect(claimed == empty, "count \(count), camera \(camera), voice \(voice), slot \(index)")
+                            _ = drag.receive(try mouse(.leftMouseUp, 34, y, in: panel), in: panel)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    #endif
 
     @Test func followingTheWindowDoesNotDoubleTheDeltaAndReturningHomeCommitsOnce() throws {
         let panel = makePanel()
