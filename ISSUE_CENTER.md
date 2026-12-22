@@ -224,6 +224,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-SETTINGS / ARCHIVES**　[ac83f270](https://github.com/haohongfei2001-png/nearpane/commit/ac83f2701657869ce62cb16a28e6f70ea7e49fe4) 从设置打开内容曾把设置页串入仓库返回路径。Mac 整窗 AX 前后对照，截图库由“返回关于与更新”恢复为“返回模块”，记事本由“返回音乐板”恢复为“返回截图”。保留记录、选中截图及模块管理的原返回路径。整窗 141 项、开发包、dot 12 项通过，原生 2171 项含 5 跳过、0 失败。当前拼音输入源下本地合成按键只产生拉丁字符，真实候选回切仍未验。
+
 **NP-020-EXIT / ARCHIVES / SETTINGS**　[7d64892c](https://github.com/haohongfei2001-png/nearpane/actions/runs/51089226304) 测试及构建均在 Swift 6.3.3 生成语音搜索 String setter 时崩溃。[aec6104a](https://github.com/haohongfei2001-png/nearpane/commit/aec6104ad0bed3eddadd7473f42a519c0a6846de) 换属性绑定，6.4 本机对应符号消失；截图和语音共用原生搜索，组合态不重置选择、提交后查询通过，待云端复核。[b99d2dba](https://github.com/haohongfei2001-png/nearpane/commit/b99d2dba6a3c8c71cea641828581d5bb92f638c6) dot 退出先结束授权页采集，模拟持久化抛错及挂起不阻塞正常退出。Mac 两轮 2169 项含 5 跳过、0 失败，dot 12 项及开发包通过。[06be0421](https://github.com/haohongfei2001-png/nearpane/commit/06be0421c1305f63bd809361929578737f312904) Mac 同条件 regular 三次不在当前空间、accessory 三次可见。验收按产品 accessory 模式运行，隔离整窗 141/141（含模块 81），首次 174 ms、重开 41 ms；确认卸载仅用临时模块，资料保留，安装键可见，未安装。
 
 **NP-020-VOICE-DRAFT / SETTINGS**　[f807bccb](https://github.com/haohongfei2001-png/nearpane/commit/f807bccbe4ed4d1ec84667b56d628b99f214a711) SQLite 拒写时档案曾在停用前后都读到旧稿，现读回新稿，取消、保存、换段、重开通过。[62152969](https://github.com/haohongfei2001-png/nearpane/actions/runs/51079819609) 已通过工作台 109 项，设置 59 项与模块前 78 项后，卸载卡片移入下方可安装区，未读到安装键。[0b357f20](https://github.com/haohongfei2001-png/nearpane/commit/0b357f204355f115b411e67de4d64687ea8f730f) 两档窗口复现并验证重新定位，未执行安装。Mac 2168 项含 5 跳过、0 失败，dot 9 项、开发包通过。另跑隔离整窗未过，首窗 66 次采样未在 WindowServer 列出，待复核前台空间和云端回执。
