@@ -49,6 +49,38 @@ import NearpaneCore
         #expect(panel.firstResponder !== note)
     }
 
+    @Test func openingContentFromSettingsResumesTheWorkspaceBackStack() {
+        let navigation = SettingsNavigation()
+        navigation.select(.modules)
+        let id = UUID()
+        navigation.showNotebookLibrary("tasks", recordID: id)
+        navigation.select(.settings)
+        navigation.showPermissions()
+        navigation.showApplicationServices()
+        navigation.showLibrary()
+        #expect(navigation.page == .tasksArchive && navigation.selectedNotebookRecordID == id)
+        #expect(!navigation.hasSettingsOrigin)
+        navigation.goBack()
+        #expect(navigation.page == .modules && !navigation.canGoBack)
+    }
+
+    @Test func aDifferentArchiveLinkDismissesSettingsWithoutReopeningItOnBack() {
+        let navigation = SettingsNavigation()
+        let id = UUID()
+        navigation.showNotebookRecord(id)
+        navigation.showGeneral()
+        navigation.showModule(BuiltinCatalog.lyrics)
+        navigation.showScreenshotArchive()
+        #expect(navigation.page == .screenshotArchive && !navigation.hasSettingsOrigin)
+        navigation.goBack()
+        #expect(navigation.page == .memoArchive && navigation.selectedNotebookRecordID == id)
+        navigation.goBack()
+        #expect(navigation.page == .memoArchive && navigation.selectedNotebookRecordID == nil)
+        #expect(!navigation.canGoBack)
+        navigation.select(.settings)
+        #expect(navigation.page == .lyrics)
+    }
+
     @Test func sidebarRecoveryTargetsItsDisplayAndBackKeepsThePreviousSettingsLocation() {
         let navigation = SettingsNavigation()
         navigation.showAppearance()

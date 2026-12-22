@@ -293,6 +293,12 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         if previous.page.section == .library { notebookNavigationRevision &+= 1 }
     }
     private func navigate(_ next: Destination, rememberingOrigin: Bool = true) {
+        // Opening content dismisses the settings overlay, even for a deep
+        // link. Only the underlying work belongs in the library's Back path.
+        // Explicit module management still returns to its calling preference.
+        let openingContent = section == .settings && next.page.section == .library
+        let previous = openingContent ? origin : destination
+        if openingContent { history = originHistory }
         crossing(to: next)
         hasNavigated = true
         if !rememberingOrigin { history.removeAll() }
@@ -301,7 +307,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
             remember(next)
             return
         }
-        if rememberingOrigin { history.append(destination) }
+        if rememberingOrigin, let previous, previous != next { history.append(previous) }
         NotebookTextEditor.finishMarkedText()
         destination = next
         remember(next)
