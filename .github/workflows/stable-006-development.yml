@@ -262,7 +262,7 @@ jobs:
       - name: Check coverage against the same suites as local verification
         if: ${{ !cancelled() && env.STABLE_FULL_CHECKS == 'true' && steps.source_tests.outcome == 'success' }}
         run: |
-          python3 -B - <<'PY'
+          PYTHONPATH=scripts python3 -B - <<'PY'
           import os, runpy
           from pathlib import Path
           parse = runpy.run_path("scripts/dev")["swift_result"]
