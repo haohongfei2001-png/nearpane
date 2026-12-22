@@ -103,7 +103,8 @@ struct PersonalArchive: Sendable {
             for name in try fm.contentsOfDirectory(atPath: folder.path) {
                 if name.hasPrefix("sidebar-notebook.") && (name.hasSuffix(".json") || name.hasSuffix(".jsonl")) {
                     try collect("Nearpane/" + name, .notes)
-                } else if name == "host-configuration.json" {
+                } else if name == "host-configuration.json" || name == "clock-time-zone.v1.json" {
+                    // A separate clock file (including an explicit null) overrides legacy inline values.
                     try collect("Nearpane/" + name, .settings)
                 }
             }

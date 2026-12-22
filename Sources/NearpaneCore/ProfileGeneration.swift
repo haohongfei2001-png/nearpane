@@ -10,14 +10,22 @@ public final class ProfileLease {
 
     public init(root: URL) throws {
         try Self.checkPath(root)
-        let fd = open(root.appendingPathComponent("writer.lock").path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        let fd = open(root.appendingPathComponent("writer.lock").path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0o600)
         guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
         var info = stat()
         guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1,
-              info.st_uid == getuid(), flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+              info.st_uid == getuid() else {
             Darwin.close(fd)
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        var result: Int32
+        repeat { result = flock(fd, LOCK_EX | LOCK_NB) } while result == -1 && errno == EINTR
+        guard result == 0 else {
+            let reason = errno
+            Darwin.close(fd)
+            guard reason == EWOULDBLOCK else { throw POSIXError(POSIXErrorCode(rawValue: reason) ?? .EIO) }
             throw NSError(domain: "Nearpane.Profile", code: 1,
-                          userInfo: [NSLocalizedDescriptionKey: "资料正在使用或无法独占。请先退出另一版本，再打开 Nearpane。"])
+                          userInfo: [NSLocalizedDescriptionKey: "另一个 Nearpane 正在使用这份资料。请先退出该版本，再重新打开。"])
         }
         self.root = root
         descriptor = fd
@@ -85,17 +93,29 @@ public final class ProfileLease {
         try activeGeneration(publicRelease: PublicReleasePreset.isActive)
     }
 
+    // Read only after acquiring the lease. A damaged index must not wait on a
+    // pipe, or make the host allocate the entire contents of a misplaced file.
+    private func readMetadata(_ url: URL, limit: Int) throws -> Data {
+        try Self.checkPath(url)
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+        guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1,
+              info.st_size > 0, info.st_size <= limit else { throw CocoaError(.fileReadCorruptFile) }
+        let data = try handle.read(upToCount: limit + 1) ?? Data()
+        guard data.count == info.st_size else { throw CocoaError(.fileReadCorruptFile) }
+        return data
+    }
+
     func activeGeneration(publicRelease: Bool) throws -> URL {
         guard !FileManager.default.fileExists(atPath: root.appendingPathComponent("transaction.json").path) else {
             throw CocoaError(.fileReadCorruptFile)
         }
         struct Index: Decodable { let format: Int, active: String, previous: String? }
         let pointer = root.appendingPathComponent("profile-index.json")
-        try Self.checkPath(pointer)
-        let handle = try FileHandle(forReadingFrom: pointer)
-        defer { try? handle.close() }
-        let data = try handle.read(upToCount: 1024 * 1024 + 1) ?? Data()
-        guard data.count <= 1024 * 1024 else { throw CocoaError(.fileReadCorruptFile) }
+        let data = try readMetadata(pointer, limit: 1024 * 1024)
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any], json["imports"] is [String: Any] else {
             throw CocoaError(.fileReadCorruptFile)
         }
@@ -140,7 +160,7 @@ public final class ProfileLease {
                 throw CocoaError(.fileReadCorruptFile)
             }
         }
-        guard try Data(contentsOf: generation.appendingPathComponent("profile.version")) == Self.marker else {
+        guard try readMetadata(generation.appendingPathComponent("profile.version"), limit: Self.marker.count) == Self.marker else {
             throw CocoaError(.fileReadCorruptFile)
         }
         return generation
