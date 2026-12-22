@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Observe ordinary signed build 107 restoring only two owned standard windows.
+"""Observe Stable ordinary avoidance on two owned standard windows.
 
 The Host is never re-signed, injected, or launched with an acceptance argument.
 Only a new CFFIXED_USER_HOME is supplied. The default uses Launch Services;
 --engineering-candidate retains the original Host as a Python child, so the OS
 can apply the cloud runner's existing authorization to that process chain.
 This is not a Finder first-launch authorization qualification. Real Dock overviews,
-AX/WindowServer geometry, the production recovery journal and a normal kernel exit
-are required. A fixture command never restores a window's geometry.
+AX/WindowServer geometry and a normal kernel exit are required. Builds through
+140 must restore their journal. Starting at 141, quitting must leave windows alone. A fixture command never restores a window's geometry.
 
 Default: refuse other visible ordinary windows. --temporarily-hide-other-apps
 permits bounded hide/unhide of the exact application generations recorded here.
@@ -189,6 +189,20 @@ def observed_frames(observation, expected, *, minimized_index=None):
         result[row["windowID"]] = row
     require(set(result) == set(expected), "Owned window set changed")
     return result
+
+
+def current_adjustment(observation, original):
+    # Both fixture windows start flush with the right edge. Require independent
+    # AX and WindowServer evidence of adjustment before testing preservation.
+    applied = {row["windowID"]: rectangle(row["axFrame"]) for row in observation["windows"]}
+    require(original and set(applied) == set(original) and len(applied) == len(observation["windows"]),
+            "Expected exactly the owned window set")
+    observed_frames(observation, applied)
+    for window, frame in applied.items():
+        previous = rectangle(original[window])
+        require(frame[0] + frame[2] < previous[0] + previous[2] - 1.01,
+                "Owned window did not move clear of the right edge")
+    return applied
 
 
 def preserved_sibling_geometry(before, after, command):
@@ -406,6 +420,26 @@ class Runner:
     def observe(self):
         return self.native("observe-target", manifest=str(self.target_manifest), nonce=self.nonce)
 
+    def assert_no_legacy_layout(self):
+        require(self.generation is not None, "No verified isolated generation", Blocked)
+        path = self.generation / "Nearpane/PublicBoundary/recovery.json"
+        require(path.resolve() == path and not path.exists() and not path.is_symlink(),
+                "Ordinary avoidance created a recovery journal in a fresh profile")
+
+    def await_preserved(self, minimized_index=None):
+        deadline = time.monotonic() + 8
+        while True:
+            try:
+                observed_frames(self.observe(), self.applied, minimized_index=minimized_index)
+                break
+            except ScopeChanged:
+                raise
+            except RuntimeError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(.2)
+        self.assert_no_legacy_layout()
+
     def journal(self):
         require(self.generation is not None, "No verified isolated generation", Blocked)
         path = self.generation / "Nearpane/PublicBoundary/recovery.json"
@@ -514,6 +548,15 @@ class Runner:
                         "The original Host reports Accessibility permission is not granted; no boundary scenario ran", Blocked)
                 next_permission_observation = time.monotonic() + 3
             try:
+                if int(self.args.build) >= 141:
+                    self.assert_no_legacy_layout()
+                    self.applied = current_adjustment(self.observe(), self.original)
+                    time.sleep(.35)
+                    observed_frames(self.observe(), self.applied)
+                    self.receipt["hostAccessibility"].update(state="granted",
+                        source="production-host-confirmed-AX-CG-window-adjustment")
+                    self.passed("actual-window-avoidance-without-recovery-journal")
+                    return
                 journal = self.journal()
                 records = journal_records(journal, self.target_identity, set(self.original))
                 require(set(records) == set(self.original), "Waiting for both normal windows to be avoided")
@@ -583,9 +626,12 @@ class Runner:
             state = self.native("dock")
             require(state["visibility"] == "exposed" and state["marker"] == mode,
                     "Overview did not remain observable across two boundary polling rounds", Blocked)
-            journal = self.journal()
-            journal_records(journal, self.target_identity, set(self.original))
-            require(journal == self.managed_journal, "Production journal changed or retired records during the real overview")
+            if int(self.args.build) >= 141:
+                self.assert_no_legacy_layout()
+            else:
+                journal = self.journal()
+                journal_records(journal, self.target_identity, set(self.original))
+                require(journal == self.managed_journal, "Production journal changed or retired records during the real overview")
             self.observe()
             samples += 1
             time.sleep(.15)
@@ -595,9 +641,13 @@ class Runner:
         self.overview = None
         for _ in range(2):
             observed_frames(self.observe(), self.applied)
-            require(self.journal() == self.managed_journal, "Overview return lost or changed the saved original geometry")
+            if int(self.args.build) >= 141:
+                self.assert_no_legacy_layout()
+            else:
+                require(self.journal() == self.managed_journal, "Overview return lost or changed the saved original geometry")
             time.sleep(.65)
-        self.passed("real-" + mode + "-preserved-window-geometry-and-recovery-records")
+        self.passed("real-" + mode + "-preserved-window-geometry" +
+                    ("-and-recovery-records" if int(self.args.build) < 141 else "-without-journal"))
 
     def fullscreen_transition(self, enter):
         action = "enter-fullscreen" if enter else "leave-fullscreen"
@@ -678,6 +728,25 @@ class Runner:
         try:
             owned = self.fullscreen_transition(True)
             window = owned["windowID"]
+            if window in self.original and int(self.args.build) >= 141:
+                self.receipt["scope"] = "Normal quit with live fullscreen target, then " + route
+                self.normal_quit("fullscreen-live-target")
+                manifest = json.loads(self.target_manifest.read_text())
+                now = manifest["windows"][-1]
+                require(self.target.poll() is None and manifest["nonce"] == self.nonce
+                        and manifest["pid"] == self.target.pid and manifest["birth"] == self.target_identity["birth"]
+                        and now["nativeFullscreen"] and now["windowID"] == window and now["onActiveSpace"]
+                        and near(now["frameAppKit"], owned["frameAppKit"]), "Quit disturbed fullscreen target")
+                self.assert_no_legacy_layout()
+                if route == "return":
+                    self.leave_owned_fullscreen()
+                    self.await_preserved()
+                else:
+                    self.target_action("finish")
+                    require(self.target.wait(timeout=10) == 0, "Target did not close normally")
+                    self.receipt["cleanup"]["targetExitedNormally"] = True
+                self.passed("normal-quit-before-fullscreen-target-" + route)
+                return
             require(window in self.original and window in journal_records(self.journal(), self.target_identity,
                     set(self.original)), "Fullscreen target had no recovery obligation", Blocked)
             action = self.session("terminate", self.host)
@@ -765,6 +834,18 @@ class Runner:
     def minimized_quit(self):
         before = json.loads(self.target_manifest.read_text())
         command = self.target_action("minimize-first")["command"]
+        if int(self.args.build) >= 141:
+            self.await_preserved(minimized_index=0)
+            sibling = preserved_sibling_geometry(before, json.loads(self.target_manifest.read_text()), command)
+            self.record("minimize-sibling-geometry", sibling)
+            self.normal_quit("single-normal-quit")
+            require(self.target.poll() is None, "Quit ended the target")
+            observed_frames(self.observe(), self.applied, minimized_index=0)
+            self.assert_no_legacy_layout()
+            self.target_action("deminimize-first")
+            self.await_preserved()
+            self.passed("normal-quit-preserved-minimized-state-and-both-current-frames")
+            return
         deadline = time.monotonic() + 8
         failures = []
         managed = journal_records(self.managed_journal, self.target_identity, set(self.original))
@@ -914,7 +995,7 @@ class Runner:
                     require(not journal.is_symlink(), "Unexpected recovery journal alias", Blocked)
                     observed_frames(self.observe(), self.original)
                     result["noAvoidanceBeforeHostPermission"] = True
-                else:
+                elif int(self.args.build) < 141:
                     self.disable_for_cleanup()
                 self.normal_quit("cleanup-normal-quit")
                 host_gone = True
@@ -1166,6 +1247,15 @@ def self_test():
         except RuntimeError:
             rejected += 1
     require(rejected == 6, "actual geometry rejection")
+    adjusted = dict(row, axFrame=applied, cgFrame=applied)
+    sample = dict(windows=[adjusted], geometryMutatorsAfterInitialPlacement=0)
+    require(current_adjustment(sample, {99: original}) == {99: applied}, "Actual adjustment missing")
+    for rows in ([row], [adjusted, adjusted], [dict(adjusted, cgFrame=original)], [dict(adjusted, windowID=100)]):
+        try:
+            current_adjustment(dict(sample, windows=rows), {99: original})
+        except RuntimeError:
+            rejected += 1
+    require(rejected == 10, "Current-only avoidance negative controls")
     print(json.dumps({"status": "PASS", "scope": "Offline runner predicates only; no native product qualification",
                       "fullscreenFailureCleanupCases": fullscreen_cleanup_cases, "recoveryButtonCases": 6, "negativeControls": rejected, "pathIdentityCases": 6, "navigationCases": 8, "hostPermissionCases": 9}))
     return 0
@@ -1183,7 +1273,7 @@ def main():
     parser.add_argument("--fixture-identity", default="-", help="Signs only the new independent target; never the Host")
     parser.add_argument("--temporarily-hide-other-apps", action="store_true")
     parser.add_argument("--fullscreen-quit", choices=["return", "close-target"],
-                        help="Exercise refusal in native fullscreen and an explicit retry in an isolated profile")
+                        help="Observe normal quit during native fullscreen (legacy builds require refusal and retry)")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--plan", action="store_true", help="Print the bounded execution path without building or launching anything")
     args = parser.parse_args()
@@ -1194,12 +1284,16 @@ def main():
                                   else "Original Developer ID candidate; normal Launch Services; no acceptance arguments"),
                           "isolation": "New private CFFIXED_USER_HOME; live writer.lock ownership",
                           "desktop": "Refuse other ordinary windows, or explicitly hide and restore exact app generations",
-                          "sequence": ["actual avoidance", "native fullscreen", "quit refused with visible controls",
+                          "sequence": (["actual avoidance", "native fullscreen", "normal Host quit with live target",
+                                        args.fullscreen_quit] if args.fullscreen_quit else
+                                       ["actual avoidance", "App Expose and Mission Control", "minimize first window",
+                                        "normal Host quit", "verify current frames and minimized state without journal"])
+                                      if int(args.build) >= 141 else ["actual avoidance", "native fullscreen", "quit refused with visible controls",
                                        args.fullscreen_quit, "explicit retry and empty journal"] if args.fullscreen_quit else
                                       ["two owned ordinary windows", "actual avoidance and original journal", "real App Expose",
                                        "real Mission Control", "minimize first window", "one normal Host Quit",
                                        "empty journal and original AX/CG geometry after owned deminiaturize"],
-                          "failure": "No journal edit, geometry repair or force quit; explicit isolated UI disable for cleanup only"}, indent=2))
+                          "failure": "No journal edit, geometry repair or force quit. Legacy builds may disable avoidance in isolated cleanup."}, indent=2))
         return 0
     if sys.platform != "darwin" or args.app is None:
         parser.error("Provide the signed candidate on native macOS, or use --plan / --self-test")

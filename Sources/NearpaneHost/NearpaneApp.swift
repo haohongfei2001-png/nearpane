@@ -1152,7 +1152,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
         guard await preparation.checkWindows(reason: {
             modules?.windowShutdownIssue ?? "窗口尚未恢复。已恢复的窗口会保持原位，请稍后重试。"
-        }, boundarySummary: { modules?.boundary?.recoverySummary },
+        }, boundarySummary: { nil },
             operation: { await modules?.prepareStageWindowShutdown() != false }) else { return false }
         guard await preparation.check(.configuration, reason: {
             "设置尚未保存。当前选择已保留，请恢复存储条件后重试。"
@@ -1185,7 +1185,6 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                                            installing: Bool = false, retry: (@MainActor () -> Bool)? = nil) {
         guard passiveDisplayID == nil, !terminationCommitted else { return }
         terminationFailurePanel?.invalidate()
-        let boundary = modules?.boundary
         let windowResult = failure.stage == .windows ? terminationPreparation?.windowResult : nil
         let detailsTitle: String?
         switch failure.stage {
@@ -1197,7 +1196,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         let panel = WindowRecoveryPanel(installing: installing, canResumeInstall: retry != nil,
                                        detailsTitle: detailsTitle, status: {
-            windowResult?.message(or: failure.reason, liveSummary: boundary?.recoverySummary) ?? failure.reason
+            windowResult?.message(or: failure.reason, liveSummary: nil) ?? failure.reason
         }) { [weak self] choice in
             guard let self else { return }
             terminationFailurePanel = nil
