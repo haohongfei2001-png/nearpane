@@ -538,13 +538,35 @@ import Testing
         for edge in SurfaceEdge.allCases {
             var settings = DisplaySettings()
             settings.edge = edge
+            if edge.isHorizontal { settings.measures[.panelHeight] = .init(192) }
             await host.setDisplaySettings(settings, id: screen.id)
             controller.place(on: screen, primary: screen.id, content: .full)
             let frame = try #require(controller.requestedFrame)
             let count = DualSurfacePolicy.enabled(host.registry.preferences).count
             let naturalHeight = Double(60 * count + 8)
-            let limit = edge.isHorizontal ? settings.committedPanelThickness(in: rect.height, edge: edge) : rect.height
-            #expect(frame.width == 68 && frame.height == min(naturalHeight, limit))
+            // The ordinary horizontal strip is not a height limit for the
+            // minimized vertical controls. This fixture has room for every key.
+            #expect(frame.width == 68 && frame.height == naturalHeight)
+            if edge.isHorizontal {
+                let storedHeight = settings.committedPanelThickness(in: rect.height, edge: edge)
+                #expect(storedHeight < naturalHeight)
+                // An actual window budget still constrains the rail. It must
+                // recover without editing the user's ordinary strip height.
+                controller.ordinaryWindowThicknessLimit = 170
+                controller.place(on: screen, primary: screen.id, content: .full)
+                let limited = try #require(controller.requestedFrame)
+                #expect(limited.width == 68 && limited.height == 170)
+                controller.ordinaryWindowThicknessLimit = nil
+                controller.place(on: screen, primary: screen.id, content: .full)
+                #expect(controller.requestedFrame == frame)
+                #expect(await host.setSurfaceMinimized(false))
+                controller.place(on: screen, primary: screen.id, content: .full)
+                let ordinary = try #require(controller.requestedFrame)
+                #expect(Double(ordinary.height) == storedHeight)
+                #expect(await host.setSurfaceMinimized(true))
+                controller.place(on: screen, primary: screen.id, content: .full)
+                #expect(controller.requestedFrame == frame)
+            }
             switch edge {
             case .left: #expect(abs(Double(frame.minX) - (rect.x + settings.edgeInset(in: rect.width))) < 0.01)
             case .right: #expect(abs(Double(frame.maxX) - (rect.x + rect.width - settings.edgeInset(in: rect.width))) < 0.01)
