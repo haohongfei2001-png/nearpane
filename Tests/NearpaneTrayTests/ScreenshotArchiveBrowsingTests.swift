@@ -4,6 +4,41 @@ import RiftletCore
 @testable import NearpaneTray
 
 @MainActor struct ScreenshotArchiveBrowsingTests {
+    @Test func previewFitsInsideEachWorkAreaAndNeverBlocksTheBoard() throws {
+        let work = CGRect(x: -1400, y: 50, width: 1300, height: 820)
+        for source in [CGRect(x: -1400, y: 50, width: 240, height: 820),
+                       CGRect(x: -340, y: 50, width: 240, height: 820),
+                       CGRect(x: -1400, y: 50, width: 1300, height: 240),
+                       CGRect(x: -1400, y: 630, width: 1300, height: 240)] {
+            let rect = try #require(TrayPreviewGeometry.frame(source: source, anchor: source,
+                work: work, pixels: CGSize(width: 300, height: 200)))
+            #expect(work.contains(rect) && !rect.intersects(source))
+            #expect(abs(rect.width / rect.height - 1.5) < 0.001)
+        }
+    }
+
+    @Test func filteredSelectionAndAnchorSurviveRoundTripWithoutExpandingDeleteScope() {
+        let nav = ScreenshotArchiveNavigationState()
+        let a = UUID(), b = UUID(), c = UUID()
+        nav.selecting = true
+        nav.selection.ids = [a, b]
+        nav.scrollID = b
+        nav.throughSequence = 900
+        nav.atNewest = false
+        nav.loadedCount = 600
+        nav.query = "昨天"
+        #expect(nav.selection.ids.isEmpty)
+        nav.reconcile([b, c], hasOlder: false)
+        #expect(nav.selection.ids == [b] && nav.parked == [a])
+        nav.selection.ids = [c]
+        nav.listMode = true
+        nav.query = ""
+        nav.reconcile([a, b, c], hasOlder: false)
+        #expect(nav.selection.ids == [a, c] && nav.parked.isEmpty)
+        #expect(nav.scrollID == b && !nav.atNewest && nav.loadedCount == 600)
+        #expect(nav.throughSequence == 900 && nav.listMode)
+    }
+
     @Test func continuousHistoryKeepsItsCursorAndSelectedIdentityWhenNewCapturesArrive() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

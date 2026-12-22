@@ -99,6 +99,11 @@ struct ScreenshotArchiveScrollTests {
             navigation.selection.ids == [second.id] && present(delete)
         }
         try #require(press(try #require(node(delete, in: window))))
+        let confirm = "screenshot-delete-confirm"
+        try await until("review visible matches only", diagnostics: diagnostics) { present(confirm) }
+        #expect(navigation.parked == [first.id])
+        #expect(navigation.selection.ids == [second.id])
+        try #require(press(try #require(node(confirm, in: window))))
         try await until("selected match removed", diagnostics: diagnostics) { !present(tile(second)) && navigation.selection.ids.isEmpty }
         #expect(FileManager.default.fileExists(atPath: media.appendingPathComponent(first.image.fileName).path))
         #expect(!FileManager.default.fileExists(atPath: media.appendingPathComponent(second.image.fileName).path))
@@ -109,7 +114,7 @@ struct ScreenshotArchiveScrollTests {
     enum DeletionPath: CaseIterable, Sendable { case mixed, retry, retryAfterSelectAll, detail, detailRetry, readOnly }
 
     @Test(arguments: DeletionPath.allCases)
-    func archiveTrashActsOnTheSelectionInOnePress(path: DeletionPath) async throws {
+    func archiveTrashReviewsOnlyTheCurrentSelection(path: DeletionPath) async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -172,6 +177,11 @@ struct ScreenshotArchiveScrollTests {
             }
             // Only the fixture's accessibility object receives this action.
             try #require(press(control))
+            if id == batch || id == detail {
+                let confirm = "screenshot-delete-confirm"
+                try await until("review before removal", diagnostics: diagnostics) { present(confirm) }
+                try #require(press(try #require(node(confirm, in: window))))
+            }
         }
         try await until("all four thumbnails", diagnostics: diagnostics) { rows.allSatisfy { present(tile($0)) } }
         if path == .detailRetry {
@@ -413,7 +423,8 @@ struct ScreenshotArchiveScrollTests {
         #expect(navigation.query == "arrival-28.png" && tile(other) == nil)
     }
 
-    @Test func selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn() async throws {
+    @Test(arguments: [CGFloat(680), CGFloat(920)])
+    func selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn(width: CGFloat) async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-archive-scroll-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -435,19 +446,19 @@ struct ScreenshotArchiveScrollTests {
         let identifier = "archive-capture-" + target.uuidString
         // The native accessibility press must resolve in a visible window,
         // not in a synthetic panel beyond the actual WindowServer desktop.
-        let window = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 680, height: 450),
+        let window = NSPanel(contentRect: CGRect(x: 0, y: 0, width: width, height: 450),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.hidesOnDeactivate = false
         func archiveContent() -> AnyView {
             AnyView(ScreenshotArchiveView(module: module, navigation: navigation)
-                .frame(width: 680, height: 450)
+                .frame(width: width, height: 450)
                 .environment(\.accessibilityEnabled, true)
                 .transaction { $0.disablesAnimations = true })
         }
         let hosting = NSHostingView(rootView: archiveContent())
         hosting.sizingOptions = []
-        hosting.frame = CGRect(x: 0, y: 0, width: 680, height: 450)
+        hosting.frame = CGRect(x: 0, y: 0, width: width, height: 450)
         window.contentView = hosting
         window.center()
         window.orderFront(nil)
@@ -487,30 +498,46 @@ struct ScreenshotArchiveScrollTests {
                 + "selectedID=\(String(describing: navigation.selectedID)), selection=\(navigation.selection.ids), selecting=\(navigation.selecting), modifierFlags=\(NSEvent.modifierFlags.rawValue), session=\(String(describing: module.archiveSession)), issue=\(String(describing: module.issue)), image=\(imagePath)"
         }
         try await until("initial fifth screenshot is visible", diagnostics: diagnostics, condition: visible)
-        let initial = frame(try #require(node(identifier, in: window)))
+        // At three columns the thumbnails can be virtually the same width
+        // as the single detail column. Measure the real AppKit viewport.
+        func gridWidth() -> CGFloat {
+            nativeViews(hosting).compactMap { $0 as? NSScrollView }.first?.contentView.bounds.width ?? 0
+        }
+        let initialWidth = gridWidth()
+        #expect(initialWidth > 600)
         #expect(press(try #require(node(identifier, in: window))))
         #expect(navigation.selectedID == target && navigation.selection.ids == [target])
-        try await until("detail has narrowed the grid and kept its image visible", diagnostics: diagnostics) {
-            guard navigation.selectedID == target, node("screenshot-library-back", in: window) != nil,
-                  let tile = node(identifier, in: window) else { return false }
-            return frame(tile).width > initial.width + 20 && visible()
+        func detailVisible() -> Bool {
+            guard navigation.selectedID == target, node("screenshot-library-back", in: window) != nil else { return false }
+            if width < 900 { return node(identifier, in: window) == nil && abs(gridWidth() - initialWidth) < 2 }
+            guard let tile = node(identifier, in: window) else { return false }
+            return gridWidth() < initialWidth * 0.5 && frame(tile).width >= gridWidth() - 12 && visible()
         }
-
+        try await until("detail retains the grid at its intended size", diagnostics: diagnostics, condition: detailVisible)
+        #expect(node("screenshot-library-export", in: window) != nil)
+        #expect(press(try #require(node("screenshot-library-previous", in: window))))
+        try await until("step to the preceding image", diagnostics: diagnostics) {
+            navigation.selectedID == records[1].id && navigation.selection.ids == [records[1].id]
+        }
+        #expect(press(try #require(node("screenshot-library-next", in: window))))
+        try await until("next returns to the same image", diagnostics: diagnostics, condition: detailVisible)
         #expect(press(try #require(node("screenshot-library-back", in: window))))
         try await until("return to the wider grid keeps the former detail visible", diagnostics: diagnostics) {
-            navigation.selectedID == nil && visible()
+            navigation.selectedID == nil && navigation.selection.ids.isEmpty && abs(gridWidth() - initialWidth) < 2 && visible()
         }
         #expect(press(try #require(node(identifier, in: window))))
         try await until("reopened detail is visible", diagnostics: diagnostics) {
-            navigation.selectedID == target && node("screenshot-library-back", in: window) != nil && visible()
+            detailVisible()
         }
         hosting.rootView = AnyView(Color.clear)
         try await until("archive has left the main window", diagnostics: diagnostics) { node(identifier, in: window) == nil }
         hosting.rootView = archiveContent()
-        try await until("Settings return restores the selected image", diagnostics: diagnostics) {
-            guard navigation.selectedID == target, node("screenshot-library-back", in: window) != nil,
-                  let tile = node(identifier, in: window) else { return false }
-            return frame(tile).width > initial.width + 20 && visible()
+        try await until("Settings return restores the selected image", diagnostics: diagnostics, condition: detailVisible)
+        if width < 900 {
+            #expect(press(try #require(node("screenshot-library-back", in: window))))
+            try await until("the original grid returns", diagnostics: diagnostics, condition: visible)
+            module.stop(); await module.finishStopping()
+            return
         }
 
         // A user can scroll away from the image while its detail remains open.

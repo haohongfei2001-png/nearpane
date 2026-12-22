@@ -1049,6 +1049,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             return .terminateLater
         }
         if NearpaneDataPanel.shared.isTransferring {
+            showPersonalData()
             NearpaneDataPanel.shared.presentTransfer()
             return .terminateCancel
         }
@@ -1287,8 +1288,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
 
     @objc private func showPersonalData() {
         guard !presentationPause.isPrivate, terminationTask == nil else { return }
+        settingsNavigation.showData()
         showSettings()
-        NearpaneDataPanel.shared.show(attachedTo: settings?.window)
     }
 
     @objc private func showGettingStarted() {
@@ -1742,6 +1743,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         #endif
         guard let host, let window = settings?.window else { return }
         let view = NSHostingView(rootView: SettingsView(host:host,inventory:settingsScreens,previewExposure:settingsPreview,navigation:settingsNavigation,domains:modules,profileImport:importer,applicationServices:AnyView(applicationServices),
+            dataStorage: PublicReleasePreset.isActive ? AnyView(NearpaneDataPanel.shared.content(in: window)) : nil,
             requestSecondary: { [weak self] id in self?.panels?.request(id); self?.updatePanels() },
             dismissSpaces: { [weak self] id in self?.panels?.dismiss(id); self?.updatePanels() },
             menuVisibilityChanged: { [weak self] visible in self?.statusItem?.isVisible = visible || self?.presentationPause.isActive == true },

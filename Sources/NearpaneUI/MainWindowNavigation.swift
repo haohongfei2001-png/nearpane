@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import NearpaneCore
 import Observation
@@ -59,7 +60,23 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .diagnostics: "开发诊断"
         }
     }
-    var navigationLabel: String { label }
+    var navigationLabel: String { self == .lyricReader ? "歌词" : label }
+    var artwork: WorkbenchGlyph.Kind? {
+        switch self {
+        case .general: .basic
+        case .dimensions: .look
+        case .displays: .side
+        case .app: .about
+        case .permissions: .privacy
+        case .data: .storage
+        case .memoArchive: .note
+        case .tasksArchive: .todo
+        case .screenshotArchive, .tray: .shots
+        case .lyricReader, .lyrics: .music
+        case .modules: .modules
+        default: nil
+        }
+    }
     var symbol: String {
         switch self {
         case .modules, .module: "square.grid.2x2"
@@ -110,11 +127,67 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         var taskFilter = "all"
         var taskScrollID: UUID?
     }
+    // A settings visit is one reversible step, independent of detail links.
+    private var origin: Destination?
+    @ObservationIgnored private var originHistory: [Destination] = []
+    @ObservationIgnored weak var workWindow: NSWindow?
+    @ObservationIgnored private weak var editor: NSView?
+    @ObservationIgnored private var selection: NSRange?
+    var workspacePage: SettingsPage { origin?.page ?? (section == .settings ? lastLibrary.page : page) }
+    var returnLabel: String { workspacePage.navigationLabel }
+    public var hasSettingsOrigin: Bool { origin != nil }
+
+    private func crossing(to next: Destination) {
+        if next.page.section == .settings, section != .settings {
+            origin = destination
+            originHistory = history
+            if let text = workWindow?.firstResponder as? NSTextView {
+                NotebookTextEditor.finishMarkedText()
+                selection = text.selectedRange()
+                editor = text.isFieldEditor ? text.delegate as? NSView : text
+                workWindow?.makeFirstResponder(nil)
+            }
+        } else if next.page.section != .settings, section == .settings {
+            let target = editor
+            let range = selection
+            let restore = origin == next
+            origin = nil
+            originHistory.removeAll()
+            editor = nil
+            selection = nil
+            guard restore, let target else { return }
+            DispatchQueue.main.async { [weak self, weak target] in
+                guard let self, self.destination == next, let target, let window = self.workWindow,
+                      target.window === window, !target.isHiddenOrHasHiddenAncestor,
+                      window.attachedSheet == nil, window.makeFirstResponder(target),
+                      let range, let text = window.firstResponder as? NSTextView,
+                      !text.hasMarkedText(), NSMaxRange(range) <= (text.string as NSString).length else { return }
+                text.setSelectedRange(range)
+            }
+        }
+    }
+
+    func exitSettings(availablePages: [SettingsPage]) {
+        guard section == .settings else { return }
+        NotebookTextEditor.finishMarkedText()
+        let next = origin ?? lastLibrary
+        let stack = originHistory
+        crossing(to: next)
+        destination = next
+        history = stack
+        if availablePages.contains(next.page) { remember(next) }
+        else { recoverUnavailableDestination(availablePages: availablePages) }
+        showsGettingStarted = false
+    }
+
     private var destination: Destination
     private var history: [Destination] = []
     private var notebookBookmarks: [SettingsPage: NotebookBookmark] = [:]
     @ObservationIgnored let notebookEditorSession = NotebookTextEditor.Session()
     @ObservationIgnored let taskBoardSession = TaskBoardSession()
+    #if canImport(NearpaneLyricsModule)
+    @ObservationIgnored let lyricReading = LyricReadingPosition()
+    #endif
     #if canImport(NearpaneTray)
     let screenshotArchive = ScreenshotArchiveNavigationState()
     #endif
@@ -193,7 +266,9 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         }
         history.removeAll()
         NotebookTextEditor.finishMarkedText()
-        destination = Destination(page: fallback ?? (availablePages.contains(.general) ? .general : .modules))
+        let recovery = Destination(page: fallback ?? (availablePages.contains(.general) ? .general : .modules))
+        crossing(to: recovery)
+        destination = recovery
     }
     /// Sidebar destinations replace the current location; contextual links keep it.
     func selectModule(_ id: String) {
@@ -203,11 +278,13 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     public func goBack() {
         guard let previous = history.popLast() else { return }
         NotebookTextEditor.finishMarkedText()
+        crossing(to: previous)
         destination = previous
         remember(previous)
         if previous.page.section == .library { notebookNavigationRevision &+= 1 }
     }
     private func navigate(_ next: Destination, rememberingOrigin: Bool = true) {
+        crossing(to: next)
         hasNavigated = true
         if !rememberingOrigin { history.removeAll() }
         guard next != destination else {
@@ -247,6 +324,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     // Keep the row with this Back-stack entry, not as a second module settings
     // page. Selecting the top-level Modules section has no scroll request.
     var managedModuleID: String? { page == .modules ? destination.moduleID : nil }
+    var workspaceModuleID: String? { workspacePage == .modules ? (origin ?? destination).moduleID : nil }
     func manageModule(_ id: String) { navigate(Destination(page: .modules, moduleID: id)) }
     public func prepareFirstOpen(currentModuleID: String?) {
         guard !hasNavigated else { return }
