@@ -49,17 +49,14 @@ final class DesktopPresentationPause: NSObject {
     /// Finder/Dock fallback when the status item is not reachable. Reopening
     /// the app alone must not disclose the user's current notebook or archive.
     func offerResume() {
-        guard isActive, !offeringResume else { return }
+        guard isPrivate, !offeringResume else { return }
         offeringResume = true
         defer { offeringResume = false }
         let alert = NSAlert()
-        alert.messageText = isPrivate ? "结束演示模式？" : "恢复侧栏与窗口避让？"
+        alert.messageText = "结束演示模式？"
         alert.informativeText = "恢复后，桌面可能显示之前打开的内容。"
         alert.addButton(withTitle: "保持隐藏")
         alert.addButton(withTitle: "恢复")
-        if alert.runModal() == .alertSecondButtonReturn {
-            if isPrivate { togglePrivacy() }
-            else { resumeSidebar() }
-        }
+        if alert.runModal() == .alertSecondButtonReturn, isPrivate { togglePrivacy() }
     }
 }

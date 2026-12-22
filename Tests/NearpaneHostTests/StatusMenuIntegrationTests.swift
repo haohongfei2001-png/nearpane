@@ -25,6 +25,11 @@ struct StatusMenuIntegrationTests {
         presentation.pause(for: nil)
         host.menuNeedsUpdate(menu)
         #expect(resume.title == "恢复侧栏与避让" && resume.isEnabled)
+        // Before the panels have mounted the real menu action queues the main
+        // window. A normal pause stays in effect and never opens a resume alert.
+        #expect(!host.pendingMainWindow)
+        _ = host.perform(try #require(actions[0].action))
+        #expect(host.pendingMainWindow && presentation.pausesAvoidance && !presentation.isPrivate)
         _ = host.perform(try #require(resume.action))
         host.menuNeedsUpdate(menu)
         #expect(!presentation.isActive && resume.title == "侧栏最小化")

@@ -457,7 +457,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private var settingsPlacement: MainWindowPlacement?
     private var settings: NSWindowController?
     private var statusItem: NSStatusItem?
-    private var pendingMainWindow = false
+    private(set) var pendingMainWindow = false
 
     // Finder can deliver the open or reopen event before the asynchronous profile lease is ready.
     // A background relaunch used for an update must stay out of the foreground.
@@ -483,7 +483,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     @discardableResult private func requestMainWindow() -> Bool {
-        if presentationPause.isActive { presentationPause.offerResume(); return true }
+        if presentationPause.isPrivate { presentationPause.offerResume(); return true }
         guard passiveDisplayID == nil, terminationTask == nil else { return false }
         #if canImport(SaytileKit)
         guard acceptanceSession == nil else { return false }
@@ -1052,8 +1052,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             return .terminateLater
         }
         if NearpaneDataPanel.shared.isTransferring {
-            showPersonalData()
-            NearpaneDataPanel.shared.presentTransfer()
+            if !presentationPause.isPrivate {
+                showPersonalData()
+                NearpaneDataPanel.shared.presentTransfer()
+            }
             return .terminateCancel
         }
         terminationFailurePanel?.invalidate()
@@ -1418,7 +1420,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         statusItem?.isVisible = presentationPause.isActive || (host?.configuration.showsMenuBarIcon ?? true)
         if presentationPause.isPrivate {
             terminationFailurePanel?.cancelCopyForPrivacy()
-            NearpaneDataPanel.shared.hide()
+            NearpaneDataPanel.shared.concealForPresentation()
             settings?.window?.orderOut(nil)
         }
         modules?.setPresentationPause(active: presentationPause.isActive, privacy: presentationPause.isPrivate,

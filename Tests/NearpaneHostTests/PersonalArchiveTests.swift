@@ -11,6 +11,12 @@ struct PersonalArchiveTests {
             panel.refresh()
             #expect(panel.busy)
             #expect(!panel.isTransferring)
+            panel.leavePage()
+            #expect(!panel.busy)
+            panel.refresh()
+            #expect(panel.busy)
+            panel.concealForPresentation()
+            #expect(!panel.busy && !panel.isTransferring)
             panel.hide()
         }
     }

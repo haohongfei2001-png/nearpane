@@ -65,7 +65,12 @@ struct ArchiveTransferIntegrityTests {
             #expect(panel.transferMessage.contains(saved ? "已取消" : "未保存"))
             #expect(try fm.contentsOfDirectory(atPath: base.path) == ["support"])
         }
-        panel.configure(root: root) { true }
+        panel.configure(root: root) {
+            panel.leavePage()
+            panel.concealForPresentation()
+            #expect(panel.busy && panel.isTransferring)
+            return true
+        }
         panel.backup()
         for _ in 0..<400 where panel.isTransferring { try await Task.sleep(for: .milliseconds(5)) }
         #expect(!panel.isTransferring)

@@ -113,8 +113,20 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
             DataStorageView(model: self).frame(maxWidth: .infinity, alignment: .leading)
         }.onAppear { [weak parent] in
             self.window = parent
-            if !self.busy && self.report == nil { self.refresh() }
-        }
+            if !self.busy && self.report == nil && self.result == nil { self.refresh() }
+        }.onDisappear { self.leavePage() }
+    }
+
+    func leavePage() {
+        // Only the inventory scan belongs to the page. Never reset the transfer
+        // guard or cancel a user-requested write when navigating away.
+        guard operation != nil, !isTransferring else { return }
+        reset()
+    }
+
+    func concealForPresentation() {
+        picker?.cancel(nil)
+        leavePage()
     }
 
     func hide() {
@@ -147,7 +159,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
             if let free = report.free, free < 256 * 1024 * 1024 {
                 self.message("本机磁盘空间较少。请尽快腾出空间或备份到其他磁盘。", warning: true)
             } else {
-                self.message("备份不含登录信息、应用程序及模块安装包。")
+                self.message("备份不含语音板录音与转写、登录信息、应用程序及模块安装包。")
             }
         }
     }
@@ -233,7 +245,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 
     func backup() {
         guard let archive else { return }
-        choose("选择保存位置。备份包含私人内容，未经加密，请妥善保管。", "创建备份", destination: true) { folder in
+        choose("备份含私人资料，未经加密，不含语音板录音与转写。请选择可信位置。", "创建备份", destination: true) { folder in
             self.run("正在备份并校验，请暂停编辑和截图…", transferring: true, flush: true, work: {
                 try archive.backup(to: folder)
             }) { final in
@@ -317,7 +329,7 @@ private struct DataStorageView: View {
             if model.historyWarning {
                 Text("文字历史暂不可用，请检查空间和资料权限。权限异常时关闭只停用保存，保留已有副本。").foregroundStyle(.red)
             }
-            Text("备份包含上方列出的本机资料。取回时会创建独立文件夹，保留原有目录结构，不会覆盖或自动导入正在使用的数据。")
+            Text("备份包含上方列出的资料，不含语音板录音与转写或 dot 登录信息。取回时创建独立副本，保留原目录结构，不覆盖当前资料。")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("打开资料位置") { model.reveal(.notes) }

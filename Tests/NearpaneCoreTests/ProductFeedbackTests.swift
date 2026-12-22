@@ -7,7 +7,13 @@ struct ProductFeedbackTests {
     @Test func activeChoicesAndFrozenRetiredDraftsStayDistinct() throws {
         let current = ProductFeedbackArea.general.choices
         #expect(current.contains(.dot) && current.contains(.avoidance))
-        for old in [ProductFeedbackArea.voice, .files, .windows] {
+        #expect(current.filter { $0 == .voice }.count == 1)
+        #expect(ProductFeedbackArea.voice.label == "语音板")
+        let legacyVoice = "product=Nearpane\ncomponent=voice\nmacOS=not-included\n\n旧语音草稿"
+        let voice = ProductFeedbackContent.restore(body: legacyVoice, kind: .suggestion)
+        #expect(voice.area == .voice && voice.area.choices == current)
+        #expect(voice.body(systemVersion: "27") == legacyVoice)
+        for old in [ProductFeedbackArea.files, .windows] {
             #expect(!current.contains(old))
             let body = "product=Nearpane\ncomponent=\(old.rawValue)\nmacOS=not-included\n\n历史草稿"
             var restored = ProductFeedbackContent.restore(body: body, kind: .suggestion)
