@@ -41,6 +41,11 @@ struct PersonalArchive: Sendable {
     }
     // Root is the active profile's Nearpane directory, never guessed from HOME.
     let root: URL
+    private let capacity: @Sendable (URL) throws -> Int64?
+    init(root: URL, capacity: @escaping @Sendable (URL) throws -> Int64? = PersonalArchive.available) {
+        self.root = root
+        self.capacity = capacity
+    }
     private var support: URL { root.deletingLastPathComponent() }
     private var fm: FileManager { .default }
     private static let database = "Riftlet/queue.sqlite"
@@ -107,6 +112,19 @@ struct PersonalArchive: Sendable {
                     // A separate clock file (including an explicit null) overrides legacy inline values.
                     try collect("Nearpane/" + name, .settings)
                 }
+            }
+        }
+        // Whitelist individual preferences. Adjacent files include window geometry,
+        // directory grants and device-specific capture state, none of which travel.
+        for (parent, names) in [
+            ("Nearpane/PublicBoundary", ["preferences.json"]),
+            ("Riftlet", ["tray-display-settings.json", "capture-entry-settings.json"])
+        ] {
+            guard let info = try Self.metadata(support.appendingPathComponent(parent)) else { continue }
+            guard info.st_mode & S_IFMT == S_IFDIR else { throw Failure.unsafe }
+            for name in names {
+                let path = parent + "/" + name
+                if try Self.metadata(support.appendingPathComponent(path)) != nil { try collect(path, .settings) }
             }
         }
         if try folder(.music) != nil { try collect("Nearpane/Lyrics", .music, tree: true) }
@@ -182,7 +200,25 @@ struct PersonalArchive: Sendable {
                             destination: destination, expected: manifest.files)
     }
 
+    // Commits in WAL mode can leave the main database's size and mtime unchanged.
+    // Track this separately: no sidecar belongs in the manifest or the recovered copy.
+    private func journalStamp() throws -> Item? {
+        let path = Self.database + "-wal"
+        guard let s = try Self.metadata(support.appendingPathComponent(path)) else { return nil }
+        guard s.st_mode & S_IFMT == S_IFREG else { throw Failure.unsafe }
+        guard s.st_size > 0 else { return nil }
+        return Item(group: .pictures, path: path, size: s.st_size, inode: s.st_ino,
+                    seconds: s.st_mtimespec.tv_sec, nanos: s.st_mtimespec.tv_nsec)
+    }
+
     private func transfer(from original: Self, destination: URL, expected: [String: String]?) throws -> URL {
+        do {
+            return try copyVerified(from: original, destination: destination, expected: expected)
+        } catch CocoaError.fileWriteOutOfSpace { throw Failure.lowSpace }
+        catch POSIXError.ENOSPC { throw Failure.lowSpace }
+    }
+
+    private func copyVerified(from original: Self, destination: URL, expected: [String: String]?) throws -> URL {
         let target = destination.resolvingSymlinksInPath().standardizedFileURL
         let enclosed = [root, support.appendingPathComponent("Riftlet")] + (expected == nil ? [] : [original.support])
         for dir in enclosed {
@@ -192,14 +228,24 @@ struct PersonalArchive: Sendable {
         let before = try original.report()
         guard !before.items.isEmpty else { throw Failure.empty }
         if let expected, Set(expected.keys) != Set(before.items.map(\.path)) { throw Failure.invalid }
-        try Self.checkSpace(required: before.size, available: Self.available(target))
+        let journal = try original.journalStamp()
+        if journal != nil {
+            guard expected == nil, before.items.contains(where: { $0.path == Self.database }) else { throw Failure.invalid }
+        }
+        var remaining = before.size
+        try Self.checkSpace(required: remaining, available: capacity(target))
         let id = UUID().uuidString
         let stage = target.appendingPathComponent(".nearpane-staging-" + id, isDirectory: true)
         try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? fm.removeItem(at: stage) }
         var digests: [String: String] = [:]
-        for entry in before.items {
+        var copiedSinceCheck: Int64 = 0
+        for (offset, entry) in before.items.enumerated() {
             try Task.checkCancellation()
+            if (offset > 0 && offset.isMultiple(of: 128)) || copiedSinceCheck >= Self.reserve {
+                try Self.checkSpace(required: remaining, available: capacity(target))
+                copiedSinceCheck = 0
+            }
             let input = original.support.appendingPathComponent(entry.path)
             let output = stage.appendingPathComponent(entry.path)
             try fm.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -213,13 +259,16 @@ struct PersonalArchive: Sendable {
                 guard try Self.digest(output) == hash else { throw Failure.changed }
                 digests[entry.path] = hash
             }
+            remaining -= entry.size
+            copiedSinceCheck += entry.size
         }
-        guard try original.report().items == before.items else { throw Failure.changed }
         let manifest = Manifest(version: 1, created: Date(), files: digests)
         let data = try JSONEncoder().encode(manifest)
         guard data.count <= 64 * 1024 * 1024 else { throw Failure.invalid }
         try data.write(to: stage.appendingPathComponent(Self.index), options: .withoutOverwriting)
-        try Self.checkSpace(required: 0, available: Self.available(target))
+        try Self.checkSpace(required: 0, available: capacity(target))
+        guard try original.report().items == before.items,
+              try original.journalStamp() == journal else { throw Failure.changed }
         try Task.checkCancellation()
         let date = Date().ISO8601Format().replacingOccurrences(of: ":", with: "-")
         let name = (expected == nil ? "Nearpane Backup " : "Nearpane Recovered ") + date + "-" + id.prefix(8)
