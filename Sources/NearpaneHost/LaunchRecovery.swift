@@ -1,6 +1,38 @@
 import AppKit
 import Darwin
 import Foundation
+import NearpaneCore
+import NearpaneUI
+import UniformTypeIdentifiers
+
+/// Recovery is read-only. It uses the normal single-writer lease, format
+/// marker and journal decoder, but never constructs a module or a live store.
+enum StartupWritingCopy {
+    static func save(profileRoot: URL, holding heldLease: ProfileLease? = nil, to destination: URL) throws {
+        let lease = try heldLease ?? ProfileLease(root: profileRoot)
+        defer { withExtendedLifetime(lease) {} }
+        let root = profileRoot.standardizedFileURL
+        guard lease.root.standardizedFileURL.path == root.path else { throw CocoaError(.fileReadNoPermission) }
+        let generation = try lease.recoveryGeneration()
+        let dir = generation.appendingPathComponent("Nearpane")
+        try ProfileLease.checkPath(dir)
+        let folder = destination.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
+        guard folder.path != root.path, !folder.path.hasPrefix(root.path + "/") else { throw CocoaError(.fileWriteNoPermission) }
+        let text = try NotebookRecoveryText.read(in: dir)
+        guard !text.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+        let bytes = Data(text.utf8)
+        let stage = folder.appendingPathComponent(".nearpane-writing-" + UUID().uuidString)
+        let fm = FileManager.default
+        try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: stage) }
+        let copy = stage.appendingPathComponent("writing.txt")
+        try bytes.write(to: copy, options: .withoutOverwriting)
+        try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: copy.path)
+        guard try Data(contentsOf: copy) == bytes else { throw CocoaError(.fileWriteUnknown) }
+        try fm.moveItem(at: copy, to: folder.appendingPathComponent(destination.lastPathComponent))
+    }
+}
+
 
 /// The profile already has a writer lease. Keep a single bounded record outside
 /// generations, never mixing runtime evidence with notes or exported databases.
@@ -111,12 +143,73 @@ enum LaunchRecovery {
     private static var journal: LaunchJournal?
     private static var settling: Task<Void, Never>?
 
+    #if canImport(SaytileKit)
+    /// Before modules exist a failure may be temporary. An explicit retry must
+    /// repeat all checks. Never offer another writer when the lease is busy.
+    static func openProfile(in parent: URL, publicRelease: Bool,
+                            retry: @MainActor (URL, Error) async -> Bool) async -> (ProfileLease, URL)? {
+        while !Task.isCancelled {
+            do { return try await CandidateProfile.open(in: parent, publicRelease: publicRelease) }
+            catch {
+                if Task.isCancelled { return nil }
+                guard await retry(parent.appendingPathComponent(CandidateProfile.containerName), error) else { return nil }
+            }
+        }
+        return nil
+    }
+
+    static func retryFailedOpen(root: URL, error: Error) async -> Bool {
+        let problem = error as NSError
+        let busy = problem.domain == "Nearpane.Profile" && problem.code == 1
+        while !Task.isCancelled {
+            let alert = NSAlert()
+            alert.messageText = busy ? "Nearpane 资料正在使用" : "暂时无法打开 Nearpane 资料"
+            alert.informativeText = busy ? problem.localizedDescription :
+                "请保留原目录，检查磁盘空间及资料是否可用后重试。若记事本可读取，可先另存笔记和待办文字。副本不含截图、原音或设置。\n\n" + problem.localizedDescription
+            alert.addButton(withTitle: "重试")
+            alert.addButton(withTitle: "退出").keyEquivalent = "\u{1b}"
+            if !busy { alert.addButton(withTitle: "另存文字副本…") }
+            NSApp.activate()
+            switch alert.runModal() {
+            case .alertFirstButtonReturn: return true
+            case .alertThirdButtonReturn: await exportWriting(profileRoot: root, holding: nil)
+            default: return false
+            }
+        }
+        return false
+    }
+    #endif
+
+    private static func exportWriting(profileRoot: URL, holding lease: ProfileLease?) async {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.plainText]
+        panel.nameFieldStringValue = "Nearpane 记事本与待办.txt"
+        panel.message = "仅另存已保存并通过核验的记事本与待办文字，请在资料目录以外选择新文件名。"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try StartupWritingCopy.save(profileRoot: profileRoot, holding: lease, to: url)
+            }.value
+            let alert = NSAlert()
+            alert.messageText = "已另存记事本与待办文字"
+            alert.informativeText = "原资料未改动。"
+            alert.runModal()
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "未能另存文字副本"
+            alert.informativeText = error.localizedDescription + "\n请保留原资料目录和增量记录。"
+            alert.runModal()
+        }
+    }
+
     /// Called only for the public host, after acquiring its exclusive lease and
     /// before constructing modules, starting the updater or touching other windows.
-    static func begin(profileRoot: URL, active: URL) -> Bool {
+    static func begin(lease: ProfileLease, active: URL) async -> Bool {
         let build = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
-        var next = LaunchJournal(profileRoot: profileRoot, build: build)
-        if next.needsRecovery && !allowRetry(next, active: active) { return false }
+        var next = LaunchJournal(profileRoot: lease.root, build: build)
+        if next.needsRecovery {
+            guard await allowRetry(next, lease: lease, active: active) else { return false }
+        }
         next.start()
         journal = next
         return true
@@ -159,13 +252,14 @@ enum LaunchRecovery {
         NSPasteboard.general.setString(current.summary, forType: .string)
     }
 
-    private static func allowRetry(_ current: LaunchJournal, active: URL) -> Bool {
+    private static func allowRetry(_ current: LaunchJournal, lease: ProfileLease, active: URL) async -> Bool {
         let alert = NSAlert()
         alert.messageText = "Nearpane 启动恢复"
         let reason = current.interruptedLaunches >= 2 ? "本版本已连续两次在启动期间中断。" : ""
         alert.informativeText = reason + "所有模块已暂停。你可以先把资料复制到其他位置，请保留原目录不变。正常启动会重新载入原有设置和模块。\n\n" + current.summary
         alert.addButton(withTitle: "正常启动")
         alert.addButton(withTitle: "退出").keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: "另存文字副本…")
         let callback = RescueActions(summary: current, active: active)
         let actions = NSStackView(views: [
             NSButton(title: "在访达中查看资料", target: callback, action: #selector(RescueActions.reveal)),
@@ -177,7 +271,12 @@ enum LaunchRecovery {
         actions.frame.size = actions.fittingSize
         alert.accessoryView = actions
         NSApp.activate()
-        return withExtendedLifetime(callback) { alert.runModal() == .alertFirstButtonReturn }
+        while !Task.isCancelled {
+            let choice = withExtendedLifetime(callback) { alert.runModal() }
+            if choice != .alertThirdButtonReturn { return choice == .alertFirstButtonReturn }
+            await exportWriting(profileRoot: lease.root, holding: lease)
+        }
+        return false
     }
 
     @MainActor

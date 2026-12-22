@@ -748,11 +748,21 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                     support = try await CandidateProfile.prepareFixture(in: acceptanceSession.directory)
                     traceFullscreenStartup("profile-ready")
                 } else {
-                    let (lease, active) = try await CandidateProfile.open(in: acceptanceSession?.directory ?? support)
+                    let lease: ProfileLease, active: URL
+                    if PublicReleasePreset.isActive, acceptanceSession == nil, !independent, passiveDisplayID == nil {
+                        guard let opened = await LaunchRecovery.openProfile(in: support, publicRelease: true,
+                                retry: LaunchRecovery.retryFailedOpen) else {
+                            terminateAfterStartupFailure()
+                            return
+                        }
+                        (lease, active) = opened
+                    } else {
+                        (lease, active) = try await CandidateProfile.open(in: acceptanceSession?.directory ?? support)
+                    }
                     profileLease = lease
                     support = active
                     if PublicReleasePreset.isActive, acceptanceSession == nil, !independent, passiveDisplayID == nil {
-                        guard LaunchRecovery.begin(profileRoot: lease.root, active: active) else {
+                        guard await LaunchRecovery.begin(lease: lease, active: active) else {
                             profileLease = nil
                             terminateAfterStartupFailure()
                             return

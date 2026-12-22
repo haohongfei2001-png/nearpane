@@ -7,8 +7,76 @@ import Testing
 #if canImport(SaytileKit)
 import SQLite3
 import NearpaneTray
+@testable import NearpaneUI
 
 @MainActor struct CandidateProfileFirstRunTests {
+    @Test(arguments: ["settings", "library", "voice"])
+    func failedEarlyOpenCanSaveWritingWithoutActivatingTheDamagedProfile(_ fault: String) async throws {
+        let parent = try emptyHome()
+        defer { try? FileManager.default.removeItem(at: parent) }
+        var initial: (ProfileLease, URL)? = try await CandidateProfile.open(in: parent, publicRelease: true)
+        let root = try #require(initial?.0.root)
+        let generation = try #require(initial?.1)
+        let directory = generation.appendingPathComponent("Nearpane")
+        let book = SidebarNotebook(directory: directory)
+        try #require(book.updateContinuousText("笔记"))
+        _ = try #require(book.appendTaskBlock(body: "待办样本"))
+        try #require(book.retrySave())
+        let change = NotebookTextChange(range: NSRange(location: 2, length: 0), replacement: "续写")
+        try #require(book.acceptContinuousEdit(change, text: "笔记续写") != nil)
+        try #require(await book.finishSaving())
+        let fm = FileManager.default
+        let output = parent.appendingPathComponent("救援.txt")
+        let journal = directory.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        let bytes = try Data(contentsOf: journal)
+        #expect(throws: (any Error).self) { try StartupWritingCopy.save(profileRoot: root, to: output) }
+        #expect(!fm.fileExists(atPath: output.path))
+        let transaction = root.appendingPathComponent("transaction.json")
+        try fm.createSymbolicLink(atPath: transaction.path, withDestinationPath: "missing")
+        #expect(throws: (any Error).self) {
+            try StartupWritingCopy.save(profileRoot: root, holding: initial?.0, to: output)
+        }
+        try fm.removeItem(at: transaction)
+        let marker = generation.appendingPathComponent("profile.version")
+        try Data("unknown".utf8).write(to: marker)
+        #expect(throws: (any Error).self) {
+            try StartupWritingCopy.save(profileRoot: root, holding: initial?.0, to: output)
+        }
+        try ProfileLease.marker.write(to: marker)
+        try StartupWritingCopy.save(profileRoot: root, holding: initial?.0, to: output)
+        let text = try String(contentsOf: output, encoding: .utf8)
+        #expect(text.contains("笔记续写") && text.contains("[ ] 待办样本"))
+        try fm.removeItem(at: output)
+        initial = nil
+        let file = fault == "settings" ? directory.appendingPathComponent("host-configuration.json") :
+            generation.appendingPathComponent(fault == "library" ? "Riftlet/instance.lock" : "Nearpane/Voice/Saytile.sqlite")
+        let backup = parent.appendingPathComponent("original")
+        if fault != "voice" { try fm.moveItem(at: file, to: backup) }
+        else { try fm.createDirectory(at: file, withIntermediateDirectories: true) }
+        var attempts = 0
+        let aborted = await LaunchRecovery.openProfile(in: parent, publicRelease: true) { url, _ in
+            #expect(url.path == root.path)
+            attempts += 1
+            return attempts == 1
+        }
+        #expect(aborted == nil && attempts == 2)
+        #expect(throws: (any Error).self) {
+            try StartupWritingCopy.save(profileRoot: root, to: directory.appendingPathComponent("wrong.txt"))
+        }
+        try StartupWritingCopy.save(profileRoot: root, to: output)
+        #expect(try String(contentsOf: output, encoding: .utf8) == text)
+        try Data("保留".utf8).write(to: output)
+        #expect(throws: (any Error).self) { try StartupWritingCopy.save(profileRoot: root, to: output) }
+        #expect(try String(contentsOf: output, encoding: .utf8) == "保留")
+        #expect(try Data(contentsOf: journal) == bytes)
+        if fault != "voice" { try fm.moveItem(at: backup, to: file) }
+        else { try fm.removeItem(at: file) }
+        let retried = await LaunchRecovery.openProfile(in: parent, publicRelease: true) { _, _ in
+            Issue.record("The restored generation should open"); return false
+        }
+        #expect(retried?.1.path == generation.path)
+    }
+
     @Test func losingOnlyStableSettingsDoesNotReinstallTheFirstRunPreset() async throws {
         let home = try emptyHome()
         defer { try? FileManager.default.removeItem(at: home) }

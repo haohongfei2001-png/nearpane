@@ -2,7 +2,7 @@ import Foundation
 import Darwin
 
 /// All versions using profile format 1 must hold this lease until every domain and helper has stopped.
-public final class ProfileLease {
+public final class ProfileLease: Sendable {
     public static let marker = Data("Nearpane P5.3\n".utf8)
     public let root: URL
     private let descriptor: Int32
@@ -109,8 +109,11 @@ public final class ProfileLease {
         return data
     }
 
-    package func activeGeneration(publicRelease: Bool) throws -> URL {
-        guard !FileManager.default.fileExists(atPath: root.appendingPathComponent("transaction.json").path) else {
+    /// Validate just the index and format for read-only rescue. This must
+    /// never be used to open a writable profile or skip its store checks.
+    package func recoveryGeneration() throws -> URL {
+        var transaction = stat()
+        guard lstat(root.appendingPathComponent("transaction.json").path, &transaction) == -1, errno == ENOENT else {
             throw CocoaError(.fileReadCorruptFile)
         }
         struct Index: Decodable { let format: Int, active: String, previous: String? }
@@ -125,6 +128,14 @@ public final class ProfileLease {
             throw CocoaError(.fileReadCorruptFile)
         }
         let generation = root.appendingPathComponent("generations/").appendingPathComponent(index.active)
+        guard try readMetadata(generation.appendingPathComponent("profile.version"), limit: Self.marker.count) == Self.marker else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return generation
+    }
+
+    package func activeGeneration(publicRelease: Bool) throws -> URL {
+        let generation = try recoveryGeneration()
         // The public preset does not initialize unshipped voice storage or the
         // optional screenshot database. Existing stores still require safe files.
         let deferredFiles: Set<String> = publicRelease
@@ -165,9 +176,6 @@ public final class ProfileLease {
                           sidecar.st_uid == getuid() else { throw CocoaError(.fileReadCorruptFile) }
                 }
             }
-        }
-        guard try readMetadata(generation.appendingPathComponent("profile.version"), limit: Self.marker.count) == Self.marker else {
-            throw CocoaError(.fileReadCorruptFile)
         }
         return generation
     }
