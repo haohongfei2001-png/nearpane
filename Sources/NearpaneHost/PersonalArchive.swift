@@ -155,6 +155,13 @@ struct PersonalArchive: Sendable {
         let finish = sqlite3_backup_finish(task)
         if status == SQLITE_FULL || finish == SQLITE_FULL { throw Failure.lowSpace }
         guard status == SQLITE_DONE, finish == SQLITE_OK else { throw Failure.database }
+        // SQLite backup inherits the source header's WAL mode. A standalone
+        // read-only copy must work without creating a new WAL or SHM file.
+        var mode: OpaquePointer?
+        defer { sqlite3_finalize(mode) }
+        guard sqlite3_prepare_v2(to, "PRAGMA journal_mode=DELETE", -1, &mode, nil) == SQLITE_OK,
+              sqlite3_step(mode) == SQLITE_ROW, let result = sqlite3_column_text(mode, 0),
+              String(cString: result) == "delete" else { throw Failure.database }
     }
 
     func backup(to destination: URL) throws -> URL {
