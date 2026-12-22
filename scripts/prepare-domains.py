@@ -337,7 +337,7 @@ def capture_bindings(cache, pin):
     upstream = cache / key(pin) / "Sources/RiftletCapture"
     dest = cache / ("capture-" + key(pin) + "-" + digest)
     replacements = adaptation["files"]
-    require(set(replacements) == {"InteractiveScreenshotController.swift", "InteractiveScreenshotSystemCapture.swift"},
+    require(set(replacements) == {"InteractiveScreenshotController.swift", "InteractiveScreenshotSystemCapture.swift", "CaptureService.swift"},
             "Unexpected Riftlet filtered capture adaptation")
     addition = ROOT / "Dependencies" / adaptation["addedSource"]
     require(adaptation["addedSource"] == "riftlet-filtered-capture.swift" and not addition.is_symlink()

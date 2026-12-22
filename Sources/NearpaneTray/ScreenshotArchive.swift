@@ -11,15 +11,6 @@ struct ScreenshotArchiveEntry: Identifiable, Equatable {
     var id: UUID { record.id }
     var date: Date { record.image.capturedAt ?? record.image.firstSeenAt }
 
-    var visibility: String {
-        switch record.visibility {
-        case .visible: "在托盘中"
-        case .removed: "已移出托盘"
-        case .archived: "已归档"
-        case .swallowed: "已离开托盘"
-        }
-    }
-
     init(_ row: QueueHistoryRecord, policy: ReceiptPolicy, mode: StoreMode) {
         record = row.record
         switch row.attachmentState {
@@ -32,7 +23,7 @@ struct ScreenshotArchiveEntry: Identifiable, Equatable {
         case .handedOff: attachment = "已交给草稿，请在草稿中查看。"
         case .originalCardFailed: attachment = "原草稿中的附件显示失败"
         case .confirmedFailure: attachment = "附加失败"
-        case .notAttached: attachment = "未附加"
+        case .notAttached: attachment = nil
         case .attached:
             if let op = row.operation, let receipt = row.receipt,
                record.status == .used, record.activeOperationID == op.id,
@@ -40,7 +31,7 @@ struct ScreenshotArchiveEntry: Identifiable, Equatable {
                op.assetID == record.id, receipt.attempt == op.attempt, receipt.target == op.target,
                receipt.assetSHA256 == record.image.sha256,
                policy.allowsConsumption(receipt: receipt, asset: record.image, mode: mode) {
-                attachment = "已附加到草稿"
+                attachment = nil
             } else {
                 attachment = "结果待核对"
             }

@@ -29,6 +29,25 @@ private final class FolderGrant: @unchecked Sendable {
     deinit { if scoped { directory.stopAccessingSecurityScopedResource() } }
 }
 
+/// A stopped watcher scans the directory again on restart. Keep private
+/// creation times out of that scan, including after a quit during a presentation.
+enum PresentationExclusions {
+    static func dates(in root: URL, starting: Bool = false, now: Date = Date()) throws -> [DateInterval] {
+        let file = root.appendingPathComponent(".private-capture-periods.json")
+        var periods: [DateInterval]
+        do { periods = try JSONDecoder().decode([DateInterval].self, from: Data(contentsOf: file)) }
+        catch CocoaError.fileReadNoSuchFile { periods = [] }
+        if let last = periods.last, last.end == .distantFuture {
+            if starting { return periods }
+            periods[periods.count - 1] = DateInterval(start: last.start, end: max(last.start, now))
+        } else if starting {
+            periods.append(DateInterval(start: now, end: .distantFuture))
+        } else { return periods }
+        try JSONEncoder().encode(periods).write(to: file, options: .atomic)
+        return periods
+    }
+}
+
 @MainActor
 final class TrayCollection {
     let binding: CaptureSourceBinding
@@ -47,6 +66,7 @@ final class TrayCollection {
         let magnet = owner.magnetEnabled
         let arrival: @MainActor @Sendable (TrayArrival) -> Void = { [weak owner] in owner?.arrived?($0) }
         service = CaptureService(store: owner.store, privateRoot: owner.root, sourceDirectory: selected,
+            excludedDates: try PresentationExclusions.dates(in: owner.root),
             permitsRead: { grant.permits($0) && consent?.resolves($0) != false }, onChange: { await change() },
             onImported: { row, observation in
                 guard magnet else { return }

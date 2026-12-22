@@ -377,12 +377,14 @@ struct DomainButtonBoardTests {
         await domains.finishStopping(restoreWindows: false)
     }
 
-    @Test func moduleTitlesOnlyOfferReachableContentAndLeaveDisabledControlsAvailable() async throws {
+    @Test(arguments: [false, true])
+    func moduleTitlesOnlyOfferReachableContentAndLeaveDisabledControlsAvailable(twoButtons: Bool) async throws {
         let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
             coreFactories: [BuiltinCatalog.lyrics: { RecoveryMusicModule() }], publicRelease: true)
         let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.lyrics,
                    BuiltinCatalog.memo, BuiltinCatalog.tasks]
-        host.registry.restore(ids.map { .init(id: $0, enabled: ![BuiltinCatalog.memo, BuiltinCatalog.tasks].contains($0)) })
+        let disabled = twoButtons ? [BuiltinCatalog.memo] : [BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        host.registry.restore(ids.map { .init(id: $0, enabled: !disabled.contains($0)) })
         var destinations: [String] = []
         let management = ModuleManagementView(host: host, modules: nil, switches: ModuleSwitchCoordinator(),
             open: { destinations.append($0) }, canOpen: { $0 != BuiltinCatalog.files })
@@ -396,7 +398,7 @@ struct DomainButtonBoardTests {
         panel.setContentSize(NSSize(width: 580, height: 620))
         #expect(!host.registry.manifests.contains { $0.id == BuiltinCatalog.files })
         #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "module-enabled-" + BuiltinCatalog.files })
-        for id in [BuiltinCatalog.memo, BuiltinCatalog.tasks] {
+        for id in disabled {
             let information = try await requireNode("module-info-" + id, in: panel)
             #expect(!Self.press(information))
             _ = try await requireNode("module-enabled-" + id, in: panel)
@@ -407,14 +409,15 @@ struct DomainButtonBoardTests {
             let entry = try await requireNode("module-open-" + id, in: panel)
             let help = try #require(Self.value(entry, "accessibilityHelp") as? String)
             let actionHelp = id == BuiltinCatalog.lyrics ? "查看完整歌词" : "打开仓库"
-            if id == BuiltinCatalog.lyrics {
-                #expect(help == actionHelp) // The automatic player has no button to reorder.
-            } else {
+            if twoButtons && id == BuiltinCatalog.screenshots {
                 #expect(help.hasPrefix(actionHelp + "；"))
                 #expect(help.hasSuffix("按 ⌘⌥↑ 或 ⌘⌥↓ 调整顺序"))
+            } else {
+                #expect(help == actionHelp)
             }
             #expect(Self.press(entry))
         }
+        #expect(Self.nodes(in: panel).contains { Self.identifier($0) == "module-reset-order" } == twoButtons)
         #expect(destinations == [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics])
         #expect(!Self.nodes(in: panel).contains { Self.identifier($0)?.hasPrefix("module-favorite-") == true })
     }

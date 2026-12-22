@@ -94,8 +94,8 @@ struct NearpaneGettingStarted: View {
                     }.fixedSize(horizontal: true, vertical: false)
                     VStack(alignment: .leading, spacing: 8) { actions }
                 }
-                Text(language.text("按需开启下方权限。暂时跳过也能记笔记，以后可从菜单栏重新打开「使用帮助」。",
-                    "Grant only the permissions you need below. You can write notes without granting access. Reopen this guide from 使用帮助 in the menu bar."))
+                Text(language.text("按需开启下方权限。暂时跳过也能记笔记，以后可从「设置 → 关于与更新」重新打开「使用帮助」。",
+                    "Grant only the permissions you need below. You can write notes without granting access. Reopen this guide from 设置 → 关于与更新 → 使用帮助."))
                     .font(.callout).foregroundStyle(.secondary)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -118,14 +118,14 @@ struct NearpaneGettingStarted: View {
               language.text("记事本和待办保存在本机。下载模块、查找在线歌词和更新需要联网。恢复网络后可重试，无需删除资料。",
                 "Notes and tasks are stored on this Mac. Retry module downloads, online lyrics and updates after reconnecting. Keep your local data."))
         topic(language.text("共享屏幕", "Share your screen"),
-              language.text("共享前从菜单栏打开「演示模式」，隐藏侧栏和主窗口。请自行检查其他应用和已经共享的画面。",
-                "Before sharing, choose 演示模式 in the menu bar to hide the sidebar and main window. Check other apps and anything already shared separately."))
+              language.text("共享前从「设置 → 关于与更新」打开「演示模式」，隐藏侧栏和主窗口。请自行检查其他应用和已经共享的画面。",
+                "Before sharing, choose 演示模式 in 设置 → 关于与更新 to hide the sidebar and main window. Check other apps and anything already shared separately."))
         topic(language.text("保存与重装", "Back up, uninstall or reinstall"),
-              language.text("先在菜单栏「数据与存储」备份资料。正常退出后，在「应用程序」中将 Nearpane 移到废纸篓。移除应用会保留本机资料。重装时把官网安装包中的 Nearpane 拖回「应用程序」。",
-                "Back up under 数据与存储 in the menu bar. Quit normally and move Nearpane from Applications to the Trash. This leaves local data in place. To reinstall, drag Nearpane from the official download back into Applications."))
+              language.text("先在「设置 → 关于与更新」的「数据与存储」备份资料。正常退出后，在「应用程序」中将 Nearpane 移到废纸篓。移除应用会保留本机资料。重装时把官网安装包中的 Nearpane 拖回「应用程序」。",
+                "Back up under 数据与存储 in 设置 → 关于与更新. Quit normally and move Nearpane from Applications to the Trash. This leaves local data in place. To reinstall, drag Nearpane from the official download back into Applications."))
         topic(language.text("启动异常", "Trouble starting"),
-              language.text("如果仍能打开菜单栏，请查看「启动诊断」。无法启动时可从官网重新安装，保留现有数据目录。",
-                "If the menu bar is available, open 启动诊断. Otherwise reinstall from the official site, leaving your existing data folder intact."))
+              language.text("如果能打开「设置 → 关于与更新」，请查看「启动诊断」。无法启动时可从官网重新安装，保留现有数据目录。",
+                "If Settings opens, choose 关于与更新 → 启动诊断. Otherwise reinstall from the official site, leaving your existing data folder intact."))
     }
 
     private var actions: some View {

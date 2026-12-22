@@ -23,7 +23,6 @@ struct LaunchJournal {
     private struct Record: Codable {
         var build = 0
         var phase = Phase.stopped
-        var manual = false
         var consecutive = 0
         var interruptions = 0
         var lastPhase: Phase?
@@ -53,15 +52,12 @@ struct LaunchJournal {
         record.build = build
     }
 
-    var needsRecovery: Bool { record.manual || record.consecutive >= 2 }
-    var requested: Bool { record.manual }
+    var needsRecovery: Bool { record.consecutive >= 2 }
     var interruptedLaunches: Int { record.consecutive }
     var interruptions: Int { record.interruptions }
     var lastPhase: Phase? { record.lastPhase }
 
-    // Accepting a retry, not merely opening the panel, consumes a manual request.
     mutating func start() {
-        record.manual = false
         record.phase = .modules
         save()
     }
@@ -71,13 +67,6 @@ struct LaunchJournal {
         record.phase = phase
         if phase == .running || phase == .stopped { record.consecutive = 0 }
         save()
-    }
-
-    mutating func setRequested(_ enabled: Bool) {
-        let previous = record.manual
-        record.manual = enabled
-        save()
-        if !saved { record.manual = previous }
     }
 
     private static func load(_ file: URL) -> Record? {
@@ -162,16 +151,7 @@ enum LaunchRecovery {
             alert.runModal()
             return
         }
-        let panel = LaunchDiagnostics(summary: current.summary)
-        if panel.present(manual: current.requested) {
-            journal?.setRequested(!current.requested)
-            if journal?.saved == false {
-                let notice = NSAlert()
-                notice.messageText = "无法保存下次启动的选择"
-                notice.informativeText = "请检查磁盘空间和资料目录权限后重试。"
-                notice.runModal()
-            }
-        }
+        LaunchDiagnostics(summary: current.summary).present()
     }
 
     private static func copy(_ current: LaunchJournal) {
@@ -181,7 +161,7 @@ enum LaunchRecovery {
 
     private static func allowRetry(_ current: LaunchJournal, active: URL) -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Nearpane 安全模式"
+        alert.messageText = "Nearpane 启动恢复"
         let reason = current.interruptedLaunches >= 2 ? "本版本已连续两次在启动期间中断。" : ""
         alert.informativeText = reason + "所有模块已暂停。你可以先把资料复制到其他位置，请保留原目录不变。正常启动会重新载入原有设置和模块。\n\n" + current.summary
         alert.addButton(withTitle: "正常启动")

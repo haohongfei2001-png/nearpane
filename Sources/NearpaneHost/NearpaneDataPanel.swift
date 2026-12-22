@@ -7,13 +7,16 @@ private actor DailyNotebookRecovery {
         try archive.setHistory(enabled)
     }
 
+    func clear(_ archive: PersonalArchive) throws {
+        try archive.clearHistory()
+    }
+
     func save(_ archive: PersonalArchive) throws {
         try archive.checkpoint { try NotebookRecoveryText.read(in: $0) }
     }
 }
 
-/// This panel deliberately has no delete operation and no path into a live
-/// database. Recovery uses an independent, verified directory in Finder.
+/// Recovery creates an independent copy. Clearing generated snapshots never edits live notes.
 @MainActor
 final class NearpaneDataPanel: NSObject, ObservableObject {
     static let shared = NearpaneDataPanel()
@@ -22,6 +25,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     private var archive: PersonalArchive?
     private var prepare: (@MainActor () async -> Bool)?
     private var operation: Task<Void, Never>?
+    @Published fileprivate var hasHistoryFolder = false
     @Published fileprivate var keepHistory = false
     @Published fileprivate var historyWarning = false
     private let daily = DailyNotebookRecovery()
@@ -33,7 +37,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         message("正在复制资料，请完成或取消后再退出。", warning: true)
     }
     @Published fileprivate var report: PersonalArchive.Report?
-    @Published fileprivate var busy = false
+    @Published private(set) var busy = false
     @Published fileprivate var status = ""
     @Published fileprivate var failure = false
     @Published fileprivate var result: URL?
@@ -55,6 +59,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         scheduler?.cancel()
         historyWarning = false
         guard let archive else { return }
+        hasHistoryFolder = archive.hasHistoryFolder
         keepHistory = archive.historyEnabled
         guard keepHistory else {
             do {
@@ -76,7 +81,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         }
     }
 
-    fileprivate func toggleHistory() {
+    fileprivate func changeHistory(clear: Bool = false) {
         guard let archive, !busy else { return }
         let enabled = !keepHistory
         busy = true
@@ -84,16 +89,20 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         Task {
             defer { if generation == epoch { busy = false } }
             do {
-                try await daily.change(archive, enabled: enabled)
+                if clear { try await daily.clear(archive) }
+                else { try await daily.change(archive, enabled: enabled) }
             } catch {
                 if generation == epoch { message(error.localizedDescription, warning: true) }
             }
-            if self.archive?.root == archive.root { schedule() }
+            if self.archive?.root == archive.root {
+                if clear { hasHistoryFolder = archive.hasHistoryFolder }
+                else { schedule() }
+            }
         }
     }
 
     fileprivate func revealHistory() {
-        guard let archive, archive.historyEnabled else { return }
+        guard let archive, archive.hasHistoryFolder else { return }
         NSWorkspace.shared.open(archive.history)
     }
 
@@ -131,9 +140,9 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         operation?.cancel()
     }
 
-    fileprivate func refresh() {
+    func refresh() {
         guard let archive else { return }
-        run("正在统计本机资料…", work: { try archive.report() }) { report in
+        run("正在统计本机资料…", transferring: false, work: { try archive.report() }) { report in
             self.report = report
             if let free = report.free, free < 256 * 1024 * 1024 {
                 self.message("本机磁盘空间较少。请尽快腾出空间或备份到其他磁盘。", warning: true)
@@ -148,12 +157,12 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         failure = warning
     }
 
-    private func run<T: Sendable>(_ progress: String, flush: Bool = false,
+    private func run<T: Sendable>(_ progress: String, transferring: Bool, flush: Bool = false,
                                   work: @escaping @Sendable () throws -> T,
                                   done: @escaping @MainActor (T) -> Void) {
         guard !busy else { return }
         busy = true
-        isTransferring = true
+        isTransferring = transferring
         result = nil
         let generation = epoch
         message(progress)
@@ -225,7 +234,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     func backup() {
         guard let archive else { return }
         choose("选择保存位置。备份包含私人内容，未经加密，请妥善保管。", "创建备份", destination: true) { folder in
-            self.run("正在备份并校验，请暂停编辑和截图…", flush: true, work: {
+            self.run("正在备份并校验，请暂停编辑和截图…", transferring: true, flush: true, work: {
                 try archive.backup(to: folder)
             }) { final in
                 self.result = final
@@ -238,7 +247,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         guard let archive else { return }
         choose("选择包含 Nearpane-Backup.json 的备份文件夹。", "选择备份", destination: false) { source in
             self.choose("将资料取回到一个新文件夹。不会替换当前资料。", "取回副本", destination: true) { destination in
-                self.run("正在校验并取回副本…", work: {
+                self.run("正在校验并取回副本…", transferring: true, work: {
                     try archive.recover(source, to: destination)
                 }) { final in
                     self.result = final
@@ -249,8 +258,11 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     }
 }
 
+private typealias StorageState<Value> = State<Value>
+
 private struct DataStorageView: View {
     @ObservedObject var model: NearpaneDataPanel
+    @StorageState private var confirmingClear = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
@@ -290,14 +302,17 @@ private struct DataStorageView: View {
             HStack {
                 Text("本机文字历史（按 UTC 分日）").fontWeight(.medium)
                 Spacer()
-                if model.keepHistory {
+                if model.hasHistoryFolder {
                     Button("查看副本") { model.revealHistory() }
-                    Button("关闭并清除副本", role: .destructive) { model.toggleHistory() }
-                } else {
-                    Button("开启") { model.toggleHistory() }
+                    Button("清除副本…", role: .destructive) { confirmingClear = true }
+                        .confirmationDialog("清除未修改的文字副本？", isPresented: $confirmingClear, titleVisibility: .visible) {
+                            Button("清除副本", role: .destructive) { model.changeHistory(clear: true) }
+                            Button("取消", role: .cancel) {}
+                        } message: { Text("不影响当前记事本、待办和自动保存开关。") }
                 }
+                Button(model.keepHistory ? "关闭" : "开启") { model.changeHistory() }
             }.disabled(model.busy)
-            Text("每日最多保留一份已保存的记事本和待办纯文本，最多三份。可能包含后来删除的文字。运行期间自动清理超过七天的副本。")
+            Text("每日最多保留一份已保存的记事本和待办纯文本，最多三份。可能包含后来删除的文字。开启期间自动清理超过七天的副本。关闭后保留已有副本。")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if model.historyWarning {
                 Text("文字历史暂不可用，请检查空间和资料权限。权限异常时关闭只停用保存，保留已有副本。").foregroundStyle(.red)

@@ -298,9 +298,8 @@ public final class EmbeddedModules {
             return "请先暂停收音，并等待语音处理或播放结束，再继续安装。"
         }
         #endif
-        // The Stable host still drains real capture work and restores its
-        // ordinary boundary windows. Unshipped Voice/Spaces supervisors are not
-        // part of that product's update or quit readiness.
+        // Stable waits for capture work. Ordinary avoidance owns no window
+        // restoration and the separate Voice/Spaces session is not involved.
         guard installation == nil, !PublicReleasePreset.isActive else { return nil }
         if windowPreviews.currentDesktop?.stageEngine.holdsDispatch == true {
             return "窗口可见性仍由当前会话持有，恢复读回后才可继续安装。"
@@ -433,10 +432,7 @@ public final class EmbeddedModules {
 
     @discardableResult public func prepareStageWindowShutdown() async -> Bool {
         windowShutdownIssue = nil
-        if let boundary, !(await boundary.finish()) {
-            windowShutdownIssue = boundary.recoverySummary ?? boundary.status
-            return false
-        }
+        boundary?.stopForExit()
         guard let engine = windowPreviews.currentDesktop?.stageEngine else { return true }
         let restored = await engine.prepareForShutdown()
         if !restored { windowShutdownIssue = "工作组窗口尚未恢复，请在窗口管理中完成恢复后重试。" }

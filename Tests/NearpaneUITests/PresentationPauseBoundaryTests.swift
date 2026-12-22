@@ -4,7 +4,7 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct PresentationPauseBoundaryTests {
-    @Test func pauseRestoresOnlyAndRespectsLatestPreference() async throws {
+    @Test func pauseStopsAllWindowWorkAndRespectsLatestPreference() async throws {
         let directory = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
             .appendingPathComponent("pause-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -26,15 +26,13 @@ import Testing
         boundary.setUserPaused(false)
         await tick()
         #expect(!boundary.enabled)
-        #expect(await worker.history == [true, false, true, false])
+        #expect(await worker.history == [true, true])
         boundary.setEnabled(true)
-        let complete = await boundary.finish(processes: [], visibleAreas: [], trusted: true)
-        #expect(!complete)
+        boundary.stopForExit()
         boundary.setUserPaused(true)
         boundary.setUserPaused(false)
         await tick()
-        #expect(boundary.recoveringAfterQuit)
-        #expect(await worker.history.last == false)
+        #expect(await worker.history == [true, true])
     }
 }
 
@@ -44,10 +42,6 @@ private actor PauseWorker: PublicBoundaryWorking {
               visibleAreas: [SurfaceRect], enabled: Bool, preferenceRevision: UInt64,
               trusted: Bool) -> PublicBoundaryReport {
         history.append(enabled)
-        return .init(managed: 0, pending: 0, message: "")
-    }
-    func finish(processes: [PublicBoundaryProcess], visibleAreas: [SurfaceRect],
-                preferenceRevision: UInt64, trusted: Bool) -> PublicBoundaryReport {
-        .init(managed: 1, pending: 1, message: "等待窗口恢复。")
+        return .init(managed: 0, message: "")
     }
 }

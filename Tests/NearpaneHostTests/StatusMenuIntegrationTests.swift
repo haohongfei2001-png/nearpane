@@ -8,12 +8,9 @@ struct StatusMenuIntegrationTests {
         let host = HostAppDelegate()
         let menu = host.makeStatusMenu()
         let actions = menu.items.filter { !$0.isSeparatorItem }
-        #expect(actions.map(\.title) == ["打开 Nearpane", "设置", "侧栏最小化", "演示模式", "暂停侧栏与避让",
-                                        "数据与存储…", "使用帮助", "启动诊断…", "检查更新", "退出 Nearpane"])
-        let presentation = try #require(menu.item(withTitle: "演示模式")?.target as? DesktopPresentationPause)
-        let pause = try #require(menu.item(withTitle: "暂停侧栏与避让")?.submenu)
-        #expect(pause.items.map(\.tag) == [15, 60, 0])
-        for item in (actions.filter { !$0.hasSubmenu } + pause.items) {
+        #expect(actions.map(\.title) == ["打开 Nearpane", "设置", "侧栏最小化", "检查更新", "退出 Nearpane"])
+        let presentation = host.presentationPause
+        for item in actions {
             let target = try #require(item.target as? NSObject)
             let action = try #require(item.action)
             #expect(target.responds(to: action))
@@ -21,8 +18,15 @@ struct StatusMenuIntegrationTests {
         presentation.togglePrivacy()
         host.menuNeedsUpdate(menu)
         #expect(actions.filter { !$0.isHidden }.map(\.title) == ["结束演示模式", "退出 Nearpane"])
-        presentation.togglePrivacy()
+        let resume = actions[2]
+        _ = host.perform(try #require(resume.action))
         host.menuNeedsUpdate(menu)
-        #expect(actions.allSatisfy { !$0.isHidden })
+        #expect(!presentation.isActive && actions.allSatisfy { !$0.isHidden })
+        presentation.pause(for: nil)
+        host.menuNeedsUpdate(menu)
+        #expect(resume.title == "恢复侧栏与避让" && resume.isEnabled)
+        _ = host.perform(try #require(resume.action))
+        host.menuNeedsUpdate(menu)
+        #expect(!presentation.isActive && resume.title == "侧栏最小化")
     }
 }

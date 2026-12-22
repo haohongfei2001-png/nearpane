@@ -106,12 +106,12 @@ extension ApplicationTerminationPreparationTests {
             let outcome = preparation.windowResult
             var prompt: WindowRecoveryPanel?
             let timedOut = "等待恢复窗口超时。"
-            let ready = await preparation.checkWindows(reason: { state.message }, boundarySummary: { state.message }) {
+            let ready = await preparation.checkWindows(reason: { state.message }) {
                 // Complete the AppKit request while the accepted restore is
                 // still running, exactly as the deadline task does.
                 preparation.refuse(reason: timedOut, timedOut: true)
                 let panel = WindowRecoveryPanel(installing: restored, canResumeInstall: restored,
-                    status: { outcome.message(or: timedOut, liveSummary: state.message) },
+                    status: { outcome.message(or: timedOut) },
                     completion: { choices.append($0) })
                 #expect(panel.displayedStatus == timedOut && !panel.retryButton.isEnabled)
                 prompt = panel
@@ -128,8 +128,9 @@ extension ApplicationTerminationPreparationTests {
             #expect(panel.retryButton.isEnabled && choices.isEmpty)
             if !restored {
                 state.message = "窗口已恢复。"
-                for _ in 0..<100 where panel.displayedStatus != state.message { await Task.yield() }
-                #expect(panel.displayedStatus == state.message && choices.isEmpty)
+                // Ordinary boundary changes cannot alter an independent workgroup refusal.
+                await Task.yield()
+                #expect(panel.displayedStatus == expected && choices.isEmpty)
             }
             panel.retryButton.performClick(nil)
             panel.retryButton.performClick(nil)
@@ -140,10 +141,9 @@ extension ApplicationTerminationPreparationTests {
     @Test func independentWindowFailureCannotBeOverwrittenByAnOrdinaryRecovery() async {
         let preparation = ApplicationTerminationPreparation { _ in }
         let independent = "工作组窗口尚未恢复。"
-        let ready = await preparation.checkWindows(reason: { independent },
-            boundarySummary: { "窗口已恢复。" }, operation: { false })
+        let ready = await preparation.checkWindows(reason: { independent }, operation: { false })
         #expect(!ready && preparation.failure?.reason == independent)
-        #expect(preparation.windowResult.message(or: "等待恢复", liveSummary: "窗口已恢复。") == independent)
+        #expect(preparation.windowResult.message(or: "等待恢复") == independent)
     }
 
     @Test func recoveryIsIndependentOfSettingsAndRechecksAfterCleanup() async throws {

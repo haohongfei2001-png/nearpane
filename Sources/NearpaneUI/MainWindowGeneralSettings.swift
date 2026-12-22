@@ -146,10 +146,6 @@ struct PublicBoundarySettings: View {
                     }
                 }
             }
-            if boundary.pendingRecoveryCount > 0 && (boundary.recoveringAfterQuit || !boundary.enabled) {
-                Text("还有 \(boundary.pendingRecoveryCount) 个窗口等待恢复。")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
         }
     }
 }

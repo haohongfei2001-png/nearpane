@@ -103,20 +103,15 @@ struct SidebarThicknessSetting: View {
                 .frame(height: previewHeight)
                 .padding(.top, 20).padding(.bottom, 39)
                 .overlay(alignment: .bottom) {
-                    if dragging {
+                    if !dragging {
+                        Text("点按预览图的四边切换停靠位置").font(.caption).foregroundStyle(.secondary).padding(.bottom, 9)
+                    } else {
                         let remaining = max(0, extent - (avoids ? value + DesktopWorkArea.avoidanceClearance : 0))
                         Text(avoids ? "窗口可用\(horizontal ? "高度" : "宽度")约 \(Int(remaining)) pt" : "窗口可与侧栏重叠")
                             .font(.caption).monospacedDigit().foregroundStyle(.secondary).padding(.bottom, 9)
                     }
                 }
             PreferenceGroup {
-                HStack {
-                    Text("停靠位置")
-                    Spacer(minLength: 12)
-                    PlacementOptions(edge: edge, select: select, accent: host.configuration.accent.color)
-                        .frame(maxWidth: 304)
-                }.frame(minHeight: 55)
-                Divider()
                 HStack {
                     Text(horizontal ? "高度" : "宽度")
                     Spacer(minLength: 12)
@@ -170,63 +165,5 @@ struct PlacementSwitch: View {
             Spacer()
             Toggle(title, isOn: $value).labelsHidden().toggleStyle(.switch).controlSize(.small)
         }
-    }
-}
-
-private struct PlacementOptions: View {
-    let edge: SurfaceEdge
-    let select: (SurfaceEdge) -> Void
-    let accent: Color
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorSchemeContrast) private var contrast
-    @PlacementState private var hover: SurfaceEdge?
-
-    private let choices: [(edge: SurfaceEdge, title: String)] = [(.left, "左侧"), (.right, "右侧"), (.top, "上方"), (.bottom, "下方")]
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(choices, id: \.edge) { choice in
-                let active = edge == choice.edge
-                Button {
-                    if !active { select(choice.edge) }
-                } label: {
-                    Text(choice.title)
-                        .font(.system(size: 13, weight: active ? .semibold : .regular))
-                        .foregroundStyle(BoardSymbolStyle(accent: active ? accent : nil, fallback: .primary))
-                        .frame(maxWidth: .infinity, minHeight: 28)
-                        .background {
-                            if active {
-                                Capsule().fill(scheme == .dark ? Color(white: 0.30) : .white)
-                                    .overlay(Capsule().strokeBorder(.primary.opacity(contrast == .increased ? 0.62 : 0.08),
-                                                                  lineWidth: 0.8))
-                                    .shadow(color: .black.opacity(0.09), radius: 2, y: 1)
-                            } else if hover == choice.edge {
-                                Capsule().fill(.primary.opacity(0.05))
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .onHover { inside in
-                    if inside { hover = choice.edge } else if hover == choice.edge { hover = nil }
-                }
-            }
-        }
-        .padding(2)
-        .background(.primary.opacity(scheme == .dark ? 0.09 : 0.05), in: Capsule())
-        .overlay(Capsule().strokeBorder(.primary.opacity(0.06), lineWidth: 0.6))
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: edge)
-        .onMoveCommand { direction in
-            guard direction == .right || direction == .left, let index = choices.firstIndex(where: { $0.edge == edge }) else { return }
-            let next = index + (direction == .right ? 1 : -1)
-            if choices.indices.contains(next) { select(choices[next].edge) }
-        }
-        .accessibilityRepresentation {
-            Picker("停靠位置", selection: Binding(get: { edge }, set: { select($0) })) {
-                ForEach(choices, id: \.edge) { Text($0.title).tag($0.edge) }
-            }.pickerStyle(.segmented)
-        }
-        .accessibilityIdentifier("sidebar-position")
     }
 }

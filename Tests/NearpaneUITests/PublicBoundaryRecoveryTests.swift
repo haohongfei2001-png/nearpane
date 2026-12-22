@@ -253,8 +253,6 @@ struct PublicBoundaryRecoveryTests {
     private func temporarySupport() throws -> URL {
         let support = FileManager.default.temporaryDirectory
             .appendingPathComponent("nearpane-recovery-" + UUID().uuidString, isDirectory: true)
-        // The simulated worker does not call the production worker's load(),
-        // which creates this directory before the setting is first changed.
         try FileManager.default.createDirectory(at: support.appendingPathComponent("PublicBoundary", isDirectory: true),
             withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         return support.resolvingSymlinksInPath().standardizedFileURL
@@ -263,7 +261,7 @@ struct PublicBoundaryRecoveryTests {
     @Test func failedPreferenceSaveRemainsVisibleAcrossWindowUpdatesAndCanBeRetried() async throws {
         let support = try temporarySupport()
         defer { try? FileManager.default.removeItem(at: support) }
-        let boundary = PublicBoundaryAvoidance(support: support, worker: SimulatedBoundaryRecoveryWorker())
+        let boundary = PublicBoundaryAvoidance(support: support, worker: CountingBoundaryWorker())
         let preference = support.appendingPathComponent("PublicBoundary/preferences.json")
         try FileManager.default.createDirectory(at: preference, withIntermediateDirectories: false)
 
@@ -281,142 +279,63 @@ struct PublicBoundaryRecoveryTests {
         #expect(saved["enabled"] as? Bool == false)
     }
 
-    @Test func aPartialQuitKeepsRestoredWindowsAndDoesNotRewriteTheSavedPreference() async throws {
+    @Test func stopInvalidatesQueuedAndInFlightAdjustments() {
+        let signal = PublicBoundaryPreferenceSignal()
+        signal.update(enabled: true, revision: 1)
+        #expect(signal.permits(1))
+        signal.update(enabled: false, revision: 2)
+        signal.update(enabled: true, revision: 1)
+        #expect(!signal.permits(1) && !signal.permits(2))
+        signal.update(enabled: true, revision: 3)
+        #expect(signal.permits(3) && !signal.permits(1))
+    }
+
+    @Test func stopDoesNotAwaitAnExternalWindowOrAcceptLateFeedback() async throws {
         let support = try temporarySupport()
         defer { try? FileManager.default.removeItem(at: support) }
-        let worker = SimulatedBoundaryRecoveryWorker()
+        let worker = CountingBoundaryWorker()
+        await worker.suspendNext()
         let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
-        boundary.setEnabled(true)
-        let preference = support.appendingPathComponent("PublicBoundary/preferences.json")
-        let saved = try Data(contentsOf: preference)
+        let tick = Task { await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true) }
+        while !(await worker.started) { await Task.yield() }
+        boundary.stopForExit()
+        #expect(boundary.managedCount == 0)
+        await worker.release()
+        await tick.value
+        #expect(boundary.managedCount == 0 && boundary.adjustmentIssue == nil)
+        #expect(await boundary.finish())
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
+        #expect(await worker.count == 1)
+    }
 
-        #expect(!(await boundary.finish(processes: [], visibleAreas: [], trusted: true)))
-        #expect(boundary.enabled && boundary.recoveringAfterQuit)
-        #expect(boundary.pendingRecoveryCount == 1)
-        #expect(boundary.status.contains("已恢复窗口保持原位"))
-        #expect(boundary.status.contains("暂不可访问"))
-        #expect(!boundary.status.contains("全屏"))
-        for _ in 0..<3 {
-            await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
-        }
-        let partial = await worker.readback()
-        #expect(partial.originalWindows == ["first"])
-        #expect(partial.adjustments == 0 && partial.pending == ["second"])
-        #expect(try Data(contentsOf: preference) == saved)
-
-        // Turning the setting off is still restoration-only; only an explicit
-        // subsequent enable may resize the already restored first window.
+    @Test func disabledModeTracksOnlyTheCurrentSidebarForReenable() async throws {
+        let support = try temporarySupport()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let screen = ScreenGeometry(id: "main", frame: .init(width: 1440, height: 900),
+                                    visibleFrame: .init(width: 1440, height: 900))
+        var config = HostConfiguration()
+        config.preferredDisplayID = screen.id
+        config.edge = .right
+        let host = HostSession(store: MemoryConfigurationStore(config), provider: UnavailableDesktopProvider(),
+                               includeSampleModules: false)
+        await host.start()
+        defer { host.stop() }
+        let worker = CountingBoundaryWorker()
+        let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
         boundary.setEnabled(false)
-        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
-        #expect(await worker.readback().adjustments == 0)
-        boundary.setEnabled(true)
-        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
-        #expect(!boundary.recoveringAfterQuit)
-        #expect(await worker.readback().adjustments == 1)
-    }
-
-    @Test func backgroundRecoveryNeverCompletesQuitOrOverlooksAnUnconfirmedJournal() async throws {
-        let support = try temporarySupport()
-        defer { try? FileManager.default.removeItem(at: support) }
-        let worker = SimulatedBoundaryRecoveryWorker()
-        let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
-        boundary.setEnabled(true)
-        let preference = support.appendingPathComponent("PublicBoundary/preferences.json")
-        let saved = try Data(contentsOf: preference)
-        #expect(!(await boundary.finish(processes: [], visibleAreas: [], trusted: false)))
-        #expect(boundary.needsPermission)
-        #expect(boundary.status.contains("辅助功能授权") && !boundary.status.contains("全屏"))
-
-        await worker.allowSecondWindow()
-        await worker.setJournalBlocked(true)
-        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
-        #expect(boundary.pendingRecoveryCount == 0 && boundary.recoveringAfterQuit)
-        #expect(boundary.status.contains("恢复记录尚未确认保存"))
-        #expect(!boundary.status.hasPrefix("窗口已恢复"))
-        #expect(boundary.recoverySummary?.contains("恢复记录尚未确认保存") == true)
-        #expect(boundary.recoverySummary?.contains("重试退出") == false)
-        #expect(!(await boundary.finish(processes: [], visibleAreas: [], trusted: true)))
-
-        await worker.setJournalBlocked(false)
-        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
-        #expect(boundary.enabled && boundary.recoveringAfterQuit)
-        #expect(boundary.pendingRecoveryCount == 0 && !boundary.needsPermission)
-        #expect(boundary.status.contains("请重试退出"))
-        #expect(boundary.recoverySummary == "窗口已恢复。")
-        #expect(await worker.readback().adjustments == 0)
-        #expect(try Data(contentsOf: preference) == saved)
-        #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: true))
-        // Host cleanup asks twice; a completed preparation is idempotent.
-        #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: true))
-    }
-
-    @Test func queuedOldRefreshCannotReopenAvoidanceAndFailureReasonsRemainDistinct() {
-        var gate = PublicBoundaryRecoveryGate()
-        let ordinary = gate.allowsAdjustment(enabled: true, preferenceRevision: 1)
-        #expect(ordinary == true)
-        gate.beginRecovery(preferenceRevision: 1)
-        let queuedBeforeQuit = gate.allowsAdjustment(enabled: true, preferenceRevision: 1)
-        let obsoleteBeforeQuit = gate.allowsAdjustment(enabled: true, preferenceRevision: 0)
-        let explicitlyDisabled = gate.allowsAdjustment(enabled: false, preferenceRevision: 2)
-        let queuedBeforeDisable = gate.allowsAdjustment(enabled: true, preferenceRevision: 1)
-        let explicitlyEnabled = gate.allowsAdjustment(enabled: true, preferenceRevision: 3)
-        #expect(queuedBeforeQuit == false)
-        #expect(obsoleteBeforeQuit == nil)
-        #expect(explicitlyDisabled == false)
-        #expect(queuedBeforeDisable == nil)
-        #expect(explicitlyEnabled == true)
-
-        #expect(PublicBoundaryRecoveryReason.fullscreen.message(count: 1).contains("全屏"))
-        #expect(PublicBoundaryRecoveryReason.inaccessible.message(count: 1).contains("暂不可访问"))
-        #expect(PublicBoundaryRecoveryReason.writeFailed.message(count: 1).contains("未接受"))
-        for reason in PublicBoundaryRecoveryReason.allCases where reason != .fullscreen {
-            #expect(!reason.message(count: 1).contains("全屏"))
+        boundary.start(host: host)
+        for x in [1200.0, 1160.0] {
+            boundary.setPresentationFrames([screen.id: .init(x: x, width: 1440 - x, height: 300)],
+                                           screens: [screen], fullscreenDisplays: [])
+            let area = try #require(boundary.committedWorkArea(on: screen.id))
+            #expect(area.x + area.width == x - DesktopWorkArea.avoidanceClearance)
         }
+        await Task.yield()
+        #expect(await worker.count == 0)
+        boundary.stopForExit()
     }
 
-    @Test func systemOverviewAndUnknownPauseRecoveryUntilOrdinaryDesktopReturns() async throws {
-        let support = try temporarySupport()
-        defer { try? FileManager.default.removeItem(at: support) }
-        let worker = SimulatedBoundaryRecoveryWorker()
-        let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
-        boundary.setEnabled(true)
-        let saved = try Data(contentsOf: support.appendingPathComponent("PublicBoundary/preferences.json"))
-        await worker.allowSecondWindow()
-        await worker.setDesktop(.exposed)
-        let quitDuringOverview = await boundary.finish(processes: [], visibleAreas: [], trusted: true)
-        #expect(!quitDuringOverview)
-        #expect(boundary.pendingRecoveryCount == 2 && boundary.recoveringAfterQuit)
-        #expect(await worker.readback().originalWindows.isEmpty)
-
-        await worker.setDesktop(.unknown)
-        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
-        #expect(await worker.readback().originalWindows.isEmpty)
-        #expect(boundary.pendingRecoveryCount == 2)
-        await worker.setDesktop(.ordinary)
-        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
-        let restored = await worker.readback()
-        #expect(restored.originalWindows == ["first", "second"])
-        #expect(restored.adjustments == 0 && restored.pending.isEmpty)
-        #expect(boundary.enabled && boundary.recoveringAfterQuit)
-        #expect(try Data(contentsOf: support.appendingPathComponent("PublicBoundary/preferences.json")) == saved)
-        let retryQuit = await boundary.finish(processes: [], visibleAreas: [], trusted: true)
-        #expect(retryQuit)
-    }
-
-    @Test func ordinaryOwnedWindowsFinishInOneQuitWithoutAnotherRefresh() async throws {
-        let support = try temporarySupport()
-        defer { try? FileManager.default.removeItem(at: support) }
-        let worker = SimulatedBoundaryRecoveryWorker()
-        let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
-        await worker.allowSecondWindow()
-        let finished = await boundary.finish(processes: [], visibleAreas: [], trusted: true)
-        let restored = await worker.readback()
-        #expect(finished)
-        #expect(restored.originalWindows == ["first", "second"])
-        #expect(restored.pending.isEmpty && restored.adjustments == 0)
-    }
-
-    @Test func aLaterSaveRefusalReopensAvoidanceSettingsWithoutMovingRestoredWindows() async throws {
+    @Test func aLaterSaveRefusalResumesOnlyTheCurrentBoundary() async throws {
         let support = try temporarySupport()
         defer { try? FileManager.default.removeItem(at: support) }
         let configuration = support.appendingPathComponent("host-configuration.json")
@@ -426,39 +345,31 @@ struct PublicBoundaryRecoveryTests {
         await host.start()
         defer { host.stop() }
         // A real failed atomic write leaves the current workspace choice in
-        // memory and makes the quit-time retry refuse, after windows restored.
+        // memory and makes the quit-time retry refuse, after avoidance stops.
         try FileManager.default.removeItem(at: configuration)
         try FileManager.default.createDirectory(at: configuration, withIntermediateDirectories: false)
         #expect(await host.updateWorkspacePreferences { $0.excludedApps.insert("org.example.retained-choice") } == false)
-        let worker = SimulatedBoundaryRecoveryWorker()
-        await worker.allowSecondWindow()
+        let worker = CountingBoundaryWorker()
         let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
         boundary.setEnabled(true)
         let preference = support.appendingPathComponent("PublicBoundary/preferences.json")
         let savedPreference = try Data(contentsOf: preference)
         boundary.start(host: host)
-        #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: true))
+        #expect(await boundary.finish())
         #expect(await host.stopAfterSavingConfiguration() == false)
         #expect(host.isRunning && host.configurationSaveFailed)
         #expect(host.unsavedWorkspacePreferences?.excludedApps.contains("org.example.retained-choice") == true)
 
-        // The production rollback calls this only after its finish/drain awaits
-        // have returned. It must unlock controls without reapplying avoidance.
         boundary.resumeAfterCancelledQuit()
         await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
-        let recovered = await worker.readback()
-        #expect(boundary.enabled && boundary.recoveringAfterQuit)
-        #expect(recovered.originalWindows == ["first", "second"] && recovered.adjustments == 0)
+        #expect(boundary.enabled && !boundary.userPaused)
+        #expect(await worker.count > 0)
         #expect((try? Data(contentsOf: preference)) == savedPreference)
-
         boundary.setEnabled(false)
-        #expect(!boundary.enabled && !boundary.recoveringAfterQuit && boundary.settingsIssue == nil)
+        let stopped = await worker.count
         await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
-        #expect(await worker.readback().adjustments == 0)
-        boundary.setEnabled(true)
-        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
-        #expect(await worker.readback().adjustments == 2)
-        #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: true))
+        #expect(await worker.count == stopped)
+        #expect(await boundary.finish())
     }
 
     @Test func desktopGateRejectsStaleOrFutureOrdinaryObservationsAndChangesGeneration() {
@@ -707,65 +618,17 @@ struct PublicBoundaryRecoveryTests {
     }
 }
 
-/// The same production Host methods run against a small controllable worker:
-/// one ordinary window restores immediately, one remains temporarily unreadable.
-private actor SimulatedBoundaryRecoveryWorker: PublicBoundaryWorking {
-    struct Readback: Sendable {
-        let originalWindows: Set<String>
-        let pending: Set<String>
-        let adjustments: Int
-    }
-    private var gate = PublicBoundaryRecoveryGate()
-    private var pending: Set<String> = ["first", "second"]
-    private var originalWindows = Set<String>()
-    private var adjustments = 0
-    private var secondAccessible = false
-    private var journalBlocked = false
-    private var desktop = MissionControlVisibility.ordinary
-    private var desktopGate = PublicBoundaryDesktopGate()
-
-    func allowSecondWindow() { secondAccessible = true }
-    func setJournalBlocked(_ value: Bool) { journalBlocked = value }
-    func setDesktop(_ value: MissionControlVisibility) { desktop = value }
-    func readback() -> Readback { .init(originalWindows: originalWindows, pending: pending, adjustments: adjustments) }
-
+private actor CountingBoundaryWorker: PublicBoundaryWorking {
+    private(set) var count = 0
+    private var suspend = false
+    private var wait: CheckedContinuation<Void, Never>?
+    var started: Bool { wait != nil }
+    func suspendNext() { suspend = true }
+    func release() { wait?.resume(); wait = nil }
     func tick(processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation], visibleAreas: [SurfaceRect],
-              enabled: Bool, preferenceRevision: UInt64, trusted: Bool) -> PublicBoundaryReport {
-        guard let adjust = gate.allowsAdjustment(enabled: enabled, preferenceRevision: preferenceRevision) else {
-            return report(trusted: trusted)
-        }
-        if trusted && ordinaryDesktop() {
-            if adjust {
-                adjustments += originalWindows.count
-                pending.formUnion(originalWindows)
-                originalWindows.removeAll()
-            } else { restoreAccessibleWindows() }
-        }
-        return report(trusted: trusted)
-    }
-
-    func finish(processes: [PublicBoundaryProcess], visibleAreas: [SurfaceRect],
-                preferenceRevision: UInt64, trusted: Bool) -> PublicBoundaryReport {
-        gate.beginRecovery(preferenceRevision: preferenceRevision)
-        if trusted && ordinaryDesktop() { restoreAccessibleWindows() }
-        return report(trusted: trusted)
-    }
-
-    private func restoreAccessibleWindows() {
-        for key in pending where key == "first" || secondAccessible {
-            pending.remove(key); originalWindows.insert(key)
-        }
-    }
-
-    private func ordinaryDesktop() -> Bool {
-        desktopGate.observe((desktop, "controlled-worker", 1, 1.01), now: 1.02)
-    }
-
-    private func report(trusted: Bool) -> PublicBoundaryReport {
-        let message = desktop != .ordinary ? PublicBoundaryRecoveryReason.desktopUnavailable.message(count: pending.count) :
-            journalBlocked ? "窗口恢复记录尚未确认保存。" :
-            !trusted ? "等待辅助功能授权，以恢复尚未还原的窗口。" :
-            pending.isEmpty ? "窗口已还原。" : PublicBoundaryRecoveryReason.inaccessible.message(count: pending.count)
-        return .init(managed: pending.count, pending: pending.count, message: message, recoveryBlocked: journalBlocked)
+              enabled: Bool, preferenceRevision: UInt64, trusted: Bool) async -> PublicBoundaryReport {
+        count += 1
+        if suspend { suspend = false; await withCheckedContinuation { wait = $0 } }
+        return .init(managed: 2, message: "late", unavailable: 1)
     }
 }
