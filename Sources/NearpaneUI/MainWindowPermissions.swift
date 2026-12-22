@@ -87,7 +87,7 @@ struct MainWindowPermissions: View {
                 }.accessibilityIdentifier(identifier + "-open-application")
             } else if state.needsAuthorization {
                 Button(permissions.authorizationActionTitle(for: requirement.id)) {
-                    Task { await permissions.authorize(requirement.id) }
+                    permissions.beginAuthorization(requirement.id)
                 }.accessibilityIdentifier(identifier + "-action")
             } else if state == .unavailable {
                 Button("重新检查") { Task { await permissions.refresh() } }

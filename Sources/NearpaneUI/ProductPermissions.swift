@@ -429,16 +429,30 @@ public final class ProductPermissions {
         return (source() + installationRequirements + (managementSource?() ?? [])).first { $0.id == permission }
     }
 
+    // Bind the tap to the page that displayed it before yielding the main actor.
+    @discardableResult
+    func beginAuthorization(_ permission: ProductPermission) -> Task<Void, Never> {
+        let page = guidanceGeneration
+        return Task { @MainActor [weak self] in
+            guard let self, page == guidanceGeneration else { return }
+            await authorize(permission)
+        }
+    }
+
     public func authorize(_ permission: ProductPermission) async {
-        guard source != nil, requirements.contains(where: { $0.id == permission }),
+        guard source != nil, !Task.isCancelled, requirements.contains(where: { $0.id == permission }),
               !requesting.contains(permission) else { return }
         let currentLifecycle = lifecycle
         requesting.insert(permission)
         defer { if lifecycle == currentLifecycle { requesting.remove(permission) } }
+        let page = guidanceGeneration
         // Never trust a button drawn before the user granted permission in
         // System Settings or in another module's original native prompt.
         let live = await read(permission)
-        guard lifecycle == currentLifecycle, let requirement = actionableRequirement(permission) else { return }
+        // A still-enabled module can keep the permission actionable even after
+        // “Later” or a close/reopen. Retire only requests not handed to macOS yet.
+        guard !Task.isCancelled, lifecycle == currentLifecycle, page == guidanceGeneration,
+              let requirement = actionableRequirement(permission) else { return }
         guard live.needsAuthorization else { await refresh(); return }
         let useSettings = live == .denied || requested.contains(permission)
         requested.insert(permission)
