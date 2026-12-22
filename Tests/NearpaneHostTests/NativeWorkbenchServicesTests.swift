@@ -7,6 +7,55 @@ import NearpaneCore
 
 @MainActor struct NativeWorkbenchServicesTests {
     #if DEBUG && canImport(SaytileKit) && canImport(RiftletCore)
+    private func modulePanel(_ host: HostSession, modules: EmbeddedModules, compact: Bool) -> NSPanel {
+        let size = compact ? CGSize(width: 740, height: 520) : CGSize(width: 920, height: 660)
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
+        let panel = NSPanel(contentRect: CGRect(origin: origin, size: size),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        let nav = SettingsNavigation()
+        nav.showModules()
+        let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
+            previewExposure: SettingsPreviewExposure(), navigation: nav, domains: modules, placementChanged: {})
+        let view = NSHostingView(rootView: settings.frame(width: size.width, height: size.height)
+            .environment(\.accessibilityEnabled, true))
+        view.sizingOptions = []
+        panel.contentView = view
+        panel.orderFront(nil)
+        view.layoutSubtreeIfNeeded()
+        return panel
+    }
+
+    @Test(arguments: [true, false])
+    func availableModuleOffersInstallAfterLeavingTheVisibleRows(compact: Bool) async throws {
+        _ = NSApplication.shared
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let installation = OfficialModuleStore(root: base.appendingPathComponent("Modules"),
+            catalog: nil, hostBuild: PublicReleasePreset.build)
+        let modules = EmbeddedModules(support: base.appendingPathComponent("Nearpane"),
+                                      testSession: base, installation: installation)
+        let id = BuiltinCatalog.screenshots
+        var config = HostConfiguration()
+        config.modules = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.voice, id]
+            .map { .init(id: $0, enabled: $0 != id) }
+        let host = modules.makeHost(store: MemoryConfigurationStore(config))
+        await host.start()
+        defer { if host.isRunning { host.stop() } }
+        let panel = modulePanel(host, modules: modules, compact: compact)
+        defer { panel.orderOut(nil); panel.close() }
+        let key = "module-download-" + id
+        try #require(try await SettingsModuleLifecycleAcceptance.offersReinstall(id, in: panel))
+        let frame = try #require(UnifiedWorkbenchAcceptance.nativeControlFrame(key, in: panel))
+        #expect(panel.frame.contains(frame))
+        #expect(!UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("module-actions-" + id, in: panel))
+        #expect(!installation.isInstalled(id))
+        host.stop()
+        await modules.finishStopping(restoreWindows: false)
+    }
+
     @Test(arguments: [true, false], [false, true])
     func disabledHistoryIsReachableBeyondTheVisibleModuleRows(compact: Bool, both: Bool) async throws {
         _ = NSApplication.shared
@@ -45,24 +94,10 @@ import NearpaneCore
         defer { board.releaseGlobally() }
         let before = try writingFiles()
         try #require(!before.isEmpty)
-        let size = compact ? CGSize(width: 740, height: 520) : CGSize(width: 920, height: 660)
-        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
-        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
-        let panel = NSPanel(contentRect: CGRect(origin: origin, size: size),
-            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.isReleasedWhenClosed = false
-        panel.hidesOnDeactivate = false
+        let panel = modulePanel(host, modules: modules, compact: compact)
         defer { panel.orderOut(nil); panel.close() }
-        let nav = SettingsNavigation()
-        nav.showModules()
-        let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
-            previewExposure: SettingsPreviewExposure(), navigation: nav, domains: modules, placementChanged: {})
-        let view = NSHostingView(rootView: settings.frame(width: size.width, height: size.height)
-            .environment(\.accessibilityEnabled, true))
-        view.sizingOptions = []
-        panel.contentView = view
-        panel.orderFront(nil)
-        view.layoutSubtreeIfNeeded()
+        let view = try #require(panel.contentView)
+        let size = view.bounds.size
         let key = "module-history-" + id
         let liveTarget = both ? BuiltinCatalog.screenshots : BuiltinCatalog.tasks
         for target in [key, "module-open-" + liveTarget, "module-enabled-" + id, key] {

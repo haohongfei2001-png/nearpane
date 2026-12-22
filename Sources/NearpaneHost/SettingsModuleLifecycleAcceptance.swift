@@ -426,9 +426,9 @@ enum SettingsModuleLifecycleAcceptance {
                 && !modules.tray.active && !modules.tray.connected
                 && removalSaved.modules.contains { $0.id == BuiltinCatalog.screenshots && !$0.enabled },
             ["userPayloadSHA256": remainingPayloads, "installedContainerRemoved": removed])
-        try require("removed-module-offers-install-control", await waitUntil {
-            has("module-download-" + BuiltinCatalog.screenshots) && !has("module-actions-" + BuiltinCatalog.screenshots)
-        })
+        let offered = try await offersReinstall(BuiltinCatalog.screenshots, in: window)
+        try require("removed-module-offers-install-control", offered)
+        try await image("lifecycle-available-after-removal")
         try await action("settings-nav-memoArchive", "uninstalled-warehouse-recovers") {
             navigation.selectedSectionIdentifier == "library" && navigation.selectedPageIdentifier != "screenshotArchive"
         }
@@ -481,6 +481,17 @@ enum SettingsModuleLifecycleAcceptance {
             }
         }
         return values
+    }
+
+    static func offersReinstall(_ id: String, in window: NSWindow) async throws -> Bool {
+        // Uninstall moves this item from Enabled into a different lazy grid.
+        // Inspect the real action in its new row without triggering a download.
+        let button = "module-download-" + id
+        try await revealControl(button, in: window)
+        return await waitUntil {
+            UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier(button, in: window) &&
+            !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("module-actions-" + id, in: window)
+        }
     }
 
     static func revealControl(_ id: String, in window: NSWindow) async throws {
