@@ -30,6 +30,86 @@ struct DotWebPanelTests {
         #expect(renderer.events.last == "stop")
     }
 
+    private func fill(_ pipe: Pipe) throws -> Int {
+        let fd = pipe.fileHandleForWriting.fileDescriptor
+        try #require(fcntl(fd, F_GETFL) & O_NONBLOCK != 0)
+        var total = 0
+        for size in [512, 1] {
+            let bytes = [UInt8](repeating: 0x20, count: size)
+            while total < 2_000_000 {
+                let n = Darwin.write(fd, bytes, size)
+                if n == -1 { try #require(errno == EAGAIN); break }
+                try #require(n > 0)
+                total += n
+            }
+        }
+        try #require(total > 0 && total < 2_000_000)
+        return total
+    }
+
+    private func readAvailable(_ pipe: Pipe) throws -> (Data, Bool) {
+        let fd = pipe.fileHandleForReading.fileDescriptor
+        try #require(fcntl(fd, F_SETFL, O_NONBLOCK) == 0)
+        var bytes = [UInt8](repeating: 0, count: 4096)
+        var result = Data()
+        while true {
+            let n = Darwin.read(fd, &bytes, 4096)
+            if n == 0 { return (result, true) }
+            if n == -1 { try #require(errno == EAGAIN); return (result, false) }
+            result.append(contentsOf: bytes.prefix(n))
+        }
+    }
+
+    @Test func stalledRendererCoalescesFramesButKeepsTheVoiceStopBoundary() async throws {
+        let pipe = Pipe()
+        let channel = try #require(DotBoardCommands(pipe.fileHandleForWriting) { Issue.record("unexpected renderer failure") })
+        defer { channel.close() }
+        for turn in 1...2 {
+            let size = try fill(pipe)
+            try #require(channel.send("board 1 2 300 400"))
+            try #require(channel.send("hide"))
+            for x in 1...2000 {
+                guard channel.send("board \(x) \(turn) 310 410") else { Issue.record("lost frame"); return }
+            }
+            let blocked = try readAvailable(pipe)
+            #expect(blocked.0.count == size && !blocked.1)
+            let expected = Data("hide\nboard 2000 \(turn) 310 410\n".utf8)
+            var bytes = Data()
+            for _ in 0..<100 where bytes.count < expected.count {
+                try await Task.sleep(for: .milliseconds(5))
+                bytes.append(try readAvailable(pipe).0)
+            }
+            #expect(bytes == expected)
+        }
+        channel.close(quit: true)
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(try readAvailable(pipe).0 == Data("quit\n".utf8))
+    }
+
+    @Test func rendererBackpressureCannotVetoQuitAndDeadReaderDoesNotRaiseSIGPIPE() async throws {
+        let pipe = Pipe()
+        let channel = try #require(DotBoardCommands(pipe.fileHandleForWriting) { Issue.record("late failure") })
+        let size = try fill(pipe)
+        try #require(channel.send("board 0 0 300 400"))
+        channel.close(quit: true)
+        #expect(!channel.send("hide"))
+        let bytes = try readAvailable(pipe)
+        #expect(bytes.0.count == size)
+        var eof = bytes.1
+        for _ in 0..<100 where !eof {
+            try await Task.sleep(for: .milliseconds(5))
+            let next = try readAvailable(pipe)
+            #expect(next.0.isEmpty)
+            eof = next.1
+        }
+        #expect(eof)
+        let other = Pipe()
+        let dead = try #require(DotBoardCommands(other.fileHandleForWriting) { Issue.record("synchronous failure") })
+        try other.fileHandleForReading.close()
+        #expect(!dead.send("board 0 0 300 400"))
+        dead.close()
+    }
+
     @Test func onlyUseBundledRendererAndRejectInvalidFrames() {
         #expect(DotChromiumPanel.executable(in: .main) == nil)
         for size in [CGSize(width: 127, height: 400), CGSize(width: 240, height: 95),

@@ -3,12 +3,93 @@ import SwiftUI
 import Darwin
 import NearpaneCore
 
+/// The renderer may stop reading stdin. Never let a full pipe stall AppKit,
+/// especially during host termination. Each short line fits one atomic pipe write.
+@MainActor final class DotBoardCommands {
+    private let writer: FileHandle
+    private let failed: () -> Void
+    private var writable: DispatchSourceWrite?
+    private var waiting = false
+    private var closed = false
+    private var needsHide = false
+    private var frame: String?
+
+    init?(_ writer: FileHandle, failed: @escaping () -> Void) {
+        let fd = writer.fileDescriptor
+        let flags = fcntl(fd, F_GETFL)
+        guard flags != -1, fcntl(fd, F_SETNOSIGPIPE, 1) == 0,
+              fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0 else { return nil }
+        self.writer = writer
+        self.failed = failed
+    }
+
+    func send(_ line: String) -> Bool {
+        guard !closed else { return false }
+        if line == "hide" {
+            needsHide = true
+            frame = nil
+        } else {
+            guard line.hasPrefix("board "), line.utf8.count < 512, !line.contains("\n") else { return false }
+            frame = line
+        }
+        return waiting || drain()
+    }
+
+    private func drain() -> Bool {
+        guard !closed else { return false }
+        // Never merge away a hide: the renderer must release voice capture
+        // even if the panel is reopened before the reader recovers.
+        while let line = needsHide ? "hide" : frame {
+            let bytes = Array((line + "\n").utf8)
+            let count = Darwin.write(writer.fileDescriptor, bytes, bytes.count)
+            if count == bytes.count {
+                if needsHide { needsHide = false } else { frame = nil }
+                continue
+            }
+            guard count == -1, errno == EAGAIN || errno == EINTR else {
+                close()
+                return false
+            }
+            if writable == nil {
+                let source = DispatchSource.makeWriteSource(fileDescriptor: writer.fileDescriptor, queue: .main)
+                source.setEventHandler { [weak self] in
+                    guard let self, !self.closed else { return }
+                    if !self.drain() { self.failed() }
+                }
+                source.setCancelHandler { [writer] in try? writer.close() }
+                writable = source
+            }
+            if !waiting { waiting = true; writable?.resume() }
+            return true
+        }
+        if waiting { waiting = false; writable?.suspend() }
+        return true
+    }
+
+    func close(quit: Bool = false) {
+        guard !closed else { return }
+        closed = true
+        if quit {
+            let line = Array("quit\n".utf8)
+            _ = Darwin.write(writer.fileDescriptor, line, line.count)
+        }
+        // EOF is also a quit request in main.cjs. Discard unsent geometry.
+        if let writable {
+            writable.cancel()
+            if !waiting { writable.resume() }
+            self.writable = nil
+        } else {
+            try? writer.close()
+        }
+    }
+}
+
 /// Use only the component embedded in this build. No installed browser, user-supplied
 /// executable, network listener or account data crosses the host boundary.
 @MainActor final class DotChromiumPanel: DotPanelLifecycle {
     static let shared = DotChromiumPanel()
     private var process: Process?
-    private var input: FileHandle?
+    private var input: DotBoardCommands?
     private var shown = false
     private var lastShow = ""
     private weak var boardOwner: DotBoardAnchorView?
@@ -45,8 +126,11 @@ import NearpaneCore
             guard let executable = Self.executable(in: .main) else { return false }
             let child = Process()
             let pipe = Pipe()
-            let writer = pipe.fileHandleForWriting
-            guard fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1) != -1 else { return false }
+            guard let commands = DotBoardCommands(pipe.fileHandleForWriting, failed: { [weak self] in
+                guard let self, shown else { return }
+                shown = false
+                boardOwner?.failed()
+            }) else { return false }
             child.executableURL = executable
             child.arguments = ["--nearpane-board"]
             child.standardInput = pipe
@@ -66,36 +150,29 @@ import NearpaneCore
                     }
                 }
             }
-            do { try child.run() } catch { return false }
-            input = writer
+            do { try child.run() } catch { commands.close(); return false }
+            input?.close()
+            input = commands
             process = child
         }
-        shown = send(lastShow)
+        shown = input?.send(lastShow) == true
         return shown
     }
 
     func hide() {
         boardOwner = nil
-        if isVisible { _ = send("hide") }
+        if isVisible { _ = input?.send("hide") }
         shown = false
     }
 
     func stop() {
         boardOwner = nil
-        if process?.isRunning == true { _ = send("quit") }
-        try? input?.close()
+        input?.close(quit: process?.isRunning == true)
         input = nil
         process = nil
         shown = false
     }
 
-    private func send(_ command: String) -> Bool {
-        guard let input else { return false }
-        do {
-            try input.write(contentsOf: Data((command + "\n").utf8))
-            return true
-        } catch { return false }
-    }
 }
 
 /// The native board owns selection, layout and visibility. The sandboxed
