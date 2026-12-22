@@ -111,6 +111,12 @@ struct NearpaneGettingStarted: View {
         topic(language.text("切换工具", "Switch tools"),
               language.text("在「模块」中启用或停用工具。点侧栏按钮打开，再点一次收起。截图时点 × 取消。播放音乐时，空闲侧栏会显示音乐板。",
                 "Turn tools on or off under 模块. Click a sidebar button to open a tool and click again to collapse it. Click × to cancel capture. Music appears during playback when the sidebar is idle."))
+        topic(language.text("语音板", "Voice board"),
+              language.text("打开语音板不会开始录音。点收音键开始，切到其他板时右键点波形即可暂停。点复制可取当前整段文字。",
+                "Opening the voice board does not start recording. Click the microphone to begin. On another board, right-click the waveform to pause. Copy takes the whole current paragraph."))
+        topic(language.text("dot 对话", "Chat with dot"),
+              language.text("在「设置 → 通用」开启 dot 按钮。点按打开网页并登录，右键打开本地截图草稿。网页使用麦克风后，收起会结束录音并关闭该页面。",
+                "Enable dot under 设置 → 通用. Click to sign in on the web, or right-click for a local screenshot draft. After granting microphone access, hiding the page stops recording and closes it."))
         topic(language.text("权限与附加", "Permissions and attachments"),
               language.text("辅助功能用于窗口避让和全屏识别，屏幕录制用于主动截图。浏览器与播放器分别授权。回到这里检查状态。网页附加不可用时，可以直接拖入图片。",
                 "Accessibility (辅助功能) lets Nearpane adjust windows and detect full screen. Screen Recording (屏幕录制) enables capture. Approve browser and player access separately. Return here to check status. If a web attachment fails, drag the image into your draft."))
@@ -121,8 +127,8 @@ struct NearpaneGettingStarted: View {
               language.text("共享前从「设置 → 关于与更新」打开「演示模式」，隐藏侧栏和主窗口。请自行检查其他应用和已经共享的画面。",
                 "Before sharing, choose 演示模式 in 设置 → 关于与更新 to hide the sidebar and main window. Check other apps and anything already shared separately."))
         topic(language.text("保存与重装", "Back up, uninstall or reinstall"),
-              language.text("先在「设置 → 关于与更新」的「数据与存储」备份资料。正常退出后，在「应用程序」中将 Nearpane 移到废纸篓。移除应用会保留本机资料。重装时把官网安装包中的 Nearpane 拖回「应用程序」。",
-                "Back up under 数据与存储 in 设置 → 关于与更新. Quit normally and move Nearpane from Applications to the Trash. This leaves local data in place. To reinstall, drag Nearpane from the official download back into Applications."))
+              language.text("先在「设置 → 关于与更新」的「数据与存储」备份资料。此备份不含语音板录音和转写。正常退出后，在「应用程序」中将 Nearpane 移到废纸篓。移除应用会保留本机资料。重装时把官网安装包中的 Nearpane 拖回「应用程序」。",
+                "Back up under 数据与存储 in 设置 → 关于与更新. Voice recordings and transcripts are excluded. Quit normally and move Nearpane from Applications to the Trash. This leaves local data in place. To reinstall, drag Nearpane from the official download back into Applications."))
         topic(language.text("启动异常", "Trouble starting"),
               language.text("如果能打开「设置 → 关于与更新」，请查看「启动诊断」。无法启动时可从官网重新安装，保留现有数据目录。",
                 "If Settings opens, choose 关于与更新 → 启动诊断. Otherwise reinstall from the official site, leaving your existing data folder intact."))

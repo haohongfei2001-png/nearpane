@@ -59,7 +59,13 @@ import NearpaneCore
             hostBuild: PublicReleasePreset.build)
         let modules = EmbeddedModules(support: root, testSession: root, candidate: true, installation: installation)
         #expect(modules.workRect == nil && modules.windowPreviews.currentDesktop == nil)
+        #if canImport(NearpaneVoice)
+        #expect(modules.factories.keys.contains(BuiltinCatalog.voice))
+        #expect(!PublicReleasePreset.initiallyEnabled.contains(BuiltinCatalog.voice))
+        #expect(!modules.voice.active && !modules.voice.isListening)
+        #else
         #expect(!modules.factories.keys.contains(BuiltinCatalog.voice))
+        #endif
         #expect(!modules.factories.keys.contains(BuiltinCatalog.desktop))
         #expect(modules.notebook.updateContinuousText("停用页面仍须保留的内容", asynchronously: true))
         #expect(await modules.updateRelaunchBlock() == nil)
@@ -69,6 +75,10 @@ import NearpaneCore
         #expect(await modules.prepareStageWindowShutdown())
         #expect(modules.windowShutdownIssue == nil)
         await modules.finishStopping()
+        #if canImport(NearpaneVoice)
+        #expect(!modules.voice.active && !modules.voice.isListening)
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("Voice/Saytile.sqlite").path))
+        #endif
     }
 
     @Test func aHealthyNotebookDoesNotWriteOrBlockNormalShutdown() async throws {

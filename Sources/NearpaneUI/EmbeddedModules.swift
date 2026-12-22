@@ -305,8 +305,8 @@ public final class EmbeddedModules {
             return "请先暂停收音，并等待语音处理或播放结束，再继续安装。"
         }
         #endif
-        // Stable waits for capture work. Ordinary avoidance owns no window
-        // restoration and the separate Voice/Spaces session is not involved.
+        // Embedded capture and voice both participate above. Ordinary avoidance
+        // has no restoration step. Only experimental window sessions continue.
         guard installation == nil, !PublicReleasePreset.isActive else { return nil }
         if windowPreviews.currentDesktop?.stageEngine.holdsDispatch == true {
             return "窗口可见性仍由当前会话持有，恢复读回后才可继续安装。"
