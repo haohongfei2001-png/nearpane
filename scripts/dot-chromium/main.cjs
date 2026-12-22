@@ -57,7 +57,7 @@ function fitLogin() {
 const active = () => popup || root
 
 let voiceEpoch = 0, micAllowed = false, asking = false
-function canAsk(wc) {
+function isActiveChat(wc) {
   return !quitting && root && active() === root && root.painted && !root.login &&
     !root.paintingError && root.webContents === wc && !wc.isDestroyed() && panel.isVisible()
 }
@@ -76,7 +76,7 @@ async function requestSystemAudio() {
 }
 async function grantAudio(wc, permission, details) {
   const epoch = voiceEpoch
-  const eligible = () => epoch === voiceEpoch && canAsk(wc) &&
+  const eligible = () => epoch === voiceEpoch && isActiveChat(wc) &&
     voiceAllowed(wc.getURL(), permission, details)
   if (!eligible() || asking) return false
   if (micAllowed) {
@@ -184,12 +184,17 @@ function command(line) {
   const [x, y, width, height] = line.slice(5).split(' ').map(Number)
   if (width >= 320 && width <= 1800 && height >= 260 && height <= 3000) show({ x, y, width, height })
 }
+function compactBar(page) {
+  return !popup && !page.login && !page.hint && !page.stalled && !page.slow &&
+    (message === '附件已保存' || (!message && micAllowed))
+}
 function layout() {
   if (quitting || !root) return
   const page = active()
   const [width, height] = panel.getContentSize()
   const hasBar = (inBoard && page.login) || page.hint || message || page.slow || page.stalled || popup || micAllowed
-  const top = hasBar ? (width < 300 ? 56 : 40) : 0
+  const compact = compactBar(page)
+  const top = !hasBar ? 0 : compact && width >= 186 ? 36 : width < 300 ? 56 : 40
   page.setBounds({ x: 0, y: top, width, height: Math.max(1, height - top) })
   if (inBoard && !page.webContents.isDestroyed()) {
     // Preserve the mobile layout at narrow board widths, without site scripts.
@@ -202,10 +207,13 @@ function render() {
   const page = active()
   fitLogin()
   const provider = inBoard && page.login ? [page.host, page.hint].filter(Boolean).join(' · ') : page.hint
-  const notice = message || page.stalled || page.slow || provider || (micAllowed ? '已允许麦克风' : '')
-  const label = micAllowed ? '停止并重载' : message ? '知道了' : popup ? '返回上一步' : page.paintingError ? '重新打开' : page.hint || page.stalled ? '重新开始' : notice ? '返回 dot' : ''
+  // A microphone grant outlives a call. It is not a recording indicator.
+  const notice = message || page.stalled || page.slow || provider || (micAllowed ? '本页可用麦克风' : '')
+  const label = message ? '知道了' : micAllowed ? '撤销并重载' : popup ? '返回上一步' : page.paintingError ? '重新打开' : page.hint || page.stalled ? '重新开始' : notice ? '返回 dot' : ''
   panel.setTitle(page.host ? 'dot · ' + page.host : 'Nearpane · dot')
-  if (ready) panel.webContents.send('dot-status', notice || (popup ? '登录' : '正在打开 dot…'), label, !page.painted && !page.paintingError, micAllowed)
+  const action = message ? 'dismiss' : micAllowed ? 'revoke' : 'back'
+  if (ready) panel.webContents.send('dot-status', notice || (popup ? '登录' : '正在打开 dot…'),
+    label, !page.painted && !page.paintingError, action, compactBar(page))
   page.setVisible(page.painted)
   layout()
 }
@@ -248,6 +256,24 @@ function notify(text) {
   message = text
   render()
 }
+// Edit only in the active conversation. The renderer performs the command
+// itself; the host never reads the selection or the system clipboard.
+function editMenu(wc, { isEditable, editFlags = {}, frameURL }) {
+  const current = () => isActiveChat(wc) && wc.focusedFrame === wc.mainFrame &&
+    wc.getURL() === frameURL && trusted(frameURL) && new URL(frameURL).origin === new URL(home).origin
+  if (!current()) return
+  const items = []
+  for (const [id, label] of [['undo','撤销'], ['redo','重做'], ['cut','剪切'],
+    ['copy','复制'], ['paste','粘贴'], ['selectAll','全选']]) {
+    if (!isEditable && id !== 'copy') continue
+    const enabled = !!editFlags['can' + id[0].toUpperCase() + id.slice(1)]
+    if (!isEditable && !enabled) continue
+    if (isEditable && (id === 'cut' || id === 'selectAll')) items.push({ type: 'separator' })
+    items.push({ id, label, enabled, click() { if (enabled && current()) wc[id]() } })
+  }
+  if (items.some(item => item.enabled)) return Menu.buildFromTemplate(items)
+}
+
 function createPage(options = {}, child = false) {
   // Preserve Chromium's supplied opener and request; a child occupies the
   // existing content area and never creates a second system window.
@@ -258,6 +284,14 @@ function createPage(options = {}, child = false) {
   const page = new WebContentsView(child ? { webPreferences, webContents: options.webContents } : { webPreferences })
   const wc = page.webContents
   if (inBoard) page.setBorderRadius(15)
+  if (inBoard && !child) {
+    wc.on('context-menu', (_, params) => editMenu(wc, params)?.popup({ window: panel }))
+    // Visual zoom pans inside the same board without changing the layout
+    // viewport or persisting a larger origin-wide text zoom.
+    wc.on('did-finish-load', () => {
+      if (!wc.isDestroyed()) wc.setVisualZoomLevelLimits(1, 3).catch(() => {})
+    })
+  }
   wc.setAudioMuted(!panel.isVisible())
   if (wc.session !== store) throw new Error('Unexpected dot website partition')
   page.painted = false
@@ -396,7 +430,7 @@ app.whenReady().then(() => {
     respond({ responseHeaders: limitPasskeys(details.responseHeaders) })
   })
   store.setPermissionCheckHandler((wc, permission, origin, details) =>
-    !!(micAllowed && canAsk(wc) && voiceAllowed(wc.getURL(), permission, details, origin)))
+    !!(micAllowed && isActiveChat(wc) && voiceAllowed(wc.getURL(), permission, details, origin)))
   store.setPermissionRequestHandler((wc, permission, respond, details) => {
     grantAudio(wc, permission, details).then(respond, () => respond(false))
   })
@@ -435,16 +469,21 @@ app.whenReady().then(() => {
   panel.webContents.on('will-navigate', e => e.preventDefault())
   panel.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   panel.webContents.on('did-finish-load', () => { ready = true; render() })
-  ipcMain.on('dot-return', e => {
+  ipcMain.on('dot-return', (e, action) => {
     if (e.sender !== panel.webContents || e.senderFrame !== panel.webContents.mainFrame) return
-    if (micAllowed) {
-      concealed()
-      if (!root && !quitting) { createPage(); loadHome() }
-    } else if (message) {
+    // A delayed dismiss click must never revoke access or reload a draft.
+    if (action === 'dismiss') {
+      if (!message) return
       message = ''
       render()
       focusPage()
-    } else if (popup) dismissChild(popup)
+    } else if (message) return
+    else if (action === 'revoke') {
+      if (!micAllowed) return
+      concealed()
+      if (!root && !quitting) { createPage(); loadHome() }
+    } else if (micAllowed || action !== 'back') return
+    else if (popup) dismissChild(popup)
     else if (root) loadHome()
   })
   const controls = require('node:fs').readFileSync(path.join(__dirname, 'controls.html'), 'utf8')

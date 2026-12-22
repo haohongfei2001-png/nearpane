@@ -123,30 +123,52 @@ struct DotBoardSurface: NSViewRepresentable {
     private var renderer: DotChromiumPanel { DotPanelBridge.shared.chromium }
     private let status = NSTextField(labelWithString: "正在打开 dot…")
 
+    private lazy var retryButton: NSButton = {
+        let button = NSButton(title: "重试", target: self, action: #selector(retryOpening))
+        button.bezelStyle = .rounded
+        button.setAccessibilityLabel("重新打开 dot")
+        button.isHidden = true
+        return button
+    }()
+
     override init(frame: NSRect) {
         super.init(frame: frame)
         status.textColor = .secondaryLabelColor
         status.font = .systemFont(ofSize: 12)
         status.alignment = .center
         status.maximumNumberOfLines = 2
-        status.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(status)
-        NSLayoutConstraint.activate([status.centerXAnchor.constraint(equalTo: centerXAnchor),
-                                     status.centerYAnchor.constraint(equalTo: centerYAnchor),
-                                     status.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor)])
+        let stack = NSStackView(views: [status, retryButton])
+        stack.orientation = .vertical
+        stack.alignment = .centerX
+        stack.spacing = 8
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([stack.centerXAnchor.constraint(equalTo: centerXAnchor),
+                                     stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+                                     stack.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor)])
     }
     required init?(coder: NSCoder) { nil }
 
     func failed() {
         unavailable = true
-        status.stringValue = "dot 暂不可用，收起后再试"
+        status.stringValue = "dot 暂不可用"
+        retryButton.isHidden = false
+    }
+
+    @objc private func retryOpening() {
+        guard presented, unavailable else { return }
+        resetStatus()
+        schedule()
+    }
+
+    private func resetStatus() {
+        unavailable = false
+        retryButton.isHidden = true
+        status.stringValue = "正在打开 dot…"
     }
 
     func setPresented(_ value: Bool) {
-        if value != presented {
-            unavailable = false
-            status.stringValue = "正在打开 dot…"
-        }
+        if value != presented { resetStatus() }
         presented = value
         if !value { renderer.detach(self) } else { schedule() }
     }

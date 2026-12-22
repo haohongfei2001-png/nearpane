@@ -284,6 +284,36 @@ async function requestSystemAudio() { return true }
       if (!await wc.executeJavaScript("!!document.createElement('canvas').getContext('webgl2')"))
         throw Error('missing WebGL2')
       console.log('PASS 240 point board, adaptive zoom, WebGL2')
+      const options = { frameURL:wc.getURL(), isEditable:true, editFlags:{canPaste:true,canSelectAll:true} }
+      const menu = editMenu(wc, options)
+      if (!menu?.getMenuItemById('paste').enabled || menu.getMenuItemById('copy').enabled ||
+          editMenu(wc,{...options,frameURL:'about:blank'}) || editMenu(wc,{...options,isEditable:false}))
+        throw Error('edit availability')
+      // Right-click an actual editable element, intercept only the QA menu
+      // presentation and invoke Select All without touching the clipboard.
+      await wc.executeJavaScript(`(() => {
+        const box = document.createElement('textarea')
+        box.style.cssText='position:fixed;inset:0;width:180px;height:90px;z-index:99'
+        box.value = 'board'
+        document.body.append(box)
+        box.focus()
+        return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))
+      })()`)
+      let clicked = false
+      const originalPopup = Menu.prototype.popup
+      try {
+        Menu.prototype.popup = function () {
+          const all = this.getMenuItemById('selectAll')
+          // A real user picks the item after Chromium finishes the mouse event.
+          if (all?.enabled) { clicked = true; setImmediate(() => all.click()) }
+        }
+        for (const type of ['mouseDown', 'mouseUp'])
+          wc.sendInputEvent({ type, button:'right', x:26, y:26, clickCount:1 })
+        await check(() => clicked, 'missing context menu')
+        await check(async () => await wc.executeJavaScript(
+          "document.activeElement.selectionEnd - document.activeElement.selectionStart === 5"), 'right-click edit')
+      } finally { Menu.prototype.popup = originalPopup }
+      console.log('PASS native right-click selection, frame and edit flags')
       if (!app.commandLine.hasSwitch('use-fake-device-for-media-stream') || wc.getURL() !== base+'/slow')
         throw Error('not isolated')
       const audioRequest = {isMainFrame:true, requestingUrl:wc.getURL(),mediaTypes:['audio']}
@@ -319,7 +349,21 @@ async function requestSystemAudio() { return true }
         })()`,true)
         console.log('PASS synthetic Web Audio source (no device)')
       }
-      await check(async () => micAllowed && await localAction() === '停止并重载','no end control')
+      await check(async () => micAllowed && await localAction() === '撤销并重载','no revoke control')
+      const fitted = () => ui(`(() => {
+        const bar = document.querySelector('aside'), note = document.getElementById('note')
+        return bar.offsetHeight === 36 && note.scrollWidth <= note.clientWidth &&
+          note.scrollHeight <= note.clientHeight && bar.scrollWidth <= bar.clientWidth
+      })()`)
+      await check(async () => root.getBounds().y === 36 && await fitted(), 'compact grant clipped')
+      notify('附件已保存')
+      await check(async () => await localAction() === '知道了' && await fitted(), 'status clipped')
+      await ui("document.getElementById('return').click()")
+      await check(async () => await localAction() === '撤销并重载', 'notice revoked audio')
+      if (!micAllowed || root.webContents !== wc ||
+          !await wc.executeJavaScript("qaStream.getAudioTracks()[0].readyState === 'live'"))
+        throw Error('notice destroyed call')
+      console.log('PASS download notice preserves live audio and draft document at 240 pt')
       // A nonempty Opus container can encode silence. Check the decoded
       // waveform on a second loopback peer, with no signaling service, no
       // external ICE servers, no physical microphone and no speaker output.

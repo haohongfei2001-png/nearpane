@@ -143,6 +143,9 @@ for binary in frameworks.rglob('*'):
 for framework in frameworks.glob('*.framework'):
     sign(framework)
 for helper in frameworks.glob('*.app'):
+    # Chromium requests this bundle directory when opening a native menu.
+    # Create it before signing, without adding files or relaxing the sandbox.
+    (helper / 'Contents/Resources').mkdir(exist_ok=True)
     suffix = helper.stem.replace('Electron Helper','').strip(' ()').lower()
     update(helper, {'CFBundleIdentifier': identifier + '.helper' + ('.'+suffix if suffix else '')})
     sign(helper, True)
