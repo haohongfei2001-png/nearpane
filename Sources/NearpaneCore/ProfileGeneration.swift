@@ -109,7 +109,7 @@ public final class ProfileLease {
         return data
     }
 
-    func activeGeneration(publicRelease: Bool) throws -> URL {
+    package func activeGeneration(publicRelease: Bool) throws -> URL {
         guard !FileManager.default.fileExists(atPath: root.appendingPathComponent("transaction.json").path) else {
             throw CocoaError(.fileReadCorruptFile)
         }
@@ -134,7 +134,8 @@ public final class ProfileLease {
             let file = generation.appendingPathComponent(path)
             try Self.checkPath(file)
             var info = stat()
-            if lstat(file.path, &info) != 0 {
+            let exists = lstat(file.path, &info) == 0
+            if !exists {
                 guard deferredFiles.contains(path), errno == ENOENT else { throw CocoaError(.fileReadCorruptFile) }
                 // A missing child below a dangling/symbolic directory is not an
                 // uninitialized store. Foundation can leave such paths unresolved.
@@ -146,18 +147,23 @@ public final class ProfileLease {
                     } else if errno != ENOENT { throw CocoaError(.fileReadCorruptFile) }
                     parent.deleteLastPathComponent()
                 }
-                if path.hasSuffix(".sqlite") {
-                    for suffix in ["-wal", "-shm", "-journal"] {
-                        var companion = stat()
-                        guard lstat(file.path + suffix, &companion) != 0, errno == ENOENT else {
-                            throw CocoaError(.fileReadCorruptFile)
-                        }
-                    }
-                }
-                continue
-            }
-            guard info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else {
+            } else if info.st_mode & S_IFMT != S_IFREG || info.st_nlink != 1 {
                 throw CocoaError(.fileReadCorruptFile)
+            }
+            if publicRelease && path.hasSuffix(".sqlite") {
+                for suffix in ["-wal", "-shm", "-journal"] {
+                    var sidecar = stat()
+                    if lstat(file.path + suffix, &sidecar) != 0 {
+                        guard errno == ENOENT else { throw CocoaError(.fileReadCorruptFile) }
+                        continue
+                    }
+                    // Public builds never open or seed the retired voice store.
+                    // Preserve its regular recovery files, even without a DB.
+                    // A missing screenshot index still cannot be treated as new.
+                    guard exists || path == "Nearpane/Voice/Saytile.sqlite",
+                          sidecar.st_mode & S_IFMT == S_IFREG, sidecar.st_nlink == 1,
+                          sidecar.st_uid == getuid() else { throw CocoaError(.fileReadCorruptFile) }
+                }
             }
         }
         guard try readMetadata(generation.appendingPathComponent("profile.version"), limit: Self.marker.count) == Self.marker else {

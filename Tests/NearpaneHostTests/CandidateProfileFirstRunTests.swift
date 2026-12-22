@@ -5,7 +5,51 @@ import Testing
 @testable import NearpaneCore
 
 #if canImport(SaytileKit)
+import SQLite3
+import NearpaneTray
+
 @MainActor struct CandidateProfileFirstRunTests {
+    @Test(arguments: ["corrupt", "missing-assets"])
+    func publicLaunchIsIndependentOfAnUnusableScreenshotStore(_ failure: String) async throws {
+        let home = try emptyHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        var first: (ProfileLease, URL)? = try await CandidateProfile.open(in: home, publicRelease: true)
+        let generation = try #require(first?.1)
+        let library = generation.appendingPathComponent("Riftlet")
+        let db = library.appendingPathComponent("queue.sqlite")
+        let config = generation.appendingPathComponent("Nearpane/host-configuration.json")
+        let original = try Data(contentsOf: config)
+        first = nil
+        if failure == "corrupt" {
+            try Data("damaged index".utf8).write(to: db)
+        } else {
+            var handle: OpaquePointer?
+            try #require(sqlite3_open(db.path, &handle) == SQLITE_OK)
+            defer { sqlite3_close(handle) }
+            try #require(sqlite3_exec(handle, """
+                PRAGMA user_version=7;
+                CREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT);
+                INSERT INTO metadata VALUES ('mode','production');
+                """, nil, nil, nil) == SQLITE_OK)
+        }
+        let damaged = try Data(contentsOf: db)
+        let reopened = try await CandidateProfile.open(in: home, publicRelease: true)
+        defer { withExtendedLifetime(reopened.0) {} }
+        #expect(reopened.1.path == generation.path)
+        #expect(try Data(contentsOf: config) == original)
+        #expect(throws: (any Error).self) { try ProfileLease(root: reopened.0.root) }
+        let tray = TrayModule(existingRoot: library, localOnly: true)
+        try tray.start()
+        for _ in 0..<2 {
+            await tray.connect()
+            #expect(!tray.connected && !tray.collectionEnabled && tray.issue != nil)
+            #expect(try Data(contentsOf: db) == damaged)
+        }
+        tray.stop()
+        await tray.finishStopping()
+        #expect(try Data(contentsOf: config) == original)
+    }
+
     private func emptyHome() throws -> URL {
         // Canonicalize only the trusted system temp base. Foundation can retain
         // /var's system alias; the real factory's SQLite NOFOLLOW reads must not

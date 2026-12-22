@@ -41,7 +41,7 @@ struct ExistingLibrary {
                     // ownership acquisition. Validate it before opening.
                     if lstat(db.path, &status) == 0 {
                         guard status.st_mode & S_IFMT == S_IFREG else { throw LibraryError.incompatible }
-                        _ = try inspect(root, checkAssets: false)
+                        _ = try inspect(root)
                     } else {
                         guard errno == ENOENT else { throw LibraryError.incompatible }
                         guard !hasUnindexedMaterial(at: root) else { throw LibraryError.missingIndex }
@@ -61,8 +61,13 @@ struct ExistingLibrary {
                   values.isRegularFile == true, values.isSymbolicLink != true else { throw LibraryError.absent }
         }
         guard let lock = try? ApplicationInstanceOwnership(root: root) else { throw LibraryError.busy }
-        _ = try inspect(root, checkAssets: false)
-        return try .init(lock: lock, store: QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .production))
+        do {
+            _ = try inspect(root)
+            return try .init(lock: lock, store: QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .production))
+        } catch {
+            lock.close()
+            throw error
+        }
     }
 
     /// Showing a disabled module card must not open a writer, migrate an
@@ -77,7 +82,7 @@ struct ExistingLibrary {
             return missing && !hasUnindexedMaterial(at: root) ? .empty : .unavailable
         }
         guard info.st_mode & S_IFMT == S_IFREG else { return .unavailable }
-        do { return try inspect(root, checkAssets: true) ? .present : .empty }
+        do { return try inspect(root) ? .present : .empty }
         catch { return .unavailable }
     }
 
@@ -109,7 +114,7 @@ struct ExistingLibrary {
 
     static func containsSavedImages(at root: URL) -> Bool { savedImages(at: root) == .present }
 
-    private static func inspect(_ root: URL, checkAssets: Bool) throws -> Bool {
+    private static func inspect(_ root: URL) throws -> Bool {
         // Foundation preserves macOS's /var and /tmp system aliases even after
         // resolvingSymlinksInPath. SQLite NOFOLLOW rejects those ancestors. Resolve
         // only the already-checked directory with POSIX realpath; keep the database
@@ -117,6 +122,14 @@ struct ExistingLibrary {
         guard let directory = realpath(root.path, nil) else { throw LibraryError.absent }
         defer { free(directory) }
         let checkedPath = String(cString: directory) + "/queue.sqlite"
+        for suffix in ["", "-wal", "-shm", "-journal"] {
+            var file = stat()
+            if lstat(checkedPath + suffix, &file) != 0 {
+                guard !suffix.isEmpty, errno == ENOENT else { throw LibraryError.incompatible }
+            } else if file.st_mode & S_IFMT != S_IFREG || file.st_nlink != 1 {
+                throw LibraryError.incompatible
+            }
+        }
         var handle: OpaquePointer?
         let rc = sqlite3_open_v2(checkedPath, &handle, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOFOLLOW, nil)
         defer { sqlite3_close(handle) }
@@ -132,7 +145,8 @@ struct ExistingLibrary {
               scalar("SELECT value FROM metadata WHERE key='mode'") == StoreMode.production.rawValue else {
             throw LibraryError.incompatible
         }
-        guard checkAssets else { return true }
+        // A readable user_version and metadata row can survive a missing
+        // assets table. Refuse the writer before it can initialize or migrate.
         guard let result = scalar("SELECT EXISTS(SELECT 1 FROM assets)") else { throw LibraryError.incompatible }
         return result == "1"
     }

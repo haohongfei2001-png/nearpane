@@ -204,6 +204,29 @@ struct ProfileLeaseTests {
         #expect(throws: (any Error).self) { try lease.activeGeneration(publicRelease: true) }
     }
 
+    @Test(arguments: ["-wal", "-shm", "-journal"])
+    func publicProfileLeavesIsolatedVoiceRecoveryFilesUntouched(_ suffix: String) throws {
+        let (root, generation) = try fixture(publicRelease: true)
+        let fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let lease = try ProfileLease(root: root)
+        let voice = generation.appendingPathComponent("Nearpane/Voice")
+        try fm.createDirectory(at: voice, withIntermediateDirectories: false)
+        let file = voice.appendingPathComponent("Saytile.sqlite" + suffix)
+        let bytes = Data("untouched legacy voice data".utf8)
+        try bytes.write(to: file)
+        #expect(try lease.activeGeneration(publicRelease: true).path == generation.path)
+        #expect(try fm.contentsOfDirectory(atPath: voice.path) == [file.lastPathComponent])
+        #expect(try Data(contentsOf: file) == bytes)
+        let other = root.appendingPathComponent("shared")
+        try fm.linkItem(at: file, to: other)
+        #expect(throws: (any Error).self) { try lease.activeGeneration(publicRelease: true) }
+        try fm.removeItem(at: file)
+        try fm.createSymbolicLink(at: file, withDestinationURL: other)
+        #expect(throws: (any Error).self) { try lease.activeGeneration(publicRelease: true) }
+        #expect(try Data(contentsOf: other) == bytes)
+    }
+
     @Test func publicMissingStoreDoesNotHideLinkedAncestorsOrOrphanedJournal() throws {
         let (root, generation) = try fixture(publicRelease: true)
         defer { try? FileManager.default.removeItem(at: root) }
