@@ -82,13 +82,24 @@ struct NotebookSaveStatus: View {
                 Text(issue).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if notebook.isolatedNotes != nil {
-                Text("待办完成状态异常，记事本已单独核验。").font(.caption).foregroundStyle(.secondary)
+            if notebook.isolatedNotes != nil || notebook.isolatedTasks != nil {
+                Text("只可导出下方已核验的内容。未列出的资料不包含在导出中。").font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if notebook.isolatedNotes != nil {
                 NativeActionButton(title: "导出记事本", label: "只读导出已核验的记事本",
                     identifier: "notebook-export-isolated-notes", windowAction: { owner in
                         guard let owner, owner.attachedSheet == nil, notebook.isolatedNotes != nil else { return false }
                         NotebookExport.export(notebook: notebook, window: owner)
+                        return true
+                    })
+                    .frame(width: 88, height: 28)
+            }
+            if notebook.isolatedTasks != nil {
+                NativeActionButton(title: "导出待办", label: "只读导出已核验的待办",
+                    identifier: "notebook-export-isolated-tasks", windowAction: { owner in
+                        guard let owner, owner.attachedSheet == nil, notebook.isolatedTasks != nil else { return false }
+                        NotebookExport.export(notebook: notebook, window: owner, tasks: true)
                         return true
                     })
                     .frame(width: 88, height: 28)
