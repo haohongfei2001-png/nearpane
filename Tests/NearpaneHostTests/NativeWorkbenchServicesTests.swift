@@ -7,6 +7,25 @@ import NearpaneCore
 
 @MainActor struct NativeWorkbenchServicesTests {
     #if DEBUG && canImport(SaytileKit) && canImport(RiftletCore)
+    @Test func screenshotReentryRequiresBothControlsForTheOriginalRecordInOneSnapshot() async throws {
+        let id = UUID().uuidString
+        let bookmark = try #require(SettingsModuleLifecycleAcceptance.ScreenshotBookmark(
+            tile: "archive-capture-" + id, title: "截图 1"))
+        let copy = ["identifier": "screenshot-library-copy"]
+        let title = ["identifier": "screenshot-detail-title-" + id, "role": "AXHeading", "label": "截图 1"]
+        var other = title
+        other["identifier"] = "screenshot-detail-title-" + UUID().uuidString
+        var stale = title
+        stale["label"] = "截图 2"
+        let snapshots = [[], [title], [copy], [copy, other], [copy, stale], [copy, title]]
+        var index = 0
+        let restored = await SettingsModuleLifecycleAcceptance.waitUntil {
+            defer { index += 1 }
+            return bookmark.matches(snapshots[min(index, snapshots.count - 1)])
+        }
+        #expect(restored && index == snapshots.count)
+    }
+
     private func modulePanel(_ host: HostSession, modules: EmbeddedModules, compact: Bool) -> NSPanel {
         let size = compact ? CGSize(width: 740, height: 520) : CGSize(width: 920, height: 660)
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }

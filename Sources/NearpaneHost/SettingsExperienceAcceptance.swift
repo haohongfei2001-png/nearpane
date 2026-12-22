@@ -300,13 +300,8 @@ enum SettingsExperienceAcceptance {
             try await picture("11-returned-screenshot")
             visible("screenshot-library-copy", "archive-selection-survives-settings")
             let returnedRows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
-            check("same-screenshot-after-return", sampleTitle?.hasPrefix("截图 ") == true
-                  && returnedRows.contains { row in
-                      let identity = sampleID?.replacingOccurrences(of: "archive-capture-", with: "screenshot-detail-title-")
-                      return identity != nil && row["identifier"] as? String == identity
-                          && ["AXHeading", "AXStaticText"].contains(row["role"] as? String ?? "")
-                          && ["label", "title", "value"].contains { (row[$0] as? String) == sampleTitle }
-                  },
+            let bookmark = SettingsModuleLifecycleAcceptance.ScreenshotBookmark(tile: sampleID, title: sampleTitle)
+            check("same-screenshot-after-return", bookmark?.matches(returnedRows) == true,
                   "The selected screenshot's visible sequence label survives the same-window settings visit.")
 
             navigation.showModule(BuiltinCatalog.lyrics)
@@ -377,8 +372,9 @@ enum SettingsExperienceAcceptance {
                 && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.desktop, in: window)
                 && UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.voice, in: window)
             check("consumer-navigation", noDeveloperNavigation, "Stable settings include voice preferences and keep diagnostics and Spaces hidden.")
+            guard let bookmark else { throw Failure("Missing native screenshot bookmark.") }
             let lifecycle = try await SettingsModuleLifecycleAcceptance.run(session: session, host: host,
-                modules: modules, navigation: navigation, window: window, output: output)
+                modules: modules, navigation: navigation, window: window, output: output, screenshot: bookmark)
             checks.append(contentsOf: lifecycle.checks)
             pictures.append(contentsOf: lifecycle.pictures)
             let passed = checks.allSatisfy { $0["passed"] as? Bool == true }

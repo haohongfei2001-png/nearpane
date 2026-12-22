@@ -121,8 +121,32 @@ enum SettingsModuleLifecycleAcceptance {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
+    struct ScreenshotBookmark {
+        let heading: String
+        let title: String
+
+        init?(tile: String?, title: String?) {
+            let prefix = "archive-capture-"
+            guard let tile, tile.hasPrefix(prefix),
+                  let id = UUID(uuidString: String(tile.dropFirst(prefix.count))),
+                  let title, title.hasPrefix("截图 ") else { return nil }
+            heading = "screenshot-detail-title-" + id.uuidString
+            self.title = title
+        }
+
+        func matches(_ nodes: [Facts]) -> Bool {
+            nodes.contains { $0["identifier"] as? String == "screenshot-library-copy" } &&
+            nodes.contains { row in
+                row["identifier"] as? String == heading &&
+                ["AXHeading", "AXStaticText"].contains(row["role"] as? String ?? "") &&
+                ["label", "title", "value"].contains { row[$0] as? String == title }
+            }
+        }
+    }
+
     static func run(session: NativeAcceptanceSession, host: HostSession, modules: EmbeddedModules,
-                    navigation: SettingsNavigation, window: NSWindow, output: URL) async throws -> Report {
+                    navigation: SettingsNavigation, window: NSWindow, output: URL,
+                    screenshot: ScreenshotBookmark) async throws -> Report {
         var checks: [Facts] = []
         var pictures: [Facts] = []
         var finished = false
@@ -199,7 +223,6 @@ enum SettingsModuleLifecycleAcceptance {
         try require("nonempty-user-payload-baseline", payloads.keys.contains { $0.hasSuffix(".png") }
             && payloads.keys.contains { $0.hasSuffix("sidebar-notebook.json") }
             && payloads.keys.contains { $0.hasSuffix("Lifecycle-document.txt") }, ["sha256": payloads])
-        var selectedScreenshot: String?
 
         for (id, page, content, search) in [
             (BuiltinCatalog.memo, "memoArchive", "notebook-editor-document", "notebook-search"),
@@ -220,17 +243,22 @@ enum SettingsModuleLifecycleAcceptance {
             if !search.isEmpty {
                 let typed = try await enterSearch("Lifecycle", identifier: search, in: window, output: output)
                 try require("native-bookmark-set-" + id, typed && fieldValue(search) == "Lifecycle")
-            } else if !has(content) {
-                let rows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
-                guard let entry = rows.first(where: { ($0["identifier"] as? String)?.hasPrefix("archive-capture-") == true }),
-                      let identifier = entry["identifier"] as? String else { throw Failure("No screenshot fixture can be selected.") }
-                selectedScreenshot = (entry["label"] as? String)?.components(separatedBy: "，").first
-                try await action(identifier, "select-screenshot-lifecycle-bookmark") { has(content) }
-            }
-            if id == BuiltinCatalog.screenshots, selectedScreenshot == nil {
-                selectedScreenshot = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window).flatMap { row in
-                    ["AXHeading", "AXStaticText"].contains(row["role"] as? String ?? "") ? ["label", "title", "value"].compactMap { row[$0] as? String } : []
-                }.first { $0.hasPrefix("截图 ") }
+            } else {
+                // Navigation commits before the async archive read. Re-selecting a
+                // tile here would conceal a lost bookmark on a slow machine.
+                var samples = 0
+                var nodes: [Facts] = []
+                let ready = await waitUntil {
+                    samples += 1
+                    nodes = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
+                    return screenshot.matches(nodes)
+                }
+                if !ready { try await image("lifecycle-screenshot-not-restored") }
+                try require("same-screenshot-on-archive-reentry", ready,
+                    ["samples": samples, "expected": screenshot.heading,
+                     "observed": nodes.compactMap { $0["identifier"] as? String }.filter {
+                         $0.hasPrefix("screenshot-detail-title-") || $0.hasPrefix("archive-capture-") || $0 == content
+                     }])
             }
             try require("warehouse-open-" + id, has(content))
             try await image("lifecycle-" + page + "-before")
@@ -328,12 +356,10 @@ enum SettingsModuleLifecycleAcceptance {
                     contentFacts = ["originalEditorVisibleCount": target.count, "originalEditorTextMatches": originalText,
                         "unrelatedEditorNotVisible": unrelatedAbsent, "nativeEditors": editors]
                 } else {
-                    let selected = selectedScreenshot != nil && restoredNodes.contains { row in
-                        ["label", "title", "value"].contains { row[$0] as? String == selectedScreenshot }
-                    }
+                    let selected = screenshot.matches(restoredNodes)
                     contentCheck = "same-screenshot-bookmark-after-reenable"
                     contentRestored = selected
-                    contentFacts = ["selectedTitle": selectedScreenshot ?? "unavailable", "selectedTitleRestored": selected]
+                    contentFacts = ["selectedTitle": screenshot.title, "expected": screenshot.heading, "selectedTitleRestored": selected]
                 }
                 return bookmarkRestored && contentRestored
             }
