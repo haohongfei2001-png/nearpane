@@ -48,6 +48,33 @@ import Testing
         withExtendedLifetime(reopened.0) {}
     }
 
+    @Test func damagedConfigurationIsPreservedAcrossContentionAndReopen() async throws {
+        let home = try emptyHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let support = home.appendingPathComponent("Library/Application Support")
+        var first: (ProfileLease, URL)? = try await CandidateProfile.open(in: support)
+        let generation = try #require(first?.1)
+        let file = generation.appendingPathComponent("Nearpane/host-configuration.json")
+        let bytes = Data("{truncated".utf8)
+        try bytes.write(to: file, options: .atomic)
+        do {
+            _ = try await CandidateProfile.open(in: support)
+            Issue.record("A second writer must be refused before loading settings")
+        } catch {
+            #expect((error as NSError).domain == "Nearpane.Profile")
+        }
+        #expect(try Data(contentsOf: file) == bytes)
+        first = nil
+        let reopened = try await CandidateProfile.open(in: support)
+        defer { withExtendedLifetime(reopened.0) {} }
+        #expect(reopened.1.path == generation.path)
+        let host = HostSession(store: FileConfigurationStore(url: file, activeProfile: true))
+        await host.start()
+        #expect(host.configurationProtected)
+        #expect(await host.stopAfterSavingConfiguration())
+        #expect(try Data(contentsOf: file) == bytes)
+    }
+
     @Test(arguments: ["regular-file", "directory-link", "dangling-link"])
     func invalidLibraryParentsAreRejectedWithoutCreatingATarget(_ kind: String) async throws {
         let fm = FileManager.default, home = try emptyHome()
