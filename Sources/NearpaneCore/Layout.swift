@@ -133,7 +133,7 @@ public enum LayoutComposer {
                                voiceEnabled: Bool = true, trayEnabled: Bool = true, referenceHeight: Double? = nil,
                                voiceCompact: Bool = false, trayRows: Int = 0, trayFeedbackHeight: Double = 0, fileRows: Int = 0, fileFeedbackHeight: Double = 0,
                                lyricsHeight: Double = 0, notesHeight: Double = 128,
-                               notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
+                               notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80, voiceReadingHeight: Double = 144,
                                captureControlsHeight: Double = 0, trayImageCount: Int? = nil,
                                toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots],
                                edge: SurfaceEdge? = nil, spaceCount: Int = 1,
@@ -180,7 +180,7 @@ public enum LayoutComposer {
             case BuiltinCatalog.voice where hasTools && voiceEnabled && content != .trayOnly:
                 length = horizontal
                     ? (voiceCompact ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : WorkbenchVisualPolicy.horizontalVoiceWidth)
-                    : 144
+                    : max(144, min(237, voiceReadingHeight))
             case BuiltinCatalog.screenshots where hasTools && trayEnabled && content != .voiceOnly:
                 length = horizontal ? WorkbenchVisualPolicy.horizontalScreenshotWidth : trayHeight
             case BuiltinCatalog.tasks where hasAuxiliaryTools: length = horizontal ? 224 : 160

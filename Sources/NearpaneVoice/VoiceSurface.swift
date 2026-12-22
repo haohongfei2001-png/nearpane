@@ -15,6 +15,9 @@ public struct VoiceSurface: View {
     @ViewState private var editing: UUID?
     @ViewState private var draft = ""
     @ViewState private var copied = false
+    @ViewState private var copySequence = 0
+    @ViewState private var selectedParagraph: Int64?
+    @ViewState private var followsTail = true
     @ViewState private var settling = false
     @ViewState private var releaseEditorFocus: (() -> Void)?
     @FocusState private var copyFocused: Bool
@@ -87,38 +90,75 @@ public struct VoiceSurface: View {
                         }.accessibilityIdentifier("voice-edit-save")
                     }.controlSize(.small).disabled(settling)
                 } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: lineSpacing) {
-                            if module.rows.allSatisfy({ $0.text.isEmpty && $0.recognitionState != .failed }),
-                               module.capture == .paused, module.issue == nil {
-                                Text("点播放按钮开始收音")
-                                    .font(.caption).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            if module.hasEarlier {
-                                Button("较早文字") { Task { await module.loadEarlier() } }.font(.caption2)
-                            }
-                            ForEach(module.rows) { row in
-                                if !row.text.isEmpty {
-                                    TranscriptLine(text: row.text, fontSize: fontSize, lineSpacing: lineSpacing) { panel in
-                                        Task { [weak panel] in
-                                            guard let text = await module.editText(row.id) else { return }
-                                            releaseEditorFocus = { [weak panel] in
-                                                guard let panel, panel.isKeyWindow, panel.styleMask.contains(.nonactivatingPanel) else { return }
-                                                panel.makeFirstResponder(nil)
-                                                NSApp.deactivate()
-                                            }
-                                            draft = text
-                                            editing = row.id
-                                        }
-                                    }
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: size.height >= 160 ? 10 : 2) {
+                                if module.boardParagraphs.isEmpty && module.issue == nil && !module.microphoneDenied {
+                                    Text(module.isListening ? "正在听…" : "点右下角，开始说话")
+                                        .font(.system(size: 13)).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
                                 }
-                                if row.recognitionState == .failed {
+                                if module.hasEarlier {
+                                    Button("较早文字") {
+                                        followsTail = false
+                                        Task { await module.loadEarlier() }
+                                    }.font(.caption2)
+                                }
+                                ForEach(module.boardParagraphs) { paragraph in
+                                    TranscriptLine(text: paragraph.text, fontSize: fontSize,
+                                        lineSpacing: lineSpacing ?? (size.height >= 160 ? 5 : 0),
+                                        showsLiveEnd: module.isListening && paragraph.id == module.boardParagraphs.last?.id,
+                                        select: {
+                                            selectedParagraph = paragraph.id
+                                            if paragraph.id != module.boardParagraphs.last?.id { followsTail = false }
+                                        },
+                                        resolveEdit: { offset, window in
+                                            beginEdit(paragraph, offset: offset, window: window)
+                                        }) { window in
+                                            beginEdit(paragraph, offset: 0, window: window)
+                                        }
+                                        .background {
+                                            if selectedParagraph == paragraph.id && paragraph.id != module.boardParagraphs.last?.id {
+                                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                                    .fill(Color.saytileInk.opacity(0.10))
+                                                    .padding(.horizontal, -5)
+                                                    .allowsHitTesting(false)
+                                            }
+                                        }
+                                        .id(paragraph.id)
+                                }
+                                ForEach(module.rows.filter { $0.recognitionState == .failed }) { row in
                                     Button("重试识别") { Task { await module.retry(row.id) } }
                                         .font(.caption).help(row.lastError ?? "保留原音和文字")
                                 }
+                                Color.clear.frame(height: 1).id("voice-tail")
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .onScrollPhaseChange { _, phase, context in
+                            if phase == .interacting { followsTail = false }
+                            if phase == .idle {
+                                let geometry = context.geometry
+                                followsTail = geometry.visibleRect.maxY >= geometry.contentSize.height - 6
+                                if followsTail { selectedParagraph = nil }
                             }
-                        }.frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .onChange(of: module.boardParagraphs.last, initial: true) { _, _ in
+                            if followsTail {
+                                if editing == nil { selectedParagraph = nil }
+                                proxy.scrollTo("voice-tail", anchor: .bottom)
+                            }
+                            if let selectedParagraph, !module.boardParagraphs.contains(where: { $0.id == selectedParagraph }) {
+                                self.selectedParagraph = nil
+                            }
+                        }
+                        .overlay(alignment: .bottomTrailing) {
+                            if !followsTail {
+                                Button {
+                                    followsTail = true; selectedParagraph = nil
+                                    proxy.scrollTo("voice-tail", anchor: .bottom)
+                                } label: { Image(systemName: "arrow.down.circle.fill").symbolRenderingMode(.hierarchical) }
+                                .buttonStyle(.plain).accessibilityLabel("回到最新一段")
+                            }
+                        }
                     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
                 if module.microphoneDenied {
@@ -129,7 +169,7 @@ public struct VoiceSurface: View {
                         .lineLimit(2).help(issue)
                 }
             }
-            .padding(.horizontal, VoiceControlMetrics.transcriptSide)
+            .padding(.horizontal, size.width >= 200 ? 17 : VoiceControlMetrics.transcriptSide)
             .frame(maxHeight: .infinity, alignment: .topLeading)
 
             HStack(spacing: 8) {
@@ -137,16 +177,33 @@ public struct VoiceSurface: View {
                 Spacer(minLength: 0)
                 captureControl
             }
-            .padding(.leading, VoiceControlMetrics.leading)
-            .padding(.trailing, VoiceControlMetrics.trailing)
+            .padding(.leading, size.height >= 160 ? 14 : VoiceControlMetrics.leading)
+            .padding(.trailing, size.height >= 160 ? 14 : VoiceControlMetrics.trailing)
         }
-        .padding(.top, VoiceControlMetrics.transcriptTop)
-        .padding(.bottom, VoiceControlMetrics.bottom)
+        .padding(.top, size.height >= 160 ? 15 : VoiceControlMetrics.transcriptTop)
+        .padding(.bottom, size.height >= 160 ? 14 : VoiceControlMetrics.bottom)
+    }
+
+    private func beginEdit(_ paragraph: BoardParagraph, offset: Int, window: NSWindow?) {
+        guard let id = paragraph.member(at: offset) else { return }
+        selectedParagraph = paragraph.id
+        Task { [weak window] in
+            guard let text = await module.editText(id) else { return }
+            releaseEditorFocus = { [weak window] in
+                guard let window, window.isKeyWindow, window.styleMask.contains(.nonactivatingPanel) else { return }
+                window.makeFirstResponder(nil)
+                NSApp.deactivate()
+            }
+            draft = text
+            editing = id
+        }
     }
 
     private var copyControl: some View {
         Button {
-            copied = copy(module.transcript, to: pasteboard)
+            guard let value = module.copiedParagraph(selectedParagraph, editing: editing, draft: draft) else { return }
+            copied = copy(value, to: pasteboard)
+            copySequence &+= 1
         } label: {
             Group {
                 if copied {
@@ -163,15 +220,14 @@ public struct VoiceSurface: View {
         }
         .buttonStyle(VoiceGlassControlStyle(copy: true))
         .focused($copyFocused)
-        .disabled(module.transcript.isEmpty)
+        .disabled(module.boardParagraphs.isEmpty)
         .accessibilityIdentifier("voice-copy")
-        .accessibilityLabel("复制当前文字").help("复制当前文字")
-        .onChange(of: module.transcript) { copied = false }
-        .contextMenu {
-            if module.offersManualInput {
-                Button("插入当前文字") { module.insertDisplayedText() }
-                    .disabled(module.inserting || editing != nil || module.transcript.isEmpty)
-            }
+        .accessibilityLabel(copied ? "整段已复制" : "复制完整自然段")
+        .help(copied ? "整段已复制" : "复制完整自然段")
+        .task(id: copySequence) {
+            guard copied else { return }
+            try? await Task.sleep(for: .milliseconds(1100))
+            if !Task.isCancelled { copied = false }
         }
     }
 
@@ -183,6 +239,7 @@ public struct VoiceSurface: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(VoiceGlassControlStyle(copy: false))
+        .tint(.saytileInk)
         .focused($captureFocused)
         .disabled(module.busy || !module.active)
         .help(module.capture.isRunning ? "暂停收音" : "开始或恢复收音")
@@ -225,10 +282,40 @@ struct TranscriptLine: NSViewRepresentable {
     let text: String
     var fontSize: Double? = nil
     var lineSpacing: Double? = nil
+    var showsLiveEnd = false
+    var select: (() -> Void)? = nil
+    var resolveEdit: ((Int, NSWindow?) -> Void)? = nil
     let edit: (NSWindow?) -> Void
 
     final class TextView: NSTextView {
+        var showsLiveEnd = false {
+            didSet { if oldValue != showsLiveEnd { needsDisplay = true } }
+        }
+
+        // Draw outside the text storage. The live end is never selected, saved or copied.
+        override func draw(_ dirtyRect: NSRect) {
+            super.draw(dirtyRect)
+            guard showsLiveEnd, selectedRange().length == 0,
+                  let container = textContainer, let layout = layoutManager,
+                  let font, layout.numberOfGlyphs > 0 else { return }
+            let glyph = layout.numberOfGlyphs - 1
+            let line = layout.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil)
+            let height = ceil(font.pointSize)
+            let rect = NSRect(x: min(bounds.maxX - 2, ceil(line.maxX + textContainerOrigin.x) + 1),
+                              y: round(line.minY + textContainerOrigin.y + (font.ascender - font.descender - height) / 2),
+                              width: 2, height: height)
+            guard !line.isEmpty, layout.textContainer(forGlyphAt: glyph, effectiveRange: nil) === container,
+                  rect.intersects(dirtyRect) else { return }
+            NSColor(Color.saytileInk).setFill()
+            NSBezierPath(roundedRect: rect, xRadius: 1, yRadius: 1).fill()
+        }
+
         var editLine: (() -> Void)?
+        var selectParagraph: (() -> Void)?
+        override func mouseDown(with event: NSEvent) {
+            selectParagraph?()
+            super.mouseDown(with: event)
+        }
         override var needsPanelToBecomeKey: Bool { false }
         override func accessibilityPerformPress() -> Bool {
             guard let editLine else { return false }
@@ -274,7 +361,12 @@ struct TranscriptLine: NSViewRepresentable {
         }
         let font = transcriptFont(fontSize)
         if view.font != font { view.font = font }
-        view.editLine = { [weak view] in edit(view?.window) }
+        view.showsLiveEnd = showsLiveEnd
+        view.selectParagraph = select
+        view.editLine = { [weak view] in
+            if let resolveEdit { resolveEdit(view?.selectedRange().location ?? 0, view?.window) }
+            else { edit(view?.window) }
+        }
         let textChanged = view.string != text
         if textChanged { view.string = text }
         if let spacing = lineSpacing.map({ CGFloat($0) }), textChanged || view.defaultParagraphStyle?.lineSpacing != spacing {

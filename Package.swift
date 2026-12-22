@@ -10,6 +10,7 @@ struct DomainPin: Decodable {
     let sources: [String]
     struct Adaptation: Decodable { let compiledSHA256: String }
     let captureReadiness: Adaptation?
+    let naturalParagraph: Adaptation?
     let draftWitness: Adaptation?
     let resourceRouting: Adaptation?
     let filteredCapture: Adaptation?
@@ -77,7 +78,7 @@ if full {
     let riftletCore = tray.warehouseCore.map { cache + "core-" + tray.key + "-" + $0.compiledSHA256 } ?? riftlet + "RiftletCore"
     guard let witness = tray.resourceRouting ?? tray.draftWitness else { fatalError("Missing Riftlet resource routing") }
     guard let capture = tray.filteredCapture else { fatalError("Missing Riftlet filtered capture adaptation") }
-    let voiceSuffix = speech.captureReadiness.map { "-" + $0.compiledSHA256 } ?? ""
+    let voiceSuffix = [speech.captureReadiness, speech.naturalParagraph].compactMap { $0 }.map { "-" + $0.compiledSHA256 }.joined()
     // 0.0.19+ Stable ships no file board. Keep the historical implementation in
     // this checkout, outside the executable and the screenshot target's source set.
     // TrayFileFingerprint is shared with screenshot archive identity checks.
@@ -108,7 +109,8 @@ if full {
                 exclude: ["WEBRTC-LICENSE.txt", "webrtc/common_audio/signal_processing/dot_product_with_scale.cc"],
                 cSettings: [.headerSearchPath("."), .define("WEBRTC_POSIX")]),
         .target(name: "SaytileKit", dependencies: ["CSQLite", "CAudio"], path: cache + "voice-" + speech.key + voiceSuffix,
-                exclude: speech.captureReadiness == nil ? [] : ["Upstream/AudioCapture.swift"],
+                exclude: (speech.captureReadiness == nil ? [] : ["Upstream/AudioCapture.swift"]) +
+                         (speech.naturalParagraph == nil ? [] : ["Upstream/TranscriptTimeline.swift"]),
                 resources: [.copy("Upstream/Resources/ConnectionSample.pcm"), .copy("Upstream/Resources/LocalASR")]),
         .target(name: "SaytileVoiceUI", path: saytile + "SaytileVoiceUI"),
         .target(name: "RiftletCore", dependencies: ["CSQLite"], path: riftletCore,

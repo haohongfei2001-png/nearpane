@@ -44,18 +44,9 @@ extension VoiceModule {
 
     /// Copy a complete natural paragraph, including members outside the visible
     /// page. Current saved revisions are the same text source used by the panel.
-    func archiveParagraphText(_ id: Int64, pageSize: Int = TimelinePage.capacity) async throws -> String {
+    func archiveParagraphText(_ id: Int64) async throws -> String {
         try await withArchiveRead { store in
-            var window = TimelineWindow.starting(at: 0)
-            var fragments: [String] = []
-            while true {
-                try Task.checkCancellation()
-                let page = try await store.paragraphMembers(paragraphID: id, window, limit: max(1, pageSize))
-                fragments.append(contentsOf: page.entries.map(\.recording.text).filter { !$0.isEmpty })
-                guard page.hasNewer, let last = page.entries.last else { break }
-                window = .starting(at: last.position + 1)
-            }
-            return fragments.joined(separator: "\n")
+            try store.paragraphCopy(paragraphID: id, displayed: [:])
         }
     }
 

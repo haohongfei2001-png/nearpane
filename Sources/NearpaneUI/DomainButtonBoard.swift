@@ -3,6 +3,7 @@ import SwiftUI
 import NearpaneCore
 #if canImport(NearpaneTray)
 import NearpaneTray
+import NearpaneVoice
 #endif
 
 private typealias BoardState<Value> = SwiftUI.State<Value>
@@ -106,9 +107,15 @@ private struct DomainButtons: View {
         captureSessionActive && selection.activeModuleID == BuiltinCatalog.screenshots
     }
 
+    private var voiceSlot: Int? {
+        guard modules?.voiceKeyLive == true else { return nil }
+        return manifests.firstIndex { $0.id == BuiltinCatalog.voice }
+    }
+
     var body: some View {
+        let regular = manifests.count + (showsDotShortcut ? 1 : 0) + (overflow || hasOverflow ? 1 : 0)
         let grid = WorkbenchButtonGrid(
-            count: manifests.count + (showsDotShortcut ? 1 : 0) + (overflow || hasOverflow ? 1 : 0),
+            count: showsModes && voiceSlot != nil ? max(4, regular) : regular,
             horizontal: edge.isHorizontal, thickness: thickness,
             captureIndex: showsModes ? manifests.firstIndex { $0.id == BuiltinCatalog.screenshots } : nil,
             anchoredAtBottom: keyAlignment == .bottom, centeredVertically: keyAlignment == .center)
@@ -209,7 +216,16 @@ private struct DomainButtons: View {
         if showsModes, grid.captureSlot != nil, let modules {
             // Replace rather than overlay the original controls: no hidden keys
             // can take a click, focus, or accessibility action during capture.
-            TrayCaptureModeBoard(module: modules.tray, grid: grid, accent: host.configuration.accent.color)
+            ZStack(alignment: .topLeading) {
+                TrayCaptureModeBoard(module: modules.tray, grid: grid, accent: host.configuration.accent.color,
+                                     reservedSlot: voiceSlot)
+                if let index = voiceSlot, grid.frames.indices.contains(index) {
+                    let frame = grid.frames[index]
+                    domainButton(manifests[index])
+                        .frame(width: frame.width, height: frame.height)
+                        .offset(x: frame.x, y: frame.y)
+                }
+            }
         } else {
             selector(grid)
         }
@@ -266,7 +282,7 @@ private struct DomainButtons: View {
     private func domainButton(_ manifest: ModuleManifest) -> some View {
         let needsRecovery = ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
             installation: modules?.installation)
-        return DomainButtonCell(host: host, manifest: manifest,
+        return DomainButtonCell(host: host, manifest: manifest, modules: modules,
                                 selected: selection.activeModuleID == manifest.id && !needsRecovery) {
             recoveryID = nil
             NotebookTextEditor.finishSidebarEditing()
@@ -380,14 +396,22 @@ private struct DotBoardKey: View {
 private struct DomainButtonCell: View {
     let host: HostSession
     let manifest: ModuleManifest
+    let modules: EmbeddedModules?
     let selected: Bool
     let action: () -> Void
     @BoardState private var hovered = false
 
     var body: some View {
         BoardKeyButton(id: manifest.id, action: action) {
-            WorkbenchGlyph(.module(manifest.id), selected: selected, fallback: manifest.symbol)
-                .foregroundStyle(Color(nsColor: SidebarTextColor.primary).opacity(selected || hovered ? 1 : 0.73))
+            Group {
+                #if canImport(NearpaneVoice)
+                if manifest.id == BuiltinCatalog.voice, !selected, let modules, modules.voiceKeyLive {
+                    LiveVoiceMark(modules.voice)
+                } else { symbol }
+                #else
+                symbol
+                #endif
+            }
                 .frame(width: 56, height: 56)
                 .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
@@ -395,8 +419,24 @@ private struct DomainButtonCell: View {
         .onHover { hovered = $0 }
         .boardActivationEvents()
         .accessibilityLabel(ModulePresentation.title(manifest))
+        #if canImport(NearpaneVoice)
+        .accessibilityValue(announcesCapture ? "正在收音" : "")
+        .contextMenu {
+            if announcesCapture, let modules {
+                Button("暂停收音") { Task { await modules.voice.pauseFromButtonBoard() } }
+            }
+        }
+        #endif
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("nearpane-domain-" + manifest.id)
+    }
+
+    private var announcesCapture: Bool {
+        manifest.id == BuiltinCatalog.voice && modules?.voiceKeyLive == true
+    }
+    private var symbol: some View {
+        WorkbenchGlyph(.module(manifest.id), selected: selected, fallback: manifest.symbol)
+            .foregroundStyle(Color(nsColor: SidebarTextColor.primary).opacity(selected || hovered ? 1 : 0.73))
     }
 }
 

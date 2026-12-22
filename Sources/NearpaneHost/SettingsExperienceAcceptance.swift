@@ -372,8 +372,8 @@ enum SettingsExperienceAcceptance {
             try await picture("17-reopened-screenshot-settings")
             let noDeveloperNavigation = !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("settings-nav-diagnostics", in: window)
                 && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.desktop, in: window)
-                && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.voice, in: window)
-            check("consumer-navigation", noDeveloperNavigation, "Stable settings have no diagnostics, Spaces or voice destination.")
+                && UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.voice, in: window)
+            check("consumer-navigation", noDeveloperNavigation, "Stable settings include voice preferences and keep diagnostics and Spaces hidden.")
             let lifecycle = try await SettingsModuleLifecycleAcceptance.run(session: session, host: host,
                 modules: modules, navigation: navigation, window: window, output: output)
             checks.append(contentsOf: lifecycle.checks)

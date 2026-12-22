@@ -173,13 +173,13 @@ import LyricPlayback
         let host = modules.makeHost(store: MemoryConfigurationStore())
         let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
             previewExposure: SettingsPreviewExposure(), domains: modules, placementChanged: {})
-        for page in [SettingsPage.lyrics, .tray, .memoArchive, .general, .dimensions, .displays, .permissions] {
+        for page in [SettingsPage.lyrics, .tray, .voice, .memoArchive, .general, .dimensions, .displays, .permissions] {
             #expect(settings.availablePages.contains(page))
         }
         #expect(!host.registry.manifests.contains { $0.id == "com.holdsnow.nearpane.files" })
         // Screenshot preferences remain available without an installed package.
         for page in [SettingsPage.screenshotArchive,
-                     .voice, .voiceArchive, .wordArchive, .windowManagement, .windowRules,
+                     .voiceArchive, .wordArchive, .windowManagement, .windowRules,
                      .desktop, .diagnostics, .data] {
             #expect(!settings.availablePages.contains(page))
         }

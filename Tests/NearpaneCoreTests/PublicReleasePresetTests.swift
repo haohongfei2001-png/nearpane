@@ -2,6 +2,26 @@ import Testing
 @testable import NearpaneCore
 
 @MainActor struct PublicReleasePresetTests {
+    @Test func embeddedVoiceStartsOnlyAfterOptInAndRespectsDisable() async {
+        let store = MemoryConfigurationStore()
+        let voice = PublicPresetModule()
+        let host = HostSession(store: store, includeSampleModules: false,
+            coreFactories: [BuiltinCatalog.voice: { voice }], publicRelease: true,
+            moduleMayStart: { _ in false })
+        await host.start()
+        #expect(voice.starts == 0)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.voice, true)) == .accepted)
+        #expect(voice.starts == 1)
+        host.stop()
+        await host.start()
+        #expect(voice.starts == 2)
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.voice, false)) == .accepted)
+        host.stop()
+        await host.start()
+        #expect(voice.starts == 2)
+        host.stop()
+    }
+
     @Test func freshProfileStartsEmbeddedNotebookAndPreinstalledMusicOnly() async {
         let store = MemoryConfigurationStore()
         let music = PublicPresetModule(), tray = PublicPresetModule(), notebook = PublicPresetModule()
@@ -22,7 +42,7 @@ import Testing
         #expect(Set(host.registry.manifests.map(\.id)) == PublicReleasePreset.hostModuleIDs)
         #expect(PublicReleasePreset.moduleIDs == Set([BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]))
         #expect(music.starts == 1 && tray.starts == 0 && notebook.starts == 1 && unreleasedFactories == 0)
-        #expect(store.value.modules.map(\.id) == [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.lyrics, BuiltinCatalog.tasks])
+        #expect(store.value.modules.map(\.id) == [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.lyrics, BuiltinCatalog.tasks, BuiltinCatalog.voice])
         #expect(DualSurfacePolicy.enabled(host.registry.preferences).map(\.id) == [BuiltinCatalog.memo, BuiltinCatalog.lyrics])
         #expect(installationChecks == [BuiltinCatalog.lyrics])
         #expect(await host.setFavorite(BuiltinCatalog.lyrics, true) == false)

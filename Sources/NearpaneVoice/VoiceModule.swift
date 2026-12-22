@@ -4,6 +4,7 @@ import Combine
 import NearpaneCore
 import Observation
 import SaytileKit
+import SaytileVoiceUI
 
 /// A presentation of Saytile's capture state, never an independent recognition state machine.
 enum PanelCaptureVisualState { case paused, standby, recognizing }
@@ -211,6 +212,33 @@ public final class VoiceModule: HostModule {
     }
     private(set) var control = PanelCapturePresentation(.paused, 0)
     private(set) var rows: [Recording] = []
+    private(set) var boardParagraphs: [BoardParagraph] = []
+    public var isListening: Bool { capture == .speaking || capture == .listening }
+    public var latestPreview: String {
+        boardParagraphs.last.map { String($0.text.suffix(160)) } ?? "点收音键开始说话"
+    }
+
+    /// A stale context menu can only pause, never restart a later session.
+    public func pauseFromButtonBoard() async {
+        guard isListening, !busy else { return }
+        await toggle(requestPermission: false, pauseOnly: true)
+    }
+
+    func copiedParagraph(_ id: Int64?, editing: UUID? = nil, draft: String = "") -> String? {
+        guard active, let store, let paragraph = id.map({ key in
+            boardParagraphs.first { $0.id == key }
+        }) ?? boardParagraphs.last, let tail = boardParagraphs.last?.last else { return nil }
+        var displayed = paragraph.document.displayed
+        if let editing, let row = paragraph.document.entries.first(where: { $0.id == editing }) {
+            displayed[row.position] = draft
+        }
+        do {
+            return try store.paragraphCopy(paragraphID: paragraph.id, through: tail, displayed: displayed)
+        } catch {
+            issue = "未能读取完整段落，剪贴板未更改。"
+            return nil
+        }
+    }
     private(set) var archiveRevision = 0
     private(set) var archivePlaybackParagraph: Int64?
     private(set) var archivePlaybackIssue: String?
@@ -228,6 +256,18 @@ public final class VoiceModule: HostModule {
             let parent = directory.deletingLastPathComponent()
             if (try? parent.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true {
                 throw CocoaError(.fileReadNoPermission)
+            }
+            // A missing main file with a surviving recovery journal is not an
+            // empty profile. Opening SQLite here could overwrite recoverable data.
+            let database = directory.appendingPathComponent("Saytile.sqlite").path
+            var info = stat()
+            if lstat(database, &info) != 0 {
+                guard errno == ENOENT else { throw CocoaError(.fileReadNoPermission) }
+                for suffix in ["-wal", "-shm", "-journal"] {
+                    guard lstat(database + suffix, &info) != 0, errno == ENOENT else {
+                        throw StoreError.database("语音主库缺失，已保留恢复文件。")
+                    }
+                }
             }
             return try SaytileStore(directory: directory)
         },
@@ -251,6 +291,7 @@ public final class VoiceModule: HostModule {
                 await previous.value
                 guard let self, active, generation == epoch else { return }
                 do { try open() } catch {
+                    active = false
                     issue = "无法打开语音资料库；原有文字已保留。"
                     openingFailed?()
                     return
@@ -258,7 +299,10 @@ public final class VoiceModule: HostModule {
                 await recoverOnOpen(epoch)
             }
         } else {
-            try open()
+            do { try open() } catch {
+                active = false
+                throw error
+            }
             transition = Task { [weak self] in await self?.recoverOnOpen(epoch) }
         }
     }
@@ -325,7 +369,7 @@ public final class VoiceModule: HostModule {
         let closingGeneration = generation
         let previous = transition, oldInput = input, oldStore = store, writes = draftWrite
         draftWrite = nil
-        input = nil; store = nil; audioRecoveryReady = false; rows = []; capture = .paused; control = .init(.paused, 0)
+        input = nil; store = nil; audioRecoveryReady = false; rows = []; boardParagraphs = []; capture = .paused; control = .init(.paused, 0)
         busy = false; hasEarlier = false; issue = nil; limit = 60
         transition = Task {
             await previous?.value
@@ -394,7 +438,7 @@ public final class VoiceModule: HostModule {
         return boundaryPause
     }
 
-    func toggle(requestPermission: Bool = true) async {
+    func toggle(requestPermission: Bool = true, pauseOnly: Bool = false) async {
         guard active, !busy, !changingRecognition, boundaryPause == nil else { return }
         stopArchivePlayback()
         busy = true
@@ -402,6 +446,7 @@ public final class VoiceModule: HostModule {
         defer { if generation == epoch { busy = false } }
         await waitForTransition()
         guard active, generation == epoch else { return }
+        if pauseOnly && !isListening { return }
         issue = nil
         do {
             let device = try currentInput()
@@ -541,22 +586,28 @@ public final class VoiceModule: HostModule {
         let request = refreshID
         do {
             let requested = limit
-            let (result, count) = try await withPanelRead { store in
-                var result: [Recording] = []
-                while result.count < requested {
-                    let batch = min(1_000, requested - result.count)
-                    let page = try await store.listPanelRecordings(createdSince: .distantPast, includingIDs: [],
-                                                                  limit: batch, offset: result.count)
-                    result += page
-                    if page.count < batch { break }
+            let (entries, older) = try await withPanelRead { store in
+                var page = try await store.timelinePage(.latest)
+                var batches = [page.entries]
+                var count = page.entries.count
+                while count < requested, page.hasOlder, let first = page.entries.first {
+                    try Task.checkCancellation()
+                    page = try await store.timelinePage(.ending(at: first.position - 1))
+                    batches.append(page.entries)
+                    count += page.entries.count
                 }
-                let count = try await store.panelRecordingCount(createdSince: .distantPast, includingIDs: [])
-                return (result, count)
+                return (Array(batches.reversed().joined().suffix(requested)), page.hasOlder || count > requested)
             }
             guard active, generation == epoch, refreshID == request else { return }
-            let ordered = Array(result.reversed())
-            if ordered != rows { rows = ordered; archiveRevision += 1; acceptanceEvent?("voiceRows") }
-            hasEarlier = count > result.count
+            let ordered = entries.map(\.recording)
+            let paragraphs = BoardParagraph.group(entries)
+            if rows != ordered || boardParagraphs != paragraphs {
+                rows = ordered
+                boardParagraphs = paragraphs
+                archiveRevision += 1
+                acceptanceEvent?("voiceRows")
+            }
+            hasEarlier = older
         } catch { if generation == epoch { issue = "暂时无法读取文字；保留上次内容。" } }
     }
     /// The gesture captures both the visible revisions and its foreground field before any await.

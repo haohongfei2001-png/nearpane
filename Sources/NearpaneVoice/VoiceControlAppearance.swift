@@ -94,13 +94,13 @@ struct VoiceGlassControlStyle: ButtonStyle {
                 }
                 // Depth belongs to the bezel, not the copy outline or waveform.
                 // Pressing settles this small surface without dimming its mark.
-                .shadow(color: .black.opacity(dark ? 0.16 : 0.09),
-                        radius: pressed ? 1.25 : 3.5, x: 0, y: pressed ? 0.75 : 2.5)
+                .shadow(color: .black.opacity(dark ? 0.10 : 0.05),
+                        radius: pressed ? 0.5 : 1.4, x: 0, y: pressed ? 0.25 : 0.8)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
             .overlay {
-                shape.strokeBorder(Color.primary.opacity(focused ? 0.65 : increased ? 0.55 : 0),
+                shape.strokeBorder(Color.primary.opacity(focused ? 0.65 : increased ? 0.55 : 0.11),
                                    lineWidth: focused ? 1.5 : 1)
                     .allowsHitTesting(false)
             }

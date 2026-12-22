@@ -131,6 +131,73 @@ struct SidebarVisualV2RenderTests {
             green: Double(channels[start + 1]) / maximum, blue: Double(channels[start + 2]) / maximum, alpha: alpha)
     }
 
+    @Test func saytileTwoBoardsUseTheNativeSelectorAndCopyOnlyTheCurrentParagraph() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("voice-boards-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root.appendingPathComponent("Voice"))
+        let sample = "下次去海边，想住在码头附近。清早推开窗，就能听见汽笛声。要记得带上那台旧相机，再多带一卷胶片"
+        var input: V2RenderVoiceInput?
+        let voice = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            let device = V2RenderVoiceInput(changed)
+            input = device
+            return device
+        })
+        let ids = [BuiltinCatalog.memo, BuiltinCatalog.screenshots, BuiltinCatalog.tasks, BuiltinCatalog.voice]
+        var config = HostConfiguration()
+        config.modules = ids.map { ModulePreference(id: $0, enabled: true) }
+        config.showsDotShortcut = false
+        let host = HostSession(store: MemoryConfigurationStore(config), provider: UnavailableDesktopProvider(),
+            includeSampleModules: false, coreFactories: [BuiltinCatalog.voice: { voice }], publicRelease: true)
+        await host.start()
+        defer { host.stop() }
+        await voice.waitForTransition()
+        for (index, text) in ["周五下班前去取照片。", sample].enumerated() {
+            let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(index * 90)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecording(id: row.id)
+        }
+        await voice.refresh()
+        #expect(input == nil && voice.capture == .paused)
+        let selection = DualSurfaceSelection()
+        selection.selectManually(BuiltinCatalog.voice, favoriteIDs: Set(ids))
+        let composition = WorkbenchComposition(host: host, modules: nil, display: nil, selection: selection)
+        let (layout, _) = composition.measure(in: .init(width: 240, height: 800), settings: .init(), edge: .right)
+        let frame = try #require(layout.content.frame(for: BuiltinCatalog.voice))
+        #expect(frame.height == 194)
+        let control = try #require(layout.buttonBoard)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        await voice.toggle(requestPermission: false)
+        input?.changed(.speaking, 0.82, nil)
+        for dark in [false, true] {
+            let selector = DomainButtonBoard(host: host, selection: selection,
+                preferences: config.modules, edge: .right, thickness: 240, settings: .init(),
+                modules: nil, captureSessionActive: false)
+            let panel = VStack(spacing: 8) {
+                selector.frame(width: 240, height: control.height)
+                VoiceSurface(voice, pasteboard: board, settings: .init())
+                    .frame(width: frame.width, height: frame.height)
+                    .surfaceCard(width: frame.width, settings: .init(), moduleID: BuiltinCatalog.voice)
+            }.padding(12)
+            let (window, surface) = try await mounted(panel,
+                size: CGSize(width: 264, height: control.height + 32 + frame.height),
+                dark: dark, publishAccessibility: true)
+            defer { window.close() }
+            _ = try bitmap(surface, name: dark ? "Saytile-Dark" : "Saytile-Light")
+            let nodes = try await accessibility(in: window, requiring: ["voice-copy", "nearpane-domain-" + BuiltinCatalog.voice])
+            let copy = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-copy" })
+            #expect(copy.accessibilityPerformPress())
+            #expect(board.string(forType: .string) == sample)
+            #expect(voice.isListening)
+        }
+        selection.selectManually(BuiltinCatalog.memo, favoriteIDs: Set(ids))
+        #expect(voice.isListening)
+        await voice.pauseFromButtonBoard()
+        await voice.pauseFromButtonBoard()
+        #expect(voice.capture == .paused && input?.pauseCount == 1)
+    }
+
     @Test func voiceTargetsStayAlignedAndUnclippedWhenStowedOrExpanded() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-v2-voice-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -154,6 +221,7 @@ struct SidebarVisualV2RenderTests {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         let cases: [(String, CGSize)] = [
+            ("reading", CGSize(width: 240, height: 194)),
             ("full", CGSize(width: 240, height: 144)),
             ("compressed", CGSize(width: 240, height: 80)),
             ("horizontal", CGSize(width: 192, height: 192)),

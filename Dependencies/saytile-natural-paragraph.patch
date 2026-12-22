@@ -1,0 +1,21 @@
+--- a/TranscriptTimeline.swift
++++ b/TranscriptTimeline.swift
+@@ -182,13 +182,14 @@
+         }
+         try db.script("""
+-            CREATE TRIGGER IF NOT EXISTS timeline_natural_paragraph AFTER INSERT ON transcript_timeline
++            DROP TRIGGER IF EXISTS timeline_natural_paragraph;
++            CREATE TRIGGER timeline_natural_paragraph AFTER INSERT ON transcript_timeline
+             WHEN NEW.recording_id IS NOT NULL BEGIN
+               INSERT INTO timeline_paragraphs(position,paragraph_start)
+               VALUES(NEW.position,COALESCE((
+-                SELECT CASE WHEN prior.day=NEW.day AND prior.utc_offset=NEW.utc_offset AND NEW.started>=prior.started
+-                  AND NEW.started-COALESCE(prior.ended,prior.started+r.total_frames/r.sample_rate)<min(15,s.idle_seconds)
++                SELECT CASE WHEN NEW.started>=prior.started
++                  AND NEW.started-COALESCE(prior.ended,prior.started+r.total_frames/r.sample_rate)<30
+                   THEN p.paragraph_start END
+                 FROM transcript_timeline prior JOIN recordings r ON r.id=prior.recording_id
+-                JOIN timeline_paragraphs p ON p.position=prior.position JOIN timeline_settings s ON s.singleton=1
++                JOIN timeline_paragraphs p ON p.position=prior.position
+                 WHERE prior.position<NEW.position ORDER BY prior.position DESC LIMIT 1),NEW.position));
+               UPDATE recordings SET pinned=1 WHERE id=NEW.recording_id AND EXISTS(

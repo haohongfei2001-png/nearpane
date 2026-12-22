@@ -373,6 +373,14 @@ private struct ModuleManagementRow: View {
                     }
                 }
             #if canImport(NearpaneTray)
+            case BuiltinCatalog.voice:
+                #if canImport(NearpaneVoice)
+                Text(modules.voice.latestPreview).lineLimit(4)
+                    .font(.system(size: 14)).lineSpacing(5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                #else
+                EmptyView()
+                #endif
             case BuiltinCatalog.screenshots:
                 TrayModulePreview(module: modules.tray)
             #endif
@@ -423,7 +431,7 @@ private struct ModuleManagementRow: View {
 
     private var destinationHelp: String {
         switch manifest.id {
-        case BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks:
+        case BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.voice:
             "打开仓库"
         case BuiltinCatalog.lyrics: "查看完整歌词"
         default: "打开模块设置"

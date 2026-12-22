@@ -152,6 +152,10 @@
         "Sources/SaytileKit/VoiceRailProportions.swift": "Sources/SaytileVoiceUI/VoiceRailProportions.swift",
         "Sources/SaytileKit/VoiceTranscriptFlow.swift": "Sources/SaytileVoiceUI/VoiceTranscriptFlow.swift"
       },
+      "naturalParagraph": {
+        "patchSHA256": "0ca491086b3fe1ecb8962343389a0c7fe5ef2c3e89d9479e9ca95632e3f759fa",
+        "compiledSHA256": "c99abbb471d7e4a1f003625672865c5918dd5a9f04e9cd3d473c3409dffbfd39"
+      },
       "captureReadiness": {
         "patchSHA256": "7d8d62964de91f5c715439bfa7a221350b6976f15e2f17d65cc9227aef6d93d8",
         "compiledSHA256": "f4b00b113f915a0ec529cda0fe6f22630698b37815a358a32788b6f9bb2a78a8"

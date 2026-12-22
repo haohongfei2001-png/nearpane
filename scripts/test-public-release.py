@@ -442,6 +442,28 @@ class PublicReleaseGates(unittest.TestCase):
             for module in ("截图板", "记事本", "待办板", "音乐板"):
                 self.assertIn(module, path.read_text())
 
+    def test_embedded_saytile_requires_usage_text_and_its_own_verified_resources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            resources = Path(tmp).resolve()
+            folder = resources / "Nearpane_SaytileKit.bundle/Contents/Resources"
+            (folder / "LocalASR").mkdir(parents=True)
+            (folder / "ConnectionSample.pcm").write_bytes(b"sample")
+            for name in ("LocalASR", "ConnectionSample.pcm"):
+                (resources / name).symlink_to((folder / name).relative_to(resources))
+            info = dict(NSMicrophoneUsageDescription="语音收音", NSSpeechRecognitionUsageDescription="转写")
+            with self.assertRaisesRegex(ValueError, "inventory"):
+                release.verify_voice_resources(resources, info)
+            with patch.object(release, "verify_resources") as check:
+                release.verify_voice_resources(resources, info)
+                check.assert_called_once()
+                for key in info:
+                    with self.assertRaisesRegex(ValueError, "usage description"):
+                        release.verify_voice_resources(resources, dict(info, **{key: ""}))
+                (resources / "LocalASR").unlink()
+                (resources / "LocalASR").mkdir()
+                with self.assertRaisesRegex(ValueError, "redirected"):
+                    release.verify_voice_resources(resources, info)
+
     def test_retired_file_board_cannot_leave_a_host_runtime_or_download_permission(self):
         with tempfile.TemporaryDirectory() as tmp, \
                 patch.object(release.signing.gate.update_runtime, "validate_configuration"), \

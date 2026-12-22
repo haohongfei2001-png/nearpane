@@ -89,9 +89,8 @@ public final class HostSession {
         let registry = ModuleRegistry(bus: bus, diagnostics: diagnostics,
             defaultEnabled: publicRelease ? PublicReleasePreset.initiallyEnabled : nil,
             mayStart: { id in
-                // The notebook is embedded in the Host and never passes through
-                // the downloadable-module installation/signature gate.
-                if publicRelease && [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(id) { return true }
+                // Embedded tools have no separately downloadable package.
+                if publicRelease && PublicReleasePreset.hostModuleIDs.contains(id) && !PublicReleasePreset.moduleIDs.contains(id) { return true }
                 return await moduleMayStart(id)
             })
         let permissions = MockPermissionBroker()
@@ -114,6 +113,7 @@ public final class HostSession {
         for manifest in manifests {
             // The optional lyrics module is never represented by synthetic content.
             guard manifest.id != BuiltinCatalog.lyrics || coreFactories[manifest.id] != nil else { continue }
+            if publicRelease && manifest.id == BuiltinCatalog.voice && coreFactories[manifest.id] == nil { continue }
             // Static catalog registration failures are programmer errors caught by the catalog tests.
             do {
                 try registry.register(manifest) {

@@ -442,7 +442,7 @@ enum ModulePresentation {
 
     static func title(_ manifest: ModuleManifest) -> String {
         switch manifest.id {
-        case BuiltinCatalog.voice: "语音"
+        case BuiltinCatalog.voice: "语音板"
         case BuiltinCatalog.screenshots: "截图板"
         case BuiltinCatalog.lyrics: "音乐板"
         case BuiltinCatalog.desktop: "空间调度"

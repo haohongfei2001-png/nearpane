@@ -201,6 +201,10 @@ public enum DualSurfacePolicy {
     public static func buttonBoardColumns(count: Int, horizontal: Bool, thickness: Double) -> Int {
         let tracks = buttonBoardTracks(horizontal: horizontal, thickness: thickness)
         let total = max(1, count)
+        if !horizontal && total == 5 {
+            if tracks >= 5 { return 5 }
+            return min(3, tracks)
+        }
         return horizontal ? (total - 1) / tracks + 1 : min(total, tracks)
     }
 
@@ -243,7 +247,7 @@ public struct DualSurfaceLayout: Equatable, Sendable {
                 favoriteButtonCount: Int, activeModuleID: String?, overflowExpanded: Bool = false,
                 showsActiveOverflowButton: Bool = false, showsDotShortcut: Bool = false,
                 captureSessionActive: Bool = false, captureButtonIndex: Int? = nil,
-                voiceCompact: Bool = false, trayRows: Int = 0, trayImageCount: Int = 0,
+                voiceCompact: Bool = false, liveVoiceKey: Bool = false, trayRows: Int = 0, trayImageCount: Int = 0,
                 trayHasHistory: Bool = false, trayFeedbackHeight: Double = 0,
                 fileRows: Int = 0, fileFeedbackHeight: Double = 0, lyricsHeight: Double = 0,
                 notesHeight: Double = 128, notesMinimumHeight: Double = 80,
@@ -282,7 +286,7 @@ public struct DualSurfaceLayout: Equatable, Sendable {
         let persistentCount = favoriteCount + (showsDotShortcut ? 1 : 0)
         let count = persistentCount + currentButtonCount + (showsOverflow ? 1 : 0) + (showsCancel ? 1 : 0)
         let centered = column != nil && settings.anchor == .center
-        let keys = WorkbenchButtonGrid(count: count, horizontal: horizontal, thickness: boardThickness,
+        let keys = WorkbenchButtonGrid(count: modes && liveVoiceKey ? max(4, count) : count, horizontal: horizontal, thickness: boardThickness,
                                        captureIndex: modes ? camera : nil, centeredVertically: centered)
         if centered, count == 2, let camera, let slot = keys.captureSlot {
             let idle = WorkbenchButtonGrid(count: count, horizontal: false, thickness: boardThickness)
@@ -316,6 +320,7 @@ public struct DualSurfaceLayout: Equatable, Sendable {
             lyricsHeight: active == BuiltinCatalog.lyrics ? max(104, lyricsHeight.isFinite ? lyricsHeight : 0) : 0,
             notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight,
             voiceMinimumHeight: voiceMinimumHeight,
+            voiceReadingHeight: viewport == nil ? 144 : max(184, (thickness * 0.81).rounded()),
             captureControlsHeight: viewport == nil && active == BuiltinCatalog.screenshots ? captureControlsHeight : 0,
             trayImageCount: imageCount, toolOrder: active.map { [$0] } ?? [],
             edge: selectedEdge, spaceCount: active == BuiltinCatalog.desktop ? max(1, spaceCount) : 0,

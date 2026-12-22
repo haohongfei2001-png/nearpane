@@ -691,7 +691,7 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     shutil.copyfile(ROOT / "scripts/window-management.py", resources / "WorkRect/window-management.py")
     cmd(sys.executable, ROOT / "scripts/build-helper-runtime.py", app)
     catalog = make_modules(app, output, seal, distribution, reuse_riftlet_from, reuse_modules_from)
-    for relative in ("Nearpane_SaytileKit.bundle", "LocalASR", "ConnectionSample.pcm", "NativeSpaceActions"):
+    for relative in ("NativeSpaceActions",):
         path = resources / relative
         if path.is_symlink() or path.is_file(): path.unlink()
         elif path.is_dir(): shutil.rmtree(path)
@@ -701,8 +701,7 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
         elif path.exists(): path.unlink()
     metadata = info(app)
     for key in list(metadata):
-        if key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription",
-            "NSServices", "NearpaneStageEngineABI", "NearpaneSpacesEngineSHA256", "NearpaneSpaceActionSHA256",
+        if key in ("NSServices", "NearpaneStageEngineABI", "NearpaneSpacesEngineSHA256", "NearpaneSpaceActionSHA256",
             "NearpaneCornerGuardianSHA256", "NearpaneNativeAcceptanceSchema", "NearpaneP0DiagnosticPublicKey"):
             metadata.pop(key)
     metadata.pop("NearpaneUsageChannel", None)
@@ -756,6 +755,19 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     return report
 
 
+def verify_voice_resources(resources, metadata):
+    for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription"):
+        require(isinstance(metadata.get(key), str) and metadata[key].strip(), "Missing Saytile usage description")
+    pin = json.loads((ROOT / "Dependencies/domains.lock.json").read_bytes())["domains"]["saytile"]
+    verify_resources(resources, "saytile", pin)
+    payload = resources / "Nearpane_SaytileKit.bundle" / "Contents" / "Resources"
+    for name in ("LocalASR", "ConnectionSample.pcm"):
+        item = resources / name
+        require(item.exists() and item.resolve() == (payload / name).resolve()
+                and resources.resolve() in item.resolve().parents, "Missing or redirected Saytile resource")
+
+
+
 def verify_app(app, *, distribution):
     metadata = info(app)
     require((metadata.get("CFBundleIdentifier"), metadata.get("CFBundleShortVersionString"), metadata.get("CFBundleVersion"))
@@ -766,8 +778,7 @@ def verify_app(app, *, distribution):
             "Public application languages differ from the native Host")
     signing.gate.update_runtime.validate_configuration(metadata)
     signing.gate.update_runtime.validate_layout(app)
-    require(not any(key in metadata for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription", "NSServices")),
-            "Unreleased permissions or Services remain in the public application")
+    require("NSServices" not in metadata, "Unreleased Services remain in the public application")
     resources = app / "Contents/Resources"
     # The verified Riftlet adapter belongs in the screenshot package alone.
     require("NSDownloadsFolderUsageDescription" not in metadata and
@@ -775,8 +786,9 @@ def verify_app(app, *, distribution):
             "Retired file board permission or attachment runtime remains in the public Host")
     require(not any((app / "Contents/Helpers" / name).exists() for name in FORBIDDEN_HELPERS), "Unreleased helper is present")
     require(not any((resources / name).exists() for name in
-                   ("Nearpane_SaytileKit.bundle", "LocalASR", "ConnectionSample.pcm", "MediaRemote", "Riftlet_RiftletAdapters.bundle")),
+                   ("MediaRemote", "Riftlet_RiftletAdapters.bundle")),
             "A module payload remains embedded outside the official module manager")
+    verify_voice_resources(resources, metadata)
     catalog = json.loads((resources / "OfficialModules.json").read_bytes())
     validate_catalog(catalog)
     pin = published_modules_pin()
