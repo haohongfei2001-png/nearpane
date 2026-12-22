@@ -224,6 +224,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-PRIVATE-RECOVERY / STORAGE-EXIT**　[80405a70](https://github.com/haohongfei2001-png/nearpane/commit/80405a702c3c3acb1d2f75c1f5654ff01688ecb5) 演示中复制资料时退出不再无声拒绝，已有面板和晚到的状态也隐藏详情。[ebc91efc](https://github.com/haohongfei2001-png/nearpane/commit/ebc91efc697b4277e273d1235ab1495a22ac1bc4) 离页或演示后旧目录选择不能启动复制、重开或覆盖新选择。Mac 原生面板及延迟回调注入，已开始的复制不取消。原生 2179 项含跳过 5，dot 12 项通过，另验全屏恢复两项操作。系统目录选择器真人点击与实际升级待验。
+
 **NP-020-EXIT / SETTINGS**　576f6fde 在 Mac 独立全屏空间实测恢复面板同屏，「继续使用」和「重试」均可见并响应。原生 2176 项含跳过 5（上述全屏单独补验），dot 12、整窗 141 项通过。未执行真实安装。[前轮云端](https://github.com/haohongfei2001-png/nearpane/actions/runs/51097797199) 再因 ARM 运行器不足零步骤。
 
 **NP-020-HISTORY / DATA**　[1d7356d2](https://github.com/haohongfei2001-png/nearpane/commit/1d7356d2cd01d2c7dd0df7ad24e99f796a243674) 拒绝将同名非空文件或多链接当作文字历史授权，不再读取、清理或删除它们。[10d11b42](https://github.com/haohongfei2001-png/nearpane/commit/10d11b4255c51a54744e7f7764b0afc7d0e18443) 备份与取回对暂存索引做 SQLite 完整性校验，实测页损坏但摘要相符的旧包也拒绝。[5d9885ef](https://github.com/haohongfei2001-png/nearpane/commit/5d9885efa24b8ac6a4cc39813152f3a812039702) 分块释放备份和语音回读缓存。Mac 同盘独立进程 256 MiB 与十万行 WAL 源、备份、取回逐块核验，峰值驻留 1059 → 23 MiB。128 MiB 三次峰值增量均 < 3 MiB。原生 2174 项含跳过 5，dot 12 项通过，跨机和真实满盘未验。
