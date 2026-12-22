@@ -29,7 +29,7 @@ import tempfile
 import time
 import uuid
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(os.environ["RUNNER_TEMP"]) / "signed-source"
 SCRIPTS = ROOT / "scripts/acceptance"
 HOST_ID = "com.holdsnow.nearpane.alpha"
 TARGET_ID = "com.nearpane.acceptance.boundary107"
@@ -1008,12 +1008,18 @@ class Runner:
             self.isolate_desktop()
             self.start_target_and_host()
             self.await_avoidance()
-            if self.args.fullscreen_quit:
-                self.fullscreen_quit(self.args.fullscreen_quit)
-            else:
-                for mode in ("appexpose", "mc"):
-                    self.overview_cycle(mode)
-                self.minimized_quit()
+            if os.environ["SCENARIO"]=="return":
+                self.args.fullscreen_quit="return"
+                self.fullscreen_quit("return")
+            elif os.environ["SCENARIO"]=="disable":
+                self.disable_for_cleanup()
+                require(self.receipt["cleanup"]["avoidanceDisabledThroughSettings"],"Not disabled")
+                observed_frames(self.observe(),self.original)
+                require(self.journal()["windows"]==[],"Still pending")
+                self.normal_quit("disabled-normal-quit")
+                observed_frames(self.observe(),self.original)
+                self.passed("disabled-recovered-and-kept-both-windows")
+            else: raise ValueError("Unknown scenario")
             require(self.initial_hashes == {"binary": digest(self.binary), "info": digest(self.app / "Contents/Info.plist")},
                     "The original signed candidate changed during the run")
             self.passed("original-signed-host-bytes-unchanged")
