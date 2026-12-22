@@ -239,8 +239,14 @@ import SaytileKit
         }
         let versions = try await module.archiveVersions(of: ids[1])
         #expect(versions.draft == "待核对的草稿")
-        #expect(versions.revisions.contains(where: { $0.origin == .final && $0.text == "原文 102" }))
-        #expect(versions.revisions.contains(where: { $0.origin == .userEdit && $0.text == "用户已修订" }))
+        let hasOriginal = versions.revisions.contains { (revision: TranscriptRevision) -> Bool in
+            revision.origin == .final && revision.text == "原文 102"
+        }
+        let hasSavedEdit = versions.revisions.contains { (revision: TranscriptRevision) -> Bool in
+            revision.origin == .userEdit && revision.text == "用户已修订"
+        }
+        #expect(hasOriginal)
+        #expect(hasSavedEdit)
         #expect(module.transcript == originalPanel && module.capture == .paused)
         module.archiveLocation.query = "待核对"
         let result = try await module.archivePage(.latest, query: module.archiveLocation.query)
