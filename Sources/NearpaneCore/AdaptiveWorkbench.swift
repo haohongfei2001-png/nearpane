@@ -138,7 +138,7 @@ extension SurfaceLayout {
         guard !isHorizontal, let id, let rect = frame(for: id) else { return self }
         let height: Double
         switch id {
-        case BuiltinCatalog.memo, BuiltinCatalog.tasks:
+        case BuiltinCatalog.memo, BuiltinCatalog.tasks, DualSurfacePolicy.dot:
             height = shared ? available : min(available, rect.height)
         case BuiltinCatalog.lyrics, BuiltinCatalog.screenshots:
             height = min(available, rect.height)

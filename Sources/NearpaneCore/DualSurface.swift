@@ -115,6 +115,8 @@ public final class DualSurfaceSelection {
 /// Up to five available domains fit the same board as four favorites and More.
 /// Larger sets retain the user's saved shortcuts and an expanded button board.
 public enum DualSurfacePolicy {
+    /// A host-owned workspace. It does not consume a registry favorite.
+    public static let dot = "dot-shortcut"
     public static let directEntryLimit = 5
 
     /// Playing music is eligible content, never a selector or a saved shortcut.
@@ -266,7 +268,9 @@ public struct DualSurfaceLayout: Equatable, Sendable {
         // Playback is an automatic workspace, independent of selector entries.
         let playing = activeModuleID == BuiltinCatalog.lyrics && lyricsHeight.isFinite && lyricsHeight > 0
             && DualSurfacePolicy.allows(BuiltinCatalog.lyrics, content: content)
-        let selected = activeModuleID.flatMap { enabled.contains($0) || playing ? $0 : nil }
+        let dot = showsDotShortcut && activeModuleID == DualSurfacePolicy.dot
+            && [.full, .toolsOnly, .compact].contains(content)
+        let selected = activeModuleID.flatMap { enabled.contains($0) || playing || dot ? $0 : nil }
         let active = viewport?.workspaceSuppressed == true ? nil : selected
         self.activeModuleID = active
         let favoriteCount = enabled.count <= DualSurfacePolicy.directEntryLimit ? enabled.count
@@ -277,7 +281,7 @@ public struct DualSurfaceLayout: Equatable, Sendable {
         let modes = viewport != nil && captureSessionActive && selected == BuiltinCatalog.screenshots
         let camera = captureButtonIndex ?? (currentButtonCount > 0 ? favoriteCount : enabled.firstIndex(of: BuiltinCatalog.screenshots))
         let boardThickness = column == nil ? thickness : WorkbenchViewport.columnWidth
-        // An external action never participates in module selection or pinning.
+        // The optional dot key has its own slot regardless of selection.
         self.showsDotShortcut = showsDotShortcut
         let persistentCount = favoriteCount + (showsDotShortcut ? 1 : 0)
         let count = persistentCount + currentButtonCount + (showsOverflow ? 1 : 0) + (showsCancel ? 1 : 0)
@@ -320,7 +324,12 @@ public struct DualSurfaceLayout: Equatable, Sendable {
             trayImageCount: imageCount, toolOrder: active.map { [$0] } ?? [],
             edge: selectedEdge, spaceCount: active == BuiltinCatalog.desktop ? max(1, spaceCount) : 0,
             displayAspectRatio: displayAspectRatio)
-        if let active, !BuiltinCatalog.sidebarTools.contains(active), active != BuiltinCatalog.desktop {
+        if active == DualSurfacePolicy.dot {
+            let frame = horizontal ? SurfaceRect(width: min(480, domainAvailable), height: thickness)
+                : SurfaceRect(width: thickness, height: min(680, domainAvailable))
+            base = base.withAdditionalTool(DualSurfacePolicy.dot, frame: frame)
+                .withContentExtent(width: frame.width, height: frame.height)
+        } else if let active, !BuiltinCatalog.sidebarTools.contains(active), active != BuiltinCatalog.desktop {
             // Registered sample adapters still have a directly usable domain;
             // enabling the button board does not turn them into blank entries.
             let frame = horizontal ? SurfaceRect(width: 240, height: thickness)

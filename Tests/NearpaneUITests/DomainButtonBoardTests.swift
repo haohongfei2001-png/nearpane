@@ -543,6 +543,16 @@ struct DomainButtonBoardTests {
             return Self.identifier(target) == "nearpane-dot-shortcut"
         }
         #expect(hits == Array(179..<235))
+        try #require(Self.press(dot))
+        #expect(selection.activeModuleID == DualSurfacePolicy.dot)
+        #expect(selection.manuallySelected && !selection.overflowExpanded)
+        #expect(composition().activeID == DualSurfacePolicy.dot)
+        try #require(Self.press(dot))
+        #expect(selection.activeModuleID == nil)
+        try #require(Self.press(dot))
+        let memo = try await requireNode("nearpane-domain-" + BuiltinCatalog.memo, in: panel)
+        try #require(Self.press(memo))
+        #expect(selection.activeModuleID == BuiltinCatalog.memo)
         let disabled = await host.setShowsDotShortcut(false)
         #expect(disabled && !store.value.showsDotShortcut)
         #expect(composition().visibleButtonCount == 3)

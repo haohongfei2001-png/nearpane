@@ -12,8 +12,8 @@ COMPONENT = Path("Contents/Helpers/Nearpane Dot.app")
 BUNDLE_ID = "com.holdsnow.nearpane.dot-chromium"
 VERSION = "45.8.2"
 SOURCES = ("main.cjs", "controls.cjs", "controls.html", "policy.cjs")
-PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot","version":"0.0.19"}'
-LOCAL_PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot-local","version":"0.0.19"}'
+PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot","version":"0.0.20"}'
+LOCAL_PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot-local","version":"0.0.20"}'
 
 
 def verify_payload(archive, integrity, package=PACKAGE):
@@ -51,6 +51,17 @@ def verify(host):
     if (meta.get("CFBundleIdentifier"), meta.get("CFBundleExecutable"), meta.get("CFBundleVersion")) != (
             BUNDLE_ID, "Electron", VERSION):
         raise ValueError("Unexpected dot component identity or version")
+    if not meta.get("NSMicrophoneUsageDescription"):
+        raise ValueError("Missing dot microphone notice")
+    engine = app / "Contents/Frameworks/Electron Framework.framework/Versions/A"
+    for locale in ("en", "zh_CN", "zh_TW"):
+        if not (engine / "Resources" / (locale + ".lproj") / "locale.pak").is_file():
+            raise ValueError("Missing dot language " + locale)
+    for bundle in (app, app / "Contents/Frameworks/Electron Helper.app"):
+        entitlement = subprocess.check_output(["/usr/bin/codesign", "-d", "--entitlements", ":-", bundle],
+                                              stderr=subprocess.DEVNULL)
+        if plistlib.loads(entitlement).get("com.apple.security.device.audio-input") is not True:
+            raise ValueError("Missing dot audio input entitlement")
     archive = app / "Contents/Resources/app.asar"
     if archive.resolve() != archive:
         raise ValueError("Linked dot payload")

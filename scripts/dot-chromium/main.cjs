@@ -1,9 +1,10 @@
 'use strict'
-const { app, BrowserWindow, Menu, screen, session, WebContentsView, ipcMain } = require('electron')
+const { app, dialog, systemPreferences, BrowserWindow, Menu, screen, session, WebContentsView, ipcMain } = require('electron')
 const path = require('node:path')
 const readline = require('node:readline')
-const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, canDownload } = require('./policy.cjs')
+const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, canDownload, voiceAllowed } = require('./policy.cjs')
 
+const inBoard = process.argv.includes('--nearpane-board')
 const home = 'https://chatgpt.com/dots'
 const partition = 'persist:dot'
 const preferences = {
@@ -29,12 +30,16 @@ let sized = false, beforeLogin
 function onScreen(frame) {
   return fitFrame(frame, screen.getDisplayMatching(frame).workArea)
 }
+function providerBounds(frame, area) {
+  const wide = loginBounds(frame, area)
+  return fitFrame({ ...wide, height: Math.max(wide.height, 650) }, area)
+}
 function refit() {
-  if (quitting || panel.isDestroyed()) return
+  if (quitting || !panel || panel.isDestroyed()) return
   const b = panel.getBounds()
   const area = screen.getDisplayMatching(b).workArea
   if (beforeLogin) beforeLogin = fitFrame(beforeLogin, area)
-  const next = beforeLogin && !sized ? loginBounds(beforeLogin, area) : fitFrame(b, area)
+  const next = beforeLogin && !sized ? providerBounds(beforeLogin, area) : fitFrame(b, area)
   if (Object.keys(next).some(k => next[k] !== b[k])) panel.setBounds(next)
 }
 function fitLogin() {
@@ -42,7 +47,7 @@ function fitLogin() {
   const login = active().login && !active().paintingError
   if (login && !beforeLogin) {
     beforeLogin = panel.getBounds()
-    panel.setBounds(loginBounds(beforeLogin, screen.getDisplayMatching(beforeLogin).workArea))
+    panel.setBounds(providerBounds(beforeLogin, screen.getDisplayMatching(beforeLogin).workArea))
   } else if (!login && beforeLogin && !popup) {
     const previous = beforeLogin
     beforeLogin = undefined
@@ -51,6 +56,61 @@ function fitLogin() {
 }
 const active = () => popup || root
 
+let voiceEpoch = 0, micAllowed = false, asking = false
+function canAsk(wc) {
+  return !quitting && root && active() === root && root.painted && !root.login &&
+    !root.paintingError && root.webContents === wc && !wc.isDestroyed() && panel.isVisible()
+}
+async function approveVoice() {
+  const answer = await dialog.showMessageBox(panel, {
+    type: 'question', buttons: ['允许本次使用', '取消'], defaultId: 1, cancelId: 1,
+    message: '允许 dot 使用麦克风？',
+    detail: '音频会发送给 ChatGPT。收起或切换呈现板会结束语音并重新载入对话，请先保存未发送的内容。'
+  })
+  return answer.response === 0
+}
+async function requestSystemAudio() {
+  const state = systemPreferences.getMediaAccessStatus('microphone')
+  return state === 'granted' || (state === 'not-determined' &&
+    await systemPreferences.askForMediaAccess('microphone'))
+}
+async function grantAudio(wc, permission, details) {
+  const epoch = voiceEpoch
+  const eligible = () => epoch === voiceEpoch && canAsk(wc) &&
+    voiceAllowed(wc.getURL(), permission, details)
+  if (!eligible() || asking) return false
+  if (micAllowed) return true
+  asking = true
+  try {
+    if (!await approveVoice() || !eligible()) return false
+    const authorized = await requestSystemAudio()
+    if (!eligible()) return false
+    if (!authorized) {
+      notify('请在系统设置的“隐私与安全性 → 麦克风”允许访问后重开 dot。')
+      return false
+    }
+    micAllowed = true
+    render()
+    return true
+  } finally { asking = false }
+}
+function revokeVoice() {
+  voiceEpoch++
+  const wasAllowed = micAllowed
+  micAllowed = false
+  return wasAllowed
+}
+function concealed() {
+  // Muting playback does not end recording. Tear down an authorized
+  // document, keeping the persistent website partition and the host intact.
+  if (!revokeVoice() || quitting || !root) return
+  dismissChild(popup)
+  const previous = root
+  root = undefined
+  previous.clearDelay()
+  panel.contentView.removeChildView(previous)
+  if (!previous.webContents.isDestroyed()) previous.webContents.close({ waitForBeforeUnload: false })
+}
 function finish() {
   if (quitting) return
   quitting = true
@@ -64,10 +124,12 @@ function finish() {
   })
 }
 function focusPage() {
-  if (!quitting && panel.isVisible() && !active().webContents.isDestroyed()) active().webContents.focus()
+  if (!quitting && root && panel.isVisible() && !active().webContents.isDestroyed()) active().webContents.focus()
 }
 function show(frame) {
   if (quitting) return
+  const opening = !panel.isVisible()
+  if (!root) { createPage(); loadHome() }
   if (frame) {
     if (sized) {
       const area = screen.getDisplayMatching(frame).workArea
@@ -79,18 +141,30 @@ function show(frame) {
     }
     if (beforeLogin && !sized) {
       beforeLogin = frame
-      frame = loginBounds(frame, screen.getDisplayMatching(frame).workArea)
+      frame = providerBounds(frame, screen.getDisplayMatching(frame).workArea)
     }
     panel.setBounds(onScreen(frame))
   } else refit()
   if (panel.isMinimized()) panel.restore()
-  panel.show()
-  panel.focus()
-  focusPage()
+  layout()
+  if (opening || !inBoard) {
+    panel.show()
+    panel.focus()
+    focusPage()
+  }
 }
 function command(line) {
   if (line === 'quit') return finish()
-  if (line === 'hide') return panel.hide()
+  if (line === 'hide') {
+    concealed()
+    return panel.hide()
+  }
+  if (inBoard) {
+    if (!/^board( -?\d{1,6}){4}$/.test(line)) return
+    const [x, y, width, height] = line.slice(6).split(' ').map(Number)
+    if (width >= 128 && width <= 8192 && height >= 96 && height <= 8192) show({ x, y, width, height })
+    return
+  }
   if (line === 'show') return show()
   if (!/^show( -?\d{1,6}){4}$/.test(line)) return
   const [x, y, width, height] = line.slice(5).split(' ').map(Number)
@@ -100,15 +174,21 @@ function layout() {
   if (quitting || !root) return
   const page = active()
   const [width, height] = panel.getContentSize()
-  const top = page.hint || message || page.slow || page.stalled || popup ? 40 : 0
+  const top = (inBoard && page.login) || page.hint || message || page.slow || page.stalled || popup || micAllowed ? 40 : 0
   page.setBounds({ x: 0, y: top, width, height: Math.max(1, height - top) })
+  if (inBoard && !page.webContents.isDestroyed()) {
+    // Preserve the mobile layout at narrow board widths, without site scripts.
+    const zoom = page.login ? 1 : Math.min(1, Math.max(0.65, width / 320))
+    if (Math.abs(page.webContents.getZoomFactor() - zoom) > 0.001) page.webContents.setZoomFactor(zoom)
+  }
 }
 function render() {
   if (quitting || !root) return
   const page = active()
   fitLogin()
-  const notice = message || page.stalled || page.slow || page.hint
-  const label = popup ? '返回上一步' : page.paintingError ? '重新打开' : page.hint || page.stalled ? '重新开始' : notice ? '返回 dot' : ''
+  const provider = inBoard && page.login ? [page.host, page.hint].filter(Boolean).join(' · ') : page.hint
+  const notice = message || page.stalled || page.slow || provider || (micAllowed ? '已允许麦克风' : '')
+  const label = micAllowed ? '停止并重载' : popup ? '返回上一步' : page.paintingError ? '重新打开' : page.hint || page.stalled ? '重新开始' : notice ? '返回 dot' : ''
   panel.setTitle(page.host ? 'dot · ' + page.host : 'Nearpane · dot')
   if (ready) panel.webContents.send('dot-status', notice || (popup ? '登录' : '正在打开 dot…'), label, !page.painted && !page.paintingError)
   page.setVisible(page.painted)
@@ -135,6 +215,7 @@ function dismissChild(child) {
   focusPage()
 }
 function loadHome() {
+  if (!root) return
   dismissChild(popup)
   message = ''
   root.stalled = ''
@@ -174,6 +255,7 @@ function createPage(options = {}, child = false) {
   }
   page.clearDelay = clearDelay
   function started() {
+    if (page === root) voiceEpoch++
     clearDelay()
     if (page === active()) message = ''
     if (page.paintingError) {
@@ -188,6 +270,7 @@ function createPage(options = {}, child = false) {
     }, 4000)
   }
   function committed(url, sameDocument = false) {
+    if (page === root && !sameDocument) revokeVoice()
     if (child && url === 'about:blank') {
       page.painted = false
       page.login = null
@@ -265,7 +348,7 @@ function createPage(options = {}, child = false) {
     }
   })
   wc.setWindowOpenHandler(({ url, referrer }) => {
-    if (child || popup || !trusted(wc.getURL()) || (referrer?.url && !trusted(referrer.url)) ||
+    if (child || popup || micAllowed || asking || !trusted(wc.getURL()) || (referrer?.url && !trusted(referrer.url)) ||
         !(url === 'about:blank' || trusted(url))) {
       if (page === active()) notify('此窗口无法打开该链接。')
       return { action: 'deny' }
@@ -287,8 +370,11 @@ app.whenReady().then(() => {
         details.statusCode < 200 || details.statusCode >= 300) return respond({})
     respond({ responseHeaders: limitPasskeys(details.responseHeaders) })
   })
-  store.setPermissionCheckHandler(() => false)
-  store.setPermissionRequestHandler((_, __, respond) => respond(false))
+  store.setPermissionCheckHandler((wc, permission, origin, details) =>
+    !!(micAllowed && canAsk(wc) && voiceAllowed(wc.getURL(), permission, details, origin)))
+  store.setPermissionRequestHandler((wc, permission, respond, details) => {
+    grantAudio(wc, permission, details).then(respond, () => respond(false))
+  })
   store.on('will-download', (event, item, wc) => {
     if (quitting || !root || active() !== root || wc !== root.webContents || wc.isDestroyed() ||
         !panel.isVisible() || !root.painted || root.login ||
@@ -305,10 +391,16 @@ app.whenReady().then(() => {
   })
   panel = new BrowserWindow({
     show: false, title: 'Nearpane · dot', width: 420, height: 700,
-    minWidth: 350, minHeight: 320, alwaysOnTop: true, fullscreenable: false,
+    minWidth: inBoard ? 128 : 350, minHeight: inBoard ? 96 : 320,
+    frame: !inBoard, movable: !inBoard, resizable: !inBoard, hasShadow: !inBoard,
+    alwaysOnTop: true, fullscreenable: false,
     acceptFirstMouse: true, minimizable: false,
     webPreferences: { ...preferences, partition: 'dot-controls', preload: path.join(__dirname, 'controls.cjs') }
   })
+  if (inBoard) {
+    panel.setAlwaysOnTop(true, 'floating', 1)
+    panel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
+  }
   // Only signed local controls use a preload. Remote views cannot navigate
   // the controls or ask the host to load an arbitrary URL.
   panel.webContents.on('will-navigate', e => e.preventDefault())
@@ -316,19 +408,24 @@ app.whenReady().then(() => {
   panel.webContents.on('did-finish-load', () => { ready = true; render() })
   ipcMain.on('dot-return', e => {
     if (e.sender !== panel.webContents || e.senderFrame !== panel.webContents.mainFrame) return
-    if (popup) dismissChild(popup)
-    else loadHome()
+    if (micAllowed) {
+      concealed()
+      if (!root && !quitting) { createPage(); loadHome() }
+    } else if (popup) dismissChild(popup)
+    else if (root) loadHome()
   })
   const controls = require('node:fs').readFileSync(path.join(__dirname, 'controls.html'), 'utf8')
   panel.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(controls))
   screen.on('display-removed', refit)
   screen.on('display-metrics-changed', refit)
+  panel.on('focus', focusPage)
+  panel.on('hide', concealed)
   panel.on('resize', layout)
   panel.on('will-resize', () => { sized = true; beforeLogin = undefined })
   // Moving the panel is not a resize. Keep the user's new screen and
   // anchor, but still expand the provider and restore the compact width.
   panel.on('moved', () => {
-    if (!beforeLogin || sized) return
+    if (inBoard || !beforeLogin || sized) return
     const b = panel.getBounds()
     const area = screen.getDisplayMatching(b).workArea
     const right = b.x + b.width / 2 >= area.x + area.width / 2
@@ -342,11 +439,12 @@ app.whenReady().then(() => {
     { label: 'dot', submenu: [
       { label: '返回 dot', click: loadHome },
       { label: '后退', click() {
+        if (!active()) return
         const h = active().webContents.navigationHistory
         if (h.canGoBack()) h.goBack()
         else if (popup) dismissChild(popup)
       } },
-      { label: '切换宽度', click() {
+      { label: '切换宽度', visible: !inBoard, click() {
         const b = panel.getBounds(), s = screen.getDisplayMatching(b).workArea
         const width = Math.min(s.width, b.width < 720 ? 960 : 420)
         const x = Math.max(s.x, Math.min(b.x + b.width - width, s.x + s.width - width))

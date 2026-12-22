@@ -66,3 +66,22 @@ test('accept only deliberate downloads from the conversation and trusted file re
   assert.ok(!allowed([origin, 'https://other.invalid/', file]))
   assert.ok(!allowed([]))
 })
+
+const { voiceAllowed } = require('./policy.cjs')
+test('microphone is limited to a top-level official conversation, never a sign-in or camera', () => {
+  const page = 'https://chatgpt.com/dots'
+  const input = { isMainFrame: true, requestingUrl: page, securityOrigin: 'https://chatgpt.com', mediaTypes: ['audio'] }
+  assert.ok(voiceAllowed(page, 'media', input))
+  for (const type of ['video', 'unknown', undefined])
+    assert.ok(!voiceAllowed(page, 'media', { ...input, mediaType: type }, input.securityOrigin))
+  assert.ok(voiceAllowed(page, 'media', { ...input, mediaType: 'audio' }, input.securityOrigin))
+  for (const patch of [{ isMainFrame: false }, { mediaTypes: [] }, { mediaTypes: ['audio','video'] },
+    { mediaTypes: ['video'] }, { requestingUrl: '' }, { requestingUrl: 'https://chatgpt.com/auth/login' },
+    { securityOrigin: 'https://other.invalid' }, { embeddingOrigin: 'https://other.invalid' }])
+    assert.ok(!voiceAllowed(page, 'media', { ...input, ...patch }))
+  for (const url of ['https://auth.openai.com', 'https://appleid.apple.com', 'http://chatgpt.com',
+    'https://chatgpt.com/auth/login', 'https://chatgpt.com.evil.invalid'])
+    assert.ok(!voiceAllowed(url, 'media', { ...input, requestingUrl: url, securityOrigin: url }))
+  for (const permission of ['display-capture', 'clipboard-read', 'camera', 'fullscreen'])
+    assert.ok(!voiceAllowed(page, permission, input))
+})

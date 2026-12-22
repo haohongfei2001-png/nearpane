@@ -108,18 +108,34 @@ def update(bundle, changes):
     p.write_bytes(plistlib.dumps(info))
 
 update(app, dict(CFBundleIdentifier=identifier, CFBundleDisplayName=name, LSUIElement=True,
+                 NSMicrophoneUsageDescription='仅当你允许 dot 使用语音时，麦克风音频才会发送给 ChatGPT。',
                  CFBundleName=name, ElectronAsarIntegrity={'Resources/app.asar':
                  {'algorithm':'SHA256','hash':hash_value}}))
 ent = target / 'jit.plist'
 ent.write_bytes(plistlib.dumps({'com.apple.security.cs.allow-jit': True}))
 
+voice_ent = target / 'voice.plist'
+voice_ent.write_bytes(plistlib.dumps({'com.apple.security.cs.allow-jit': True,
+                                       'com.apple.security.device.audio-input': True}))
+
 def sign(path, jit=False):
     subprocess.run(['codesign','--sign',identity,'--force',
                     *(['--options','runtime'] if identity != '-' else []),
                     '--timestamp' if distribution else '--timestamp=none',
-                    *(['--entitlements',ent] if jit else []), path], check=True)
+                    *(['--entitlements',voice_ent if path == app or path.name == 'Electron Helper.app' else ent] if jit else []), path], check=True)
 
 frameworks = app / 'Contents/Frameworks'
+# Keep the product languages and Chromium's English fallback. Do not
+# touch ICU, codecs, snapshot, accessibility assets or licensing notices.
+engine = frameworks / 'Electron Framework.framework/Versions/A'
+for locale in (engine / 'Resources').glob('*.lproj'):
+    if locale.stem.split('_')[0] not in ('en', 'zh'):
+        shutil.rmtree(locale)
+# macOS uses native Metal. The software Vulkan fallback is not linked by
+# Chromium and is not needed for this panel on Apple silicon.
+if arch == 'arm64':
+    for extra in ('libvk_swiftshader.dylib', 'vk_swiftshader_icd.json'):
+        (engine / 'Libraries' / extra).unlink()
 for binary in frameworks.rglob('*'):
     if binary.is_file() and (binary.suffix == '.dylib' or binary.name in
                              ('ShipIt','chrome_crashpad_handler','app_shim_loader')):

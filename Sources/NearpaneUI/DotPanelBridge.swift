@@ -71,7 +71,7 @@ struct DotPlacement: Sendable {
     static let shared = DotPanelBridge()
     private var pending: Task<Void, Never>?
     private(set) var webpage: DotWebPanel?
-    private let chromium = DotChromiumPanel()
+    let chromium = DotChromiumPanel()
     private let resolveDesktop: () -> pid_t?
     private let makeWebPanel: () -> DotWebPanel
 
@@ -96,6 +96,25 @@ struct DotPlacement: Sendable {
                          trusted: AXIsProcessTrusted())
     }
 
+    func cancelPending() {
+        pending?.cancel()
+        pending = nil
+    }
+
+    func desktop(from window: NSWindow?, edge: SurfaceEdge, fallback: @escaping @MainActor () -> Void) {
+        dismiss()
+        guard let pid = resolveDesktop() else { fallback(); return }
+        let placement = DotPlacement.current(window, edge: edge)
+        pending = Task { [weak window] in
+            let handled = await Task.detached(priority: .userInitiated) {
+                DotMenu.toggle(pid: pid, placement: placement)
+            }.value
+            guard !Task.isCancelled else { return }
+            pending = nil
+            if !handled && window?.isVisible == true { fallback() }
+        }
+    }
+
     func toggle(from window: NSWindow?, edge: SurfaceEdge) {
         guard pending == nil else { return }
         // If ChatGPT started while the web panel was open, close the visible
@@ -105,20 +124,8 @@ struct DotPlacement: Sendable {
             webpage.hide()
             return
         }
-        let placement = DotPlacement.current(window, edge: edge)
-        guard let pid = resolveDesktop() else {
-            openWeb(placement)
-            return
-        }
-        pending = Task { [weak window] in
-            let handled = await Task.detached(priority: .userInitiated) {
-                DotMenu.toggle(pid: pid, placement: placement)
-            }.value
-            guard !Task.isCancelled else { return }
-            pending = nil
-            if !handled, window?.isVisible == true {
-                openWeb(DotPlacement.current(window, edge: edge))
-            }
+        desktop(from: window, edge: edge) { [weak self, weak window] in
+            self?.openWeb(DotPlacement.current(window, edge: edge))
         }
     }
 

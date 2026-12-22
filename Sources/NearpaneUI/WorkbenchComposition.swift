@@ -16,7 +16,7 @@ import NearpaneTray
     let captureActive: Bool
     let showsDotShortcut: Bool
     var selectorIDs: [String] {
-        preferences.map(\.id) + (showsDotShortcut ? ["dot-shortcut"] : [])
+        preferences.map(\.id) + (showsDotShortcut ? [DualSurfacePolicy.dot] : [])
     }
     var activeCameraIndex: Int? {
         guard captureActive else { return nil }
@@ -44,7 +44,9 @@ import NearpaneTray
         // Music is ambient content. It never owns a key, a favorite slot, or
         // mutable selection. Re-evaluate playback when the last tool closes.
         preferences = available.filter { $0.id != BuiltinCatalog.lyrics }
-        if let id = selection.activeModuleID, preferences.contains(where: { $0.id == id }),
+        if selection.activeModuleID == DualSurfacePolicy.dot && showsDotShortcut {
+            activeID = DualSurfacePolicy.dot
+        } else if let id = selection.activeModuleID, preferences.contains(where: { $0.id == id }),
            !ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation) {
             activeID = id
         } else if !selection.overflowExpanded,

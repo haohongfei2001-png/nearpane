@@ -13,6 +13,22 @@ def prepare(code):
     policy = code/'policy.cjs'
     policy.write_text(policy.read_text() + """
 const port = Number(process.argv.at(-1))
+const voice = exports.voiceAllowed
+const acceptURL = exports.trusted
+exports.voiceAllowed = (url, type, details, origin) => {
+  const mock = 'https://chatgpt.com'
+  const translate = s => {
+    try { return new URL(s).origin === exports.base ? s.replace(exports.base, mock) : s }
+    catch { return s }
+  }
+  if (!url.startsWith(exports.base + '/')) return false
+  const original = exports.trusted
+  try {
+    exports.trusted = acceptURL
+    return voice(translate(url), type, { ...details, requestingUrl: translate(details.requestingUrl),
+      embeddingOrigin: translate(details.embeddingOrigin), securityOrigin: translate(details.securityOrigin) }, translate(origin))
+  } finally { exports.trusted = original }
+}
 const loginInfo = exports.loginInfo
 const download = exports.canDownload
 exports.canDownload = (page, origin, gesture, chain) => {
@@ -28,6 +44,14 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
     file = code/'main.cjs'
     text = file.read_text().replace("'https://chatgpt.com/dots'", "require('./policy.cjs').base + '/'")
     assert 'https://chatgpt.com' not in text
+    # Only this distinct, loopback-only executable simulates consent.
+    start = text.index('async function approveVoice()')
+    end = text.index('async function grantAudio(', start)
+    text = text[:start] + """
+let consent = false, count = 0
+async function approveVoice() { count++; return consent }
+async function requestSystemAudio() { return true }
+""" + text[end:]
     # Compare the actual Electron capability switch in a separate process.
     # A positive availability check is NOT permission to sign in to any RP.
     marker = "  app.dock?.hide()"
@@ -191,7 +215,8 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
       const delayedImage = wc.loadURL(base + '/auth/delayed')
       await require('node:events').once(wc, 'dom-ready')
       await check(() => root.painted && wc.isLoading(), 'slow image blocked form', 650)
-      if (root.getBounds().y !== 0 || await localAction()) throw Error('extra host prompt over provider')
+      if (root.getBounds().y !== 40 || !await ui("document.getElementById('note').textContent.includes('localhost')"))
+        throw Error('missing sign-in origin')
       await delayedImage
       console.log('PASS usable before slow image completes')
       const slow = wc.loadURL(base + '/slow')
@@ -222,6 +247,58 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
           result.sheet !== '保存 dot 附件' || !result.chain[0]?.startsWith('blob:' + policy.base + '/'))
         throw Error('attachment: ' + JSON.stringify(result))
       console.log('PASS interactive blob selected Save As without setting a path')
+      if (!inBoard || panel.isMovable() || panel.isResizable()) throw Error('not a board')
+      const pos = screen.getPrimaryDisplay().workArea
+      panel.showInactive()
+      command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 240 510')
+      const b = panel.getBounds()
+      if (b.width !== 240 || b.height !== 510 || b.x !== pos.x+24 || b.y !== pos.y+24 ||
+          Math.abs(wc.getZoomFactor()-0.75)>0.01) throw Error('incorrect board frame ' + JSON.stringify(b))
+      if (!await wc.executeJavaScript("!!document.createElement('canvas').getContext('webgl2')"))
+        throw Error('missing WebGL2')
+      console.log('PASS 240 point board, adaptive zoom, WebGL2')
+      if (!app.commandLine.hasSwitch('use-fake-device-for-media-stream') || wc.getURL() !== base+'/slow')
+        throw Error('not isolated')
+      const audioRequest = {isMainFrame:true, requestingUrl:wc.getURL(),mediaTypes:['audio']}
+      if (await grantAudio(wc,'media',{...audioRequest,mediaTypes:['video']}) || count) throw Error('camera')
+      if (await grantAudio(wc,'media',audioRequest) || count !== 1) throw Error('decline')
+      panel.hide()
+      consent = true
+      if (await grantAudio(wc,'media',audioRequest) || count !== 1) throw Error('hidden')
+      panel.showInactive()
+      if (process.env.DOT_DEVICE_TEST === '1') {
+        const result = await wc.executeJavaScript(`(async () => {
+          window.qaStream = await navigator.mediaDevices.getUserMedia({audio:true})
+          return qaStream.getAudioTracks()[0]?.readyState
+        })()`, true)
+        if (result !== 'live') throw Error('no audio device')
+        console.log('PASS synthetic device through getUserMedia')
+      } else {
+        if (!await grantAudio(wc,'media',audioRequest)) throw Error('local audio authorization')
+        await wc.executeJavaScript(`(async () => {
+          const ctx = new AudioContext({sinkId:{type:'none'}})
+          await ctx.resume()
+          const tone = ctx.createOscillator(), dest = ctx.createMediaStreamDestination()
+          tone.connect(dest)
+          tone.start()
+          window.qaStream = dest.stream
+          return true
+        })()`,true)
+        console.log('PASS synthetic Web Audio source (no device)')
+      }
+      await check(async () => micAllowed && await localAction() === '停止并重载','no end control')
+      const size = await wc.executeJavaScript(`new Promise(resolve => {
+        const r = new MediaRecorder(qaStream)
+        r.ondataavailable = e => resolve(e.data.size)
+        r.start()
+        setTimeout(() => r.stop(), 370)
+      })`)
+      if (!(size > 0)) throw Error('empty audio')
+      const closed = require('node:events').once(wc,'destroyed')
+      command('hide')
+      await closed
+      if (micAllowed || root || panel.isVisible()) throw Error('capture survived collapse')
+      console.log('PASS fake audio, media recorder bytes',size,'camera rejected, consent and capture shutdown')
       finish()
     }
     qa().catch(e => {console.error(e.message);app.exit(2)})
@@ -243,6 +320,7 @@ app.setPath('sessionData', scratch)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--device', action='store_true', help='Also require a Chromium fake-device capture event')
     parser.add_argument('--platform', action='store_true', help='Check macOS WebAuthn capability and expected localhost denial only')
     args = parser.parse_args()
     tag = 'fixture' + uuid.uuid4().hex
@@ -350,10 +428,16 @@ if __name__ == '__main__':
     tag = "fixture"+uuid.uuid4().hex
     results.clear()
     return_test = True
-    with subprocess.Popen([exe, str(server.server_port)], stdin=subprocess.PIPE,
-                          env=dict(os.environ, DOT_FIXTURE='return')) as proc:
+    import math, struct, wave
+    wav = Path(scratch.name) / 'tone.wav'
+    with wave.open(str(wav), 'wb') as tone:
+        tone.setparams((1, 2, 48000, 0, 'NONE', 'NONE'))
+        tone.writeframes(b''.join(struct.pack('<h', int(8000*math.sin(i*math.pi/60))) for i in range(48000)))
+    with subprocess.Popen([exe, '--nearpane-board', '--use-fake-device-for-media-stream',
+                           '--use-file-for-fake-audio-capture=' + str(wav), '--disable-audio-output', str(server.server_port)], stdin=subprocess.PIPE,
+                          env=dict(os.environ, DOT_FIXTURE='return', DOT_DEVICE_TEST='1' if args.device else '0')) as proc:
         try:
-            assert proc.wait(timeout=20) == 0
+            assert proc.wait(timeout=38) == 0
         finally:
             if proc.poll() is None: proc.kill()
     server.shutdown()
