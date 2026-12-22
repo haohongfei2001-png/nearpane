@@ -224,6 +224,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-HISTORY / DATA**　[1d7356d2](https://github.com/haohongfei2001-png/nearpane/commit/1d7356d2cd01d2c7dd0df7ad24e99f796a243674) 拒绝将同名非空文件或多链接当作文字历史授权，不再读取、清理或删除它们。[10d11b42](https://github.com/haohongfei2001-png/nearpane/commit/10d11b4255c51a54744e7f7764b0afc7d0e18443) 备份与取回对暂存索引做 SQLite 完整性校验，实测页损坏但摘要相符的旧包也拒绝。[5d9885ef](https://github.com/haohongfei2001-png/nearpane/commit/5d9885efa24b8ac6a4cc39813152f3a812039702) 分块释放备份和语音回读缓存。Mac 同盘独立进程 256 MiB 与十万行 WAL 源、备份、取回逐块核验，峰值驻留 1059 → 23 MiB。128 MiB 三次峰值增量均 < 3 MiB。原生 2174 项含跳过 5，dot 12 项通过，跨机和真实满盘未验。
+
 **NP-020-SETTINGS / TASK-FOCUS**　[1daa04d5](https://github.com/haohongfei2001-png/nearpane/commit/1daa04d546d839df870d8322b105903c292a12e8) 设置覆盖后，原生编辑器仍接受直接和排队的焦点请求。Mac 两场景先失败 6 处，修后焦点、选区恢复和新请求等 58 项通过。全量 2172 项含跳过 5，dot 12 项通过，隔离整窗 141/141。[上轮云端](https://github.com/haohongfei2001-png/nearpane/actions/runs/51093627178) 未分到 macOS 运行器，Swift 6.3.3 编译与云端整窗仍待验。
 
 **NP-020-SETTINGS / ARCHIVES**　[ac83f270](https://github.com/haohongfei2001-png/nearpane/commit/ac83f2701657869ce62cb16a28e6f70ea7e49fe4) 从设置打开内容曾把设置页串入仓库返回路径。Mac 整窗 AX 前后对照，截图库由“返回关于与更新”恢复为“返回模块”，记事本由“返回音乐板”恢复为“返回截图”。保留记录、选中截图及模块管理的原返回路径。整窗 141 项、开发包、dot 12 项通过，原生 2171 项含 5 跳过、0 失败。当前拼音输入源下本地合成按键只产生拉丁字符，真实候选回切仍未验。
