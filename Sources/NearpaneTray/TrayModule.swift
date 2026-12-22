@@ -357,7 +357,7 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var presentationPaused = false
     @ObservationIgnored private var privatePresentation = false
     @ObservationIgnored private var resumeSavedCollection = false
-    @ObservationIgnored private var privacyStart: Date?
+    @ObservationIgnored private var exclusions = PresentationExclusions()
 
     /// Leave the saved grant and the user's own pause untouched. Stop future
     /// observations, but drain work already accepted by the import service.
@@ -375,19 +375,18 @@ public final class TrayModule: HostModule {
         guard privatePresentation != privacy else { return }
         privatePresentation = privacy
         if privacy {
-            privacyStart = Date()
             resumeSavedCollection = resumeSavedCollection || (collection != nil && hasSavedCollection)
             haltCollection()
         }
         if let root = owner?.root ?? preferencesRoot,
-           hasSavedCollection || resumeSavedCollection || FileManager.default.fileExists(atPath: CaptureFolderConsent.location(in: root).path) {
-            do { try updatePrivacyDates(in: root) }
+           exclusions.hasPending || hasSavedCollection || resumeSavedCollection ||
+           FileManager.default.fileExists(atPath: CaptureFolderConsent.location(in: root).path) {
+            do { try exclusions.record(privateMode: privacy, in: root) }
             catch {
                 reportCollectionIssue("无法核对演示期间的截图，已暂停系统截图收录。")
                 return
             }
         }
-        if !privacy { privacyStart = nil }
         if !privacy && resumeSavedCollection {
             let ticket = collectionAttempt
             Task { [weak self] in
@@ -395,16 +394,6 @@ public final class TrayModule: HostModule {
                       collectionAttempt == ticket, let owner else { return }
                 await restoreCollection(in: owner)
             }
-        }
-    }
-
-    private func updatePrivacyDates(in root: URL) throws {
-        if let start = privacyStart {
-            _ = try PresentationExclusions.dates(in: root, starting: true, now: start)
-        }
-        if !privatePresentation {
-            _ = try PresentationExclusions.dates(in: root)
-            privacyStart = nil
         }
     }
 
@@ -462,7 +451,7 @@ public final class TrayModule: HostModule {
                 throw CaptureFolderFailure.wrongSystemLocation
             }
             let consent = try restoring ?? (productAttachments ? CaptureFolderConsent(selected: selected) : nil)
-            if privacyStart != nil { try updatePrivacyDates(in: owner.root) }
+            try exclusions.flush(in: owner.root)
             let current = try TrayCollection(owner: owner, selected: selected, provider: provider, consent: consent) { [weak self] notice in
                 guard let self, self.collectionAttempt == ticket else { return }
                 self.haltCollection()

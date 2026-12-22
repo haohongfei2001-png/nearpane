@@ -13,6 +13,30 @@ private actor PresentationTestLocation: CaptureLocationProviding {
 }
 
 @MainActor struct PresentationPauseTrayTests {
+    @Test func retryOfFailedEndKeepsTheRealGapAndEarlierHistory() throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: base, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: base) }
+        let file = base.appendingPathComponent(".private-capture-periods.json")
+        var ledger = PresentationExclusions()
+        func time(_ seconds: Double) -> Date { Date(timeIntervalSinceReferenceDate: seconds) }
+        try ledger.record(privateMode: true, in: base, now: time(10))
+        try ledger.record(privateMode: false, in: base, now: time(20))
+        try ledger.record(privateMode: true, in: base, now: time(30))
+        let original = try Data(contentsOf: file)
+        let damaged = Data("unreadable".utf8)
+        try damaged.write(to: file)
+        #expect(throws: (any Error).self) { try ledger.record(privateMode: false, in: base, now: time(40)) }
+        #expect(try Data(contentsOf: file) == damaged)
+        try original.write(to: file)
+        try ledger.record(privateMode: true, in: base, now: time(50))
+        try ledger.record(privateMode: false, in: base, now: time(60))
+        let periods = try PresentationExclusions.dates(in: base, now: time(70))
+        #expect(periods == [10.0, 30, 50].map { DateInterval(start: time($0), duration: 10) })
+        #expect(!ledger.hasPending)
+    }
+
     @Test(arguments: ["link", "alias", "unrecognized"])
     func inPlaceRevocationRefusesSharedOrUnknownFiles(_ kind: String) throws {
         let fm = FileManager.default
