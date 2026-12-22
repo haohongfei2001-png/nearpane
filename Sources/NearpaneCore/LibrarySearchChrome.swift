@@ -121,6 +121,9 @@ package struct LibrarySearchField: NSViewRepresentable {
                              doCommandBy commandSelector: Selector) -> Bool {
             guard commandSelector == #selector(NSResponder.insertNewline(_:)),
                   !textView.hasMarkedText(), let submit else { return false }
+            // An explicit clear or navigation may precede updateNSView.
+            // Never submit the old result set on behalf of the new query.
+            guard !applyingModel, text.wrappedValue == committed else { return true }
             submit()
             return true
         }
@@ -129,6 +132,9 @@ package struct LibrarySearchField: NSViewRepresentable {
             // Provisional pinyin must not clear a selection or change pages.
             guard !applyingModel, let field = notification.object as? NSTextField,
                   (field.currentEditor() as? NSTextView)?.hasMarkedText() != true else { return }
+            // Unmarking can deliver the old editor's last change after a
+            // clear. Only accept edits based on the query we actually showed.
+            guard text.wrappedValue == committed else { return }
             committed = field.stringValue
             if text.wrappedValue != committed { text.wrappedValue = committed }
         }

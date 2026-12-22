@@ -155,7 +155,8 @@ struct TaskAdditionFocusTests {
         #expect(SidebarNotebook(directory: directory).record(id)?.body == "另一处已改完")
     }
 
-    @Test func clearingTaskSearchDuringCompositionKeepsTheNextAddedTaskAndItsFirstKeystroke() async throws {
+    @Test(arguments: [false, true])
+    func clearingTaskSearchDuringCompositionKeepsTheNextAddedTaskAndItsFirstKeystroke(lateCommit: Bool) async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -189,6 +190,7 @@ struct TaskAdditionFocusTests {
         #expect(row(existing) != nil && row(hidden) == nil && query.hasMarkedText())
         let clear = try #require(accessibilityNode(host, identifier: "tasks-search-clear"))
         try #require(performPress(clear))
+        if lateCommit { query.unmarkText() }
         try await settle(host) { row(existing) != nil && row(hidden) != nil && query.string.isEmpty }
         #expect(!query.hasMarkedText() && field.currentEditor() === query)
         let add = try #require(accessibilityNode(host, identifier: "tasks-add"))

@@ -331,6 +331,23 @@ struct HostLyricsPresentationTests {
         editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
         for _ in 0..<80 where position.index == 0 { try await Task.sleep(for: .milliseconds(10)) }
         #expect(position.index == 1 && field.currentEditor() === editor)
+
+        editor.setMarkedText("ge", selectedRange: .init(location: 2, length: 0),
+                             replacementRange: .init(location: 4, length: 0))
+        try #require(editor.hasMarkedText())
+        position.update(query: "")
+        editor.unmarkText()
+        editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        #expect(position.query.isEmpty && position.index == 0)
+        for _ in 0..<50 where !editor.string.isEmpty {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(position.query.isEmpty && editor.string.isEmpty)
+        editor.insertText("歌", replacementRange: editor.selectedRange())
+        #expect(position.query == "歌" && editor.string == "歌")
+        editor.insertText("曲", replacementRange: editor.selectedRange())
+        #expect(position.query == "歌曲" && editor.string == "歌曲")
     }
 
     private func readingDocument(_ recording: LyricDomain.RecordingIdentity) -> LyricDomain.Document {

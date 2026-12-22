@@ -63,6 +63,34 @@ import RiftletCore
         #expect(field.currentEditor() === editor && editor.selectedRange().location == 0)
         editor.insertText("新", replacementRange: editor.selectedRange())
         #expect(nav.query == "新" && editor.string == "新")
+
+        // Some input methods finalize the marked span in place without a
+        // replacement insert. Leaving the search field accepts that value.
+        editor.setMarkedText("图", selectedRange: .init(location: 1, length: 0),
+                             replacementRange: .init(location: 1, length: 0))
+        try #require(editor.hasMarkedText() && nav.query == "新")
+        editor.unmarkText()
+        try #require(!editor.hasMarkedText() && editor.string == "新图")
+        try #require(panel.makeFirstResponder(nil))
+        try #require(field.stringValue == "新图")
+        #expect(nav.query == "新图")
+        refresh()
+        #expect(field.stringValue == "新图" && nav.query == "新图")
+
+        // The model can be cleared before SwiftUI updates the field editor.
+        // Ending the old composition in that interval must not reopen search.
+        try #require(panel.makeFirstResponder(field))
+        let last = try #require(field.currentEditor() as? NSTextView)
+        last.setMarkedText("pian", selectedRange: .init(location: 4, length: 0),
+                           replacementRange: .init(location: 2, length: 0))
+        try #require(last.hasMarkedText() && nav.query == "新图")
+        nav.query = ""
+        let cleared = nav.queryGeneration
+        last.unmarkText()
+        try #require(panel.makeFirstResponder(nil))
+        refresh()
+        #expect(nav.query.isEmpty && field.stringValue.isEmpty)
+        #expect(nav.queryGeneration == cleared)
     }
 
     @Test func finishingSelectionAlsoClearsHiddenMatchesWithoutLeavingSearch() {
