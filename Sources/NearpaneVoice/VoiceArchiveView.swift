@@ -109,7 +109,7 @@ extension VoiceModule {
     func archiveVersions(of id: UUID) async throws -> (revisions: [TranscriptRevision], draft: String?) {
         try await withArchiveRead { store in
             let revisions = try await store.revisions(recordingID: id)
-            return (revisions, try await store.loadDraft(recordingID: id))
+            return (revisions, try await currentDraft(id, in: store))
         }
     }
 }
@@ -397,6 +397,7 @@ private struct VoiceArchiveFragment: View {
     @ViewState private var expanded = false
     @ViewState private var versions: [TranscriptRevision]?
     @ViewState private var draft: String?
+    @ViewState private var draftGeneration = 0
     @ViewState private var failed = false
 
     var body: some View {
@@ -426,10 +427,19 @@ private struct VoiceArchiveFragment: View {
                         } else { ProgressView().controlSize(.small) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .onReceive(module.draftChanges) { change in
+                        guard change.id == recording.id else { return }
+                        draftGeneration &+= 1
+                        draft = change.text
+                    }
                     .task(id: module.archiveRevision) {
+                        let generation = draftGeneration
                         do {
                             let result = try await module.archiveVersions(of: recording.id)
-                            versions = result.revisions; draft = result.draft; failed = false
+                            try Task.checkCancellation()
+                            versions = result.revisions
+                            if generation == draftGeneration { draft = result.draft }
+                            failed = false
                         } catch is CancellationError {
                         } catch {
                             if !Task.isCancelled { failed = true; versions = nil; draft = nil }

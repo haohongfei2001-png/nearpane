@@ -73,22 +73,37 @@ import SaytileKit
             CREATE TRIGGER reject_draft BEFORE INSERT ON editing_drafts
             WHEN NEW.text LIKE '失败%' BEGIN SELECT RAISE(ABORT, 'fixture'); END;
             """)
+        var liveDrafts: [UUID: String] = [:]
+        let listener = voice.draftChanges.sink { liveDrafts[$0.id] = $0.text }
+        defer { listener.cancel() }
         voice.stageDraft(second, text: "失败后取消")
         #expect(await !modules.finishVoiceDraftSaving())
+        #expect(liveDrafts[second] == "失败后取消")
         #expect(await voice.discardDraft(second))
+        #expect(liveDrafts[second] == nil)
+        #expect(try await voice.archiveVersions(of: second).draft == nil)
         #expect(await modules.finishVoiceDraftSaving())
         voice.stageDraft(second, text: "失败后修订")
         #expect(await !modules.finishVoiceDraftSaving())
+        #expect(liveDrafts[second] == "失败后修订")
         #expect(await voice.saveEdit(second, text: "手动修订"))
+        #expect(liveDrafts[second] == nil)
+        #expect(try await voice.archiveVersions(of: second).draft == nil)
+        #expect(await modules.finishVoiceDraftSaving())
+        voice.stageDraft(first, text: "更早的磁盘草稿")
         #expect(await modules.finishVoiceDraftSaving())
         voice.stageDraft(first, text: "失败旧稿")
         voice.stageDraft(first, text: "失败新稿")
         voice.stageDraft(second, text: "另一段")
         #expect(await voice.editText(first) == "失败新稿")
+        #expect(liveDrafts == [first: "失败新稿", second: "另一段"])
+        #expect(try await voice.archiveVersions(of: first).draft == "失败新稿")
+        #expect(try await voice.archiveVersions(of: second).draft == "另一段")
         #expect(await modules.updateRelaunchBlock()?.contains("语音草稿") == true)
         voice.stop()
         await voice.waitForTransition()
         #expect(await modules.updateRelaunchBlock()?.contains("语音草稿") == true)
+        #expect(try await voice.archiveVersions(of: first).draft == "失败新稿")
         let copy = root.appendingPathComponent("rescue.txt")
         try modules.exportVoiceDrafts(to: copy) { _ in Issue.record("Voice draft export failed") }
         await modules.notebook.exportWriter.finish()

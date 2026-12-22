@@ -786,14 +786,22 @@ public final class VoiceModule: HostModule {
         await current?.configure(RecognitionConfiguration())
         try result.get()
     }
+    // A live detail row follows its own draft without reloading the archive
+    // on every keystroke. No additional transcript cache survives the row.
+    let draftChanges = PassthroughSubject<(id: UUID, text: String?), Never>()
+
+    func currentDraft(_ id: UUID, in store: SaytileStore) async throws -> String? {
+        _ = await draftWrite?.value
+        if let retained = failedDrafts[id] { return retained }
+        return try await store.loadDraft(recordingID: id)
+    }
+
     func editText(_ id: UUID) async -> String? {
         guard active, let row = rows.first(where: { $0.id == id }) else { return nil }
-        let epoch = generation, previous = draftWrite
+        let epoch = generation
         do {
             let text = try await withPanelRead { store in
-                _ = await previous?.value
-                if let retained = failedDrafts[id] { return retained }
-                return try await store.loadDraft(recordingID: id) ?? row.text
+                try await currentDraft(id, in: store) ?? row.text
             }
             return generation == epoch ? text : nil
         } catch { if generation == epoch { issue = "暂时无法读取修改草稿。" }; return nil }
@@ -804,6 +812,7 @@ public final class VoiceModule: HostModule {
         guard active, store != nil else { return }
         acceptanceEvent?("userEdit")
         _ = queueEdit(failure: nil) { [self] store in
+            defer { draftChanges.send((id, text)) }
             do {
                 try await store.saveDraft(recordingID: id, text: text)
                 settleDraft(id)
@@ -819,6 +828,7 @@ public final class VoiceModule: HostModule {
         guard let change = queueEdit(failure: "无法取消修改草稿。", { [self] store in
             try await store.clearDraft(recordingID: id)
             settleDraft(id)
+            draftChanges.send((id, nil))
         }) else { return false }
         let saved = await change.value
         return saved && epoch == generation
@@ -831,6 +841,7 @@ public final class VoiceModule: HostModule {
         guard let change = queueEdit(failure: "修改尚未保存，请重试。", { [self] store in
             _ = try await store.saveEdit(recordingID: id, text: text)
             settleDraft(id)
+            draftChanges.send((id, nil))
         }),
               await change.value, epoch == generation else { return false }
         await refresh()
