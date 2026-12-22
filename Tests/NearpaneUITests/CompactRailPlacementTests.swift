@@ -5,6 +5,62 @@ import NearpaneCore
 
 @MainActor @Suite(.serialized)
 struct CompactRailPlacementTests {
+    @Test func minimizedSelectorFitsDotAtTopAndBottomWithoutChangingTheSavedStrip() async throws {
+        let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false, publicRelease: true)
+        await host.start()
+        defer { host.stop() }
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        host.registry.restore(ids.map { ModulePreference(id: $0, enabled: true) })
+        #expect(await host.setShowsDotShortcut(true))
+        let rect = SurfaceRect(x: -1024, y: -65, width: 1024, height: 768)
+        let screen = ScreenGeometry(id: "secondary", frame: rect, visibleFrame: rect)
+        let selection = DualSurfaceSelection()
+        for edge in [SurfaceEdge.top, .bottom] {
+            var settings = DisplaySettings()
+            settings.edge = edge
+            settings.measures[.panelHeight] = .init(192)
+            func placed(limit: Double? = nil, obstacles: [CGRect] = []) throws -> WorkbenchPlacement {
+                let source = WorkbenchComposition(host: host, modules: nil, display: nil, selection: selection)
+                return try #require(WorkbenchPlacement(screen: screen, settings: settings, edge: edge,
+                    source: source, obstacles: obstacles, wasCompact: false, floating: false,
+                    maximumPanelThickness: limit))
+            }
+            let ordinary = try placed()
+            selection.setMinimized(true)
+            let compact = try placed()
+            #expect(compact.layout.compactButtonExtent == 248)
+            #expect(compact.layout.buttonBoard?.height == 248)
+            #expect(compact.frame.size == CGSize(width: 68, height: 248))
+            #expect(compact.resizeGeometry.thickness == ordinary.resizeGeometry.thickness)
+            #expect(edge == .top ? compact.frame.maxY == ordinary.frame.maxY : compact.frame.minY == ordinary.frame.minY)
+            let limited = try placed(limit: 170)
+            #expect(limited.frame.height == 170)
+            let obstruction = CGRect(x: -1016, y: edge == .top ? 458 : 150, width: 68, height: 24)
+            let shifted = try placed(obstacles: [obstruction])
+            #expect(shifted.resizeGeometry.band.minX > obstruction.maxX)
+            selection.toggle(BuiltinCatalog.memo, favoriteIDs: Set(ids))
+            #expect(try placed().layout.buttonBoard?.height == 248)
+            selection.closeDomain()
+            #expect(try placed().frame == compact.frame)
+            selection.setMinimized(false)
+            #expect(try placed().frame == ordinary.frame)
+        }
+    }
+
+    @Test func dotByItselfHasANonemptySurfaceOnEachEdge() throws {
+        for edge in SurfaceEdge.allCases {
+            for column in [nil, SurfaceEdge.right] {
+                let layout = DualSurfaceLayout(width: 240, height: 420, enabledModuleIDs: [],
+                    favoriteButtonCount: 0, activeModuleID: nil, showsDotShortcut: true,
+                    edge: edge, viewport: .init(width: 240, height: 420, column: column))
+                let board = try #require(layout.buttonBoard)
+                #expect(board.width == layout.width && board.height == layout.height)
+                #expect(min(layout.width, layout.height) >= 68)
+                if column != nil { #expect(layout.width == 68 && layout.height == 68) }
+            }
+        }
+    }
+
     private func event(_ type: NSEvent.EventType, panel: NSWindow, point: CGPoint) throws -> NSEvent {
         try #require(NSEvent.mouseEvent(with: type, location: panel.convertPoint(fromScreen: point),
             modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,

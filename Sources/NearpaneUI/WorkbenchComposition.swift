@@ -173,6 +173,20 @@ struct WorkbenchPlacement {
             if edge.isHorizontal { strip.origin.y = min(visible.maxY - strip.height, visible.minY + origin.y) }
             else { strip.origin.x = min(visible.maxX - strip.width, visible.minX + origin.x) }
         }
+        // A minimized top/bottom dock uses a vertical selector too. Its keys
+        // can be taller than the ordinary horizontal dock (e.g. 248 vs 192).
+        // Size the footprint before obstacle checks and keep the user's strip
+        // thickness separate, including when a workspace is open for resizing.
+        let stripHeight = strip.height
+        if edge.isHorizontal, source.selection.prefersColumn {
+            let keys = DualSurfacePolicy.buttonBoardExtent(itemCount: source.visibleButtonCount,
+                horizontal: false, showsOverflow: false, thickness: WorkbenchViewport.columnWidth)
+            let available = (edge == .top ? strip.maxY - visible.minY : visible.maxY - strip.minY)
+                - DesktopWorkArea.avoidanceClearance - PanelSizeMetrics.minimumSide
+            let height = max(stripHeight, min(keys, available, heightBudget ?? available))
+            if edge == .top { strip.origin.y = strip.maxY - height }
+            strip.size.height = height
+        }
         var band: CGRect
         var constraintMessage: String?
         var ordinaryConstraintMessage: String?
@@ -312,7 +326,7 @@ struct WorkbenchPlacement {
                     : "当前应用需要更多高度，侧栏已暂时降低高度。空间恢复后会自动恢复保存的尺寸。"
             }
         }
-        let visibleThickness = !edge.isHorizontal ? viewport.width : viewport.height
+        let visibleThickness = !edge.isHorizontal ? viewport.width : stripHeight
         let initialThickness = edge.isHorizontal ? resizing?.viewport.height : resizing?.viewport.width
         let minimumThickness = min(range.lowerBound, initialThickness ?? visibleThickness, maximumThickness)
         resizeRange = minimumThickness...maximumThickness

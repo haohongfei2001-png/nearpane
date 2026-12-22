@@ -328,7 +328,7 @@ public struct DualSurfaceLayout: Equatable, Sendable {
             base = base.withAdditionalTool(active, frame: frame)
                 .withContentExtent(width: frame.width, height: frame.height)
         }
-        if let column, !enabled.isEmpty {
+        if let column, !enabled.isEmpty || showsDotShortcut {
             let rail = WorkbenchViewport.columnWidth
             let gap = active == nil ? 0 : DualSurfacePolicy.boardGap
             let workspaceWidth = active == nil ? 0 : w
@@ -369,7 +369,7 @@ public struct DualSurfaceLayout: Equatable, Sendable {
             : .init(width: thickness, height: overflowExtent)) : nil
         self.buttonBoard = board
         self.overflowBoard = overflow
-        let empty = enabled.isEmpty && active == nil
+        let empty = enabled.isEmpty && !showsDotShortcut && active == nil
         self.width = empty ? 0 : (horizontal ? fittedExtent : thickness)
         self.height = empty ? 0 : (horizontal ? thickness : fittedExtent)
         self.baseWidth = empty ? 0 : (horizontal ? fittedBaseExtent : thickness)
