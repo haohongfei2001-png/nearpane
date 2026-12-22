@@ -44,6 +44,8 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         message("正在复制资料，请完成或取消后再退出。", warning: true)
     }
     @Published fileprivate var report: PersonalArchive.Report?
+    @Published private(set) var diskUsage: ProfileFootprint?
+    @Published private(set) var measuring = false
     @Published private(set) var busy = false
     @Published fileprivate var status = ""
     @Published fileprivate var failure = false
@@ -190,6 +192,8 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         historyChange = nil
         dismissPicker()
         report = nil
+        diskUsage = nil
+        measuring = false
         result = nil
         status = ""
         busy = false
@@ -207,14 +211,30 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 
     fileprivate var canCancelTransfer: Bool {
 #if canImport(NearpaneVoice)
-        isTransferring || planningVoice
+        isTransferring || planningVoice || measuring
 #else
-        isTransferring
+        isTransferring || measuring
 #endif
     }
 
     func stop() {
         operation?.cancel()
+    }
+
+    func collapseUsage() {
+        if measuring { stop() }
+        diskUsage = nil
+    }
+
+    func measure() {
+        guard !busy, let archive else { return }
+        measuring = true
+        diskUsage = nil
+        run("", transferring: false, work: {
+            try ProfileFootprint.read(root: archive.root)
+        }) { usage in
+            self.diskUsage = usage
+        }
     }
 
     func refresh() {
@@ -223,8 +243,16 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 #if canImport(NearpaneVoice)
         voicePlan = nil
 #endif
-        run("正在统计本机资料…", transferring: false, work: { try archive.report() }) { report in
+        let refreshUsage = diskUsage != nil
+        diskUsage = nil
+        run("正在统计本机资料…", transferring: false, work: {
+            let report = try archive.report()
+            let usage = refreshUsage ? try ProfileFootprint.read(root: archive.root) : nil
+            return (report, usage)
+        }) { result in
+            let (report, usage) = result
             self.report = report
+            self.diskUsage = usage
             if let free = report.free, free < 256 * 1024 * 1024 {
                 self.message("本机磁盘空间较少。请尽快腾出空间或备份到其他磁盘。", warning: true)
             } else {
@@ -245,15 +273,15 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         guard !busy, !transferring || mayWrite() else { return }
         busy = true
         isTransferring = transferring
-        result = nil
+        if !measuring { result = nil; message(progress) }
         let generation = epoch
-        message(progress)
         operation = Task {
             defer {
                 if generation == epoch {
                     busy = false
                     isTransferring = false
                     operation = nil
+                    measuring = false
 #if canImport(NearpaneVoice)
                     planningVoice = false
 #endif
@@ -287,7 +315,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
                 }
                 if generation == epoch { done(value) }
             } catch is CancellationError {
-                if generation == epoch { message("已取消。当前资料保持原样。") }
+                if generation == epoch && !measuring { message("已取消。当前资料保持原样。") }
             } catch {
                 if generation == epoch { message(error.localizedDescription, warning: true) }
             }
@@ -408,6 +436,7 @@ private typealias StorageState<Value> = State<Value>
 
 private struct DataStorageView: View {
     @ObservedObject var model: NearpaneDataPanel
+    @StorageState private var showingDisk = false
     @StorageState private var confirmingClear = false
 
     var body: some View {
@@ -444,6 +473,43 @@ private struct DataStorageView: View {
                         }
                     }
                 }.padding(10)
+            }
+            DisclosureGroup(isExpanded: $showingDisk) {
+                if let usage = model.diskUsage {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(ProfileFootprint.Group.allCases, id: \.rawValue) { group in
+                            if let details = usage.groups[group] {
+                                HStack {
+                                    Text(group.rawValue)
+                                    Spacer()
+                                    Text(ByteCountFormatter.string(fromByteCount: details.bytes, countStyle: .file))
+                                        .monospacedDigit()
+                                }
+                            }
+                        }
+                        if usage.incomplete {
+                            Text("部分文件不可读或为链接，统计不完整。").foregroundStyle(.secondary)
+                        }
+                        Text("仅统计当前资料目录的已分配空间。不含 dot 网页数据、外部模型与更新包。共享磁盘块的文件可能重复计量。")
+                            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }.font(.callout).padding(.vertical, 6)
+                } else if !model.measuring {
+                    Button("统计占用") { model.measure() }.disabled(model.busy)
+                }
+            } label: {
+                HStack {
+                    Text(model.measuring ? "正在统计目录占用…" : "当前资料目录占用")
+                    Spacer()
+                    if let disk = model.diskUsage {
+                        Text((disk.incomplete ? "已统计 " : "") + ByteCountFormatter.string(fromByteCount: disk.total, countStyle: .file))
+                            .foregroundStyle(.secondary).monospacedDigit()
+                    }
+                }
+            }
+            .accessibilityIdentifier("storage-profile-usage")
+            .onChange(of: showingDisk) { _, show in
+                if show && model.diskUsage == nil { model.measure() }
+                if !show { model.collapseUsage() }
             }
             HStack {
                 Text("本机文字历史（按 UTC 分日）").fontWeight(.medium)

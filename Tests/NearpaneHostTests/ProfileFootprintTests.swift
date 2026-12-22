@@ -1,0 +1,144 @@
+import AppKit
+import SwiftUI
+import Darwin
+import Foundation
+import Testing
+@testable import NearpaneHost
+
+struct ProfileFootprintTests {
+    @MainActor @Test(arguments: [510, 850])
+    func storageDisclosureLoadsOnDemandAndKeepsTheWindowPassive(width: Int) async throws {
+        _ = NSApplication.shared
+        let fm = FileManager.default
+        let temp = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: temp) }
+        let root = temp.appendingPathComponent("support/Nearpane")
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: root.appendingPathComponent("host-configuration.json"))
+        let model = NearpaneDataPanel()
+        model.configure(root: root) { true }
+        let screens = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let frame = CGRect(x: screens.maxX + 1600, y: screens.maxY + 1600, width: CGFloat(width), height: 780)
+        let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
+                            backing: .buffered, defer: false)
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        let host = NSHostingView(rootView: model.content(in: panel)
+            .frame(width: frame.width, height: frame.height).environment(\.accessibilityEnabled, true))
+        defer { model.hide(); panel.close() }
+        panel.contentView = host
+        panel.orderFront(nil)
+        try await Task.sleep(for: .milliseconds(180))
+        host.layoutSubtreeIfNeeded()
+        host.displayIfNeeded()
+        try #require(!model.busy && model.diskUsage == nil)
+        var pressed = false
+        var trace = Set<String>()
+        outer: for y in stride(from: 4, to: 780, by: 8) {
+            for x in [33, 43, 65, 100, 155] {
+                let screen = panel.convertPoint(toScreen: host.convert(CGPoint(x: x, y: y), to: nil))
+                guard let hit = host.accessibilityHitTest(screen) as? NSObject else { continue }
+                func value(_ name: String) -> String? {
+                    let action = NSSelectorFromString(name)
+                    guard hit.responds(to: action) else { return nil }
+                    return hit.perform(action)?.takeUnretainedValue() as? String
+                }
+                let id = value("accessibilityIdentifier") ?? ""
+                let role = value("accessibilityRole") ?? ""
+                trace.insert(role + "/" + id)
+                guard id == "storage-profile-usage" else { continue }
+                let press = NSSelectorFromString("accessibilityPerformPress")
+                guard hit.responds(to: press) else { continue }
+                typealias Press = @convention(c) (AnyObject, Selector) -> Bool
+                if unsafeBitCast(hit.method(for: press), to: Press.self)(hit, press) {
+                    pressed = true
+                    break outer
+                }
+            }
+        }
+        try #require(pressed, "Accessible controls \(trace)")
+        for _ in 0..<150 where model.diskUsage == nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.diskUsage?.groups[.other]?.count == 1)
+        #expect(panel.isVisible && !panel.isKeyWindow && !panel.isMainWindow && !screens.intersects(panel.frame))
+    }
+
+    @MainActor @Test func storageDetailKeepsTheCompletedBackupAndResetsWithItsProfile() async throws {
+        let fm = FileManager.default
+        let temp = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: temp) }
+        let root = temp.appendingPathComponent("support/Nearpane")
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: root.appendingPathComponent("host-configuration.json"))
+        let panel = NearpaneDataPanel()
+        defer { panel.hide() }
+        panel.configure(root: root) { true }
+        panel.testDestination = temp
+        panel.backup()
+        for _ in 0..<500 where panel.busy { try await Task.sleep(for: .milliseconds(5)) }
+        let message = panel.transferMessage
+        try #require(message.contains("备份完成"))
+        panel.measure()
+        for _ in 0..<500 where panel.busy { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(panel.diskUsage?.groups[.other]?.count == 1 && panel.transferMessage == message)
+        try Data("new".utf8).write(to: root.appendingPathComponent("sidebar-notebook.json"))
+        panel.refresh()
+        for _ in 0..<500 where panel.busy { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(panel.diskUsage?.groups[.notebook]?.count == 1)
+        panel.collapseUsage()
+        panel.refresh()
+        for _ in 0..<500 where panel.busy { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(panel.diskUsage == nil)
+        panel.hide()
+        #expect(panel.diskUsage == nil)
+    }
+
+    @Test func inventoryUsesBlocksAndOnlyTheSelectedProfileWithoutChangingIt() async throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: dir) }
+        let root = dir.appendingPathComponent("Nearpane")
+        let files: [(String, ProfileFootprint.Group)] = [
+            ("Nearpane/sidebar-notebook.json", .notebook),
+            ("Nearpane/Notebook History/本机副本.txt", .history),
+            ("Nearpane/Voice/Audio/1/0001.wav", .audio), ("Nearpane/Voice/Saytile.sqlite-wal", .speech),
+            ("Nearpane/Modules/Installed/1/a", .modules), ("Nearpane/Modules/.install-2/new", .staging),
+            ("Nearpane/Lyrics/test", .music), ("Nearpane/host-configuration.json", .other),
+            ("Riftlet/media/image.png", .images), ("Riftlet/files/legacy", .legacy), ("Riftlet/queue.sqlite", .tray)
+        ]
+        var expected: [ProfileFootprint.Group: Int64] = [:]
+        for (path, group) in files {
+            let url = dir.appendingPathComponent(path)
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(repeating: 7, count: 32_765).write(to: url)
+            if group == .audio {
+                let fh = try FileHandle(forWritingTo: url)
+                try fh.truncate(atOffset: 100_000_000)
+                try fh.close()
+            }
+            var info = stat()
+            try #require(lstat(url.path, &info) == 0)
+            expected[group] = info.st_blocks * 512
+        }
+        try fm.linkItem(at: root.appendingPathComponent("Lyrics/test"), to: root.appendingPathComponent("Lyrics/shared"))
+        let outside = dir.appendingPathComponent("other")
+        try fm.createDirectory(at: outside, withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 800_000).write(to: outside.appendingPathComponent("foreign"))
+        let clean = try ProfileFootprint.read(root: root)
+        #expect(!clean.incomplete)
+        #expect(clean.groups.mapValues(\.bytes) == expected)
+        #expect(clean.total == expected.values.reduce(0, +))
+        #expect(clean.groups[.music]?.count == 1)
+        let link = root.appendingPathComponent("Voice/Audio/other")
+        try fm.createSymbolicLink(at: link, withDestinationURL: outside)
+        try #require(mkfifo(root.appendingPathComponent("pipe").path, 0o600) == 0)
+        let partial = try ProfileFootprint.read(root: root)
+        #expect(partial.incomplete && partial.total == clean.total)
+        #expect(try fm.destinationOfSymbolicLink(atPath: link.path) == outside.path)
+        #expect(try Data(contentsOf: outside.appendingPathComponent("foreign")).count == 800_000)
+        let job = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try ProfileFootprint.read(root: root)
+        }
+        await #expect(throws: CancellationError.self) { _ = try await job.value }
+    }
+}
