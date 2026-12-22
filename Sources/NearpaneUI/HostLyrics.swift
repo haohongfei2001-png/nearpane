@@ -647,8 +647,8 @@ struct WorkbenchLyricsReader: View {
                 }
                 HStack(spacing: 7) {
                     LibrarySearchGlyph()
-                    TextField("搜索歌词", text: Binding(get: { position.query }, set: { position.update(query: $0) }))
-                        .textFieldStyle(.plain).onSubmit { step(1) }.accessibilityIdentifier("lyrics-search")
+                    LibrarySearchField(text: Binding(get: { position.query }, set: { position.update(query: $0) }),
+                                       prompt: "搜索歌词", identifier: "lyrics-search", onSubmit: { step(1) })
                     if !position.query.isEmpty {
                         Button { position.update(query: "") } label: { Image(systemName: "xmark.circle.fill") }
                             .foregroundStyle(.secondary).accessibilityLabel("清除歌词搜索")

@@ -155,6 +155,60 @@ struct TaskAdditionFocusTests {
         #expect(SidebarNotebook(directory: directory).record(id)?.body == "另一处已改完")
     }
 
+    @Test func clearingTaskSearchDuringCompositionKeepsTheNextAddedTaskAndItsFirstKeystroke() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let existing = try #require(notebook.appendTaskBlock(body: "保留旧内容"))
+        let hidden = try #require(notebook.appendTaskBlock(body: "另一项"))
+        let navigation = SettingsNavigation()
+        navigation.page = .tasksArchive
+        navigation.rememberNotebookBookmark(.init(query: "保留", selectedDate: nil, targetBlockID: nil,
+            handledLinkRevision: nil, taskFilter: "all"), for: .tasksArchive)
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .tasks,
+            navigation: navigation).environment(\.accessibilityEnabled, true))
+        let panel = makePanel(size: CGSize(width: 740, height: 420))
+        defer { panel.close() }
+        panel.contentView = host
+        panel.makeKeyAndOrderFront(nil)
+        func row(_ id: UUID) -> NotebookTextEditor.TextView? { editor(in: host, id: "task-board-editor-" + id.uuidString) }
+        func search(_ view: NSView) -> NSTextField? {
+            presentedControl(NSTextField.self, in: view, id: "tasks-search")
+        }
+        try await settle(host) { row(existing) != nil && row(hidden) == nil && search(host)?.stringValue == "保留" }
+        let field = try #require(search(host))
+        try #require(panel.makeFirstResponder(field))
+        let query = try #require(field.currentEditor() as? NSTextView)
+        query.setMarkedText("lang", selectedRange: .init(location: 4, length: 0),
+                            replacementRange: .init(location: 2, length: 0))
+        try #require(query.hasMarkedText())
+        field.delegate?.controlTextDidChange?(.init(name: NSControl.textDidChangeNotification, object: field))
+        await nextMainTurn()
+        host.layoutSubtreeIfNeeded()
+        #expect(row(existing) != nil && row(hidden) == nil && query.hasMarkedText())
+        let clear = try #require(accessibilityNode(host, identifier: "tasks-search-clear"))
+        try #require(performPress(clear))
+        try await settle(host) { row(existing) != nil && row(hidden) != nil && query.string.isEmpty }
+        #expect(!query.hasMarkedText() && field.currentEditor() === query)
+        let add = try #require(accessibilityNode(host, identifier: "tasks-add"))
+        try #require(performPress(add))
+        try await settle(host) {
+            guard let id = notebook.taskDrafts.first?.id, let view = row(id) else { return false }
+            return panel.firstResponder === view
+        }
+        let id = try #require(notebook.taskDrafts.first?.id)
+        let target = try #require(panel.firstResponder as? NotebookTextEditor.TextView)
+        target.insertText("新任务", replacementRange: target.selectedRange())
+        try #require(panel.makeFirstResponder(nil))
+        try await settle(host) { row(id)?.string == "新任务" && row(existing) != nil && row(hidden) != nil }
+        try #require(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: directory)
+        #expect(reopened.record(existing)?.body == "保留旧内容")
+        #expect(reopened.record(hidden)?.body == "另一项")
+        #expect(reopened.record(id)?.body == "新任务" && reopened.taskRecords.count == 3)
+    }
+
     @Test func filteredAdditionCancelsBlankDraftAndCommitsOnlyConfirmedInput() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

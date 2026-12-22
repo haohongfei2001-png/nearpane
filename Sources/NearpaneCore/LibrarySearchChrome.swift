@@ -52,8 +52,11 @@ package struct LibrarySearchField: NSViewRepresentable {
 
     private let prompt: String
     private let identifier: String
+    private let submit: (@MainActor () -> Void)?
 
-    package init(text: Binding<String>, prompt: String, identifier: String) {
+    package init(text: Binding<String>, prompt: String, identifier: String,
+                 onSubmit: (@MainActor () -> Void)? = nil) {
+        submit = onSubmit
         _text = text
         self.prompt = prompt
         self.identifier = identifier
@@ -80,12 +83,14 @@ package struct LibrarySearchField: NSViewRepresentable {
 
     package func updateNSView(_ field: NSTextField, context: Context) {
         context.coordinator.text = $text
+        context.coordinator.submit = submit
         field.isEnabled = context.environment.isEnabled
         context.coordinator.synchronize(field, query: text)
     }
 
     @MainActor package final class Coordinator: NSObject, NSTextFieldDelegate {
         var text: Binding<String>
+        var submit: (@MainActor () -> Void)?
         private var committed: String
         private var applyingModel = false
 
@@ -110,6 +115,14 @@ package struct LibrarySearchField: NSViewRepresentable {
                 field.stringValue = query
             }
             if query.isEmpty { editor?.setSelectedRange(.init(location: 0, length: 0)) }
+        }
+
+        package func control(_ control: NSControl, textView: NSTextView,
+                             doCommandBy commandSelector: Selector) -> Bool {
+            guard commandSelector == #selector(NSResponder.insertNewline(_:)),
+                  !textView.hasMarkedText(), let submit else { return false }
+            submit()
+            return true
         }
 
         package func controlTextDidChange(_ notification: Notification) {

@@ -397,12 +397,12 @@ struct NotebookLibraryView: View {
                 Spacer(minLength: 6)
                 HStack(spacing: 7) {
                     LibrarySearchGlyph()
-                    TextField("搜索待办", text: $query).textFieldStyle(.plain)
-                        .accessibilityIdentifier("tasks-search")
+                    LibrarySearchField(text: $query, prompt: "搜索待办", identifier: "tasks-search")
                     if !query.isEmpty {
                         Button { query = "" } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                         }.buttonStyle(.plain).accessibilityLabel("清除待办搜索")
+                            .accessibilityIdentifier("tasks-search-clear")
                     }
                 }.padding(.horizontal, 12).frame(width: compact ? 164 : 205, height: 32)
                     .modifier(LibrarySearchChrome())
@@ -542,8 +542,7 @@ struct NotebookLibraryView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("搜索原文或译文", text: $query)
-                    .textFieldStyle(.plain).accessibilityIdentifier("wordbook-search")
+                LibrarySearchField(text: $query, prompt: "搜索原文或译文", identifier: "wordbook-search")
             }
             let words = notebook.words(matching: query)
             if words.isEmpty {
