@@ -12,7 +12,8 @@ private typealias ViewState<T> = State<T>
 public struct VoiceSurface: View {
     let module: VoiceModule
     @ViewState private var surfaceID = UUID()
-    @ViewState private var editing: UUID?
+    @ViewState private var editing: BoardEntry?
+    @ViewState private var loadingEdit: Task<Void, Never>?
     @ViewState private var draft = ""
     @ViewState private var copied = false
     @ViewState private var copySequence = 0
@@ -40,8 +41,12 @@ public struct VoiceSurface: View {
             content(size: geometry.size)
         }
         .onAppear { module.setBoardEditing(editing != nil, surface: surfaceID) }
-        .onChange(of: editing) { _, value in module.setBoardEditing(value != nil, surface: surfaceID) }
-        .onDisappear { module.setBoardEditing(false, surface: surfaceID) }
+        .onChange(of: editing?.id) { _, value in module.setBoardEditing(value != nil, surface: surfaceID) }
+        .onDisappear {
+            loadingEdit?.cancel()
+            loadingEdit = nil
+            module.setBoardEditing(false, surface: surfaceID)
+        }
     }
 
     private var microphonePermissionButton: some View {
@@ -71,7 +76,7 @@ public struct VoiceSurface: View {
         let lineSpacing = settings.points(.lineGap, in: size.height)
         return VStack(alignment: .leading, spacing: DisplaySettings.voiceFooterGap) {
             VStack(alignment: .leading, spacing: DisplaySettings.voiceFooterGap) {
-                if let id = editing {
+                if let id = editing?.id {
                     TranscriptEditor(text: Binding(get: { draft }, set: { draft = $0; module.stageDraft(id, text: $0) }),
                                      fontSize: fontSize, lineSpacing: lineSpacing)
                         .disabled(settling)
@@ -186,17 +191,18 @@ public struct VoiceSurface: View {
     }
 
     private func beginEdit(_ paragraph: BoardParagraph, offset: Int, window: NSWindow?) {
-        guard let id = paragraph.member(at: offset) else { return }
+        guard let owner = paragraph.member(at: offset) else { return }
         selectedParagraph = paragraph.id
-        Task { [weak window] in
-            guard let text = await module.editText(id) else { return }
+        loadingEdit?.cancel()
+        loadingEdit = Task { [weak window] in
+            guard let text = await module.editText(owner.id), !Task.isCancelled else { return }
             releaseEditorFocus = { [weak window] in
                 guard let window, window.isKeyWindow, window.styleMask.contains(.nonactivatingPanel) else { return }
                 window.makeFirstResponder(nil)
                 NSApp.deactivate()
             }
             draft = text
-            editing = id
+            editing = owner
         }
     }
 
@@ -241,7 +247,7 @@ public struct VoiceSurface: View {
         }
         .buttonStyle(VoiceGlassControlStyle(copy: true))
         .focused($copyFocused)
-        .disabled(selectedParagraph == nil && (module.boardParagraphs.last?.text.isEmpty ?? true))
+        .disabled(editing == nil && selectedParagraph == nil && (module.boardParagraphs.last?.text.isEmpty ?? true))
         .accessibilityIdentifier("voice-copy")
         .accessibilityLabel(copied ? "整段已复制" : "复制完整自然段")
         .help(copied ? "整段已复制" : "复制完整自然段")

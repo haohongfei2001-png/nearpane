@@ -31,9 +31,9 @@ struct BoardParagraph: Identifiable, Equatable {
         }
     }
     var last: Int64? { document.lastPosition }
-    func member(at offset: Int) -> UUID? {
-        document.spans.first(where: { NSMaxRange($0.range) > offset })?.entry.id
-            ?? document.spans.last?.entry.id
+    func member(at offset: Int) -> BoardEntry? {
+        document.spans.first(where: { NSMaxRange($0.range) > offset })?.entry
+            ?? document.spans.last?.entry
     }
     static func group(_ entries: [TimelineEntry]) -> [Self] {
         var result = [Self]()

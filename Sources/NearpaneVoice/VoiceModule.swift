@@ -258,16 +258,20 @@ public final class VoiceModule: HostModule {
         await toggle(requestPermission: false, pauseOnly: true)
     }
 
-    func copiedParagraph(_ id: Int64?, editing: UUID? = nil, draft: String = "") -> String? {
-        guard active, let store, let paragraph = id.map({ key in
-            boardParagraphs.first { $0.id == key }
-        }) ?? boardParagraphs.last, let tail = boardParagraphs.last?.last else { return nil }
-        var displayed = paragraph.document.displayed
-        if let editing, let row = paragraph.document.entries.first(where: { $0.id == editing }) {
-            displayed[row.position] = draft
+    func copiedParagraph(_ id: Int64?, editing: BoardEntry? = nil, draft: String = "") -> String? {
+        // The rolling timeline may evict the edited recording, or even its entire
+        // paragraph. Hold one stable position, never an unbounded recording list.
+        guard active, let store, let tail = boardParagraphs.last?.last,
+              let key = editing?.paragraphID ?? id ?? boardParagraphs.last?.id else { return nil }
+        let visible = boardParagraphs.first { $0.id == key }
+        guard editing != nil || visible != nil else { return nil }
+        var displayed = visible?.document.displayed ?? [:]
+        if let editing {
+            guard editing.position <= tail else { return nil }
+            displayed[editing.position] = draft
         }
         do {
-            return try store.paragraphCopy(paragraphID: paragraph.id, through: tail, displayed: displayed)
+            return try store.paragraphCopy(paragraphID: key, through: tail, displayed: displayed)
         } catch {
             issue = "未能读取完整段落，剪贴板未更改。"
             return nil
@@ -820,7 +824,8 @@ public final class VoiceModule: HostModule {
     }
 
     @discardableResult func saveEdit(_ id: UUID, text: String) async -> Bool {
-        guard active, rows.contains(where: { $0.id == id }) else { return false }
+        // SaytileStore checks the live, non-deleted recording in the same
+        // transaction as the revision. The latest page is not a membership test.
         let epoch = generation
         guard let change = queueEdit(failure: "修改尚未保存，请重试。", { [self] store in
             _ = try await store.saveEdit(recordingID: id, text: text)

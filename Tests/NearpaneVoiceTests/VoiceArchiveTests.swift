@@ -49,7 +49,9 @@ import SaytileKit
         let first = try #require(module.boardParagraphs.first?.id)
         _ = try await store.saveEdit(recordingID: end, text: "修订")
         #expect(module.copiedParagraph(first) == text + "结尾")
-        #expect(module.copiedParagraph(first, editing: end, draft: "草稿") == text + "草稿")
+        let owner = try #require(module.boardParagraphs.first?.document.entries.last)
+        #expect(owner.id == end)
+        #expect(module.copiedParagraph(first, editing: owner, draft: "草稿") == text + "草稿")
         _ = try await add(100, "新段落")
         await module.refresh()
         #expect(module.boardParagraphs.count == 2)
@@ -59,6 +61,55 @@ import SaytileKit
         module.stop()
         await module.waitForTransition()
         #expect(module.copiedParagraph(nil) == nil)
+    }
+
+    @Test func editingKeepsItsRecordingWhenLiveSpeechRollsTheBoardForward() async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in
+            Issue.record("An edit never borrows capture")
+            return ScriptedInput(notify)
+        })
+        try module.start()
+        await module.waitForTransition()
+        @discardableResult func append(_ time: Int, _ text: String) async throws -> UUID {
+            let r = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(time)))
+            let ticket = try await store.beginRecognition(recordingID: r.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecording(id: r.id)
+            return r.id
+        }
+        let first = try await append(0, "原文")
+        await module.refresh()
+        let paragraph = try #require(module.boardParagraphs.first)
+        let owner = try #require(paragraph.member(at: 0))
+        #expect(owner.id == first)
+        #expect(await module.editText(first) == "原文")
+        module.stageDraft(first, text: "修改🪴")
+        for i in 1...64 { try await append(i, "字") }
+        await module.refresh()
+        #expect(module.hasEarlier && !module.rows.contains { $0.id == first })
+        let expected = "修改🪴" + String(repeating: "字", count: 64)
+        #expect(module.copiedParagraph(paragraph.id, editing: owner, draft: "修改🪴") == expected)
+        for i in 200...264 { try await append(i, "新") }
+        await module.refresh()
+        #expect(!module.boardParagraphs.contains { $0.id == paragraph.id })
+        #expect(module.copiedParagraph(paragraph.id, editing: owner, draft: "修改🪴") == expected)
+        #expect(module.copiedParagraph(nil) == String(repeating: "新", count: 65))
+        #expect(module.copiedParagraph(nil, editing: owner, draft: "修改🪴") == expected)
+        #expect(module.copiedParagraph(paragraph.id) == nil)
+        #expect(await module.saveEdit(first, text: "修改🪴"))
+        let missing = UUID()
+        #expect(await module.saveEdit(missing, text: "不可新建") == false)
+        #expect(try await store.recording(id: missing) == nil)
+        #expect(!module.rows.contains { $0.id == first })
+        module.stop()
+        await module.waitForTransition()
+        let reopened = try SaytileStore(directory: dir)
+        #expect(try await reopened.recording(id: first)?.text == "修改🪴")
+        #expect(try await reopened.loadDraft(recordingID: first) == nil)
+        try await reopened.close()
     }
 
     @Test func archiveUsesNaturalParagraphsSearchesOldVersionsAndKeepsThePanelSeparate() async throws {
