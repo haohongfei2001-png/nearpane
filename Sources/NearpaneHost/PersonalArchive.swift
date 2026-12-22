@@ -162,8 +162,12 @@ struct PersonalArchive: Sendable {
         var s = stat()
         guard fstat(fd, &s) == 0, s.st_mode & S_IFMT == S_IFREG else { throw Failure.unsafe }
         var hash = SHA256()
-        while let data = try handle.read(upToCount: 1024 * 1024), !data.isEmpty {
+        // FileHandle can retain each bridged NSData until the entire transfer
+        // returns. Drain per block, including both source and staged verification.
+        while true {
             try Task.checkCancellation()
+            guard let data = try autoreleasepool(invoking: { try handle.read(upToCount: 1024 * 1024) }),
+                  !data.isEmpty else { break }
             hash.update(data: data)
         }
         return (Data(hash.finalize()).base64EncodedString(), Item(group: entry.group, path: entry.path, info: s))
