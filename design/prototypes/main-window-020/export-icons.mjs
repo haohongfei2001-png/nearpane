@@ -5,9 +5,12 @@ const out = process.argv[2];
 if (!out) throw new Error('请指定一个空目录，或指定以 .xcassets 结尾的空目录');
 const catalog = out.endsWith('.xcassets');
 const html = await readFile(new URL('./index.html', import.meta.url), 'utf8');
-const symbols = [...html.matchAll(/<symbol id="i-([a-z]+)-(regular|small)" viewBox="0 0 24 24">(.*?)<\/symbol>/gs)];
+const symbols = [...html.matchAll(/<symbol id="i-([a-z]+)-(regular|small|selected)" viewBox="0 0 24 24">(.*?)<\/symbol>/gs)];
 const ids = new Set(symbols.map(([,key,style]) => key + '-' + style));
-if (ids.size !== symbols.length || ids.size !== 32) throw new Error('图标缺失或标识重复');
+if (ids.size !== symbols.length || ids.size !== 38) throw new Error('图标缺失或标识重复');
+for (const key of ['note','shots','todo','music','modules','dot']) {
+  if (!ids.has(key+'-selected')) throw new Error(key + ' 缺少选中态');
+}
 for (const [, key] of symbols) {
   for (const style of ['regular','small']) {
     if (!ids.has(key + '-' + style)) throw new Error(key + ' 缺少 ' + style);
@@ -33,4 +36,4 @@ for (const [, key, style, paths] of symbols) {
   const body = catalog ? paths.replaceAll('currentColor','#000000') : paths;
   await write(dir,filename,`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">${body}</svg>\n`);
 }
-console.log(`已导出 ${symbols.length/2} 组图标，共 ${symbols.length} 份矢量文件。`);
+console.log(`已导出 ${new Set(symbols.map(([,k])=>k)).size} 组图标，共 ${symbols.length} 份矢量文件。`);
