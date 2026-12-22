@@ -104,7 +104,7 @@ import SwiftUI
         legacyJournalFile = directory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
         documentHistory.notebook = self
         do {
-            let data = try NotebookPersistence.read(file)
+            let data = try persistence.readPrimary()
             contents = try Self.decodePrimary(data, file: file, legacyFile: legacyFile)
             if contents.migratedFromLegacy {
                 pendingLegacyBackup = data
