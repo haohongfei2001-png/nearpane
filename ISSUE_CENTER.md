@@ -224,6 +224,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-DATA · [4f7a10d5](https://github.com/haohongfei2001-png/nearpane/commit/4f7a10d5)**　Mac 隔离卷实际剩 57331712 字节，复查却仍读到 URL 缓存的 143314944，媒体与 SQLite 备份、取回 4 次误报完成。改为每次查询文件系统。低于 64 MiB 预留和写入中耗尽共 8 次均提示空间不足，无残留，8 次释放空间后重试成功。专项 23、全量 2192（跳过 5）、dot 17。
+
 **NP-020-ARCHIVES · [d0ee3af6](https://github.com/haohongfei2001-png/nearpane/commit/d0ee3af6)**　48 条隔离语音，详情返回丢 320 pt、清空搜索回错页。按段落分别记住页和位置，Mac 离屏原生 9 项及 12 轮复测通过，全量 2191（跳过 5）、dot 17。上轮 [ARM64](https://github.com/haohongfei2001-png/nearpane/actions/runs/51138991367) 未获机器，未执行。
 
 **NP-020-DOT-SIZE**　ARM64 [140 正式 ZIP](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.19) 与 [141 调试 ZIP](https://github.com/haohongfei2001-png/nearpane/actions/runs/51123120624) 中 dot 文件共 269604242 → 245266320 字节，压缩后 119606704 → 110892783。整包 146012671 → 154679551 字节，主程序调试构建较大，仍缺同配置整包与真实会话闲置对照。
