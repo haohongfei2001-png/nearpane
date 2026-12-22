@@ -20,6 +20,7 @@ public final class ProductFeedbackController: ObservableObject {
     @Published public private(set) var notice: String?
     @Published public private(set) var draftSaveIssue: String?
     @Published public private(set) var ready = false
+    // The updater reads this flag. Only local mutations require exclusive access.
     @Published public private(set) var busy = false
     @Published public private(set) var stopping = false
     public let networkAllowed: Bool
@@ -35,6 +36,8 @@ public final class ProductFeedbackController: ObservableObject {
     private var revision: Int64 = 0
     private var savedDraftRevision: Int64 = 0
     private var starting = false
+    private var refreshing = false
+    private var priorFlight: Task<Void, Never>?
     private var saveTask: Task<Void, Never>?
 
     public convenience init(directory: URL, appVersion: String, networkAllowed: Bool) {
@@ -75,27 +78,34 @@ public final class ProductFeedbackController: ObservableObject {
         defer { starting = false }
         do {
             let store = try await openStore(directory)
-            guard !stopping else { try await store.markClean(); return }
             let loaded = try await store.draft()
             revision = loaded.revision
-            savedDraftRevision = loaded.revision
             content = ProductFeedbackContent.restore(body: loaded.text, kind: ProductFeedbackKind(rawValue: loaded.kind.rawValue) ?? .problem)
             if storedDraft.text != loaded.text {
                 guard revision < Int64.max - 1 else { throw FeedbackFailure.storageUnavailable }
                 revision += 1
             }
+            // A new system version changes the preview, not the user's saved text.
+            // Enqueue writes that new revision if the user actually confirms it.
+            savedDraftRevision = revision
             let active = FeedbackEngine(store: store, secrets: secrets, transport: transport)
             engine = active
             ready = true
-            if revision != savedDraftRevision { scheduleDraftSave() }
-            await active.pump()
+            if stopping {
+                try? await markClean(store)
+                return
+            }
             await refreshRecords()
+            await deliver(active)
         } catch { notice = "无法打开本机反馈记录。草稿尚未发送，请稍后重试。" }
     }
 
     public func edit(_ change: (inout ProductFeedbackContent) -> Void) {
         guard ready, !busy, !stopping, revision < Int64.max - 1 else { return }
-        change(&content)
+        var updated = content
+        change(&updated)
+        guard updated != content else { return }
+        content = updated
         revision += 1
         preview = nil
         notice = nil
@@ -158,38 +168,60 @@ public final class ProductFeedbackController: ObservableObject {
             content = ProductFeedbackContent()
             self.preview = nil
             notice = "已保存在本机反馈记录中。"
-            await refreshRecords()
-            await engine.pump()
-            await refreshRecords()
         } catch {
             notice = "反馈未完成提交，文字已保留。请检查本机记录后重试。"
             // Enqueue may have failed before its local draft write. Resume only
             // local persistence; a failed send never authorizes another send.
             scheduleDraftSave()
+            return
         }
+        await refreshRecords()
+        await deliver(engine)
+    }
+
+    private func deliver(_ active: FeedbackEngine) async {
+        await priorFlight?.value
+        guard !stopping, engine === active else { return }
+        await active.pump()
+        guard !stopping, engine === active else { return }
+        await refreshRecords()
     }
 
     public func refresh(id: String) async {
-        guard !busy, !stopping, let engine else { return }
-        busy = true
-        defer { busy = false }
-        do { try await engine.refresh(id: id); notice = nil }
-        catch { notice = "暂时无法取得最新回执，本机记录已保留。" }
+        guard !busy, !stopping, !refreshing, let engine else { return }
+        refreshing = true
+        defer { refreshing = false }
+        let requestedRevision = revision
+        await priorFlight?.value
+        guard !stopping, self.engine === engine else { return }
+        let unavailable = "暂时无法取得最新回执，本机记录已保留。"
+        do {
+            try await engine.refresh(id: id)
+            if !stopping, self.engine === engine, revision == requestedRevision, notice == unavailable {
+                notice = nil
+            }
+        }
+        catch {
+            if !stopping, self.engine === engine, revision == requestedRevision {
+                notice = unavailable
+            }
+        }
+        guard !stopping, self.engine === engine else { return }
         await refreshRecords()
     }
 
     public func delete(id: String) async {
         guard !busy, !stopping, let engine else { return }
-        busy = true
-        defer { busy = false }
         do {
-            try await engine.requestDeletion(id: id)
+            busy = true
+            defer { busy = false }
+            try await engine.store.requestDeletion(id: id)
             await refreshRecords()
             notice = records.first(where: { $0.id == id })?.state == .cancelled
                 ? "已取消投递，内容未发送。" : "删除状态将显示在这条反馈下方。"
         }
-        catch { notice = "删除申请尚未完成，本机记录和原状态已保留。" }
-        await refreshRecords()
+        catch { notice = "删除申请尚未完成，本机记录和原状态已保留。"; return }
+        await deliver(engine)
     }
 
     public func forget(id: String) async {
@@ -202,7 +234,7 @@ public final class ProductFeedbackController: ObservableObject {
     }
 
     public func prepareForTermination() async -> Bool {
-        guard !busy, !starting else { expanded = true; notice = "反馈操作正在完成，请稍后退出。"; return false }
+        guard !busy else { expanded = true; notice = "正在保存反馈更改，请稍后退出。"; return false }
         // Freeze edits before any await. An accepted save may already be inside
         // SQLite when its task is cancelled, so join it before the final flush.
         stopping = true
@@ -215,37 +247,45 @@ public final class ProductFeedbackController: ObservableObject {
             scheduleDraftSave()
             return false
         }
-        await engine?.stop()
-        await engine?.finishCurrentFlight()
-        do {
-            if let engine { try await markClean(engine.store) }
-            return true
-        } catch {
-            expanded = true
-            notice = "反馈已停止，退出状态尚未保存。请恢复存储条件后再次退出。"
-            return false
+        if let engine {
+            // Enqueue and deletion intent are already durable. A missing response
+            // is retried with the same ID. The running marker is advisory only.
+            await engine.stop()
+            try? await markClean(engine.store)
         }
+        return true
     }
 
     /// A fresh capture or window action can defer the updater after the feedback store drained.
     public func resumeAfterDeferredUpdate() async {
         guard stopping else { return }
+        guard let old = engine else {
+            stopping = false
+            if expanded && !starting { Task { [weak self] in await self?.start() } }
+            return
+        }
+        // Keep the locked store and editable draft. Only network work waits for
+        // earlier requests, including across multiple cancelled installations.
+        let previous = priorFlight
+        priorFlight = Task {
+            await previous?.value
+            await old.finishCurrentFlight()
+        }
+        let replacement = FeedbackEngine(store: await old.store, secrets: secrets, transport: transport)
+        engine = replacement
         stopping = false
-        guard ready else { return }
-        engine = nil
-        ready = false
-        await start()
+        Task { [weak self] in await self?.deliver(replacement) }
     }
 
     public func observeVisibleRecords() async {
-        while expanded, ready, !stopping, !Task.isCancelled {
-            await refreshRecords()
+        while expanded, ready, !Task.isCancelled {
+            if !stopping { await refreshRecords() }
             do { try await Task.sleep(for: .seconds(5)) } catch { return }
         }
     }
 
     private func saveDraft() async -> Bool {
-        guard ready, let engine else { return true }
+        guard ready, let engine, savedDraftRevision != revision else { return true }
         let draft = storedDraft
         do {
             try await persistDraft(draft, engine.store)

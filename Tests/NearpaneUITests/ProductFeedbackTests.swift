@@ -24,11 +24,19 @@ private actor FeedbackRecorder: FeedbackTransport {
 
 private actor FeedbackGate: FeedbackTransport {
     nonisolated let configured = true
+    private let heldAction: FeedbackRequest
+    private(set) var attempts: [FeedbackRequest] = []
+    init(holding action: FeedbackRequest = .submit) { heldAction = action }
     private var pending: CheckedContinuation<FeedbackReceipt, Never>?
     private var pendingID: String?
     private(set) var started = false
 
     func perform(_ action: FeedbackRequest, record: FeedbackRecord, secret: String) async throws -> FeedbackReceipt {
+        attempts.append(action)
+        if action != heldAction {
+            return FeedbackReceipt(id: record.id, state: "received")
+        }
+        guard pending == nil else { throw FeedbackFailure.conflict }
         started = true
         pendingID = record.id
         return await withCheckedContinuation { pending = $0 }
@@ -37,7 +45,7 @@ private actor FeedbackGate: FeedbackTransport {
     func release() {
         guard let pending, let pendingID else { return }
         self.pending = nil
-        pending.resume(returning: FeedbackReceipt(id: pendingID))
+        pending.resume(returning: FeedbackReceipt(id: pendingID, state: heldAction == .delete ? "deleted" : "received"))
     }
 }
 
@@ -582,7 +590,40 @@ struct ProductFeedbackUITests {
         #expect(await controller.prepareForTermination())
     }
 
-    @Test func acceptedSendBlocksExitUntilReceiptIsPersisted() async throws {
+    @Test func interruptedDeliveryReopensWithOriginalIdentityAndPayload() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try FeedbackStore(directory: root)
+        let secrets = MemoryFeedbackSecrets()
+        let engine = FeedbackEngine(store: store, secrets: secrets, transport: DisabledFeedbackTransport())
+        let id = try await engine.enqueue(.init(text: "重启前已确认", revision: 1), appVersion: "0.0.20")
+        let record = try #require(try await store.records().first)
+        // Simulate termination after the durable attempt, before applying a receipt.
+        #expect(try await store.beginAttempt(id: id, expected: .queued))
+        try await store.closeForTesting(clean: false)
+        let transport = FeedbackRecorder()
+        let controller = ProductFeedbackController(directory: root, appVersion: "0.0.20", systemVersion: "27",
+            transport: transport, secrets: secrets)
+        await controller.start()
+        let requests = await transport.requests
+        #expect(requests.count == 1)
+        #expect(requests.first?.0 == .submit && requests.first?.1 == id && requests.first?.2 == record.bytes)
+        #expect(controller.records.map(\.id) == [id])
+        #expect(controller.records.first?.state == .received && controller.content.text.isEmpty)
+        #expect(await controller.prepareForTermination())
+    }
+
+    private func requireExitBeforeReceipt(_ controller: ProductFeedbackController, _ transport: FeedbackGate) async throws {
+        var allowed: Bool?
+        let quitting = Task { allowed = await controller.prepareForTermination() }
+        for _ in 0..<100 where allowed == nil { try await Task.sleep(for: .milliseconds(10)) }
+        let early = allowed == true
+        if !early { await transport.release() }
+        await quitting.value
+        try #require(early)
+    }
+
+    @Test func durableSendAllowsExitBeforeReceiptAndDeferredUpdateDoesNotResubmit() async throws {
         let transport = FeedbackGate()
         let (root, controller) = try fixture(transport: transport)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -595,12 +636,127 @@ struct ProductFeedbackUITests {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(await transport.started)
-        #expect(await controller.prepareForTermination() == false)
-        #expect(controller.expanded)
+        #expect(!controller.busy)
+        let id = try #require(controller.records.first?.id)
+        #expect(controller.records.first?.state == .queued)
+        try await requireExitBeforeReceipt(controller, transport)
+        #expect(!controller.expanded)
+        await controller.resumeAfterDeferredUpdate()
+        #expect(await controller.prepareForTermination())
+        await controller.resumeAfterDeferredUpdate()
+        controller.edit { $0.text = "延后安装时继续编辑" }
+        #expect(controller.content.text == "延后安装时继续编辑")
         await transport.release()
         await sending.value
+        for _ in 0..<100 where controller.records.first?.state != .received {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(controller.records.map(\.id) == [id])
         #expect(controller.records.first?.state == .received)
+        #expect(await transport.attempts == [.submit])
         #expect(await controller.prepareForTermination())
+        #expect(try persistedDraft(in: root).text.hasSuffix("延后安装时继续编辑"))
+    }
+
+    @Test func statusRefreshDoesNotBlockUpdateOrDraftSave() async throws {
+        let transport = FeedbackGate(holding: .status)
+        let (root, controller) = try fixture(transport: transport)
+        defer { try? FileManager.default.removeItem(at: root) }
+        await controller.start()
+        controller.edit { $0.text = "已提交的本地记录" }
+        controller.preparePreview()
+        await controller.sendPreview()
+        let id = try #require(controller.records.first?.id)
+        let query = Task { await controller.refresh(id: id) }
+        for _ in 0..<100 where !(await transport.started) { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(await transport.started)
+        #expect(!controller.busy)
+        controller.edit { $0.text = "查询期间的新草稿" }
+        try await requireExitBeforeReceipt(controller, transport)
+        await transport.release()
+        await query.value
+        #expect(try persistedDraft(in: root).text.hasSuffix("查询期间的新草稿"))
+        #expect(await transport.attempts == [.submit, .status])
+    }
+
+    @Test func durableDeletionCanFinishAfterUpdateIsDeferred() async throws {
+        let transport = FeedbackGate(holding: .delete)
+        let (root, controller) = try fixture(transport: transport)
+        defer { try? FileManager.default.removeItem(at: root) }
+        await controller.start()
+        controller.edit { $0.text = "删除测试" }
+        controller.preparePreview()
+        await controller.sendPreview()
+        let id = try #require(controller.records.first?.id)
+        let deletion = Task { await controller.delete(id: id) }
+        for _ in 0..<100 where !(await transport.started) { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(await transport.started)
+        #expect(!controller.busy && controller.records.first?.state == .deletionQueued)
+        try await requireExitBeforeReceipt(controller, transport)
+        await controller.resumeAfterDeferredUpdate()
+        await transport.release()
+        await deletion.value
+        for _ in 0..<100 where controller.records.first?.state != .deleted {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(controller.records.first?.state == .deleted)
+        #expect(await transport.attempts == [.submit, .delete])
+        #expect(await controller.prepareForTermination())
+    }
+
+    @Test func exitDuringOpenDoesNotBlockOrLoseTheExistingDraft() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let gate = FeedbackOpenGate()
+        let seed = try FeedbackStore(directory: root)
+        var saved = ProductFeedbackContent()
+        saved.text = "上次保存"
+        try await seed.saveDraft(.init(text: saved.body(systemVersion: "27"), revision: 2))
+        try await seed.closeForTesting(clean: true)
+        let controller = ProductFeedbackController(directory: root, appVersion: "0.0.20", systemVersion: "27",
+            transport: DisabledFeedbackTransport(), secrets: MemoryFeedbackSecrets(),
+            openStore: { try await gate.open($0) })
+        let open = Task { await controller.start() }
+        for _ in 0..<100 where !(await gate.started) { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(await gate.started)
+        #expect(await controller.prepareForTermination())
+        await gate.release()
+        await open.value
+        #expect(controller.stopping)
+        #expect(!controller.expanded)
+        await controller.resumeAfterDeferredUpdate()
+        #expect(controller.ready && !controller.stopping && controller.content == saved)
+        #expect(await controller.prepareForTermination())
+        #expect(try persistedDraft(in: root).revision == 2)
+    }
+
+    @Test func onlyUnsavedEditsCanFailTheFinalDraftWrite() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let gate = FeedbackRecoverableDraftStorage()
+        let controller = ProductFeedbackController(directory: root, appVersion: "0.0.20", systemVersion: "27",
+            transport: DisabledFeedbackTransport(), secrets: MemoryFeedbackSecrets(),
+            persistDraft: { draft, store in try await gate.persist(draft, store: store) })
+        await controller.start()
+        controller.edit { $0.text = "" }
+        #expect(await controller.prepareForTermination())
+        #expect(await gate.attempts == 0)
+        await controller.resumeAfterDeferredUpdate()
+        controller.edit { $0.text = "不能丢失" }
+        #expect(await controller.prepareForTermination() == false)
+        #expect(!controller.stopping && controller.expanded && controller.draftSaveIssue != nil)
+        #expect(controller.content.text == "不能丢失")
+        await gate.restore()
+        #expect(await controller.prepareForTermination())
+        #expect(try persistedDraft(in: root).text.hasSuffix("不能丢失"))
+        let writes = await gate.attempts
+        await controller.resumeAfterDeferredUpdate()
+        #expect(await controller.prepareForTermination())
+        #expect(await gate.attempts == writes)
+        await controller.resumeAfterDeferredUpdate()
+        controller.edit { $0.text = "" }
+        #expect(await controller.prepareForTermination())
+        #expect(try persistedDraft(in: root).text.isEmpty)
     }
 
     @Test func explicitDeletionUsesOriginalIdentityBeforeLocalRemoval() async throws {
@@ -648,7 +804,7 @@ struct ProductFeedbackUITests {
         #expect(await gate.saved?.text.hasSuffix("退出前已接受的编辑") == true)
     }
 
-    @Test func failedCleanMarkerKeepsSendingBlockedUntilExitRetry() async throws {
+    @Test func failedCleanMarkerDoesNotVetoExitAndDraftRemainsDurable() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("NearpaneFeedbackClean-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let gate = FeedbackCleanFailure()
@@ -658,7 +814,9 @@ struct ProductFeedbackUITests {
         await controller.start()
         controller.edit { $0.text = "退出状态写入失败测试" }
         controller.preparePreview()
-        #expect(await controller.prepareForTermination() == false)
+        #expect(await controller.prepareForTermination())
+        #expect(try persistedDraft(in: root).text.hasSuffix("退出状态写入失败测试"))
+        #expect(!controller.expanded)
         #expect(controller.stopping)
         await controller.sendPreview()
         controller.edit { $0.text = "不应进入已停止的引擎" }
@@ -684,6 +842,13 @@ struct ProductFeedbackUITests {
         #expect(controller.preview?.body.contains("macOS=27.1") == true)
         #expect(controller.content.text == original.text)
         #expect(await controller.prepareForTermination())
+        let unchanged = try persistedDraft(in: root)
+        #expect(unchanged.revision == 5 && unchanged.text == original.body(systemVersion: "27.0"))
+        await controller.resumeAfterDeferredUpdate()
+        controller.edit { $0.text += "继续编辑" }
+        #expect(await controller.prepareForTermination())
+        let updated = try persistedDraft(in: root)
+        #expect(updated.revision == 7 && updated.text.hasSuffix("继续编辑") && updated.text.contains("macOS=27.1"))
     }
 }
 #endif
