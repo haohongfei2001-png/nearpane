@@ -27,8 +27,23 @@ struct VoiceArchivePage {
 /// Owned by the profile's module, not by the disposable list or detail view.
 /// No row contents, player or database handle survive a navigation change.
 struct VoiceArchiveLocation: Equatable {
+    private struct Bookmark: Equatable {
+        let window: TimelineWindow
+        let anchor: Int64?
+    }
+    private var unfiltered: Bookmark?
+    var anchor: Int64?
     var query = "" {
-        didSet { if oldValue != query { move(to: .latest) } }
+        didSet {
+            guard oldValue != query else { return }
+            if oldValue.isEmpty { unfiltered = Bookmark(window: window, anchor: anchor) }
+            move(to: .latest)
+            if query.isEmpty, let saved = unfiltered {
+                window = saved.window
+                anchor = saved.anchor
+                unfiltered = nil
+            }
+        }
     }
     private(set) var window: TimelineWindow = .latest
     private(set) var selectedID: Int64?
@@ -36,6 +51,7 @@ struct VoiceArchiveLocation: Equatable {
 
     mutating func move(to page: TimelineWindow) {
         window = page
+        anchor = nil
         leaveDetail()
     }
 
@@ -54,6 +70,7 @@ struct VoiceArchiveLocation: Equatable {
 
     mutating func reconcile(_ page: VoiceArchivePage) {
         if page.rows.isEmpty && window != .latest { move(to: .latest) }
+        if let anchor, !page.rows.contains(where: { $0.id == anchor }) { self.anchor = nil }
         if let selectedID, !page.rows.contains(where: { $0.id == selectedID }) { leaveDetail() }
     }
 }
@@ -224,58 +241,71 @@ private struct VoiceArchiveBrowser: View {
                         description: query.isEmpty ? Text("完成一次收音后，可以在这里查看文字和修订。") : nil)
                 } else {
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 0) {
+                        // A page has at most 24 rows. Resolve all variable-height
+                        // targets before restoring the bookmarked paragraph.
+                        VStack(alignment: .leading, spacing: 0) {
                             ForEach(Array(page.rows.enumerated()), id: \.element.id) { index, item in
                                 let previous = index == 0 ? nil : page.rows[index - 1].paragraph
                                 let startsDay = previous?.groupDay != item.paragraph.groupDay
                                 let startsGroup = startsDay || previous?.group != item.paragraph.group
-                                if startsDay {
-                                    Text(item.timestamp(date: .long, time: .omitted))
-                                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
-                                        .padding(.top, index == 0 ? 5 : 16).padding(.bottom, 7)
-                                        .accessibilityAddTraits(.isHeader)
-                                } else if startsGroup {
-                                    Divider().padding(.vertical, 4)
-                                }
-                                Button {
-                                    module.archiveLocation.select(item.id, in: page)
-                                } label: {
-                                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                        if startsGroup {
-                                            Text(item.timestamp(date: .omitted, time: .shortened))
-                                                .font(.system(size: 12, weight: .medium)).monospacedDigit()
-                                                .foregroundStyle(.secondary).fixedSize()
-                                                .frame(minWidth: 42, alignment: .leading)
-                                        } else {
-                                            Color.clear.frame(width: 42, height: 1).accessibilityHidden(true)
-                                        }
-                                        Text(item.preview.isEmpty ? "无转写文字" : item.preview)
-                                            .font(.system(size: 14)).lineSpacing(2)
-                                            .lineLimit(3).multilineTextAlignment(.leading)
-                                        Spacer(minLength: 4)
-                                        if item.paragraph.isPinned {
-                                            Image(systemName: "star.fill").foregroundStyle(.tint).accessibilityLabel("已收藏")
-                                        }
-                                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    if startsDay {
+                                        Text(item.timestamp(date: .long, time: .omitted))
+                                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+                                            .padding(.top, index == 0 ? 5 : 16).padding(.bottom, 7)
+                                            .accessibilityAddTraits(.isHeader)
+                                    } else if startsGroup {
+                                        Divider().padding(.vertical, 4)
                                     }
-                                    .padding(.horizontal, 6).padding(.vertical, 7)
-                                    .background {
-                                        if selected?.id == item.id {
-                                            RoundedRectangle(cornerRadius: 7).fill(.tint.opacity(0.12))
+                                    Button {
+                                        module.archiveLocation.select(item.id, in: page)
+                                    } label: {
+                                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                            if startsGroup {
+                                                Text(item.timestamp(date: .omitted, time: .shortened))
+                                                    .font(.system(size: 12, weight: .medium)).monospacedDigit()
+                                                    .foregroundStyle(.secondary).fixedSize()
+                                                    .frame(minWidth: 42, alignment: .leading)
+                                            } else {
+                                                Color.clear.frame(width: 42, height: 1).accessibilityHidden(true)
+                                            }
+                                            Text(item.preview.isEmpty ? "无转写文字" : item.preview)
+                                                .font(.system(size: 14)).lineSpacing(2)
+                                                .lineLimit(3).multilineTextAlignment(.leading)
+                                            Spacer(minLength: 4)
+                                            if item.paragraph.isPinned {
+                                                Image(systemName: "star.fill").foregroundStyle(.tint).accessibilityLabel("已收藏")
+                                            }
+                                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
                                         }
-                                    }.contentShape(Rectangle())
-                                }.buttonStyle(.plain)
-                                .accessibilityIdentifier("voice-archive-row-" + String(item.id))
+                                        .padding(.horizontal, 6).padding(.vertical, 7)
+                                        .background {
+                                            if selected?.id == item.id {
+                                                RoundedRectangle(cornerRadius: 7).fill(.tint.opacity(0.12))
+                                            }
+                                        }.contentShape(Rectangle())
+                                    }.buttonStyle(.plain)
+                                    .accessibilityIdentifier("voice-archive-row-" + String(item.id))
+                                }
+                                .id(item.id)
                             }
                         }
+                        .scrollTargetLayout()
                     }
+                    .modifier(VoiceListPosition(module: module, page: page))
                     if page.hasOlder || page.hasNewer {
                         HStack {
                             Button("较新语音") {
-                                if let newest = page.rows.first { module.archiveLocation.move(to: .starting(at: newest.id + 1)) }
+                                if let newest = page.rows.first {
+                                    self.page = nil
+                                    module.archiveLocation.move(to: .starting(at: newest.id + 1))
+                                }
                             }.disabled(!page.hasNewer)
                             Button("较早语音") {
-                                if let oldest = page.rows.last { module.archiveLocation.move(to: .ending(at: oldest.id - 1)) }
+                                if let oldest = page.rows.last {
+                                    self.page = nil
+                                    module.archiveLocation.move(to: .ending(at: oldest.id - 1))
+                                }
                             }.disabled(!page.hasOlder)
                         }
                     }
@@ -284,6 +314,35 @@ private struct VoiceArchiveBrowser: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+    }
+}
+
+// The compact detail removes its list. A new list consumes its bookmark
+// once. Subsequent scroll gestures must not be driven by the stored ID.
+private struct VoiceListPosition: ViewModifier {
+    let module: VoiceModule
+    let page: VoiceArchivePage
+    @ViewState private var position = ScrollPosition()
+    @ViewState private var restored = false
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onScrollTargetVisibilityChange(idType: Int64.self, threshold: 0.5) { ids in
+                guard !ids.isEmpty else { return }
+                // The first visibility report describes the initial layout at
+                // document zero. Consume the saved target before tracking it.
+                if !restored {
+                    restored = true
+                    if let saved = module.archiveLocation.anchor {
+                        position.scrollTo(id: saved, anchor: .top)
+                        return
+                    }
+                }
+                guard let first = page.rows.first(where: { ids.contains($0.id) }) else { return }
+                let anchor = first.id == page.rows.first?.id ? nil : first.id
+                if module.archiveLocation.anchor != anchor { module.archiveLocation.anchor = anchor }
+            }
     }
 }
 

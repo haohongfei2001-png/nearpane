@@ -131,6 +131,89 @@ struct SidebarVisualV2RenderTests {
             green: Double(channels[start + 1]) / maximum, blue: Double(channels[start + 2]) / maximum, alpha: alpha)
     }
 
+    @Test func voiceArchiveRestoresTheReadingPositionAfterDetailAndSearch() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        for number in 1...48 {
+            let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(number * 120)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: "语音样本 \(number)", isFinal: true)
+            try await store.finishRecording(id: row.id)
+        }
+        let module = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            Issue.record("Archive reading must never activate the microphone")
+            return V2RenderVoiceInput(changed)
+        })
+        try module.start()
+        await module.waitForTransition()
+        defer { module.stop() }
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let latest = try await module.archivePage(.latest, query: "")
+        let oldest = try #require(latest.rows.last)
+        let earlier = TimelineWindow.ending(at: oldest.id - 1)
+        let rows = try await module.archivePage(earlier, query: "")
+        try #require(rows.rows.count == 24)
+        module.archiveLocation.move(to: earlier)
+        let browser = VoiceArchiveView(module: module, pasteboard: board, openSettings: {})
+        let (panel, host) = try await mounted(browser, size: CGSize(width: 510, height: 400), publishAccessibility: true)
+        defer { panel.close() }
+        func list() async throws -> NSScrollView {
+            for _ in 0..<60 {
+                if let scroll = nativeViews(in: host).compactMap({ $0 as? NSScrollView })
+                    .first(where: { ($0.documentView?.frame.height ?? 0) > 650 }) {
+                    try await Task.sleep(for: .milliseconds(120))
+                    return scroll
+                }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            throw CocoaError(.fileReadUnknown)
+        }
+        let scroll = try await list()
+        // Drive the real clip directly. These panels are deliberately outside
+        // the desktop and do not participate in WindowServer wheel routing.
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: 320))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        try await Task.sleep(for: .milliseconds(150))
+        let start = scroll.documentVisibleRect.minY
+        try #require(start > 250)
+        let savedID = try #require(module.archiveLocation.anchor)
+        let key = "voice-archive-row-" + String(rows.rows[10].id)
+        let nodes = try await accessibility(in: panel, requiring: [key])
+        try #require(nodes.first { $0.accessibilityIdentifier() == key }?.accessibilityPerformPress() == true)
+        let detail = try await accessibility(in: panel, requiring: ["voice-archive-back"])
+        #expect(module.archiveLocation.anchor == savedID)
+        try #require(detail.first { $0.accessibilityIdentifier() == "voice-archive-back" }?.accessibilityPerformPress() == true)
+        let afterDetail = try await list().documentVisibleRect.minY
+        #expect(abs(afterDetail - start) < 50)
+        #expect(module.archiveLocation.anchor == savedID)
+        let bookmark = module.archiveLocation.window
+        module.archiveLocation.query = "样本"
+        try await Task.sleep(for: .milliseconds(240))
+        let afterQuery = try await list().documentVisibleRect.minY
+        #expect(afterQuery < 1)
+        module.archiveLocation.query = ""
+        #expect(module.archiveLocation.window == bookmark)
+        try await Task.sleep(for: .milliseconds(80))
+        let restored = try await list().documentVisibleRect.minY
+        #expect(abs(restored - start) < 50)
+        module.archiveLocation.query = "样本 1"
+        try await Task.sleep(for: .milliseconds(250))
+        module.archiveLocation.query = "语音样本"
+        try await Task.sleep(for: .milliseconds(240))
+        let refined = try await list()
+        #expect(refined.documentVisibleRect.minY < 1)
+        refined.contentView.scroll(to: NSPoint(x: 0, y: 550))
+        refined.reflectScrolledClipView(refined.contentView)
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(refined.documentVisibleRect.minY > 500)
+        module.archiveLocation.query = ""
+        try await Task.sleep(for: .milliseconds(80))
+        let afterRefining = try await list().documentVisibleRect.minY
+        #expect(abs(afterRefining - start) < 50)
+    }
+
     @Test func voiceArchiveRestoresTheDetailAcrossWidthsAndHonorsClipboardOwnership() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

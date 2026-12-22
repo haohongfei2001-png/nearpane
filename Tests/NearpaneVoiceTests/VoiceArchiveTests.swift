@@ -185,6 +185,22 @@ import SaytileKit
         #expect(try await module.archiveParagraphText(paragraph.id) == "原文 100用户已修订")
     }
 
+    @Test func clearingARefinedVoiceSearchRestoresTheOriginalPageOnlyOnce() {
+        var location = VoiceArchiveLocation()
+        location.move(to: .ending(at: 123))
+        location.query = "词"
+        #expect(location.window == .latest)
+        location.move(to: .ending(at: 55))
+        location.query = "词条"
+        #expect(location.window == .latest)
+        location.query = ""
+        #expect(location.window == .ending(at: 123))
+        location.move(to: .latest)
+        location.query = "下一次"
+        location.query = ""
+        #expect(location == VoiceArchiveLocation())
+    }
+
     @Test func retryRequiresAvailableAudioAtClickAndRetainsSilentFailuresInOrder() async throws {
         let dir = VoiceTests().directory()
         defer { try? FileManager.default.removeItem(at: dir) }
