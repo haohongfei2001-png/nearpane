@@ -5,6 +5,42 @@ import Testing
 @MainActor @Suite struct UpdateRelaunchTests {
     @MainActor private final class Activity { var busy = true }
 
+    @Test func openingTheUpdatePageCanRetireThePreparedHandler() async throws {
+        let updater = ApplicationUpdater(allowNetwork: false)
+        defer { updater.stop() }
+        var calls: [String] = []
+        try #require(updater.registerInstallationOnQuit(version: "A") { calls.append("A") })
+        updater.openManagement = { [weak updater] in
+            updater?.openManagement = nil
+            updater?.registerInstallationOnQuit(version: "B") { calls.append("B") }
+        }
+        updater.installPreparedUpdate()
+        #expect(!updater.installationDeferred)
+        for _ in 0..<12 { await Task.yield() }
+        #expect(calls.isEmpty)
+        #expect(updater.canInstallPreparedUpdate)
+        updater.installPreparedUpdate()
+        for _ in 0..<100 where calls.isEmpty { try await Task.sleep(for: .milliseconds(4)) }
+        #expect(calls == ["B"])
+    }
+
+    @Test func aRenderedInstallButtonIsSpecificToItsStagedUpdate() async throws {
+        let updater = ApplicationUpdater(allowNetwork: false)
+        defer { updater.stop() }
+        var called = [String]()
+        try #require(updater.registerInstallationOnQuit(version: "A") { called.append("A") })
+        let old = updater.preparedAction()
+        try #require(updater.registerInstallationOnQuit(version: "B") { called.append("B") })
+        old()
+        #expect(!updater.installationDeferred)
+        #expect(updater.canInstallPreparedUpdate)
+        let now = updater.preparedAction()
+        now()
+        now()
+        for _ in 0..<100 where called.isEmpty { try await Task.sleep(for: .milliseconds(4)) }
+        #expect(called == ["B"])
+    }
+
     @Test func lateRefusalCannotCaptureTheNewInstallersDeferredRetry() async throws {
         let updater = ApplicationUpdater(allowNetwork: false)
         defer { updater.stop() }

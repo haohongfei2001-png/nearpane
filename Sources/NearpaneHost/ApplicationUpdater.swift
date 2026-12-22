@@ -29,7 +29,7 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     private var started = false
     private var stopped = false
     private var pendingInstallation: (() -> Void)?
-    private var checkingRelaunch = false
+    @Published private var checkingRelaunch = false
     private var installationGeneration: UInt64 = 0
     private var presentationGeneration: UInt64 = 0
     private var installerRequestedTermination = false
@@ -213,11 +213,23 @@ final class ApplicationUpdater: NSObject, ObservableObject {
         return true
     }
 
+    func preparedAction() -> @MainActor () -> Void {
+        let generation = installationGeneration
+        let presentation = presentationGeneration
+        return { [weak self] in
+            guard let self, canInstallPreparedUpdate, generation == installationGeneration,
+                  presentation == presentationGeneration else { return }
+            openManagement?()
+            // Presenting the existing window may synchronously end this
+            // Sparkle cycle. Do not revive its handler or admit a replacement.
+            guard canInstallPreparedUpdate, generation == installationGeneration,
+                  presentation == presentationGeneration, let install = installOnQuitHandler else { return }
+            deferInstallation(install)
+        }
+    }
+
     func installPreparedUpdate() {
-        guard canInstallPreparedUpdate, let install = installOnQuitHandler else { return }
-        openManagement?()
-        // Only this explicit user action enters the existing live relaunch barrier.
-        deferInstallation(install)
+        preparedAction()()
     }
 
     func check() {
@@ -587,7 +599,7 @@ struct ApplicationUpdateSettings: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if updater.canInstallPreparedUpdate {
-                    Button("安装并重新打开") { updater.installPreparedUpdate() }
+                    Button("安装并重新打开", action: updater.preparedAction())
                         .accessibilityIdentifier("np.update.install-now")
                 }
                 if updater.installationDeferred {
@@ -597,7 +609,9 @@ struct ApplicationUpdateSettings: View {
                     if let modules = updater.writingModules, modules.hasPendingVoiceDrafts {
                         modules.voiceCopyButton
                     }
-                    Button("继续安装") { updater.continueInstallation() }
+                    let retry = updater.installationRetry()
+                    Button("继续安装") { _ = retry?() }
+                        .disabled(retry == nil)
                         .accessibilityIdentifier("np.update.continue")
                 }
                 #if canImport(Sparkle)

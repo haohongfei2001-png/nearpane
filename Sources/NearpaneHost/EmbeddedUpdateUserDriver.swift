@@ -42,6 +42,21 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
     private var expected: UInt64 = 0
     private var stopped = false
 
+    // The same SwiftUI slot can change from “download” to “install”
+    // while a click is queued. Its authority ends with the rendered offer.
+    private var actionGeneration: UInt64 = 0
+    enum Choice { case primary, secondary }
+    func buttonAction(_ choice: Choice) -> @MainActor () -> Void {
+        let generation = actionGeneration
+        return { [weak self] in
+            guard let self, generation == actionGeneration else { return }
+            switch choice {
+            case .primary: performPrimary()
+            case .secondary: performSecondary()
+            }
+        }
+    }
+
     func performPrimary() {
         guard !stopped, let action = primaryAction else { return }
         clearActions(); action()
@@ -53,6 +68,7 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
     func stop() { stopped = true; clearActions(); terminationRetry = nil; progress = nil }
 
     private func clearActions() {
+        actionGeneration &+= 1
         primaryAction = nil; secondaryAction = nil
         primaryTitle = nil; secondaryTitle = nil
     }
@@ -77,6 +93,8 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
 
     func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {
         guard !stopped else { cancellation(); return }
+        releaseNotes = nil
+        informationURL = nil
         transition(.checking, "正在检查 Nearpane 更新…")
         secondaryTitle = "取消检查"; secondaryAction = cancellation
         requestManagement?()
@@ -140,11 +158,11 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
     }
 
     func showUpdateReleaseNotes(with downloadData: SPUDownloadData) {
-        guard !stopped, downloadData.data.count <= 262_144 else { return }
+        guard !stopped, phase == .available || phase == .ready, downloadData.data.count <= 262_144 else { return }
         releaseNotes = UpdateReleaseNotesText.plain(String(data: downloadData.data, encoding: .utf8))
     }
     func showUpdateReleaseNotesFailedToDownloadWithError(_ error: Error) {
-        guard !stopped else { return }
+        guard !stopped, phase == .available || phase == .ready else { return }
         releaseNotes = "发行说明暂时无法载入。" + error.localizedDescription
     }
     func showUpdateNotFoundWithError(_ error: Error, acknowledgement: @escaping () -> Void) {
@@ -168,12 +186,12 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
         secondaryTitle = "取消下载"; secondaryAction = cancellation
     }
     func showDownloadDidReceiveExpectedContentLength(_ expectedContentLength: UInt64) {
-        guard !stopped else { return }
+        guard !stopped, phase == .downloading else { return }
         expected = expectedContentLength
         updateDownloadProgress()
     }
     func showDownloadDidReceiveData(ofLength length: UInt64) {
-        guard !stopped else { return }
+        guard !stopped, phase == .downloading else { return }
         let total = downloaded.addingReportingOverflow(length)
         downloaded = total.overflow ? UInt64.max : total.partialValue
         updateDownloadProgress()
@@ -186,7 +204,7 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
         transition(.extracting, "正在准备更新…")
     }
     func showExtractionReceivedProgress(_ progress: Double) {
-        guard !stopped else { return }
+        guard !stopped, phase == .extracting else { return }
         self.progress = progress.isFinite ? min(1, max(0, progress)) : nil
     }
     func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
@@ -276,11 +294,11 @@ struct EmbeddedUpdateProgress: View {
             if driver.primaryTitle != nil || driver.secondaryTitle != nil {
                 HStack {
                     if let title = driver.primaryTitle {
-                        Button(title) { driver.performPrimary() }.buttonStyle(.borderedProminent)
+                        Button(title, action: driver.buttonAction(.primary)).buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("np.update.primary")
                     }
                     if let title = driver.secondaryTitle {
-                        Button(title) { driver.performSecondary() }.accessibilityIdentifier("np.update.secondary")
+                        Button(title, action: driver.buttonAction(.secondary)).accessibilityIdentifier("np.update.secondary")
                     }
                 }
             }

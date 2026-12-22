@@ -5,6 +5,41 @@ import Testing
 @testable import NearpaneHost
 
 @MainActor @Suite struct EmbeddedUpdateUserDriverTests {
+    @Test func actionsFromAnOldOfferCannotApproveOrDismissANewerBuild() {
+        let driver = EmbeddedUpdateUserDriver()
+        var choices = [SPUUserUpdateChoice]()
+        driver.present(.init(version: "A", build: "1", stage: .notDownloaded, userInitiated: true)) { _ in }
+        let download = driver.buttonAction(.primary)
+        let later = driver.buttonAction(.secondary)
+        driver.showReady(toInstallAndRelaunch: { choices.append($0) })
+        download()
+        #expect(choices.isEmpty)
+        driver.showReady(toInstallAndRelaunch: { choices.append($0) })
+        later()
+        #expect(choices.isEmpty)
+        let current = driver.buttonAction(.primary)
+        current()
+        current()
+        #expect(choices == [.install])
+    }
+
+    @Test func lateProgressAndReleaseNotesCannotOverwriteTheNewPhase() {
+        let driver = EmbeddedUpdateUserDriver()
+        driver.showDownloadInitiated {}
+        driver.showDownloadDidReceiveExpectedContentLength(100)
+        driver.showDownloadDidStartExtractingUpdate()
+        driver.showExtractionReceivedProgress(0.75)
+        driver.showDownloadDidReceiveData(ofLength: 10)
+        #expect(driver.progress == 0.75)
+        driver.dismissUpdateInstallation()
+        driver.showUserInitiatedUpdateCheck {}
+        driver.showExtractionReceivedProgress(0.99)
+        driver.showUpdateReleaseNotesFailedToDownloadWithError(CocoaError(.fileReadUnknown))
+        #expect(driver.progress == nil)
+        #expect(driver.releaseNotes == nil)
+        #expect(driver.phase == .checking)
+    }
+
     @Test func noUpdateCompletesImmediatelyWithoutConsumingTheNextCheck() {
         let updater = ApplicationUpdater(allowNetwork: false)
         let driver = updater.userDriver
