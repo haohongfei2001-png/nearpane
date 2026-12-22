@@ -2,7 +2,7 @@
 const { app, BrowserWindow, Menu, screen, session, WebContentsView, ipcMain } = require('electron')
 const path = require('node:path')
 const readline = require('node:readline')
-const { trusted, loginInfo, loginBounds, limitPasskeys } = require('./policy.cjs')
+const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, canDownload } = require('./policy.cjs')
 
 const home = 'https://chatgpt.com/dots'
 const partition = 'persist:dot'
@@ -14,10 +14,29 @@ const preferences = {
 
 app.enableSandbox()
 app.setName('Nearpane Dot')
+// Locally sealed engineering builds must never open the signed app's profile.
+if (require('./package.json').name === 'nearpane-dot-local') {
+  app.setName('Nearpane Dot Local')
+  const local = path.join(app.getPath('appData'), app.getName())
+  require('node:fs').mkdirSync(local, { recursive: true, mode: 0o700 })
+  app.setPath('userData', local)
+  app.setPath('sessionData', local)
+}
 // DotChromiumPanel understands this specific exit as a busy helper.
 if (!app.requestSingleInstanceLock()) app.exit(73)
 let panel, root, popup, store, quitting = false, ready = false, message = ''
 let sized = false, beforeLogin
+function onScreen(frame) {
+  return fitFrame(frame, screen.getDisplayMatching(frame).workArea)
+}
+function refit() {
+  if (quitting || panel.isDestroyed()) return
+  const b = panel.getBounds()
+  const area = screen.getDisplayMatching(b).workArea
+  if (beforeLogin) beforeLogin = fitFrame(beforeLogin, area)
+  const next = beforeLogin && !sized ? loginBounds(beforeLogin, area) : fitFrame(b, area)
+  if (Object.keys(next).some(k => next[k] !== b[k])) panel.setBounds(next)
+}
 function fitLogin() {
   if (sized) return
   const login = active().login && !active().paintingError
@@ -27,7 +46,7 @@ function fitLogin() {
   } else if (!login && beforeLogin && !popup) {
     const previous = beforeLogin
     beforeLogin = undefined
-    panel.setBounds(previous)
+    panel.setBounds(onScreen(previous))
   }
 }
 const active = () => popup || root
@@ -62,8 +81,8 @@ function show(frame) {
       beforeLogin = frame
       frame = loginBounds(frame, screen.getDisplayMatching(frame).workArea)
     }
-    panel.setBounds(frame)
-  }
+    panel.setBounds(onScreen(frame))
+  } else refit()
   if (panel.isMinimized()) panel.restore()
   panel.show()
   panel.focus()
@@ -270,7 +289,20 @@ app.whenReady().then(() => {
   })
   store.setPermissionCheckHandler(() => false)
   store.setPermissionRequestHandler((_, __, respond) => respond(false))
-  store.on('will-download', event => { event.preventDefault(); notify('此窗口不支持下载。') })
+  store.on('will-download', (event, item, wc) => {
+    if (quitting || !root || active() !== root || wc !== root.webContents || wc.isDestroyed() ||
+        !panel.isVisible() || !root.painted || root.login ||
+        !canDownload(wc.getURL(), item.getInitiatorOrigin(), item.hasUserGesture(), item.getURLChain())) {
+      event.preventDefault()
+      return
+    }
+    // Keep Chromium's native Save As sheet. No path is set on the user's behalf.
+    item.setSaveDialogOptions({ title: '保存 dot 附件', showsTagField: false })
+    item.once('done', (_, state) => {
+      if (state === 'interrupted' && !quitting && active() === root && panel.isVisible())
+        notify('附件下载中断，请重新下载。')
+    })
+  })
   panel = new BrowserWindow({
     show: false, title: 'Nearpane · dot', width: 420, height: 700,
     minWidth: 350, minHeight: 320, alwaysOnTop: true, fullscreenable: false,
@@ -289,6 +321,8 @@ app.whenReady().then(() => {
   })
   const controls = require('node:fs').readFileSync(path.join(__dirname, 'controls.html'), 'utf8')
   panel.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(controls))
+  screen.on('display-removed', refit)
+  screen.on('display-metrics-changed', refit)
   panel.on('resize', layout)
   panel.on('will-resize', () => { sized = true; beforeLogin = undefined })
   // Moving the panel is not a resize. Keep the user's new screen and

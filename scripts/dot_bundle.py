@@ -13,9 +13,10 @@ BUNDLE_ID = "com.holdsnow.nearpane.dot-chromium"
 VERSION = "45.8.2"
 SOURCES = ("main.cjs", "controls.cjs", "controls.html", "policy.cjs")
 PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot","version":"0.0.19"}'
+LOCAL_PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot-local","version":"0.0.19"}'
 
 
-def verify_payload(archive, integrity):
+def verify_payload(archive, integrity, package=PACKAGE):
     # Electron ASAR is a length-prefixed JSON file table followed by raw bytes.
     # Check the exact sources, including the absence of the two fixture modes.
     data = archive.read_bytes()
@@ -32,7 +33,7 @@ def verify_payload(archive, integrity):
     if set(table) != {*SOURCES, "package.json"}:
         raise ValueError("Unexpected dot ASAR inventory")
     for name, item in table.items():
-        expected = PACKAGE if name == "package.json" else (SOURCE / name).read_bytes()
+        expected = package if name == "package.json" else (SOURCE / name).read_bytes()
         offset = int(item["offset"])
         if (offset < 0 or item.get("unpacked") or "link" in item or item["size"] != len(expected)
                 or data[start + offset:start + offset + len(expected)] != expected):
@@ -53,7 +54,10 @@ def verify(host):
     archive = app / "Contents/Resources/app.asar"
     if archive.resolve() != archive:
         raise ValueError("Linked dot payload")
-    verify_payload(archive, meta["ElectronAsarIntegrity"]["Resources/app.asar"])
+    display = subprocess.check_output(["/usr/bin/codesign", "-dv", "--verbose=2", app],
+                                      text=True, stderr=subprocess.STDOUT)
+    package = LOCAL_PACKAGE if "Signature=adhoc" in display.splitlines() else PACKAGE
+    verify_payload(archive, meta["ElectronAsarIntegrity"]["Resources/app.asar"], package)
     subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", "-R=identifier \"" + BUNDLE_ID + "\"", app], check=True)
     def archs(binary):
         return set(subprocess.check_output(["/usr/bin/lipo", "-archs", binary], text=True).split())

@@ -14,7 +14,7 @@ src = Path(__file__).resolve().parent
 out = src.parents[1] / '.build' / 'dot'
 out.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(src.parent))
-from dot_bundle import VERSION, BUNDLE_ID, COMPONENT, SOURCES, PACKAGE, verify
+from dot_bundle import VERSION, BUNDLE_ID, COMPONENT, SOURCES, PACKAGE, LOCAL_PACKAGE, verify
 
 offline = sys.argv[1:] == ['--fixture']
 first = sys.argv[1:] == ['--first-login']
@@ -23,6 +23,8 @@ distribution = host and sys.argv[1] == '--distribution'
 if not (offline or first or host or distribution or not sys.argv[1:]):
     raise SystemExit('usage: build.py [--fixture | --first-login | --embed STAGE | --distribution STAGE]')
 identity = os.environ.get('NEARPANE_SIGN_IDENTITY') or '-'
+if not host and identity == '-':
+    raise SystemExit('Set NEARPANE_SIGN_IDENTITY for standalone or isolated login tests')
 if distribution and identity == '-':
     raise SystemExit('A distribution identity is required')
 # Cache the pinned inputs but serialize writers in this worktree.
@@ -72,7 +74,7 @@ for f in ('LICENSE', 'LICENSES.chromium.html'):
     shutil.copyfile(dist / f, resources / f)
 code = target / 'code'
 code.mkdir()
-(code / 'package.json').write_bytes(PACKAGE)
+(code / 'package.json').write_bytes(LOCAL_PACKAGE if identity == '-' else PACKAGE)
 for f in SOURCES:
     shutil.copyfile(src / f, code / f)
 if offline:

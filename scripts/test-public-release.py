@@ -53,6 +53,8 @@ class DotPackagingTests(unittest.TestCase):
 
             digest = pack()
             dot.verify_payload(archive, digest)
+            with self.assertRaisesRegex(ValueError, "resource"):
+                dot.verify_payload(archive, digest, dot.LOCAL_PACKAGE)
             with self.assertRaisesRegex(ValueError, "integrity"):
                 dot.verify_payload(archive, {})
             payload[0] ^= 1

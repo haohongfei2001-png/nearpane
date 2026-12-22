@@ -2,7 +2,7 @@ import AppKit
 import Darwin
 import NearpaneCore
 
-/// Optional development bundle only. No installed browser, user-supplied
+/// Use only the component embedded in this build. No installed browser, user-supplied
 /// executable, network listener or account data crosses the host boundary.
 @MainActor final class DotChromiumPanel {
     private var process: Process?
