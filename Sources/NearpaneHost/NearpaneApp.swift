@@ -1145,10 +1145,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         guard await preparation.check(.notebook, reason: {
             "最新的记事本或待办内容尚未保存，请恢复保存后重试。"
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
-        guard await preparation.checkWindows(reason: {
-            modules?.windowShutdownIssue ?? "窗口尚未恢复。已恢复的窗口会保持原位，请稍后重试。"
-        }, boundarySummary: { nil },
-            operation: { await modules?.prepareStageWindowShutdown() != false }) else { return false }
+        if PublicReleasePreset.isActive {
+            modules?.boundary?.stopForExit()
+        } else {
+            guard await preparation.checkWindows(reason: {
+                modules?.windowShutdownIssue ?? "工作组窗口尚未恢复，请稍后重试。"
+            }, operation: { await modules?.prepareStageWindowShutdown() != false }) else { return false }
+        }
         guard await preparation.check(.configuration, reason: {
             "设置尚未保存。当前选择已保留，请恢复存储条件后重试。"
         }, operation: {
@@ -1191,7 +1194,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         let panel = WindowRecoveryPanel(installing: installing, canResumeInstall: retry != nil,
                                        detailsTitle: detailsTitle, status: {
-            windowResult?.message(or: failure.reason, liveSummary: nil) ?? failure.reason
+            windowResult?.message(or: failure.reason) ?? failure.reason
         }) { [weak self] choice in
             guard let self else { return }
             terminationFailurePanel = nil
