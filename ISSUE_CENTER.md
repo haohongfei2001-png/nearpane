@@ -224,6 +224,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-010-QUIT-UPDATE-BLOCK-001 / SETTINGS**　[e9e3bb79](https://github.com/haohongfei2001-png/nearpane/commit/e9e3bb79d4cce533c71decae30fcd70b83ee1c43) 复现 dot 管道写满阻塞主线程，改后验证两轮背压、隐藏顺序、断读和退出 EOF。对 [62152969 云端](https://github.com/haohongfei2001-png/nearpane/actions/runs/51079819609) 窄窗历史键移出视口，[ca8ef3ec](https://github.com/haohongfei2001-png/nearpane/commit/ca8ef3ecb9e2c2a62c9496f1478d2a77564bcfcc) 本机强制二次布局先失败，重新定位后连续三轮四组原生点按通过。Mac 2167 项含 5 跳过、0 失败，dot 9 项及开发包通过。待云端复验、真实会话与签名更新。
+
 **NP-020-SETTINGS / ARCHIVES · [6b7b3a52](https://github.com/haohongfei2001-png/nearpane/commit/6b7b3a528b299f00d7a581919b84245ff1613537)**　Mac 740 × 520、920 × 660 原生离屏，记事本单独停用与记事本、待办同时停用共四组。经真实按钮打开六次历史表单，核验正文只读可选、独立剪贴板不串内容、完成后仍停用，记事本与增量文件字节不变。全套 2165 项含 5 跳过、0 失败，dot 9 项及开发包通过。
 
 **NP-020-ARCHIVES / SAYTILE · [82872677](https://github.com/haohongfei2001-png/nearpane/commit/82872677dcb60ad65086be1c895db96b21493931)**　同一资料内保留语音检索、列表页、段落和详情页，切换后重读内容。Mac 510 / 850 pt 离屏原生点开、重挂、复制、返回和清空检索通过；独立剪贴板验证迟到复制不覆盖新内容。专项 61 项，全套 2165 项含 5 跳过、0 失败，dot 9 项及开发包通过。
