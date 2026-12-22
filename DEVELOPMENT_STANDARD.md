@@ -119,9 +119,9 @@
 
 直接推进开发并解决常规阻塞。只读相关规范、当前未结项和变动，按阶段提交。交接保留源码入口、有效证据与剩余问题，不另建台账。
 
-### 12.1 0.0.19 起的日常执行
+### 12.1 日常执行
 
-集成者负责公共接口与最终回归。按 §8 选环境，同一源码、配置、场景复用有效证据。保留既有断言、夹具和实机场景。按最高适用风险选择范围。
+集成前在目标工作区执行 `scripts/dev doctor --ci`。PENDING 表示有未合入提交，INCLUDED 仅表示已包含提交，DIRTY 另有未提交内容。问题中心区分分支实现、已集成和实测通过。集成者负责最终回归，同一源码、配置和场景复用在途任务或有效证据。按 §8 选环境，保留既有断言、夹具和实机场景。
 
 | 阶段 | 最小验证范围 |
 | --- | --- |
@@ -130,16 +130,16 @@
 | 跨模块集成或候选 | 完整原生测试、Chromium 策略、调试包及包校验、既定 CI。按 §10 验证交互、性能、条件用例和恢复 |
 | 发行 | 在集成证据之上，按 §10–13 核对同一成品的签名、公证、安装、升级、数据保留、失败恢复和重启 |
 
-同一轮合并专项。可用 `scripts/dev -C <工作区根目录> verify panel visual`。同工作区构建互斥，同仓库 AppKit 测试互斥。BUSY 时转做独立工作，或加 `--wait` 排队。旧脚本、其他克隆及真实桌面另行协调。
+合并专项，如 `scripts/dev -C <工作区根目录> verify panel visual`。同工作区构建互斥，同仓库 AppKit 测试互斥。BUSY 时转做独立工作，或加 `--wait` 排队。旧脚本、其他克隆及真实桌面另行协调。
 
-先看 `report`，异常才读 `.build/dev/<运行目录>/` 相关片段。PASS 仅覆盖实际执行范围。PARTIAL 列出跳过项，按所需条件补测并单列证据。FAIL、BLOCKED、NOT RUN 区分失败、阻塞、未执行。缺组或零执行不得通过。INCOMPLETE、STALE、SOURCE_CHANGED 及脏工作区结果不能签收。原始日志、账号信息和截图不入库。
+先看 `report`，异常才读 `.build/dev/<运行目录>/` 相关片段。PASS 仅覆盖实际执行范围。PARTIAL 列出跳过项，按所需条件补测并单列证据。FAIL、BLOCKED、NOT RUN 区分失败、阻塞、未执行。缺组、关键用例未通过或零执行均不得通过。INCOMPLETE、STALE、SOURCE_CHANGED 及脏工作区结果不能签收。原始日志、账号信息和截图不入库。
 
 | 命令 | 实际范围 |
 | --- | --- |
-| `scripts/dev doctor` | 本地状态、关联工作区与原生工具检查。无网络请求 |
+| `scripts/dev doctor` | 本地查看同版工作区和工具。加 `--ci` 查询当前提交的 Stable 运行，分清主回归与候选专项 |
 | `scripts/dev test --filter 'BoardDragGestureTests'` | 自选 Swift Testing 过滤条件。去掉过滤参数跑全部 |
 | `scripts/dev verify dot` | dot 原生测试，必跑 Chromium 导航策略。真实登录和重启另验 |
-| `scripts/dev verify panel`、`visual`、`screenshot`、`music` | 对应专项，测试选择见 [scripts/dev](scripts/dev) 的 FILTERS |
+| `scripts/dev verify panel`、`visual`、`screenshot`、`music` | 对应专项，测试选择见 [scripts/dev](scripts/dev) 的 FILTERS 与 REQUIRED_CASES |
 | `scripts/dev verify panel visual` | 合并去重，原生测试仅启动一次。含 dot 保留策略测试，含 all 跑全量 |
 | `scripts/dev build` | 复用工作区缓存打 debug 包并校验，不安装、不发布 |
 | `scripts/dev verify all` | Chromium 策略、未过滤的原生测试、debug 构建和包校验，遇错即停 |

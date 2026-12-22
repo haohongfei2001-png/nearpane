@@ -3,6 +3,7 @@ from pathlib import Path
 import fcntl
 import json
 import os
+import plistlib
 import shutil
 import subprocess
 import tempfile
@@ -10,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 
-SUITES = """DotWebPanelTests BoardDragGestureTests CompactRailPlacementTests
+SUITES = """DotWebPanelTests BoardDragGestureTests CompactRailPlacementTests WorkspacePanelTests
 DomainButtonBoardTests FullscreenRailAnchoringTests PanelResizeGripTests
 PreferenceAccessibilityTests PaneAppearanceTests SidebarVisualV2RenderTests
 WorkbenchVisualPolicyTests SettingsPlacementPersistenceTests SettingsPreferencePersistenceTests
@@ -19,6 +20,16 @@ SettingsExperienceTests PanelGlassSettingsTests SurfaceGlassTests RefinedPlaceme
 MainWindowNavigationTests LocalScreenshotDraftTests ScreenshotArchiveBrowsingTests
 FilteredScreenshotCaptureTests TrayLayoutTests ChineseLyricCoverageTests
 HostLyricsPresentationTests FullscreenLyricMountTests""".split()
+CASES = {
+    "WorkspacePanelTests": ["minimizedColumnUsesFullSizeButtonsOnEveryEdge",
+                            "minimizedExpansionKeepsNaturalLengthAndConfiguredAnchorsOnEveryEdge",
+                            "upperMiddleAndLowerColumnButtonsDirectlyChooseTheirDomainsOnEveryEdge"],
+    "CompactRailPlacementTests": ["minimizedSelectorFitsDotAtTopAndBottomWithoutChangingTheSavedStrip",
+                                  "dotByItselfHasANonemptySurfaceOnEachEdge"],
+    "BoardDragGestureTests": ["ordinaryClickInPaddingStillOperatesOneRealSwiftUIButton"],
+    "PreferenceAccessibilityTests": ["actionsSurviveNestedScrollContentWithoutKeyboardFocus"],
+}
+TOTAL = len(SUITES) + sum(map(len, CASES.values()))
 
 
 class DevTests(unittest.TestCase):
@@ -36,9 +47,10 @@ class DevTests(unittest.TestCase):
         self.policy.write_text("require('node:test')('fixture', () => {})")
         lines = []
         for name in SUITES:
-            lines.extend([f"◇ Suite {name} started.", f"✔ Test {name}() passed after 0.1 seconds.",
-                          f"✔ Suite {name} passed after 0.1 seconds."])
-        lines.append(f"✔ Test run with {len(SUITES)} tests passed after 0.1 seconds.")
+            lines.append(f"◇ Suite {name} started.")
+            lines.extend(f"✔ Test {case}() passed after 0.1 seconds." for case in [name, *CASES.get(name, [])])
+            lines.append(f"✔ Suite {name} passed after 0.1 seconds.")
+        lines.append(f"✔ Test run with {TOTAL} tests passed after 0.1 seconds.")
         self.runner.write_text("cat <<'END'\n" + "\n".join(lines) + "\nEND\n")
         (self.scripts / "build-app.sh").write_text(
             'd=build/debug/Nearpane.app/Contents/MacOS\nmkdir -p "$d"\ntouch "$d/NearpaneHost"\n')
@@ -68,6 +80,40 @@ class DevTests(unittest.TestCase):
                 self.cli("verify", group)
                 command = self.receipt()["steps"][0]["command"]
                 self.assertIn(suite, command[command.index("--filter") + 1].split("|"))
+
+    def test_missing_case_despite_other_passes_in_same_suite(self):
+        case = CASES["WorkspacePanelTests"][0]
+        self.cli("verify", "panel")
+        self.assertIn("WorkspacePanelTests/" + case, self.receipt()["steps"][0]["command"][-1])
+        original = self.runner.read_text()
+        self.runner.write_text(original.replace(case + "()", "unrelated()"))
+        for suites in [("panel",), ("panel", "visual"), ("all",)]:
+            self.assertIn("panel/WorkspacePanelTests/" + case, self.cli("verify", *suites, code=1))
+        self.runner.write_text(original.replace(f"✔ Test {case}() passed after 0.1 seconds.",
+                                                f"➜ Test {case}() skipped."))
+        self.assertIn("1 skipped", self.cli("verify", "panel", code=1))
+        self.assertIn("PARTIAL", self.cli("verify", "visual", code=2))
+
+    def test_doctor_follows_version_and_commit_ancestry(self):
+        info = self.root / "Resources/Info.plist"
+        info.parent.mkdir()
+        info.write_bytes(plistlib.dumps(dict(CFBundleShortVersionString="0.1.5", CFBundleVersion="200")))
+        def git(*args, cwd=self.root):
+            subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", *args],
+                           cwd=cwd, check=True, capture_output=True)
+        git("add", "Resources")
+        git("commit", "-qm", "manifest")
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "parallel work"
+            git("worktree", "add", "-qb", "future-feature", str(path))
+            git("commit", "--allow-empty", "-qm", "parallel", cwd=path)
+            (path / "untracked").touch()
+            def status():
+                return subprocess.run(["scripts/dev", "doctor"], cwd=self.root, text=True,
+                                      stdout=subprocess.PIPE).stdout
+            self.assertRegex(status(), r"future-feature .*PENDING .*DIRTY")
+            git("merge", "--ff-only", "future-feature")
+            self.assertRegex(status(), r"future-feature .*INCLUDED .*DIRTY")
 
     def test_batch_is_union_and_runs_swift_once(self):
         patterns = set()
@@ -163,11 +209,11 @@ exit 1
     def test_partial_keeps_package_and_counts_cases(self):
         self.runner.write_text(self.runner.read_text().replace(
             "✔ Test run with ", "➜ Test conditional() skipped.\n✔ Test run with ").replace(
-            f"with {len(SUITES)} tests", f"with {len(SUITES)+1} tests"))
+            f"with {TOTAL} tests", f"with {TOTAL+1} tests"))
         self.assertIn("PARTIAL", self.cli("verify", "all", code=2))
         data = self.receipt()
         native = next(s for s in data["steps"] if s["step"] == "test")
-        self.assertEqual((native["tests"], native["skipped"]), (len(SUITES), ["conditional()"]))
+        self.assertEqual((native["tests"], native["skipped"]), (TOTAL, ["conditional()"]))
         self.assertEqual(data["steps"][-1]["step"], "package")
         self.assertIn("PARTIAL", self.cli("report", code=2))
 

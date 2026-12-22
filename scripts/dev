@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import plistlib
 import re
 import shutil
 import subprocess
@@ -21,12 +22,24 @@ OUT = Path(".build/dev")
 APP = Path("build/debug/Nearpane.app")
 FILTERS = {
     "dot": "DotWebPanelTests|Dot.*Tests",
-    "panel": "CompactRailPlacementTests|BoardDragGestureTests|DomainButtonBoardTests|Fullscreen.*Tests|PanelResizeGripTests|FullscreenRailAnchoringTests",
+    "panel": ("WorkspacePanelTests/minimizedColumnUsesFullSizeButtonsOnEveryEdge|"
+              "WorkspacePanelTests/minimizedExpansionKeepsNaturalLengthAndConfiguredAnchorsOnEveryEdge|"
+              "WorkspacePanelTests/upperMiddleAndLowerColumnButtonsDirectlyChooseTheirDomainsOnEveryEdge|"
+              "CompactRailPlacementTests|BoardDragGestureTests|DomainButtonBoardTests|Fullscreen.*Tests|PanelResizeGripTests|FullscreenRailAnchoringTests"),
     "visual": ("PreferenceAccessibilityTests|WorkbenchVisualPolicyTests|SettingsPlacementPersistenceTests|"
                "SettingsPreferencePersistenceTests|PaneAppearanceTests|SidebarVisual.*Tests|SettingsExperienceTests|DomainButtonBoardTests|PanelGlassSettingsTests|SurfaceGlassTests|RefinedPlacementTests|MainWindowNavigationTests"),
     "screenshot": ("TrayCaptureSessionTests|WindowCaptureBackendTests|CaptureConsentTests|TrayThumbnailTests|"
                    "LocalScreenshotDraftTests|Screenshot.*Tests|FilteredScreenshotCaptureTests|DomainButtonBoardTests|TrayLayoutTests"),
     "music": "NearpaneLyricsTests|HostLyricsPresentationTests|FullscreenLyricMountTests",
+}
+
+
+# Cases inside broad filters must have their own pass, even if siblings ran.
+REQUIRED_CASES = {
+    "panel": ("CompactRailPlacementTests/minimizedSelectorFitsDotAtTopAndBottomWithoutChangingTheSavedStrip",
+              "CompactRailPlacementTests/dotByItselfHasANonemptySurfaceOnEachEdge",
+              "BoardDragGestureTests/ordinaryClickInPaddingStillOperatesOneRealSwiftUIButton"),
+    "visual": ("PreferenceAccessibilityTests/actionsSurviveNestedScrollContentWithoutKeyboardFocus",),
 }
 
 
@@ -69,12 +82,39 @@ def lock(path, wait=False):
         yield handle
 
 
-def doctor():
+def release(path):
+    try:
+        info = plistlib.loads((path / "Resources/Info.plist").read_bytes())
+        return info["CFBundleShortVersionString"], str(info["CFBundleVersion"])
+    except (OSError, KeyError, plistlib.InvalidFileException):
+        return None
+
+
+def doctor(ci=False):
     print(git("status", "-sb", "--untracked-files=normal")[:700])
-    print("Related worktrees (local refs):")
-    for line in git("worktree", "list").splitlines():
-        if "019" in line or str(Path.cwd()) in line:
-            print(line)
+    current = release(Path.cwd())
+    print("Same release (local refs, relative to this checkout):")
+    for block in git("worktree", "list", "--porcelain", "-z").rstrip("\0").split("\0\0"):
+        fields = dict(pair.split(" ", 1) for pair in block.split("\0") if " " in pair)
+        path = Path(fields["worktree"])
+        if path == Path.cwd() or not current or release(path) != current or "HEAD" not in fields:
+            continue
+        sha = fields["HEAD"]
+        behind, ahead = git("rev-list", "--left-right", "--count", "HEAD..." + sha).split()
+        dirty = git("--no-optional-locks", "-C", str(path), "status", "--porcelain")
+        label = fields.get("branch", str(path)).removeprefix("refs/heads/")
+        print(label, sha[:10], "PENDING +" + ahead if int(ahead) else "INCLUDED",
+              "behind " + behind, "DIRTY" if dirty else "clean")
+    if ci:
+        print("Stable workflow for committed HEAD only (check run scope):", flush=True)
+        if not shutil.which("gh"):
+            print("CI unavailable: gh missing")
+            return 2
+        status = subprocess.call(["gh", "run", "list", "--workflow", "stable-006-development.yml",
+                                  "--commit", git("rev-parse", "HEAD"), "--limit", "5",
+                                  "--json", "displayTitle,headBranch,status,conclusion,url"])
+        if status:
+            return status
     missing = [cmd for cmd in ("bash", "xcrun", "swift", "cargo") if not shutil.which(cmd)]
     if "cargo" in missing and os.access("build/window-engine/toolchain/portable/bin/cargo", os.X_OK):
         missing.remove("cargo")
@@ -140,6 +180,7 @@ def environment():
 def swift_result(path, suites):
     # The native host runs serially. A "Suite passed" line alone can mean all tests skipped.
     active, exercised, skipped = [], set(), []
+    cases = set()
     passed = failed = 0
     summary = None
     summaries = 0
@@ -156,6 +197,8 @@ def swift_result(path, suites):
             elif line.startswith("✔ Test ") and " passed after " in line:
                 passed += 1
                 exercised.update(active)
+                if active:
+                    cases.add(active[-1] + "/" + line[7:].split("(", 1)[0])
             elif line.startswith("✘ Test ") and " failed after " in line:
                 failed += 1
             elif line.startswith("➜ Test ") and " skipped" in line:
@@ -168,14 +211,18 @@ def swift_result(path, suites):
     groups = list(FILTERS) if "all" in suites else suites
     missing = []
     for group in dict.fromkeys(groups):
-        for pattern in FILTERS[group].split("|"):
+        for pattern in (*FILTERS[group].split("|"), *REQUIRED_CASES.get(group, ())):
+            if "/" in pattern:
+                if pattern not in cases:
+                    missing.append(group + "/" + pattern)
+                continue
             # The module name selects every lyric test. Use a concrete suite as evidence.
             expected = "ChineseLyricCoverageTests" if pattern == "NearpaneLyricsTests" else pattern
             if not any(re.fullmatch(expected, name) for name in exercised):
                 missing.append(group + "/" + expected)
     if missing:
         result["missing"] = missing
-        result.setdefault("reason", "Required suites did not execute")
+        result.setdefault("reason", "Required suites or cases did not pass")
     return result
 
 
@@ -314,7 +361,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-C", type=Path, default=ROOT, help="target Nearpane worktree")
     actions = parser.add_subparsers(dest="action", required=True)
-    actions.add_parser("doctor", help="local worktrees and build tools")
+    doctor_cmd = actions.add_parser("doctor", help="local worktrees and build tools")
+    doctor_cmd.add_argument("--ci", action="store_true", help="also list GitHub runs for committed HEAD")
     actions.add_parser("build", help="debug build and package verification")
     test = actions.add_parser("test", help="native tests")
     test.add_argument("--filter")
@@ -330,7 +378,7 @@ def main():
     if getattr(args, "filter", None) == "":
         parser.error("empty test filter")
     if args.action == "doctor":
-        return doctor()
+        return doctor(args.ci)
     if args.action == "report":
         if not (OUT / "latest").exists():
             raise SystemExit("No local report in this worktree.")
