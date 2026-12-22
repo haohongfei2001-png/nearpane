@@ -796,7 +796,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             modules.setPresentationPause(active: true, privacy: presentationPause.isPrivate,
                                          pauseAvoidance: presentationPause.pausesAvoidance)
         }
-        NearpaneDataPanel.shared.configure(root: support.appendingPathComponent("Nearpane", isDirectory: true)) { [weak modules] in
+        NearpaneDataPanel.shared.configure(root: support.appendingPathComponent("Nearpane", isDirectory: true),
+            acceptsWrites: { [weak self] in
+                guard let self else { return false }
+                return self.terminationTask == nil && !self.terminationCommitted
+            }) { [weak modules] in
             await modules?.finishNotebookSaving() ?? false
         }
         NearpaneDataPanel.shared.writingModules = modules
@@ -1067,6 +1071,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             presentTerminationFailure(failure, installing: request != nil, retry: retry)
         }
         terminationPreparation = preparation
+        // Capture the accepted user write on this same main-actor turn. A
+        // completed operation clears the panel's handle, including on failure.
+        let historyChange = NearpaneDataPanel.shared.historyChange
         terminationTask = Task {
             var stoppedHost: HostSession?
             defer {
@@ -1075,7 +1082,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 terminationFailurePanel?.preparationDidFinish()
                 DesktopOverviewShortcut.shared.refreshOwnership()
             }
-            let ready = await prepareTermination(preparation, installation: request, stoppedHost: &stoppedHost)
+            let ready = await prepareTermination(preparation, installation: request,
+                                                 historyChange: historyChange, stoppedHost: &stoppedHost)
             guard ready, preparation.commit() else {
                 if let stoppedHost {
                     await modules?.finishStopping(restoreWindows: false, retiringServices: false)
@@ -1117,7 +1125,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     private func prepareTermination(_ preparation: ApplicationTerminationPreparation, installation: UInt64?,
-                                    stoppedHost: inout HostSession?) async -> Bool {
+                                    historyChange: Task<Bool, Never>?, stoppedHost: inout HostSession?) async -> Bool {
+        if let historyChange {
+            guard await preparation.check(.configuration, reason: {
+                "文字历史更改尚未完成。请在数据与存储中确认后重试。"
+            }, operation: { await historyChange.value }) else { return false }
+        }
         guard await preparation.check(.startup, reason: { "启动任务尚未结束，请稍后重试。" }, operation: {
             // A refused quit must leave startup able to finish wiring the same
             // Host's updater, panels and menu. The preparation deadline bounds

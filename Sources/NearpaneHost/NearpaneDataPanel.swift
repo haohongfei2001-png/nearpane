@@ -24,6 +24,8 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     private var picker: NSOpenPanel?
     private var archive: PersonalArchive?
     private var prepare: (@MainActor () async -> Bool)?
+    private var acceptsWrites: @MainActor () -> Bool = { true }
+    private(set) var historyChange: Task<Bool, Never>?
     private var operation: Task<Void, Never>?
     @Published fileprivate var hasHistoryFolder = false
     @Published fileprivate var keepHistory = false
@@ -48,8 +50,10 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     var transferMessage: String { status }
 #endif
 
-    func configure(root: URL, prepare: @escaping @MainActor () async -> Bool) {
+    func configure(root: URL, acceptsWrites: @escaping @MainActor () -> Bool = { true },
+                   prepare: @escaping @MainActor () async -> Bool) {
         hide()
+        self.acceptsWrites = acceptsWrites
         archive = PersonalArchive(root: root)
         self.prepare = prepare
         schedule()
@@ -81,23 +85,41 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         }
     }
 
-    fileprivate func changeHistory(clear: Bool = false) {
-        guard let archive, !busy else { return }
+    private func mayWrite() -> Bool {
+        guard acceptsWrites() else {
+            message("Nearpane 正在退出，未开始新的资料操作。", warning: true)
+            return false
+        }
+        return true
+    }
+
+    func changeHistory(clear: Bool = false) {
+        guard let archive, !busy, mayWrite() else { return }
         let enabled = !keepHistory
         busy = true
         let generation = epoch
-        Task {
-            defer { if generation == epoch { busy = false } }
+        historyChange = Task {
+            defer {
+                if generation == epoch {
+                    busy = false
+                    historyChange = nil
+                }
+            }
             do {
                 if clear { try await daily.clear(archive) }
                 else { try await daily.change(archive, enabled: enabled) }
             } catch {
-                if generation == epoch { message(error.localizedDescription, warning: true) }
+                if generation == epoch {
+                    message(error.localizedDescription, warning: true)
+                    if !clear { schedule() }
+                }
+                return false
             }
-            if self.archive?.root == archive.root {
+            if generation == epoch {
                 if clear { hasHistoryFolder = archive.hasHistoryFolder }
                 else { schedule() }
             }
+            return true
         }
     }
 
@@ -139,6 +161,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         isTransferring = false
         operation?.cancel()
         operation = nil
+        historyChange = nil
         picker?.cancel(nil)
         picker = nil
         report = nil
@@ -172,7 +195,8 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     private func run<T: Sendable>(_ progress: String, transferring: Bool, flush: Bool = false,
                                   work: @escaping @Sendable () throws -> T,
                                   done: @escaping @MainActor (T) -> Void) {
-        guard !busy else { return }
+        // Also check the callback of a sheet opened before termination began.
+        guard !busy, !transferring || mayWrite() else { return }
         busy = true
         isTransferring = transferring
         result = nil
@@ -223,6 +247,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 
     private func choose(_ title: String, _ prompt: String, destination: Bool,
                         completion: @escaping @MainActor (URL) -> Void) {
+        guard mayWrite() else { return }
 #if DEBUG
         if destination, let testDestination, !busy { completion(testDestination); return }
 #endif

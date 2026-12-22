@@ -42,6 +42,73 @@ struct ArchiveTransferIntegrityTests {
     }
 
     #if DEBUG
+    @MainActor @Test func shutdownExcludesNewCopiesAndWaitsForAcceptedHistoryWrites() async throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: base) }
+        let root = base.appendingPathComponent("support/Nearpane")
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        let archive = PersonalArchive(root: root)
+        try archive.setHistory(true)
+        try Data("{}".utf8).write(to: root.appendingPathComponent("host-configuration.json"))
+        let panel = NearpaneDataPanel()
+        defer { panel.hide() }
+        panel.testDestination = base
+        let stopping = OSAllocatedUnfairLock(initialState: false)
+        panel.configure(root: root, acceptsWrites: { stopping.withLock { !$0 } }) { true }
+
+        panel.changeHistory()
+        stopping.withLock { $0 = true }
+        // No yield between the user's opt-out and the termination request.
+        let pending = try #require(panel.historyChange)
+        #expect(!panel.isTransferring)
+        #expect(await pending.value)
+        #expect(!archive.historyEnabled)
+        #expect(panel.historyChange == nil)
+
+        panel.changeHistory()
+        #expect(!panel.busy && panel.historyChange == nil)
+        panel.backup()
+        #expect(!panel.busy && !panel.isTransferring)
+        #expect(try fm.contentsOfDirectory(atPath: base.path) == ["support"])
+        stopping.withLock { $0 = false }
+        panel.backup()
+        #expect(panel.isTransferring)
+        for _ in 0..<400 where panel.busy { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(!panel.busy)
+        #expect(panel.transferMessage.contains("备份完成"))
+        #expect(try fm.contentsOfDirectory(atPath: base.path).count == 2)
+        #expect(!archive.historyEnabled)
+    }
+
+    @MainActor @Test func historyFailureReachesThePendingQuitButDoesNotPoisonARetry() async throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = base.appendingPathComponent("Nearpane")
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: base) }
+        let archive = PersonalArchive(root: root)
+        let panel = NearpaneDataPanel()
+        defer { panel.hide() }
+        panel.configure(root: root) { true }
+        let original = Data("unrelated".utf8)
+        try original.write(to: archive.history)
+        panel.changeHistory()
+        let change = try #require(panel.historyChange)
+        #expect(await change.value == false)
+        #expect(try Data(contentsOf: archive.history) == original)
+        #expect(!panel.busy && panel.historyChange == nil)
+        try fm.removeItem(at: archive.history)
+        panel.changeHistory()
+        let retry = try #require(panel.historyChange)
+        #expect(await retry.value)
+        #expect(archive.historyEnabled)
+        panel.changeHistory()
+        let off = try #require(panel.historyChange)
+        #expect(await off.value)
+        #expect(!archive.historyEnabled)
+    }
+
     @MainActor @Test func cancelledPreparationEndsTransferAndAllowsImmediateRetry() async throws {
         let fm = FileManager.default
         let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
