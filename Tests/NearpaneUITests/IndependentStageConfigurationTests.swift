@@ -22,6 +22,34 @@ import Testing
         #expect(!IndependentStageModuleAcceptance.moduleIDs.contains(BuiltinCatalog.voice))
     }
 
+    @Test func anUnacknowledgedTaskPressMustBeIdentifiedBeforeIndependentReadback() {
+        let nonce = UUID(), id = "task-board-toggle-" + UUID().uuidString
+        var pre: [String: Any] = ["identifier": id, "verifiedControl": true, "sameOriginalElement": true,
+            "sameRetainedPanel": true, "enabled": true, "windowMatches": true, "ownerMatches": true, "insidePanel": true]
+        var receipt: [String: Any] = ["nonce": nonce.uuidString.lowercased(), "selectedIdentifier": id,
+            "issued": true, "status": "ISSUED", "axError": 0, "processExit": Int32(0), "prePress": pre]
+        func identified() -> Bool {
+            IndependentStageModuleAcceptance.taskPressIdentified(receipt, identifier: id, nonce: nonce)
+        }
+        #expect(identified())
+        receipt["status"] = "UNKNOWN"
+        receipt["processExit"] = Int32(2)
+        receipt["axError"] = -25200
+        #expect(!identified())
+        receipt["reason"] = "accessibilityPressReturnedError"
+        #expect(identified())
+        for (key, bad) in ["issued": false, "status": "BLOCKED", "axError": -25204, "processExit": 1,
+                           "nonce": UUID().uuidString, "selectedIdentifier": "another"] as [String: Any] {
+            let original = receipt[key]
+            receipt[key] = bad
+            #expect(!identified())
+            receipt[key] = original
+        }
+        pre["sameRetainedPanel"] = false
+        receipt["prePress"] = pre
+        #expect(!identified())
+    }
+
     @Test func originalPickerPanelRequiresPhysicalClearance() {
         let screen = CGRect(x: 0, y: 0, width: 1024, height: 768)
         var panel: [String: Any] = [kCGWindowNumber as String: UInt32(48), kCGWindowOwnerPID as String: Int32(71),

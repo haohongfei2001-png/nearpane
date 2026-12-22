@@ -1039,8 +1039,9 @@ import NearpaneCore
                     controller.domainSelection.selectManually(BuiltinCatalog.desktop,
                         favoriteIDs: Set(DualSurfacePolicy.favorites(preferences).map(\.id)))
                     controller.domainSelection.collapseOverflow()
+                    // The 019 column opens through selection. A second toggle
+                    // would close the request while an obstacle suppresses it.
                     controller.place(on: screen, primary: main.id, content: plan.content)
-                    if !controller.temporarilyExpanded { controller.toggleTemporaryExpansion() }
                 }
             }
             present(controller)

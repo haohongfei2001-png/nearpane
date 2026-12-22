@@ -114,31 +114,60 @@ import NearpaneCore
         guard state["running"] as? Bool == true else { throw fail("companionStoppedDuringR4") }
         selections += 1; report["confirmedR4SelectionsWhileRunning"] = selections
     }
+    /// An AX action may remove the target row before its acknowledgement
+    /// returns. Never replay a toggle. A transport error is not a pass: only
+    /// an identified, issued action can proceed to state and disk verification.
+    static func taskPressIdentified(_ input: [String: Any], identifier: String, nonce: UUID) -> Bool {
+        guard input["issued"] as? Bool == true,
+              (input["nonce"] as? String).flatMap(UUID.init(uuidString:)) == nonce,
+              input["selectedIdentifier"] as? String == identifier,
+              let pre = input["prePress"] as? [String: Any],
+              pre["identifier"] as? String == identifier,
+              ["verifiedControl", "sameOriginalElement", "sameRetainedPanel", "enabled",
+               "windowMatches", "ownerMatches", "insidePanel"].allSatisfy({ pre[$0] as? Bool == true }),
+              let code = (input["processExit"] as? NSNumber)?.intValue else { return false }
+        if input["status"] as? String == "ISSUED" {
+            return code == 0 && input["axError"] as? Int == 0
+        }
+        return input["status"] as? String == "UNKNOWN" && code == 2 &&
+            input["reason"] as? String == "accessibilityPressReturnedError" &&
+            input["axError"] as? Int == Int(AXError.failure.rawValue)
+    }
+
     func exerciseTask(heldGroups: Int, press: @MainActor (String) async -> [String: Any]) async throws {
         guard let note, let task, heldGroups > 0 else { throw fail("companionTaskRequiresLiveR4Group") }
         let identifier = "task-board-toggle-" + task.id.uuidString
+        let before = modules.notebook.taskRevision
+        let started = ProcessInfo.processInfo.systemUptime
+        guard modules.notebook.record(task.id) == task, modules.notebook.record(note.id) == note else {
+            throw fail("companionOriginalRecordsChanged")
+        }
         let input = await press(identifier)
         report["taskControl"] = input
-        guard input["status"] as? String == "ISSUED", input["issued"] as? Bool == true,
-              input["selectedIdentifier"] as? String == identifier,
-              let inputTime = input["inputUptime"] as? Double, inputTime.isFinite, inputTime > 0,
-              inputTime <= ProcessInfo.processInfo.systemUptime else { throw fail("companionVisibleTaskControlUnavailable") }
+        guard Self.taskPressIdentified(input, identifier: identifier, nonce: nonce),
+              let inputTime = input["inputUptime"] as? Double, inputTime.isFinite, inputTime >= started,
+              let returned = input["actionReturnedUptime"] as? Double, returned >= inputTime,
+              returned <= ProcessInfo.processInfo.systemUptime else { throw fail("companionVisibleTaskControlUnavailable") }
         let until = ContinuousClock.now.advanced(by: .seconds(1))
         while modules.notebook.record(task.id)?.isCompleted == task.isCompleted, ContinuousClock.now < until {
             try await Task.sleep(for: .milliseconds(10))
         }
         guard let changed = modules.notebook.record(task.id), changed.isCompleted != task.isCompleted,
+              (changed.completedAt != nil) == changed.isCompleted,
+              modules.notebook.taskRevision == before &+ 1,
               changed.body == task.body, modules.notebook.record(note.id) == note else {
             throw fail("companionNativeTaskResponseUnconfirmed")
         }
         self.task = changed
-        guard await modules.notebook.finishSaving(), recordsPersisted() else {
+        guard await modules.notebook.finishSaving(), modules.notebook.taskRevision == before &+ 1,
+              recordsPersisted() else {
             throw fail("companionNativeTaskSaveUnconfirmed")
         }
         report["taskResponse"] = ["status": "PASS", "heldGroups": heldGroups,
             "inputToReadbackMS": (ProcessInfo.processInfo.systemUptime - inputTime) * 1000,
             "timing": "observationUpperBound",
-            "originalNoteUnchanged": true, "taskCompletionPersisted": true]
+            "transportAcknowledged": input["status"] as? String == "ISSUED",
+            "singleTaskRevision": true, "originalNoteUnchanged": true, "taskCompletionPersisted": true]
     }
     private func recordsPersisted() -> Bool {
         guard let note, let task, let notebookID else { return false }

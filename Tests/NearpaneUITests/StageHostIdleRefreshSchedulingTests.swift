@@ -275,6 +275,9 @@ import Testing
             _ = try await StageWindowEngineHost.readIdleGroup(scope: scope, current: { true }, retains: { _ in true },
                 readDirectory: {
                     directories += 1
+                    // Match the asynchronous directory above. A same-tick
+                    // fixture is stale and never exercises the physical retry.
+                    do { try await Task.sleep(for: .milliseconds(1)) } catch { return nil }
                     return fixture.snapshot([fixture.window(8)], request: .init(session: pending.sessionID,
                         revision: pending.revision + 1, parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false))
                 }, read: {
@@ -301,6 +304,8 @@ import Testing
                 readDirectory: {
                     directories += 1
                     if change == "missing" { return nil }
+                    // Each negative case must fail for the specified change.
+                    do { try await Task.sleep(for: .milliseconds(1)) } catch { return nil }
                     var next = fixture.snapshot([fixture.window(8)], stage: change == "stageManager", request: .init(session: pending.sessionID,
                         revision: pending.revision + 1, parentPID: 1, fixtureWindows: nil, anchors: [], experimentalSpaces: false))
                     switch change {

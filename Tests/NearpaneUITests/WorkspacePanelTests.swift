@@ -733,10 +733,13 @@ import Testing
         let screen = ScreenGeometry(id: "overview-domain", frame: frame, visibleFrame: frame)
         #expect(await host.setSurfaceMinimized(true))
         panels.update(screens: [screen])
+        let compact = try #require(controller.requestedFrame)
+        #expect(compact.width == CGFloat(WorkbenchViewport.columnWidth) && compact.height > 0)
+        #expect(!controller.temporarilyExpanded && controller.domainSelection.activeModuleID == nil)
         controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
         panels.update(screens: [screen])
         let window = controller.window, runtimes = host.registry.states
-        #expect(!controller.temporarilyExpanded && controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+        #expect(controller.temporarilyExpanded && controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         panels.request(screen.id)
         try await waitForConfiguration { host.configuration.displays[screen.id]?.spacesDismissed == false }
         panels.update(screens: [screen])
@@ -746,8 +749,12 @@ import Testing
         #expect(host.registry.states == runtimes)
         controller.toggleTemporaryExpansion()
         panels.update(screens: [screen])
-        #expect(!controller.temporarilyExpanded && controller.domainSelection.activeModuleID == BuiltinCatalog.desktop)
-        #expect(controller.requestedFrame?.width == 44 && controller.requestedFrame?.height == 82)
+        #expect(!controller.temporarilyExpanded && controller.domainSelection.activeModuleID == nil)
+        #expect(controller.requestedFrame == compact)
+        // Subsequent display refreshes cannot reopen a user-closed board.
+        panels.update(screens: [screen])
+        #expect(!controller.temporarilyExpanded && controller.domainSelection.activeModuleID == nil)
+        #expect(controller.window === window && controller.requestedFrame == compact)
         #expect(host.configuration.surfaceMinimized && host.registry.states == runtimes)
     }
 
