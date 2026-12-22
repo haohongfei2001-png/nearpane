@@ -1,16 +1,21 @@
-// Run with Node 18+ in a checkout. Requires no packages or network access.
-// node export-icons.mjs /path/to/an/empty/directory
+// Node 18+. Exports the same paths used by the prototype, with no network or dependencies.
 import { readFile, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-const output = process.argv[2];
-if (!output) throw new Error("请指定输出目录");
+const out = process.argv[2];
+if (!out) throw new Error('请指定输出目录');
 const html = await readFile(new URL('./index.html', import.meta.url), 'utf8');
-const pairs = [...html.matchAll(/(<linearGradient id="t([a-z]+)"[^>]*>.*?<\/linearGradient>)<symbol id="i-\2" viewBox="0 0 32 32">(.*?)<\/symbol>/gs)];
-if (!pairs.length) throw new Error('未读到图标');
-await mkdir(output, { recursive: true });
-if ((await readdir(output)).length) throw new Error('请选择空目录，避免改写现有图标');
-for (const [, gradient, id, drawing] of pairs) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><defs>${gradient}</defs>${drawing}</svg>\n`;
-  await writeFile(join(output, id + '.svg'), svg, { flag: 'wx' });
+const symbols = [...html.matchAll(/<symbol id="i-([a-z]+)-(ink|day|night)" viewBox="0 0 32 32">(.*?)<\/symbol>/gs)];
+const ids = new Set(symbols.map(([,key,style]) => key + '-' + style));
+if (ids.size !== symbols.length || !ids.size) throw new Error('图标缺失或标识重复');
+for (const [, key] of symbols) {
+  for (const style of ['ink','day','night']) {
+    if (!ids.has(key + '-' + style)) throw new Error(key + ' 缺少 ' + style);
+  }
 }
-console.log(`已导出 ${pairs.length} 个图标文件`);
+await mkdir(out, { recursive: true });
+if ((await readdir(out)).length) throw new Error('请选择空目录，避免改写现有图标');
+for (const [, key, style, body] of symbols) {
+  const xml = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">${body}</svg>\n`;
+  await writeFile(join(out,key + '-' + style + '.svg'),xml,{flag:'wx'});
+}
+console.log(`已导出 ${symbols.length/3} 组图标，共 ${symbols.length} 份矢量文件。`);
