@@ -10,6 +10,14 @@ import AppKit
 /// One object per domain, shared by the registry and the surface. Content never enters the Host bus.
 @MainActor
 public final class EmbeddedModules {
+    /// Applied alongside, but independently of, system lock/sleep state.
+    public func setPresentationPause(active: Bool, privacy: Bool, pauseAvoidance: Bool) {
+        boundary?.setUserPaused(pauseAvoidance)
+        #if canImport(NearpaneVoice)
+        tray.setPresentationPause(active: active, privacy: privacy)
+        #endif
+    }
+
     let moduleSwitches = ModuleSwitchCoordinator()
     let domainSelection = DualSurfaceSelection()
     public var selectedDomainID: String? { domainSelection.activeModuleID }

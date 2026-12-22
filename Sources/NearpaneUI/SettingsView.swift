@@ -229,6 +229,7 @@ public struct SettingsView: View {
 
     private var pageTitle: String {
         if emptyLibrary { return "仓库" }
+        if navigation.showsGettingStarted { return GettingStartedLanguage.preferred().pageTitle }
         if navigation.page == .lyricReader { return navigation.page.label }
         if let detail = lyricsDetailTitle { return detail }
         if let id = navigation.moduleID,
@@ -479,7 +480,9 @@ public struct SettingsView: View {
                 NotebookLibraryView(notebook: notebook, kind: navigation.page == .wordArchive ? .vocabulary : (navigation.page == .tasksArchive ? .tasks : .notes), navigation: navigation)
                     .id(navigation.page)
             }
-        case .permissions: MainWindowPermissions(host: host, domains: domains)
+        case .permissions:
+            MainWindowPermissions(host: host, domains: domains, navigation: navigation,
+                                  canUseModule: moduleArchiveAvailable)
         case .data: dataManagement
         case .voice:
             #if canImport(NearpaneVoice)

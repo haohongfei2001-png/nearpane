@@ -123,6 +123,13 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     @ObservationIgnored private let defaults: UserDefaults?
     private static let lastLibraryKey = "NearpaneLastLibraryPage"
     private var hasNavigated = false
+    // A transient section of the live permission page, never a saved route.
+    private(set) var showsGettingStarted = false
+    public func showGettingStarted() {
+        showPermissions()
+        showsGettingStarted = true
+    }
+    func dismissGettingStarted() { showsGettingStarted = false }
     private let restoredLibrary: Bool
 
     var page: SettingsPage {
@@ -214,6 +221,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         remember(next)
     }
     private func remember(_ next: Destination) {
+        showsGettingStarted = false
         if next.page.section == .library {
             lastLibrary = next
             defaults?.set(next.page.rawValue, forKey: Self.lastLibraryKey)

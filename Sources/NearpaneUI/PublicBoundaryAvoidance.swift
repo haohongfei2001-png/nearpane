@@ -178,6 +178,21 @@ public final class PublicBoundaryAvoidance {
         start(host: host)
     }
 
+    /// Explicit, session-only "暂停侧栏与避让". Ordinary concealment (including
+    /// presentations) must never release a reserved strip or rewrite preferences.
+    private(set) var userPaused = false
+    private var shouldAdjust: Bool { enabled && !recoveringAfterQuit && !userPaused }
+    func setUserPaused(_ paused: Bool) {
+        guard userPaused != paused else { return }
+        userPaused = paused
+        // Only a real setting change may lift the interrupted-quit fence.
+        guard !finishing, !recoveringAfterQuit else { return }
+        preferenceRevision += 1
+        worker.setPreference(enabled: shouldAdjust, revision: preferenceRevision)
+        if paused { replaceThicknessConstraints([]) }
+        scheduleRefresh(immediate: true)
+    }
+
     public func setEnabled(_ value: Bool) {
         guard !finishing else { return }
         do {
@@ -193,7 +208,7 @@ public final class PublicBoundaryAvoidance {
             // interrupted quit. A background retry must not change a preference.
             preferenceRevision += 1
             recoveringAfterQuit = false
-            worker.setPreference(enabled: value, revision: preferenceRevision)
+            worker.setPreference(enabled: shouldAdjust, revision: preferenceRevision)
             if !value { observation.stop(); replaceThicknessConstraints([]) }
             scheduleRefresh(immediate: true)
         } catch {
@@ -237,7 +252,7 @@ public final class PublicBoundaryAvoidance {
         guard next != observedReservations || areas != observedVisibleAreas else { return }
         observedReservations = next
         observedVisibleAreas = areas
-        if refreshInProgress, enabled, !recoveringAfterQuit {
+        if refreshInProgress, shouldAdjust {
             worker.setPreference(enabled: false, revision: preferenceRevision)
         }
         scheduleRefresh()
@@ -307,7 +322,7 @@ public final class PublicBoundaryAvoidance {
                 observedVisibleAreas = visibleAreas(screens)
                 let trusted = AXIsProcessTrusted()
                 let applications = trusted ? processes() : []
-                if enabled || pendingRecoveryCount > 0 { observation.update(processes: applications, trusted: trusted) }
+                if shouldAdjust || pendingRecoveryCount > 0 { observation.update(processes: applications, trusted: trusted) }
                 else { observation.stop() }
                 await refresh(processes: applications, reservations: reservations, visibleAreas: observedVisibleAreas, trusted: trusted)
             } catch { status = error.localizedDescription }
@@ -324,14 +339,14 @@ public final class PublicBoundaryAvoidance {
         }
         let revision = preferenceRevision
         let attempt = recoveryAttempt
-        worker.setPreference(enabled: enabled && !recoveringAfterQuit, revision: revision)
+        worker.setPreference(enabled: shouldAdjust, revision: revision)
         let report = await worker.tick(processes: processes, reservations: reservations, visibleAreas: visibleAreas,
-            enabled: enabled && !recoveringAfterQuit, preferenceRevision: revision, trusted: trusted)
+            enabled: shouldAdjust, preferenceRevision: revision, trusted: trusted)
         guard !finishing, preferenceRevision == revision, recoveryAttempt == attempt,
               observedVisibleAreas == visibleAreas else { return }
-        needsPermission = !trusted && ((enabled && !recoveringAfterQuit) || report.pending > 0)
+        needsPermission = !trusted && (shouldAdjust || report.pending > 0)
         apply(report)
-        if !enabled || !trusted || recoveringAfterQuit { replaceThicknessConstraints([]) }
+        if !shouldAdjust || !trusted { replaceThicknessConstraints([]) }
         else if observedReservations == reservations, let values = report.thicknessConstraints {
             // An older AX pass must not constrain a new edge or display setup.
             replaceThicknessConstraints(values)
@@ -361,6 +376,8 @@ public final class PublicBoundaryAvoidance {
             let summary = pending ? "正在恢复窗口。已恢复窗口保持原位。" + report.message : "窗口已恢复。"
             notice = Notice(text: summary + (pending ? "稍后请重试退出 Nearpane。" : "请重试退出 Nearpane。"),
                             summary: summary)
+        } else if userPaused && enabled && report.pending == 0 && !report.recoveryBlocked {
+            status = "窗口避让已暂停。可在菜单栏恢复。"
         } else { status = report.message }
     }
 

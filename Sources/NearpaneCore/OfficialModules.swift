@@ -604,17 +604,52 @@ public final class OfficialModuleStore {
         config.timeoutIntervalForRequest = 30; config.timeoutIntervalForResource = 180
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
-        let file: URL, response: URLResponse
-        do { (file, response) = try await session.download(from: url) }
-        catch let error as URLError {
-            if error.code == .cancelled { throw CancellationError() }
-            throw OfficialModuleError.unavailable
+        return try await downloadWithRetry(fetch: { try await session.download(from: url) })
+    }
+
+    // Retry only the transfer. Archive, signature, catalog and installation errors
+    // never enter this loop. Every rejected URLSession body is discarded.
+    nonisolated static func downloadWithRetry(
+        fetch: @Sendable () async throws -> (URL, URLResponse),
+        pause: @Sendable (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
+    ) async throws -> URL {
+        for attempt in 0...2 {
+            try Task.checkCancellation()
+            var delay = 1 << attempt
+            let file: URL, response: URLResponse
+            do {
+                (file, response) = try await fetch()
+            } catch let error as URLError {
+                if error.code == .cancelled || Task.isCancelled { throw CancellationError() }
+                guard attempt < 2, [.timedOut, .networkConnectionLost, .cannotConnectToHost,
+                                    .dnsLookupFailed, .notConnectedToInternet].contains(error.code)
+                else { throw OfficialModuleError.unavailable }
+                try await pause(delay)
+                continue
+            }
+            do {
+                try Task.checkCancellation()
+                try validateDownloadResponse(response)
+                let copy = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("nearpane-module-" + UUID().uuidString + ".zip")
+                try FileManager.default.moveItem(at: file, to: copy)
+                return copy
+            } catch {
+                try? FileManager.default.removeItem(at: file)
+                guard attempt < 2, error as? OfficialModuleError == .serverUnavailable,
+                      let http = response as? HTTPURLResponse,
+                      [408, 429, 500, 502, 503, 504].contains(http.statusCode) else { throw error }
+                if let header = http.value(forHTTPHeaderField: "Retry-After") {
+                    // Defer long waits and HTTP dates to explicit retry instead
+                    // of contacting the service before its requested deadline.
+                    guard let seconds = Int(header.trimmingCharacters(in: .whitespaces)),
+                          (0...15).contains(seconds) else { throw error }
+                    delay = max(delay, seconds)
+                }
+            }
+            try await pause(delay)
         }
-        try validateDownloadResponse(response)
-        // Preserve the URLSession temporary file until installation finishes.
-        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-module-" + UUID().uuidString + ".zip")
-        try FileManager.default.moveItem(at: file, to: copy)
-        return copy
+        throw OfficialModuleError.unavailable
     }
 
     nonisolated static func validateDownloadResponse(_ response: URLResponse) throws {

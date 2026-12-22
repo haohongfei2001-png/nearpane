@@ -1,0 +1,299 @@
+import Foundation
+import CryptoKit
+import Darwin
+import SQLite3
+
+/// An explicit allow-list keeps login state, diagnostics, feedback, binaries and
+/// unrelated Application Support folders out of a user's portable copy.
+struct PersonalArchive: Sendable {
+    enum Group: String, CaseIterable, Sendable {
+        case notes = "记事本与待办", pictures = "截图与索引", previous = "旧版保存的文件"
+        case music = "歌词与缓存", settings = "主程序设置"
+    }
+    struct Item: Sendable, Equatable {
+        let group: Group
+        let path: String
+        let size: Int64
+        let inode: UInt64
+        let seconds: Int, nanos: Int
+    }
+    struct Report: Sendable {
+        let items: [Item]
+        let free: Int64?
+        var size: Int64 { items.reduce(0) { $0 + $1.size } }
+        func count(_ group: Group) -> Int { items.filter { $0.group == group }.count }
+        func bytes(_ group: Group) -> Int64 { items.filter { $0.group == group }.reduce(0) { $0 + $1.size } }
+    }
+    enum Failure: String, LocalizedError {
+        case invalid = "备份内容不完整、格式不支持或校验失败。请重新选择原始备份文件夹。"
+        case changed = "复制期间资料发生变化。请暂停编辑或截图，再试一次。"
+        case lowSpace = "目标磁盘空间不足。请清理空间或选择其他磁盘。"
+        case unsafe = "存在无法安全读取的链接或非普通文件。请检查资料位置。"
+        case recursive = "请选择当前资料和备份目录以外的位置。"
+        case database = "截图索引忙碌或无法读取。请稍后再试。"
+        case empty = "还没有可备份的资料。"
+        var errorDescription: String? { rawValue }
+    }
+    private struct Manifest: Codable {
+        let version: Int
+        let created: Date
+        let files: [String: String]
+    }
+    // Root is the active profile's Nearpane directory, never guessed from HOME.
+    let root: URL
+    private var support: URL { root.deletingLastPathComponent() }
+    private var fm: FileManager { .default }
+    private static let database = "Riftlet/queue.sqlite"
+    private static let reserve: Int64 = 64 * 1024 * 1024
+    private static let index = "Nearpane-Backup.json"
+
+    static func available(_ url: URL) -> Int64? {
+        (try? url.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity).map(Int64.init)
+    }
+
+    static func checkSpace(required: Int64, available: Int64?) throws {
+        if let available, available < reserve || required > available - reserve { throw Failure.lowSpace }
+    }
+
+    private static func metadata(_ url: URL) throws -> stat? {
+        var info = stat()
+        if lstat(url.path, &info) != 0 {
+            if errno == ENOENT { return nil }
+            throw CocoaError(.fileReadNoPermission)
+        }
+        guard [S_IFREG, S_IFDIR].contains(info.st_mode & S_IFMT) else { throw Failure.unsafe }
+        return info
+    }
+
+    /// Never follow symlinks (including a replaced ancestor such as Riftlet).
+    func folder(_ group: Group) throws -> URL? {
+        let parts: [String]
+        switch group {
+        case .notes, .settings: parts = ["Nearpane"]
+        case .previous: parts = ["Riftlet", "files"]
+        case .pictures: parts = ["Riftlet", "media"]
+        case .music: parts = ["Nearpane", "Lyrics"]
+        }
+        var url = support
+        for part in parts {
+            url.appendPathComponent(part, isDirectory: true)
+            guard let s = try Self.metadata(url) else { return nil }
+            guard s.st_mode & S_IFMT == S_IFDIR else { throw Failure.unsafe }
+        }
+        return url
+    }
+
+    func report() throws -> Report {
+        var items: [Item] = []
+        func collect(_ path: String, _ group: Group, tree: Bool = false) throws {
+            try Task.checkCancellation()
+            let url = support.appendingPathComponent(path)
+            guard let s = try Self.metadata(url) else { throw Failure.changed }
+            if s.st_mode & S_IFMT == S_IFDIR {
+                guard tree else { throw Failure.unsafe }
+                for name in try fm.contentsOfDirectory(atPath: url.path) where name != ".DS_Store" {
+                    try collect(path + "/" + name, group, tree: true)
+                }
+            } else {
+                items.append(Item(group: group, path: path, size: s.st_size, inode: s.st_ino,
+                                  seconds: s.st_mtimespec.tv_sec, nanos: s.st_mtimespec.tv_nsec))
+            }
+        }
+        if let folder = try folder(.notes) {
+            for name in try fm.contentsOfDirectory(atPath: folder.path) {
+                if name.hasPrefix("sidebar-notebook.") && (name.hasSuffix(".json") || name.hasSuffix(".jsonl")) {
+                    try collect("Nearpane/" + name, .notes)
+                } else if name == "host-configuration.json" {
+                    try collect("Nearpane/" + name, .settings)
+                }
+            }
+        }
+        if try folder(.music) != nil { try collect("Nearpane/Lyrics", .music, tree: true) }
+        if try folder(.previous) != nil { try collect("Riftlet/files", .previous, tree: true) }
+        if try folder(.pictures) != nil { try collect("Riftlet/media", .pictures, tree: true) }
+        if try Self.metadata(support.appendingPathComponent(Self.database)) != nil {
+            try collect(Self.database, .pictures)
+        }
+        return Report(items: items.sorted { $0.path < $1.path }, free: Self.available(root))
+    }
+
+    private static func digest(_ url: URL) throws -> String {
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+        guard fd >= 0 else { throw Failure.changed }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var s = stat()
+        guard fstat(fd, &s) == 0, s.st_mode & S_IFMT == S_IFREG else { throw Failure.unsafe }
+        var hash = SHA256()
+        while let data = try handle.read(upToCount: 1024 * 1024), !data.isEmpty {
+            try Task.checkCancellation()
+            hash.update(data: data)
+        }
+        return Data(hash.finalize()).base64EncodedString()
+    }
+
+    // Copy committed WAL content through SQLite rather than picking up a torn trio
+    // of database, -wal and -shm files. Never open an imported database to recover.
+    private static func snapshotDatabase(_ source: URL, to target: URL) throws {
+        for suffix in ["-wal", "-shm", "-journal"] {
+            let file = URL(fileURLWithPath: source.path + suffix)
+            if let info = try metadata(file), info.st_mode & S_IFMT != S_IFREG { throw Failure.unsafe }
+        }
+        // NSURL may normalize /private/var back to /var. SQLite NOFOLLOW
+        // requires the physical path all the way through the parent directory.
+        func physical(_ url: URL) throws -> String {
+            guard let dir = realpath(url.deletingLastPathComponent().path, nil) else { throw Failure.database }
+            defer { free(dir) }
+            return String(cString: dir) + "/" + url.lastPathComponent
+        }
+        var from: OpaquePointer?, to: OpaquePointer?
+        defer { sqlite3_close(from); sqlite3_close(to) }
+        guard sqlite3_open_v2(try physical(source), &from, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOFOLLOW, nil) == SQLITE_OK,
+              sqlite3_open_v2(try physical(target), &to, SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOFOLLOW, nil) == SQLITE_OK,
+              let task = sqlite3_backup_init(to, "main", from, "main") else { throw Failure.database }
+        let status = sqlite3_backup_step(task, -1)
+        let finish = sqlite3_backup_finish(task)
+        if status == SQLITE_FULL || finish == SQLITE_FULL { throw Failure.lowSpace }
+        guard status == SQLITE_DONE, finish == SQLITE_OK else { throw Failure.database }
+    }
+
+    func backup(to destination: URL) throws -> URL {
+        try transfer(from: self, destination: destination, expected: nil)
+    }
+
+    /// Recover into a new private directory, not live stores. Enumerate the allowed
+    /// locations ourselves; never use paths supplied by an external manifest.
+    func recover(_ source: URL, to destination: URL) throws -> URL {
+        guard let dir = try Self.metadata(source), dir.st_mode & S_IFMT == S_IFDIR else { throw Failure.invalid }
+        let url = source.appendingPathComponent(Self.index)
+        guard let index = try Self.metadata(url), index.st_mode & S_IFMT == S_IFREG,
+              index.st_size > 0, index.st_size <= 64 * 1024 * 1024,
+              let manifest = try? JSONDecoder().decode(Manifest.self, from: Data(contentsOf: url)),
+              manifest.version == 1, !manifest.files.isEmpty else { throw Failure.invalid }
+        return try transfer(from: PersonalArchive(root: source.appendingPathComponent("Nearpane")),
+                            destination: destination, expected: manifest.files)
+    }
+
+    private func transfer(from original: Self, destination: URL, expected: [String: String]?) throws -> URL {
+        let target = destination.resolvingSymlinksInPath().standardizedFileURL
+        let enclosed = [root, support.appendingPathComponent("Riftlet")] + (expected == nil ? [] : [original.support])
+        for dir in enclosed {
+            let path = dir.resolvingSymlinksInPath().standardizedFileURL.path
+            guard target.path != path && !target.path.hasPrefix(path + "/") else { throw Failure.recursive }
+        }
+        let before = try original.report()
+        guard !before.items.isEmpty else { throw Failure.empty }
+        if let expected, Set(expected.keys) != Set(before.items.map(\.path)) { throw Failure.invalid }
+        try Self.checkSpace(required: before.size, available: Self.available(target))
+        let id = UUID().uuidString
+        let stage = target.appendingPathComponent(".nearpane-staging-" + id, isDirectory: true)
+        try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: stage) }
+        var digests: [String: String] = [:]
+        for entry in before.items {
+            try Task.checkCancellation()
+            let input = original.support.appendingPathComponent(entry.path)
+            let output = stage.appendingPathComponent(entry.path)
+            try fm.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if entry.path == Self.database && expected == nil {
+                try Self.snapshotDatabase(input, to: output)
+                digests[entry.path] = try Self.digest(output)
+            } else {
+                let hash = try Self.digest(input)
+                if let expected, hash != expected[entry.path] { throw Failure.invalid }
+                try fm.copyItem(at: input, to: output)
+                guard try Self.digest(output) == hash else { throw Failure.changed }
+                digests[entry.path] = hash
+            }
+        }
+        guard try original.report().items == before.items else { throw Failure.changed }
+        let manifest = Manifest(version: 1, created: Date(), files: digests)
+        let data = try JSONEncoder().encode(manifest)
+        guard data.count <= 64 * 1024 * 1024 else { throw Failure.invalid }
+        try data.write(to: stage.appendingPathComponent(Self.index), options: .withoutOverwriting)
+        try Self.checkSpace(required: 0, available: Self.available(target))
+        try Task.checkCancellation()
+        let date = Date().ISO8601Format().replacingOccurrences(of: ":", with: "-")
+        let name = (expected == nil ? "Nearpane Backup " : "Nearpane Recovered ") + date + "-" + id.prefix(8)
+        let final = target.appendingPathComponent(name, isDirectory: true)
+        try fm.moveItem(at: stage, to: final)
+        return final
+    }
+
+    /// Each profile can opt in independently. Only files carrying our exact
+    /// UTC date pattern and content digest are ever removed. A user-modified
+    /// file, a symlink or an unrelated item is never a retention candidate.
+    var history: URL { root.appendingPathComponent("Notebook History", isDirectory: true) }
+    private var marker: URL { history.appendingPathComponent(".enabled-v1") }
+    var historyEnabled: Bool {
+        guard (try? folder(.notes)) != nil, let dir = try? Self.metadata(history),
+              dir.st_mode & S_IFMT == S_IFDIR, dir.st_uid == getuid(), dir.st_mode & 0o077 == 0,
+              let flag = try? Self.metadata(marker), flag.st_mode & S_IFMT == S_IFREG else { return false }
+        return true
+    }
+    private func snapshots() throws -> [URL] {
+        guard let dir = try Self.metadata(history), dir.st_mode & S_IFMT == S_IFDIR else { return [] }
+        return try fm.contentsOfDirectory(at: history, includingPropertiesForKeys: nil).filter {
+            $0.lastPathComponent.range(of: #"^Nearpane-\d{4}-\d\d-\d\d-[a-f0-9]{64}\.txt$"#,
+                                        options: .regularExpression) != nil
+        }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+    private static func hashText(_ bytes: Data) -> String {
+        SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    }
+    private func deleteSnapshot(_ file: URL) throws {
+        guard let s = try Self.metadata(file), s.st_mode & S_IFMT == S_IFREG,
+              s.st_size <= 16 * 1024 * 1024, s.st_nlink == 1,
+              file.lastPathComponent.hasSuffix(Self.hashText(try Data(contentsOf: file)) + ".txt")
+        else { return }
+        if unlink(file.path) != 0 { throw CocoaError(.fileWriteNoPermission) }
+    }
+    func setHistory(_ enabled: Bool) throws {
+        guard try folder(.notes) != nil else { throw Failure.unsafe }
+        if enabled {
+            if try Self.metadata(history) == nil {
+                try fm.createDirectory(at: history, withIntermediateDirectories: false,
+                                       attributes: [.posixPermissions: 0o700])
+            }
+            guard let dir = try Self.metadata(history), dir.st_mode & S_IFMT == S_IFDIR,
+                  dir.st_uid == getuid(), dir.st_mode & 0o077 == 0 else { throw Failure.unsafe }
+            if !historyEnabled { try Data().write(to: marker, options: .withoutOverwriting) }
+        } else if historyEnabled {
+            if unlink(marker.path) != 0 { throw CocoaError(.fileWriteNoPermission) }
+            for file in try snapshots() { try deleteSnapshot(file) }
+        }
+    }
+
+    func checkpoint(now: Date = Date(), read: (URL) throws -> String) throws {
+        guard historyEnabled else { return }
+        let day = String(now.ISO8601Format().prefix(10))
+        let oldest = String(now.addingTimeInterval(-6 * 86400).ISO8601Format().prefix(10))
+        let existing = try snapshots()
+        for file in existing where file.lastPathComponent < "Nearpane-" + oldest {
+            try deleteSnapshot(file)
+        }
+        if existing.contains(where: { $0.lastPathComponent.hasPrefix("Nearpane-" + day + "-") }) { return }
+        guard try Self.metadata(root.appendingPathComponent("sidebar-notebook.json")) != nil else { return }
+        for name in ["sidebar-notebook.json", "sidebar-notebook.v1-backup.json",
+                     "sidebar-notebook.journal-v1.jsonl", "sidebar-notebook.journal-v2.jsonl"] {
+            if let info = try Self.metadata(root.appendingPathComponent(name)),
+               info.st_mode & S_IFMT != S_IFREG || info.st_size > 64 * 1024 * 1024 { throw Failure.invalid }
+        }
+        let data = Data(try read(root).utf8)
+        guard !data.isEmpty else { return }
+        guard data.count <= 16 * 1024 * 1024 else { throw CocoaError(.fileWriteOutOfSpace) }
+        let hash = Self.hashText(data)
+        let retained = try snapshots()
+        guard retained.last?.lastPathComponent.hasSuffix(hash + ".txt") != true else { return }
+        try Self.checkSpace(required: Int64(data.count), available: Self.available(history))
+        let url = history.appendingPathComponent("Nearpane-" + day + "-" + hash + ".txt")
+        guard historyEnabled else { return }
+        try Task.checkCancellation()
+        let temp = history.appendingPathComponent(".partial-" + UUID().uuidString)
+        try data.write(to: temp, options: .withoutOverwriting)
+        defer { try? fm.removeItem(at: temp) }
+        try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: temp.path)
+        try fm.moveItem(at: temp, to: url)
+        for old in retained.dropLast(2) { try deleteSnapshot(old) }
+    }
+}

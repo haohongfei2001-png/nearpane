@@ -1,0 +1,319 @@
+import AppKit
+import SwiftUI
+import NearpaneUI
+
+private actor DailyNotebookRecovery {
+    func change(_ archive: PersonalArchive, enabled: Bool) throws {
+        try archive.setHistory(enabled)
+    }
+
+    func save(_ archive: PersonalArchive) throws {
+        try archive.checkpoint { try NotebookRecoveryText.read(in: $0) }
+    }
+}
+
+/// This panel deliberately has no delete operation and no path into a live
+/// database. Recovery uses an independent, verified directory in Finder.
+@MainActor
+final class NearpaneDataPanel: NSObject, NSWindowDelegate, ObservableObject {
+    static let shared = NearpaneDataPanel()
+    private var window: NSWindow?
+    private var picker: NSOpenPanel?
+    private var archive: PersonalArchive?
+    private var prepare: (@MainActor () async -> Bool)?
+    private var operation: Task<Void, Never>?
+    @Published fileprivate var keepHistory = false
+    @Published fileprivate var historyWarning = false
+    private let daily = DailyNotebookRecovery()
+    private var scheduler: Task<Void, Never>?
+    private var epoch = 0
+    private(set) var isTransferring = false
+    func presentTransfer() {
+        window?.makeKeyAndOrderFront(nil)
+        message("正在复制资料，请完成或取消后再退出。", warning: true)
+    }
+    @Published fileprivate var report: PersonalArchive.Report?
+    @Published fileprivate var busy = false
+    @Published fileprivate var status = ""
+    @Published fileprivate var failure = false
+    @Published fileprivate var result: URL?
+
+    func configure(root: URL, prepare: @escaping @MainActor () async -> Bool) {
+        hide()
+        archive = PersonalArchive(root: root)
+        self.prepare = prepare
+        schedule()
+    }
+
+    private func schedule() {
+        scheduler?.cancel()
+        historyWarning = false
+        guard let archive else { return }
+        keepHistory = archive.historyEnabled
+        guard keepHistory else { return }
+        scheduler = Task {
+            while !Task.isCancelled {
+                do {
+                    try await daily.save(archive)
+                    if !Task.isCancelled { historyWarning = false }
+                } catch {
+                    if !Task.isCancelled { historyWarning = true }
+                }
+                do { try await Task.sleep(for: .seconds(3600)) } catch { return }
+            }
+        }
+    }
+
+    fileprivate func toggleHistory() {
+        guard let archive, !busy else { return }
+        let enabled = !keepHistory
+        busy = true
+        let generation = epoch
+        Task {
+            defer { if generation == epoch { busy = false } }
+            do {
+                try await daily.change(archive, enabled: enabled)
+            } catch {
+                if generation == epoch { message(error.localizedDescription, warning: true) }
+            }
+            if self.archive?.root == archive.root { schedule() }
+        }
+    }
+
+    fileprivate func revealHistory() {
+        guard let archive, archive.historyEnabled else { return }
+        NSWorkspace.shared.open(archive.history)
+    }
+
+    func show(attachedTo parent: NSWindow?) {
+        guard let parent, parent.attachedSheet == nil, archive != nil, window == nil else { return }
+        let panel = NSWindow(contentViewController: NSHostingController(rootView: DataStorageView(model: self)))
+        panel.title = "数据与存储"
+        panel.styleMask = [.titled]
+        panel.isReleasedWhenClosed = false
+        panel.delegate = self
+        window = panel
+        parent.beginSheet(panel) { [weak self, weak panel] _ in
+            guard let self, let panel, self.window === panel else { return }
+            self.reset()
+            self.window = nil
+        }
+        refresh()
+    }
+
+    func hide() {
+        reset()
+        if let window { window.sheetParent?.endSheet(window) }
+        window = nil
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        reset()
+        window = nil
+    }
+
+    private func reset() {
+        epoch += 1
+        isTransferring = false
+        operation?.cancel()
+        operation = nil
+        picker?.cancel(nil)
+        picker = nil
+        report = nil
+        result = nil
+        status = ""
+        busy = false
+        failure = false
+    }
+
+    fileprivate func stop() {
+        operation?.cancel()
+    }
+
+    fileprivate func refresh() {
+        guard let archive else { return }
+        run("正在统计本机资料…", work: { try archive.report() }) { report in
+            self.report = report
+            if let free = report.free, free < 256 * 1024 * 1024 {
+                self.message("本机磁盘空间较少。请尽快腾出空间或备份到其他磁盘。", warning: true)
+            } else {
+                self.message("备份不含登录信息、应用程序及模块安装包。")
+            }
+        }
+    }
+
+    private func message(_ text: String, warning: Bool = false) {
+        status = text
+        failure = warning
+    }
+
+    private func run<T: Sendable>(_ progress: String, flush: Bool = false,
+                                  work: @escaping @Sendable () throws -> T,
+                                  done: @escaping @MainActor (T) -> Void) {
+        guard !busy else { return }
+        busy = true
+        isTransferring = true
+        result = nil
+        let generation = epoch
+        message(progress)
+        operation = Task {
+            defer {
+                if generation == epoch {
+                    busy = false
+                    isTransferring = false
+                    operation = nil
+                }
+            }
+            if flush {
+                guard await prepare?() == true else {
+                    if generation == epoch { message("记事本仍有未保存的内容。请重试保存后再备份。", warning: true) }
+                    return
+                }
+            }
+            guard !Task.isCancelled else { return }
+            let worker = Task.detached(priority: .utility, operation: work)
+            do {
+                let value = try await withTaskCancellationHandler {
+                    try await worker.value
+                } onCancel: {
+                    worker.cancel()
+                }
+                if generation == epoch { done(value) }
+            } catch is CancellationError {
+                if generation == epoch { message("已取消。当前资料保持原样。") }
+            } catch {
+                if generation == epoch { message(error.localizedDescription, warning: true) }
+            }
+        }
+    }
+
+    fileprivate func reveal(_ group: PersonalArchive.Group) {
+        do {
+            guard let folder = try archive?.folder(group), NSWorkspace.shared.open(folder) else {
+                message("没有找到该资料目录。请刷新后再试。", warning: true)
+                return
+            }
+        } catch { message(error.localizedDescription, warning: true) }
+    }
+
+    private func choose(_ title: String, _ prompt: String, destination: Bool,
+                        completion: @escaping @MainActor (URL) -> Void) {
+        guard let window, picker == nil, !busy else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = destination
+        panel.message = title
+        panel.prompt = prompt
+        panel.treatsFilePackagesAsDirectories = false
+        picker = panel
+        let generation = epoch
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard let self, generation == self.epoch else { return }
+            self.picker = nil
+            if response == .OK, let url = panel.url { completion(url) }
+        }
+    }
+
+    fileprivate func backup() {
+        guard let archive else { return }
+        choose("选择保存位置。备份包含私人内容，未经加密，请妥善保管。", "创建备份", destination: true) { folder in
+            self.run("正在备份并校验，请暂停编辑和截图…", flush: true, work: {
+                try archive.backup(to: folder)
+            }) { final in
+                self.result = final
+                self.message("备份完成。请妥善保管整个备份文件夹。")
+            }
+        }
+    }
+
+    fileprivate func recover() {
+        guard let archive else { return }
+        choose("选择包含 Nearpane-Backup.json 的备份文件夹。", "选择备份", destination: false) { source in
+            self.choose("将资料取回到一个新文件夹。不会替换当前资料。", "取回副本", destination: true) { destination in
+                self.run("正在校验并取回副本…", work: {
+                    try archive.recover(source, to: destination)
+                }) { final in
+                    self.result = final
+                    self.message("已取回独立副本。当前应用中的内容未改变。")
+                }
+            }
+        }
+    }
+}
+
+private struct DataStorageView: View {
+    @ObservedObject var model: NearpaneDataPanel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            HStack {
+                Text("数据与存储").font(.title2.weight(.semibold))
+                Spacer()
+                if let report = model.report {
+                    Text(ByteCountFormatter.string(fromByteCount: report.size, countStyle: .file))
+                        .font(.title3.monospacedDigit())
+                }
+                Button("刷新", systemImage: "arrow.clockwise") { model.refresh() }
+                    .labelStyle(.iconOnly).disabled(model.busy)
+                Button("完成") { model.hide() }.keyboardShortcut(.cancelAction).disabled(model.busy)
+            }
+            if let available = model.report?.free {
+                Text("磁盘可用 " + ByteCountFormatter.string(fromByteCount: available, countStyle: .file))
+                    .foregroundStyle(.secondary)
+            }
+            GroupBox {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(PersonalArchive.Group.allCases, id: \.rawValue) { group in
+                        if group != .previous || (model.report?.count(group) ?? 0) > 0 {
+                            HStack {
+                                Text(group.rawValue)
+                                Spacer()
+                                if let report = model.report {
+                                    Text(ByteCountFormatter.string(fromByteCount: report.bytes(group), countStyle: .file))
+                                        .foregroundStyle(.secondary).monospacedDigit()
+                                }
+                                if group == .previous {
+                                    Button("在访达中取回") { model.reveal(group) }.disabled(model.busy)
+                                }
+                            }
+                        }
+                    }
+                }.padding(10)
+            }
+            HStack {
+                Text("本机文字历史").fontWeight(.medium)
+                Spacer()
+                if model.keepHistory {
+                    Button("查看副本") { model.revealHistory() }
+                    Button("关闭并清除副本", role: .destructive) { model.toggleHistory() }
+                } else {
+                    Button("开启") { model.toggleHistory() }
+                }
+            }.disabled(model.busy)
+            Text("每日最多保留一份已保存的记事本和待办纯文本，最多三份。可能包含后来删除的文字。运行期间自动清理超过七天的副本。")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if model.historyWarning {
+                Text("本机文字历史未能更新，请检查可用空间和资料权限。").foregroundStyle(.red)
+            }
+            Text("备份包含上方列出的本机资料。取回时会创建独立文件夹，保留原有目录结构，不会覆盖或自动导入正在使用的数据。")
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("打开资料位置") { model.reveal(.notes) }
+                Spacer()
+                Button("从备份取回…") { model.recover() }
+                Button("创建备份…") { model.backup() }.buttonStyle(.borderedProminent)
+            }.disabled(model.busy)
+            HStack {
+                if model.busy { ProgressView().controlSize(.small) }
+                Text(model.status).foregroundStyle(model.failure ? Color.red : Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                Spacer()
+                if model.isTransferring { Button("取消") { model.stop() } }
+                if let result = model.result {
+                    Button("在访达中查看") { NSWorkspace.shared.activateFileViewerSelecting([result]) }
+                }
+            }.font(.callout).frame(minHeight: 36)
+        }.padding(22).frame(width: 530)
+    }
+}

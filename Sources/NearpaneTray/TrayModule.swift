@@ -349,6 +349,38 @@ public final class TrayModule: HostModule {
             }, onCompletion: { [weak self] _ in self?.flyingID = nil }) { flyingID = row.id }
     }
     @ObservationIgnored public var exposureChanged: ((Bool) -> Void)?
+    @ObservationIgnored private var presentationPaused = false
+    @ObservationIgnored private var privatePresentation = false
+    @ObservationIgnored private var resumeSavedCollection = false
+
+    /// Leave the saved grant and the user's own pause untouched. Stop future
+    /// observations, but drain work already accepted by the import service.
+    public func setPresentationPause(active paused: Bool, privacy: Bool) {
+        if presentationPaused != paused {
+            presentationPaused = paused
+            if paused {
+                collapseMenu()
+                pressedThumbnail?.abort()
+                cancelInteraction()
+                cancelArrival()
+                hideLocalDraft()
+            }
+        }
+        guard privatePresentation != privacy else { return }
+        privatePresentation = privacy
+        if privacy {
+            resumeSavedCollection = resumeSavedCollection || (collection != nil && hasSavedCollection)
+            haltCollection()
+        } else if resumeSavedCollection {
+            let ticket = collectionAttempt
+            Task { [weak self] in
+                guard let self, active, connected, !privatePresentation,
+                      collectionAttempt == ticket, let owner else { return }
+                await restoreCollection(in: owner)
+            }
+        }
+    }
+
     @ObservationIgnored private var collection: TrayCollection?
     @ObservationIgnored private var collectionDrain: Task<Void, Never>?
     @ObservationIgnored private var connectionTask: Task<Void, Never>?
@@ -377,9 +409,13 @@ public final class TrayModule: HostModule {
 
     public func collect(from selected: URL) async { await collect(from: selected, provider: captureLocation()) }
     func collect(from selected: URL, provider: any CaptureLocationProviding, restoring: CaptureFolderConsent? = nil) async {
-        guard active, connected, let owner, collection == nil else { return }
+        guard active, connected, !privatePresentation, let owner, collection == nil else { return }
         let ticket = UUID()
         collectionAttempt = ticket
+        // A rapid return to presentation mode may interrupt a pending restore
+        // before collection is assigned. Keep that intent until this attempt ends.
+        resumeSavedCollection = restoring != nil
+        defer { if collectionAttempt == ticket { resumeSavedCollection = false } }
         await collectionDrain?.value
         guard self.owner === owner, collection == nil, collectionAttempt == ticket else { return }
         var failureContext = CaptureDiagnosticContext.source
@@ -427,6 +463,8 @@ public final class TrayModule: HostModule {
 
     private func restoreCollection(in owner: TrayOwner) async {
         guard productAttachments, self.owner === owner else { return }
+        if privatePresentation { resumeSavedCollection = true; return }
+        resumeSavedCollection = false
         do {
             guard let consent = try CaptureFolderConsent.read(in: owner.root) else { hasSavedCollection = false; return }
             hasSavedCollection = true
@@ -446,6 +484,7 @@ public final class TrayModule: HostModule {
 
     /// Explicit stop forgets the picker grant. Closing the Host only stops this watch.
     public func stopCollecting() {
+        resumeSavedCollection = false
         haltCollection()
         guard productAttachments, let owner else { clearCollectionIssue(); return }
         do {
@@ -463,6 +502,7 @@ public final class TrayModule: HostModule {
         if generalIssueIsCollection { generalIssue = nil }
     }
     private func haltCollection() {
+        if !privatePresentation { resumeSavedCollection = false }
         collectionAttempt = UUID()
         collectionEnabled = false
         guard let current = collection else { return }
@@ -550,7 +590,7 @@ public final class TrayModule: HostModule {
             })
             guard active, epoch == entry else { value.close(); return }
             value.arrived = { [weak self] evidence in
-                guard let self, epoch == entry, !hidden else { return }
+                guard let self, epoch == entry, !hidden, !presentationPaused else { return }
                 cancelArrival(); arrival = evidence
             }
             value.exposureChanged = { [weak self] hidden in
@@ -628,6 +668,7 @@ public final class TrayModule: HostModule {
         } catch { if epoch == entry { generalIssue = (error as? LibraryError)?.localizedDescription ?? "无法连接此资料库。原文件已保留。" } }
     }
     public func disconnect() {
+        resumeSavedCollection = false
         localDraft.hide()
         localDraft.invalidate(Set(localDraft.items.keys))
         pendingBoardCapture?.cancel()
@@ -1032,7 +1073,7 @@ public final class TrayModule: HostModule {
     /// Only a physical camera press starts capture. Mounting the image board,
     /// restoring the window or receiving a new image must never take a shot.
     public func startBoardCapture() {
-        guard active, !hidden, !captureSessionActive, pendingBoardCapture == nil else { return }
+        guard active, !hidden, !presentationPaused, !captureSessionActive, pendingBoardCapture == nil else { return }
         if connected {
             beginBoardCapture()
             return
@@ -1049,7 +1090,7 @@ public final class TrayModule: HostModule {
     }
 
     private func beginBoardCapture() {
-        guard active, connected, captureEntry else { return }
+        guard active, connected, !presentationPaused, captureEntry else { return }
         cancelArrival()
         dismissBoardAttachmentFeedback()
         boardCaptureDefault = defaultCapture
@@ -1060,7 +1101,7 @@ public final class TrayModule: HostModule {
     /// A mode change retires any unfinished selection/countdown synchronously.
     /// PNGs already handed to the importer have their own independent lifetime.
     func pressBoardMode(_ action: TrayCapture) {
-        guard captureSessionActive, TrayCapture.menuCases.contains(action) else { return }
+        guard !presentationPaused, captureSessionActive, TrayCapture.menuCases.contains(action) else { return }
         if captureSelection == action { endBoardCapture() }
         else { owner?.capture(action, replacingPending: true) }
     }
@@ -1076,7 +1117,7 @@ public final class TrayModule: HostModule {
     }
     @ObservationIgnored public var acceptanceEvent: ((String) -> Void)?
     func toggleMenu() {
-        if connected && captureEntry {
+        if connected && captureEntry && !presentationPaused {
             cancelArrival()
             if expanded { collapseMenu() }
             else {
@@ -1128,14 +1169,14 @@ public final class TrayModule: HostModule {
         // In 0.0.8 the screenshot mode controls are the visible content of the
         // selected domain, not a nested camera popover. Their availability is
         // governed by module/session state, never the legacy menu-expanded bit.
-        guard active, !hidden, captureEntry else { return }
+        guard active, !hidden, !presentationPaused, captureEntry else { return }
         if captureSelection == action { collapseMenu() }
         else { dismissBoardAttachmentFeedback(); owner?.capture(action) }
     }
     /// An explicitly opened compact tool uses the same source, process barrier and import queue.
     /// The ordinary tray can remain suppressed throughout the full-screen interaction.
     public func captureFromFullscreen() {
-        guard active, connected, captureEntry else { return }
+        guard active, connected, !presentationPaused, captureEntry else { return }
         dismissBoardAttachmentFeedback()
         owner?.capture(defaultCapture)
     }

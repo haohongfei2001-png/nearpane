@@ -1,0 +1,135 @@
+import Foundation
+import SQLite3
+import Testing
+@testable import NearpaneHost
+
+struct PersonalArchiveTests {
+    private func fixture(_ run: (URL, PersonalArchive) throws -> Void) throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? fm.removeItem(at: base) }
+        let root = base.appendingPathComponent("support/Nearpane", isDirectory: true)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        try run(base, PersonalArchive(root: root))
+    }
+
+    private func put(_ string: String, _ relative: String, in base: URL) throws {
+        let url = base.appendingPathComponent(relative)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(string.utf8).write(to: url)
+    }
+
+    @Test func copyAllOwnedFilesWithoutIncludingAccountsOrOverwritingLiveNotes() throws {
+        try fixture { base, archive in
+            let support = base.appendingPathComponent("support")
+            let paths = ["Nearpane/sidebar-notebook.json", "Nearpane/sidebar-notebook.journal-v2.jsonl",
+                         "Nearpane/Lyrics/Bindings/自选.lrc", "Nearpane/host-configuration.json",
+                         "Riftlet/media/shot.png", "Riftlet/files/A/同名.pdf", "Riftlet/files/B/同名.pdf",
+                         "Riftlet/files/.nearpane-record-A.json"]
+            for path in paths { try put(path, path, in: support) }
+            for path in ["Nearpane/Dot/session", "Nearpane/Usage/events", "Nearpane/Modules/Setup", "OtherApp/notes"] {
+                try put("excluded", path, in: support)
+            }
+            let report = try archive.report()
+            #expect(report.items.count == paths.count)
+            #expect(report.count(.previous) == 3)
+            #expect(report.bytes(.notes) == Int64(paths[0].utf8.count + paths[1].utf8.count))
+            #expect(try archive.folder(.previous)?.lastPathComponent == "files")
+            let backup = try archive.backup(to: base)
+            #expect(!FileManager.default.fileExists(atPath: backup.appendingPathComponent("Nearpane/Dot").path))
+            try put("changed", paths[0], in: support)
+            let first = try archive.recover(backup, to: base)
+            let second = try archive.recover(backup, to: base)
+            #expect(first != second)
+            for path in paths {
+                #expect(try Data(contentsOf: first.appendingPathComponent(path)) == Data(path.utf8))
+            }
+            #expect(try Data(contentsOf: support.appendingPathComponent(paths[0])) == Data("changed".utf8))
+        }
+    }
+
+    @Test func corruptionMissingFileAndRecursiveCopiesFailWithoutPartialPublication() throws {
+        try fixture { base, archive in
+            let name = "sidebar-notebook.json"
+            try put("saved", name, in: archive.root)
+            #expect(throws: PersonalArchive.Failure.recursive) { try archive.backup(to: archive.root) }
+            let backup = try archive.backup(to: base)
+            let expected = Set(try FileManager.default.contentsOfDirectory(atPath: base.path))
+            try put("wrong", "Nearpane/" + name, in: backup)
+            #expect(throws: PersonalArchive.Failure.invalid) { try archive.recover(backup, to: base) }
+            try FileManager.default.removeItem(at: backup.appendingPathComponent("Nearpane/" + name))
+            #expect(throws: (any Error).self) { try archive.recover(backup, to: base) }
+            #expect(try Set(FileManager.default.contentsOfDirectory(atPath: base.path)) == expected)
+        }
+    }
+
+    @Test func unavailableDiskAndSymlinkedRootsAreNeverTreatedAsSuccessfulCopies() throws {
+        #expect(throws: PersonalArchive.Failure.lowSpace) {
+            try PersonalArchive.checkSpace(required: 1_024, available: 1_023)
+        }
+        try fixture { base, archive in
+            let fm = FileManager.default
+            try fm.createSymbolicLink(at: base.appendingPathComponent("support/Riftlet"), withDestinationURL: base)
+            #expect(throws: PersonalArchive.Failure.unsafe) { try archive.report() }
+            try fm.removeItem(at: base.appendingPathComponent("support/Riftlet"))
+            try fm.createSymbolicLink(at: archive.root.appendingPathComponent("sidebar-notebook.json"),
+                                      withDestinationURL: base.appendingPathComponent("missing"))
+            #expect(throws: PersonalArchive.Failure.unsafe) { try archive.backup(to: base) }
+        }
+    }
+
+    @Test func screenshotIndexIncludesCommittedWalWithoutCopyingSidecars() throws {
+        try fixture { base, archive in
+            try put("picture", "support/Riftlet/media/a.png", in: base)
+            let path = "Riftlet/queue.sqlite"
+            let input = base.appendingPathComponent("support/" + path)
+            var db: OpaquePointer?
+            defer { sqlite3_close(db) }
+            try #require(sqlite3_open(input.path, &db) == SQLITE_OK)
+            let sql = "PRAGMA journal_mode=WAL; CREATE TABLE assets(name); INSERT INTO assets VALUES('a.png');"
+            try #require(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK)
+            let backup = try archive.backup(to: base)
+            let copy = try archive.recover(backup, to: base)
+            let output = copy.appendingPathComponent(path)
+            #expect(!FileManager.default.fileExists(atPath: output.path + "-wal"))
+            var reader: OpaquePointer?, query: OpaquePointer?
+            defer { sqlite3_finalize(query); sqlite3_close(reader) }
+            try #require(sqlite3_open_v2(output.path, &reader, SQLITE_OPEN_READONLY, nil) == SQLITE_OK)
+            try #require(sqlite3_prepare_v2(reader, "SELECT count(*) FROM assets", -1, &query, nil) == SQLITE_OK)
+            try #require(sqlite3_step(query) == SQLITE_ROW)
+            #expect(sqlite3_column_int(query, 0) == 1)
+        }
+    }
+
+    @Test func privateHistoryDefaultsOffKeepsThreeDaysSkipsDuplicatesAndCleansOnlyGeneratedCopies() throws {
+        try fixture { _, archive in
+            try put("persisted", "sidebar-notebook.json", in: archive.root)
+            #expect(!archive.historyEnabled)
+            try archive.checkpoint { _ in Issue.record("Opt-out cannot read text"); return "" }
+            try archive.setHistory(true)
+            #expect(archive.historyEnabled)
+            let now = Date(timeIntervalSince1970: 1_767_225_600)
+            let fm = FileManager.default
+            func entries() throws -> [String] {
+                try fm.contentsOfDirectory(atPath: archive.history.path).filter { $0.hasSuffix(".txt") }.sorted()
+            }
+            for i in 0...4 {
+                let day = now.addingTimeInterval(TimeInterval(i * 86400))
+                try archive.checkpoint(now: day) { _ in "第 \(i) 天" }
+                try archive.checkpoint(now: day) { _ in Issue.record("Same day must not reread notes"); return "" }
+            }
+            #expect(try entries().count == 3)
+            try archive.checkpoint(now: now.addingTimeInterval(5 * 86400)) { _ in "第 4 天" }
+            let names = try entries()
+            #expect(names.count == 3)
+            let edited = try #require(names.first)
+            try put("改过的内容", edited, in: archive.history)
+            try put("保留", "keep.txt", in: archive.history)
+            try archive.checkpoint(now: now.addingTimeInterval(14 * 86400)) { _ in "下一周" }
+            #expect(try entries().count == 3)
+            try archive.setHistory(false)
+            #expect(!archive.historyEnabled)
+            #expect(try Set(entries()) == Set([edited, "keep.txt"]))
+        }
+    }
+}

@@ -445,7 +445,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private var panels: DisplayPanels?
     private var desktopAvailability = DesktopSessionAvailability()
     private var wakeReadback: Task<Void, Never>?
-    private var sessionUnavailable: Bool { desktopAvailability.unavailable }
+    private let presentationPause = DesktopPresentationPause()
+    private var sessionUnavailable: Bool { desktopAvailability.unavailable || presentationPause.isActive }
     private var surface: EdgeWindowController?
     private let settingsScreens = SettingsScreenInventory()
     private let settingsNavigation = SettingsNavigation(defaults: .standard)
@@ -482,6 +483,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     @discardableResult private func requestMainWindow() -> Bool {
+        if presentationPause.isActive { presentationPause.offerResume(); return true }
         guard passiveDisplayID == nil, terminationTask == nil else { return false }
         #if canImport(SaytileKit)
         guard acceptanceSession == nil else { return false }
@@ -718,6 +720,14 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     private func openHost() async {
+        #if canImport(RiftletCore) && canImport(SaytileKit)
+        if PublicReleasePreset.isActive, acceptanceSession == nil, passiveDisplayID == nil,
+           !IndependentStagePolicy.workspaceRequested, InstallationLocation.requiresCopy(Bundle.main.bundleURL) {
+            InstallationLocation.explain()
+            terminateAfterStartupFailure()
+            return
+        }
+        #endif
         var support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let independent = IndependentStagePolicy.workspaceRequested
         if independent {
@@ -738,6 +748,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                     let (lease, active) = try await CandidateProfile.open(in: acceptanceSession?.directory ?? support)
                     profileLease = lease
                     support = active
+                    if PublicReleasePreset.isActive, acceptanceSession == nil, !independent, passiveDisplayID == nil {
+                        guard LaunchRecovery.begin(profileRoot: lease.root, active: active) else {
+                            profileLease = nil
+                            terminateAfterStartupFailure()
+                            return
+                        }
+                    }
                     if !PublicReleasePreset.isActive {
                         profileOptions = ProfileImportOptions(root: lease.root) { [weak self] action, source, groups, token in
                             guard let self else { throw CancellationError() }
@@ -775,6 +792,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         let modules = EmbeddedModules(support: support.appendingPathComponent("Nearpane"), testSession: testSession,
                                       candidate: candidate, boundDraft: boundDraft, installation: installation)
         self.modules = modules
+        if presentationPause.isActive {
+            modules.setPresentationPause(active: true, privacy: presentationPause.isPrivate,
+                                         pauseAvoidance: presentationPause.pausesAvoidance)
+        }
+        NearpaneDataPanel.shared.configure(root: support.appendingPathComponent("Nearpane", isDirectory: true)) { [weak modules] in
+            await modules?.finishNotebookSaving() ?? false
+        }
         connectManagementNavigation(modules)
         if independent { modules.connectIndependentStageObservation() }
         if let selectionService, testSession == nil, candidate, let id = UUID(uuidString: support.lastPathComponent) {
@@ -814,8 +838,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         host = session
         session.usage.startRelease(exclude: testSession != nil || independent || !activeProfile || passiveDisplayID != nil)
         session.setDesktopPause(.screensAsleep, paused: desktopAvailability.desktopAsleep)
-        session.setDesktopPause(.inactiveSession, paused: desktopAvailability.sessionRestricted)
+        session.setDesktopPause(.inactiveSession, paused: desktopAvailability.sessionRestricted || presentationPause.isActive)
         traceFullscreenStartup("starting-host")
+        LaunchRecovery.reached(.host)
         await session.start()
         if testSession == nil { modules.boundary?.start(host: session) }
         traceFullscreenStartup("host-started")
@@ -826,6 +851,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             return await modules.updateRelaunchBlock()
         }) { [weak self] in
             guard let self, self.host?.isRunning == true else { return "Nearpane 正在启动或停止，请稍后更新。" }
+            if NearpaneDataPanel.shared.isTransferring { return "正在复制资料，请完成或取消后再更新。" }
             #if canImport(SaytileKit)
             if self.profileSwitch != nil { return "资料切换正在进行，请完成后重新打开 Nearpane 再更新。" }
             if self.feedback?.busy == true { return "反馈操作正在完成，请稍后更新。" }
@@ -880,6 +906,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         #endif
         traceFullscreenStartup("creating-edge")
+        LaunchRecovery.reached(.sidebar)
         let controller = EdgeWindowController(host: session, modules: modules)
         surface = controller
         if passiveDisplayID != nil { controller.window?.ignoresMouseEvents = true }
@@ -983,10 +1010,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             }
             if PublicReleasePreset.isActive && !UserDefaults.standard.bool(forKey: "NearpanePublicWelcomeShown") {
                 pendingMainWindow = true
+                settingsNavigation.showGettingStarted()
                 UserDefaults.standard.set(true, forKey: "NearpanePublicWelcomeShown")
             }
             if testSession == nil { modules.startPermissionGuidance(host: session) }
             if pendingMainWindow { pendingMainWindow = false; showSettings() }
+            LaunchRecovery.didOpen()
         }
     }
 
@@ -1018,6 +1047,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 return .terminateCancel
             }
             return .terminateLater
+        }
+        if NearpaneDataPanel.shared.isTransferring {
+            NearpaneDataPanel.shared.presentTransfer()
+            return .terminateCancel
         }
         terminationFailurePanel?.invalidate()
         terminationFailurePanel = nil
@@ -1189,6 +1222,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        LaunchRecovery.finish()
         #if DEBUG
         AppleStageMergeFixture.stop()
         #endif
@@ -1217,7 +1251,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         item.button?.setAccessibilityLabel("Nearpane")
         item.menu = menu
         statusItem = item
-        item.isVisible = host?.configuration.showsMenuBarIcon ?? true
+        item.isVisible = presentationPause.isActive || (host?.configuration.showsMenuBarIcon ?? true)
         if let updater {
             updateMenuObservation = updater.$offeredVersion.sink { [weak item] version in
                 item?.length = version == nil ? NSStatusItem.squareLength : 38
@@ -1228,7 +1262,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
     }
 
-    private func makeStatusMenu() -> NSMenu {
+    func makeStatusMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.delegate = self
@@ -1240,12 +1274,35 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         _ = action("打开 Nearpane", #selector(openMainWindow))
         _ = action("设置", #selector(showGeneralSettings))
         _ = action("侧栏最小化", #selector(toggleSurface))
+        presentationPause.install(in: menu) { [weak self] in self?.applyDesktopSessionState() }
+        menu.addItem(.separator())
+        _ = action("数据与存储…", #selector(showPersonalData))
+        _ = action("使用帮助", #selector(showGettingStarted))
+        _ = action("启动诊断…", #selector(showLaunchDiagnostics))
         _ = action("检查更新", #selector(checkForUpdates))
+        menu.addItem(.separator())
         _ = action("退出 Nearpane", #selector(quit))
         return menu
     }
 
+    @objc private func showPersonalData() {
+        guard !presentationPause.isPrivate, terminationTask == nil else { return }
+        showSettings()
+        NearpaneDataPanel.shared.show(attachedTo: settings?.window)
+    }
+
+    @objc private func showGettingStarted() {
+        guard !presentationPause.isPrivate, terminationTask == nil else { return }
+        settingsNavigation.showGettingStarted()
+        showSettings()
+    }
+
+    @objc private func showLaunchDiagnostics() { LaunchRecovery.showDiagnostics() }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
+        let canPresent = host?.isRunning == true && terminationTask == nil
+            && settings?.window?.attachedSheet == nil && NSApp.modalWindow == nil
+        presentationPause.refresh(menu, available: canPresent)
         if let settings = menu.items.first(where: { $0.action == #selector(showGeneralSettings) }) {
             let issue = modules?.boundary?.actionableAdjustmentIssue
             settings.toolTip = issue.map { $0 + " 可在「设置 → 侧栏」中处理。" }
@@ -1254,7 +1311,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         guard let entry = menu.items.first(where: { $0.action == #selector(toggleSurface) }) else { return }
         entry.title = panels?.isSidebarMinimized == true ? "恢复侧栏" : "侧栏最小化"
-        entry.isEnabled = host?.isRunning == true
+        entry.isEnabled = host?.isRunning == true && !presentationPause.isActive
     }
 
     @objc private func openMainWindow() { requestMainWindow() }
@@ -1335,7 +1392,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 showSettings()
                 return
             }
-            statusItem?.isVisible = host?.configuration.showsMenuBarIcon ?? true
+            statusItem?.isVisible = presentationPause.isActive || (host?.configuration.showsMenuBarIcon ?? true)
         }
     }
 
@@ -1351,6 +1408,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     private func applyDesktopSessionState() {
+        statusItem?.isVisible = presentationPause.isActive || (host?.configuration.showsMenuBarIcon ?? true)
+        if presentationPause.isPrivate {
+            NearpaneDataPanel.shared.hide()
+            settings?.window?.orderOut(nil)
+        }
+        modules?.setPresentationPause(active: presentationPause.isActive, privacy: presentationPause.isPrivate,
+                                      pauseAvoidance: presentationPause.pausesAvoidance)
         if sessionUnavailable { selectionService?.invalidateSelectionContext() }
         if sessionUnavailable { modules?.stopWindowContentPreview(reason: "session-unavailable") }
         #if canImport(SaytileKit)
@@ -1363,7 +1427,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         modules?.workRect?.setOrdinaryHold("session", active: sessionUnavailable)
         panels?.setSuspended(sessionUnavailable)
         host?.setDesktopPause(.screensAsleep, paused: desktopAvailability.desktopAsleep)
-        host?.setDesktopPause(.inactiveSession, paused: desktopAvailability.sessionRestricted)
+        host?.setDesktopPause(.inactiveSession, paused: desktopAvailability.sessionRestricted || presentationPause.isActive)
         updatePanels()
     }
 
@@ -1445,6 +1509,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     @objc private func showSettings() {
+        guard !presentationPause.isPrivate || terminationTask != nil else { return }
         settingsNavigation.prepareFirstOpen(currentModuleID: modules?.selectedDomainID)
         guard !terminationCommitted else { return }
         #if canImport(SaytileKit)
@@ -1679,7 +1744,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         let view = NSHostingView(rootView: SettingsView(host:host,inventory:settingsScreens,previewExposure:settingsPreview,navigation:settingsNavigation,domains:modules,profileImport:importer,applicationServices:AnyView(applicationServices),
             requestSecondary: { [weak self] id in self?.panels?.request(id); self?.updatePanels() },
             dismissSpaces: { [weak self] id in self?.panels?.dismiss(id); self?.updatePanels() },
-            menuVisibilityChanged: { [weak self] visible in self?.statusItem?.isVisible = visible },
+            menuVisibilityChanged: { [weak self] visible in self?.statusItem?.isVisible = visible || self?.presentationPause.isActive == true },
             placementChanged: { [weak self] in self?.updatePanels() })
             .modifier(ProductPermissionGuidanceOverlay(permissions: modules?.permissions)))
         // The native window owns its bounded outer geometry. Match the existing
@@ -1823,8 +1888,17 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             session.traceStartup("acceptance-dispatch-end")
             let menu = makeStatusMenu()
             let entries = menu.items.filter { !$0.isSeparatorItem }
-            guard entries.map(\.title) == ["打开 Nearpane", "设置", "侧栏最小化", "检查更新", "退出 Nearpane"],
-                  entries.allSatisfy({ $0.target === self && $0.action.map { self.responds(to: $0) } == true }) else {
+            guard entries.map(\.title) == ["打开 Nearpane", "设置", "侧栏最小化", "演示模式", "暂停侧栏与避让",
+                                          "数据与存储…", "使用帮助", "启动诊断…", "检查更新", "退出 Nearpane"],
+                  entries.allSatisfy({ item in
+                      if item.title == "暂停侧栏与避让" {
+                          guard let actions = item.submenu?.items else { return false }
+                          return actions.map(\.title) == ["15 分钟", "1 小时", "直到重新启动"]
+                              && actions.allSatisfy { $0.target === presentationPause && $0.action.map { presentationPause.responds(to: $0) } == true }
+                      }
+                      let target: NSObject = item.title == "演示模式" ? presentationPause : self
+                      return item.target === target && item.action.map { target.responds(to: $0) } == true
+                  }) else {
                 throw CocoaError(.featureUnsupported)
             }
             try JSONEncoder().encode(entries.map(\.title)).write(to: session.directory.appendingPathComponent("status-menu.json"), options: .atomic)
@@ -1902,6 +1976,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         Form {
             Section { BundledDomainVersions() }
             if let updater { ApplicationUpdateSettings(updater: updater) }
+            if host?.configuration.showsMenuBarIcon == false {
+                Section("帮助与恢复") {
+                    Button("数据与存储…") { [weak self] in self?.showPersonalData() }
+                    Button("使用帮助") { [weak self] in self?.showGettingStarted() }
+                    Button("启动诊断…") { [weak self] in self?.showLaunchDiagnostics() }
+                }
+            }
             #if canImport(RiftletCore) && canImport(SaytileKit)
             if let feedback { Section { ProductFeedbackSettings(controller: feedback) } }
             #endif

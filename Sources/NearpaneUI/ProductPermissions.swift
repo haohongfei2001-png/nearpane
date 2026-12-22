@@ -268,7 +268,12 @@ public final class ProductPermissions {
         // the permission form a second time.
         guard managementRequirements != next else { return }
         managementRequirements = next
-        dismissGuidance()
+        // The first-run page itself presents these rows. Preserve its pending
+        // receipt until an actual snapshot lands, without opening an overlay.
+        // Leaving before that read completes still cancels the receipt.
+        guidanceGeneration &+= 1
+        if requirements == nil { initialGuidancePending = false }
+        clearGuidance()
         scheduleRefresh()
     }
 
