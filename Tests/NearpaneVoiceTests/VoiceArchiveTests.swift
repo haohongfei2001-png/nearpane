@@ -1,3 +1,5 @@
+import AppKit
+import SwiftUI
 import Testing
 import Foundation
 import SaytileKit
@@ -18,6 +20,85 @@ import SaytileKit
         #expect(!module.active)
         #expect(!FileManager.default.fileExists(atPath: db.path))
         #expect(try Data(contentsOf: recovery) == original)
+    }
+
+    @Test func exportFollowsTheNonKeyArchiveAndStopsWhenItLeaves() async throws {
+        _ = NSApplication.shared
+        let owner = VoiceExportAnchor.Owner()
+        let host = NSHostingView(rootView: VoiceExportAnchor(owner: owner))
+        let frame = NSRect(x: -5000, y: -5000, width: 240, height: 100)
+        let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
+                            backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        panel.contentView = host
+        panel.orderFront(nil)
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(40))
+        #expect(owner.window === panel && NSApp.keyWindow !== panel)
+        panel.orderOut(nil)
+        #expect(owner.window == nil)
+        panel.orderFront(nil)
+        #expect(owner.window === panel)
+        panel.contentView = nil
+        #expect(owner.window == nil)
+    }
+
+    @Test(arguments: ["search", "start", "cancel", "throw"])
+    func inactiveArchiveReadOwnsTheDatabaseUntilItsLastAwait(_ action: String) async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let seed = try SaytileStore(directory: dir)
+        let row = try await seed.createRecording()
+        try await seed.finishRecording(id: row.id)
+        try await seed.close()
+        var opened = 0
+        let module = VoiceModule(openStore: {
+            opened += 1
+            return try SaytileStore(directory: dir)
+        }, makeInput: { _, update in
+            Issue.record("Visiting saved speech never starts the microphone")
+            return ScriptedInput(update)
+        })
+        let entered = AsyncStream<Void>.makeStream()
+        var pending: CheckedContinuation<Void, Never>?
+        let first = Task {
+            defer { entered.continuation.finish() }
+            return try await module.withArchiveRead { store in
+                await withCheckedContinuation { pending = $0; entered.continuation.yield() }
+                if action == "throw" { throw CocoaError(.fileReadUnknown) }
+                return try await store.recording(id: row.id) != nil
+            }
+        }
+        var ready = entered.stream.makeAsyncIterator()
+        _ = await ready.next()
+        try #require(pending != nil)
+        let queued = AsyncStream<Void>.makeStream()
+        let second = Task {
+            queued.continuation.yield()
+            if action == "start" { try module.start(); await module.waitForTransition(); return module.active }
+            return try await module.withArchiveRead { _ in true }
+        }
+        var admitted = queued.stream.makeAsyncIterator()
+        _ = await admitted.next()
+        #expect(opened == 1)
+        if action == "cancel" { first.cancel() }
+        pending?.resume()
+        do {
+            #expect(try await first.value)
+            #expect(action == "search")
+        } catch is CancellationError {
+            #expect(action == "start" || action == "cancel")
+        } catch {
+            #expect(action == "throw" && (error as? CocoaError)?.code == .fileReadUnknown)
+        }
+        #expect(try await second.value)
+        #expect(module.active == (action == "start"))
+        #expect(opened == 2 && !module.isListening)
+        module.stop()
+        await module.waitForTransition()
+        let fresh = try SaytileStore(directory: dir)
+        try await fresh.close()
     }
 
     @Test func wholeParagraphCopySpansPagesAndFreezesTheVisibleRevision() async throws {

@@ -564,24 +564,31 @@ public final class VoiceModule: HostModule {
         let epoch = generation
         // A cancelled playback may be one of the jobs the next transition must join.
         let opening = transition
-        await opening?.value
-        try Task.checkCancellation()
-        guard generation == epoch else { throw CancellationError() }
         if !active {
-            // A library visit opens only the saved text database. It never creates
-            // an audio controller, starts recovery, or enables microphone capture.
+            // Even a passive visit takes the store's exclusive lease. Reserve
+            // our place before yielding, so searches, restart, draft retry and
+            // profile release all wait through the final close. Never start audio.
+            let closed = AsyncStream<Void>.makeStream()
+            transition = Task { for await _ in closed.stream {} }
+            defer { closed.continuation.finish() }
+            await opening?.value
+            try Task.checkCancellation()
+            guard !active, generation == epoch else { throw CancellationError() }
             let archive = try openStore()
-            do {
-                let result = try await operation(archive)
-                try await archive.close()
-                try Task.checkCancellation()
-                guard generation == epoch else { throw CancellationError() }
-                return result
-            } catch {
+            let result: T
+            do { result = try await operation(archive) }
+            catch {
                 try? await archive.close()
                 throw error
             }
+            try await archive.close()
+            try Task.checkCancellation()
+            guard !active, generation == epoch else { throw CancellationError() }
+            return result
         }
+        await opening?.value
+        try Task.checkCancellation()
+        guard active, generation == epoch else { throw CancellationError() }
         guard store != nil else { throw StoreError.database("语音资料库未打开。") }
         let result = try await withPanelRead(operation)
         try Task.checkCancellation()

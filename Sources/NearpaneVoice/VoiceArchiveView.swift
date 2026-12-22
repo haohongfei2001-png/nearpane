@@ -352,6 +352,25 @@ private struct VoiceListPosition: ViewModifier {
     }
 }
 
+/// A menu can be invoked while the sidebar is key. Follow the actual
+/// archive hierarchy across asynchronous preparation and sheet dismissal.
+struct VoiceExportAnchor: NSViewRepresentable {
+    @MainActor final class Owner {
+        weak var view: NSView?
+        var window: NSWindow? {
+            guard let window = view?.window, window.isVisible, !window.isMiniaturized else { return nil }
+            return window
+        }
+    }
+    let owner: Owner
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        owner.view = view
+        return view
+    }
+    func updateNSView(_ view: NSView, context: Context) { owner.view = view }
+}
+
 private struct VoiceArchiveDetail: View {
     let module: VoiceModule
     let row: VoiceArchiveRow
@@ -367,10 +386,11 @@ private struct VoiceArchiveDetail: View {
     @ViewState private var copyNotice: String?
     @ViewState private var exportTask: Task<Void, Never>?
     @ViewState private var picker: NSOpenPanel?
+    @ViewState private var exportOwner = VoiceExportAnchor.Owner()
     @ViewState private var exportNotice: String?
 
     private func export(includeAudio: Bool) {
-        guard let parent = NSApp.keyWindow, parent.attachedSheet == nil, exportTask == nil else { return }
+        guard let parent = exportOwner.window, parent.attachedSheet == nil, exportTask == nil else { return }
         let id = row.id
         exportNotice = nil
         exportTask = Task { @MainActor in
@@ -379,7 +399,7 @@ private struct VoiceArchiveDetail: View {
                 let plan = try await module.withArchiveRead { store in
                     try await VoiceParagraphExport.prepare(id: id, includeAudio: includeAudio, store: store)
                 }
-                guard !Task.isCancelled, parent.isVisible, parent.attachedSheet == nil,
+                guard !Task.isCancelled, exportOwner.window === parent, parent.attachedSheet == nil,
                       module.archiveLocation.selectedID == id else { return }
                 let panel = NSOpenPanel()
                 panel.title = includeAudio ? "导出转写与原音" : "导出转写"
@@ -395,7 +415,7 @@ private struct VoiceArchiveDetail: View {
                 }
                 picker = nil
                 guard !Task.isCancelled, response == .OK, let folder = panel.url,
-                      parent.isVisible, module.archiveLocation.selectedID == id else { return }
+                      exportOwner.window === parent, module.archiveLocation.selectedID == id else { return }
                 _ = try await module.withArchiveRead { store in
                     try await plan.write(to: folder, store: store)
                 }
@@ -423,6 +443,10 @@ private struct VoiceArchiveDetail: View {
                     .fixedSize().disabled(members == nil || failed)
                     .accessibilityIdentifier("voice-library-export")
                 }
+            }
+            .background {
+                VoiceExportAnchor(owner: exportOwner).frame(width: 1, height: 1)
+                    .allowsHitTesting(false).accessibilityHidden(true)
             }
             if let exportNotice {
                 Text(exportNotice).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
