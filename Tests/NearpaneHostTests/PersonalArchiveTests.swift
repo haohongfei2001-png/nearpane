@@ -45,9 +45,9 @@ struct PersonalArchiveTests {
             let path = archive.history.path
             try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)
             #expect(!archive.historyEnabled)
-            #expect(try archive.pausedHistory())
+            #expect(try archive.historyOptIn())
             try archive.setHistory(false)
-            #expect(try !archive.pausedHistory())
+            #expect(try !archive.historyOptIn())
             #expect(try fm.attributesOfItem(atPath: path)[.posixPermissions] as? Int == 0o755)
             try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path)
             let reopened = PersonalArchive(root: archive.root)
@@ -56,6 +56,43 @@ struct PersonalArchiveTests {
                 Issue.record("Disabled history read the notebook"); return "后续"
             }
             #expect(try fm.contentsOfDirectory(atPath: path).count == 1)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func unrelatedHistoryMarkerNeverOptsInOrGetsRemoved(hardLink: Bool) throws {
+        try fixture { base, archive in
+            let fm = FileManager.default
+            try put("persisted", "sidebar-notebook.json", in: archive.root)
+            try archive.setHistory(true)
+            let now = Date()
+            try archive.checkpoint(now: now.addingTimeInterval(-9 * 86400)) { _ in "要保留的原副本" }
+            try archive.setHistory(false)
+            let marker = archive.history.appendingPathComponent(".enabled-v1")
+            let other = base.appendingPathComponent("other")
+            let content = Data((hardLink ? "" : "手动保存的内容").utf8)
+            if hardLink {
+                try content.write(to: other)
+                try fm.linkItem(at: other, to: marker)
+            } else {
+                try content.write(to: marker)
+            }
+            let before = try fm.contentsOfDirectory(atPath: archive.history.path).sorted()
+            let reopened = PersonalArchive(root: archive.root)
+            #expect(!reopened.historyEnabled)
+            try reopened.checkpoint(now: now) { _ in
+                Issue.record("An unrecognized marker must not allow reading notes")
+                return "新正文"
+            }
+            #expect(throws: PersonalArchive.Failure.self) { try reopened.setHistory(true) }
+            #expect(throws: PersonalArchive.Failure.self) { try reopened.setHistory(false) }
+            #expect(try fm.contentsOfDirectory(atPath: archive.history.path).sorted() == before)
+            #expect(try Data(contentsOf: marker) == content)
+            try fm.removeItem(at: marker)
+            try reopened.setHistory(true)
+            #expect(reopened.historyEnabled)
+            try reopened.setHistory(false)
+            #expect(!reopened.historyEnabled)
         }
     }
 

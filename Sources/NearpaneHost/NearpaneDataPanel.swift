@@ -64,14 +64,15 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         historyWarning = false
         guard let archive else { return }
         hasHistoryFolder = archive.hasHistoryFolder
-        keepHistory = archive.historyEnabled
-        guard keepHistory else {
-            do {
-                keepHistory = try archive.pausedHistory()
-                historyWarning = keepHistory
-            } catch { historyWarning = true }
+        do {
+            keepHistory = try archive.historyOptIn()
+        } catch {
+            keepHistory = false
+            historyWarning = true
             return
         }
+        guard keepHistory else { return }
+        guard hasHistoryFolder else { historyWarning = true; return }
         scheduler = Task {
             while !Task.isCancelled {
                 do {

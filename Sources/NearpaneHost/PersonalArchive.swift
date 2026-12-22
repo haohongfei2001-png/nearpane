@@ -316,8 +316,7 @@ struct PersonalArchive: Sendable {
         return dir.st_mode & S_IFMT == S_IFDIR && dir.st_uid == getuid() && dir.st_mode & 0o077 == 0
     }
     var historyEnabled: Bool {
-        guard hasHistoryFolder, let flag = try? Self.metadata(marker) else { return false }
-        return flag.st_mode & S_IFMT == S_IFREG
+        hasHistoryFolder && (try? historyOptIn()) == true
     }
     private func snapshots() throws -> [URL] {
         guard let dir = try Self.metadata(history), dir.st_mode & S_IFMT == S_IFDIR else { return [] }
@@ -354,7 +353,7 @@ struct PersonalArchive: Sendable {
 
     // A permission change pauses snapshots, but must not hide the opt-out.
     // Only inspect or remove our empty marker. Never enumerate an exposed folder.
-    func pausedHistory(removeMarker: Bool = false) throws -> Bool {
+    func historyOptIn(removeMarker: Bool = false) throws -> Bool {
         guard try folder(.notes) != nil, let dir = try Self.metadata(history) else { return false }
         let fd = open(history.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
@@ -374,21 +373,16 @@ struct PersonalArchive: Sendable {
     }
     func setHistory(_ enabled: Bool) throws {
         guard try folder(.notes) != nil else { throw Failure.unsafe }
-        if !enabled && !historyEnabled {
-            _ = try pausedHistory(removeMarker: true)
+        guard enabled else {
+            _ = try historyOptIn(removeMarker: true)
             return
         }
-        if enabled {
-            if try Self.metadata(history) == nil {
-                try fm.createDirectory(at: history, withIntermediateDirectories: false,
-                                       attributes: [.posixPermissions: 0o700])
-            }
-            guard let dir = try Self.metadata(history), dir.st_mode & S_IFMT == S_IFDIR,
-                  dir.st_uid == getuid(), dir.st_mode & 0o077 == 0 else { throw Failure.unsafe }
-            if !historyEnabled { try Data().write(to: marker, options: .withoutOverwriting) }
-        } else if historyEnabled {
-            if unlink(marker.path) != 0 { throw CocoaError(.fileWriteNoPermission) }
+        if try Self.metadata(history) == nil {
+            try fm.createDirectory(at: history, withIntermediateDirectories: false,
+                                   attributes: [.posixPermissions: 0o700])
         }
+        guard hasHistoryFolder else { throw Failure.unsafe }
+        if try !historyOptIn() { try Data().write(to: marker, options: .withoutOverwriting) }
     }
 
     func clearHistory() throws {
