@@ -48,7 +48,7 @@ struct NotebookLibraryView: View {
     // Keep the editing measure readable on large displays, and align the
     // document toolbar to the page rather than the enclosing window.
     private let readingColumnWidth: CGFloat = 720
-    private let documentInset: CGFloat = 20
+    private var documentInset: CGFloat { compact ? 20 : 30 }
 
     private var editorSession: NotebookTextEditor.Session {
         navigation?.notebookEditorSession ?? localEditorSession
@@ -181,12 +181,13 @@ struct NotebookLibraryView: View {
                         }
                 }
                 NotebookExportButton(notebook: notebook)
+                    .frame(width: 32, height: 32).background(.primary.opacity(0.045), in: Circle())
                 NativeActionButton(symbol: "calendar", label: "定位日期",
                                    identifier: "notebook-date-jump", symbolSize: 13) {
                     showsDateNavigation.toggle()
                     return true
                 }
-                    .frame(width: 28, height: 28)
+                    .frame(width: 32, height: 32).background(.primary.opacity(0.045), in: Circle())
                     .popover(isPresented: $showsDateNavigation) {
                         DatePicker("定位日期", selection: Binding(
                             get: { selectedDate ?? Date() },
@@ -212,7 +213,7 @@ struct NotebookLibraryView: View {
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("notebook-jump-today")
             }
-            .frame(height: compact ? 56 : 78)
+            .frame(height: compact ? 56 : 88)
 
             if compact && !searchRequest.query.isEmpty { searchResults.frame(maxWidth: .infinity, alignment: .trailing) }
             if selectedDate != nil, searchNavigation == .inactive, documentNavigationRange == nil {
@@ -232,7 +233,7 @@ struct NotebookLibraryView: View {
                 scrollRequest: focusRevision, scrollRange: documentNavigationRange,
                 isAutomaticSearch: searchNavigation == .automatic,
                 onTextEdit: { [notebook] in notebook.acceptContinuousEdit($0, text: $1) })
-                .padding(.horizontal, documentInset).padding(.vertical, 14)
+                .padding(.horizontal, documentInset).padding(.vertical, compact ? 14 : 22)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(Color(nsColor: .textBackgroundColor).opacity(0.65), in: RoundedRectangle(cornerRadius: 18))
                 .overlay {
@@ -388,7 +389,7 @@ struct NotebookLibraryView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
                 Text("待办").font(.system(size: 23, weight: .semibold)).accessibilityAddTraits(.isHeader)
-                Text(String(notebook.currentTasks.count)).font(.system(size: 14)).monospacedDigit()
+                Text("\(notebook.currentTasks.count) 项未完成").font(.system(size: 12)).fixedSize().monospacedDigit()
                     .foregroundStyle(.secondary).accessibilityLabel("未完成 \(notebook.currentTasks.count) 项")
                 Spacer(minLength: 6)
                 HStack(spacing: 7) {
@@ -415,12 +416,12 @@ struct NotebookLibraryView: View {
                     focusRevision &+= 1
                 } label: {
                     Label("添加", systemImage: "plus").font(.system(size: 13, weight: .medium))
-                        .frame(height: 30).padding(.horizontal, 13).foregroundStyle(.white)
+                        .frame(height: 34).padding(.horizontal, 15).foregroundStyle(.white)
                         .background(Color.accentColor, in: Capsule()).contentShape(Capsule())
                 }
                 .buttonStyle(.plain).accessibilityLabel("添加待办")
                 .accessibilityIdentifier("tasks-add")
-            }.frame(height: compact ? 50 : 72)
+            }.frame(height: compact ? 56 : 88)
             HStack(spacing: 8) {
                 Picker("待办状态", selection: Binding(get: { taskFilter }, set: {
                     taskFilter = $0
@@ -428,7 +429,7 @@ struct NotebookLibraryView: View {
                 })) {
                     ForEach(TaskFilter.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 240)
+                .pickerStyle(.segmented).labelsHidden().controlSize(.large).frame(maxWidth: 212)
                 .accessibilityLabel("待办状态")
                 .accessibilityIdentifier("tasks-status-filter")
                 Spacer(minLength: 0)
@@ -477,7 +478,7 @@ struct NotebookLibraryView: View {
                             }
                             ForEach(visible) { task in
                                 TaskBoardRow(notebook: notebook, task: task, width: min(760, max(1, geometry.size.width - 32)),
-                                    isSidebar: false, completedOnly: taskFilter == .completed,
+                                    isSidebar: false, compact: geometry.size.height < 400, completedOnly: taskFilter == .completed,
                                     // The same native row may still be cached
                                     // after it stopped matching the filter.
                                     focusRequest: addedTaskID == task.id ? Int(clamping: focusRevision) : 0,

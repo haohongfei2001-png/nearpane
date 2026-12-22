@@ -314,6 +314,43 @@ struct DomainButtonBoardTests {
     }
     #endif
 
+    @Test func modulePreviewsOpenTheirLibrariesAndTaskCompletionCanBeUndone() async throws {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let domains = EmbeddedModules(support: root.appendingPathComponent("Nearpane"), testSession: root, candidate: true)
+        var config = HostConfiguration()
+        config.modules = [BuiltinCatalog.memo, BuiltinCatalog.screenshots, BuiltinCatalog.tasks].map {
+            ModulePreference(id: $0, enabled: true)
+        }
+        let host = HostSession(store: MemoryConfigurationStore(config), provider: UnavailableDesktopProvider(),
+            includeSampleModules: false, coreFactories: domains.factories, publicRelease: true)
+        await host.start()
+        let notebook = domains.notebook
+        let task = try #require(notebook.appendTaskBlock(body: "整理照片"))
+        var opened: [String] = []
+        let management = ModuleManagementView(host: host, modules: domains, switches: ModuleSwitchCoordinator(),
+            open: { opened.append($0) }, canOpen: { _ in true })
+        let panel = makePanel(selection: DualSurfaceSelection(), host: host)
+        defer { panel.orderOut(nil); panel.close() }
+        let hosting = NSHostingView(rootView: management.frame(width: 620, height: 620)
+            .environment(\.accessibilityEnabled, true).transaction { $0.disablesAnimations = true })
+        panel.contentView = hosting
+        panel.setContentSize(NSSize(width: 620, height: 620))
+        for key in [BuiltinCatalog.memo, BuiltinCatalog.screenshots] {
+            let button = try await requireNode("module-preview-" + key, in: panel)
+            #expect(Self.press(button))
+        }
+        let complete = try await requireNode("module-complete-" + task.uuidString, in: panel)
+        #expect(Self.press(complete))
+        let undo = try await requireNode("tasks-undo-completion", in: panel)
+        #expect(notebook.record(task)?.isCompleted == true)
+        #expect(Self.press(undo))
+        #expect(notebook.record(task)?.isCompleted == false)
+        #expect(opened == [BuiltinCatalog.memo, BuiltinCatalog.screenshots])
+        host.stop()
+        await domains.finishStopping(restoreWindows: false)
+    }
+
     @Test func moduleTitlesOnlyOfferReachableContentAndLeaveDisabledControlsAvailable() async throws {
         let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
             coreFactories: [BuiltinCatalog.lyrics: { RecoveryMusicModule() }], publicRelease: true)

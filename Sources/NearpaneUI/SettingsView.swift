@@ -49,12 +49,19 @@ struct ModuleSettingsAction {
 
 /// The application version belongs to About, without implementation component versions.
 public struct BundledDomainVersions: View {
-    public init() {}
+    private let build: InstalledBuild
+    public init(bundle: Bundle = .main) { build = InstalledBuild(bundle: bundle) }
 
     public var body: some View {
-        LabeledContent("Nearpane", value: InstalledBuild(bundle: .main).label)
-            .textSelection(.enabled)
-            .accessibilityIdentifier("settings-installed-version")
+        HStack(spacing: 14) {
+            BundledApplicationIconView().frame(width: 52, height: 52).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Nearpane").font(.system(size: 17, weight: .semibold))
+                Text(build.label).font(.body).foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("settings-installed-version")
+            }
+        }.padding(.vertical, 8)
     }
 }
 
@@ -205,7 +212,7 @@ public struct SettingsView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 3) {
                             sectionLabel("设置")
-                            owner.navigationGroup(pages: [.general, .displays, .dimensions, .data, .permissions, .app])
+                            owner.navigationGroup(pages: [.general, .displays, .dimensions, .permissions, .data, .app])
                             if !owner.settingsModules.isEmpty {
                                 sectionLabel("模块偏好").padding(.top, 14)
                                 ForEach(owner.settingsModules) { manifest in

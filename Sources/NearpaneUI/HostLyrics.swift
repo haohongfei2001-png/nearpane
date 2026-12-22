@@ -503,13 +503,24 @@ struct HostLyricsSettings: View {
 }
 
 /// All lyric management content stays inside the Host's existing main window.
+private struct SongTransport: View {
+    @ObservedObject var model: LyricAppModel
+    var body: some View {
+        Button { model.togglePlayback() } label: {
+            Image(systemName: model.snapshot.state == .playing ? "pause.fill" : "play.fill")
+                .frame(width: 30, height: 30).background(.primary.opacity(0.065), in: Circle())
+        }.buttonStyle(.plain).disabled(!model.ownsSession || model.isPerformingCommand)
+            .accessibilityLabel(model.snapshot.state == .playing ? "暂停" : "播放")
+    }
+}
+
 struct ModuleSongPreview: View {
     @ObservedObject var model: LyricAppModel
     var body: some View {
         if model.snapshot.selection != nil {
             HStack(spacing: 12) {
                 if let artwork = model.artwork {
-                    Image(nsImage: artwork).resizable().scaledToFill().frame(width: 60, height: 60)
+                    Image(nsImage: artwork).resizable().scaledToFill().frame(width: 74, height: 74)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 } else {
                     WorkbenchGlyph(.music, size: 26).frame(width: 52, height: 52)
@@ -519,6 +530,8 @@ struct ModuleSongPreview: View {
                     Text(model.title).font(.headline).lineLimit(1)
                     Text(model.artist).foregroundStyle(.secondary).lineLimit(1)
                 }
+                Spacer(minLength: 0)
+                SongTransport(model: model)
             }
         } else { Text("当前没有歌曲").foregroundStyle(.secondary) }
     }
@@ -600,7 +613,7 @@ struct WorkbenchLyricsReader: View {
         if let hit, hit.id == id, let range = Range(hit.range, in: text),
            let start = AttributedString.Index(range.lowerBound, within: styled),
            let end = AttributedString.Index(range.upperBound, within: styled) {
-            styled[start..<end].backgroundColor = Color.accentColor.opacity(0.24)
+            styled[start..<end].backgroundColor = Color.accentColor.opacity(0.32)
         }
         return styled
     }
@@ -612,9 +625,11 @@ struct WorkbenchLyricsReader: View {
                 if !position.query.isEmpty {
                     Text("\(hit == nil ? 0 : position.index + 1) / \(matches.count)")
                         .font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                    Button { step(-1) } label: { Image(systemName: "chevron.up") }
+                    Button { step(-1) } label: { Image(systemName: "chevron.up").frame(width: 30, height: 30)
+                            .background(.primary.opacity(0.045), in: Circle()).contentShape(Rectangle()) }
                         .accessibilityLabel("上一处").disabled(matches.isEmpty)
-                    Button { step(1) } label: { Image(systemName: "chevron.down") }
+                    Button { step(1) } label: { Image(systemName: "chevron.down").frame(width: 30, height: 30)
+                            .background(.primary.opacity(0.045), in: Circle()).contentShape(Rectangle()) }
                         .accessibilityLabel("下一处").disabled(matches.isEmpty)
                 }
                 HStack(spacing: 7) {
@@ -626,7 +641,7 @@ struct WorkbenchLyricsReader: View {
                             .foregroundStyle(.secondary).accessibilityLabel("清除歌词搜索")
                     }
                 }.padding(.horizontal, 12).frame(width: compact ? 164 : 205, height: 32).modifier(LibrarySearchChrome())
-            }.buttonStyle(.plain).frame(height: compact ? 66 : 88)
+            }.buttonStyle(.plain).frame(height: compact ? 56 : 88)
             if model.snapshot.selection == nil {
                 HostLyricsIdleCard(lyrics: lyrics, model: model, onContentUse: {})
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -672,11 +687,7 @@ struct WorkbenchLyricsReader: View {
                     Text(model.artist).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
                 Spacer()
-                Button { model.togglePlayback() } label: {
-                    Image(systemName: model.snapshot.state == .playing ? "pause.fill" : "play.fill")
-                        .frame(width: 30, height: 30).background(.primary.opacity(0.065), in: Circle())
-                }.buttonStyle(.plain).disabled(!model.ownsSession || model.isPerformingCommand)
-                    .accessibilityLabel(model.snapshot.state == .playing ? "暂停" : "播放")
+                SongTransport(model: model)
             }
             if let current = currentID, !position.following || !position.query.isEmpty {
                 Button("回到当前句") {
@@ -686,8 +697,9 @@ struct WorkbenchLyricsReader: View {
                     reveal &+= 1
                 }.accessibilityIdentifier("lyrics-current-line")
             }
-        }.frame(width: compact ? 150 : 190).padding(13)
-            .background(.primary.opacity(0.036), in: RoundedRectangle(cornerRadius: 22))
+        }.frame(width: compact ? 150 : 212).padding(13)
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.68), in: RoundedRectangle(cornerRadius: 22))
+            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.primary.opacity(0.055), lineWidth: 0.7))
     }
 
     private var lines: some View {
@@ -696,11 +708,11 @@ struct WorkbenchLyricsReader: View {
         let selection = model.snapshot.selection
         return ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 20) {
+                LazyVStack(alignment: .leading, spacing: compact ? 18 : 24) {
                     ForEach(model.leadCues, id: \.id) { cue in
                         let active = cue.id == playing
                         Text(line(cue.text, id: cue.id))
-                            .font(.system(size: compact ? 16 : 19, weight: active ? .semibold : .regular))
+                            .font(.system(size: (compact ? 17 : 20) + (model.settings.largeText ? 3 : 0), weight: active ? .semibold : .regular))
                             .foregroundStyle(active ? Color.primary : Color.primary.opacity(0.66))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)

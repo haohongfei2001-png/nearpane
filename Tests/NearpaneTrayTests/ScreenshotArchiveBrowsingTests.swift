@@ -4,6 +4,22 @@ import RiftletCore
 @testable import NearpaneTray
 
 @MainActor struct ScreenshotArchiveBrowsingTests {
+    @Test func finishingSelectionAlsoClearsHiddenMatchesWithoutLeavingSearch() {
+        let nav = ScreenshotArchiveNavigationState()
+        let a = UUID(), b = UUID()
+        nav.selecting = true
+        nav.selection.ids = [a, b]
+        nav.selection.anchor = a
+        nav.query = "桌面"
+        nav.reconcile([b], hasOlder: true)
+        #expect(nav.parked == [a] && nav.selection.ids == [b])
+        nav.finishSelection()
+        #expect(!nav.selecting && nav.selection.anchor == nil && nav.query == "桌面")
+        nav.query = ""
+        nav.reconcile([a, b], hasOlder: false)
+        #expect(nav.selection.ids.isEmpty && nav.parked.isEmpty && nav.followsArrivals)
+    }
+
     @Test func previewFitsInsideEachWorkAreaAndNeverBlocksTheBoard() throws {
         let work = CGRect(x: -1400, y: 50, width: 1300, height: 820)
         for source in [CGRect(x: -1400, y: 50, width: 240, height: 820),

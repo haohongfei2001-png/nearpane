@@ -211,11 +211,42 @@ private struct DomainButtons: View {
             // can take a click, focus, or accessibility action during capture.
             TrayCaptureModeBoard(module: modules.tray, grid: grid, accent: host.configuration.accent.color)
         } else {
-            SelectorLayout(grid: grid) { cells }
+            selector(grid)
         }
         #else
-        SelectorLayout(grid: grid) { cells }
+        selector(grid)
         #endif
+    }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.paneAppearance) private var appearance
+
+    /// Only the highlight travels. Each native button and the gaps available
+    /// to the board drag gesture stay put throughout a module switch.
+    private func selector(_ grid: WorkbenchButtonGrid) -> some View {
+        let items = manifests
+        return SelectorLayout(grid: grid) { cells }
+            .background(alignment: .topLeading) {
+                if let index = items.firstIndex(where: { $0.id == selection.activeModuleID }),
+                   grid.frames.indices.contains(index),
+                   !ModulePresentation.needsRecovery(items[index].id, registry: host.registry,
+                                                      installation: modules?.installation) {
+                    let frame = grid.frames[index]
+                    Capsule().fill(Color.primary.opacity(scheme == .dark ? 0.135 : 0.067))
+                        .overlay {
+                            if contrast == .increased || appearance.highContrast {
+                                Capsule().strokeBorder(.primary.opacity(0.76), lineWidth: 1.5)
+                            }
+                        }
+                        .frame(width: 58, height: 42)
+                        .frame(width: frame.width, height: frame.height)
+                        .offset(x: frame.x, y: frame.y)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.174), value: index)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
     }
 
     @ViewBuilder private var cells: some View {
@@ -384,14 +415,12 @@ private struct DomainKeyFinish: ButtonStyle {
     let hovered: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.paneAppearance) private var appearance
 
     func makeBody(configuration: Configuration) -> some View {
-        let dark = scheme == .dark
         let edge = contrast == .increased || appearance.highContrast
         let down = configuration.isPressed
-        let fill = Color.primary.opacity(down ? 0.135 : selected ? (dark ? 0.135 : 0.067) : hovered ? 0.045 : 0)
+        let fill = Color.primary.opacity(down ? (selected ? 0.07 : 0.135) : hovered && !selected ? 0.045 : 0)
         return configuration.label
             .opacity(isDot ? 0 : 1)
             .overlay {
@@ -402,7 +431,7 @@ private struct DomainKeyFinish: ButtonStyle {
             }.background {
             Capsule().fill(fill)
                 .overlay {
-                    if edge && (selected || down || hovered) {
+                    if edge && !selected && (down || hovered) {
                         Capsule().strokeBorder(Color.primary.opacity(0.76), lineWidth: 1.5)
                     }
                 }

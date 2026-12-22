@@ -67,8 +67,11 @@ struct ScreenshotArchiveScrollTests {
         let delete = "screenshot-archive-delete-selected"
         func diagnostics() -> String { "query=\(navigation.query), selected=\(navigation.selection.ids)" }
         try await until("initial two rows", diagnostics: diagnostics) { present(tile(first)) && present(tile(second)) }
+        let before = frame(try #require(node(tile(first), in: window)))
         try #require(press(try #require(node("screenshot-archive-select", in: window))))
         try await until("select all visible", diagnostics: diagnostics) { present(all) }
+        let after = frame(try #require(node(tile(first), in: window)))
+        #expect(abs(before.height - after.height) <= 1 && abs(before.midY - after.midY) <= 1)
         try #require(press(try #require(node(all, in: window))))
         try await until("initial selection", diagnostics: diagnostics) { navigation.selection.ids == [first.id, second.id] && present(delete) }
         let obsoleteAll = try #require(node(all, in: window))
@@ -108,6 +111,24 @@ struct ScreenshotArchiveScrollTests {
         #expect(FileManager.default.fileExists(atPath: media.appendingPathComponent(first.image.fileName).path))
         #expect(!FileManager.default.fileExists(atPath: media.appendingPathComponent(second.image.fileName).path))
         #expect(try FileManager.default.contentsOfDirectory(atPath: trash.path) == [second.image.fileName])
+        #expect(try await store.asset(id: first.id) != nil)
+
+        // The surviving image is still selected outside this filter. Finish
+        // from the empty result set, without having to clear the query first.
+        let done = "screenshot-archive-selection-done"
+        try await until("finish remains reachable", diagnostics: diagnostics) {
+            guard let action = self.node(done, in: window) else { return false }
+            return self.isAXEnabled(action) != false
+        }
+        try #require(press(try #require(node(done, in: window))))
+        try await until("hidden choices cleared", diagnostics: diagnostics) {
+            !navigation.selecting && navigation.parked.isEmpty && !present(all)
+        }
+        #expect(navigation.query == second.id.uuidString)
+        navigation.query = ""
+        try await until("return to unselected grid", diagnostics: diagnostics) {
+            present(tile(first)) && !present(all) && navigation.selection.ids.isEmpty
+        }
         #expect(try await store.asset(id: first.id) != nil)
     }
 
@@ -640,6 +661,7 @@ struct ScreenshotArchiveScrollTests {
         }
         let namedButton = [
             "screenshot-archive-select-all": ["全选已载入"],
+            "screenshot-archive-selection-done": ["取消选择", "完成"],
             "screenshot-archive-delete-selected": ["删除所选截图", "正在删除"]
         ][identifier] ?? []
         var matchingButtons: [String: NSObject] = [:]

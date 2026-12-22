@@ -6,6 +6,14 @@ import Observation
 
 private typealias ViewState<T> = State<T>
 
+private extension View {
+    func archiveGlyph() -> some View {
+        frame(width: 32, height: 32)
+            .background(.primary.opacity(0.045), in: Circle())
+            .contentShape(Rectangle())
+    }
+}
+
 /// Browsing position belongs to the retained main window, not a library session.
 /// Identifiers and scroll anchors survive closing and reopening the archive.
 @MainActor @Observable public final class ScreenshotArchiveNavigationState {
@@ -20,6 +28,14 @@ private typealias ViewState<T> = State<T>
         selection.ids.formUnion(parked.intersection(visible))
         parked.subtract(visible)
         if query.isEmpty && !hasOlder { parked.removeAll() }
+    }
+
+    /// Changing the query preserves choices, but ending selection must clear
+    /// both the visible and deferred IDs. This never removes an asset.
+    func finishSelection() {
+        selection = .init()
+        parked.removeAll()
+        selecting = false
     }
 
     func forget(_ id: UUID) {
@@ -187,7 +203,17 @@ struct ScreenshotArchiveGridSnapshot {
     private var currentSnapshot: Bool { loadedGeneration == navigation.queryGeneration }
     private var currentFailure: Bool { failedGeneration == navigation.queryGeneration }
 
+    private var headerHeight: CGFloat { readOnly ? 36 : compact ? 56 : 88 }
+
     var body: some View {
+        GeometryReader { viewport in
+            // Batch controls and notices reduce the scroll clip, never the
+            // tile size. Entering selection must not move the user's target.
+            browser(gridHeight: max(0, viewport.size.height - headerHeight - 10))
+        }
+    }
+
+    private func browser(gridHeight: CGFloat) -> some View {
         VStack(spacing: 10) {
             if currentSnapshot, let entry = selectedEntry {
                 detailHeader(entry)
@@ -205,7 +231,7 @@ struct ScreenshotArchiveGridSnapshot {
                     } else {
                         GeometryReader { geometry in
                             let layout = ScreenshotArchiveLayout(width: geometry.size.width, showingDetail: selectedEntry != nil)
-                            library(layout: layout)
+                            library(layout: layout, height: gridHeight)
                                 .frame(width: layout.libraryWidth, height: geometry.size.height)
                                 .opacity(layout.showsLibrary ? 1 : 0)
                                 .disabled(!layout.showsLibrary)
@@ -310,7 +336,7 @@ struct ScreenshotArchiveGridSnapshot {
     }
 
     private var showingSelectionControls: Bool {
-        navigation.selectedID == nil && (navigation.selecting || !navigation.selection.ids.isEmpty)
+        navigation.selectedID == nil && (navigation.selecting || !navigation.selection.ids.isEmpty || !navigation.parked.isEmpty)
     }
 
     private var archiveToolbar: some View {
@@ -318,6 +344,10 @@ struct ScreenshotArchiveGridSnapshot {
         return HStack(spacing: 10) {
             if !readOnly {
                 Text("截图").font(.system(size: 23, weight: .semibold)).fixedSize().accessibilityAddTraits(.isHeader)
+                if currentSnapshot && !(compact && hasNewCaptures) {
+                    Text(hasOlder ? "\(entries.count)+ 张" : "\(entries.count) 张")
+                        .font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                }
             }
             Spacer(minLength: 0)
             HStack(spacing: 7) {
@@ -336,7 +366,7 @@ struct ScreenshotArchiveGridSnapshot {
                 }
             }
             .padding(.leading, 10).padding(.trailing, 4)
-            .frame(minHeight: 30)
+            .frame(minHeight: 32)
             .modifier(LibrarySearchChrome())
             .frame(maxWidth: compact ? 164 : 205)
             Picker("显示方式", selection: $navigation.listMode) {
@@ -355,18 +385,26 @@ struct ScreenshotArchiveGridSnapshot {
                 .controlSize(.small)
                 .accessibilityIdentifier("screenshot-archive-new-captures")
             }
-            if !showingSelectionControls {
+            if showingSelectionControls {
+                Button("完成") { navigation.finishSelection() }
+                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+                    .accessibilityLabel("取消选择")
+                    .accessibilityHint("清除所有选择并退出多选，保留搜索条件")
+                    .accessibilityIdentifier("screenshot-archive-selection-done")
+                    .disabled(deleting || confirmingDelete)
+            } else {
                 Button("选择") {
                     guard currentSnapshot else { return }
                     if let selected = navigation.selectedID { navigation.selection.ids.insert(selected) }
                     navigation.selectedID = nil
                     navigation.selecting = true
                 }
+                .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
                 .disabled(!currentSnapshot || entries.isEmpty)
                 .accessibilityIdentifier("screenshot-archive-select")
             }
         }
-        .frame(height: readOnly ? 36 : compact ? 56 : 78)
+        .frame(height: headerHeight)
     }
 
     // A retry owns only failed IDs that are still selected, even after Select All.
@@ -397,19 +435,14 @@ struct ScreenshotArchiveGridSnapshot {
             }
             .disabled(!currentSnapshot || entries.isEmpty)
             .accessibilityIdentifier("screenshot-archive-select-all")
-            Button("取消选择") {
-                navigation.selecting = !navigation.parked.isEmpty
-                navigation.selection = .init()
-            }
-                .accessibilityIdentifier("screenshot-archive-selection-done")
             if !readOnly {
                 Button(role: .destructive) {
                     guard generation == navigation.queryGeneration, navigation.selectedID == nil,
                           targets == batchDeletionIDs else { return }
                     requestDelete(entries.filter { targets.contains($0.id) }.map(\.record))
                 } label: {
-                    Image(systemName: "trash")
-                        .frame(width: 26, height: 24)
+                    Label(deletionFailures.isEmpty ? "删除" : "重试", systemImage: "trash")
+                        .fixedSize().frame(minHeight: 24)
                         .contentShape(Rectangle())
                 }
                 .disabled(targets.isEmpty || deleting || !currentSnapshot)
@@ -425,8 +458,8 @@ struct ScreenshotArchiveGridSnapshot {
         .buttonStyle(.bordered)
         .tint(.primary)
         .controlSize(.small)
-        .padding(.horizontal, 10).padding(.vertical, 5)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 9))
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
         .accessibilityIdentifier("screenshot-archive-selection-actions")
     }
 
@@ -572,23 +605,29 @@ struct ScreenshotArchiveGridSnapshot {
         let visible: Bool
     }
 
-    private func library(layout: ScreenshotArchiveLayout) -> some View {
+    private func library(layout: ScreenshotArchiveLayout, height: CGFloat) -> some View {
         let minimumColumnWidth: CGFloat = layout.libraryWidth >= 588 ? 169 : 140
         let columnSpacing: CGFloat = 16
         let padding: CGFloat = 4
         let presentation = LibraryPresentation(selectedID: selectedEntry?.id,
             columns: navigation.listMode ? 1 : max(1, Int((layout.libraryWidth - padding * 2 + columnSpacing)
                 / (minimumColumnWidth + columnSpacing))), visible: layout.showsLibrary)
+        let available = layout.libraryWidth - 2 * padding - CGFloat(presentation.columns - 1) * columnSpacing
+        // On short windows leave room for the date heading, row gap and
+        // two captions. Preserve the image aspect ratio inside that box.
+        let twoRows = floor((height - 100) / 2)
+        let natural = floor(available / CGFloat(presentation.columns) * 0.625)
+        let previewHeight = max(88, min(180, natural, twoRows))
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
                 LazyVGrid(columns: navigation.listMode ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: minimumColumnWidth), spacing: columnSpacing)], alignment: .leading, spacing: 14) {
                     ForEach(gridSnapshot.sections()) { section in
                         Section {
                             ForEach(section.entries) { entry in
-                                captureButton(entry)
+                                captureButton(entry, previewHeight: previewHeight)
                             }
                         } header: {
-                            Text(section.title()).font(.subheadline.weight(.medium))
+                            Text(section.title()).font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(.secondary).padding(.top, 8).padding(.bottom, 1)
                         }
                     }
@@ -656,7 +695,7 @@ struct ScreenshotArchiveGridSnapshot {
         }
     }
 
-    private func captureButton(_ entry: ScreenshotArchiveEntry) -> some View {
+    private func captureButton(_ entry: ScreenshotArchiveEntry, previewHeight: CGFloat) -> some View {
         Button {
             select(entry, flags: ArchiveSelectionInput.currentModifiers())
         } label: {
@@ -666,7 +705,7 @@ struct ScreenshotArchiveGridSnapshot {
             layout {
                 ArchiveImage(module: module, session: session, entry: entry, pixels: 480, thumbnail: true,
                     selected: navigation.selection.ids.contains(entry.id))
-                    .frame(width: navigation.listMode ? 92 : nil, height: navigation.listMode ? 60 : 112)
+                    .frame(width: navigation.listMode ? 92 : nil, height: navigation.listMode ? 60 : previewHeight)
                     .padding(.bottom, 2)
                     .overlay(alignment: .topTrailing) {
                         if navigation.selecting {
@@ -688,9 +727,13 @@ struct ScreenshotArchiveGridSnapshot {
                     Text("截图 \(entry.record.sequence)").font(.body).foregroundStyle(.primary)
                     Text("\(entry.record.image.pixelWidth) × \(entry.record.image.pixelHeight)").monospacedDigit()
                 }
-                let time = Text(entry.date, format: .dateTime.hour().minute().second())
+                let time = Text(entry.date.formatted(date: .omitted, time: navigation.listMode ? .standard : .shortened))
                     .monospacedDigit().fontWeight(.medium).foregroundStyle(.primary)
-                let status = Text(entry.attachment ?? entry.visibility)
+                let status = Group {
+                    if navigation.listMode || entry.attachment != nil || entry.record.visibility != .visible {
+                        Text(entry.attachment ?? entry.visibility)
+                    }
+                }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) {
                         time
@@ -776,7 +819,7 @@ struct ScreenshotArchiveGridSnapshot {
             var current = navigation.selection.ids
             if let detail = navigation.selectedID { current.insert(detail) }
             deletionFailures = unsuccessful.intersection(current)
-            if current.isEmpty && !removed.isEmpty { navigation.selecting = false }
+            if current.isEmpty && !removed.isEmpty { navigation.selecting = !navigation.parked.isEmpty }
         }
     }
 
@@ -797,7 +840,7 @@ struct ScreenshotArchiveGridSnapshot {
                 navigation.selectedID = nil
                 if !navigation.selecting { navigation.selection = .init() }
             } label: {
-                Label("返回截图仓库", systemImage: "chevron.left").frame(width: 30, height: 30)
+                Label("返回截图仓库", systemImage: "chevron.left").archiveGlyph()
             }
             .keyboardShortcut(.cancelAction)
             .help("返回截图仓库")
@@ -809,7 +852,7 @@ struct ScreenshotArchiveGridSnapshot {
             if hasNewCaptures {
                 Button("查看新截图") {
                     navigation.selectedID = nil
-                    navigation.selection = .init()
+                    navigation.finishSelection()
                     requestedNewest = true
                     retry += 1
                 }.font(.caption).foregroundStyle(Color.accentColor)
@@ -822,7 +865,7 @@ struct ScreenshotArchiveGridSnapshot {
                     navigation.selectedID = nil
                     navigation.selecting = true
                 } label: {
-                    Label("选择", systemImage: "checkmark.circle").frame(width: 30, height: 30)
+                    Label("选择", systemImage: "checkmark.circle").archiveGlyph()
                 }
                 .help("选中这张截图，返回列表继续选择")
                 .accessibilityIdentifier("screenshot-archive-select")
@@ -838,7 +881,7 @@ struct ScreenshotArchiveGridSnapshot {
                             let opened = original.map { NSWorkspace.shared.open($0) } ?? false
                             if !opened { copyNotice = "原图暂时无法打开" }
                         }
-                    } label: { Label("查看原图", systemImage: "arrow.up.right.square").frame(width: 30, height: 30) }
+                    } label: { Label("查看原图", systemImage: "arrow.up.right.square").archiveGlyph() }
                     .disabled(openingOriginal)
                     .help("在系统应用中查看完整分辨率原图")
                     .accessibilityIdentifier("screenshot-library-open-original")
@@ -855,7 +898,7 @@ struct ScreenshotArchiveGridSnapshot {
                         if copied { copyNotice = "已复制原图" }
                         else if !request.superseded { copyNotice = "原图暂时不可用" }
                     }
-                } label: { Label("复制", systemImage: "doc.on.doc").frame(width: 30, height: 30) }
+                } label: { Label("复制", systemImage: "doc.on.doc").archiveGlyph() }
                 .accessibilityIdentifier("screenshot-library-copy").help("复制原图")
                 if !readOnly {
                     Button {
@@ -864,7 +907,7 @@ struct ScreenshotArchiveGridSnapshot {
                         if exporting != nil { showExport = true }
                         else { copyNotice = "原图暂时无法导出" }
                     } label: {
-                        Label("导出图片", systemImage: "square.and.arrow.up").frame(width: 30, height: 30)
+                        Label("导出图片", systemImage: "square.and.arrow.up").archiveGlyph()
                     }
                     .help("导出图片")
                     .accessibilityIdentifier("screenshot-library-export")
@@ -881,7 +924,7 @@ struct ScreenshotArchiveGridSnapshot {
                         guard navigation.selectedID == entry.id else { return }
                         requestDelete([entry.record])
                     } label: {
-                        Label("删除截图", systemImage: "trash").frame(width: 30, height: 30)
+                        Label("删除截图", systemImage: "trash").archiveGlyph()
                     }
                     .help("删除这张截图。外部原件和已发送的附件不受影响。")
                     .accessibilityIdentifier("screenshot-library-delete")
@@ -889,7 +932,7 @@ struct ScreenshotArchiveGridSnapshot {
             }.disabled(deleting || confirmingDelete)
         }
         .labelStyle(.iconOnly).buttonStyle(.plain)
-        .frame(height: readOnly ? 36 : compact ? 56 : 78)
+        .frame(height: headerHeight)
     }
 
     private func detailFooter(_ entry: ScreenshotArchiveEntry) -> some View {
@@ -906,7 +949,7 @@ struct ScreenshotArchiveGridSnapshot {
             Spacer(minLength: 2)
             if let index {
                 Button { step(from: entry, by: -1) } label: {
-                    Image(systemName: "chevron.left").frame(width: 30, height: 30).contentShape(Rectangle())
+                    Image(systemName: "chevron.left").archiveGlyph()
                 }.keyboardShortcut(.leftArrow, modifiers: [])
                     .disabled(index == 0)
                     .help("上一张").accessibilityLabel("上一张")
@@ -914,7 +957,7 @@ struct ScreenshotArchiveGridSnapshot {
                 Text("\(index + 1) / \(entries.count)\(hasOlder ? "+" : "")")
                     .monospacedDigit().foregroundStyle(.secondary)
                 Button { step(from: entry, by: 1) } label: {
-                    Image(systemName: "chevron.right").frame(width: 30, height: 30).contentShape(Rectangle())
+                    Image(systemName: "chevron.right").archiveGlyph()
                 }.keyboardShortcut(.rightArrow, modifiers: [])
                     .disabled(index + 1 == entries.count && !hasOlder)
                     .help("下一张").accessibilityLabel("下一张")

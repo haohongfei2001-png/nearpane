@@ -286,9 +286,10 @@ public struct TrayCaptureModeBoard: View {
         return order.enumerated().map { Key(id: $0.element, frame: grid.frames[first + $0.offset]) }
     }
 
-    public var body: some View {
+    public var body: some View { controls(selected: module.captureSelection) }
+
+    @ViewBuilder func controls(selected: TrayCapture?) -> some View {
         let keys = Self.keys(grid: grid, launch: module.boardCaptureDefault)
-        let selected = module.captureSelection
         ZStack(alignment: .topLeading) {
             Color.clear.frame(width: grid.width, height: grid.height)
                 .allowsHitTesting(false).accessibilityHidden(true)
@@ -1212,12 +1213,24 @@ public struct TrayModulePreview: View {
         let rows = Array(module.warehouseRows.prefix(3))
         if rows.isEmpty { Text("还没有截图").foregroundStyle(.secondary) }
         else {
-            HStack(spacing: 7) {
-                ForEach(rows, id: \.id) { row in
-                    TrayImage(row: row, size: CGSize(width: 120, height: 70), module: module)
-                        .frame(maxWidth: .infinity, maxHeight: 70)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                }
+            GeometryReader { bounds in
+                let width = min(128, bounds.size.width * 0.45, bounds.size.height * 1.26)
+                let size = CGSize(width: width, height: width * 0.625)
+                let offset = min(width * 0.62, (bounds.size.width - width) * 0.45)
+                ZStack {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        let side: CGFloat = rows.count == 2 ? (index == 0 ? -0.6 : 0.6)
+                            : (index == 0 ? 0 : index == 1 ? -1 : 1)
+                        TrayImage(row: row, size: size, module: module)
+                            .frame(width: size.width, height: size.height)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.62)))
+                            .shadow(color: .black.opacity(0.09), radius: 3, y: 2)
+                            .rotationEffect(.degrees(8 * side))
+                            .offset(x: side * offset)
+                            .zIndex(index == 0 ? 1 : 0)
+                    }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
             }.accessibilityLabel("最近的 \(rows.count) 张截图")
         }
     }

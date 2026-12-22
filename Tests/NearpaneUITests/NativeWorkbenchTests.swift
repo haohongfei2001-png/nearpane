@@ -32,7 +32,7 @@ struct NativeWorkbenchTests {
             .frame(width: size.width, height: size.height)
             .environment(\.colorScheme, dark ? .dark : .light)
             .transaction { $0.disablesAnimations = true }
-            .environment(\.accessibilityEnabled, true)))
+            .environment(\.accessibilityEnabled, false)))
         view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         panel.contentView = view
         view.layoutSubtreeIfNeeded()
@@ -57,6 +57,14 @@ struct NativeWorkbenchTests {
         return bitmap
     }
 
+
+    @Test func dateHeadingsAreLocalAndKeepOldYears() {
+        let marker = NotebookTextEditor.DateMarker(offset: 6, title: "2026-12-22")
+        #expect(marker.displayTitle(year: 2026) == "12 月 22 日  周二")
+        #expect(marker.displayTitle(year: 2027) == "2026 年 12 月 22 日  周二")
+        #expect(NotebookTextEditor.DateMarker(offset: 0, title: "2026-02-30").displayTitle(year: 2026) == "2026-02-30")
+        #expect(marker.title == "2026-12-22" && marker.offset == 6)
+    }
 
     @Test func aVisitIsOneStepEvenAfterSwitchingCategoriesAndReopening() {
         let nav = SettingsNavigation()
@@ -114,7 +122,7 @@ struct NativeWorkbenchTests {
     }
     private func loadTrack(_ modules: EmbeddedModules) throws {
         let recording = LyricDomain.RecordingIdentity(fingerprint: "native-reader", platformIDs: [], isrc: nil,
-            title: "回声", artists: ["Nearpane"], album: nil, durationMS: 100_000, versionTags: [])
+            title: "岸边的信", artists: ["远岸乐队"], album: nil, durationMS: 100_000, versionTags: [])
         let selection = LyricDomain.Selection(playerBundleID: PlayerID.appleMusic.bundleID,
             sessionID: UUID(), generation: 1, recording: recording)
         let rights = LyricDomain.RightsEvidence(apiAccess: .localFile, apiEvidenceURL: nil,
@@ -124,17 +132,23 @@ struct NativeWorkbenchTests {
         let lines = ["海风穿过空荡的站台", "船帆一点一点变白", "坐在码头尽头等你", "等潮水慢慢落下来",
                      "我们把回声装进口袋", "带去很远的山脉", "直到风吹过那扇窗", "才想起沿途的海"]
         let cues = lines.enumerated().map { index, text in
-            LyricDomain.Cue(id: String(index), text: text, sourceStartMS: nil, sourceEndMS: nil, tokens: [], linkedCueID: nil, agentID: nil)
+            LyricDomain.Cue(id: String(index), text: text, sourceStartMS: Int64(index * 12_000), sourceEndMS: Int64((index + 1) * 12_000), tokens: [], linkedCueID: nil, agentID: nil)
         }
         let lyrics = try #require(modules.lyrics)
         let document = LyricDomain.Document(id: UUID(), schemaVersion: 1, contentHash: "native-reader", recording: recording,
             source: .init(providerID: "local-test", providerRecordID: nil, sourceURL: nil,
                 fetchedAt: Date(timeIntervalSince1970: 0), revisionOrETag: nil, contributorCredit: nil, rights: rights),
-            originalFormat: .lrc, timingLevel: .none,
+            originalFormat: .lrc, timingLevel: .line,
             sourceTiming: .init(sourceAdvanceMS: nil, interpretation: .absent, rawOffset: nil),
             lanes: [.init(id: "lead", kind: .lead, languageBCP47: nil, cues: cues)], instrumental: false)
-        try #require(lyrics.installVerificationSnapshot(.init(player: .appleMusic, selection: selection, anchor: nil,
-                                                              state: .playing), document: document))
+        let artwork = try ProcessInfo.processInfo.environment["NEARPANE_REFERENCE_MEDIA"].map {
+            try Data(contentsOf: URL(fileURLWithPath: $0).appendingPathComponent("7.png"))
+        }
+        let anchor = LyricDomain.PlaybackAnchor(selection: selection, positionMS: 39_000, observedAt: PlaybackClock.now(),
+            playbackRate: 1, state: .playing, quality: .verifiedSourceAnchor, expectedErrorMS: 50)
+        let snapshot = PlaybackSnapshot(player: .appleMusic, selection: selection, anchor: anchor,
+            state: .playing, artwork: artwork)
+        try #require(lyrics.installVerificationSnapshot(snapshot, document: document))
     }
     #endif
 
@@ -145,6 +159,7 @@ struct NativeWorkbenchTests {
         let library = try ExistingLibrary.open(dir, createIfMissing: true)
         defer { library.lock.close() }
         try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let samples = ProcessInfo.processInfo.environment["NEARPANE_REFERENCE_MEDIA"].map { URL(fileURLWithPath: $0) }
         for index in 1...7 {
             let id = UUID()
             let name = id.uuidString.lowercased() + ".png"
@@ -159,12 +174,15 @@ struct NativeWorkbenchTests {
                 canvas.fillEllipse(in: CGRect(x: -130 + ((index + k) % 4) * 80, y: 95 - k * 60, width: 480, height: 270))
             }
             let bitmap = NSBitmapImageRep(cgImage: try #require(canvas.makeImage()))
-            let bytes = try #require(bitmap.representation(using: .png, properties: [:]))
+            let bytes: Data
+            if let samples {
+                bytes = try Data(contentsOf: samples.appendingPathComponent("\(index - 1).png"))
+            } else { bytes = try #require(bitmap.representation(using: .png, properties: [:])) }
             try bytes.write(to: media.appendingPathComponent(name))
             let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
             _ = try await library.store.importAsset(.init(id: id, sourceKey: "native-\(index)", fileName: name,
-                sha256: digest, byteCount: Int64(bytes.count), pixelWidth: 480, pixelHeight: 280, mediaType: "image/png",
-                capturedAt: Date().addingTimeInterval(index < 3 ? -86400 : Double(-index * 450)), origin: .synthetic))
+                sha256: digest, byteCount: Int64(bytes.count), pixelWidth: samples == nil ? 480 : 640, pixelHeight: samples == nil ? 280 : 400, mediaType: "image/png",
+                capturedAt: Date().addingTimeInterval(index == 7 ? -86400 : Double(-index * 450)), origin: .synthetic))
         }
     }
     #endif
@@ -195,7 +213,10 @@ struct NativeWorkbenchTests {
             _ = notebook.appendTaskBlock(body: title)
         }
         let nav = SettingsNavigation()
-        let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
+        let inventory = SettingsScreenInventory()
+        inventory.update([.init(id: "example", frame: .init(width: 1512, height: 982),
+                                visibleFrame: .init(width: 1512, height: 950))])
+        let settings = SettingsView(host: host, inventory: inventory,
             previewExposure: SettingsPreviewExposure(), navigation: nav, domains: modules,
             applicationServices: AnyView(BundledDomainVersions()), dataStorage: AnyView(EmptyView()),
             placementChanged: {})
@@ -219,6 +240,17 @@ struct NativeWorkbenchTests {
         try await capture("settings")
         nav.page = .dimensions
         try await capture("look")
+        modules.permissions.start(presentAutomaticGuidance: false) { [] }
+        defer { modules.permissions.stop() }
+        for (page, key) in [(SettingsPage.displays, "sidebar"), (.lyrics, "musicprefs"), (.permissions, "privacy")] {
+            nav.page = page
+            if page == .permissions {
+                for _ in 0..<30 where modules.permissions.requirements.isEmpty {
+                    try await Task.sleep(for: .milliseconds(50))
+                }
+            }
+            try await capture(key)
+        }
         nav.exitSettings(availablePages: settings.availablePages)
         try await capture("returned")
         #expect(document(view) === editor)
@@ -251,27 +283,74 @@ struct NativeWorkbenchTests {
         nav.screenshotArchive.listMode = true
         try await capture("list")
         #endif
+        #if canImport(NearpaneLyricsModule) && DEBUG
+        try loadTrack(modules)
+        #endif
         nav.page = .lyricReader
         try await capture("lyrics")
         #if canImport(NearpaneLyricsModule) && DEBUG
         nav.lyricReading.update(query: "风")
         try await capture("find")
         #endif
-        let prefs = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks].map {
+        let prefs = [BuiltinCatalog.memo, BuiltinCatalog.screenshots, BuiltinCatalog.tasks].map {
             ModulePreference(id: $0, enabled: true)
         }
-        let selection = DualSurfaceSelection()
-        selection.presentAutomatically(BuiltinCatalog.tasks, favoriteIDs: Set(ids))
-        let boards = VStack(spacing: 8) {
-            DomainButtonBoard(host: host, selection: selection, preferences: prefs,
-                edge: .right, thickness: 240, settings: .init(), modules: modules,
-                captureSessionActive: false).frame(width: 240, height: 66)
-            TaskBoardCard(notebook: notebook)
-                .frame(width: 240, height: 235).surfaceCard(width: 240, settings: .init(), moduleID: BuiltinCatalog.tasks)
-        }.padding(14).background(Color(nsColor: .windowBackgroundColor))
-        let (boardPanel, board) = try await mounted(boards, size: CGSize(width: 268, height: 341))
-        defer { boardPanel.close() }
-        _ = try bitmap(board, name: "work-buttons")
+        func sample(_ name: String, _ id: String, _ height: CGFloat, _ content: AnyView,
+                    fourth: Bool = false, column: Bool = false) async throws {
+            let selected = DualSurfaceSelection()
+            if id != BuiltinCatalog.lyrics { selected.selectManually(id, favoriteIDs: Set(ids)) }
+            let board: AnyView
+            #if canImport(NearpaneTray)
+            if name == "taking" {
+                let grid = WorkbenchButtonGrid(count: 3, horizontal: false, thickness: 240, captureIndex: 1)
+                board = AnyView(TrayCaptureModeBoard(module: modules.tray, grid: grid)
+                    .controls(selected: .region)
+                    .frame(width: 240, height: grid.height)
+                    .background { SurfaceGlass(radius: 33, settings: DisplaySettings().glass, role: .controls) })
+            } else {
+                board = AnyView(regularBoard())
+            }
+            #else
+            board = AnyView(regularBoard())
+            #endif
+            func regularBoard() -> some View {
+                DomainButtonBoard(host: host, selection: selected, preferences: prefs, edge: .right,
+                    thickness: column ? WorkbenchViewport.columnWidth : 240, settings: .init(), modules: modules,
+                    captureSessionActive: false, showsDotShortcut: fourth, keyAlignment: column ? .center : .top)
+                    .frame(width: column ? WorkbenchViewport.columnWidth : 240,
+                           height: column ? 214 : WorkbenchViewport.columnWidth)
+            }
+            let panel = content.frame(width: 240, height: height).surfaceCard(width: 240, settings: .init(), moduleID: id)
+            let layout = Group {
+                if column { HStack(spacing: 8) { panel; board } }
+                else { VStack(spacing: 8) { board; panel } }
+            }.padding(14).background(Color(nsColor: .windowBackgroundColor))
+            let (window, surface) = try await mounted(layout, size: CGSize(
+                width: column ? 276 + WorkbenchViewport.columnWidth : 268, height: column ? 242 : 104 + height))
+            defer { window.close() }
+            try await Task.sleep(for: .milliseconds(200))
+            _ = try bitmap(surface, name: "work-" + name)
+        }
+        try await sample("buttons", BuiltinCatalog.tasks, 176, AnyView(TaskBoardCard(notebook: notebook)))
+        try await sample("four", BuiltinCatalog.tasks, 176, AnyView(TaskBoardCard(notebook: notebook)), fourth: true)
+        try await sample("pad", BuiltinCatalog.memo, 245, AnyView(QuickNotesCard(notebook: notebook)))
+        try await sample("vertical", BuiltinCatalog.memo, 214, AnyView(QuickNotesCard(notebook: notebook)), column: true)
+        #if canImport(NearpaneTray)
+        try await sample("taking", BuiltinCatalog.screenshots, 167,
+            AnyView(TraySurface(modules.tray, left: false, settings: .init(), imagesOnly: true)))
+        try await sample("tray", BuiltinCatalog.screenshots, 167,
+            AnyView(TraySurface(modules.tray, left: false, settings: .init(), imagesOnly: true)))
+        #endif
+        #if canImport(NearpaneLyricsModule) && DEBUG
+        try loadTrack(modules)
+        let music = try #require(modules.lyrics)
+        try await sample("musicboard", BuiltinCatalog.lyrics, max(110, music.height),
+            AnyView(HostLyricsCard(lyrics: music)))
+        #endif
+        nav.page = .modules
+        let (darkPanel, darkView) = try await mounted(settings, size: CGSize(width: 940, height: 660), dark: true)
+        defer { darkPanel.close() }
+        _ = try bitmap(darkView, name: "work-darkmodules")
         nav.page = .tasksArchive
         let (smallPanel, small) = try await mounted(settings, size: CGSize(width: 740, height: 520), dark: true)
         defer { smallPanel.close() }

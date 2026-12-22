@@ -131,7 +131,6 @@ struct TaskBoardCard: View {
                         }
                     }
                 }
-                Divider().opacity(0.58)
                 HStack(spacing: 6) {
                     Button {
                         NotebookTextEditor.finishMarkedText()
@@ -166,17 +165,19 @@ struct TaskBoardRow: View {
     let task: SidebarNotebook.Record
     let width: Double
     var isSidebar = true
+    var compact = false
     var completedOnly = false
     var focusRequest = 0
     var onFocusAcquired: () -> Void = {}
     var onFocusChanged: (Bool) -> Void = { _ in }
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityEnabled) private var accessibilityEnabled
     @TaskBoardState private var hover = false
     @TaskBoardState var editorSession = NotebookTextEditor.Session()
 
     var body: some View {
         let editorWidth = max(1, width - 60)
-        let layout = SidebarNotebook.taskRowLayout(task.body, width: editorWidth, isSidebar: isSidebar)
+        let layout = SidebarNotebook.taskRowLayout(task.body, width: editorWidth, isSidebar: isSidebar, compact: compact)
         HStack(alignment: .top, spacing: 6) {
             NativeActionButton(symbol: task.isCompleted ? "checkmark.circle.fill" : "circle",
                 label: task.isCompleted ? "取消完成" : "完成待办",
@@ -190,7 +191,7 @@ struct TaskBoardRow: View {
                 identifier: "task-board-editor-" + task.id.uuidString,
                 accessibilityHelp: isSidebar ? nil : (task.localDayKey ?? "日期不详"),
                 isSidebarEditor: isSidebar,
-                fontSize: 13, lineSpacing: 1,
+                fontSize: SidebarNotebook.taskFontSize(width: editorWidth, isSidebar: isSidebar, compact: compact), lineSpacing: 1,
                 foreground: task.isCompleted && !completedOnly ? SidebarTextColor.secondary : SidebarTextColor.primary,
                 focusRequest: focusRequest,
                 onFocusChanged: { [onFocusAcquired, onFocusChanged] editing in
@@ -217,10 +218,11 @@ struct TaskBoardRow: View {
                     return notebook.taskRecovery.delete(task.id)
                 })
                 .frame(width: 24, height: 28)
-                .opacity(hover || accessibilityEnabled ? 1 : 0.46)
+                .opacity(hover || accessibilityEnabled || contrast == .increased ? 1 : 0.28)
         }
+        .padding(.vertical, isSidebar ? 3 : compact ? 6 : 12)
+        .contentShape(Rectangle())
         .onHover { hover = $0 }
-        .padding(.vertical, isSidebar ? 3 : 6)
         .overlay(alignment: .bottom) {
             Divider().padding(.leading, 30).opacity(0.42).allowsHitTesting(false)
         }

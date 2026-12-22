@@ -182,6 +182,8 @@ struct ModuleManagementView: View {
 }
 
 private struct ModuleManagementRow: View {
+    @Environment(\.workbenchCompact) private var compact
+    private var previewHeight: CGFloat { compact ? 74 : 94 }
     let host: HostSession
     let modules: EmbeddedModules?
     let switches: ModuleSwitchCoordinator
@@ -242,10 +244,20 @@ private struct ModuleManagementRow: View {
                 }
             }
             if enabled {
-                preview
-                    .frame(maxWidth: .infinity, minHeight: 74, maxHeight: 74, alignment: .leading)
-                    .clipped().accessibilityElement(children: .combine)
-                    .allowsHitTesting(false)
+                if hasDestination && (manifest.id == BuiltinCatalog.memo || manifest.id == BuiltinCatalog.screenshots) {
+                    Button { if hasDestination { open(manifest.id) } } label: {
+                        previewBody.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(manifest.id == BuiltinCatalog.memo ? "继续写作" : "查看截图仓库")
+                    .accessibilityIdentifier("module-preview-" + manifest.id)
+                } else {
+                    previewBody.background {
+                        if manifest.id == BuiltinCatalog.tasks, let notebook = modules?.notebook {
+                            TaskUndoContext(history: notebook.taskRecovery)
+                        }
+                    }
+                }
             }
             HStack(spacing: 6) {
                 if movable {
@@ -256,8 +268,9 @@ private struct ModuleManagementRow: View {
                                 .padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
                         }
                         .help("拖动调整按钮顺序").accessibilityLabel("拖动调整按钮顺序")
-                } else if enabled && manifest.id == BuiltinCatalog.lyrics {
-                    Text("播放时自动显示").font(.caption).foregroundStyle(.secondary)
+                }
+                if enabled, manifest.id == BuiltinCatalog.tasks, let notebook = modules?.notebook {
+                    TaskRecoveryNotice(notebook: notebook)
                 }
                 Spacer(minLength: 0)
                 if let openHistory {
@@ -316,6 +329,11 @@ private struct ModuleManagementRow: View {
         } isTargeted: { targeted = movable && $0 }
     }
 
+    private var previewBody: some View {
+        preview.frame(maxWidth: .infinity, minHeight: previewHeight, maxHeight: previewHeight, alignment: .leading)
+            .clipped()
+    }
+
     @ViewBuilder private var preview: some View {
         if let modules {
             switch manifest.id {
@@ -324,18 +342,30 @@ private struct ModuleManagementRow: View {
                 if notebook.readable {
                     let excerpt = notebook.continuousText.suffix(240).split(separator: "\n").suffix(3)
                     Text(excerpt.isEmpty ? "还没有记录" : excerpt.joined(separator: "\n"))
-                        .lineSpacing(6).lineLimit(3).font(.system(size: 13))
+                        .lineSpacing(6).lineLimit(compact ? 3 : 4).font(.system(size: 13))
                 } else { Text("暂时无法读取").foregroundStyle(.secondary) }
             case BuiltinCatalog.tasks:
-                let tasks = modules.notebook.currentTasks.prefix(3)
-                if !modules.notebook.readable { Text("暂时无法读取").foregroundStyle(.secondary) }
+                let notebook = modules.notebook
+                let tasks = Array(notebook.currentTasks.lazy.filter { !$0.isEmpty }.prefix(3))
+                if !notebook.readable { Text("暂时无法读取").foregroundStyle(.secondary) }
                 else if tasks.isEmpty { Text("没有未完成的待办").foregroundStyle(.secondary) }
                 else {
-                    VStack(alignment: .leading, spacing: 7) {
+                    VStack(alignment: .leading, spacing: compact ? 0 : 3) {
                         ForEach(tasks) { task in
-                            HStack(spacing: 8) {
-                                Image(systemName: "circle").foregroundStyle(.secondary)
-                                Text(task.body).lineLimit(1)
+                            HStack(spacing: 6) {
+                                NativeActionButton(symbol: "circle", label: "标为完成，" + task.body,
+                                    identifier: "module-complete-" + task.id.uuidString, symbolSize: 15,
+                                    windowAction: { window in
+                                        // A delayed press must never reopen an already finished task.
+                                        guard let live = notebook.record(task.id), !live.isEmpty,
+                                              !live.isCompleted, hasDestination else { return false }
+                                        NotebookTextEditor.finishMarkedText(matching: { $0 == "task-board-editor-" + task.id.uuidString })
+                                        notebook.taskRecovery.takeFocus(in: window)
+                                        return notebook.taskRecovery.toggleCompletion(task.id)
+                                    })
+                                    .frame(width: 24, height: compact ? 24 : 28)
+                                    .disabled(!hasDestination)
+                                Text(task.body).lineLimit(1).accessibilityHidden(true)
                             }
                         }
                     }
@@ -418,7 +448,13 @@ private struct ModuleManagementRow: View {
                     Text(manifest.summary).font(.system(size: 11)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true).lineLimit(2)
                 } else if manifest.id == BuiltinCatalog.tasks, let notebook = modules?.notebook, notebook.readable {
-                    Text("\(notebook.currentTasks.count) 项未完成").font(.caption).foregroundStyle(.secondary)
+                    Text("\(notebook.currentTasks.filter { !$0.isEmpty }.count) 项未完成").font(.caption).foregroundStyle(.secondary)
+                } else if manifest.id == BuiltinCatalog.memo {
+                    Text("连续记录").font(.caption).foregroundStyle(.secondary)
+                } else if manifest.id == BuiltinCatalog.screenshots {
+                    Text("最近截图").font(.caption).foregroundStyle(.secondary)
+                } else if manifest.id == BuiltinCatalog.lyrics {
+                    Text("播放时自动显示").font(.caption).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 2)

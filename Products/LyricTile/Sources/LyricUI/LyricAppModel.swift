@@ -124,6 +124,7 @@ public final class LyricAppModel: ObservableObject {
         precondition(!ownsSession && startBarrier == nil && updateTask == nil)
         cancelLyricRequest(); cancelCandidateSearch(); cancelAdjustment()
         snapshot = value; self.document = document
+        artwork = value.artwork.flatMap { NSImage(data: $0) }
         retainedPausedPositionMS = value.state == .paused ? projectedPosition() : nil
         isResolving = false; lyricFailure = nil
         refreshFrame()
