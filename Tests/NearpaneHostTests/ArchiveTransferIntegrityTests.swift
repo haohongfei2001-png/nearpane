@@ -44,6 +44,61 @@ struct ArchiveTransferIntegrityTests {
     }
 
     #if DEBUG
+    @MainActor @Test(arguments: ["confirm", "cancel", "hide", "switch", "index", "target", "corrupt"])
+    func recoveryChecksTheSelectedCopyAndDestinationAfterReview(_ action: String) async throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: base) }
+        let root = base.appendingPathComponent("live/Nearpane")
+        let target = base.appendingPathComponent("copies")
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        try fm.createDirectory(at: target, withIntermediateDirectories: true)
+        let name = "host-configuration.json"
+        let original = root.appendingPathComponent(name)
+        try Data("before".utf8).write(to: original)
+        let archive = PersonalArchive(root: root)
+        let source = try archive.backup(to: base)
+        try Data("active".utf8).write(to: original)
+        let panel = NearpaneDataPanel()
+        defer { panel.hide() }
+        panel.configure(root: root) { true }
+        panel.testPicker = { destination, finish in finish(destination ? target : source) }
+        func drain() async throws {
+            for _ in 0..<500 where panel.busy { try await Task.sleep(for: .milliseconds(5)) }
+            try #require(!panel.busy)
+        }
+        panel.recover()
+        try await drain()
+        let review = try #require(panel.recoveryPreview)
+        #expect(review.report.count(.settings) == 1 && review.report.size == 6)
+        #expect(review.counts.contains("主程序设置 1") && review.report.count(.speech) == 0)
+        #expect(!panel.isTransferring)
+        #expect(try fm.contentsOfDirectory(atPath: target.path).isEmpty)
+        switch action {
+        case "cancel": panel.dismissRecovery()
+        case "hide": panel.concealForPresentation()
+        case "switch": panel.configure(root: root) { true }
+        case "index":
+            let index = source.appendingPathComponent("Nearpane-Backup.json")
+            try Data(contentsOf: index).write(to: index, options: .atomic)
+        case "target":
+            try fm.moveItem(at: target, to: base.appendingPathComponent("old"))
+            try fm.createDirectory(at: target, withIntermediateDirectories: false)
+        case "corrupt": try Data("edited".utf8).write(to: source.appendingPathComponent("Nearpane/" + name))
+        default: break
+        }
+        panel.confirmRecovery()
+        panel.confirmRecovery()
+        try await drain()
+        #expect(panel.recoveryPreview == nil)
+        let copies = try fm.contentsOfDirectory(at: target, includingPropertiesForKeys: nil)
+        if action == "confirm" {
+            try #require(copies.count == 1)
+            #expect(try Data(contentsOf: copies[0].appendingPathComponent("Nearpane/" + name)) == Data("before".utf8))
+        } else { #expect(copies.isEmpty) }
+        #expect(try Data(contentsOf: original) == Data("active".utf8))
+    }
+
     @MainActor @Test(arguments: [true, false])
     func aDismissedDirectorySheetCannotWriteOrReopenAfterConcealment(privacy: Bool) throws {
         try fixture { source, target in

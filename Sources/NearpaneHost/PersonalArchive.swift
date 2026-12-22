@@ -301,7 +301,8 @@ struct PersonalArchive: Sendable {
         return try transfer(from: self, destination: target, expected: nil, speech: (supplemental, files))
     }
 
-    private struct RecoverySource {
+    private struct RecoverySource: Sendable {
+        let created: Date
         let version: Int
         let files: [String: String]
         let index: Item
@@ -313,16 +314,79 @@ struct PersonalArchive: Sendable {
 
     /// Recover into a new private directory, not live stores. Enumerate the allowed
     /// locations ourselves; never use paths supplied by an external manifest.
-    func recover(_ source: URL, to destination: URL) throws -> URL {
+    private static func readIndex(_ source: URL) throws -> RecoverySource {
         guard let dir = try Self.metadata(source), dir.st_mode & S_IFMT == S_IFDIR else { throw Failure.invalid }
         let url = source.appendingPathComponent(Self.index)
         guard let index = try Self.metadata(url), index.st_mode & S_IFMT == S_IFREG,
-              index.st_size > 0, index.st_size <= 64 * 1024 * 1024,
-              let manifest = try? JSONDecoder().decode(Manifest.self, from: Data(contentsOf: url)),
-              [1, 2].contains(manifest.version), !manifest.files.isEmpty else { throw Failure.invalid }
-        return try transfer(from: PersonalArchive(root: source.appendingPathComponent("Nearpane")),
-                            destination: destination, expected: RecoverySource(
-                                version: manifest.version, files: manifest.files, index: Item(group: .settings, path: Self.index, info: index)))
+              index.st_size > 0, index.st_size <= 64 * 1024 * 1024 else { throw Failure.invalid }
+        let stamp = Item(group: .settings, path: Self.index, info: index)
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { throw Failure.invalid }
+        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? file.close() }
+        var info = stat()
+        guard fstat(fd, &info) == 0, Item(group: .settings, path: Self.index, info: info) == stamp,
+              let data = try file.read(upToCount: Int(index.st_size) + 1), data.count == index.st_size,
+              fstat(fd, &info) == 0, Item(group: .settings, path: Self.index, info: info) == stamp,
+              let manifest = try? JSONDecoder().decode(Manifest.self, from: data),
+              [1, 2].contains(manifest.version), !manifest.files.isEmpty,
+              manifest.created.timeIntervalSinceReferenceDate.isFinite else { throw Failure.invalid }
+        return RecoverySource(created: manifest.created, version: manifest.version, files: manifest.files, index: stamp)
+    }
+
+    struct Preview: Sendable {
+        let source, target: URL
+        let created: Date
+        let report: Report
+        fileprivate let index: Item
+        fileprivate let device: dev_t
+        fileprivate let inode: UInt64
+
+        var counts: String {
+            Group.allCases.compactMap { group in
+                let count = report.count(group)
+                return count > 0 ? group.rawValue + " " + String(count) : nil
+            }.joined(separator: "、")
+        }
+    }
+
+    private func list(speech: Bool) throws -> [Item] {
+        try report().items + (speech ? Self.speechFiles(in: support) : [])
+    }
+
+    /// Inspect only the index and metadata before confirmation. Re-read the
+    /// selected index on confirmation; hashes are verified by the transfer.
+    func preview(_ source: URL, to destination: URL) throws -> Preview {
+        let target = destination.resolvingSymlinksInPath().standardizedFileURL
+        try validateTarget(target, excluding: [source])
+        guard let directory = try Self.metadata(target), directory.st_mode & S_IFMT == S_IFDIR else {
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        let index = try Self.readIndex(source)
+        let original = Self(root: source.appendingPathComponent("Nearpane"))
+        let items = try original.list(speech: index.version == 2)
+        guard Set(index.files.keys) == Set(items.map(\.path)), try original.matchesIndex(index) else { throw Failure.invalid }
+        let sidecars = try original.journalStamps(liveDatabase: false)
+        guard sidecars.isEmpty || (index.files[Self.database] != nil && sidecars.allSatisfy({ $0.path == Self.database + "-shm" }))
+        else { throw Failure.invalid }
+        let report = Report(items: items, free: try capacity(target))
+        try Self.checkSpace(required: report.size, available: report.free)
+        return Preview(source: source, target: target, created: index.created, report: report, index: index.index,
+                       device: directory.st_dev, inode: directory.st_ino)
+    }
+
+    func recover(_ preview: Preview) throws -> URL {
+        guard let dir = try Self.metadata(preview.target), dir.st_mode & S_IFMT == S_IFDIR,
+              dir.st_dev == preview.device, dir.st_ino == preview.inode else { throw Failure.changed }
+        let expected = try Self.readIndex(preview.source)
+        guard expected.index == preview.index else { throw Failure.changed }
+        return try transfer(from: Self(root: preview.source.appendingPathComponent("Nearpane")),
+                            destination: preview.target, expected: expected)
+    }
+
+    func recover(_ source: URL, to destination: URL) throws -> URL {
+        try transfer(from: Self(root: source.appendingPathComponent("Nearpane")),
+                     destination: destination, expected: Self.readIndex(source))
     }
 
     // A live WAL can hold committed changes without touching the main file.
@@ -369,10 +433,7 @@ struct PersonalArchive: Sendable {
         try validateTarget(target, excluding: expected == nil ? [] : [original.support])
         let restoresSpeech = expected?.version == 2
         let withSpeech = restoresSpeech || speech != nil
-        func list(_ source: Self, speech: Bool) throws -> [Item] {
-            try source.report().items + (speech ? Self.speechFiles(in: source.support) : [])
-        }
-        let before = Report(items: try list(original, speech: restoresSpeech), free: nil)
+        let before = Report(items: try original.list(speech: restoresSpeech), free: nil)
         let hasDatabase = before.items.contains { $0.path == Self.database }
         let live = expected == nil && hasDatabase
         let journal = try original.journalStamps(liveDatabase: live)
@@ -440,10 +501,10 @@ struct PersonalArchive: Sendable {
         // Validate the destination as well. Earlier files may have changed while
         // copying later ones. Recheck descriptor stamps without rehashing all media.
         let staged = PersonalArchive(root: stage.appendingPathComponent("Nearpane"))
-        guard try list(original, speech: restoresSpeech) == before.items,
+        guard try original.list(speech: restoresSpeech) == before.items,
               try original.journalStamps(liveDatabase: live) == journal,
               try original.matchesIndex(expected),
-              try list(staged, speech: withSpeech) == verified,
+              try staged.list(speech: withSpeech) == verified,
               try staged.journalStamps(liveDatabase: false).isEmpty,
               let info = try Self.metadata(index), info.st_mode & S_IFMT == S_IFREG,
               info.st_size == data.count, try Data(contentsOf: index) == data else { throw Failure.changed }

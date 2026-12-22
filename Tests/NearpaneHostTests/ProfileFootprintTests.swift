@@ -32,33 +32,50 @@ struct ProfileFootprintTests {
         host.layoutSubtreeIfNeeded()
         host.displayIfNeeded()
         try #require(!model.busy && model.diskUsage == nil)
-        var pressed = false
-        var trace = Set<String>()
-        outer: for y in stride(from: 4, to: 780, by: 8) {
-            for x in [33, 43, 65, 100, 155] {
-                let screen = panel.convertPoint(toScreen: host.convert(CGPoint(x: x, y: y), to: nil))
-                guard let hit = host.accessibilityHitTest(screen) as? NSObject else { continue }
-                func value(_ name: String) -> String? {
-                    let action = NSSelectorFromString(name)
-                    guard hit.responds(to: action) else { return nil }
-                    return hit.perform(action)?.takeUnretainedValue() as? String
-                }
-                let id = value("accessibilityIdentifier") ?? ""
-                let role = value("accessibilityRole") ?? ""
-                trace.insert(role + "/" + id)
-                guard id == "storage-profile-usage" else { continue }
-                let press = NSSelectorFromString("accessibilityPerformPress")
-                guard hit.responds(to: press) else { continue }
-                typealias Press = @convention(c) (AnyObject, Selector) -> Bool
-                if unsafeBitCast(hit.method(for: press), to: Press.self)(hit, press) {
-                    pressed = true
-                    break outer
+        func press(_ identifier: String) throws {
+            var pressed = false
+            var trace = Set<String>()
+            outer: for y in stride(from: 4, to: 780, by: 8) {
+                for x in [33, 43, 65, 100, 155, width - 76, width - 100] {
+                    let screen = panel.convertPoint(toScreen: host.convert(CGPoint(x: x, y: y), to: nil))
+                    guard let hit = host.accessibilityHitTest(screen) as? NSObject else { continue }
+                    func value(_ name: String) -> String? {
+                        let action = NSSelectorFromString(name)
+                        guard hit.responds(to: action) else { return nil }
+                        return hit.perform(action)?.takeUnretainedValue() as? String
+                    }
+                    let id = value("accessibilityIdentifier") ?? ""
+                    let role = value("accessibilityRole") ?? ""
+                    trace.insert(role + "/" + id)
+                    guard id == identifier else { continue }
+                    let press = NSSelectorFromString("accessibilityPerformPress")
+                    guard hit.responds(to: press) else { continue }
+                    typealias Press = @convention(c) (AnyObject, Selector) -> Bool
+                    if unsafeBitCast(hit.method(for: press), to: Press.self)(hit, press) {
+                        pressed = true
+                        break outer
+                    }
                 }
             }
+            try #require(pressed, "Accessible controls \(trace)")
         }
-        try #require(pressed, "Accessible controls \(trace)")
+        try press("storage-profile-usage")
         for _ in 0..<150 where model.diskUsage == nil { try await Task.sleep(for: .milliseconds(10)) }
         #expect(model.diskUsage?.groups[.other]?.count == 1)
+        let backup = try PersonalArchive(root: root).backup(to: temp)
+        let target = temp.appendingPathComponent("selected")
+        try fm.createDirectory(at: target, withIntermediateDirectories: false)
+        model.testPicker = { destination, finish in finish(destination ? target : backup) }
+        model.recover()
+        for _ in 0..<150 where model.recoveryPreview == nil { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(model.recoveryPreview != nil)
+        try await Task.sleep(for: .milliseconds(150))
+        host.layoutSubtreeIfNeeded()
+        host.displayIfNeeded()
+        try press("storage-confirm-recovery")
+        for _ in 0..<300 where model.busy { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.recoveryPreview == nil && model.transferMessage.contains("已取回独立副本"))
+        #expect(try fm.contentsOfDirectory(atPath: target.path).count == 1)
         #expect(panel.isVisible && !panel.isKeyWindow && !panel.isMainWindow && !screens.intersects(panel.frame))
     }
 

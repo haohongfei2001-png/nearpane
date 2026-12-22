@@ -45,6 +45,8 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     }
     @Published fileprivate var report: PersonalArchive.Report?
     @Published private(set) var diskUsage: ProfileFootprint?
+    @Published private(set) var recoveryPreview: PersonalArchive.Preview?
+    @Published private(set) var inspectingCopy = false
     @Published private(set) var measuring = false
     @Published private(set) var busy = false
     @Published fileprivate var status = ""
@@ -163,6 +165,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 
     func leavePage() {
         dismissPicker()
+        recoveryPreview = nil
 #if canImport(NearpaneVoice)
         // Speech is an explicit one-time choice, not a saved preference.
         if voicePlan != nil { voicePlan = nil; message("") }
@@ -192,6 +195,8 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         historyChange = nil
         dismissPicker()
         report = nil
+        recoveryPreview = nil
+        inspectingCopy = false
         diskUsage = nil
         measuring = false
         result = nil
@@ -211,9 +216,9 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 
     fileprivate var canCancelTransfer: Bool {
 #if canImport(NearpaneVoice)
-        isTransferring || planningVoice || measuring
+        isTransferring || planningVoice || measuring || inspectingCopy
 #else
-        isTransferring || measuring
+        isTransferring || measuring || inspectingCopy
 #endif
     }
 
@@ -282,6 +287,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
                     isTransferring = false
                     operation = nil
                     measuring = false
+                    inspectingCopy = false
 #if canImport(NearpaneVoice)
                     planningVoice = false
 #endif
@@ -420,14 +426,29 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 #endif
         choose("选择包含 Nearpane-Backup.json 的备份文件夹。", "选择备份", destination: false) { source in
             self.choose("将资料取回到一个新文件夹。不会替换当前资料。", "取回副本", destination: true) { destination in
-                self.run("正在校验并取回副本…", transferring: true, work: {
-                    try archive.recover(source, to: destination)
-                }) { final in
-                    self.result = final
-                    let speech = FileManager.default.fileExists(atPath: final.appendingPathComponent("VoiceExport").path)
-                    self.message(speech ? "已取回独立副本。转写与所选原音在 VoiceExport 中，未导入当前资料库。" : "已取回独立副本。当前应用中的内容未改变。")
+                guard !self.busy, self.mayWrite() else { return }
+                self.inspectingCopy = true
+                self.run("正在读取备份清单…", transferring: false, work: {
+                    try archive.preview(source, to: destination)
+                }) { preview in
+                    self.recoveryPreview = preview
+                    self.message("")
                 }
             }
+        }
+    }
+
+    func dismissRecovery() { recoveryPreview = nil }
+
+    func confirmRecovery() {
+        guard let archive, let preview = recoveryPreview, !busy, mayWrite() else { return }
+        recoveryPreview = nil
+        run("正在校验并取回副本…", transferring: true, work: {
+            try archive.recover(preview)
+        }) { final in
+            self.result = final
+            let speech = preview.report.count(.speech) > 0
+            self.message(speech ? "已取回独立副本。转写与所选原音在 VoiceExport 中，未导入当前资料库。" : "已取回独立副本。当前应用中的内容未改变。")
         }
     }
 }
@@ -439,7 +460,42 @@ private struct DataStorageView: View {
     @StorageState private var showingDisk = false
     @StorageState private var confirmingClear = false
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if let preview = model.recoveryPreview {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("取回备份副本").font(.headline)
+                Text(preview.created.formatted(date: .abbreviated, time: .shortened))
+                    .foregroundStyle(.secondary)
+                GroupBox {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("来源 · " + preview.source.path).textSelection(.enabled)
+                        Text("保存到 · " + preview.target.path).textSelection(.enabled)
+                        Divider()
+                        Text("文件数 · " + preview.counts)
+                        let size = ByteCountFormatter.string(fromByteCount: preview.report.size, countStyle: .file)
+                        let free = preview.report.free.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }
+                        Text("副本约 " + size + (free.map { "，目标磁盘可用 " + $0 } ?? ""))
+                            .monospacedDigit()
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                }
+                Text(preview.report.count(.speech) > 0
+                    ? "语音另存为独立文件，不含草稿和历史修订。"
+                    : "这份备份不含语音。")
+                Text("确认后逐项校验，在目标位置新建独立文件夹。当前笔记、设置和登录状态不变。")
+                    .foregroundStyle(.secondary)
+                HStack {
+                    Button("返回") { model.dismissRecovery() }
+                    Spacer()
+                    Button("校验并取回副本") { model.confirmRecovery() }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("storage-confirm-recovery")
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 26).padding(.bottom, 22)
+        } else { inventory }
+    }
+
+    private var inventory: some View {
         VStack(alignment: .leading, spacing: 15) {
             HStack {
                 Text("可备份资料").font(.headline)
