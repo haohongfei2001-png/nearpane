@@ -168,6 +168,58 @@ struct ArchiveTransferIntegrityTests {
         }
     }
 
+    enum LateEdit { case source, copy, manifest }
+
+    @Test(arguments: [LateEdit.source, .copy, .manifest], [false, true])
+    func editsAfterCopyCannotPublishStaleSettings(_ edit: LateEdit, recovering: Bool) throws {
+        try fixture { source, target in
+            let fm = FileManager.default
+            let root = source.appendingPathComponent("Nearpane")
+            try fm.createDirectory(at: root, withIntermediateDirectories: false)
+            let path = "Nearpane/host-configuration.json"
+            let settings = source.appendingPathComponent(path)
+            let first = Data(#"{"side":"left"}"#.utf8)
+            let second = Data(#"{"side":"east"}"#.utf8)
+            let timestamp = Date(timeIntervalSince1970: 1_700_000_000)
+            try first.write(to: settings)
+            try fm.setAttributes([.modificationDate: timestamp], ofItemAtPath: settings.path)
+            let plain = PersonalArchive(root: root)
+            let input = recovering ? try plain.backup(to: target) : source
+            let initial = try fm.contentsOfDirectory(atPath: target.path)
+            let concurrent = PersonalArchive(root: root) { destination in
+                let fm = FileManager.default
+                // The final capacity check runs after copying and hashing the last item.
+                guard let stage = try fm.contentsOfDirectory(at: destination, includingPropertiesForKeys: nil)
+                    .first(where: { $0.lastPathComponent.hasPrefix(".nearpane-staging-") }) else { return Int64.max }
+                let item = (edit == .source ? input : stage).appendingPathComponent(path)
+                if edit == .manifest {
+                    let index = stage.appendingPathComponent("Nearpane-Backup.json")
+                    var bytes = try Data(contentsOf: index)
+                    try #require(!bytes.isEmpty)
+                    bytes[0] = 0
+                    try bytes.write(to: index)
+                } else {
+                    let handle = try FileHandle(forWritingTo: item)
+                    try handle.write(contentsOf: second)
+                    try handle.close()
+                    // Sync tools can restore the original timestamp after an in-place edit.
+                    try fm.setAttributes([.modificationDate: timestamp], ofItemAtPath: item.path)
+                }
+                return Int64.max
+            }
+            #expect(throws: PersonalArchive.Failure.changed) {
+                if recovering { _ = try concurrent.recover(input, to: target) }
+                else { _ = try concurrent.backup(to: target) }
+            }
+            #expect(try fm.contentsOfDirectory(atPath: target.path) == initial)
+            let current = !recovering && edit == .source ? second : first
+            #expect(try Data(contentsOf: settings) == current)
+            let retry = try plain.backup(to: target)
+            let copy = try plain.recover(retry, to: target)
+            #expect(try Data(contentsOf: copy.appendingPathComponent(path)) == current)
+        }
+    }
+
     @Test func commitAfterIndexCopyInvalidatesBackupEvenWhenOnlyWalChanges() throws {
         try fixture { source, target in
             let path = source.appendingPathComponent("Riftlet/queue.sqlite").path

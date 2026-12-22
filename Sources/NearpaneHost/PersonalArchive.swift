@@ -14,8 +14,23 @@ struct PersonalArchive: Sendable {
         let group: Group
         let path: String
         let size: Int64
-        let inode: UInt64
-        let seconds: Int, nanos: Int
+        private let device: dev_t
+        private let inode: UInt64
+        private let seconds: Int, nanos: Int
+        private let changeSeconds: Int, changeNanos: Int
+
+        init(group: Group, path: String, info: stat) {
+            self.group = group
+            self.path = path
+            size = info.st_size
+            device = info.st_dev
+            inode = info.st_ino
+            seconds = info.st_mtimespec.tv_sec
+            nanos = info.st_mtimespec.tv_nsec
+            // A sync client can preserve mtime even after changing bytes in place.
+            changeSeconds = info.st_ctimespec.tv_sec
+            changeNanos = info.st_ctimespec.tv_nsec
+        }
     }
     struct Report: Sendable {
         let items: [Item]
@@ -104,8 +119,7 @@ struct PersonalArchive: Sendable {
                     try collect(path + "/" + name, group, tree: true)
                 }
             } else {
-                items.append(Item(group: group, path: path, size: s.st_size, inode: s.st_ino,
-                                  seconds: s.st_mtimespec.tv_sec, nanos: s.st_mtimespec.tv_nsec))
+                items.append(Item(group: group, path: path, info: s))
             }
         }
         if let folder = try folder(.notes) {
@@ -140,7 +154,7 @@ struct PersonalArchive: Sendable {
         return Report(items: items.sorted { $0.path < $1.path }, free: Self.available(root))
     }
 
-    private static func digest(_ url: URL) throws -> String {
+    private static func digest(_ url: URL, entry: Item) throws -> (hash: String, item: Item) {
         let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
         guard fd >= 0 else { throw Failure.changed }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
@@ -152,7 +166,7 @@ struct PersonalArchive: Sendable {
             try Task.checkCancellation()
             hash.update(data: data)
         }
-        return Data(hash.finalize()).base64EncodedString()
+        return (Data(hash.finalize()).base64EncodedString(), Item(group: entry.group, path: entry.path, info: s))
     }
 
     // Copy committed WAL content through SQLite rather than picking up a torn trio
@@ -211,8 +225,7 @@ struct PersonalArchive: Sendable {
         guard let s = try Self.metadata(support.appendingPathComponent(path)) else { return nil }
         guard s.st_mode & S_IFMT == S_IFREG else { throw Failure.unsafe }
         guard s.st_size > 0 else { return nil }
-        return Item(group: .pictures, path: path, size: s.st_size, inode: s.st_ino,
-                    seconds: s.st_mtimespec.tv_sec, nanos: s.st_mtimespec.tv_nsec)
+        return Item(group: .pictures, path: path, info: s)
     }
 
     private func transfer(from original: Self, destination: URL, expected: [String: String]?) throws -> URL {
@@ -243,6 +256,7 @@ struct PersonalArchive: Sendable {
         try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? fm.removeItem(at: stage) }
         var digests: [String: String] = [:]
+        var verified: [Item] = []
         var copiedSinceCheck: Int64 = 0
         for (offset, entry) in before.items.enumerated() {
             try Task.checkCancellation()
@@ -253,26 +267,37 @@ struct PersonalArchive: Sendable {
             let input = original.support.appendingPathComponent(entry.path)
             let output = stage.appendingPathComponent(entry.path)
             try fm.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
+            var sourceHash: String?
             if entry.path == Self.database && expected == nil {
                 try Self.snapshotDatabase(input, to: output)
-                digests[entry.path] = try Self.digest(output)
             } else {
-                let hash = try Self.digest(input)
-                if let expected, hash != expected[entry.path] { throw Failure.invalid }
+                let source = try Self.digest(input, entry: entry)
+                guard source.item == entry else { throw Failure.changed }
+                if let expected, source.hash != expected[entry.path] { throw Failure.invalid }
+                sourceHash = source.hash
                 try fm.copyItem(at: input, to: output)
-                guard try Self.digest(output) == hash else { throw Failure.changed }
-                digests[entry.path] = hash
             }
+            let copy = try Self.digest(output, entry: entry)
+            if let sourceHash, copy.hash != sourceHash { throw Failure.changed }
+            digests[entry.path] = copy.hash
+            verified.append(copy.item)
             remaining -= entry.size
             copiedSinceCheck += entry.size
         }
         let manifest = Manifest(version: 1, created: Date(), files: digests)
         let data = try JSONEncoder().encode(manifest)
         guard data.count <= 64 * 1024 * 1024 else { throw Failure.invalid }
-        try data.write(to: stage.appendingPathComponent(Self.index), options: .withoutOverwriting)
+        let index = stage.appendingPathComponent(Self.index)
+        try data.write(to: index, options: .withoutOverwriting)
         try Self.checkSpace(required: 0, available: capacity(target))
+        // Validate the destination as well. Earlier files may have changed while
+        // copying later ones. Recheck descriptor stamps without rehashing all media.
+        let staged = PersonalArchive(root: stage.appendingPathComponent("Nearpane"))
         guard try original.report().items == before.items,
-              try original.journalStamp() == journal else { throw Failure.changed }
+              try original.journalStamp() == journal,
+              try staged.report().items == verified, try staged.journalStamp() == nil,
+              let info = try Self.metadata(index), info.st_mode & S_IFMT == S_IFREG,
+              info.st_size == data.count, try Data(contentsOf: index) == data else { throw Failure.changed }
         try Task.checkCancellation()
         let date = Date().ISO8601Format().replacingOccurrences(of: ":", with: "-")
         let name = (expected == nil ? "Nearpane Backup " : "Nearpane Recovered ") + date + "-" + id.prefix(8)
