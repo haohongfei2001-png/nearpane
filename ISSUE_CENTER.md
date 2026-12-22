@@ -247,6 +247,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-DATA / DOWNGRADE · [fad72fab](https://github.com/haohongfei2001-png/nearpane/commit/fad72fab)**　取回时源清单被换、残留索引日志曾误报成功。现复核清单和旁文件，兼容旧副本的独立 SHM，目标不生成 SHM。新增用例修前 13 项断言失败，修后相关 85 项通过。Mac 全套 2195 项含 5 跳过、dot 18 项及工程整包通过。隔离编译 141→140（ecd51056）→141 的 HostSession 和笔记存储，旧版续写、调整模块后核对笔记与待办 ID、文字、顺序、启停、固定、时区等一致。共用同一锁定的 QueueStore 另测两次写入、重开与两张图片校验，库版本 4。未覆盖签名整包降级或其他库版本。云端 [51146312308](https://github.com/haohongfei2001-png/nearpane/actions/runs/51146312308) 未获 ARM 机器。
+
 **NP-020-DOT-SIZE · [13b95691](https://github.com/haohongfei2001-png/nearpane/commit/13b95691)**　收起时登录、加载慢及错误提示曾留住本地提示栏进程。现在 1.2 秒内复用，之后只释放提示栏。Mac 隐藏窗口、模拟切板、真实 Electron 渲染，旧进程仍占 91152 KiB 工作集，修复后两轮均退出，返回 87/100 ms 提示栏就绪，网页进程、选区、草稿及附件字节不变。源码和调试包各 18 项通过，真实账号总内存未测。
 
 **NP-020-ARCHIVES / TASK-FOCUS · [b928202c](https://github.com/haohongfei2001-png/nearpane/commit/b928202c)**　清空搜索至界面刷新之间，旧输入法回调能重新打开截图检索、提交旧歌词命中。共享搜索框只接受与当前模型一致的编辑，正常原位确认和清空后首键保留。Mac 专项 58、3 场景各 8 轮、全量 2193（跳过 5）、dot 17、隔离整包 142 项通过。[系统拼音](https://github.com/haohongfei2001-png/nearpane/actions/runs/51142519019) 未获 ARM64 机器，仍未验。
