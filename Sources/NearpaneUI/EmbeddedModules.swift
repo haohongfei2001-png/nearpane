@@ -207,6 +207,13 @@ public final class EmbeddedModules {
         permissionRequirements(host: host, management: true)
     }
 
+    static func playerAutomationTargets(preferred: String?, management: Bool,
+                                        includes: (String) -> Bool) -> [(String, String)] {
+        [("com.apple.Music", "Apple Music"), ("com.spotify.client", "Spotify")].filter { bundle, _ in
+            (management || preferred == nil || preferred == bundle) && includes(bundle)
+        }
+    }
+
     private func permissionRequirements(host: HostSession,
                                         management: Bool = false) -> [ProductPermissionRequirement] {
         let enabled = Set(host.registry.preferences.filter {
@@ -248,8 +255,12 @@ public final class EmbeddedModules {
             }
         }
         if enabled.contains(BuiltinCatalog.lyrics) {
-            for (bundle, title) in [("com.apple.Music", "Apple Music"), ("com.spotify.client", "Spotify")]
-            where includesTarget(bundle) {
+            #if canImport(NearpaneLyricsModule)
+            let preferred = lyrics?.module.model.settings.player?.bundleID
+            #else
+            let preferred: String? = nil
+            #endif
+            for (bundle, title) in Self.playerAutomationTargets(preferred: preferred, management: management, includes: includesTarget) {
                 requirements.append(.init(.automation(bundle), title: title + " 自动化",
                     purpose: "读取当前歌曲，并响应你在音乐板上的播放控制。", modules: [BuiltinCatalog.lyrics]))
             }

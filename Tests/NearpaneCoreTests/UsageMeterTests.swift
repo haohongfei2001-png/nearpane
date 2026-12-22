@@ -8,6 +8,51 @@ private actor UsageRecorder {
 }
 
 @MainActor struct UsageMeterTests {
+    @Test func sameDayRejoinRespectsTheLimitWithoutRetainingIdentityOrActivity() async throws {
+        let suite = "usage-rejoin-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let sink = UsageRecorder()
+        let firstDay = Date(timeIntervalSince1970: 1_800_000_000)
+        let day = UsageWindow.today(firstDay)
+        func meter(at date: Date) -> UsageMeter {
+            let meter = UsageMeter(now: { date })
+            meter.configure(store: defaults, delay: .milliseconds(15), send: { await sink.add($0) })
+            return meter
+        }
+        func waitFor(_ count: Int) async throws {
+            let end = ContinuousClock.now + .seconds(3)
+            while await sink.received.count < count, ContinuousClock.now < end {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+        }
+        let original = meter(at: firstDay)
+        original.setEnabled(true)
+        original.used(.music)
+        try await waitFor(1)
+        let first = try #require(await sink.received.first)
+        original.setEnabled(false)
+        #expect(defaults.persistentDomain(forName: suite) as? [String: Int] == [UsageMeter.nextAllowedDayKey: day + 1])
+        for _ in 0..<2 {
+            let again = meter(at: firstDay)
+            again.setEnabled(true)
+            again.used(.tasks)
+            let current = try JSONDecoder().decode(UsageWindow.self, from: #require(defaults.data(forKey: UsageMeter.key)))
+            #expect(current.lastAttempt == day && current.batch.id != first.id)
+            #expect(current.batch.days.first?.flags == UsageFeature.tasks.rawValue)
+            again.setEnabled(false)
+        }
+        #expect(await sink.received.count == 1)
+        let tomorrow = meter(at: firstDay.addingTimeInterval(86400))
+        #expect(defaults.object(forKey: UsageMeter.nextAllowedDayKey) == nil)
+        tomorrow.setEnabled(true)
+        try await waitFor(2)
+        let sent = await sink.received
+        #expect(sent.count == 2 && sent.last?.first == day + 1 && sent.last?.id != first.id)
+        #expect(sent.last?.days.first?.flags == 0)
+        tomorrow.setEnabled(false)
+    }
+
     @Test func developmentAndAutomatedInstallsCannotCreateUsage() {
         for env in ["CI", "GITHUB_ACTIONS", "NEARPANE_TRIAL", "XCTestBundlePath", "XCODE_RUNNING_FOR_PREVIEWS"] {
             #expect(!UsageMeter.allowed(distribution: true, installed: true, test: false, environment: [env:"1"]))

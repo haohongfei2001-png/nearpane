@@ -8,6 +8,37 @@ import NearpaneCore
 
 @MainActor
 struct ProductPermissionsTests {
+    @Test func preferredPlayerLimitsActiveGuidanceButNotManagement() async {
+        let music = "com.apple.Music", spotify = "com.spotify.client"
+        var preferred: String?
+        var enabled = true
+        let permissions = ProductPermissions(read: { _ in .denied },
+            request: { _ in Issue.record("A guide must not request access") },
+            open: { _ in Issue.record("A guide must not open System Settings") })
+        func rows(_ management: Bool) -> [ProductPermissionRequirement] {
+            EmbeddedModules.playerAutomationTargets(preferred: preferred, management: management, includes: { _ in true })
+                .map { .init(.automation($0.0), title: $0.1, purpose: "播放控制", modules: [BuiltinCatalog.lyrics]) }
+        }
+        permissions.start(presentAutomaticGuidance: false) { enabled ? rows(false) : [] }
+        defer { permissions.stop() }
+        await permissions.refresh()
+        #expect(permissions.requirements.map(\.id) == [.automation(music), .automation(spotify)])
+        for selection in ["com.tencent.QQMusicMac", "com.netease.163music", music, spotify] {
+            preferred = selection
+            await permissions.refresh()
+            let expected: [ProductPermission] = [music, spotify].contains(selection) ? [.automation(selection)] : []
+            #expect(permissions.requirements.map(\.id) == expected)
+            #expect(rows(true).map(\.id) == [.automation(music), .automation(spotify)])
+        }
+        enabled = false
+        await permissions.refresh()
+        #expect(permissions.requirements.isEmpty)
+        preferred = nil
+        enabled = true
+        await permissions.refresh()
+        #expect(permissions.requirements.count == 2)
+    }
+
     private let capture = ProductPermissionRequirement(.screenCapture, title: "截图", purpose: "截图", modules: [BuiltinCatalog.screenshots])
     private let browser = ProductPermission.automation("com.google.Chrome")
 

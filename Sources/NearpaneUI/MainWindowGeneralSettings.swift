@@ -51,7 +51,7 @@ struct MainWindowGeneralSettings: View {
                         set: { host.usage.setEnabled($0) }))
                         .accessibilityIdentifier("settings-share-usage")
                 } header: { Text("隐私") } footer: {
-                    Text("自愿参与。每天最多向 Nearpane 发送一次随机标识、参与日期、版本及最近 7 天的运行日期和功能使用标记。不会发送笔记、截图、曲名或对话内容。服务器保留明细 90 天。关闭即停止上报并清除本机记录。")
+                    Text("自愿参与。按北京时间每天最多尝试发送一次随机标识、参与日期、版本及最近 7 天的运行日期和功能使用标记。不会发送笔记、截图、曲名或对话内容。服务器保留明细 90 天。关闭即停止发送并清除本机标识和使用记录，仅保留下次允许发送的日期。")
                 }
             }
             Section("菜单栏") {
