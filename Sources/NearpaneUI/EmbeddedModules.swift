@@ -25,10 +25,10 @@ public final class EmbeddedModules {
     public let boundary: PublicBoundaryAvoidance?
     public let permissions = ProductPermissions()
     private let supportDirectory: URL
+    let workbenchPasteboard: NSPasteboard
     #if canImport(NearpaneVoice)
     public let voice: VoiceModule
     public let tray: TrayModule
-    let voicePasteboard: NSPasteboard
     #if DEBUG
     private let desktopVisualVoice: VoiceDesktopVerification?
     /// Only the already-created, non-microphone fixture can answer this request.
@@ -338,6 +338,7 @@ public final class EmbeddedModules {
         self.installation = installation
         boundary = installation == nil ? nil : PublicBoundaryAvoidance(support: support)
         self.supportDirectory = support
+        workbenchPasteboard = testSession.map { NSPasteboard(name: .init("com.holdsnow.nearpane.acceptance." + $0.lastPathComponent)) } ?? .general
         #if canImport(NearpaneLyricsModule)
         #if DEBUG
         lyrics = HostLyrics(directory: support.appendingPathComponent("Lyrics", isDirectory: true), verificationOnly: testSession != nil,
@@ -353,7 +354,6 @@ public final class EmbeddedModules {
         self.candidate = candidate
         workRect = candidate && supportsWindowManagement ? CandidateWorkRect(support: support.deletingLastPathComponent()) : nil
         #if canImport(NearpaneVoice)
-        voicePasteboard = testSession.map { NSPasteboard(name: .init("com.holdsnow.nearpane.acceptance." + $0.lastPathComponent)) } ?? .general
         tray = TrayModule(existingRoot: support.deletingLastPathComponent().appendingPathComponent("Riftlet", isDirectory: true), testSession: testSession, localOnly: testSession != nil && candidate && !boundDraft,
                          productAttachments: candidate && testSession == nil,
                          moduleResources: installation?.resources(for: BuiltinCatalog.screenshots))

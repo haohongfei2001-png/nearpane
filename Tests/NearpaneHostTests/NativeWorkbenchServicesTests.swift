@@ -7,8 +7,8 @@ import NearpaneCore
 
 @MainActor struct NativeWorkbenchServicesTests {
     #if DEBUG && canImport(SaytileKit) && canImport(RiftletCore)
-    @Test(arguments: [true, false])
-    func disabledHistoryIsReachableBeyondTheVisibleModuleRows(compact: Bool) async throws {
+    @Test(arguments: [true, false], [false, true])
+    func disabledHistoryIsReachableBeyondTheVisibleModuleRows(compact: Bool, both: Bool) async throws {
         _ = NSApplication.shared
         let fm = FileManager.default
         let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -18,8 +18,9 @@ import NearpaneCore
         let modules = EmbeddedModules(support: root, testSession: base)
         var config = HostConfiguration()
         let id = BuiltinCatalog.memo
+        let disabled: Set<String> = both ? [id, BuiltinCatalog.tasks] : [id]
         config.modules = [BuiltinCatalog.tasks, BuiltinCatalog.screenshots, BuiltinCatalog.clock, BuiltinCatalog.voice, id]
-            .map { .init(id: $0, enabled: $0 != id) }
+            .map { .init(id: $0, enabled: !disabled.contains($0)) }
         let host = modules.makeHost(store: MemoryConfigurationStore(config))
         await host.start()
         defer { if host.isRunning { host.stop() } }
@@ -27,9 +28,23 @@ import NearpaneCore
         try #require(notebook.activate())
         let record = try #require(notebook.appendTextBlock())
         try #require(notebook.updateRecord(record, body: "Retained memo"))
+        let task = "Retained task"
+        try #require(notebook.appendTaskBlock(body: task) != nil)
         try #require(await modules.finishNotebookSaving())
-        let retained = await RetainedModuleHistory.available(in: modules, disabled: [id])
-        try #require(retained.contains(id))
+        let retained = await RetainedModuleHistory.available(in: modules, disabled: disabled)
+        try #require(retained == disabled)
+        func writingFiles() throws -> [String: Data] {
+            var files = [String: Data]()
+            for name in try fm.contentsOfDirectory(atPath: root.path) where name.hasPrefix("sidebar-notebook.") {
+                files[name] = try Data(contentsOf: root.appendingPathComponent(name))
+            }
+            return files
+        }
+        let board = modules.workbenchPasteboard
+        try #require(board.name != NSPasteboard.Name.general)
+        defer { board.releaseGlobally() }
+        let before = try writingFiles()
+        try #require(!before.isEmpty)
         let size = compact ? CGSize(width: 740, height: 520) : CGSize(width: 920, height: 660)
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
@@ -49,10 +64,43 @@ import NearpaneCore
         panel.orderFront(nil)
         view.layoutSubtreeIfNeeded()
         let key = "module-history-" + id
-        for target in [key, "module-open-" + BuiltinCatalog.tasks, "module-enabled-" + id, key] {
+        let liveTarget = both ? BuiltinCatalog.screenshots : BuiltinCatalog.tasks
+        for target in [key, "module-open-" + liveTarget, "module-enabled-" + id, key] {
             try await SettingsModuleLifecycleAcceptance.revealControl(target, in: panel)
             let frame = try #require(UnifiedWorkbenchAcceptance.nativeControlFrame(target, in: panel))
             #expect(panel.frame.contains(frame))
+        }
+        for (owner, expected, excluded) in [(id, "Retained memo", task), (BuiltinCatalog.tasks, task, "Retained memo")] where disabled.contains(owner) {
+            let button = "module-history-" + owner
+            if owner != id { try await SettingsModuleLifecycleAcceptance.revealControl(button, in: panel) }
+            try #require(try await UnifiedWorkbenchAcceptance.press(button, in: panel, diagnostics: base))
+            try #require(await SettingsModuleLifecycleAcceptance.waitUntil { panel.attachedSheet?.isVisible == true })
+            let sheet = try #require(panel.attachedSheet)
+            defer { if panel.attachedSheet === sheet { panel.endSheet(sheet); sheet.orderOut(nil) } }
+            let readable = await SettingsModuleLifecycleAcceptance.waitUntil {
+                guard let root = sheet.contentView else { return false }
+                var stack = [root]
+                while let view = stack.popLast() {
+                    stack.append(contentsOf: view.subviews)
+                    if let body = view as? NSTextView, body.accessibilityIdentifier() == "history-readonly-body" {
+                        return !body.isEditable && body.isSelectable && !body.visibleRect.isEmpty &&
+                            body.string.contains(expected) && !body.string.contains(excluded)
+                    }
+                }
+                return false
+            }
+            try #require(readable)
+            board.clearContents()
+            try #require(try await UnifiedWorkbenchAcceptance.press("history-copy", in: sheet, diagnostics: base))
+            let copied = await SettingsModuleLifecycleAcceptance.waitUntil {
+                guard let text = board.string(forType: .string) else { return false }
+                return text.contains(expected) && !text.contains(excluded)
+            }
+            try #require(copied)
+            try #require(try await UnifiedWorkbenchAcceptance.press("module-history-close", in: sheet, diagnostics: base))
+            try #require(await SettingsModuleLifecycleAcceptance.waitUntil { panel.attachedSheet == nil })
+            #expect(host.registry.states[owner] == .disabled)
+            #expect(try writingFiles() == before)
         }
         #expect(host.registry.states[id] == .disabled)
         #expect(notebook.continuousText.contains("Retained memo"))
