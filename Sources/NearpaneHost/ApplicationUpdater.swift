@@ -20,6 +20,7 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     @Published private(set) var installOnQuit = false
     @Published private var installationAdmission = UpdateInstallationAdmission()
     var openManagement: (() -> Void)?
+    weak var writingModules: EmbeddedModules?
     private let allowNetwork: Bool
     private let bundle: Bundle
     private let installationBlock: @MainActor () -> String?
@@ -221,15 +222,14 @@ final class ApplicationUpdater: NSObject, ObservableObject {
 
     func check() {
         guard !stopped else { return }
-        openManagement?()
         #if canImport(Sparkle)
-        if userDriver.phase != .idle {
-            userDriver.showUpdateInFocus()
-            return
-        }
-        guard canCheck else { return }
+        guard userDriver.phase == .idle, canCheck, let engine else { openManagement?(); return }
+        // The checking callback owns the single navigation. Later download,
+        // readiness and error callbacks only update the existing page.
         status = "正在检查 Nearpane 更新…"
-        engine?.checkForUpdates()
+        engine.checkForUpdates()
+        #else
+        openManagement?()
         #endif
     }
 
@@ -547,14 +547,12 @@ extension ApplicationUpdater: SPUUpdaterDelegate {
 
 struct ApplicationUpdateSettings: View {
     @ObservedObject var updater: ApplicationUpdater
-    let modules: EmbeddedModules?
     #if canImport(Sparkle)
     @ObservedObject private var driver: EmbeddedUpdateUserDriver
     #endif
 
-    init(updater: ApplicationUpdater, modules: EmbeddedModules? = nil) {
+    init(updater: ApplicationUpdater) {
         self.updater = updater
-        self.modules = modules
         #if canImport(Sparkle)
         driver = updater.userDriver
         #endif
@@ -593,7 +591,7 @@ struct ApplicationUpdateSettings: View {
                         .accessibilityIdentifier("np.update.install-now")
                 }
                 if updater.installationDeferred {
-                    if let modules, modules.hasPendingWriting {
+                    if let modules = updater.writingModules, modules.hasPendingWriting {
                         modules.writingCopyButton
                     }
                     Button("继续安装") { updater.continueInstallation() }

@@ -41,15 +41,14 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
     private var downloaded: UInt64 = 0
     private var expected: UInt64 = 0
     private var stopped = false
-    private var userInitiatedSession = false
 
     func performPrimary() {
         guard !stopped, let action = primaryAction else { return }
-        userInitiatedSession = true; clearActions(); action()
+        clearActions(); action()
     }
     func performSecondary() {
         guard !stopped, let action = secondaryAction else { return }
-        userInitiatedSession = true; clearActions(); action()
+        clearActions(); action()
     }
     func stop() { stopped = true; clearActions(); terminationRetry = nil; progress = nil }
 
@@ -69,7 +68,6 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
 
     func show(_ request: SPUUpdatePermissionRequest, reply: @escaping (SUUpdatePermissionResponse) -> Void) {
         guard !stopped else { reply(.init(automaticUpdateChecks: false, sendSystemProfile: false)); return }
-        userInitiatedSession = true
         transition(.permission, "是否每天自动检查并下载 Nearpane 更新，在正常退出时安装？需要系统授权时会请你确认。")
         primaryTitle = "允许自动更新"; secondaryTitle = "仅手动更新"
         primaryAction = { reply(.init(automaticUpdateChecks: true, automaticUpdateDownloading: NSNumber(value: true), sendSystemProfile: false)) }
@@ -79,7 +77,6 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
 
     func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {
         guard !stopped else { cancellation(); return }
-        userInitiatedSession = true
         transition(.checking, "正在检查 Nearpane 更新…")
         secondaryTitle = "取消检查"; secondaryAction = cancellation
         requestManagement?()
@@ -95,7 +92,6 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
 
     func present(_ offer: Offer, reply: @escaping (SPUUserUpdateChoice) -> Void) {
         guard !stopped else { reply(.dismiss); return }
-        userInitiatedSession = offer.userInitiated
         reportOffer?(offer.label)
         releaseNotes = UpdateReleaseNotesText.plain(offer.notes)
         informationURL = ApplicationUpdatePolicy.isSecureUpdateURL(offer.informationURL) ? offer.informationURL : nil
@@ -141,7 +137,6 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
         }
         // Background authorization/installation states remain visible in the main
         // window without stealing focus; the menu badge lets the user return here.
-        if offer.userInitiated { requestManagement?() }
     }
 
     func showUpdateReleaseNotes(with downloadData: SPUDownloadData) {
@@ -162,7 +157,6 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
         guard !stopped else { acknowledgement(); return }
         transition(.result, "更新未完成。" + error.localizedDescription)
         primaryTitle = "知道了"; primaryAction = acknowledgement
-        if userInitiatedSession { requestManagement?() }
     }
     func showDownloadInitiated(cancellation: @escaping () -> Void) {
         guard !stopped else { cancellation(); return }
@@ -202,7 +196,6 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
             self?.reportStatus?("更新已准备好，将在正常退出 Nearpane 后安装。")
             reply(.dismiss)
         }
-        if userInitiatedSession { requestManagement?() }
     }
     func showInstallingUpdate(withApplicationTerminated applicationTerminated: Bool,
                               retryTerminatingApplication: @escaping () -> Void) {
@@ -233,7 +226,6 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
         let hadRetry = terminationRetry != nil
         terminationRetry = nil
         clearActions(); phase = .idle; progress = nil; releaseNotes = nil; informationURL = nil
-        userInitiatedSession = false
         if hadRetry { installationPresentationChanged?(.idle) }
     }
     func showUpdateInFocus() { if !stopped { requestManagement?() } }

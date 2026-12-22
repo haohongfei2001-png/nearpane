@@ -5,6 +5,25 @@ import Testing
 @testable import NearpaneHost
 
 @MainActor @Suite struct EmbeddedUpdateUserDriverTests {
+    @Test func manualCheckNavigatesOnlyOnceEvenIfResultsArriveAfterLeaving() {
+        let driver = EmbeddedUpdateUserDriver()
+        var opens = 0
+        driver.requestManagement = { opens += 1 }
+        driver.showUserInitiatedUpdateCheck {}
+        #expect(opens == 1)
+        driver.present(.init(version: "0.0.20", build: "141", stage: .notDownloaded,
+                             userInitiated: true)) { _ in }
+        #expect(opens == 1 && driver.phase == .available)
+        driver.showReady(toInstallAndRelaunch: { _ in })
+        #expect(opens == 1 && driver.phase == .ready)
+        driver.dismissUpdateInstallation()
+        driver.showUserInitiatedUpdateCheck {}
+        driver.showUpdaterError(CocoaError(.fileReadUnknown), acknowledgement: {})
+        #expect(opens == 2 && driver.phase == .result)
+        driver.showUpdateInFocus()
+        #expect(opens == 3)
+    }
+
     @Test func automaticDownloadStatesStayQuietAndNeverChooseInstallForTheUser() {
         let existing = Set(NSApplication.shared.windows.map(\.windowNumber))
         let driver = EmbeddedUpdateUserDriver()

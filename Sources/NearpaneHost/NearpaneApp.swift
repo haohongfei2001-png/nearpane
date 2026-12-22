@@ -859,9 +859,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             return nil
         }
         self.updater = updater
+        updater.writingModules = modules
         updater.openManagement = { [weak self] in
-            self?.settingsNavigation.showApplicationServices()
-            self?.showSettings()
+            guard let self, !presentationPause.isPrivate else { return }
+            settingsNavigation.showApplicationServices()
+            showSettings()
         }
         updater.start()
         #if canImport(RiftletCore) && canImport(SaytileKit)
@@ -1126,7 +1128,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             return true
         }) else { return false }
         guard await preparation.check(.notebook, reason: {
-            "记事本或待办尚未保存。可先另存文字副本，恢复写入后重试。"
+            "记事本或待办还有未保存的内容。请在仓库中恢复保存后重试。"
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
         guard await preparation.check(.update, reason: {
             updater?.status ?? "更新尚未准备完成，请稍后重试。"
@@ -1401,9 +1403,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     @objc private func checkForUpdates() {
-        settingsNavigation.showApplicationServices()
-        showSettings()
-        updater?.check()
+        guard !presentationPause.isPrivate else { return }
+        if let updater { updater.check() }
+        else { settingsNavigation.showApplicationServices(); showSettings() }
     }
 
     @objc private func lockChanged(_ note: Notification) {
@@ -1980,7 +1982,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private var applicationServices: some View {
         Form {
             Section { BundledDomainVersions() }
-            if let updater { ApplicationUpdateSettings(updater: updater, modules: modules) }
+            if let updater { ApplicationUpdateSettings(updater: updater) }
             if host?.configuration.showsMenuBarIcon == false {
                 Section("帮助与恢复") {
                     Button("数据与存储…") { [weak self] in self?.showPersonalData() }
