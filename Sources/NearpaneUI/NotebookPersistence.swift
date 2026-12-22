@@ -77,13 +77,41 @@ final class NotebookPersistence: @unchecked Sendable {
     /// A missing journal and an inaccessible journal have different meanings.
     /// Use the same rule for the live editor, read-only history and checkpoint.
     static func regularFileExists(_ url: URL) throws -> Bool {
-        var info = stat()
-        if lstat(url.path, &info) != 0 {
-            if errno == ENOENT { return false }
-            throw CocoaError(.fileReadNoPermission)
+        try FileStamp.at(url) != nil
+    }
+
+    // Check the opened object too. A cloud sync or restore can change a
+    // previously inspected path before the writer or a cold reader opens it.
+    private static func openFile(_ url: URL, flags: Int32) throws -> FileHandle {
+        let fd = open(url.path, flags | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW, 0o600)
+        guard fd >= 0 else {
+            let code = errno
+            if code == ENOENT && flags == O_RDONLY { throw CocoaError(.fileReadNoSuchFile) }
+            throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
         }
-        guard info.st_mode & S_IFMT == S_IFREG else { throw CocoaError(.fileReadCorruptFile) }
-        return true
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else {
+            Darwin.close(fd)
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    }
+
+    static func read(_ url: URL) throws -> Data {
+        let handle = try openFile(url, flags: O_RDONLY)
+        defer { try? handle.close() }
+        let before = try FileStamp.opened(handle)
+        let data = try handle.readToEnd() ?? Data()
+        guard data.count == before.size, try FileStamp.opened(handle) == before,
+              try FileStamp.at(url) == before else { throw CocoaError(.fileReadCorruptFile) }
+        return data
+    }
+
+    static func synchronizeFile(_ url: URL) throws {
+        let handle = try openFile(url, flags: O_WRONLY)
+        defer { try? handle.close() }
+        guard fchmod(handle.fileDescriptor, 0o600) == 0 else { throw CocoaError(.fileWriteNoPermission) }
+        try handle.synchronize()
     }
 
     struct Result: Sendable {
@@ -104,6 +132,40 @@ final class NotebookPersistence: @unchecked Sendable {
     private let recoveryFile: URL
     private let journalFile: URL
     private let legacyJournalFile: URL
+    // Each range edit depends on all preceding edits. Even a valid, same-size
+    // replacement log can replay different text. Compare metadata in constant
+    // time instead of decoding the entire journal on every keystroke.
+    private struct FileStamp: Equatable {
+        let device: dev_t
+        let inode: UInt64
+        let size: Int64
+        let seconds: Int
+        let nanos: Int
+        init(_ info: stat) {
+            device = info.st_dev
+            inode = info.st_ino
+            size = info.st_size
+            seconds = info.st_ctimespec.tv_sec
+            nanos = info.st_ctimespec.tv_nsec
+        }
+
+        static func at(_ url: URL) throws -> Self? {
+            var info = stat()
+            if lstat(url.path, &info) != 0 {
+                if errno == ENOENT { return nil }
+                throw CocoaError(.fileReadNoPermission)
+            }
+            guard info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else { throw CocoaError(.fileReadCorruptFile) }
+            return Self(info)
+        }
+
+        static func opened(_ handle: FileHandle) throws -> Self {
+            var info = stat()
+            guard fstat(handle.fileDescriptor, &info) == 0, info.st_nlink == 1 else { throw CheckpointError.incompleteJournal }
+            return Self(info)
+        }
+    }
+    private var journalStamp: FileStamp?
     private var journalBytes: Int?
     private var nextCompactionBytes = 1_048_576
     private var lastResult: Result?
@@ -116,6 +178,7 @@ final class NotebookPersistence: @unchecked Sendable {
         file = directory.appendingPathComponent("sidebar-notebook.json")
         recoveryFile = directory.appendingPathComponent("sidebar-notebook.recovery.json")
         journalFile = directory.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        journalStamp = try? FileStamp.at(journalFile)
         legacyJournalFile = directory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
     }
 
@@ -145,11 +208,31 @@ final class NotebookPersistence: @unchecked Sendable {
 
     func flush() async -> Result? {
         await withCheckedContinuation { continuation in
-            queue.async { continuation.resume(returning: self.lastResult) }
+            queue.async { continuation.resume(returning: self.drainResult()) }
         }
     }
 
-    func flushSynchronously() -> Result? { queue.sync { lastResult } }
+    func flushSynchronously() -> Result? { queue.sync { drainResult() } }
+
+    private func drainResult() -> Result? {
+        guard var result = lastResult, result.error == nil, !result.didWriteSnapshot, journalStamp != nil else {
+            return lastResult
+        }
+        do {
+            if try FileStamp.at(journalFile) == journalStamp { return result }
+        } catch { /* Retry from the in-memory document, never an unreadable log. */ }
+        invalidateJournal(&result)
+        lastResult = result
+        return result
+    }
+
+    private func invalidateJournal(_ result: inout Result) {
+        let message = "增量记录已变化，需要重新保存当前正文。"
+        failure = message
+        result.error = message
+        requiresAuthoritativeCheckpoint = true
+        result.requiresAuthoritativeCheckpoint = true
+    }
 
     private func appendOnQueue(_ entry: NotebookJournalEntry, sequence: UInt64) -> Result {
         var result = Result(sequence: sequence, warning: recoveryWarning)
@@ -164,14 +247,14 @@ final class NotebookPersistence: @unchecked Sendable {
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
                 withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            if try !Self.regularFileExists(journalFile) {
-                guard FileManager.default.createFile(atPath: journalFile.path, contents: nil,
-                    attributes: [.posixPermissions: 0o600]) else { throw CocoaError(.fileWriteUnknown) }
-                journalBytes = 0
-            }
+            guard try FileStamp.at(journalFile) == journalStamp else { throw CheckpointError.incompleteJournal }
+            let exists = journalStamp != nil
             var bytes = try JSONEncoder().encode(entry)
             bytes.append(0x0A)
-            let handle = try FileHandle(forUpdating: journalFile)
+            let handle = try Self.openFile(journalFile, flags: exists ? O_RDWR : O_RDWR | O_CREAT | O_EXCL)
+            if let journalStamp {
+                guard try FileStamp.opened(handle) == journalStamp else { throw CheckpointError.incompleteJournal }
+            } else { journalBytes = 0 }
             defer { try? handle.close() }
             let end = try handle.seekToEnd()
             if journalBytes == nil {
@@ -188,7 +271,11 @@ final class NotebookPersistence: @unchecked Sendable {
             }
             try handle.write(contentsOf: bytes)
             try handle.synchronize()
-            journalBytes = (journalBytes ?? 0) + bytes.count
+            let written = try FileStamp.opened(handle)
+            guard written.size == Int64(end) + Int64(bytes.count), try FileStamp.at(journalFile) == written
+            else { throw CheckpointError.incompleteJournal }
+            journalStamp = written
+            journalBytes = Int(written.size)
             if (journalBytes ?? 0) >= nextCompactionBytes {
                 // This disk-only pass runs on the writer, after the synchronized
                 // edit. No full Contents copy or encoding runs on the input path.
@@ -200,17 +287,15 @@ final class NotebookPersistence: @unchecked Sendable {
                     // The live model still owns every accepted edit. Never
                     // replace it on disk with a partial replay, even if the
                     // remaining journal entries were individually valid.
-                    let message = "增量记录受损，需要重新保存当前正文。"
-                    failure = message
-                    result.error = message
-                    requiresAuthoritativeCheckpoint = true
-                    result.requiresAuthoritativeCheckpoint = true
+                    invalidateJournal(&result)
                 } catch {
                     recoveryWarning = "记录已保存，但恢复副本暂时无法更新。"
                     result.warning = recoveryWarning
                     nextCompactionBytes = (journalBytes ?? 0) + 1_048_576
                 }
             }
+        } catch CheckpointError.incompleteJournal {
+            invalidateJournal(&result)
         } catch {
             journalBytes = nil // A failed write may have appended only part of a line.
             result.error = error.localizedDescription
@@ -230,14 +315,15 @@ final class NotebookPersistence: @unchecked Sendable {
             try contents.validate()
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
                 withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            for source in [legacyJournalFile, journalFile] { _ = try Self.regularFileExists(source) }
+            _ = try Self.regularFileExists(legacyJournalFile)
+            let current = try FileStamp.at(journalFile)
             if let original { try preserveLegacy(original, version: legacyVersion) }
             for damaged in damagedJournals { try preserveJournal(damaged) }
-            if damagedJournals.isEmpty, failure != nil {
+            if damagedJournals.isEmpty, failure != nil || current != journalStamp {
                 // A failed write may have left only part of a JSON line. Keep
                 // its bytes before the complete in-memory retry retires the log.
                 for source in [legacyJournalFile, journalFile] where try Self.regularFileExists(source) {
-                    try preserveJournal(Data(contentsOf: source))
+                    try preserveJournal(NotebookPersistence.read(source))
                 }
             }
             let bytes = try JSONEncoder().encode(contents)
@@ -246,7 +332,7 @@ final class NotebookPersistence: @unchecked Sendable {
             result.didWriteSnapshot = true
             do {
                 try write(bytes, to: recoveryFile)
-                try clearJournal()
+                try clearJournal(expected: current)
                 recoveryWarning = nil
                 result.warning = nil
             } catch {
@@ -265,27 +351,30 @@ final class NotebookPersistence: @unchecked Sendable {
     }
 
     private func compactOnQueue() throws {
-        var contents = try JSONDecoder().decode(SidebarNotebook.Contents.self, from: Data(contentsOf: file))
+        var contents = try JSONDecoder().decode(SidebarNotebook.Contents.self, from: NotebookPersistence.read(file))
         for source in [legacyJournalFile, journalFile] where try Self.regularFileExists(source) {
-            let bytes = try Data(contentsOf: source)
+            let bytes = try NotebookPersistence.read(source)
             let replay = Self.replay(bytes, into: &contents)
             // Leave both snapshots and all log bytes intact until the live
             // model supplies a complete checkpoint. The writer's normal failed
             // write recovery preserves the log before replacing the snapshot.
-            if replay.invalid { throw CheckpointError.incompleteJournal }
+            if replay.invalid || replay.missingRecord { throw CheckpointError.incompleteJournal }
         }
+        guard try FileStamp.at(journalFile) == journalStamp else { throw CheckpointError.incompleteJournal }
         try contents.validate()
         let snapshot = try JSONEncoder().encode(contents)
         try write(snapshot, to: file)
         try write(snapshot, to: recoveryFile)
-        try clearJournal()
+        try clearJournal(expected: journalStamp)
     }
 
-    private func clearJournal() throws {
+    private func clearJournal(expected: FileStamp?) throws {
+        guard try FileStamp.at(journalFile) == expected else { throw CheckpointError.incompleteJournal }
         for source in [legacyJournalFile, journalFile] where try Self.regularFileExists(source) {
             // Only retire a single file, never a folder at a reused path.
             if Darwin.unlink(source.path) != 0 && errno != ENOENT { throw CocoaError(.fileWriteUnknown) }
         }
+        journalStamp = nil
         journalBytes = 0
         nextCompactionBytes = 1_048_576
     }
@@ -293,14 +382,13 @@ final class NotebookPersistence: @unchecked Sendable {
     private func preserveLegacy(_ bytes: Data, version: Int) throws {
         let base = file.deletingLastPathComponent().appendingPathComponent("sidebar-notebook.v\(version)-backup.json")
         let destination: URL
-        if FileManager.default.fileExists(atPath: base.path), try Data(contentsOf: base) != bytes {
+        if FileManager.default.fileExists(atPath: base.path), try NotebookPersistence.read(base) != bytes {
             destination = file.deletingLastPathComponent()
                 .appendingPathComponent("sidebar-notebook.v\(version)-backup-" + UUID().uuidString + ".json")
         } else { destination = base }
         if !FileManager.default.fileExists(atPath: destination.path) {
             try bytes.write(to: destination, options: .withoutOverwriting)
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
-            try synchronize(destination)
+            try NotebookPersistence.synchronizeFile(destination)
         }
     }
 
@@ -308,20 +396,13 @@ final class NotebookPersistence: @unchecked Sendable {
         let destination = file.deletingLastPathComponent()
             .appendingPathComponent("sidebar-notebook.journal-preserved-" + UUID().uuidString + ".jsonl")
         try bytes.write(to: destination, options: .withoutOverwriting)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
-        try synchronize(destination)
+        try NotebookPersistence.synchronizeFile(destination)
     }
 
     private func write(_ bytes: Data, to destination: URL) throws {
+        _ = try Self.regularFileExists(destination)
         try bytes.write(to: destination, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
-        try synchronize(destination)
-    }
-
-    private func synchronize(_ destination: URL) throws {
-        let handle = try FileHandle(forWritingTo: destination)
-        defer { try? handle.close() }
-        try handle.synchronize()
+        try NotebookPersistence.synchronizeFile(destination)
     }
 
     static func replay(_ bytes: Data, into contents: inout SidebarNotebook.Contents) -> ReplayResult {

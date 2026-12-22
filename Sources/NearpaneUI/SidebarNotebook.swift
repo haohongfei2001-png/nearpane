@@ -104,7 +104,7 @@ import SwiftUI
         legacyJournalFile = directory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
         documentHistory.notebook = self
         do {
-            let data = try Data(contentsOf: file)
+            let data = try NotebookPersistence.read(file)
             contents = try Self.decodePrimary(data, file: file, legacyFile: legacyFile)
             if contents.migratedFromLegacy {
                 pendingLegacyBackup = data
@@ -141,7 +141,7 @@ import SwiftUI
             (try? FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate]) as? Date ?? Date()
         // A v1 backup carries the only trustworthy signal that some v2 timestamps
         // were generated from a file-level migration date rather than item history.
-        decoder.userInfo[.notebookLegacyBackup] = try? Data(contentsOf: legacyFile)
+        decoder.userInfo[.notebookLegacyBackup] = try? NotebookPersistence.read(legacyFile)
         let contents = try decoder.decode(Contents.self, from: data)
         try contents.validate()
         return contents
@@ -167,11 +167,11 @@ import SwiftUI
         let file = directory.appendingPathComponent("sidebar-notebook.json")
         let legacy = directory.appendingPathComponent("sidebar-notebook.v1-backup.json")
         if isNewProfile(directory) { return Contents() }
-        var contents = try decodePrimary(Data(contentsOf: file), file: file, legacyFile: legacy)
+        var contents = try decodePrimary(NotebookPersistence.read(file), file: file, legacyFile: legacy)
         for name in ["sidebar-notebook.journal-v1.jsonl", "sidebar-notebook.journal-v2.jsonl"] {
             let url = directory.appendingPathComponent(name)
             guard try NotebookPersistence.regularFileExists(url) else { continue }
-            let result = NotebookPersistence.replay(try Data(contentsOf: url), into: &contents)
+            let result = NotebookPersistence.replay(try NotebookPersistence.read(url), into: &contents)
             if result.invalid { contents.partialJournalRecovery = true }
         }
         try contents.validate()
@@ -299,7 +299,7 @@ import SwiftUI
 
     func diskWord(for request: UUID) throws -> Word? {
         do {
-            return try JSONDecoder().decode(Contents.self, from: Data(contentsOf: file)).words.first { $0.requestID == request }
+            return try JSONDecoder().decode(Contents.self, from: NotebookPersistence.read(file)).words.first { $0.requestID == request }
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile { return nil }
     }
 
@@ -514,8 +514,7 @@ import SwiftUI
                 let preserved = file.deletingLastPathComponent()
                     .appendingPathComponent("sidebar-notebook.unreadable-" + UUID().uuidString + ".json")
                 try original.write(to: preserved, options: .withoutOverwriting)
-                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: preserved.path)
-                try synchronizeFile(preserved)
+                try NotebookPersistence.synchronizeFile(preserved)
             }
             saveSequence &+= 1
             let result = persistence.save(recovered, original: nil, legacyVersion: 1,
@@ -538,13 +537,13 @@ import SwiftUI
     }
 
     private func recoveryInputs() throws -> RecoveryInputs {
-        let primary = try NotebookPersistence.regularFileExists(file) ? Data(contentsOf: file) : nil
+        let primary = try NotebookPersistence.regularFileExists(file) ? NotebookPersistence.read(file) : nil
         guard try NotebookPersistence.regularFileExists(recoveryFile) else { throw NotebookStorageError.invalidContents }
         var journals = [URL: Data]()
         for url in [legacyJournalFile, journalFile] where try NotebookPersistence.regularFileExists(url) {
-            journals[url] = try Data(contentsOf: url)
+            journals[url] = try NotebookPersistence.read(url)
         }
-        return try RecoveryInputs(primary: primary, backup: Data(contentsOf: recoveryFile), journals: journals)
+        return try RecoveryInputs(primary: primary, backup: NotebookPersistence.read(recoveryFile), journals: journals)
     }
 
     private func findRecoveryCopy() {
@@ -571,7 +570,7 @@ import SwiftUI
                     data = saved
                 } else {
                     guard try NotebookPersistence.regularFileExists(source) else { continue }
-                    data = try Data(contentsOf: source)
+                    data = try NotebookPersistence.read(source)
                 }
             }
             catch {
@@ -599,8 +598,7 @@ import SwiftUI
                 needsSnapshotAfterFailure = true
                 do {
                     try data.write(to: preserved, options: .withoutOverwriting)
-                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: preserved.path)
-                    try synchronizeFile(preserved)
+                    try NotebookPersistence.synchronizeFile(preserved)
                 } catch {
                     // Neither journal may be cleared until the original bytes
                     // have been preserved. The writer retries these copies first.
@@ -624,12 +622,6 @@ import SwiftUI
             storageIssue = "增量写入记录无法合并：" + error.localizedDescription
             hasUnsavedChanges = true
         }
-    }
-
-    private func synchronizeFile(_ destination: URL) throws {
-        let handle = try FileHandle(forWritingTo: destination)
-        defer { try? handle.close() }
-        try handle.synchronize()
     }
 }
 
