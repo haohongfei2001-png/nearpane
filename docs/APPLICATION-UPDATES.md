@@ -2,7 +2,7 @@
 
 Nearpane 复用 Riftlet 已采用的 Sparkle 2.10.1。框架版本、Git revision、官方二进制 ZIP 和 framework 内容摘要固定在 `Dependencies/update-runtime.json`，构建只使用经校验的本地缓存。安装包携带框架及嵌套更新助手，用户运行时无需 Swift、Python 或开发工具。
 
-2026-11-29 所有者要求首版改为自动更新。设置中的应用页面提供每日自动检查、自动下载并在退出时安装，以及立即检查入口。正式默认值由已签名 Info.plist 提供：自动检查、允许自动更新、自动下载安装均开启；Sparkle 保留用户之后的选择，不在每次启动时覆盖。检查间隔为 86400 秒。后台下载完成后正常退出即可安装，用户也可在同一个主窗口立即安装并重新打开；不额外弹出管理窗口，不强行打断当前任务。系统信息统计和更新说明中的 JavaScript 关闭。
+「设置 → 关于与更新」提供每日自动检查、自动下载并在退出时安装，以及立即检查入口。正式默认值由已签名 Info.plist 提供：自动检查、允许自动更新、自动下载安装均开启；Sparkle 保留用户之后的选择，不在每次启动时覆盖。检查间隔为 86400 秒。后台下载完成后正常退出即可安装，用户也可在同一个主窗口立即安装并重新打开；不额外弹出管理窗口，不强行打断当前任务。系统信息统计和更新说明中的 JavaScript 关闭。
 
 ## 独立的发布身份
 
@@ -16,11 +16,11 @@ Nearpane 复用 Riftlet 已采用的 Sparkle 2.10.1。框架版本、Git revisio
 
 更新清单必须签名，`SUSignedFeedFailureExpirationInterval=0`，不设置签名失败过期放行。下载包在解压前验证。Nearpane 要求 build 严格增加且营销版本不倒退，允许同一营销版本的更高 build；拒绝无签名、相同或旧 build、营销版本降级及非 HTTPS 资源。完整性和替换由 Sparkle 的安装机制处理。
 
-资料导入和切换同步核对 Sparkle 当前会话，以及已获用户同意的下载或安装。UI 会话结束不会清除安装准入，独立安装器仍可能运行。只有确定发生在安装开始前的下载取消才释放对应准入。安装前再检查当前资料操作，繁忙时保存 Sparkle 的继续安装回调，并在 Settings 提供继续入口。应用退出沿用 Host 的领域排空、窗口恢复和资料锁生命周期。Updater 不直接修改资料、不重播附件、也不对窗口发起操作。
+资料导入和切换同步核对 Sparkle 当前会话，以及已获用户同意的下载或安装。UI 会话结束不会清除安装准入，独立安装器仍可能运行。只有确定发生在安装开始前的下载取消才释放对应准入。安装前再检查当前资料操作，繁忙时保存 Sparkle 的继续安装回调，并在 Settings 提供继续入口。Stable 0.0.20 起，Host 只为真实未保存内容、实际资料写入和不可安全中断的操作协调退出与资料锁。只读统计不占用传输状态。安装条件不足只推迟安装，不否决正常退出。普通避让停止后不回写窗口、不等其他应用，也不留待下次启动处理。按 [NP-020-EXIT](../ISSUE_CENTER.md) 核对实现与实测。Updater 不直接修改资料、不重播附件、也不对窗口发起操作。
 
 `scripts/prepare-update-runtime.py` 获取和核验固定框架。`--offline` 要求已有正确归档。`--embed APP --sign-development` 将框架、许可和来源说明放入候选，清除构建目录 RPATH，并从内向外进行本地签封。`check-alpha-distribution.py` 检查嵌套身份、版本、系统下限及 Host 运行路径，`rehearse-alpha-signing.py` 在副本上演练完整封签。
 
-离线策略测试和固定来源测试不能代替完整下载、替换、重启验收。本次发行新增 `application_automatic_update` 资格项；使用明确标识的非发行工程低 build 基线、私有 HTTPS 签名 feed 和最终 101 原字节目标完成有限实测，独立核对签名、目标版本、正常退出、资料代际和重启。该结果不冒称旧手动 101 曾具备自动更新。原有业务门禁保持，实际验收结果和最终成品身份记录在 `docs/releases/0.0.0/FINAL_CANDIDATE.md`。
+离线策略测试和固定来源测试不能代替完整下载、替换、重启验收。0.0.0 的发行记录新增 `application_automatic_update` 资格项；使用明确标识的非发行工程低 build 基线、私有 HTTPS 签名 feed 和最终 101 原字节目标完成有限实测，独立核对签名、目标版本、正常退出、资料代际和重启。该结果不冒称旧手动 101 曾具备自动更新。原有业务门禁保持，实际验收结果和最终成品身份见[历史索引](repository-history.md)。
 
 参考 [Sparkle 配置契约](https://sparkle-project.org/documentation/customization/)、[程序接入](https://sparkle-project.org/documentation/programmatic-setup/)，以及 [Riftlet 固定来源的更新器](https://github.com/haohongfei2001-png/Riftlet/blob/44f745a15ecb3682a9da0bda17f17a5d9fc1f07e/Sources/RiftletApp/ApplicationUpdater.swift)。
 

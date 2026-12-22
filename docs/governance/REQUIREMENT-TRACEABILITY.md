@@ -2,7 +2,7 @@
 
 **用途：** 将重要产品要求连接到唯一规范、主要实现责任和验证入口。  
 **基线：** 0.0.13 Draft PR #75，核对的分支头为 `a376a1a2ff9de548dc66f1cd49f3168cd2109cd9`（2026-12-12）；代码路径按该开发快照核对。
-**重要限制：** 下表是责任映射，不是测试通过声明。文件路径可能随合理重构变化；变更实现时同步更新本表。当前实际完成/失败状态以 PR #75、`ISSUE_CENTER.md` 和对应 commit 证据为准。
+**归档。** 下表冻结于上述开发快照，沿用当时的路径和编号。它不代表当前要求或测试通过。当前开发见[规范索引](README.md)及[问题中心](../../ISSUE_CENTER.md)。
 
 | 需求 ID | 产品要求与规范 | 主要责任组件/源码（当前映射） | 主要回归验证入口 |
 | --- | --- | --- | --- |
@@ -14,13 +14,13 @@
 | **013-FULLSCREEN-001** | 全屏纵向按钮板可见、可沿边缘上下移动，展开功能不移动锚点且退出全屏正确恢复。ADAPTIVE-013 §5。 | `FullscreenToolSettings.swift`、`FullscreenToolPanelController.swift`、`FullscreenPresentation.swift`、`FullscreenColumn.swift`。 | `FullscreenColumnTests.swift`、`NativeStagePanelPlacementTests.swift`；原生全屏进入/退出、拖动位置保存和多显示器。 |
 | **013-EDGE-001** | 四边工作台保留正确阅读顺序和图像比例；宽度/高度可直接调整并保存。PRODUCT_CONSTITUTION §4；ADAPTIVE-013 §4。 | `PanelResizeGrip.swift`、`EdgeWindowController.swift`、`DisplayPanels.swift`。 | `PanelResizeGripTests.swift`、`SidebarDesktopVerification.swift`；四边、屏幕旋转、显示器拔插和尺寸恢复。 |
 
-## 当前验证证据
+## 当时的验证证据
 
 [macOS 27 原生回归](../../ISSUE_HISTORY.md#stable-013-native) 记录了受控时钟、标记文本、待办连续性、布局切换和系统缩略图只读采样。[macOS 26 隔离桌面](../../ISSUE_HISTORY.md#stable-013-desktop) 按需求编号区分控制逻辑、实包操作和仍未执行的系统及交付验证。
 
 [资料保护、首次布局和拖动复验](../../ISSUE_HISTORY.md#stable-013-recovery-edges) 覆盖 013-NOTE-001、013-LAYOUT-001、013-AVOID-001、013-EDGE-001 和 013-FULLSCREEN-001，保留原始失败与分项结论。
 
-## 关闭条件
+## 当时的关闭条件
 
 - 每项需求的源码路径和测试入口必须能对应到同一条产品要求；测试名称存在不等于测试已经通过。
 - 关闭状态必须绑定实际 commit 和对应证据，明确证据层级（逻辑测试、原生 UI、真实桌面或正式交付）。

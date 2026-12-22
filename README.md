@@ -10,31 +10,11 @@ Nearpane 是 macOS 桌面伴随式工作台。侧栏提供截图、音乐、连�
 
 候选构建、签名/公证、安装升级验收和公开发行是不同阶段。不得把工程构建或 PR 状态描述成已公开发行。
 
-## 当前产品规则
+## 规范与开发入口
 
-[0.0.13 起的连续记录与自适应工作台规范](design/ADAPTIVE-WORKBENCH-013.md) 适用于记事本换日、按实际尺寸避让、最小化和截图操作。
+[产品宪章](PRODUCT_CONSTITUTION.md) · [现行设计和历史索引](docs/governance/README.md) · [开发入口](AGENTS.md) · [问题中心](ISSUE_CENTER.md)
 
-- 侧栏不提供进入 Nearpane 主窗口的按钮、菜单或跳转；菜单栏原有「打开 Nearpane」和「设置」入口保留。
-- 点击相机按默认方式开始截图，同时显示截图板。三种模式和取消按钮位于按钮板。取消截图后仍可使用截图板。
-- 截图板首屏最多显示四项。向下滚动可查看历史，向上返回最近截图。文件板及文件仓库入口已退出正式版，旧资料保留在原位置。
-- 临时呈现、使用和自动收起不删除历史，也不改写原始时间顺序。
-- 记事本是一份连续正文。跨日且约 30 分钟未编辑后，侧栏留出新一天的书写区，向下滚动可查看之前的内容。侧栏只呈现可直接编辑的正文，不显示日期、搜索或待办。日期与内容检索属于主窗口仓库；待办是独立模块。
-- Stable 与 Beta R4 保持发行和开发边界。Stable 不因 R4 尚未完成而改变产品定位或引入未经验证的调度能力。
-
-## 权威文档
-
-| 主题 | 唯一主要依据 |
-| --- | --- |
-| 产品定位、所有者裁决、产品边界 | [PRODUCT_CONSTITUTION.md](PRODUCT_CONSTITUTION.md) |
-| 开发流程与工程原则 | [DEVELOPMENT_STANDARD.md](DEVELOPMENT_STANDARD.md) · [AGENTS.md](AGENTS.md) |
-| 视觉、布局和侧栏行为 | [视觉设计权威](design/NEARPANE-VISUAL-AUTHORITY.md) |
-| 按钮板与领域工作板 | [双板交互规范](design/DUAL-SURFACE-INTERACTION.md) |
-| 连续记事本 | [连续记事本规范](design/CONTINUOUS-NOTEBOOK.md) |
-| App 图标与 Logo | [品牌设计权威](design/NEARPANE-BRAND-AUTHORITY.md) |
-| 当前缺陷、状态与验收要求 | [ISSUE_CENTER.md](ISSUE_CENTER.md) |
-| 历史决策与版本索引 | [仓库历史索引](docs/repository-history.md) |
-
-遇到冲突时，以最新明确的所有者裁决和产品宪章为准；旧设计稿、历史报告、代码和测试夹具不能反向改变现行产品目标。
+0.0.20 在 `dev/stable-020` 开发。设计是验收目标，专题分支的实现与实测范围见问题中心。
 
 ## 仓库结构
 
@@ -47,7 +27,7 @@ Nearpane 是 macOS 桌面伴随式工作台。侧栏提供截图、音乐、连�
 | `Dependencies/` | 固定版本的上游共享组件及依赖锁 |
 | `Resources/`、`services/` | 产品资源与服务 |
 | `scripts/`、`.github/workflows/` | 构建、验证、CI 和发行自动化 |
-| `design/`、`architecture/`、`decisions/` | 当前设计权威、架构和决策依据 |
+| `design/`、`architecture/`、`decisions/` | 现行设计入口及有版本范围的架构与决策记录 |
 | `docs/` | 产品文档、发行记录、研究与验收证据 |
 | `engineering/` | 原生窗口引擎、R4 Beta 和底层工程研究/验证 |
 | `website/` | Nearpane 官网源码 |
@@ -69,6 +49,6 @@ scripts/verify-standalone.sh
 
 ## 开发分支
 
-- `main` 是长期集成与正式发行基线。后续 Stable 从最新 `main` 开始，保留[问题中心](ISSUE_CENTER.md)中未完成的验证。
+- `main` 是长期集成与正式发行基线。提前开发的 Stable 在集成时核对最新正式版与未结问题。
 - Beta R4 继续留在 PR #16 和 `pro/independent-stage-engine-20261126`，不得覆盖 Stable、官网正式下载、更新源或日常安装。
-- 不建立永久 develop、每版本分支、按 AI 工具或日期分裂的产品主线。合并前核对提交继承和 PR 依赖；删除分支前确认没有活跃 PR、自动化或发行流程引用。
+- 版本和专题分支仅用于在途任务。合并前核对提交继承和 PR 依赖，删除前核对未合入工作、自动化和发行引用。
