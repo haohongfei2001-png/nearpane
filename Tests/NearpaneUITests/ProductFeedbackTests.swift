@@ -312,6 +312,46 @@ struct FeedbackFormTests {
 @Suite("Nearpane private feedback")
 @MainActor
 struct ProductFeedbackUITests {
+    @Test func localDraftByteLimitPreservesTextAndRequiresAnExplicitChoice() async throws {
+        let transport = FeedbackRecorder()
+        let (root, controller) = try fixture(transport: transport)
+        defer { try? FileManager.default.removeItem(at: root) }
+        await controller.start()
+        let available = 131_072 - ProductFeedbackContent().body(systemVersion: "27.0").utf8.count
+        let full = String(repeating: "a", count: available)
+        controller.edit { $0.text = full }
+        controller.preparePreview()
+        #expect(controller.preview == nil && controller.draftSaveIssue == nil)
+        #expect(await controller.prepareForTermination())
+        let saved = try persistedDraft(in: root)
+        #expect(saved.text.utf8.count == 131_072)
+        await controller.resumeAfterDeferredUpdate()
+        controller.edit { $0.text += "b" }
+        let first = try #require(controller.oversizedRevision)
+        #expect(controller.draftSaveIssue?.contains(" 1 字节") == true)
+        for _ in 0..<2 { #expect(await controller.prepareForTermination() == false) }
+        #expect(controller.expanded && !controller.stopping)
+        let paste = String(repeating: "中文🌱", count: 14_000) + "\n尾行"
+        controller.edit { $0.text = paste }
+        await controller.discardOversizedEdit(confirming: first)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        controller.copyOversizedText(to: board)
+        #expect(board.string(forType: .string) == paste)
+        #expect(try persistedDraft(in: root).text == saved.text)
+        let current = try #require(controller.oversizedRevision)
+        await controller.discardOversizedEdit(confirming: current)
+        #expect(controller.content.text == full && controller.draftSaveIssue == nil)
+        #expect(await controller.prepareForTermination())
+        await controller.resumeAfterDeferredUpdate()
+        controller.edit { $0.text = paste }
+        controller.edit { $0.text = "缩短后的正文" }
+        #expect(controller.oversizedRevision == nil && controller.draftSaveIssue == nil)
+        #expect(await controller.prepareForTermination())
+        #expect(try persistedDraft(in: root).text.hasSuffix("缩短后的正文"))
+        #expect(await transport.requests.isEmpty)
+    }
+
     @Test func previewRevealsItsStartInTheExistingClipViewAndDoesNotStealFocus() async throws {
         _ = NSApplication.shared
         for size in [NSSize(width: 360, height: 168), NSSize(width: 540, height: 760)] {

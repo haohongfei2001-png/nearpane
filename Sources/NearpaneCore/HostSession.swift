@@ -338,7 +338,6 @@ public final class HostSession {
     /// control therefore observes the first successful write, and a failed write
     /// cannot publish a configuration that never reached disk.
     @discardableResult private func persistSettings(updatePresentation: Bool = true, clockOnly: Bool = false,
-        forceWrite: Bool = false,
         change: @escaping @MainActor (inout HostConfiguration) -> Void,
         committed: @escaping @MainActor (HostConfiguration, HostConfiguration) -> Void = { _, _ in }) async -> Bool {
         guard isRunning, !configurationProtected else { return false }
@@ -361,7 +360,7 @@ public final class HostSession {
                 var current = modulesToSave.makeIterator()
                 next.modules = next.modules.compactMap { inactive.contains($0.id) ? $0 : current.next() } + Array(current)
             }
-            if next == old, !forceWrite, !(clockOnly && clockNeedsAttention) {
+            if next == old, !(clockOnly && clockNeedsAttention) {
                 if let modulesToSave, pendingModulePreferences == modulesToSave {
                     pendingModulePreferences = nil
                     if modulePreferencesSaveFailed { configurationSaveFailed = false }
@@ -403,12 +402,14 @@ public final class HostSession {
             _ = await task.value
             if revision == configurationSaveRevision { configurationSave = nil }
         }
-        let needsRetry = configurationSaveFailed || pendingModulePreferences != nil || unsavedWorkspacePreferences != nil
+        // A rejected setting never became live. Only retained edits need a
+        // write before quit, even if the UI still shows a previous failure.
+        let needsRetry = pendingModulePreferences != nil || unsavedWorkspacePreferences != nil
         guard retryFailed, needsRetry else { return !needsRetry }
         // Retry once through the same ordered writer. Form the snapshot when
         // that writer reaches us, including retained runtime module choices and
         // the latest workspace draft; never replace them with an older snapshot.
-        guard await persistSettings(updatePresentation: false, forceWrite: true, change: { [self] next in
+        guard await persistSettings(updatePresentation: false, change: { [self] next in
             if let draft = unsavedWorkspacePreferences { next.workspaces = draft }
         }, committed: { [weak self] _, saved in
             if self?.unsavedWorkspacePreferences == saved.workspaces { self?.unsavedWorkspacePreferences = nil }
@@ -423,7 +424,7 @@ public final class HostSession {
         repeat {
             guard await finishConfigurationSaving(retryFailed: true) else { return false }
         } while configurationSave != nil
-        guard !configurationSaveFailed, pendingModulePreferences == nil, unsavedWorkspacePreferences == nil,
+        guard pendingModulePreferences == nil, unsavedWorkspacePreferences == nil,
               shouldStop() else { return false }
         stop()
         return true

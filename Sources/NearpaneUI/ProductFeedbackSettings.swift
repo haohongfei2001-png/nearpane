@@ -19,6 +19,10 @@ public final class ProductFeedbackController: ObservableObject {
     @Published public private(set) var records: [FeedbackRecord] = []
     @Published public private(set) var notice: String?
     @Published public private(set) var draftSaveIssue: String?
+    @Published private(set) var oversizedRevision: Int64?
+    // RiftletFeedback.saveDraft counts the entire serialized body, including
+    // metadata. Its local limit is independent of the stricter send limit.
+    private static let draftByteLimit = 131_072
     @Published public private(set) var ready = false
     // The updater reads this flag. Only local mutations require exclusive access.
     @Published public private(set) var busy = false
@@ -114,6 +118,16 @@ public final class ProductFeedbackController: ObservableObject {
 
     private func scheduleDraftSave() {
         saveTask?.cancel()
+        let excess = storedDraft.text.utf8.count - Self.draftByteLimit
+        if excess > 0 {
+            oversizedRevision = revision
+            draftSaveIssue = "超出本机草稿上限 \(excess) 字节，原文仅保留在当前窗口。请缩短内容，或复制后舍弃本次修改。"
+            return
+        }
+        if oversizedRevision != nil {
+            oversizedRevision = nil
+            draftSaveIssue = nil
+        }
         saveTask = Task { [weak self] in
             var delay = 250
             while !Task.isCancelled {
@@ -124,6 +138,31 @@ public final class ProductFeedbackController: ObservableObject {
                 // Previewing or leaving the page never clears a failed save.
                 delay = min(5_000, max(1_000, delay * 2))
             }
+        }
+    }
+
+    func copyOversizedText(to pasteboard: NSPasteboard = .general) {
+        guard oversizedRevision != nil, !busy, !stopping else { return }
+        pasteboard.clearContents()
+        notice = pasteboard.setString(content.text, forType: .string) ? "已复制完整正文。" : "复制失败，请重试。"
+    }
+
+    func discardOversizedEdit(confirming confirmed: Int64) async {
+        guard oversizedRevision == confirmed, !busy, !stopping, let engine else { return }
+        busy = true
+        defer { busy = false }
+        // A valid save may have entered SQLite just before the oversized paste.
+        await saveTask?.value
+        do {
+            let saved = try await engine.store.draft()
+            content = ProductFeedbackContent.restore(body: saved.text,
+                kind: ProductFeedbackKind(rawValue: saved.kind.rawValue) ?? .problem)
+            savedDraftRevision = revision
+            oversizedRevision = nil
+            draftSaveIssue = nil
+            notice = "已恢复上次保存的草稿。"
+        } catch {
+            notice = "无法读取上次保存的草稿，当前文字已保留。"
         }
     }
 
@@ -235,6 +274,7 @@ public final class ProductFeedbackController: ObservableObject {
 
     public func prepareForTermination() async -> Bool {
         guard !busy else { expanded = true; notice = "正在保存反馈更改，请稍后退出。"; return false }
+        guard oversizedRevision == nil else { expanded = true; return false }
         // Freeze edits before any await. An accepted save may already be inside
         // SQLite when its task is cancelled, so join it before the final flush.
         stopping = true
@@ -293,7 +333,7 @@ public final class ProductFeedbackController: ObservableObject {
             if savedDraftRevision >= revision { draftSaveIssue = nil }
             return true
         } catch {
-            if savedDraftRevision < revision {
+            if draft.revision == revision, savedDraftRevision < revision {
                 draftSaveIssue = "草稿尚未保存，正在重试。请暂时不要退出 Nearpane。"
             }
             return false
@@ -315,6 +355,7 @@ public final class ProductFeedbackController: ObservableObject {
 public struct ProductFeedbackSettings: View {
     @ObservedObject private var controller: ProductFeedbackController
     @ViewState private var deletionID: String?
+    @ViewState private var discardRevision: Int64?
     @ViewState private var revealPreview: UInt64 = 0
     @ViewState private var revealDraft: UInt64 = 0
     @FocusState private var editingDraft: Bool
@@ -429,6 +470,20 @@ public struct ProductFeedbackSettings: View {
         if let issue = controller.draftSaveIssue {
             Text(issue).font(.callout).foregroundStyle(.secondary)
                 .accessibilityIdentifier("np.feedback.draft-save-issue")
+            if let revision = controller.oversizedRevision {
+                HStack {
+                    Button("复制全文") { controller.copyOversizedText() }
+                    Button("舍弃本次修改") { discardRevision = revision }
+                        .confirmationDialog("舍弃未保存的修改并恢复上次保存的草稿？",
+                            isPresented: Binding(get: { discardRevision != nil }, set: { if !$0 { discardRevision = nil } }),
+                            presenting: discardRevision) { confirmed in
+                                Button("舍弃修改", role: .destructive) {
+                                    Task { await controller.discardOversizedEdit(confirming: confirmed) }
+                                }
+                                Button("取消", role: .cancel) {}
+                            }
+                }
+            }
         }
     }
 
