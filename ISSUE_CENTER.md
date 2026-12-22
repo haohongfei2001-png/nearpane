@@ -247,6 +247,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-DOT-UNSENT · [7a7f023f](https://github.com/haohongfei2001-png/nearpane/commit/7a7f023f)**　按住「知道了」期间通知消失，松开可能误触「撤销并重载」。按页面和通知校验动作，补齐快速返回漏发显示事件。2 条回归先失败，修后 Node 21、原生 8 项通过。Mac 隔离 Chromium 两套本地回环通过，185 / 240 pt、草稿选区、附件、模拟音轨、跨重启标记均保留。未用真实账号或麦克风。
+
 **NP-020-ARCHIVES · [664dbbe3](https://github.com/haohongfei2001-png/nearpane/commit/664dbbe3)**　[ARM 回归](https://github.com/haohongfei2001-png/nearpane/actions/runs/51169107094) 语音仓库返回错位 263–320 pt，Mac 复现。改用完整行布局和段内位置，隔离旧查询。Mac 61 项通过，510 / 850 pt 进详情、返回、搜索、清空各复测 6 轮，误差 ≤ 1 pt。待新版云端复验。
 
 **NP-020-TASK-FOCUS · [edcd69cf](https://github.com/haohongfei2001-png/nearpane/commit/edcd69cf)**　复现拒绝聚焦后一轮内切窗往返、行延迟挂载前继续输入或组字、同一轮重挂仍抢焦点。改为请求发起即观察，跨挂载保留失效状态。Mac 定向 88，两组共 13 场景再跑 10 轮，套件报告 2229（跳过 5）、dot 20、调试包、隔离设置 142/生命周期 82 通过。组字为 AppKit 模拟，真实输入法待验。
