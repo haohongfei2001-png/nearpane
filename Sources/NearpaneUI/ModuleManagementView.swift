@@ -107,14 +107,16 @@ struct ModuleManagementView: View {
                                     ForEach(enabled) { manifest in
                                         row(manifest, enabled: true, movable: buttons.count > 1 && buttons.contains(manifest.id))
                                     }
-                                    Color.clear.frame(height: 12)
-                                        .contentShape(Rectangle())
-                                        .dropDestination(for: String.self) { ids, _ in
-                                            guard let id = ids.first, buttons.count > 1, buttons.contains(id), buttons.last != id else { return false }
-                                            Task { await host.moveModule(id, before: nil) }
-                                            return true // The drop is accepted; its save result remains asynchronous.
-                                        }
-                                        .accessibilityIdentifier("module-order-end")
+                                    if buttons.count > 1 {
+                                        Color.clear.frame(height: 12)
+                                            .contentShape(Rectangle())
+                                            .dropDestination(for: String.self) { ids, _ in
+                                                guard let id = ids.first, buttons.contains(id), buttons.last != id else { return false }
+                                                Task { await host.moveModule(id, before: nil) }
+                                                return true // The drop is accepted; its save result remains asynchronous.
+                                            }
+                                            .accessibilityIdentifier("module-order-end")
+                                    }
                                 }
                             }
                         }
