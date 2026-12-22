@@ -129,6 +129,9 @@ public final class TrayModule: HostModule {
     @ObservationIgnored var visibilityNow: () -> Date = { .now }
     private var displayPreferences = TrayDisplayPreferences()
     private var capturePreferencesIssue: String?
+    private var damagedCapturePreferences: Data?
+    public private(set) var builtInCaptureDisabled = false
+    public var canRepairCapturePreferences: Bool { damagedCapturePreferences != nil }
     private var displayPreferencesIssue: String?
     @ObservationIgnored private var damagedDisplayDocument: Data?
     public var preferencesIssue: String? {
@@ -973,11 +976,21 @@ public final class TrayModule: HostModule {
 
     private func loadCapturePreferences(in root: URL) {
         do {
-            let saved = try ScreenshotEntryPreferences.load(from: root.appendingPathComponent("capture-entry-settings.json"))
+            let saved = try ScreenshotEntryPreferences.checked(in: root)
+            builtInCaptureDisabled = !saved.builtInScreenshotEnabled
+            damagedCapturePreferences = nil
+            owner?.applyCapturePreferences(saved)
+            if connected { captureEntry = saved.builtInScreenshotEnabled }
             defaultCapture = TrayCapture.allCases.first { $0.mode == saved.defaultMode } ?? .window
             if generalIssue == capturePreferencesIssue { generalIssue = nil }
             capturePreferencesIssue = nil
-        } catch { capturePreferencesIssue = "默认截图方式暂时无法读取，原设置已保留。" }
+        } catch {
+            if case CaptureSettingsFailure.damaged(let data) = error { damagedCapturePreferences = data }
+            else { damagedCapturePreferences = nil }
+            captureEntry = false
+            builtInCaptureDisabled = false
+            capturePreferencesIssue = "默认截图方式暂时无法读取，已暂停内置截图。原设置已保留。"
+        }
     }
 
     private func loadDisplayPreferences(in root: URL) {
@@ -1163,17 +1176,38 @@ public final class TrayModule: HostModule {
         cancelArrival()
         dismissBoardAttachmentFeedback()
     }
+    public func enableBuiltInCapture() {
+        saveCaptureChoice(defaultCapture, enable: true)
+    }
+
     public func setDefaultCapture(_ action: TrayCapture) {
+        saveCaptureChoice(action, enable: false)
+    }
+
+    private func saveCaptureChoice(_ action: TrayCapture, enable: Bool) {
         guard let mode = action.mode else { return }
         do {
             try editPreferences { root in
-                if let owner { try owner.setDefaultMode(mode) }
-                else {
-                    let url = root.appendingPathComponent("capture-entry-settings.json")
-                    var preferences = try ScreenshotEntryPreferences.load(from: url)
-                    preferences.defaultMode = mode
-                    try preferences.save(to: url)
+                let url = root.appendingPathComponent("capture-entry-settings.json")
+                var preferences: ScreenshotEntryPreferences
+                do {
+                    preferences = try ScreenshotEntryPreferences.checked(in: root)
+                    guard damagedCapturePreferences == nil else { throw CocoaError(.fileReadUnknown) }
                 }
+                catch CaptureSettingsFailure.damaged(let bytes) {
+                    guard enable, bytes == damagedCapturePreferences else { throw CocoaError(.fileReadCorruptFile) }
+                    let backup = root.appendingPathComponent("capture-entry-recovery-" + UUID().uuidString)
+                    try bytes.write(to: backup, options: .withoutOverwriting)
+                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: backup.path)
+                    preferences = ScreenshotEntryPreferences()
+                }
+                preferences.defaultMode = mode
+                if enable { preferences.builtInScreenshotEnabled = true }
+                try preferences.save(to: url)
+                owner?.applyCapturePreferences(preferences)
+                if connected { captureEntry = preferences.builtInScreenshotEnabled }
+                builtInCaptureDisabled = !preferences.builtInScreenshotEnabled
+                damagedCapturePreferences = nil
             }
             defaultCapture = action
             if generalIssue == capturePreferencesIssue { generalIssue = nil }

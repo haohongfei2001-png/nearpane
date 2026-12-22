@@ -22,7 +22,7 @@ final class TrayOwner {
     let transfer: TransferCoordinator
     let authority: SelectionAuthority
     let thumbnails: ThumbnailCache
-    let captureEntry: Bool
+    private(set) var captureEntry: Bool
     private(set) var defaultMode: ScreenshotMode
     let root: URL
     let importer: PrivateAssetImporter
@@ -81,7 +81,10 @@ final class TrayOwner {
         let library = try await Task.detached(priority: .userInitiated) {
             try ExistingLibrary.open(root, createIfMissing: productAttachments)
         }.value
-        let prefs = try ScreenshotEntryPreferences.load(from: root.appendingPathComponent("capture-entry-settings.json"))
+        // Browsing stored media never needs a capture preference. A broken
+        // preference also leaves the active library usable, with capture off.
+        let prefs = (recoverImports ? try? ScreenshotEntryPreferences.checked(in: root) : nil)
+            ?? ScreenshotEntryPreferences(builtInScreenshotEnabled: false)
         let policy = OrdinaryCaptureConfiguration.admission
         guard policy.usesUnifiedProduct, policy.allowsInput else { throw LibraryError.incompatible }
         var bound: BoundTestExecutor?
@@ -239,12 +242,9 @@ final class TrayOwner {
             })
     }
 
-    func setDefaultMode(_ mode: ScreenshotMode) throws {
-        let url = root.appendingPathComponent("capture-entry-settings.json")
-        var preferences = try ScreenshotEntryPreferences.load(from: url)
-        preferences.defaultMode = mode
-        try preferences.save(to: url)
-        defaultMode = mode
+    func applyCapturePreferences(_ saved: ScreenshotEntryPreferences) {
+        captureEntry = saved.builtInScreenshotEnabled
+        defaultMode = saved.defaultMode
     }
 
     func cancelPresses() {
