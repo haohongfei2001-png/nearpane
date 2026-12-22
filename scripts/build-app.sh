@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/build-paths.sh
-engine_inputs=(Package.swift Engine/nearpane-window-engine Sources Products/LyricTile Resources Dependencies scripts/build-app.sh scripts/build-window-engine.sh scripts/acceptance/window-engine/corner/build-guardian.sh)
+engine_inputs=(Package.swift Engine/nearpane-window-engine Sources Products/LyricTile Resources Dependencies scripts/dot-chromium scripts/dot_bundle.py scripts/build-app.sh scripts/build-window-engine.sh scripts/acceptance/window-engine/corner/build-guardian.sh)
 engine_revision="$(git rev-parse HEAD 2>/dev/null || echo unversioned)"
 engine_source_state=modified
 if [[ "$engine_revision" != unversioned && -z "$(git status --porcelain --untracked-files=all -- "${engine_inputs[@]}")" ]]; then
@@ -190,6 +190,10 @@ else
   python3 scripts/prepare-domains.py --package-resources "$resources"
   cmp "$binary_dir/NearpaneHost" "$stage/Contents/MacOS/NearpaneHost"
   python3 scripts/prepare-update-runtime.py --embed "$stage" --sign-development
+  # Keep internal engineering fixtures separate from full user builds.
+  if (( ! prepare_only )); then
+    python3 -B scripts/dot-chromium/build.py --embed "$stage"
+  fi
   # Removing development-only runpaths changes the load commands. Sign that exact
   # standalone image, then put it back for the later candidate bundle seal.
   cp "$stage/Contents/MacOS/NearpaneHost" "$staging_dir/NearpaneHost"

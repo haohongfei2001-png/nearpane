@@ -1,4 +1,4 @@
-"""Build the optional, isolated 0.0.19 arm64 development panel. No installation."""
+"""Build the pinned embedded Chromium component for the native host. No installation."""
 import hashlib
 import os
 from pathlib import Path
@@ -6,32 +6,59 @@ import plistlib
 import shutil
 import subprocess
 import sys
+import tempfile
+import platform
+import fcntl
 
 src = Path(__file__).resolve().parent
 out = src.parents[1] / '.build' / 'dot'
 out.mkdir(parents=True, exist_ok=True)
-os.chdir(out)
+sys.path.insert(0, str(src.parent))
+from dot_bundle import VERSION, BUNDLE_ID, COMPONENT, SOURCES, PACKAGE, verify
+
 offline = sys.argv[1:] == ['--fixture']
 first = sys.argv[1:] == ['--first-login']
-if not (offline or first or not sys.argv[1:]):
-    raise SystemExit('usage: build.py [--fixture | --first-login]')
-tag = 'v45.8.2'
-archive = Path(f'electron-{tag}-darwin-arm64.zip')
-digest = '4b70082b29acbb746d1a0d4f20290ca7f988f2c07a29a2082b2b3b88bac79b1e'
-if not archive.exists():
-    subprocess.run(['curl', '-fLsS', '--retry', '2', '-o', str(archive),
-                    f'https://github.com/electron/electron/releases/download/{tag}/{archive}'], check=True)
-if hashlib.sha256(archive.read_bytes()).hexdigest() != digest:
-    raise SystemExit('Electron release digest mismatch')
+host = Path(sys.argv[2]).resolve() if len(sys.argv) == 3 and sys.argv[1] in ('--embed','--distribution') else None
+distribution = host and sys.argv[1] == '--distribution'
+if not (offline or first or host or distribution or not sys.argv[1:]):
+    raise SystemExit('usage: build.py [--fixture | --first-login | --embed STAGE | --distribution STAGE]')
+identity = os.environ.get('NEARPANE_SIGN_IDENTITY') or '-'
+if distribution and identity == '-':
+    raise SystemExit('A distribution identity is required')
+# Cache the pinned inputs but serialize writers in this worktree.
+lock = (out / 'build.lock').open('a')
+fcntl.flock(lock, fcntl.LOCK_EX)
+os.chdir(out)
+tag = 'v' + VERSION
+arch, digest = {
+    'arm64': ('arm64', '4b70082b29acbb746d1a0d4f20290ca7f988f2c07a29a2082b2b3b88bac79b1e'),
+    'x86_64': ('x64', '5f24b6b10fdc4c40ca1ff4927cc4f7f29a3743f63230a4970d10c282f5b8ab2f')
+}[platform.machine()]
+archive = Path(f'electron-{tag}-darwin-{arch}.zip')
+def matches(file):
+    return file.is_file() and hashlib.sha256(file.read_bytes()).hexdigest() == digest
+
+if not matches(archive):
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        download = Path(tmp) / archive.name
+        subprocess.run(['curl', '--proto', '=https', '--proto-redir', '=https', '-fLsS', '--retry', '2',
+                        '--max-time', '300', '-o', download,
+                        f'https://github.com/electron/electron/releases/download/{tag}/{archive}'], check=True)
+        if not matches(download):
+            raise SystemExit('Electron release digest mismatch')
+        download.replace(archive)
 tools = Path('toolkit')
 tools.mkdir(exist_ok=True)
 for f in ('package.json','package-lock.json'):
     shutil.copyfile(src / f, tools / f)
 subprocess.run(['npm','ci','--ignore-scripts','--no-fund','--no-audit','--prefer-offline'], cwd=tools, check=True)
 target = Path('qa' if offline else 'first' if first else 'live')
+if host:
+    scratch = tempfile.TemporaryDirectory(dir=out)
+    target = Path(scratch.name)
 target.mkdir(exist_ok=True)
 name = 'Nearpane Dot QA' if offline else 'Nearpane Dot First Login' if first else 'Nearpane Dot'
-identifier = 'com.holdsnow.nearpane.dot-chromium' + ('.fixture' if offline else '.first-login' if first else '')
+identifier = BUNDLE_ID + ('.fixture' if offline else '.first-login' if first else '')
 app = target / (name + '.app')
 for folder in (app, target / 'unpacked', target / 'code'):
     if folder.exists():
@@ -45,8 +72,8 @@ for f in ('LICENSE', 'LICENSES.chromium.html'):
     shutil.copyfile(dist / f, resources / f)
 code = target / 'code'
 code.mkdir()
-(code / 'package.json').write_text('{"main":"main.cjs","name":"nearpane-dot","version":"0.0.19"}')
-for f in ('main.cjs','policy.cjs','controls.html','controls.cjs'):
+(code / 'package.json').write_bytes(PACKAGE)
+for f in SOURCES:
     shutil.copyfile(src / f, code / f)
 if offline:
     from fixture import prepare
@@ -83,9 +110,11 @@ update(app, dict(CFBundleIdentifier=identifier, CFBundleDisplayName=name, LSUIEl
                  {'algorithm':'SHA256','hash':hash_value}}))
 ent = target / 'jit.plist'
 ent.write_bytes(plistlib.dumps({'com.apple.security.cs.allow-jit': True}))
-identity = os.environ['NEARPANE_SIGN_IDENTITY']
+
 def sign(path, jit=False):
-    subprocess.run(['codesign','--sign',identity,'--force','--options','runtime','--timestamp=none',
+    subprocess.run(['codesign','--sign',identity,'--force',
+                    *(['--options','runtime'] if identity != '-' else []),
+                    '--timestamp' if distribution else '--timestamp=none',
                     *(['--entitlements',ent] if jit else []), path], check=True)
 
 frameworks = app / 'Contents/Frameworks'
@@ -102,3 +131,17 @@ for helper in frameworks.glob('*.app'):
 sign(app, True)
 subprocess.run(['codesign','--verify','--deep','--strict',app],check=True)
 print('Verified', app)
+
+if host:
+    destination = host / COMPONENT
+    if distribution:
+        # Only replace the verified component in the private output stage.
+        verify(host)
+        shutil.rmtree(destination)
+    elif os.path.lexists(destination):
+        raise SystemExit('Refusing to replace an existing dot component')
+    subprocess.run(['ditto', app, destination], check=True)
+    if not distribution:
+        subprocess.run(['plutil', '-insert', 'NearpaneDotChromium', '-bool', 'true', host / 'Contents/Info.plist'], check=True)
+    verify(host)
+    scratch.cleanup()

@@ -20,6 +20,7 @@ import tempfile
 import zipfile
 
 import candidate_signing as signing
+import dot_bundle
 from domain_resources import source_receipt, verify_resources
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -663,6 +664,8 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     require(identity == "-" or not requires_published_riftlet() or reuse_riftlet_from is not None or reuse_modules_from is not None,
             "This resource tag is frozen; Developer ID builds require --reuse-riftlet-from with its original signed candidate")
     revision, state = source_state()
+    if identity == "installed-product":
+        identity = signing.product_fingerprint(cmd("/usr/bin/security", "find-identity", "-v", "-p", "codesigning"))
     seal, distribution = signer(identity)
     require(not distribution or state == "clean", "Distribution signing requires an unchanged, committed source tree")
     output.mkdir(parents=True, mode=0o700)
@@ -672,6 +675,13 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     require(original.get("NearpaneStageEngineSourceRevision") == revision and
             original.get("NearpaneStageEngineSourceState") == state, "Native input was built from a different source state")
     resources, helpers = app / "Contents/Resources", app / "Contents/Helpers"
+    # Never publish an input that lost the dot panel or contains the test build.
+    dot_bundle.verify(app)
+    if distribution:
+        # Rebuild from the pinned runtime before sealing the outer application.
+        # The helper owns its JIT entitlement and timestamp, not the Swift Host.
+        subprocess.run([sys.executable, "-B", ROOT / "scripts/dot-chromium/build.py", "--distribution", app],
+                       env=dict(os.environ, NEARPANE_SIGN_IDENTITY=identity), check=True)
     # These are host-owned migration and basic boundary helpers, not a downloadable Riftlet dependency.
     (resources / "Profile").mkdir()
     for name in ("profile-migration.py", "profile_domains.py"):
@@ -780,6 +790,8 @@ def verify_app(app, *, distribution):
     bundle_signature(app, HOST_ID, distribution=distribution)
     signed = signing.gate.entitlements(app)
     require(signed == PUBLIC_ENTITLEMENTS, "Public Host entitlements differ from the first-release permission scope")
+    component = dot_bundle.verify(app)
+    bundle_signature(component, dot_bundle.BUNDLE_ID, distribution=distribution)
     architectures = host_architectures(app, distribution=distribution)
     binaries = signed_binary_inventory(app, distribution=distribution, required_architectures=architectures)
     signing.gate.app_icon.verify(app)

@@ -25,3 +25,7 @@ The music module uses LRCLIB (https://lrclib.net) and NetEase Cloud Music
 metadata, artwork and lyrics remain subject to their respective rights; this
 software license does not grant rights to redistribute a song, recording, artwork
 or lyric. Public marketing material must have its own permitted source.
+
+## Electron and Chromium (Nearpane Dot)
+
+The embedded dot panel uses [Electron 45.8.2](https://github.com/electron/electron/releases/tag/v45.8.2). The Electron MIT license and Chromium third-party notices are bundled in `Contents/Helpers/Nearpane Dot.app/Contents/Resources/` as `LICENSE` and `LICENSES.chromium.html`.
