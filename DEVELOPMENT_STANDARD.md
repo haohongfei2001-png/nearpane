@@ -121,6 +121,8 @@
 
 ### 12.1 日常执行
 
+从 0.0.20 起按[审查中心](REVIEW_CENTER.md)执行开发后复核、候选独立全审和发行前后验证。风险提示不代替产品判断。沿用原验收回执，审查只在开发与交付阶段运行。
+
 集成前在目标工作区执行 `scripts/dev doctor --ci`。PENDING 表示有未合入提交，INCLUDED 仅表示已包含提交，DIRTY 另有未提交内容。问题中心区分分支实现、已集成和实测通过。集成者负责最终回归，同一源码、配置和场景复用在途任务或有效证据。按 §8 选环境，保留既有断言、夹具和实机场景。
 
 | 阶段 | 最小验证范围 |
@@ -136,6 +138,7 @@
 
 | 命令 | 实际范围 |
 | --- | --- |
+| `scripts/dev review [--all] [--base 提交]` | 筛查差异、核对 Stable 编号，列出需复核的风险。无需构建 |
 | `scripts/dev doctor` | 本地查看同版工作区和工具。加 `--ci` 查询当前提交的 Stable 运行，分清主回归与候选专项 |
 | `scripts/dev test --filter 'BoardDragGestureTests'` | 自选 Swift Testing 过滤条件。去掉过滤参数跑全部 |
 | `scripts/dev verify dot` | dot 原生测试，必跑 Chromium 导航策略。真实登录和重启另验 |

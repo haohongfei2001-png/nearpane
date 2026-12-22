@@ -17,6 +17,9 @@ import sys
 import tempfile
 import time
 
+sys.dont_write_bytecode = True
+import product_review
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT = Path(".build/dev")
 APP = Path("build/debug/Nearpane.app")
@@ -363,6 +366,9 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True)
     doctor_cmd = actions.add_parser("doctor", help="local worktrees and build tools")
     doctor_cmd.add_argument("--ci", action="store_true", help="also list GitHub runs for committed HEAD")
+    review = actions.add_parser("review", help="triage product risks and check active Stable IDs")
+    review.add_argument("--all", action="store_true", help="show all release review scenarios")
+    review.add_argument("--base", help="compare tracked and local changes since this revision")
     actions.add_parser("build", help="debug build and package verification")
     test = actions.add_parser("test", help="native tests")
     test.add_argument("--filter")
@@ -395,7 +401,14 @@ def main():
         if stale:
             data.update(state="STALE (was " + data["state"] + ")", exit=2)
         return show(data)
-    return execute(args)
+    try:
+        if args.action == "review":
+            return product_review.scan(args.all, args.base)
+        result = execute(args)
+        product_review.scan("all" in getattr(args, "suite", ()))
+        return result
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        sys.exit("Review or verification incomplete: " + str(error))
 
 
 if __name__ == "__main__":

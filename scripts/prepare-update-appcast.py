@@ -308,7 +308,7 @@ def main():
     parser.add_argument('--tools-archive', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--candidate', type=Path, help='Omit for a signed empty HOLD feed')
-    parser.add_argument('--acceptance', type=Path, help='Actual new-candidate 18-gate evidence receipt')
+    parser.add_argument('--acceptance', type=Path, help='Candidate acceptance receipt including the independent product review')
     parser.add_argument('--rollout', choices=('phased', 'immediate', 'hold'),
                         help='Candidate default: daily Sparkle phases. Explicit immediate for urgent fixes. '
                              'Omit candidate and acceptance for a signed empty HOLD.')

@@ -85,6 +85,14 @@ def hypothetical_101_pin():
             "sha256": "3" * 64, "byteCount": 300001}
 
 
+def completed_review(path):
+    review = release.product_review.template({"NP-A": "P0", "NP-B": "P1"})
+    review["reviewer"] = "independent test reviewer"
+    for row in review["rows"]:
+        row.update(status="PASS", observation="fixture for " + row["scope"], evidence=[path])
+    return review
+
+
 def acceptance_fixture(root):
     evidence = root / "native.json"
     evidence.write_text('{"scope":"test-only acceptance evidence"}')
@@ -98,6 +106,7 @@ def acceptance_fixture(root):
     receipt = {"format": 1, "sourceRevision": package["sourceRevision"],
                "executableSHA256": package["app"]["executableSHA256"],
                "checks": {key: {"status": "PASS", "evidence": [entry]} for key in release.REQUIRED_CHECKS}}
+    receipt["productReview"] = completed_review(entry["path"])
     return receipt, package
 
 
@@ -108,6 +117,34 @@ def accept_scroll_feel(receipt):
 
 
 class PublicReleaseGates(unittest.TestCase):
+    def setUp(self):
+        mock = patch.object(release.product_review, "priorities", return_value={"NP-A": "P0", "NP-B": "P1"})
+        mock.start()
+        self.addCleanup(mock.stop)
+
+    def test_product_review_required_before_and_after_publication(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            receipt, package = acceptance_fixture(root)
+            for mutate in (
+                lambda r: r.pop("productReview"),
+                lambda r: r["productReview"].update(reviewer=" "),
+                lambda r: r["productReview"]["rows"].pop(),
+                lambda r: r["productReview"]["rows"].append(r["productReview"]["rows"][0]),
+                lambda r: r["productReview"]["rows"][0].update(evidence=["not-checked"]),
+                lambda r: r["productReview"]["rows"][0].update(observation=""),
+                lambda r: r["productReview"]["rows"][5].update(status="FAIL"),
+                lambda r: r["productReview"]["rows"][-2].update(status="DEFERRED", decidedBy="x", rationale="x"),
+                lambda r: r["productReview"]["rows"][-1].update(status="DEFERRED"),
+            ):
+                bad = copy.deepcopy(receipt)
+                mutate(bad)
+                for pre in (False, True):
+                    with self.assertRaises(ValueError):
+                        release.validate_acceptance(bad, package, root, prepublish=pre)
+            receipt["productReview"]["rows"][-1].update(status="DEFERRED", decidedBy="owner", rationale="test scope")
+            self.assertEqual(release.validate_acceptance(receipt, package, root)[0]["covers"], ["NP-B"])
+
     def test_usage_requires_verified_build_and_distribution(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(release, "ROOT", Path(tmp)):
             gate = Path(tmp) / "services/usage/verified.json"
@@ -428,6 +465,7 @@ class PublicReleaseGates(unittest.TestCase):
             receipt = {"format": 1, "sourceRevision": package["sourceRevision"],
                 "executableSHA256": package["app"]["executableSHA256"],
                 "checks": {key: {"status": "PASS", "evidence": [entry]} for key in release.REQUIRED_CHECKS}}
+            receipt["productReview"] = completed_review(entry["path"])
             release.validate_acceptance(receipt, package, root)
             for mutate in (
                 lambda r: r.update(sourceRevision="c" * 40),
@@ -497,7 +535,7 @@ class PublicReleaseGates(unittest.TestCase):
                 lambda r: r["checks"]["system_screenshot_collection"].update(evidence=[]),
                 lambda r: r["checks"]["system_screenshot_collection"].update(evidence=[{"path": "native.json", "sha256": "e" * 64}]),
                 lambda r: r["checks"]["system_screenshot_collection"].update(evidence=[{"path": "../native.json", "sha256": "e" * 64}]),
-                lambda r: r["checks"]["host_avoidance_disable_and_exit_restore"].update(status="FAIL"),
+                lambda r: r["checks"]["host_avoidance_disable_and_nonblocking_exit"].update(status="FAIL"),
                 lambda r: r["checks"]["application_automatic_update"].update(status="NOT_RUN"),
             ):
                 bad = copy.deepcopy(receipt); mutate(bad)

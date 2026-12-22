@@ -40,6 +40,9 @@ class DevTests(unittest.TestCase):
         self.scripts = self.root / "scripts"
         self.scripts.mkdir()
         shutil.copy(Path(__file__).with_name("dev"), self.scripts)
+        shutil.copy(Path(__file__).with_name("product_review.py"), self.scripts)
+        (self.root / "ISSUE_CENTER.md").write_text(
+            "## 1. 当前未关闭的 Stable 问题\n| P0 | **NP-QUIT** | open |\n## 2. Beta R4\n")
         (self.root / ".gitignore").write_text(".build/\nbuild/\n")
         self.runner = self.scripts / "test-native-appkit.sh"
         self.policy = self.scripts / "dot-chromium/policy.test.cjs"
@@ -71,6 +74,15 @@ class DevTests(unittest.TestCase):
     def receipt(self):
         latest = (self.root / ".build/dev/latest").read_text()
         return json.loads((self.root / latest / "report.json").read_text())
+
+    def test_product_triage(self):
+        (self.root / "Sources").mkdir()
+        (self.root / "Sources/App.swift").write_text("return .terminateCancel")
+        output = self.cli("verify", "panel")
+        self.assertIn("P0 1 NP-QUIT", output)
+        self.assertIn("退出与安装", output)
+        self.assertIn("update_on_quit", self.cli("review", "--all", "--base", "HEAD"))
+        self.assertIn("incomplete", self.cli("review", "--base", "missing-ref", code=1))
 
     def test_targeted_coverage(self):
         for group, suite in (("visual", "PaneAppearanceTests"), ("panel", "CompactRailPlacementTests"),
