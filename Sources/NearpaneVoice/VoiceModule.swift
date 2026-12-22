@@ -277,6 +277,7 @@ public final class VoiceModule: HostModule {
             return nil
         }
     }
+    var archiveLocation = VoiceArchiveLocation()
     private(set) var archiveRevision = 0
     private(set) var archivePlaybackParagraph: Int64?
     private(set) var archivePlaybackIssue: String?

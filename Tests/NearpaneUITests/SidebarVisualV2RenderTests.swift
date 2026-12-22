@@ -131,6 +131,72 @@ struct SidebarVisualV2RenderTests {
             green: Double(channels[start + 1]) / maximum, blue: Double(channels[start + 2]) / maximum, alpha: alpha)
     }
 
+    @Test func voiceArchiveRestoresTheDetailAcrossWidthsAndHonorsClipboardOwnership() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            Issue.record("Archive navigation must never activate the microphone")
+            return V2RenderVoiceInput(changed)
+        })
+        try module.start()
+        await module.waitForTransition()
+        defer { module.stop() }
+        let sample = "今天去看海。"
+        let row = try await store.createRecording()
+        let ticket = try await store.beginRecognition(recordingID: row.id)
+        _ = try await store.applyRecognition(ticket: ticket, text: sample, isFinal: true)
+        try await store.finishRecording(id: row.id)
+        await module.refresh()
+        let paragraph = try #require(module.boardParagraphs.first)
+        let position = try #require(paragraph.last)
+        module.archiveLocation.search("看海")
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let stale = VoiceArchiveCopy(board)
+        board.clearContents()
+        #expect(board.setString("第二次复制", forType: .string))
+        _ = stale.finish(sample)
+        _ = VoiceArchiveCopy(board).finish("")
+        #expect(board.string(forType: .string) == "第二次复制")
+        for width in [510, 850] {
+            let browser = VoiceArchiveView(module: module, pasteboard: board, openSettings: {
+                Issue.record("Opening the archive should not jump to Settings")
+            })
+            let (window, _) = try await mounted(browser, size: CGSize(width: width, height: 460), publishAccessibility: true)
+            defer { window.close() }
+            if width == 510 {
+                let key = "voice-archive-row-" + String(paragraph.id)
+                let list = try await accessibility(in: window, requiring: [key])
+                let item = try #require(list.first { $0.accessibilityIdentifier() == key })
+                try #require(item.accessibilityPerformPress())
+            }
+            let fragment = "voice-archive-fragment-" + String(position)
+            let detail = try await accessibility(in: window, requiring: [fragment, "voice-library-copy-paragraph"])
+            try #require(detail.contains { $0.accessibilityIdentifier() == fragment })
+            #expect(module.archiveLocation.query == "看海" && module.archiveLocation.selectedID == paragraph.id)
+            let button = try #require(detail.first { $0.accessibilityIdentifier() == "voice-library-copy-paragraph" })
+            let count = board.changeCount
+            try #require(button.accessibilityPerformPress())
+            for _ in 0..<100 where board.changeCount == count { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(board.changeCount != count && board.string(forType: .string) == sample)
+            if width == 850 {
+                let back = try #require(detail.first { $0.accessibilityIdentifier() == "voice-archive-back" })
+                try #require(back.accessibilityPerformPress())
+                let list = try await accessibility(in: window, requiring: ["voice-archive-clear-search"])
+                let clear = try #require(list.first { $0.accessibilityIdentifier() == "voice-archive-clear-search" })
+                try #require(clear.accessibilityPerformPress())
+                for _ in 0..<50 where module.archiveLocation != VoiceArchiveLocation() {
+                    try await Task.sleep(for: .milliseconds(10))
+                }
+                #expect(module.archiveLocation == VoiceArchiveLocation())
+            }
+            #expect(!window.isKeyWindow)
+        }
+        module.stop()
+        await module.waitForTransition()
+    }
+
     @Test func saytileTwoBoardsUseTheNativeSelectorAndCopyOnlyTheCurrentParagraph() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("voice-boards-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

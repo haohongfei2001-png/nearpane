@@ -506,7 +506,7 @@ public struct SettingsView: View {
         switch page {
         case .voiceArchive:
             #if canImport(NearpaneVoice)
-            if let domains { VoiceArchiveView(module: domains.voice, openSettings: { navigation.showModule(BuiltinCatalog.voice) }).padding(.horizontal, 28).padding(.bottom, 12) }
+            if let domains { VoiceArchiveView(module: domains.voice, pasteboard: domains.voicePasteboard, openSettings: { navigation.showModule(BuiltinCatalog.voice) }).padding(.horizontal, 28).padding(.bottom, 12) }
             #else
             EmptyView()
             #endif

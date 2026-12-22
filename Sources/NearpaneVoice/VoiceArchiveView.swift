@@ -24,6 +24,62 @@ struct VoiceArchivePage {
     let hasNewer: Bool
 }
 
+/// Owned by the profile's module, not by the disposable list or detail view.
+/// No row contents, player or database handle survive a navigation change.
+struct VoiceArchiveLocation: Equatable {
+    private(set) var query = ""
+    private(set) var window: TimelineWindow = .latest
+    private(set) var selectedID: Int64?
+    var detail: TimelineWindow = .starting(at: 0)
+
+    mutating func search(_ value: String) {
+        guard query != value else { return }
+        query = value
+        move(to: .latest)
+    }
+
+    mutating func move(to page: TimelineWindow) {
+        window = page
+        leaveDetail()
+    }
+
+    mutating func select(_ id: Int64, in page: VoiceArchivePage) {
+        guard page.rows.contains(where: { $0.id == id }), selectedID != id else { return }
+        // Pin this page while reading. Incoming paragraphs cannot evict its last row.
+        if let newest = page.rows.first { window = .ending(at: newest.id) }
+        selectedID = id
+        detail = .starting(at: 0)
+    }
+
+    mutating func leaveDetail() {
+        selectedID = nil
+        detail = .starting(at: 0)
+    }
+
+    mutating func reconcile(_ page: VoiceArchivePage) {
+        if page.rows.isEmpty && window != .latest { move(to: .latest) }
+        if let selectedID, !page.rows.contains(where: { $0.id == selectedID }) { leaveDetail() }
+    }
+}
+
+@MainActor
+struct VoiceArchiveCopy {
+    private let board: NSPasteboard
+    private let changeCount: Int
+
+    init(_ board: NSPasteboard) {
+        self.board = board
+        changeCount = board.changeCount
+    }
+
+    func finish(_ text: String) -> String {
+        guard !Task.isCancelled, board.changeCount == changeCount else { return "剪贴板已更改，未覆盖新内容。" }
+        guard !text.isEmpty else { return "这段语音还没有文字。" }
+        board.clearContents()
+        return board.setString(text, forType: .string) ? "已复制完整自然段" : "复制未完成，请重试。"
+    }
+}
+
 extension VoiceModule {
     func archivePage(_ window: TimelineWindow, query: String, limit: Int = 24) async throws -> VoiceArchivePage {
         try await withArchiveRead { store in
@@ -63,13 +119,16 @@ public struct VoiceArchiveView: View {
     let module: VoiceModule
     let openSettings: () -> Void
 
-    public init(module: VoiceModule, openSettings: @escaping () -> Void) {
+    let pasteboard: NSPasteboard
+
+    public init(module: VoiceModule, pasteboard: NSPasteboard = .general, openSettings: @escaping () -> Void) {
         self.module = module
+        self.pasteboard = pasteboard
         self.openSettings = openSettings
     }
 
     public var body: some View {
-        VoiceArchiveBrowser(module: module, openSettings: openSettings)
+        VoiceArchiveBrowser(module: module, openSettings: openSettings, pasteboard: pasteboard)
             .id(ObjectIdentifier(module))
     }
 }
@@ -78,14 +137,17 @@ private struct ArchiveRequest: Equatable {
     let window: TimelineWindow
     let revision: Int
     var query = ""
+    var attempt = 0
 }
 
 private struct VoiceArchiveBrowser: View {
     let module: VoiceModule
     let openSettings: () -> Void
-    @ViewState private var selected: VoiceArchiveRow?
-    @ViewState private var query = ""
-    @ViewState private var window: TimelineWindow = .latest
+    let pasteboard: NSPasteboard
+    private var query: String { module.archiveLocation.query }
+    private var window: TimelineWindow { module.archiveLocation.window }
+    private var selected: VoiceArchiveRow? { page?.rows.first { $0.id == module.archiveLocation.selectedID } }
+    @ViewState private var attempt = 0
     @ViewState private var page: VoiceArchivePage?
     @ViewState private var failed = false
 
@@ -98,23 +160,50 @@ private struct VoiceArchiveBrowser: View {
                 }
                 if let selected {
                     if sideBySide { Divider() }
-                    VoiceArchiveDetail(module: module, row: selected, leave: { self.selected = nil })
+                    VoiceArchiveDetail(module: module, row: selected, pasteboard: pasteboard,
+                        leave: { module.archiveLocation.leaveDetail() },
+                        window: Binding(get: { module.archiveLocation.detail }, set: { module.archiveLocation.detail = $0 }))
                         .id(selected.id)
                         .frame(maxWidth: sideBySide ? min(360, geometry.size.width * 0.43) : .infinity,
                                maxHeight: .infinity, alignment: .topLeading)
                 }
             }
         }
+        .scrollIndicators(.hidden)
+        // The narrow layout removes its list while a detail is open.
+        // Keep refresh and restoration on the common parent.
+        .task(id: ArchiveRequest(window: window, revision: module.archiveRevision, query: query, attempt: attempt)) {
+            let location = module.archiveLocation
+            do {
+                if !location.query.isEmpty { try await Task.sleep(for: .milliseconds(160)) }
+                let result = try await module.archivePage(location.window, query: location.query)
+                try Task.checkCancellation()
+                guard location.window == window, location.query == query else { return }
+                module.archiveLocation.reconcile(result)
+                page = result
+                failed = false
+            } catch is CancellationError {
+            } catch {
+                if !Task.isCancelled { failed = true; page = nil }
+            }
+        }
+    }
+
+    private func search(_ value: String) {
+        guard value != query else { return }
+        module.archiveLocation.search(value)
+        page = nil
+        failed = false
     }
 
     private var list: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 7) {
                 LibrarySearchGlyph()
-                TextField("搜索文字、历史修订或草稿", text: $query).textFieldStyle(.plain)
+                TextField("搜索文字、历史修订或草稿", text: Binding(get: { query }, set: search)).textFieldStyle(.plain)
                     .accessibilityLabel("搜索语音仓库").accessibilityIdentifier("voice-archive-search")
                 if !query.isEmpty {
-                    Button { query = "" } label: {
+                    Button { search("") } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.secondary)
                             .frame(width: 24, height: 24)
@@ -133,11 +222,12 @@ private struct VoiceArchiveBrowser: View {
                 ContentUnavailableView {
                     Label("无法读取语音仓库", systemImage: "externaldrive.badge.exclamationmark")
                 } actions: {
+                    Button("重新读取") { failed = false; attempt += 1 }
                     Button("语音设置", action: openSettings)
                 }
             } else if let page {
                 if page.rows.isEmpty {
-                    ContentUnavailableView(query.isEmpty ? "还没有语音仓库" : "没有匹配的语音", systemImage: "waveform",
+                    ContentUnavailableView(query.isEmpty ? "还没有语音记录" : "没有匹配的语音", systemImage: "waveform",
                         description: query.isEmpty ? Text("完成一次收音后，可以在这里查看文字和修订。") : nil)
                 } else {
                     ScrollView {
@@ -155,7 +245,7 @@ private struct VoiceArchiveBrowser: View {
                                     Divider().padding(.vertical, 4)
                                 }
                                 Button {
-                                    selected = item
+                                    module.archiveLocation.select(item.id, in: page)
                                 } label: {
                                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                                         if startsGroup {
@@ -182,16 +272,17 @@ private struct VoiceArchiveBrowser: View {
                                         }
                                     }.contentShape(Rectangle())
                                 }.buttonStyle(.plain)
+                                .accessibilityIdentifier("voice-archive-row-" + String(item.id))
                             }
                         }
                     }
                     if page.hasOlder || page.hasNewer {
                         HStack {
                             Button("较新语音") {
-                                if let newest = page.rows.first { window = .starting(at: newest.id + 1) }
+                                if let newest = page.rows.first { module.archiveLocation.move(to: .starting(at: newest.id + 1)) }
                             }.disabled(!page.hasNewer)
                             Button("较早语音") {
-                                if let oldest = page.rows.last { window = .ending(at: oldest.id - 1) }
+                                if let oldest = page.rows.last { module.archiveLocation.move(to: .ending(at: oldest.id - 1)) }
                             }.disabled(!page.hasOlder)
                         }
                     }
@@ -200,28 +291,19 @@ private struct VoiceArchiveBrowser: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .onChange(of: query) { selected = nil; window = .latest; page = nil }
-        .task(id: ArchiveRequest(window: window, revision: module.archiveRevision, query: query)) {
-            do {
-                if !query.isEmpty { try await Task.sleep(for: .milliseconds(160)) }
-                page = try await module.archivePage(window, query: query)
-                failed = false
-            } catch is CancellationError {
-            } catch {
-                if !Task.isCancelled { failed = true; page = nil }
-            }
-        }
     }
 }
 
 private struct VoiceArchiveDetail: View {
     let module: VoiceModule
     let row: VoiceArchiveRow
+    let pasteboard: NSPasteboard
     let leave: () -> Void
-    @ViewState private var window: TimelineWindow = .starting(at: 0)
+    @Binding var window: TimelineWindow
     @ViewState private var members: TimelinePage?
     @ViewState private var failed = false
-    @ViewState private var copying = false
+    @ViewState private var attempt = 0
+    @ViewState private var copyTask: Task<Void, Never>?
     @ViewState private var copyNotice: String?
 
     var body: some View {
@@ -232,18 +314,20 @@ private struct VoiceArchiveDetail: View {
                 Text(row.paragraph.started, format: .dateTime.year().month().day().hour().minute())
                     .font(.headline)
                 Spacer()
-                Button(copying ? "正在复制…" : "复制整段", systemImage: "doc.on.doc") {
-                    copying = true
-                    Task { @MainActor in
-                        defer { copying = false }
+                Button(copyTask != nil ? "正在复制…" : "复制整段", systemImage: "doc.on.doc") {
+                    let request = VoiceArchiveCopy(pasteboard)
+                    copyNotice = nil
+                    copyTask = Task { @MainActor in
+                        defer { copyTask = nil }
                         do {
                             let text = try await module.archiveParagraphText(row.id)
-                            guard !text.isEmpty else { copyNotice = "这段语音还没有文字。"; return }
-                            NSPasteboard.general.clearContents()
-                            copyNotice = NSPasteboard.general.setString(text, forType: .string) ? "已复制完整自然段" : "复制未完成，请重试。"
-                        } catch { copyNotice = "暂时无法复制这段文字，请重试。" }
+                            guard !Task.isCancelled, module.archiveLocation.selectedID == row.id else { return }
+                            copyNotice = request.finish(text)
+                        } catch {
+                            if !Task.isCancelled { copyNotice = "暂时无法复制这段文字，请重试。" }
+                        }
                     }
-                }.disabled(copying || members == nil || failed)
+                }.disabled(copyTask != nil || members == nil || failed)
                     .accessibilityIdentifier("voice-library-copy-paragraph")
                 if row.paragraph.hasAudio {
                     if module.archivePlaybackParagraph == row.id {
@@ -260,11 +344,13 @@ private struct VoiceArchiveDetail: View {
             if let issue = module.archivePlaybackIssue { Text(issue).font(.caption).foregroundStyle(.secondary) }
             if failed || members?.entries.isEmpty == true {
                 Text("当前段落无法读取。").foregroundStyle(.secondary)
+                Button("重新读取") { attempt += 1 }
             } else if let members {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         ForEach(members.entries) { entry in
                             VoiceArchiveFragment(module: module, recording: entry.recording)
+                                .accessibilityIdentifier("voice-archive-fragment-" + String(entry.position))
                             Divider()
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
@@ -281,16 +367,27 @@ private struct VoiceArchiveDetail: View {
                 }
             } else { ProgressView() }
         }
-        .task(id: ArchiveRequest(window: window, revision: module.archiveRevision)) {
+        .task(id: ArchiveRequest(window: window, revision: module.archiveRevision, attempt: attempt)) {
             do {
-                members = try await module.archiveMembers(of: row.id, window: window)
+                let requested = window
+                let result = try await module.archiveMembers(of: row.id, window: requested)
+                try Task.checkCancellation()
+                guard window == requested, module.archiveLocation.selectedID == row.id else { return }
+                if result.entries.isEmpty && requested != .starting(at: 0) {
+                    window = .starting(at: 0)
+                    return
+                }
+                members = result
                 failed = false
             } catch is CancellationError {
             } catch {
                 if !Task.isCancelled { failed = true; members = nil }
             }
         }
-        .onDisappear { module.stopArchivePlayback() }
+        .onDisappear {
+            copyTask?.cancel()
+            module.stopArchivePlayback()
+        }
     }
 }
 
