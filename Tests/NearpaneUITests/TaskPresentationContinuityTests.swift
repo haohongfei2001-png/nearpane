@@ -10,6 +10,103 @@ import NearpaneCore
 /// claim a click on the full application's navigation sidebar.
 @MainActor @Suite(.serialized)
 struct TaskPresentationContinuityTests {
+    @Test(arguments: [CGFloat(180), CGFloat(280)])
+    func submittingFromTheComposerRevealsTheNewTaskButKeepsTypingInTheComposer(width: CGFloat) async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let rows = (1...50).map { SidebarNotebook.Record(body: "进度 \($0)", kind: .task) }
+        try #require(notebook.edit { $0.records = rows })
+        let session = TaskBoardSession()
+        let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook, session: session)
+            .frame(width: width, height: 210).environment(\.accessibilityEnabled, true))
+        let window = makeWindow(size: CGSize(width: width, height: 210), title: "连续添加待办")
+        defer { window.close() }
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        let field = try await composer(in: host)
+        let scroll = try #require(outerScroll(in: host))
+        try await scrollDown(scroll, in: window)
+        try await until(host, "list scrolls") { scroll.contentView.bounds.minY > 300 }
+        try #require(window.makeFirstResponder(field))
+        let editor = try #require(field.currentEditor() as? NSTextView)
+        editor.insertText("校对附图", replacementRange: editor.selectedRange())
+        try await until(host, "draft enters the board session") { session.draft == "校对附图" }
+        let action = try #require(node("task-board-add", in: host))
+        try #require(press(action))
+        try await until(host, "one submission") { notebook.currentTasks.count == 51 && session.draft.isEmpty }
+        let created = try #require(notebook.currentTasks.first { $0.body == "校对附图" })
+        try await until(host, "submitted task visible without reselecting") {
+            self.visibleTaskIDs(in: host, scroll: scroll).contains(created.id)
+        }
+        #expect(window.firstResponder === editor)
+        #expect(editor.string.isEmpty)
+        editor.insertText("下一条", replacementRange: editor.selectedRange())
+        try await until(host, "next draft stays in composer") { session.draft == "下一条" }
+        #expect(notebook.record(created.id)?.body == "校对附图")
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: directory)
+        #expect(reopened.record(created.id)?.body == "校对附图")
+        #expect(reopened.currentTasks.count == 51)
+    }
+
+    @Test(arguments: [false, true])
+    func theComposerNeverAddsAProvisionalReadingOrLosesItsFirstConfirmedCharacters(prefix: Bool) async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let session = TaskBoardSession()
+        let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook, session: session)
+            .frame(width: 200, height: 185).environment(\.accessibilityEnabled, true))
+        let window = makeWindow(size: CGSize(width: 200, height: 185), title: "待办输入")
+        defer { window.close() }
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        let field = try await composer(in: host)
+        try #require(window.makeFirstResponder(field))
+        let editor = try #require(field.currentEditor() as? NSTextView)
+        let initial = prefix ? "提交" : ""
+        if prefix {
+            editor.insertText(initial, replacementRange: editor.selectedRange())
+            try await until(host, "confirmed prefix") { session.draft == initial }
+        }
+        editor.setMarkedText("bao'gao", selectedRange: NSRange(location: 7, length: 0),
+                             replacementRange: editor.selectedRange())
+        try #require(editor.hasMarkedText())
+        try await Task.sleep(for: .milliseconds(60))
+        _ = press(try #require(node("task-board-add", in: host)))
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(notebook.currentTasks.isEmpty && notebook.taskDrafts.isEmpty)
+        #expect(session.draft == initial)
+        try #require(editor.hasMarkedText() && field.currentEditor() === editor)
+        editor.insertText("报告", replacementRange: editor.markedRange())
+        try await until(host, "committed text") { session.draft == initial + "报告" }
+        editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        try #require(window.firstResponder === editor && editor.string.isEmpty)
+        // No run loop or layout pass between the first submission and next key.
+        editor.insertText("再", replacementRange: editor.selectedRange())
+        try await until(host, "enter submits exactly once") { notebook.currentTasks.count == 1 && session.draft == "再" }
+        #expect(notebook.currentTasks.first?.body == initial + "报告")
+        #expect(window.firstResponder === editor && editor.string == "再")
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: directory)
+        #expect(reopened.currentTasks.map { $0.body } == [initial + "报告"])
+    }
+
+    private func composer(in host: NSView) async throws -> NSTextField {
+        func field() -> NSTextField? {
+            presentedViews(in: host).compactMap { $0 as? NSTextField }.first {
+                $0.isEditable && $0.placeholderString == "添加待办" && $0.accessibilityIdentifier() == "task-board-draft"
+            }
+        }
+        try await until(host, "composer and list mount") {
+            self.node("task-board-add", in: host) != nil && self.outerScroll(in: host) != nil && field() != nil
+        }
+        return try #require(field())
+    }
+
     @Test func aCompactBoardStillShowsOneCompleteTask() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

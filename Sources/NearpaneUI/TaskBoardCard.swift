@@ -10,6 +10,8 @@ private typealias TaskBoardState<Value> = State<Value>
 @MainActor final class TaskBoardSession {
     // Drafts are private to this display, never written into the notebook until submission.
     var draft = ""
+    let composer = NativeSearchField.Reference()
+    var isComposing: Bool { (composer.field?.currentEditor() as? NSTextView)?.hasMarkedText() == true }
     var showsCompleted = false
     var scrollID: UUID?
     private var recent: [(id: UUID, session: NotebookTextEditor.Session)] = []
@@ -72,10 +74,18 @@ struct TaskBoardCard: View {
     }
 
     private func submitDraft() {
+        guard !session.isComposing else { return }
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, notebook.appendTaskBlock(body: text, asynchronously: true) != nil else { return }
+        guard !text.isEmpty, let id = notebook.appendTaskBlock(body: text, asynchronously: true) else { return }
+        // Reveal the accepted row without issuing the empty-row focus request.
+        // The user can keep typing the next task in this same composer.
+        addedTaskID = nil
+        scrollID = id
         draft = ""
         session.draft = ""
+        // Clear the live native editor in the same turn, before the next key.
+        session.composer.field?.currentEditor()?.string = ""
+        session.composer.field?.stringValue = ""
         showsCompleted = false
     }
 
@@ -136,7 +146,8 @@ struct TaskBoardCard: View {
                 }
                 HStack(spacing: 6) {
                     Button {
-                        NotebookTextEditor.finishMarkedText()
+                        guard !session.isComposing else { return }
+                        NotebookTextEditor.finishMarkedText { $0.hasPrefix("task-board-editor-") }
                         if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             addedTaskID = notebook.appendTaskBlock(asynchronously: true)
                             if addedTaskID != nil { addRevision &+= 1 }
@@ -150,11 +161,12 @@ struct TaskBoardCard: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("添加待办")
                     .accessibilityIdentifier("task-board-add")
-                    TextField("添加待办", text: $draft)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 13)).onSubmit(submitDraft)
-                        .onChange(of: draft) { _, value in session.draft = value }
-                        .accessibilityIdentifier("task-board-draft")
+                    NativeSearchField(text: Binding(get: { draft }, set: { value in
+                        draft = value
+                        session.draft = value
+                    }), prompt: "添加待办", identifier: "task-board-draft",
+                        reference: session.composer, onSubmit: submitDraft)
+                        .frame(height: 20)
                     TaskRecoveryNotice(notebook: notebook)
                 }
                 if notebook.issue != nil { NotebookSaveStatus(notebook: notebook) }

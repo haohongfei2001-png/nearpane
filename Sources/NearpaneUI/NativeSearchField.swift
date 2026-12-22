@@ -10,6 +10,8 @@ struct NativeSearchField: NSViewRepresentable {
     let prompt: String
     let identifier: String
     var focusWhenAttached = false
+    @MainActor final class Reference { weak var field: NSTextField? }
+    var reference: Reference? = nil
     var onSubmit: () -> Void = {}
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -30,6 +32,7 @@ struct NativeSearchField: NSViewRepresentable {
         field.stringValue = text
         field.delegate = context.coordinator
         field.isEnabled = context.environment.isEnabled
+        reference?.field = field
         if focusWhenAttached { field.requestFocusWhenAttached() }
         return field
     }
