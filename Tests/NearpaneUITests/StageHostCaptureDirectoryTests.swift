@@ -97,6 +97,22 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func previewYieldsToReservedManagementRevisionAndResumesAfterwards() async throws {
+        let fixture = CaptureDirectoryFixture()
+        defer { fixture.close() }
+        fixture.holdNext = true
+        fixture.start()
+        try await fixture.until { fixture.held != nil }
+        let skipped = await fixture.feed.readForPreview()
+        #expect(skipped == nil && fixture.requests.count == 1)
+        let initial = try fixture.finishHeld()
+        try await fixture.until { fixture.publications == 1 }
+        let next = try #require(await fixture.feed.readForPreview())
+        #expect(next.revision == initial.revision + 1)
+        #expect(fixture.feed.managementSnapshot?.revision == initial.revision)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aLatePreviewReadCannotReviveFailedManagementOrReuseItsRequestIdentity() async throws {
         let fixture = CaptureDirectoryFixture()
         defer { fixture.close() }

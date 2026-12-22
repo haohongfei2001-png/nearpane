@@ -94,6 +94,22 @@ struct DesktopOverviewReaderTests {
         #expect(isReaped(first.pid))
     }
 
+    @Test func lateFramesCannotInvalidateTheSharedReaderOrStealTheNextReply() async throws {
+        let fixture = try await Fixture(); defer { fixture.clean() }
+        let reader = fixture.reader(), session = UUID()
+        let first = try reply(await reader.exchange(request(value: 214), session: session, revision: 214))
+        for revision: UInt64 in [213, 214] {
+            do {
+                _ = try await reader.exchange(request(), session: session, revision: revision)
+                Issue.record("Out-of-order read reached the shared helper")
+            } catch is CancellationError {}
+        }
+        let next = try reply(await reader.exchange(request(value: 215), session: session, revision: 215))
+        #expect(next.pid == first.pid && next.count == 2 && next.value == 215)
+        await reader.close()
+        #expect(isReaped(first.pid))
+    }
+
     @Test func anotherFeedUsesANewChildAndRetiresThePreviousOne() async throws {
         let fixture = try await Fixture(); defer { fixture.clean() }
         let reader = fixture.reader()

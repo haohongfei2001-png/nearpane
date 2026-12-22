@@ -1927,8 +1927,11 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     /// read cannot drain that same stream, join a management producer, or publish
     /// management evidence while capture-created helper surfaces still exist.
     func readForPreview() async -> DesktopSnapshot? {
+        // A management request has reserved its revision before its task
+        // enters the reader queue. A frame must not overtake that reservation.
+        // Do not await a producer which may itself be draining this stream.
         let expected = epoch
-        guard !Task.isCancelled, events != nil, observationRequested, sessionAvailable(),
+        guard pending == nil, !Task.isCancelled, events != nil, observationRequested, sessionAvailable(),
               metadataReservation == nil, !navigation.isDispatching else { return nil }
         nativeRequestRevision &+= 1
         let request = DesktopReadRequest(session: session, revision: nativeRequestRevision, parentPID: getpid(),

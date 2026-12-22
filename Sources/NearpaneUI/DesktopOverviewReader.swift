@@ -27,19 +27,19 @@ final class DesktopOverviewReader: @unchecked Sendable {
 
     func read(_ request: DesktopReadRequest, timeout: Double = 3.8) async throws -> DesktopSnapshot {
         let payload = try JSONEncoder().encode(request)
-        return try await perform(payload, session: request.session, timeout: timeout) {
+        return try await perform(payload, session: request.session, revision: request.revision, timeout: timeout) {
             try DesktopReaderProcess.decode($0, request: request, overview: true)
         }
     }
 
     /// The raw framed transport is separately exercised with disposable test
     /// children. Product callers always use read(), including snapshot validation.
-    func exchange(_ payload: Data, session: UUID, timeout: Double = 3.8,
+    func exchange(_ payload: Data, session: UUID, revision: UInt64? = nil, timeout: Double = 3.8,
                   didSpawn: (@Sendable (pid_t) -> Void)? = nil) async throws -> Data {
-        try await perform(payload, session: session, timeout: timeout, didSpawn: didSpawn) { $0 }
+        try await perform(payload, session: session, revision: revision, timeout: timeout, didSpawn: didSpawn) { $0 }
     }
 
-    private func perform<T: Sendable>(_ payload: Data, session: UUID, timeout: Double,
+    private func perform<T: Sendable>(_ payload: Data, session: UUID, revision: UInt64?, timeout: Double,
                                      didSpawn: (@Sendable (pid_t) -> Void)? = nil,
                                      decode: @escaping @Sendable (Data) throws -> T) async throws -> T {
         guard !payload.isEmpty, payload.count <= DesktopReaderFrame.requestLimit,
@@ -63,6 +63,14 @@ final class DesktopOverviewReader: @unchecked Sendable {
                     var stage = "cancel-before-channel", completeFrameBytes: Int?
                     do {
                         try cancelled.check(deadline: deadline)
+                        // Encoding and task scheduling may reorder concurrent preview
+                        // reads. Never send an older request to the monotonic service:
+                        // it would close the shared pipe and disrupt window actions.
+                        if let revision, let child = channel, child.session == session,
+                           revision <= child.lastRevision {
+                            stage = "superseded-before-channel"
+                            throw CancellationError()
+                        }
                         touchedChannel = true
                         idleGeneration &+= 1
                         stage = "replace-channel"
@@ -78,6 +86,7 @@ final class DesktopOverviewReader: @unchecked Sendable {
                         }
                         stage = "channel"
                         guard let child = channel else { throw ReaderFailure.unavailable }
+                        if let revision { child.lastRevision = revision }
                         stage = "exchange"
                         let bytes = try child.exchange(payload, deadline: deadline, cancelled: cancelled)
                         completeFrameBytes = bytes.count
@@ -208,6 +217,7 @@ private final class OverviewReaderCancellation: @unchecked Sendable {
 /// this owner reaps it. No Process/terminationHandler races with waitpid here.
 private final class OverviewReaderChannel: @unchecked Sendable {
     let session: UUID
+    var lastRevision: UInt64 = 0 // accessed only by the serial reader queue
     private(set) var pid: pid_t = 0
     private(set) var exchangeProgress: OverviewReaderExchangeProgress?
     private var input: Int32 = -1, output: Int32 = -1
