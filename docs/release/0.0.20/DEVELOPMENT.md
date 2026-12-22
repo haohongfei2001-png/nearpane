@@ -9,7 +9,7 @@ dev/stable-020 从 a92ac05e 分出，现以正式 0.0.19（140）为基线，开
 | 项目 | 源码证据及本轮处理 | 限制或待验 |
 |---|---|---|
 | 崩溃监测 | 新增 LaunchRecovery.swift 和 LaunchDiagnostics.swift。本地记录异常结束，可主动选择 Nearpane 的 .ips，预览脱敏摘要 | 中断可能来自断电或强退。没有自动上传和全体用户的无崩溃率 |
-| 启动救援 | 新增 LaunchJournal。相同构建连续两次在启动期中断进入救援面板。可手动预约 | 打开配置和检查数据库早于此阶段。损坏配置导致的早期异常另查 |
+| 启动救援 | 新增 LaunchJournal。相同构建连续两次在启动期中断进入救援面板。正常启动时可查看诊断摘要 | 打开配置和检查数据库早于此阶段。损坏配置导致的早期异常另查 |
 | 备份和恢复 | NotebookPersistence.swift 已有日志与恢复副本。新增 NearpaneDataPanel.swift、PersonalArchive.swift、NotebookRecoveryText.swift。截图索引做在线快照，备份带文件摘要，取回到新目录，可选文字历史 | 未做直接覆盖导入、跨机自动合并或账号迁移。用户自行保管明文备份 |
 | 资料兼容 | ProfileGeneration.swift、CandidateProfile.swift、OfficialModules.swift 和 NotebookPersistence.swift 保留独占写锁、迁移和模块校验。已增加旧文件取回及 140 的截图模块校验 | 尚未验证旧版读取新版资料是否安全 |
 | 停推与修复 | prepare-update-appcast.py 已有签名空源，新增 check-update-transition.py 支持 hold、recover、readback 比对和三组升级回执 | 此命令不发布，停推不能撤回已下载包或关闭直接下载 |
@@ -20,8 +20,8 @@ dev/stable-020 从 a92ac05e 分出，现以正式 0.0.19（140）为基线，开
 | 登录启动 | MainWindowGeneralSettings.swift 使用 SMAppService 注册、取消、读取系统审核状态 | 复测系统禁止和外部恢复 |
 | 安装与卸载 | 正式包已有 LSMultipleInstancesProhibited。新增 InstallationLocation.swift 与重装提示 | 移除应用默认保留资料。未增加自动抹除个人资料、钥匙串与第三方登录的工具 |
 | 权限恢复 | ProductPermissions.swift、MainWindowPermissions.swift 已有按需授权和状态回读，补首用快照处理 | 需在独立系统用户下验证拒绝、撤销和重新授权 |
-| 临时暂停 | 新增 DesktopPresentationPause.swift，支持两种时长、当前会话和立即恢复，暂停时的旧位置回写待移除 | 定时器不得解除用户仍在使用的演示模式 |
-| 演示隐私 | 隐藏宿主、内嵌面板及草稿，暂停截图目录监听。演示保留留白，单独暂停避让的行为见 NP-020-EXIT | 无法控制已共享的画面、外部应用或系统截图。恢复后可能补收录 |
+| 临时暂停 | 新增 DesktopPresentationPause.swift，支持两种时长、当前会话和立即恢复，暂停时保持其他窗口原位 | 定时器不得解除用户仍在使用的演示模式 |
+| 演示隐私 | 隐藏宿主、内嵌面板及草稿，暂停截图目录监听。演示保留留白，单独暂停避让的行为见 NP-020-EXIT | 无法控制已共享的画面、外部应用或系统截图。按文件创建时间跳过演示期间的系统截图，仍需在真实授权目录验证 |
 | 性能能耗 | 复用现有进程树和能耗计数。新增 stable-maturity/resource-budget.py，支持时间、阈值、子进程和不完整结果 | 短采样不能代表 020、72 小时、电池或低内存机表现 |
 | 网络与离线 | OfficialModules.swift 已优先用内置归档，新增临时网络失败有限重试。保留签名、完整性和取消语义 | 无第二分发源、跨网络续传或国内多运营商实测 |
 | 使用统计 | UsageMeter.swift、services/usage 已具备自愿参与、活跃和留存汇总。明确区分运行与实际操作 | 141 没有上线验收回执。默认不启用，不拿下载量或参与标识充当人数 |
