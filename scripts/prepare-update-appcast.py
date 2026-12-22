@@ -7,6 +7,8 @@ byte-for-byte readback. Credentials remain in the named macOS Keychain account.
 """
 import argparse
 import base64
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import hashlib
 import importlib.util
 import json
@@ -35,6 +37,7 @@ TOOLS_SHA256 = '1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27
 TOOLS_BYTES = 16346336
 SPARKLE_NS = 'http://www.andymatuschak.org/xml-namespaces/sparkle'
 NS = '{' + SPARKLE_NS + '}'
+PHASE_SECONDS = 86_400  # Sparkle uses seven groups for scheduled, noncritical checks.
 ALLOWED_DOWNLOAD_HOSTS = {'github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'}
 
 
@@ -202,10 +205,47 @@ def validate_feed(path, expected=None):
     return signature
 
 
-def prepare_feed(output, tools, tools_archive, *, candidate=None, acceptance=None):
+def rollout_policy(candidate, mode):
+    if candidate is None:
+        require(mode in (None, 'hold'), 'An empty HOLD cannot announce a rollout')
+        return 'hold'
+    require(mode in (None, 'phased', 'immediate'), 'HOLD must not contain a release candidate')
+    return mode or 'phased'
+
+
+def validate_rollout(path, mode, *, now=None):
+    """Validate the generator output without ever rewriting a signed feed."""
+    channel = parse_feed(path)
+    items = list(channel.iter('item'))
+    phases = list(channel.iter(NS + 'phasedRolloutInterval'))
+    if mode == 'hold':
+        require(not items and not phases and not list(channel.iter('enclosure')), 'HOLD is not empty')
+        return
+    require(len(items) == 1 and items == channel.findall('item'), 'Unexpected update items')
+    item = items[0]
+    for tag in ('version', 'shortVersionString', 'minimumSystemVersion'):
+        require(len(item.findall(NS + tag)) == 1, 'Ambiguous update identity')
+    require(not list(channel.iter(NS + 'criticalUpdate')), 'Critical updates bypass phased rollout')
+    if mode == 'immediate':
+        require(not phases, 'Unexpected rollout interval in immediate update')
+        return
+    require(mode == 'phased' and len(phases) == 1 and phases == item.findall(NS + 'phasedRolloutInterval')
+            and phases[0].text == str(PHASE_SECONDS), 'Missing or incorrect phased rollout interval')
+    require(len(item.findall('pubDate')) == 1, 'A phased update requires one publication date')
+    try:
+        date = parsedate_to_datetime(item.findtext('pubDate') or '')
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError('Invalid rollout date') from exc
+    require(date.tzinfo is not None, 'Rollout date must include the time zone')
+    age = ((now or datetime.now(timezone.utc)) - date).total_seconds()
+    require(-300 <= age < PHASE_SECONDS, 'Stale or future rollout date, regenerate the signed feed')
+
+
+def prepare_feed(output, tools, tools_archive, *, candidate=None, acceptance=None, rollout=None):
     require(sys.platform == 'darwin', 'Feed signing requires the authorized macOS Keychain')
     require(not output.exists(), 'Output already exists; preserve the previous signed feed')
     require((candidate is None) == (acceptance is None), 'Release feed needs both candidate and acceptance')
+    mode = rollout_policy(candidate, rollout)
     channel = runtime.load_channel_config()
     report, public = None, None
     if candidate is not None:
@@ -236,16 +276,19 @@ def prepare_feed(output, tools, tools_archive, *, candidate=None, acceptance=Non
             archive = archives / name
             shutil.copyfile(candidate / name, archive)
             require(sha(archive) == public['sha256'], 'Staged update archive changed')
-            run_tool(tools, 'generate_appcast', '--account', account,
+            options = ['--phased-rollout-interval', str(PHASE_SECONDS)] if mode == 'phased' else []
+            run_tool(tools, 'generate_appcast', '--account', account, *options,
                      '--download-url-prefix', PUBLIC_BASE + '/', '--maximum-versions', '1',
                      '--maximum-deltas', '0', '--versions', str(release.BUILD),
                      '--link', 'https://nearpane.com', '-o', feed, archives)
         signature = validate_feed(feed, public)
+        validate_rollout(feed, mode)
         run_tool(tools, 'sign_update', '--account', account, '--verify', feed)
         if report is not None:
             run_tool(tools, 'sign_update', '--account', account, '--verify', archive, signature)
         receipt = {'format': 1, 'scope': 'signed_feed_preparation_not_publication',
                    'decision': 'HOLD' if report is None else 'READY_FOR_PUBLIC_READBACK',
+                   'rollout': mode, 'phasedRolloutInterval': PHASE_SECONDS if mode == 'phased' else None,
                    'feedURL': channel['feedURL'], 'feedSHA256': sha(feed), 'feedByteCount': feed.stat().st_size,
                    'itemCount': 0 if report is None else 1, 'signatureVerification': 'PASS',
                    'publicKey': channel['ed25519PublicKey'], 'sparkleVersion': runtime.PIN['version'],
@@ -266,9 +309,12 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--candidate', type=Path, help='Omit for a signed empty HOLD feed')
     parser.add_argument('--acceptance', type=Path, help='Actual new-candidate 18-gate evidence receipt')
+    parser.add_argument('--rollout', choices=('phased', 'immediate', 'hold'),
+                        help='Candidate default: daily Sparkle phases. Explicit immediate for urgent fixes. '
+                             'Omit candidate and acceptance for a signed empty HOLD.')
     args = parser.parse_args()
     result = prepare_feed(args.output.absolute(), args.tools_dir.resolve(), args.tools_archive.absolute(),
-                          candidate=args.candidate.resolve() if args.candidate else None,
+                          rollout=args.rollout, candidate=args.candidate.resolve() if args.candidate else None,
                           acceptance=args.acceptance.resolve() if args.acceptance else None)
     print(json.dumps(result, ensure_ascii=False, indent=2))
 

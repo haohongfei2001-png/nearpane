@@ -80,6 +80,7 @@ def prepare(candidate, source, tools, tools_archive, output):
         receipt = dict(scope="private_upgrade_rehearsal_only", decision="HOLD", expected_source=source,
                        draft_tag=f"nearpane-engineering-{release.VERSION}-{release.BUILD}-{source[:7]}",
                        zip_name=archive.name, upgrade_zip_sha256=target["sha256"],
+                       baseline_build=smoke.BASE_BUILD, baseline_zip_sha256=smoke.BASE_SHA,
                        feed_name=smoke.FEED_NAME, upgrade_feed_sha256=feed.sha(xml), enclosure=target["url"])
         output.mkdir(mode=0o700, parents=True)
         shutil.copyfile(xml, output / smoke.FEED_NAME)
@@ -92,7 +93,9 @@ if __name__ == "__main__":
     for flag in ("candidate", "tools-dir", "tools-archive", "output"):
         parser.add_argument("--" + flag, required=True, type=Path)
     parser.add_argument("--expected-source", required=True)
+    parser.add_argument("--baseline-build", choices=tuple(smoke.BASELINES), default=smoke.BASE_BUILD)
     args = parser.parse_args()
+    smoke.select_baseline(args.baseline_build)
     try:
         result = prepare(args.candidate.resolve(), args.expected_source, args.tools_dir.resolve(),
                          args.tools_archive.resolve(), args.output.resolve())

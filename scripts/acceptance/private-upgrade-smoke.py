@@ -34,22 +34,38 @@ require, digest = install.require, install.digest
 REPO = install.REPOSITORY
 HOSTNAME = "nearpane.com"
 FEED_PATH = "/updates/nearpane/appcast.xml"
-BASE_SOURCE = "d80275188a53067c27cdc23252908cd3d6a4cab9"
-BASE_BUILD, BASE_VERSION = "136", "0.0.15"
-BASE_SHA = "009daa09859ecd0a15dcf77dd9ffecba84decb5e54a4504a2fc38d610ed742a7"
-BASE_BYTES = 26970736
-BASE_EXE = "f0e88b80ec15010c1f107c860127a3005b22dcd6a51a034297b838b1267ac106"
-BASE_ASSET = 896151061
-BASE_TAG = f"nearpane-v{BASE_VERSION}"
-BASE_NAME = f"Nearpane-{BASE_VERSION}-{BASE_BUILD}-arm64.zip"
+# Public Release asset IDs, never engineering draft assets. The 139 ZIP
+# matches all three signed 136→139 runs linked from docs/release/0.0.18/VERIFIED.md.
+BASELINES = {
+    "136": ("0.0.15", "d80275188a53067c27cdc23252908cd3d6a4cab9", 896151061, 26970736,
+            "009daa09859ecd0a15dcf77dd9ffecba84decb5e54a4504a2fc38d610ed742a7",
+            "f0e88b80ec15010c1f107c860127a3005b22dcd6a51a034297b838b1267ac106"),
+    "139": ("0.0.18", "24bb441600b13345165098d745dd059327728ec6", 913491320, 26375008,
+            "03bdb1653943d890a6736a118b539c445172b359437a79e9cd79c3364c173ac4",
+            "d6967c92302d75c62a82d6de4661bf06ba26f8a69f4a8ee193c108d5e08516c7"),
+}
 # The predecessor is a frozen public release. Bind the target independently
 # to the expected product revision, checked-in product identity and two caller-
 # pinned asset IDs/digests. The verifier revision is recorded separately.
 # Never infer the target from "latest".
 TARGET_VERSION, TARGET_BUILD = install.VERSION, install.BUILD
 TARGET_NAME = f"Nearpane-{TARGET_VERSION}-{TARGET_BUILD}-arm64.zip"
-FEED_NAME = f"private-upgrade-{BASE_BUILD}-to-{TARGET_BUILD}-appcast.xml"
-MARKER = f"NP_PRIVATE_SIGNED_UPGRADE_{BASE_BUILD}_TO_{TARGET_BUILD}"
+
+
+def select_baseline(build):
+    """Select once before starting the isolated process or preparing its private feed."""
+    global BASE_BUILD, BASE_VERSION, BASE_SOURCE, BASE_ASSET, BASE_BYTES, BASE_SHA, BASE_EXE
+    global BASE_TAG, BASE_NAME, FEED_NAME, MARKER
+    require(build in BASELINES, "Unknown signed predecessor")
+    BASE_VERSION, BASE_SOURCE, BASE_ASSET, BASE_BYTES, BASE_SHA, BASE_EXE = BASELINES[build]
+    BASE_BUILD = build
+    BASE_TAG = f"nearpane-v{BASE_VERSION}"
+    BASE_NAME = f"Nearpane-{BASE_VERSION}-{BASE_BUILD}-arm64.zip"
+    FEED_NAME = f"private-upgrade-{BASE_BUILD}-to-{TARGET_BUILD}-appcast.xml"
+    MARKER = f"NP_PRIVATE_SIGNED_UPGRADE_{BASE_BUILD}_TO_{TARGET_BUILD}"
+
+
+select_baseline("136")  # Backwards compatible with existing signed rehearsal jobs.
 
 
 def target_path(source):
@@ -871,7 +887,9 @@ def main():
     parser.add_argument("--install-mode", choices=("on-quit", "immediate", "recovery"), default="on-quit",
                         help="recovery: actual download cancellation and HTTP503, normal restart, then successful immediate upgrade")
     parser.add_argument("--output",type=Path,required=True)
+    parser.add_argument("--baseline-build", choices=tuple(BASELINES), default=BASE_BUILD)
     args=parser.parse_args()
+    select_baseline(args.baseline_build)
     validate_target(args, os.environ.get("GITHUB_SHA"))
     smoke=Upgrade(args)
     exitcode=1
