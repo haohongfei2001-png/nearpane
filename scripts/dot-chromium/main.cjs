@@ -318,6 +318,45 @@ function loadHome() {
   root.stalled = ''
   root.webContents.loadURL(home).catch(() => {})
 }
+function watchDownload(item, wc) {
+  // Only a result flag belongs to the current document. Never retain a name,
+  // path or DownloadItem in the panel, or open a hidden controls renderer.
+  const document = root.downloads
+  // After Chromium exhausts its retries a resumable transfer can stay
+  // interrupted forever. There is no downloads shelf in the board.
+  let interrupted = false, finished = false
+  item.on('updated', (_, state) => {
+    if (state !== 'interrupted') return
+    // Cancelling synchronously re-enters Chromium's download observers.
+    setImmediate(() => {
+      if (finished || interrupted || item.getState() !== 'interrupted') return
+      interrupted = true
+      item.cancel()
+    })
+  })
+  item.once('done', (_, state) => {
+    finished = true
+    if (quitting || !root || active() !== root || root.webContents !== wc ||
+        wc.isDestroyed() || root.login || root.downloads !== document) return
+    if (interrupted || state === 'interrupted') document.pending = 'interrupted'
+    else if (state === 'completed') document.pending ||= 'completed'
+    else return
+    showDownloadResult()
+  })
+}
+function showDownloadResult() {
+  if (quitting || !panel.isVisible() || !root || active() !== root ||
+      root.login || !root.painted || root.webContents.isDestroyed()) return
+  const result = root.downloads.pending
+  if (!result) return
+  delete root.downloads.pending
+  notify(result === 'completed' ? '附件已保存' : '附件下载中断，请重新下载。')
+}
+function panelShown() {
+  if (!panel.isVisible()) return
+  setPlaybackMuted(false)
+  showDownloadResult()
+}
 function notify(text) {
   clearTimeout(notify.timer)
   const target = active()
@@ -369,6 +408,7 @@ function createPage(options = {}, child = false) {
   wc.setAudioMuted(!panel.isVisible())
   if (wc.session !== store) throw new Error('Unexpected dot website partition')
   page.painted = false
+  page.downloads = {}
   page.login = null
   page.hint = page.slow = page.host = page.stalled = ''
   page.setVisible(false)
@@ -418,6 +458,7 @@ function createPage(options = {}, child = false) {
       page.host = u.hostname
       const wasLogin = page.login
       page.login = loginInfo(u)
+      if (!sameDocument || page.login) page.downloads = {}
       if (!page.login && u.origin === new URL(home).origin &&
           (wasLogin || (!sameDocument && page === root))) checkpoint()
       page.hint = page.login?.hint || ''
@@ -429,6 +470,7 @@ function createPage(options = {}, child = false) {
   }
   function failed() {
     clearDelay()
+    page.downloads = {}
     if (page === popup) resumeOpener(false)
     page.painted = false
     page.stalled = ''
@@ -520,25 +562,7 @@ app.whenReady().then(() => {
     }
     // Keep Chromium's native Save As sheet. No path is set on the user's behalf.
     item.setSaveDialogOptions({ title: '保存 dot 附件', showsTagField: false })
-    // After Chromium exhausts its retries a resumable transfer can stay
-    // interrupted forever. There is no downloads shelf in the board.
-    let interrupted = false, finished = false
-    item.on('updated', (_, state) => {
-      if (state !== 'interrupted') return
-      // Cancelling synchronously re-enters Chromium's download observers.
-      setImmediate(() => {
-        if (finished || interrupted || item.getState() !== 'interrupted') return
-        interrupted = true
-        item.cancel()
-      })
-    })
-    item.once('done', (_, state) => {
-      finished = true
-      if (quitting || !root || active() !== root || root.webContents !== wc ||
-          wc.isDestroyed() || !panel.isVisible() || root.login) return
-      if (interrupted || state === 'interrupted') notify('附件下载中断，请重新下载。')
-      if (state === 'completed') notify('附件已保存')
-    })
+    watchDownload(item, wc)
   })
   panel = new BaseWindow({
     show: false, title: 'Nearpane · dot', width: 420, height: 700,
@@ -591,7 +615,7 @@ app.whenReady().then(() => {
   screen.on('display-metrics-changed', refit)
   panel.on('focus', focusPage)
   panel.on('hide', () => { if (!quitting) { concealed(); checkpoint() } })
-  panel.on('show', () => { if (panel.isVisible()) setPlaybackMuted(false) })
+  panel.on('show', panelShown)
   panel.on('resize', layout)
   panel.on('will-resize', () => { sized = true; beforeLogin = undefined })
   // Moving the panel is not a resize. Keep the user's new screen and

@@ -97,9 +97,9 @@ test('board scales to compact controls without enlarging the login window', () =
   assert.equal(boardZoom(480, 480, false), 1)
 })
 
-// Exercise the actual quit entry point with a controlled Electron boundary.
+// Exercise the actual shell entry points with a controlled Electron boundary.
 // No window, device, network, keychain or user profile is opened.
-function quitFixture(flushStore, voice = false) {
+function shellFixture(flushStore, voice = false) {
   const vm = require('node:vm')
   const script = require('node:fs').readFileSync(require.resolve('./main.cjs'), 'utf8')
   const calls = [], timers = new Map()
@@ -108,7 +108,7 @@ function quitFixture(flushStore, voice = false) {
     on() {}, whenReady: () => new Promise(() => {}), quit: () => calls.push('quit')
   }
   const context = vm.createContext({
-    __dirname, process: { argv: [] },
+    __dirname, process: { argv: [] }, setImmediate,
     require: id => id === 'electron' ? { app } : id === './package.json' ? {} : require(id),
     setTimeout(fn, ms) { timers.set(fn, ms); return fn },
     clearTimeout(fn) { timers.delete(fn) },
@@ -124,13 +124,13 @@ function quitFixture(flushStore, voice = false) {
     } }, voice
   })
   vm.runInContext(script + '\nstore=sessionStub; root=pageStub; panel=panelStub; micAllowed=voice;', context)
-  return { calls, timers, finish: () => vm.runInContext('finish(); finish(); void 0', context) }
+  return { calls, timers, context, finish: () => vm.runInContext('finish(); finish(); void 0', context) }
 }
 const turn = () => new Promise(resolve => setImmediate(resolve))
 
 test('quit waits for durable session flush and tears down once', async () => {
   let complete
-  const fixture = quitFixture(() => new Promise(resolve => { complete = resolve }))
+  const fixture = shellFixture(() => new Promise(resolve => { complete = resolve }))
   fixture.finish()
   await turn()
   assert.deepEqual(fixture.calls, ['storage', 'cookies'])
@@ -141,7 +141,7 @@ test('quit waits for durable session flush and tears down once', async () => {
 })
 test('a stuck cookie flush cannot keep recording or hold the helper open', async () => {
   let complete
-  const fixture = quitFixture(() => new Promise(resolve => { complete = resolve }), true)
+  const fixture = shellFixture(() => new Promise(resolve => { complete = resolve }), true)
   fixture.finish()
   await turn()
   assert.ok(fixture.calls.includes('closed'), 'capture document still open')
@@ -157,9 +157,100 @@ test('a stuck cookie flush cannot keep recording or hold the helper open', async
   assert.equal(fixture.calls.filter(x => x === 'quit').length, 1)
 })
 test('a closing partition that throws synchronously still allows normal quit', async () => {
-  const fixture = quitFixture(() => { throw new Error('closing') })
+  const fixture = shellFixture(() => { throw new Error('closing') })
   fixture.finish()
   await turn()
   assert.equal(fixture.calls.at(-1), 'quit')
   assert.equal(fixture.timers.size, 0)
+})
+
+// Only exercise a download already admitted by the existing gesture and origin
+// policy. No file, conversation or persistent browser state is involved.
+function downloadFixture() {
+  const { context, timers } = shellFixture(() => Promise.resolve())
+  const run = script => require('node:vm').runInContext(script, context)
+  const seen = []
+  context.visible = true
+  context.panelStub.isVisible = () => context.visible
+  context.pageStub.painted = true
+  context.pageStub.downloads = {}
+  context.record = value => seen.push(value)
+  run('render = () => record(message)')
+  function start() {
+    const item = new (require('node:events').EventEmitter)()
+    context.item = item
+    run('watchDownload(item, root.webContents)')
+    return item
+  }
+  return { start, seen, timers, hide() { context.visible = false },
+    show() { context.visible = true; run('panelShown()') },
+    navigate() { context.pageStub.downloads = {} },
+    login() { context.pageStub.login = true } }
+}
+
+test('a hidden download reports on return once, with no timer or controls while hidden', () => {
+  for (const [state, expected] of [['completed', '附件已保存'], ['interrupted', '附件下载中断，请重新下载。']]) {
+    const f = downloadFixture()
+    const file = f.start()
+    f.hide()
+    file.emit('done', null, state)
+    assert.deepEqual(f.seen, [])
+    assert.equal(f.timers.size, 0)
+    f.show()
+    f.show()
+    assert.deepEqual(f.seen, [expected])
+    assert.equal(f.timers.size, 1)
+  }
+})
+
+test('old download results never cross a document change, sign-in, or user cancellation', () => {
+  for (const end of ['navigate', 'login', 'cancel']) {
+    const f = downloadFixture()
+    const file = f.start()
+    f.hide()
+    if (end !== 'cancel') f[end]()
+    file.emit('done', null, end === 'cancel' ? 'cancelled' : 'completed')
+    f.show()
+    assert.deepEqual(f.seen, [])
+  }
+})
+
+test('a later success does not mask a hidden interruption', () => {
+  const f = downloadFixture()
+  const first = f.start(), second = f.start()
+  f.hide()
+  first.emit('done', null, 'interrupted')
+  second.emit('done', null, 'completed')
+  f.show()
+  assert.deepEqual(f.seen, ['附件下载中断，请重新下载。'])
+})
+
+test('a resumed transfer survives a stale interruption and a confirmed interruption is cancelled once', async () => {
+  for (const resumes of [false, true]) {
+    const f = downloadFixture(), item = f.start()
+    let cancelled = 0
+    item.getState = () => resumes ? 'progressing' : 'interrupted'
+    item.cancel = () => { cancelled++; item.emit('done', null, 'cancelled') }
+    f.hide()
+    item.emit('updated', null, 'interrupted')
+    item.emit('updated', null, 'interrupted')
+    await turn()
+    assert.equal(cancelled, resumes ? 0 : 1)
+    if (resumes) item.emit('done', null, 'completed')
+    assert.deepEqual(f.seen, [])
+    f.show()
+    assert.deepEqual(f.seen, [resumes ? '附件已保存' : '附件下载中断，请重新下载。'])
+  }
+})
+
+test('visible results stay immediate and a queued result is dropped on navigation', () => {
+  const f = downloadFixture()
+  f.start().emit('done', null, 'completed')
+  assert.deepEqual(f.seen, ['附件已保存'])
+  const second = f.start()
+  f.hide()
+  second.emit('done', null, 'interrupted')
+  f.navigate()
+  f.show()
+  assert.deepEqual(f.seen, ['附件已保存'])
 })
