@@ -65,7 +65,7 @@ final class LaunchDiagnostics: NSObject {
         super.init()
     }
 
-    func present(manual: Bool) -> Bool {
+    func present() {
         alert.messageText = "启动诊断"
         let actions = NSStackView(views: [
             NSButton(title: "复制摘要", target: self, action: #selector(copySummary)),
@@ -76,13 +76,12 @@ final class LaunchDiagnostics: NSObject {
         actions.frame.size = actions.fittingSize
         alert.accessoryView = actions
         alert.addButton(withTitle: "完成")
-        alert.addButton(withTitle: manual ? "取消下次安全模式" : "下次以安全模式启动")
         updatePreview()
-        return alert.runModal() == .alertSecondButtonReturn
+        alert.runModal()
     }
 
     private func updatePreview() {
-        alert.informativeText = preview + "\n\n强制退出和断电也可能导致中断。只复制或导出上方摘要，不会自动发送。安全模式会在载入模块前暂停启动。"
+        alert.informativeText = preview + "\n\n强制退出和断电也可能导致中断。只复制或导出上方摘要，不会自动发送。"
         alert.layout()
     }
 

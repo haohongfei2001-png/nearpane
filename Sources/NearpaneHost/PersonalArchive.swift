@@ -232,11 +232,13 @@ struct PersonalArchive: Sendable {
     /// file, a symlink or an unrelated item is never a retention candidate.
     var history: URL { root.appendingPathComponent("Notebook History", isDirectory: true) }
     private var marker: URL { history.appendingPathComponent(".enabled-v1") }
+    var hasHistoryFolder: Bool {
+        guard (try? folder(.notes)) != nil, let dir = try? Self.metadata(history) else { return false }
+        return dir.st_mode & S_IFMT == S_IFDIR && dir.st_uid == getuid() && dir.st_mode & 0o077 == 0
+    }
     var historyEnabled: Bool {
-        guard (try? folder(.notes)) != nil, let dir = try? Self.metadata(history),
-              dir.st_mode & S_IFMT == S_IFDIR, dir.st_uid == getuid(), dir.st_mode & 0o077 == 0,
-              let flag = try? Self.metadata(marker), flag.st_mode & S_IFMT == S_IFREG else { return false }
-        return true
+        guard hasHistoryFolder, let flag = try? Self.metadata(marker) else { return false }
+        return flag.st_mode & S_IFMT == S_IFREG
     }
     private func snapshots() throws -> [URL] {
         guard let dir = try Self.metadata(history), dir.st_mode & S_IFMT == S_IFDIR else { return [] }
@@ -267,8 +269,12 @@ struct PersonalArchive: Sendable {
             if !historyEnabled { try Data().write(to: marker, options: .withoutOverwriting) }
         } else if historyEnabled {
             if unlink(marker.path) != 0 { throw CocoaError(.fileWriteNoPermission) }
-            for file in try snapshots() { try deleteSnapshot(file) }
         }
+    }
+
+    func clearHistory() throws {
+        guard hasHistoryFolder else { throw Failure.unsafe }
+        for file in try snapshots() { try deleteSnapshot(file) }
     }
 
     func checkpoint(now: Date = Date(), read: (URL) throws -> String) throws {

@@ -60,7 +60,7 @@ struct LaunchRecoveryTests {
         }
     }
 
-    @Test func fixedBuildGetsFreshChanceAndManualRequestSurvivesNormalQuit() throws {
+    @Test func fixedBuildGetsFreshChanceAndLegacyRequestDoesNotInterruptLaunch() throws {
         try isolated { root in
             for _ in 0..<2 {
                 var previous = LaunchJournal(profileRoot: root, build: 141)
@@ -69,14 +69,13 @@ struct LaunchRecoveryTests {
             var update = LaunchJournal(profileRoot: root, build: 142)
             #expect(update.interruptions == 2 && !update.needsRecovery)
             update.start()
-            update.setRequested(true)
             update.reached(.stopped)
-            var request = LaunchJournal(profileRoot: root, build: 142)
-            #expect(request.requested && request.needsRecovery)
-            request.start()
-            request.reached(.stopped)
+            let file = root.appendingPathComponent(".launch-status-v1.json")
+            var legacy = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+            legacy["manual"] = true
+            try JSONSerialization.data(withJSONObject: legacy).write(to: file)
             let next = LaunchJournal(profileRoot: root, build: 142)
-            #expect(!next.requested && !next.needsRecovery)
+            #expect(!next.needsRecovery && next.interruptions == 2)
         }
     }
 
@@ -103,7 +102,6 @@ struct LaunchRecoveryTests {
             try FileManager.default.createSymbolicLink(at: file, withDestinationURL: data)
             var session = LaunchJournal(profileRoot: root, build: 141)
             session.start()
-            session.setRequested(true)
             #expect(!session.saved && !session.needsRecovery)
             #expect(try Data(contentsOf: data) == secret)
             #expect(!session.summary.contains("personal fixture"))

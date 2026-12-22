@@ -4,6 +4,17 @@ import Testing
 @testable import NearpaneHost
 
 struct PersonalArchiveTests {
+    @MainActor @Test func refreshIsReadOnlyEvenBeforeTheWorkerFinishes() throws {
+        try fixture { _, archive in
+            let panel = NearpaneDataPanel()
+            panel.configure(root: archive.root, prepare: { false })
+            panel.refresh()
+            #expect(panel.busy)
+            #expect(!panel.isTransferring)
+            panel.hide()
+        }
+    }
+
     private func fixture(_ run: (URL, PersonalArchive) throws -> Void) throws {
         let fm = FileManager.default
         let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -128,7 +139,9 @@ struct PersonalArchiveTests {
             try archive.checkpoint(now: now.addingTimeInterval(14 * 86400)) { _ in "下一周" }
             #expect(try entries().count == 3)
             try archive.setHistory(false)
-            #expect(!archive.historyEnabled)
+            #expect(!archive.historyEnabled && archive.hasHistoryFolder)
+            #expect(try entries().count == 3)
+            try archive.clearHistory()
             #expect(try Set(entries()) == Set([edited, "keep.txt"]))
         }
     }
