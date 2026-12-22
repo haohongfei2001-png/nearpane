@@ -11,6 +11,13 @@ struct FullscreenColumn {
     let defaultFraction: CGFloat
     let railHeight: CGFloat
 
+    static func reservedButtonCount(visible: Int, selectorIDs: [String]) -> Int {
+        // Reserve travel, not a visible placeholder. Starting or pausing audio
+        // cannot move the camera under the pointer during a capture session.
+        guard selectorIDs.contains(BuiltinCatalog.screenshots) else { return visible }
+        return max(selectorIDs.contains(BuiltinCatalog.voice) ? 4 : 3, visible)
+    }
+
     init?(screen: ScreenGeometry, settings: DisplaySettings, buttons: Int, obstacles: [SurfaceRect],
           musicOnly: Bool = false) {
         guard buttons > 0 || musicOnly, settings.fullscreenTools.enabled else { return nil }

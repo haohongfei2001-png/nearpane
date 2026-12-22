@@ -232,9 +232,7 @@ private struct ToolPresentation: Equatable {
         let settings = settings(on: screen.id)
         let source = WorkbenchComposition(host: host, modules: domains, display: display, selection: domainSelection)
         let buttons = source.visibleButtonCount
-        // Switching a one- or two-key rail to three capture modes must not
-        // change its travel or move the default mode out from under the pointer.
-        let reserved = source.preferences.contains { $0.id == BuiltinCatalog.screenshots } ? max(3, buttons) : buttons
+        let reserved = FullscreenColumn.reservedButtonCount(visible: buttons, selectorIDs: source.selectorIDs)
         guard buttons > 0 || source.activeID == BuiltinCatalog.lyrics,
               let column = FullscreenColumn(screen: screen, settings: settings, buttons: reserved, obstacles: cutouts,
                                              musicOnly: buttons == 0) else { return false }

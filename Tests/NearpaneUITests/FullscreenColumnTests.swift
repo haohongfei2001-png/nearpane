@@ -136,6 +136,44 @@ struct FullscreenColumnTests {
         #expect(finished == [panel.frame.maxY])
     }
 
+    @Test func liveVoiceAndCaptureShareOneTravelRangeAtEverySavedPosition() throws {
+        let bounds = SurfaceRect(x: -1440, y: 100, width: 1440, height: 840)
+        let screen = ScreenGeometry(id: "second", frame: bounds, visibleFrame: bounds)
+        let voice = BuiltinCatalog.voice, camera = BuiltinCatalog.screenshots
+        #expect(FullscreenColumn.reservedButtonCount(visible: 1, selectorIDs: [camera]) == 3)
+        #expect(FullscreenColumn.reservedButtonCount(visible: 1, selectorIDs: [voice]) == 1)
+        for ids in [[voice, camera], [camera, voice], [BuiltinCatalog.tasks, voice, camera]] {
+            let index = try #require(ids.firstIndex(of: camera))
+            for edge in SurfaceEdge.allCases {
+                var settings = DisplaySettings()
+                settings.edge = edge
+                let idle = try #require(FullscreenColumn(screen: screen, settings: settings,
+                    buttons: FullscreenColumn.reservedButtonCount(visible: ids.count, selectorIDs: ids), obstacles: []))
+                let active = try #require(FullscreenColumn(screen: screen, settings: settings,
+                    buttons: FullscreenColumn.reservedButtonCount(visible: 4, selectorIDs: ids), obstacles: []))
+                for fraction in [0.0, 0.5, 1.0] {
+                    func cameraY(_ column: FullscreenColumn, capturing: Bool) throws -> CGFloat {
+                        let viewport = column.viewport(at: fraction)
+                        let layout = DualSurfaceLayout(width: viewport.width, height: viewport.height,
+                            settings: settings, enabledModuleIDs: ids, favoriteButtonCount: ids.count,
+                            activeModuleID: capturing ? camera : nil, captureSessionActive: capturing,
+                            captureButtonIndex: index, liveVoiceKey: true, viewport: viewport)
+                        let frame = column.frame(for: layout, at: fraction)
+                        let board = try #require(layout.buttonBoard)
+                        #expect(column.bounds.contains(frame))
+                        let grid = WorkbenchButtonGrid(count: capturing ? 4 : ids.count, horizontal: false,
+                            thickness: board.width, captureIndex: capturing ? index : nil)
+                        let key = grid.frames[grid.captureSlot ?? index]
+                        return frame.maxY - board.y - key.y - key.height / 2
+                    }
+                    let before = try cameraY(idle, capturing: false)
+                    let after = try cameraY(active, capturing: true)
+                    #expect(before == after)
+                }
+            }
+        }
+    }
+
     @Test func sharedBoardPreservesItsAnchorWhenDraggedExpandedOrResized() throws {
         let screen = ScreenGeometry(id: "other", frame: .init(x: -1440, y: 100, width: 1440, height: 900),
             visibleFrame: .init(x: -1440, y: 140, width: 1440, height: 832))
