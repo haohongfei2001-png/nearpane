@@ -150,8 +150,11 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
     func showUpdateNotFoundWithError(_ error: Error, acknowledgement: @escaping () -> Void) {
         guard !stopped else { acknowledgement(); return }
         transition(.result, error.localizedDescription)
-        primaryTitle = "知道了"; primaryAction = acknowledgement
         reportOffer?(nil)
+        // A normal negative check needs no choice. Clear the old presentation
+        // before returning control: Sparkle may start another cycle immediately.
+        dismissUpdateInstallation()
+        acknowledgement()
     }
     func showUpdaterError(_ error: Error, acknowledgement: @escaping () -> Void) {
         guard !stopped else { acknowledgement(); return }

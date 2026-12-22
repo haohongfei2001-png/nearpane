@@ -5,6 +5,37 @@ import Testing
 @testable import NearpaneHost
 
 @MainActor @Suite struct EmbeddedUpdateUserDriverTests {
+    @Test func noUpdateCompletesImmediatelyWithoutConsumingTheNextCheck() {
+        let updater = ApplicationUpdater(allowNetwork: false)
+        let driver = updater.userDriver
+        let noUpdate = NSError(domain: SUSparkleErrorDomain, code: Int(SUError.noUpdateError.rawValue),
+                               userInfo: [NSLocalizedDescriptionKey: "当前已经是可用的最新版本。"])
+        var replies = 0, cancellations = 0
+        driver.showUserInitiatedUpdateCheck { cancellations += 1 }
+        driver.showUpdateNotFoundWithError(noUpdate) { replies += 1 }
+        #expect(replies == 1 && driver.phase == .idle)
+        #expect(updater.status == noUpdate.localizedDescription)
+        #expect(!EmbeddedUpdateProgress.hasContent(driver))
+        driver.performPrimary()
+        driver.performSecondary()
+        #expect(replies == 1 && cancellations == 0)
+        driver.showUserInitiatedUpdateCheck { cancellations += 1 }
+        driver.showUpdateNotFoundWithError(noUpdate) {
+            replies += 1
+            driver.showUserInitiatedUpdateCheck { cancellations += 1 }
+        }
+        #expect(replies == 2 && driver.phase == .checking)
+        driver.performSecondary()
+        #expect(cancellations == 1)
+        driver.showUpdaterError(CocoaError(.fileReadUnknown)) { replies += 1 }
+        #expect(driver.phase == .result && replies == 2 && driver.primaryTitle == "知道了")
+        driver.performPrimary()
+        #expect(replies == 3)
+        driver.stop()
+        driver.showUpdateNotFoundWithError(noUpdate) { replies += 1 }
+        #expect(replies == 4)
+    }
+
     @Test func manualCheckNavigatesOnlyOnceEvenIfResultsArriveAfterLeaving() {
         let driver = EmbeddedUpdateUserDriver()
         var opens = 0
