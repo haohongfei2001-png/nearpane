@@ -220,9 +220,11 @@ struct BoardDragGestureTests {
     @Test func ordinaryClickInPaddingStillOperatesOneRealSwiftUIButton() async throws {
         let panel = makePanel(height: 68)
         defer { panel.orderOut(nil); panel.close() }
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
         var clicks = 0
         let button = BoardKeyButton(id: "camera") { clicks += 1 } label: {
-            Image(systemName: "camera").frame(width: 56, height: 56).contentShape(Rectangle())
+            Image(systemName: "camera").font(.system(size: 19, weight: .regular)).frame(width: 56, height: 56).contentShape(Rectangle())
         }.buttonStyle(.plain).allowsWindowActivationEvents().frame(width: 68, height: 68)
         let host = NSHostingView(rootView: button)
         host.sizingOptions = []
@@ -234,6 +236,13 @@ struct BoardDragGestureTests {
         panel.boardDrag.changed = { _, _ in Issue.record("A tap moved the panel") }
         try await presentClickTarget(panel)
         try #require(host.window === panel)
+        // Direct sendEvent bypasses the compositor. Check the hollow icon
+        // centre and the draggable button rim against a transparent panel.
+        for x: CGFloat in [34, 12, 32, 36, 56] {
+            let screenPoint = panel.convertPoint(toScreen: NSPoint(x: x, y: 34))
+            let owner = NSWindow.windowNumber(at: screenPoint, belowWindowWithWindowNumber: 0)
+            #expect(owner == panel.windowNumber, "button x=\(x)")
+        }
         let gap = NSPoint(x: 3, y: 34)
         #expect(BoardKeyTarget.tap(at: gap, in: panel) == nil)
         try #require(BoardKeyTarget.tap(at: CGPoint(x: 12, y: 34), in: panel) != nil)

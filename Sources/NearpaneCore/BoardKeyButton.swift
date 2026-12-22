@@ -34,6 +34,13 @@ import SwiftUI
     public final class Marker: NSView {
         fileprivate var key = ""
         fileprivate var activate: (() -> Void)?
+        // A transparent NSPanel can pass a hollow symbol or its padding
+        // through to the next window before SwiftUI evaluates contentShape.
+        // Back only the rounded key, using the same floor as PanelDragMargin.
+        public override func draw(_ dirtyRect: NSRect) {
+            NSColor(white: 0.5, alpha: 0.012).setFill()
+            NSBezierPath(roundedRect: bounds, xRadius: 11, yRadius: 11).fill()
+        }
         public override func hitTest(_ point: NSPoint) -> NSView? { nil }
         public override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
