@@ -15,7 +15,7 @@ dev/stable-020 从 a92ac05e 分出，现以正式 0.0.19（140）为基线，开
 | 停推与修复 | prepare-update-appcast.py 已有签名空源，新增 check-update-transition.py 支持 hold、recover、readback 比对和三组升级回执 | 此命令不发布，停推不能撤回已下载包或关闭直接下载 |
 | 分阶段更新 | 默认给新正式更新源写入 Sparkle 86400 秒分组间隔。保留立即推送选项 | 需正式签名读回和分组验收。手动检查不受分组限制 |
 | 存储空间 | 按五类资料核算可备份文件，低空间提示，目标空间和中断保护，历史旧文件可定位 | 不代表整个磁盘实际占用。系统缓存、浏览状态、个人备份和模块安装包单独管理 |
-| 退出与恢复 | 现有实现仍将普通窗口恢复与退出绑定。按 [NP-020-EXIT](../../../ISSUE_CENTER.md) 移除该依赖及旧位置回写，保留资料保护 | 台前调度、多屏、休眠恢复及真实升级必须复测 |
+| 退出与恢复 | 按 [NP-020-EXIT](../../../ISSUE_CENTER.md) 已移除普通窗口恢复对退出和升级的阻塞。暂停和退出均保留第三方窗口当前布局，保留资料保存保护 | 台前调度、多屏、休眠恢复及真实升级必须复测 |
 | 首用 | 已有 NearpanePublicWelcomeShown。新增 NearpaneGettingStarted，使用同一权限页，按模块实际状态跳转 | 需要清洁用户样本验证首次成功使用，未把点开算成成功 |
 | 登录启动 | MainWindowGeneralSettings.swift 使用 SMAppService 注册、取消、读取系统审核状态 | 复测系统禁止和外部恢复 |
 | 安装与卸载 | 正式包已有 LSMultipleInstancesProhibited。新增 InstallationLocation.swift 与重装提示 | 移除应用默认保留资料。未增加自动抹除个人资料、钥匙串与第三方登录的工具 |

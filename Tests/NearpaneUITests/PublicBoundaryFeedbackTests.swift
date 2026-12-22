@@ -30,7 +30,7 @@ import NearpaneCore
         #expect(boundary.actionableAdjustmentIssue == nil)
     }
 
-    @Test func explicitRetryPreservesPreferencesAndCannotResumeCancelledQuitRecovery() async throws {
+    @Test func explicitRetryPreservesPreferencesAndCannotResumeAfterStop() async throws {
         let directory = try support()
         defer { try? FileManager.default.removeItem(at: directory) }
         let worker = FeedbackWorker()
@@ -41,14 +41,14 @@ import NearpaneCore
         await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
         await boundary.retryAdjustments()
         #expect(await worker.retries == 1)
-        #expect(boundary.pendingRecoveryCount == 2)
+        #expect(boundary.managedCount == 2)
         #expect(try Data(contentsOf: preference) == saved)
 
-        #expect(!(await boundary.finish(processes: [], visibleAreas: [], trusted: true)))
-        #expect(boundary.recoveringAfterQuit)
+        boundary.stopForExit()
+        #expect(boundary.managedCount == 0)
         await boundary.retryAdjustments()
         #expect(await worker.retries == 1)
-        #expect(boundary.pendingRecoveryCount == 2)
+        #expect(boundary.managedCount == 0)
         #expect(try Data(contentsOf: preference) == saved)
     }
 
@@ -66,14 +66,14 @@ import NearpaneCore
         // The docked edge is unchanged. An earlier two-screen read finishes
         // after the single-screen result and must not restore its warning or cap.
         await worker.beforeNextReply {
-            await worker.resolve()
+            await worker.resolve(managed: 0)
             await worker.setThicknessConstraints([])
             await boundary.refresh(processes: [], reservations: [area], visibleAreas: [main], trusted: true)
         }
         await boundary.refresh(processes: [], reservations: [area], visibleAreas: [main, other], trusted: true)
         #expect(boundary.maximumPanelThickness(on: "main", edge: .right) == nil)
         #expect(boundary.adjustmentIssue == nil)
-        #expect(boundary.pendingRecoveryCount == 2)
+        #expect(boundary.managedCount == 0)
     }
 
     @Test(arguments: SurfaceEdge.allCases)
@@ -113,12 +113,12 @@ import NearpaneCore
         await boundary.refresh(processes: [], reservations: [reservation], visibleAreas: [area], trusted: true)
         #expect(changes == 2 && boundary.maximumPanelThickness(on: "main", edge: edge) == nil)
         let unchangedPreference = try Data(contentsOf: preference)
-        #expect(boundary.pendingRecoveryCount == 2 && unchangedPreference == saved)
+        #expect(boundary.managedCount == 2 && unchangedPreference == saved)
         await worker.setThicknessConstraints([constraint])
         await boundary.refresh(processes: [], reservations: [reservation], visibleAreas: [area], trusted: true)
         boundary.setEnabled(false)
         #expect(boundary.maximumPanelThickness(on: "main", edge: edge) == nil)
-        #expect(boundary.pendingRecoveryCount == 2)
+        #expect(boundary.managedCount == 0)
     }
 }
 
@@ -128,14 +128,15 @@ private actor FeedbackWorker: PublicBoundaryWorking {
     private var thicknessConstraints: [PublicBoundaryThicknessConstraint]?
     private(set) var retries = 0
     func pause() { unavailable = nil }
-    func resolve() { unavailable = 0 }
+    private var managed = 2
+    func resolve(managed: Int = 2) { unavailable = 0; self.managed = managed }
     func retryAdjustments() { retries += 1 }
     func setThicknessConstraints(_ values: [PublicBoundaryThicknessConstraint]?) { thicknessConstraints = values }
     func beforeNextReply(_ operation: @escaping @Sendable () async -> Void) { beforeReply = operation }
 
     func tick(processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation], visibleAreas: [SurfaceRect],
               enabled: Bool, preferenceRevision: UInt64, trusted: Bool) async -> PublicBoundaryReport {
-        let report = PublicBoundaryReport(managed: 2, pending: 2,
+        let report = PublicBoundaryReport(managed: managed,
               message: unavailable == nil ? "正在移动窗口。" : unavailable == 0 ? "窗口已避让。" : "此窗口的最小尺寸无法容纳在当前工作区域。",
               unavailable: unavailable, thicknessConstraints: thicknessConstraints)
         if let action = beforeReply {
@@ -145,8 +146,4 @@ private actor FeedbackWorker: PublicBoundaryWorking {
         return report
     }
 
-    func finish(processes: [PublicBoundaryProcess], visibleAreas: [SurfaceRect],
-                preferenceRevision: UInt64, trusted: Bool) -> PublicBoundaryReport {
-        .init(managed: 2, pending: 2, message: "等待恢复窗口。")
-    }
 }
