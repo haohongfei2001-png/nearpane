@@ -183,7 +183,7 @@ enum DraftPlacement {
                     guard let record = try await owner.store.asset(id: id),
                           record.image == image, record.status != .missing,
                           try await !owner.store.isRetiredMedia(id),
-                          await ScreenshotArchiveMedia.shared.dragOriginal(image, root: root) != nil
+                          try await ScreenshotArchiveMedia.shared.checkedOriginal(image, root: root) != nil
                     else { missing.insert(id); continue }
                 } catch {
                     guard !Task.isCancelled else { return }

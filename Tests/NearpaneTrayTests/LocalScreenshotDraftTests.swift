@@ -107,6 +107,27 @@ struct LocalScreenshotDraftTests {
         draft.remove(rows[0].id)
         module.stop()
         try await start()
+        // An unavailable media directory is not proof that any particular
+        // attachment disappeared. Keep even the reference needed only by Undo.
+        @MainActor func recheck() async throws {
+            module.retryLocalDraft()
+            for _ in 0..<200 where draft.checking { try await Task.sleep(for: .milliseconds(10)) }
+            try #require(!draft.checking)
+        }
+        let parked = root.appendingPathComponent("unavailable-media")
+        try FileManager.default.moveItem(at: media, to: parked)
+        try Data("not a directory".utf8).write(to: media)
+        try await recheck()
+        #expect(!draft.checking && draft.needsRetry && draft.warning != nil)
+        #expect(draft.items.count == 2 && draft.selection.ids == [rows[1].id] && draft.selection.canUndo)
+        #expect(draft.text == "unsent")
+        try FileManager.default.removeItem(at: media)
+        // A missing parent also reports ENOENT. Only a missing leaf is conclusive.
+        try await recheck()
+        #expect(!draft.checking && draft.needsRetry && draft.items.count == 2)
+        try FileManager.default.moveItem(at: parked, to: media)
+        try await recheck()
+        try #require(!draft.checking && !draft.needsRetry && draft.warning == nil)
         draft.undo()
         #expect(draft.text == "unsent" && draft.selection.ids == rows.map(\.id))
         module.stop()
@@ -114,6 +135,18 @@ struct LocalScreenshotDraftTests {
         try await start()
         #expect(draft.selection.ids == [rows[1].id] && draft.warning != nil)
         #expect(draft.items[rows[0].id] == nil)
+        let leaf = media.appendingPathComponent("test-2.png")
+        let original = root.appendingPathComponent("moved.png")
+        try FileManager.default.moveItem(at: leaf, to: original)
+        try FileManager.default.createSymbolicLink(at: leaf, withDestinationURL: original)
+        try await recheck()
+        #expect(!draft.checking && !draft.needsRetry && draft.selection.ids.isEmpty)
+        #expect(draft.text == "unsent" && FileManager.default.fileExists(atPath: original.path))
+        try FileManager.default.removeItem(at: leaf)
+        try FileManager.default.moveItem(at: original, to: leaf)
+        draft.insert(rows[1])
+        try await recheck()
+        try #require(draft.selection.ids == [rows[1].id] && draft.selection.canUndo)
         let other = TrayOwner(store: store, root: root.appendingPathComponent("other"),
                               adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
                               pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: {}, report: { _ in })
