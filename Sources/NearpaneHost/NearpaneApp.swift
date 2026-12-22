@@ -251,7 +251,10 @@ struct NearpaneApp {
                         session.traceStartup("application-create-begin")
                         let application = NSApplication.shared
                         session.traceStartup("application-create-end")
-                        application.setActivationPolicy(.regular)
+                        // Exercise the same activation policy as the shipping menu-bar
+                        // app. A regular app can be placed on a different Space.
+                        let settingsExperience = ProcessInfo.processInfo.environment["NEARPANE_SETTINGS_EXPERIENCE"] == session.directory.lastPathComponent
+                        application.setActivationPolicy(settingsExperience ? .accessory : .regular)
                         session.traceStartup("activation-policy-set")
                         Task { @MainActor in
                             session.traceStartup("task-entered")
@@ -1802,8 +1805,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         #if DEBUG
         session.traceStartup("render-entered")
         let app = NSApplication.shared
-        app.setActivationPolicy(.regular)
-        session.traceStartup("render-activation-policy-set")
+        session.traceStartup("render-activation-policy-ready")
         session.traceStartup("profile-prepare-begin")
         let desktopVisual = ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_DESKTOP_VISUAL"] == session.directory.lastPathComponent
         if desktopVisual { try await SidebarDesktopAcceptance.prepareAssets(session) }

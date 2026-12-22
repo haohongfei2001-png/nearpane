@@ -112,6 +112,7 @@ enum SettingsExperienceAcceptance {
                 "elapsedMilliseconds": milliseconds, "observationLimitMilliseconds": 2_000,
                 "samples": samples, "windowNumber": window.windowNumber, "ownerPID": pid,
                 "windowServerOnScreen": inWindowServer, "identifier": control, "controlMatches": controls,
+                "activeSpace": window.isOnActiveSpace, "appActive": NSApp.isActive, "windowVisible": window.isVisible,
                 "detail": "Time from production showSettings entry to the same on-screen native window and a visible, enabled control. Includes observation cost; not process cold start or menu event delivery."])
         }
         func receipt(_ status: String, error: String? = nil) {
@@ -133,6 +134,8 @@ enum SettingsExperienceAcceptance {
                                   control: "settings-menu-bar-icon", expectedContext: {
                                       singleWindow() && navigation.selectedPageIdentifier == "general"
                                   })
+            check("settings-host-activation-policy", NSApp.activationPolicy() == .accessory,
+                  "The settings session must use the production accessory application policy.")
             check("stable-catalog", host.isPublicRelease && Set(host.registry.manifests.map(\.id)).isSubset(of: PublicReleasePreset.hostModuleIDs),
                   "This fixture uses the Stable product catalog and does not qualify or display Beta modules.")
             // New Stable profiles intentionally leave these modules disabled.
