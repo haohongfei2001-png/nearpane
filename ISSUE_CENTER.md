@@ -224,6 +224,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-TASK-FOCUS / NP-020-SETTINGS · [b7915573](https://github.com/haohongfei2001-png/nearpane/commit/b79155732fccca3454f073d227e2ead6edc57e69)**　[4c4690df 云端](https://github.com/haohongfei2001-png/nearpane/actions/runs/51058704338) Chrome 37 项通过，工作台和设置仍失败。Mac 27.0 arm64 离屏复现后修正全窗装饰、隐藏工作区遮挡和通用开关操作，740/920 点窗口实测进出仓库、设置往返、单次保存与模块停用。105786e8 修正焦点重试打断组词、续写、等长替换或改选区，原生编辑器 7 种情形通过。开发包构建通过，全量 2152 项含 5 项跳过，dot 9/9。待 macOS 26 云端复核及真实输入法切应用验证。
+
 **020 · [5a3f4fe0](https://github.com/haohongfei2001-png/nearpane/commit/5a3f4fe0181a6eae0bbfe1125af2fb65e98953f6)**　macOS 27.0 arm64 隔离测试 2,146 通过、0 失败、5 项跳过（同 edc461b6），dot 策略 9/9，开发包构建通过。[8f377ac1 云端](https://github.com/haohongfei2001-png/nearpane/actions/runs/51049760416)三处待复测。c928679a 按每次提交后的窗口宽度验证收起不回拉，拖过空隙仍须实缩 32 点。815561f0 补查滚动文档可见区的辅助功能控件，实测拒绝他窗按钮并仅触发本窗一次。macOS 26.7.3 的工作台、设置及 Chrome 尚未签收。
 
 **020 续验 · 6e9f517e**　合并语音重试与歌词来源空页修复后，Mac arm64 全量 2,147 项，2,142 通过，0 失败，5 个环境条件跳过项与 edc461b6 相同。
