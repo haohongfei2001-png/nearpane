@@ -47,6 +47,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 #if DEBUG
     // Exercise the production save, cancellation and copy path without a modal picker.
     var testDestination: URL?
+    var testPicker: (@MainActor (Bool, @escaping @MainActor (URL?) -> Void) -> Void)?
     var transferMessage: String { status }
 #endif
 
@@ -140,17 +141,23 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         }.onDisappear { self.leavePage() }
     }
 
+    private func dismissPicker() {
+        // A queued OK can arrive after cancellation or after the next sheet opens.
+        // Retire this particular panel before calling AppKit, which may reenter.
+        let previous = picker
+        picker = nil
+        previous?.cancel(nil)
+    }
+
     func leavePage() {
+        dismissPicker()
         // Only the inventory scan belongs to the page. Never reset the transfer
         // guard or cancel a user-requested write when navigating away.
         guard operation != nil, !isTransferring else { return }
         reset()
     }
 
-    func concealForPresentation() {
-        picker?.cancel(nil)
-        leavePage()
-    }
+    func concealForPresentation() { leavePage() }
 
     func hide() {
         reset()
@@ -163,8 +170,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         operation?.cancel()
         operation = nil
         historyChange = nil
-        picker?.cancel(nil)
-        picker = nil
+        dismissPicker()
         report = nil
         result = nil
         status = ""
@@ -252,7 +258,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 #if DEBUG
         if destination, let testDestination, !busy { completion(testDestination); return }
 #endif
-        guard let window, picker == nil, !busy else { return }
+        guard picker == nil, !busy else { return }
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
@@ -261,11 +267,17 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         panel.prompt = prompt
         panel.treatsFilePackagesAsDirectories = false
         picker = panel
-        let generation = epoch
-        panel.beginSheetModal(for: window) { [weak self] response in
-            guard let self, generation == self.epoch else { return }
+        let finish: @MainActor (URL?) -> Void = { [weak self, weak panel] url in
+            guard let self, let panel, self.picker === panel else { return }
             self.picker = nil
-            if response == .OK, let url = panel.url { completion(url) }
+            if let url { completion(url) }
+        }
+#if DEBUG
+        if let testPicker { testPicker(destination, finish); return }
+#endif
+        guard let window else { picker = nil; return }
+        panel.beginSheetModal(for: window) { response in
+            finish(response == .OK ? panel.url : nil)
         }
     }
 
@@ -281,7 +293,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         }
     }
 
-    fileprivate func recover() {
+    func recover() {
         guard let archive else { return }
         choose("选择包含 Nearpane-Backup.json 的备份文件夹。", "选择备份", destination: false) { source in
             self.choose("将资料取回到一个新文件夹。不会替换当前资料。", "取回副本", destination: true) { destination in

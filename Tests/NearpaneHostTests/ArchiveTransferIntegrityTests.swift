@@ -43,6 +43,41 @@ struct ArchiveTransferIntegrityTests {
     }
 
     #if DEBUG
+    @MainActor @Test(arguments: [true, false])
+    func aDismissedDirectorySheetCannotWriteOrReopenAfterConcealment(privacy: Bool) throws {
+        try fixture { source, target in
+            let panel = NearpaneDataPanel()
+            defer { panel.hide() }
+            panel.configure(root: source.appendingPathComponent("Nearpane")) { true }
+            var picks = [(destination: Bool, finish: @MainActor (URL?) -> Void)]()
+            panel.testPicker = { picks.append(($0, $1)) }
+            @MainActor func leave() {
+                if privacy { panel.concealForPresentation() }
+                else { panel.leavePage() }
+            }
+            panel.recover()
+            try #require(picks.map { $0.destination } == [false])
+            leave()
+            picks[0].finish(source)
+            try #require(picks.count == 1)
+            panel.recover()
+            try #require(picks.count == 2)
+            picks[1].finish(source)
+            try #require(picks.map { $0.destination } == [false, false, true])
+            leave()
+            panel.backup()
+            try #require(picks.count == 4)
+            picks[2].finish(target)
+            #expect(!panel.isTransferring && !panel.busy)
+            panel.backup()
+            #expect(picks.count == 4)
+            picks[3].finish(target)
+            #expect(panel.isTransferring)
+            leave()
+            #expect(panel.isTransferring)
+        }
+    }
+
     @MainActor @Test func shutdownExcludesNewCopiesAndWaitsForAcceptedHistoryWrites() async throws {
         let fm = FileManager.default
         let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
