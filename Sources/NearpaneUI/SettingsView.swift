@@ -133,6 +133,10 @@ public struct SettingsView: View {
                         .disabled(inSettings)
                         .allowsHitTesting(!inSettings).accessibilityHidden(inSettings)
                         .opacity(inSettings ? 0 : 1)
+                        // Hidden AppKit scroll documents can still win SwiftUI
+                        // accessibility hit tests. Keep the original layout and
+                        // editor, but move its hit region outside this window.
+                        .offset(x: inSettings ? -bounds.size.width : 0)
                     }
                     if inSettings {
                         VStack(alignment: .leading, spacing: 0) {
@@ -158,7 +162,8 @@ public struct SettingsView: View {
                 }
             }
             .environment(\.workbenchCompact, tight)
-            .background(WindowReference(navigation: navigation))
+            // The window reference only needs attachment, never a hit region.
+            .background(WindowReference(navigation: navigation).frame(width: 0, height: 0))
         }
         .scrollIndicators(.never)
         .onAppear(perform: recoverUnavailableDestination)
@@ -186,7 +191,9 @@ public struct SettingsView: View {
         .background {
             let dark = colorScheme == .dark
             if !solid {
-                SurfaceCardMaterial(radius: 0, opacity: 1, material: .sidebar)
+                // A full-window NSViewRepresentable here intercepts semantic
+                // hits on scroll content even with allowsHitTesting(false).
+                Rectangle().fill(.regularMaterial)
             }
             let glass = dark ? Color(white: 0.105) : Color(red: 0.97, green: 0.975, blue: 0.988)
             glass.opacity(solid ? 1 : 0.76)
@@ -250,6 +257,7 @@ public struct SettingsView: View {
                                     Label("返回" + (navigation.backTitle ?? ""), systemImage: "chevron.left")
                                         .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                                         .padding(.leading, 12).frame(height: 32)
+                                        .contentShape(Rectangle())
                                 }.buttonStyle(.plain).accessibilityIdentifier("main-go-back")
                             }
                             sectionLabel("仓库")
@@ -264,7 +272,7 @@ public struct SettingsView: View {
                 }
             }
             .padding(.horizontal, 12).padding(.top, compact ? 38 : 56)
-            .padding(.bottom, compact ? 12 : 20).accessibilityLabel("Nearpane 页面导航")
+            .padding(.bottom, compact ? 12 : 20)
         }
 
         private func sectionLabel(_ label: String) -> some View {

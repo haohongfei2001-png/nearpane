@@ -6,6 +6,26 @@ import SwiftUI
 
 private typealias ViewState<Value> = State<Value>
 
+// In grouped forms a native switch can expose just the row, or a checkbox
+// that refuses its default AX press. Give the single semantic control the
+// same binding and disabled state as its pointer and keyboard actions.
+private struct GeneralSwitch: View {
+    let title: LocalizedStringKey
+    @Binding var isOn: Bool
+    @Environment(\.isEnabled) private var enabled
+
+    init(_ title: LocalizedStringKey, isOn: Binding<Bool>) {
+        self.title = title
+        _isOn = isOn
+    }
+
+    var body: some View {
+        Toggle(title, isOn: $isOn)
+            .accessibilityElement(children: .combine)
+            .accessibilityAction { if enabled { isOn.toggle() } }
+    }
+}
+
 struct MainWindowGeneralSettings: View {
     let host: HostSession
     let menuVisibilityChanged: (Bool) -> Void
@@ -18,7 +38,7 @@ struct MainWindowGeneralSettings: View {
     var body: some View {
         Form {
             Section("启动") {
-                Toggle("登录时打开 Nearpane", isOn: Binding(get: { loginStatus == .enabled || loginStatus == .requiresApproval }, set: { updateLogin($0) }))
+                GeneralSwitch("登录时打开 Nearpane", isOn: Binding(get: { loginStatus == .enabled || loginStatus == .requiresApproval }, set: { updateLogin($0) }))
                     .disabled(loginChanging || loginStatus == nil)
                     .accessibilityIdentifier("settings-login-item")
                 if loginStatus == .requiresApproval {
@@ -36,7 +56,7 @@ struct MainWindowGeneralSettings: View {
                 if let loginIssue { Text(loginIssue).font(.caption).foregroundStyle(.secondary) }
             }
             Section("按钮板") {
-                Toggle("显示 dot 按钮", isOn: Binding(get: { host.configuration.showsDotShortcut }, set: { visible in
+                GeneralSwitch("显示 dot 按钮", isOn: Binding(get: { host.configuration.showsDotShortcut }, set: { visible in
                     Task { await host.setShowsDotShortcut(visible) }
                 }))
                 .accessibilityIdentifier("settings-dot-shortcut")
@@ -47,7 +67,7 @@ struct MainWindowGeneralSettings: View {
             }
             if host.usage.available {
                 Section {
-                    Toggle("分享使用统计", isOn: Binding(get: { host.usage.enabled },
+                    GeneralSwitch("分享使用统计", isOn: Binding(get: { host.usage.enabled },
                         set: { host.usage.setEnabled($0) }))
                         .accessibilityIdentifier("settings-share-usage")
                 } header: { Text("隐私") } footer: {
@@ -55,7 +75,7 @@ struct MainWindowGeneralSettings: View {
                 }
             }
             Section("菜单栏") {
-                Toggle("显示 Nearpane 图标", isOn: Binding(get: { host.configuration.showsMenuBarIcon }, set: { visible in
+                GeneralSwitch("显示 Nearpane 图标", isOn: Binding(get: { host.configuration.showsMenuBarIcon }, set: { visible in
                     Task { if await host.setShowsMenuBarIcon(visible) { menuVisibilityChanged(host.configuration.showsMenuBarIcon) } }
                 })).accessibilityIdentifier("settings-menu-bar-icon")
                 if !host.configuration.showsMenuBarIcon {

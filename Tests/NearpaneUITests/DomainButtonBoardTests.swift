@@ -252,6 +252,75 @@ struct DomainButtonBoardTests {
         #expect(selection.activeModuleID == nil && selection.prefersColumn)
     }
 
+    @Test(arguments: [true, false])
+    func workbenchRoutesNativeModuleActionsThroughTheSettingsOverlay(compact: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root, testSession: root)
+        var config = HostConfiguration()
+        config.modules = [BuiltinCatalog.memo, BuiltinCatalog.screenshots].map { .init(id: $0, enabled: true) }
+        let host = modules.makeHost(store: MemoryConfigurationStore(config))
+        await host.start()
+        defer { if host.isRunning { host.stop() } }
+        let nav = SettingsNavigation()
+        nav.showModules()
+        let inventory = SettingsScreenInventory()
+        inventory.update([.init(id: "example", frame: .init(width: 1512, height: 982),
+                                visibleFrame: .init(width: 1512, height: 950))])
+        var menuChanges: [Bool] = []
+        let settings = SettingsView(host: host, inventory: inventory,
+            previewExposure: SettingsPreviewExposure(), navigation: nav, domains: modules,
+            menuVisibilityChanged: { menuChanges.append($0) }, placementChanged: {})
+        let panel = makePanel(selection: DualSurfaceSelection(), host: host)
+        defer { panel.orderOut(nil); panel.close() }
+        let view = NSHostingView(rootView: settings
+            .modifier(ProductPermissionGuidanceOverlay(permissions: modules.permissions))
+            .environment(\.accessibilityEnabled, true))
+        view.sizingOptions = []
+        view.safeAreaRegions = []
+        panel.contentView = view
+        panel.setContentSize(compact ? NSSize(width: 740, height: 520) : NSSize(width: 920, height: 660))
+        let open = "module-open-" + (compact ? BuiltinCatalog.memo : BuiltinCatalog.screenshots)
+        let toggle = "module-enabled-" + BuiltinCatalog.memo
+        func invoke(_ id: String) async throws {
+            let node = try await requireNode(id, in: panel)
+            _ = Self.press(node)
+            try await Task.sleep(for: .milliseconds(60))
+            view.layoutSubtreeIfNeeded()
+        }
+        try await invoke(open)
+        try #require(nav.page == (compact ? .memoArchive : .screenshotArchive))
+        #expect(nav.workWindow === panel)
+        try await invoke("main-go-back")
+        try #require(nav.page == .modules)
+        let settingsButton = try await requireNode("main-nav-settings", in: panel)
+        #expect(Self.value(settingsButton, "accessibilityLabel") as? String == "设置")
+        try await invoke("main-nav-settings")
+        try #require(nav.section == .settings)
+        let menuBefore = host.configuration.showsMenuBarIcon
+        try await invoke("settings-menu-bar-icon")
+        let saved = ContinuousClock.now.advanced(by: .seconds(2))
+        while host.configuration.showsMenuBarIcon == menuBefore, ContinuousClock.now < saved {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(host.configuration.showsMenuBarIcon != menuBefore)
+        #expect(menuChanges == [!menuBefore])
+        try await invoke("settings-nav-displays")
+        try #require(nav.page == .displays)
+        _ = try await requireNode("sidebar-position", in: panel)
+        try await invoke("main-go-back")
+        try #require(nav.page == .modules)
+        try await invoke(toggle)
+        let limit = ContinuousClock.now.advanced(by: .seconds(2))
+        while host.registry.states[BuiltinCatalog.memo] != .disabled, ContinuousClock.now < limit {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(host.registry.states[BuiltinCatalog.memo] == .disabled)
+        #expect(panel.contentView === view)
+        host.stop()
+        await modules.finishStopping(restoreWindows: false)
+    }
+
     @Test func emptyLibraryStaysReachableAcrossFailedInstallationAndPartialRecovery() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
