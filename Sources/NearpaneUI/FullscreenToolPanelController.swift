@@ -359,7 +359,7 @@ private struct ToolPresentation: Equatable {
         guard binding == generation, window?.isVisible == true, !concealedForCapture,
               host.isRunning, !host.configuration.surfaceHidden,
               let state, permitted?() == true else { return false }
-        return (host.configuration.displays[state.display]?.fullscreenTools ?? .init()).enabled
+        return host.panelPresentationSettings(on: state.display).fullscreenTools.enabled
     }
 
     public func hide() {

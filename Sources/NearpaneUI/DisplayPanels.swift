@@ -611,7 +611,7 @@ import NearpaneCore
         // or the other display's front window to infer a fullscreen Space.
         guard !host.configuration.surfaceHidden, !NSApp.isHidden, !yieldsToPermissionSettings,
               !wallpaperHeld, !wallpaperAwaitingOrdinary, !primary.captureSuppressed, !primary.isResizing,
-              (host.configuration.displays[screen.id]?.fullscreenTools ?? .init()).enabled,
+              host.panelPresentationSettings(on: screen.id).fullscreenTools.enabled,
               let panel = primary.window, panel.collectionBehavior.contains(.fullScreenNone),
               panel.collectionBehavior.contains(.canJoinAllSpaces),
               (!primary.hasPlacement && excludedSidebar.tracking) ||

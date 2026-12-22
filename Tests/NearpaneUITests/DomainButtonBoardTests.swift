@@ -230,6 +230,40 @@ struct DomainButtonBoardTests {
     }
     #endif
 
+    @Test func protectedSettingsShowNoFullscreenOptInOrAutomaticAccessibilityRequest() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("host-configuration.json")
+        var future = HostConfiguration()
+        future.version += 1
+        let bytes = try JSONEncoder().encode(future)
+        try bytes.write(to: file)
+        let host = HostSession(store: FileConfigurationStore(url: file, activeProfile: true),
+                               includeSampleModules: false, publicRelease: true)
+        await host.start()
+        defer { host.stop() }
+        let modules = EmbeddedModules(support: root, testSession: root)
+        let panel = makePanel(selection: DualSurfaceSelection(), host: host, width: 320)
+        defer { panel.orderOut(nil); panel.close() }
+        let view = NSHostingView(rootView: FullscreenToolPreferencesView(host: host, display: "example"))
+        panel.contentView = view
+        try #require(host.configurationProtected && modules.boundary == nil)
+        let limit = ContinuousClock.now.advanced(by: .seconds(2))
+        while ContinuousClock.now < limit {
+            view.layoutSubtreeIfNeeded()
+            if Self.nativeViews(view).contains(where: { $0 is NSSwitch }) { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let control = try #require(Self.nativeViews(view).compactMap { $0 as? NSSwitch }.first)
+        #expect(control.state == .off && !control.isEnabled)
+        #expect(!host.panelPresentationSettings(on: "example").fullscreenTools.enabled)
+        #expect(!modules.permissionRequirements(host: host).contains { $0.id == .accessibility })
+        #expect(modules.permissionManagementRequirements(host: host).contains { $0.id == .accessibility })
+        #expect(try Data(contentsOf: file) == bytes)
+        await modules.finishStopping()
+    }
+
     @Test func cameraFromMinimizedSelectorRemainsAnActionAndProtectsItsWorkspace() async throws {
         let selection = DualSurfaceSelection()
         selection.setMinimized(true)

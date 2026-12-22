@@ -222,8 +222,7 @@ public final class EmbeddedModules {
         }
     }
 
-    private func permissionRequirements(host: HostSession,
-                                        management: Bool = false) -> [ProductPermissionRequirement] {
+    func permissionRequirements(host: HostSession, management: Bool = false) -> [ProductPermissionRequirement] {
         let enabled = Set(host.registry.preferences.filter {
             // Embedded notebook/task boards have no downloadable package.
             // Package integrity is checked once by the real module-start path;
@@ -233,7 +232,7 @@ public final class EmbeddedModules {
         }.map(\.id))
         var requirements: [ProductPermissionRequirement] = []
         let fullscreenEnabled = !management && SystemScreens.geometry().contains {
-            (host.configuration.displays[$0.id] ?? DisplaySettings()).fullscreenTools.enabled
+            host.panelPresentationSettings(on: $0.id).fullscreenTools.enabled
         }
         if management || boundary?.enabled == true || fullscreenEnabled {
             requirements.append(.init(.accessibility, title: "辅助功能",

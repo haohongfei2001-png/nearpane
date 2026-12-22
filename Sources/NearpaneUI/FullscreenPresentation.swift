@@ -328,7 +328,7 @@ struct ExcludedSidebarPresentation {
 
     func present(on screen: ScreenGeometry, allowed: Bool, concealedForCapture: Bool = false) {
         let id = screen.id
-        let prefs = host.configuration.displays[id]?.fullscreenTools ?? .init()
+        let prefs = host.panelPresentationSettings(on: id).fullscreenTools
         if transitions[id]?.expireObservation(at: ProcessInfo.processInfo.systemUptime) == true {
             revokeManagementWitness(on: id)
         }
@@ -343,7 +343,7 @@ struct ExcludedSidebarPresentation {
         let valid: @MainActor () -> Bool = { [weak self] in
             guard let self else { return false }
             return visibleOn == id && self.visibilityLease == lease && self.host.isRunning && !self.host.configuration.surfaceHidden &&
-                (self.host.configuration.displays[id]?.fullscreenTools ?? .init()).enabled &&
+                self.host.panelPresentationSettings(on: id).fullscreenTools.enabled &&
                 self.transitions[id]?.selectionGeneration == generation &&
                 self.transitions[id]?.presentsOwnTools == true && self.safe(id)
         }
@@ -353,7 +353,7 @@ struct ExcludedSidebarPresentation {
         tools.show(on: screen, expanded: transitions[id]?.toolsOpen == true ? selection?.kind : nil,
             presentationID: generation, confirmedControls: controlMonitor.controls,
             concealedForCapture: concealedForCapture, permitInteraction: valid, open: { [weak self] kind in
-                guard let self, valid(), (self.host.configuration.displays[id]?.fullscreenTools ?? .init()).allows(kind) else { return }
+                guard let self, valid(), self.host.panelPresentationSettings(on: id).fullscreenTools.allows(kind) else { return }
                 self.transitions[id]?.openOwnTools()
                 self.selection = (id, kind, generation)
                 self.refresh?()

@@ -174,6 +174,10 @@ public struct SettingsView: View {
             else { domains?.permissions.scheduleRefresh() }
         }
         .onChange(of: host.configuration.displays.mapValues { $0.fullscreenTools.enabled }) { previous, current in
+            guard !host.configurationProtected else {
+                domains?.permissions.scheduleRefresh()
+                return
+            }
             // Saving width or appearance can materialize an existing default.
             let defaultEnabled = DisplaySettings().fullscreenTools.enabled
             let changed = Set(previous.keys).union(current.keys).filter {
@@ -360,7 +364,7 @@ public struct SettingsView: View {
                     .accessibilityIdentifier("module-spaces-pages")
             }
             if host.configurationProtected || host.configurationSaveFailed {
-                Label(host.configurationProtected ? "原配置无法读取，已保留原文件。本次设置更改不会保存。" : "设置尚未保存，请检查资料目录。",
+                Label(host.configurationProtected ? "无法读取主设置，已暂停写入主配置。请检查资料目录后重新打开 Nearpane。" : "设置尚未保存，请检查资料目录。",
                       systemImage: "exclamationmark.circle")
                     .font(.callout).foregroundStyle(.orange)
             }
