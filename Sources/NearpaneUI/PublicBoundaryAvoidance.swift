@@ -95,6 +95,13 @@ public final class PublicBoundaryAvoidance {
     @ObservationIgnored private var yieldingToStage = false
     @ObservationIgnored private var stageReserved = false
     @ObservationIgnored private var restoringAfterFailedStage = false
+    private struct RefreshInput {
+        let processes: [PublicBoundaryProcess]
+        let reservations: [PublicBoundaryReservation]
+        let visibleAreas: [SurfaceRect]
+        let trusted: Bool
+    }
+    @ObservationIgnored private var queuedRefresh: RefreshInput?
     @ObservationIgnored private var activeTick: Task<PublicBoundaryReport, Never>?
 
     /// Wait for the specific outstanding tick before restoring its journal.
@@ -361,7 +368,14 @@ public final class PublicBoundaryAvoidance {
     }
 
     func refresh(processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation], visibleAreas: [SurfaceRect], trusted: Bool) async {
-        guard !finishing, !yieldingToStage, !stageReserved, !stageOwnsWindows(), activeTick == nil else { return }
+        guard !finishing, !yieldingToStage, !stageReserved, !stageOwnsWindows() else { return }
+        // A display can disappear while AX is returning. Coalesce to the last
+        // request, without issuing concurrent writes or awaiting our own tick.
+        if activeTick != nil {
+            queuedRefresh = .init(processes: processes, reservations: reservations,
+                                  visibleAreas: visibleAreas, trusted: trusted)
+            return
+        }
         // The injected worker path has no Host presenter. Production receives
         // this identity from configurationChanged and the refresh snapshot.
         if host == nil {
@@ -379,6 +393,13 @@ public final class PublicBoundaryAvoidance {
         activeTick = tick
         let report = await tick.value
         activeTick = nil
+        if let next = queuedRefresh {
+            queuedRefresh = nil
+            guard recoveryAttempt == attempt, preferenceRevision == revision else { return }
+            await refresh(processes: next.processes, reservations: next.reservations,
+                          visibleAreas: next.visibleAreas, trusted: next.trusted)
+            return
+        }
         guard !finishing, !yieldingToStage, !stageReserved, !stageOwnsWindows(),
               preferenceRevision == revision, recoveryAttempt == attempt, observedVisibleAreas == visibleAreas else { return }
         needsPermission = !trusted && ((enabled && !recoveringAfterQuit) || report.pending > 0)

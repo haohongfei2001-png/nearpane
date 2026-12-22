@@ -1,11 +1,23 @@
 import Foundation
 import CoreGraphics
+import CryptoKit
 import NearpaneCore
 import Testing
 import WindowGeometryCore
 @testable import NearpaneDesktopReader
 
 struct OverviewWindowOrderTests {
+    @Test func bothTitleSourcesKeepTheSamePrivateSessionToken() {
+        let a = UUID(), b = UUID()
+        #expect(Reader.titleToken("", session: a) == nil)
+        for title in ["文稿 ①🧪", "chapter", "a\u{301}", String(repeating: "长", count: 512)] {
+            let original = SHA256.hash(data: Data((a.uuidString + title).utf8))
+                .map { String(format: "%02x", $0) }.joined()
+            #expect(Reader.titleToken(title, session: a) == original)
+            #expect(Reader.titleToken(title, session: b) != original)
+        }
+    }
+
     @Test func directoryIDsKeepExactIntegerSemanticsOnBothPaths() {
         let legal = [NSNumber(value: UInt32.max), NSNumber(value: Int16(2)), NSNumber(value: 1)]
         #expect(Reader.windowNumberOrder(legal) == [UInt32.max, 2, 1])

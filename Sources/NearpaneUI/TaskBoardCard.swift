@@ -187,6 +187,11 @@ struct TaskBoardRow: View {
                     if editing { onFocusAcquired() }
                     onFocusChanged(editing)
                 },
+                onEditorActivity: { [notebook, isSidebar] editing, editor in
+                    guard isSidebar else { return }
+                    if editing { notebook.markTasksBoardInUse(editor) }
+                    else { notebook.finishTasksBoardUse(editor) }
+                },
                 onEndTaskEditing: { [notebook, id = task.id, onFocusChanged] in
                     notebook.endTaskEditing(id)
                     onFocusChanged(false)

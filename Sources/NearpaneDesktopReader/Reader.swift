@@ -19,8 +19,22 @@ struct Reader {
     #endif
 
     private func titleToken(_ title: String) -> String? {
+        Self.titleToken(title, session: request.session)
+    }
+
+    // Both CG and AX may report a title on every directory read. Preserve
+    // the exact session-scoped wire token without 32 formatter allocations.
+    private nonisolated static let hexDigits = Array("0123456789abcdef".utf8)
+    nonisolated static func titleToken(_ title: String, session: UUID) -> String? {
         guard !title.isEmpty else { return nil }
-        return SHA256.hash(data: Data((request.session.uuidString + title).utf8)).map { String(format: "%02x", $0) }.joined()
+        let digest = SHA256.hash(data: Data((session.uuidString + title).utf8))
+        var bytes = [UInt8]()
+        bytes.reserveCapacity(2 * SHA256.Digest.byteCount)
+        for byte in digest {
+            bytes.append(hexDigits[Int(byte >> 4)])
+            bytes.append(hexDigits[Int(byte & 15)])
+        }
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     static func boundWindowRows(_ rows: [[String: Any]], originals: [NativeSpaceWindow])

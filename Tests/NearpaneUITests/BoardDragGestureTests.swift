@@ -225,7 +225,7 @@ struct BoardDragGestureTests {
         var clicks = 0
         let button = BoardKeyButton(id: "camera") { clicks += 1 } label: {
             Image(systemName: "camera").font(.system(size: 19, weight: .regular)).frame(width: 56, height: 56).contentShape(Rectangle())
-        }.buttonStyle(.plain).allowsWindowActivationEvents().frame(width: 68, height: 68)
+        }.buttonStyle(.plain).boardActivationEvents().frame(width: 68, height: 68)
         let host = NSHostingView(rootView: button)
         host.sizingOptions = []
         host.frame = CGRect(origin: .zero, size: panel.frame.size)

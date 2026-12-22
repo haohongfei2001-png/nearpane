@@ -51,29 +51,27 @@ import Testing
         #expect(editor.string == "甲🧪乙丙丁") // Layout has not inserted date or newline characters.
 
         try #require(window.makeFirstResponder(editor))
-        let history = try #require(editor.undoManager)
+        let history = try #require(editor.commandUndoManager)
         #expect(history !== window.undoManager)
         history.removeAllActions()
-        history.groupsByEvent = false
         let crossDate = NSRange(location: 1, length: 4)
         editor.setSelectedRange(crossDate)
         #expect((editor.string as NSString).substring(with: editor.selectedRange()) == "🧪乙丙")
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
         #expect(editor.writeSelection(to: pasteboard, types: editor.writablePasteboardTypes))
-        #expect(pasteboard.string(forType: .string) == "🧪乙丙")
-        history.beginUndoGrouping()
+        // The document stays continuous. Only exported plain text separates days.
+        #expect(pasteboard.string(forType: .string) == "🧪乙\n丙")
+        #expect(editor.string == original)
         editor.insertText("新", replacementRange: crossDate)
-        history.endUndoGrouping()
         #expect(editor.string == "甲新丁" && notebook.continuousText == editor.string)
-        history.undo()
+        editor.undo(nil)
         #expect(editor.string == original && notebook.continuousText == original)
         #expect(notebook.notebookRecords == originalRecords)
-        history.redo()
+        editor.redo(nil)
         #expect(editor.string == "甲新丁" && notebook.continuousText == editor.string)
-        history.undo()
+        editor.undo(nil)
         #expect(notebook.notebookRecords == originalRecords)
-        history.beginUndoGrouping()
         editor.setMarkedText("拼音", selectedRange: NSRange(location: 2, length: 0),
                              replacementRange: NSRange(location: 4, length: 0))
         let marked = editor.markedRange(), selection = editor.selectedRange(), provisional = editor.string
@@ -81,18 +79,23 @@ import Testing
         layout.ensureLayout(for: container)
         #expect(editor.markedRange() == marked && editor.selectedRange() == selection && editor.string == provisional)
         editor.insertText("中文", replacementRange: marked)
-        history.endUndoGrouping()
         #expect(!editor.hasMarkedText() && notebook.continuousText == editor.string)
         #expect(await notebook.finishSaving())
         #expect(SidebarNotebook(directory: root).continuousText == editor.string)
         let firstID = try #require(notebook.notebookRecords.first?.id)
         #expect(notebook.updateRecord(firstID, body: "另一处刚改过的正文"))
+        let afterExternalEdit = notebook.notebookRecords
         let refreshDeadline = ContinuousClock.now.advanced(by: .seconds(3))
         while editor.string != notebook.continuousText && ContinuousClock.now < refreshDeadline {
             content.layoutSubtreeIfNeeded()
             try await Task.sleep(for: .milliseconds(20))
         }
-        #expect(editor.string == notebook.continuousText && !history.canUndo)
+        // A direct record replacement is external to native typing. An old
+        // undo command must not overwrite the newer body or its day markers.
+        #expect(editor.string == notebook.continuousText)
+        editor.undo(nil)
+        #expect(notebook.notebookRecords == afterExternalEdit)
+        #expect(!history.canUndo && !history.canRedo)
     }
 
 
