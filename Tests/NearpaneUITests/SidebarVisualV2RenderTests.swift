@@ -214,6 +214,52 @@ struct SidebarVisualV2RenderTests {
         #expect(abs(afterRefining - start) < 50)
     }
 
+    @Test func voiceArchiveDetailPaginationStartsAtTheFirstFragment() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        for number in 1...92 {
+            let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(number)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: "第 \(number) 个片段", isFinal: true)
+            try await store.finishRecording(id: row.id)
+        }
+        let module = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            Issue.record("Archive navigation must not capture audio")
+            return V2RenderVoiceInput(changed)
+        })
+        try module.start()
+        await module.waitForTransition()
+        defer { module.stop() }
+        let page = try await module.archivePage(.latest, query: "")
+        let paragraph = try #require(page.rows.first)
+        try #require(paragraph.paragraph.memberCount == 92)
+        module.archiveLocation.select(paragraph.id, in: page)
+        let browser = VoiceArchiveView(module: module, openSettings: {})
+        let (panel, host) = try await mounted(browser, size: CGSize(width: 510, height: 400), publishAccessibility: true)
+        defer { panel.close() }
+        func scroller() throws -> NSScrollView {
+            try #require(nativeViews(in: host).compactMap { $0 as? NSScrollView }
+                .first { ($0.documentView?.frame.height ?? 0) > 850 })
+        }
+        for direction in ["next", "previous"] {
+            let key = "voice-detail-" + direction
+            let nodes = try await accessibility(in: panel, requiring: [key, "voice-library-export"])
+            try #require(nodes.contains { $0.accessibilityIdentifier() == "voice-library-export" })
+            let scroll = try scroller()
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: 520))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            try await Task.sleep(for: .milliseconds(100))
+            try #require(scroll.documentVisibleRect.minY > 400)
+            let before = module.archiveLocation.detail
+            try #require(nodes.first { $0.accessibilityIdentifier() == key }?.accessibilityPerformPress() == true)
+            try await Task.sleep(for: .milliseconds(210))
+            #expect(module.archiveLocation.detail != before)
+            let offset = try scroller().documentVisibleRect.minY
+            #expect(offset < 1)
+        }
+    }
+
     @Test func voiceArchiveRestoresTheDetailAcrossWidthsAndHonorsClipboardOwnership() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -255,7 +301,9 @@ struct SidebarVisualV2RenderTests {
                 try #require(item.accessibilityPerformPress())
             }
             let fragment = "voice-archive-fragment-" + String(position)
-            let detail = try await accessibility(in: window, requiring: [fragment, "voice-library-copy-paragraph"])
+            let detail = try await accessibility(in: window, requiring: [fragment, "voice-library-copy-paragraph", "voice-library-export"])
+            let export = try #require(detail.first { $0.accessibilityIdentifier() == "voice-library-export" })
+            #expect(export.accessibilityFrame().width > 12)
             try #require(detail.contains { $0.accessibilityIdentifier() == fragment })
             #expect(module.archiveLocation.query == "看海" && module.archiveLocation.selectedID == paragraph.id)
             let button = try #require(detail.first { $0.accessibilityIdentifier() == "voice-library-copy-paragraph" })

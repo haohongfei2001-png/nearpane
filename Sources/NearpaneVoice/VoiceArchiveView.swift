@@ -16,6 +16,12 @@ struct VoiceArchiveRow: Identifiable {
         let locale = time == .omitted ? Locale(identifier: "zh_CN") : Locale(identifier: "en_GB")
         return paragraph.groupStart.formatted(Date.FormatStyle(date: date, time: time, locale: locale, timeZone: zone))
     }
+
+    func detailTimestamp(_ instant: Date, seconds: Bool = false) -> String {
+        let zone = TimeZone(secondsFromGMT: paragraph.groupUTCOffset) ?? .gmt
+        return instant.formatted(Date.FormatStyle(date: seconds ? .omitted : .numeric,
+            time: seconds ? .standard : .shortened, locale: Locale(identifier: "zh_CN"), timeZone: zone))
+    }
 }
 
 struct VoiceArchivePage {
@@ -352,19 +358,78 @@ private struct VoiceArchiveDetail: View {
     let pasteboard: NSPasteboard
     let leave: () -> Void
     @Binding var window: TimelineWindow
-    @ViewState private var members: TimelinePage?
+    @ViewState private var loadedWindow: TimelineWindow?
+    @ViewState private var loadedPage: TimelinePage?
+    private var members: TimelinePage? { loadedWindow == window ? loadedPage : nil }
     @ViewState private var failed = false
     @ViewState private var attempt = 0
     @ViewState private var copyTask: Task<Void, Never>?
     @ViewState private var copyNotice: String?
+    @ViewState private var exportTask: Task<Void, Never>?
+    @ViewState private var picker: NSOpenPanel?
+    @ViewState private var exportNotice: String?
+
+    private func export(includeAudio: Bool) {
+        guard let parent = NSApp.keyWindow, parent.attachedSheet == nil, exportTask == nil else { return }
+        let id = row.id
+        exportNotice = nil
+        exportTask = Task { @MainActor in
+            defer { exportTask = nil; picker = nil }
+            do {
+                let plan = try await module.withArchiveRead { store in
+                    try await VoiceParagraphExport.prepare(id: id, includeAudio: includeAudio, store: store)
+                }
+                guard !Task.isCancelled, parent.isVisible, parent.attachedSheet == nil,
+                      module.archiveLocation.selectedID == id else { return }
+                let panel = NSOpenPanel()
+                panel.title = includeAudio ? "导出转写与原音" : "导出转写"
+                panel.message = plan.summary + "。将在所选位置新建文件夹，仅含本段已保存的内容，不含草稿和历史修订。"
+                panel.prompt = "导出"
+                panel.canChooseDirectories = true
+                panel.canChooseFiles = false
+                panel.canCreateDirectories = true
+                panel.allowsMultipleSelection = false
+                picker = panel
+                let response = await withCheckedContinuation { continuation in
+                    panel.beginSheetModal(for: parent) { result in continuation.resume(returning: result) }
+                }
+                picker = nil
+                guard !Task.isCancelled, response == .OK, let folder = panel.url,
+                      parent.isVisible, module.archiveLocation.selectedID == id else { return }
+                _ = try await module.withArchiveRead { store in
+                    try await plan.write(to: folder, store: store)
+                }
+                exportNotice = "已导出 · " + plan.summary
+            } catch is CancellationError {
+            } catch {
+                if !Task.isCancelled { exportNotice = "未导出 · " + error.localizedDescription }
+            }
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button(action: leave) { Label("返回语音仓库", systemImage: "chevron.left") }
-                .accessibilityIdentifier("voice-archive-back")
             HStack {
-                Text(row.paragraph.started, format: .dateTime.year().month().day().hour().minute())
-                    .font(.headline)
+                Button(action: leave) { Label("返回语音仓库", systemImage: "chevron.left") }
+                    .accessibilityIdentifier("voice-archive-back")
+                Spacer()
+                if let exportTask {
+                    Button("取消导出") { picker?.cancel(nil); exportTask.cancel() }
+                } else {
+                    Menu {
+                        Button("仅转写文字…") { export(includeAudio: false) }
+                        Button("转写文字与原音…") { export(includeAudio: true) }
+                    } label: { Label("导出", systemImage: "square.and.arrow.up") }
+                    .fixedSize().disabled(members == nil || failed)
+                    .accessibilityIdentifier("voice-library-export")
+                }
+            }
+            if let exportNotice {
+                Text(exportNotice).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Text(row.detailTimestamp(row.paragraph.started))
+                    .font(.headline).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button(copyTask != nil ? "正在复制…" : "复制整段", systemImage: "doc.on.doc") {
                     let request = VoiceArchiveCopy(pasteboard)
@@ -401,20 +466,24 @@ private struct VoiceArchiveDetail: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         ForEach(members.entries) { entry in
-                            VoiceArchiveFragment(module: module, recording: entry.recording)
+                            VoiceArchiveFragment(module: module, recording: entry.recording,
+                                                 timestamp: row.detailTimestamp(entry.recording.createdAt, seconds: true))
                                 .accessibilityIdentifier("voice-archive-fragment-" + String(entry.position))
                             Divider()
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
+                // A different page starts at its first fragment. A revision on
+                // the same page must not reset reading position or disclosures.
+                .id(members.entries.first?.position)
                 if members.hasNewer || members.hasOlder {
                     HStack {
                         Button("上一页") {
                             if let first = members.entries.first { window = .ending(at: first.position - 1) }
-                        }.disabled(!members.hasOlder)
+                        }.disabled(!members.hasOlder).accessibilityIdentifier("voice-detail-previous")
                         Button("下一页") {
                             if let last = members.entries.last { window = .starting(at: last.position + 1) }
-                        }.disabled(!members.hasNewer)
+                        }.disabled(!members.hasNewer).accessibilityIdentifier("voice-detail-next")
                     }
                 }
             } else { ProgressView() }
@@ -429,14 +498,24 @@ private struct VoiceArchiveDetail: View {
                     window = .starting(at: 0)
                     return
                 }
-                members = result
+                loadedPage = result
+                loadedWindow = requested
                 failed = false
             } catch is CancellationError {
             } catch {
-                if !Task.isCancelled { failed = true; members = nil }
+                if !Task.isCancelled && module.archiveLocation.selectedID == row.id {
+                    failed = true
+                    loadedPage = nil
+                }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) { _ in
+            picker?.cancel(nil)
+            exportTask?.cancel()
+        }
         .onDisappear {
+            picker?.cancel(nil)
+            exportTask?.cancel()
             copyTask?.cancel()
             module.stopArchivePlayback()
         }
@@ -446,6 +525,7 @@ private struct VoiceArchiveDetail: View {
 private struct VoiceArchiveFragment: View {
     let module: VoiceModule
     let recording: Recording
+    let timestamp: String
     @ViewState private var expanded = false
     @ViewState private var versions: [TranscriptRevision]?
     @ViewState private var draft: String?
@@ -457,7 +537,7 @@ private struct VoiceArchiveFragment: View {
             Text(recording.text.isEmpty ? "无转写文字" : recording.text)
                 .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             HStack {
-                Text(recording.createdAt, format: .dateTime.hour().minute().second())
+                Text(timestamp)
                 Text(state)
             }.font(.caption).foregroundStyle(.secondary)
             DisclosureGroup("文字修订", isExpanded: $expanded) {
