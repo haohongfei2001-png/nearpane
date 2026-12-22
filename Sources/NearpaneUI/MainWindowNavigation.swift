@@ -126,6 +126,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         var searchMatchIndex = 0
         var taskFilter = "all"
         var taskScrollID: UUID?
+        var unfilteredTaskID: UUID?
     }
     // A settings visit is one reversible step, independent of detail links.
     private var origin: Destination?

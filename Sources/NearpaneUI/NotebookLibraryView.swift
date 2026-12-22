@@ -378,6 +378,26 @@ struct NotebookLibraryView: View {
         return { filter.includes($0) && (term.isEmpty || $0.body.localizedStandardContains(term)) }
     }
 
+    // Only an edit from the native field starts a new search. Restoring a
+    // bookmark must not overwrite either list position with the other one.
+    private func editTaskQuery(_ value: String) {
+        let previous = NotebookTextSearch.normalizedQuery(query)
+        let next = NotebookTextSearch.normalizedQuery(value)
+        query = value
+        guard previous != next else { return }
+        filteredAdditionID = nil
+        targetBlockID = nil
+        if previous.isEmpty { unfilteredTask = taskScrollID }
+        if next.isEmpty {
+            taskScrollID = nil
+            if unfilteredTask == nil { taskViewportRevision &+= 1 }
+        } else {
+            let matches = matchesTaskFilter
+            taskScrollID = notebook.currentTasks.first(where: matches)?.id
+                ?? notebook.completedTasks.first(where: matches)?.id
+        }
+    }
+
     private func finishTask(_ id: UUID) {
         if editingTaskID == id { editingTaskID = nil }
         if addedTaskID == id { addedTaskID = nil }
@@ -397,9 +417,10 @@ struct NotebookLibraryView: View {
                 Spacer(minLength: 6)
                 HStack(spacing: 7) {
                     LibrarySearchGlyph()
-                    LibrarySearchField(text: $query, prompt: "搜索待办", identifier: "tasks-search")
+                    LibrarySearchField(text: Binding(get: { query }, set: { editTaskQuery($0) }),
+                                       prompt: "搜索待办", identifier: "tasks-search")
                     if !query.isEmpty {
-                        Button { query = "" } label: {
+                        Button { editTaskQuery("") } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                         }.buttonStyle(.plain).accessibilityLabel("清除待办搜索")
                             .accessibilityIdentifier("tasks-search-clear")
@@ -429,6 +450,8 @@ struct NotebookLibraryView: View {
                 Picker("待办状态", selection: Binding(get: { taskFilter }, set: {
                     guard taskFilter != $0 else { return }
                     taskFilter = $0
+                    filteredAdditionID = nil
+                    unfilteredTask = nil
                     taskViewportRevision &+= 1
                     taskScrollID = nil
                     targetBlockID = nil
@@ -463,13 +486,6 @@ struct NotebookLibraryView: View {
                 TaskRecoveryNotice(notebook: notebook)
             }
             .frame(minHeight: 28)
-            .onChange(of: query) { previous, next in
-                filteredAdditionID = nil
-                if previous.isEmpty, !next.isEmpty { unfilteredTask = taskScrollID }
-                if next.isEmpty { taskScrollID = unfilteredTask; unfilteredTask = nil }
-                else { taskScrollID = nil }
-            }
-            .onChange(of: taskFilter) { _, _ in filteredAdditionID = nil; unfilteredTask = nil }
             GeometryReader { geometry in
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -516,13 +532,25 @@ struct NotebookLibraryView: View {
                     }
                     .scrollIndicators(.never)
                     .scrollPosition(id: $taskScrollID, anchor: .top)
-                    // A nil scroll target leaves the old clip origin intact.
-                    // Only a different status needs a new viewport. Query changes
-                    // and returning to an archive still use the saved row ID.
+                    // Only a status change needs a new list.
                     .id(taskViewportRevision)
                     .onAppear {
                         DispatchQueue.main.async {
                             if taskScrollID == nil { scrollToSelection(proxy) }
+                        }
+                    }
+                    .task(id: query) {
+                        // Wait for the unfiltered rows to replace the search
+                        // results before requesting a row in their coordinate space.
+                        guard NotebookTextSearch.normalizedQuery(query).isEmpty, let saved = unfilteredTask else { return }
+                        await Task.yield()
+                        guard !Task.isCancelled, saved == unfilteredTask,
+                              NotebookTextSearch.normalizedQuery(query).isEmpty else { return }
+                        unfilteredTask = nil
+                        if let row = notebook.record(saved), matchesTaskFilter(row) {
+                            taskScrollID = saved
+                        } else {
+                            taskViewportRevision &+= 1
                         }
                     }
                     .onChange(of: focusRevision) { _, _ in
@@ -604,6 +632,7 @@ struct NotebookLibraryView: View {
             selectedMatchIndex = bookmark.searchMatchIndex
             taskFilter = TaskFilter(rawValue: bookmark.taskFilter) ?? .all
             taskScrollID = bookmark.taskScrollID
+            unfilteredTask = bookmark.unfilteredTaskID
             // A date jump is a one-shot action. The retained native paper
             // already owns the reader's subsequent scrolling and selection.
             if kind == .tasks, taskScrollID == nil, targetBlockID != nil {
@@ -620,7 +649,7 @@ struct NotebookLibraryView: View {
         navigation?.rememberNotebookBookmark(.init(query: query, selectedDate: selectedDate,
             targetBlockID: targetBlockID, handledLinkRevision: handledLinkRevision,
             searchMatchIndex: selectedMatchIndex, taskFilter: taskFilter.rawValue,
-            taskScrollID: taskScrollID), for: archivePage)
+            taskScrollID: taskScrollID, unfilteredTaskID: unfilteredTask), for: archivePage)
     }
 
     private func applyNavigation() {
@@ -630,6 +659,8 @@ struct NotebookLibraryView: View {
         if kind == .tasks {
             taskFilter = TaskFilter(rawValue: navigation.notebookFilter) ?? .all
             taskScrollID = nil
+            unfilteredTask = nil
+            filteredAdditionID = nil
         }
         guard let id = navigation.selectedNotebookRecordID, let record = notebook.record(id) else { return }
         pendingFindTerm = nil

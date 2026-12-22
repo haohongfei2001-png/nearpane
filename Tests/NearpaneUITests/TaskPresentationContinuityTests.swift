@@ -254,6 +254,77 @@ struct TaskPresentationContinuityTests {
         #expect(await notebook.finishSaving())
     }
 
+    @Test func taskSearchKeepsSeparateListAndResultsPositionsAcrossNavigation() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let rows = (1...80).map { SidebarNotebook.Record(body: ($0.isMultiple(of: 2) ? "整理资料 " : "会议 ") + String($0), kind: .task) }
+        try #require(notebook.edit { $0.records = rows })
+        let navigation = SettingsNavigation()
+        navigation.page = .tasksArchive
+        func library() -> AnyView {
+            AnyView(NotebookLibraryView(notebook: notebook, kind: .tasks, navigation: navigation)
+                .frame(width: 800, height: 520).environment(\.accessibilityEnabled, true))
+        }
+        let host = NSHostingView(rootView: library())
+        host.sizingOptions = []
+        host.frame = CGRect(x: 0, y: 0, width: 800, height: 520)
+        let window = makeWindow(size: host.frame.size, title: "合成待办搜索")
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        func field() -> NSTextField? {
+            presentedViews(in: host).compactMap { $0 as? NSTextField }.first { $0.accessibilityIdentifier() == "tasks-search" }
+        }
+        func browse() async throws -> Set<UUID> {
+            let scroll = try #require(outerScroll(in: host))
+            try await scrollDown(scroll, in: window)
+            try await until(host, "list moves beyond its first page") {
+                scroll.contentView.bounds.minY > 300 && !self.visibleTaskIDs(in: host, scroll: scroll).isEmpty
+            }
+            return visibleTaskIDs(in: host, scroll: scroll)
+        }
+        func visible() -> Set<UUID> {
+            guard let scroll = outerScroll(in: host) else { return [] }
+            return visibleTaskIDs(in: host, scroll: scroll)
+        }
+        try await until(host, "loaded all tasks") { field() != nil && !visible().isEmpty }
+        let unfiltered = try await browse()
+        let unfilteredY = try #require(outerScroll(in: host)).contentView.bounds.minY
+        let search = try #require(field())
+        try #require(window.makeFirstResponder(search))
+        let input = try #require(search.currentEditor() as? NSTextView)
+        input.insertText("资料", replacementRange: NSRange(location: 0, length: 0))
+        let first = try #require(notebook.currentTasks.first { $0.body.contains("资料") })
+        try await until(host, "new query starts at its first result") {
+            visible().contains(first.id) && visible().allSatisfy { notebook.record($0)?.body.contains("资料") == true }
+        }
+        #expect(window.firstResponder === input)
+        let filtered = try await browse()
+        let filteredY = try #require(outerScroll(in: host)).contentView.bounds.minY
+        navigation.showModuleContent(BuiltinCatalog.memo)
+        host.rootView = AnyView(Color.clear.frame(width: 800, height: 520))
+        try await until(host, "query is bookmarked") {
+            self.taskIDs(in: host).isEmpty && navigation.notebookBookmark(for: .tasksArchive)?.query == "资料"
+        }
+        navigation.showModuleContent(BuiltinCatalog.tasks)
+        host.rootView = library()
+        try await until(host, "return to the previously scrolled results") {
+            guard let list = self.outerScroll(in: host) else { return false }
+            return field()?.stringValue == "资料" && !filtered.isDisjoint(with: visible())
+                && abs(list.contentView.bounds.minY - filteredY) <= 48
+        }
+        let clear = try #require(node("tasks-search-clear", in: host))
+        #expect(press(clear))
+        try await until(host, "clear returns to the pre-search list") {
+            guard let list = self.outerScroll(in: host) else { return false }
+            return field()?.stringValue == "" && !unfiltered.isDisjoint(with: visible())
+                && abs(list.contentView.bounds.minY - unfilteredY) <= 48
+        }
+        #expect(notebook.currentTasks.count == 80)
+    }
+
     @Test func taskLibraryReturnsToItsFilterAndViewportAndEachSurfaceFitsItsPurpose() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("task-presentation-" + UUID().uuidString)
