@@ -84,7 +84,13 @@ import SwiftUI
             contents.taskRecords.insert(deleted.record, at: before ?? after ?? min(deleted.index, contents.taskRecords.count))
         }
         guard notebook.record(deleted.record.id) != nil else { return }
-        register(.delete) { _ = $0.delete(deleted.record.id) }
+        // Text edits use a different undo manager. Redo is authorized only
+        // for the exact revision restored here, including after focus moves.
+        let restored = deleted.record
+        register(.delete) { history in
+            guard history.notebook?.record(restored.id) == restored else { return }
+            _ = history.delete(restored.id)
+        }
     }
 
     private func register(_ operation: Action, _ action: @escaping @MainActor (TaskRecovery) -> Void) {

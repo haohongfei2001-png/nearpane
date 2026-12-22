@@ -4,6 +4,30 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor @Suite(.serialized) struct TaskRecoveryTests {
+    @Test func redoDeletionChecksOnlyItsOwnRestoredVersion() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let first = try #require(notebook.appendTaskBlock(body: "one"))
+        let second = try #require(notebook.appendTaskBlock(body: "two"))
+        let history = notebook.taskRecovery
+        try #require(history.delete(first))
+        history.undo()
+        try #require(notebook.updateRecord(second, body: "other"))
+        history.redo()
+        #expect(notebook.record(first) == nil)
+        history.undo()
+        try #require(notebook.updateRecord(first, body: "edited"))
+        #expect(await notebook.finishSaving())
+        // Direct AppKit redo also passes through the version check.
+        history.undoManager.redo()
+        #expect(!history.canRedo)
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: directory)
+        #expect(reopened.record(first)?.body == "edited")
+        #expect(reopened.record(second)?.body == "other")
+    }
+
     @Test func emptyDraftIsTransientAndOnlyExplicitDeletionRemovesASavedTask() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -349,6 +373,22 @@ import Testing
         let reopened = SidebarNotebook(directory: directory)
         #expect(reopened.taskRecords.map(\.id) == [first, second])
         #expect(reopened.continuousText == noteText)
+
+        // Edit the restored row through its text view, then route Redo
+        // through the board after leaving that editor.
+        let editorID = "task-board-editor-" + first.uuidString
+        try await settle([tasks], "restored editor is present") { self.editor(in: tasks, id: editorID) != nil }
+        let restored = try #require(editor(in: tasks, id: editorID))
+        try #require(panel.makeFirstResponder(restored))
+        restored.insertText(" edited", replacementRange: NSRange(location: (restored.string as NSString).length, length: 0))
+        notebook.taskRecovery.takeFocus(in: panel)
+        try #require(panel.firstResponder === context)
+        let edited = try #require(notebook.record(first))
+        try #require(edited.body.hasSuffix(" edited"))
+        #expect(application.sendAction(redo.action!, to: nil, from: redo))
+        #expect(notebook.record(first) == edited)
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).record(first) == edited)
     }
 
     private func button(in view: NSView, id: String) -> NativeActionButton.Button? {
