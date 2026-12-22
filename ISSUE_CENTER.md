@@ -224,6 +224,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-DOT-FILES**　[dff89b0a](https://github.com/haohongfei2001-png/nearpane/commit/dff89b0a9a74184692208f527385668b17541e2f) 下载在收起时完成或中断，回原页面提示一次。隐藏时不新开提示渲染器，只在当前文档保留结果标记。退出、登录页、切换文档和主动取消不补提示。Mac 复现后源码与工程包 ASAR 抽取脚本各 17/17，含中断恢复和并发结果。仅模拟 Electron 事件，未连接账号、传文件或改动登录。
+
 **NP-020-PRIVATE-RECOVERY / STORAGE-EXIT**　[80405a70](https://github.com/haohongfei2001-png/nearpane/commit/80405a702c3c3acb1d2f75c1f5654ff01688ecb5) 演示中复制资料时退出不再无声拒绝，已有面板和晚到的状态也隐藏详情。[ebc91efc](https://github.com/haohongfei2001-png/nearpane/commit/ebc91efc697b4277e273d1235ab1495a22ac1bc4) 离页或演示后旧目录选择不能启动复制、重开或覆盖新选择。Mac 原生面板及延迟回调注入，已开始的复制不取消。原生 2179 项含跳过 5，dot 12 项通过，另验全屏恢复两项操作。系统目录选择器真人点击与实际升级待验。
 
 **NP-020-EXIT / SETTINGS**　576f6fde 在 Mac 独立全屏空间实测恢复面板同屏，「继续使用」和「重试」均可见并响应。原生 2176 项含跳过 5（上述全屏单独补验），dot 12、整窗 141 项通过。未执行真实安装。[前轮云端](https://github.com/haohongfei2001-png/nearpane/actions/runs/51097797199) 再因 ARM 运行器不足零步骤。
