@@ -84,6 +84,26 @@ class DevTests(unittest.TestCase):
         self.assertIn("update_on_quit", self.cli("review", "--all", "--base", "HEAD"))
         self.assertIn("incomplete", self.cli("review", "--base", "missing-ref", code=1))
 
+    def test_full_review_checks_same_version_peer_without_switching(self):
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
+        (self.root / "Resources").mkdir()
+        (self.root / "Resources/Info.plist").write_bytes(plistlib.dumps({"CFBundleShortVersionString": "0.0.20"}))
+        (self.root / "Sources").mkdir()
+        source = self.root / "Sources/Peer.swift"
+        source.write_text("return .terminateCancel")
+        git("add", "Sources/Peer.swift")
+        peer = git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                   "commit-tree", git("write-tree"), "-p", "HEAD", "-m", "peer")
+        git("update-ref", "refs/remotes/origin/dev/020-fixture", peer)
+        git("restore", "--staged", "Sources/Peer.swift")
+        source.unlink()
+        before = git("status", "--porcelain")
+        result = self.cli("review", "--all")
+        self.assertIn("PEER dev/020-fixture", result)
+        self.assertIn("Sources/Peer.swift:1", result)
+        self.assertEqual(before, git("status", "--porcelain"))
+
     def test_targeted_coverage(self):
         for group, suite in (("visual", "PaneAppearanceTests"), ("panel", "CompactRailPlacementTests"),
                              ("visual", "SettingsPlacementPersistenceTests"),

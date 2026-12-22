@@ -968,7 +968,7 @@ def validate_acceptance(receipt, package, evidence_root, *, prepublish=False):
     checks = receipt.get("checks", {})
     require(set(checks) == set(REQUIRED_CHECKS), "Acceptance checklist is incomplete or contains unknown gates")
     accepted_limitations = []
-    verified_paths = {}
+    verified_paths, digests = {}, {}
     for name in REQUIRED_CHECKS:
         check = checks[name]
         limitation = None
@@ -993,12 +993,14 @@ def validate_acceptance(receipt, package, evidence_root, *, prepublish=False):
             path = evidence_root / relative
             require(path.is_file() and not path.is_symlink() and evidence_root.resolve() in path.resolve().parents
                     and sha(path) == evidence.get("sha256"), "Evidence missing or changed: " + str(relative))
-            if path.stat().st_size:
-                verified_paths.setdefault(name, set()).add(str(relative))
+            require(path.stat().st_size > 0, "Empty acceptance evidence: " + name)
+            verified_paths.setdefault(name, set()).add(str(relative))
+            digests[str(relative)] = evidence["sha256"]
         if limitation is not None:
             accepted_limitations.append(limitation)
     issues = product_review.priorities(ROOT, package["sourceRevision"])
-    accepted_limitations.extend(product_review.validate(receipt.get("productReview"), issues, verified_paths))
+    cases = product_review.observations(evidence_root, verified_paths, package, digests)
+    accepted_limitations.extend(product_review.validate(receipt.get("productReview"), issues, verified_paths, cases))
     return accepted_limitations
 
 

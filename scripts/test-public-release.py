@@ -85,17 +85,20 @@ def hypothetical_101_pin():
             "sha256": "3" * 64, "byteCount": 300001}
 
 
-def completed_review(path):
-    review = release.product_review.template({"NP-A": "P0", "NP-B": "P1"})
-    review["reviewer"] = "independent test reviewer"
-    for row in review["rows"]:
-        row.update(status="PASS", observation="fixture for " + row["scope"], evidence=[path])
-    return review
-
-
 def acceptance_fixture(root):
     evidence = root / "native.json"
-    evidence.write_text('{"scope":"test-only acceptance evidence"}')
+    review = release.product_review.template({"NP-A": "P0", "NP-B": "P1"})
+    review.update(reviewer="test reviewer", implementer="test developer", counterexample="test with storage offline")
+    cases = {}
+    for row in review["rows"]:
+        row.update(status="PASS", observation="fixture for " + row["scope"], evidence=[evidence.name])
+    for key, check in dict(release.product_review.SCENARIO_CHECKS, **{"NP-A":"combined_modules", "NP-B":"combined_modules"}).items():
+        cases[key] = dict(check=check, status="PASS", observed="tested " + key)
+        if key in release.product_review.MODES:
+            cases[key].update(candidateRole="exiting", installMode=release.product_review.MODES[key])
+    cases["version_delta"].update(baseline="prior release", conditions="test setup")
+    evidence.write_text(json.dumps(dict(sourceRevision="a"*40, executableSHA256="b"*64, productCases=cases,
+                                        checks=dict.fromkeys(release.REQUIRED_CHECKS, "PASS"))))
     entry = {"path": evidence.name, "sha256": release.sha(evidence)}
     archive = root / "candidate.zip"
     archive.write_bytes(b"test-only candidate artifact")
@@ -106,7 +109,7 @@ def acceptance_fixture(root):
     receipt = {"format": 1, "sourceRevision": package["sourceRevision"],
                "executableSHA256": package["app"]["executableSHA256"],
                "checks": {key: {"status": "PASS", "evidence": [entry]} for key in release.REQUIRED_CHECKS}}
-    receipt["productReview"] = completed_review(entry["path"])
+    receipt["productReview"] = review
     return receipt, package
 
 
@@ -142,8 +145,59 @@ class PublicReleaseGates(unittest.TestCase):
                 for pre in (False, True):
                     with self.assertRaises(ValueError):
                         release.validate_acceptance(bad, package, root, prepublish=pre)
-            receipt["productReview"]["rows"][-1].update(status="DEFERRED", decidedBy="owner", rationale="test scope")
+            receipt["productReview"]["rows"][-1].update(status="DEFERRED", decidedBy="owner",
+                rationale="test scope", decisionRef="owner decision fixture")
+            self.rewrite_cases(root, receipt, lambda c: c["NP-B"].update(status="DEFERRED"))
             self.assertEqual(release.validate_acceptance(receipt, package, root)[0]["covers"], ["NP-B"])
+
+    def rewrite_cases(self, root, receipt, mutate):
+        evidence = root / "native.json"
+        data = json.loads(evidence.read_bytes())
+        mutate(data["productCases"])
+        evidence.write_text(json.dumps(data))
+        for check in receipt["checks"].values():
+            check["evidence"][0]["sha256"] = release.sha(evidence)
+
+    def test_reject_unrelated_wrong_direction_and_missing_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for change in (
+                lambda cases: cases.clear(),
+                lambda cases: cases.pop("NP-A"),
+                lambda cases: cases["NP-A"].update(status="FAIL"),
+                lambda cases: cases["quit"].update(check="real_music_playback"),
+                lambda cases: cases["update_now"].update(candidateRole="installed"),
+                lambda cases: cases["update_on_quit"].update(installMode="immediate"),
+                lambda cases: cases["cancel_retry"].update(installMode="on-quit"),
+                lambda cases: cases["version_delta"].pop("baseline"),
+            ):
+                receipt, package = acceptance_fixture(root)
+                self.rewrite_cases(root, receipt, change)
+                for pre in (True, False):
+                    with self.assertRaises(ValueError):
+                        release.validate_acceptance(receipt, package, root, prepublish=pre)
+            receipt, package = acceptance_fixture(root)
+            receipt["productReview"]["reviewer"] = "TEST DEVELOPER"
+            with self.assertRaisesRegex(ValueError, "independent"):
+                release.validate_acceptance(receipt, package, root)
+
+    def test_a_music_log_cannot_be_reused_as_the_only_exit_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            receipt, package = acceptance_fixture(root)
+            for check in ("real_music_playback", "host_avoidance_disable_and_nonblocking_exit"):
+                path = root / (check + ".txt")
+                path.write_text("music played")
+                receipt["checks"][check]["evidence"] = [{"path": path.name, "sha256": release.sha(path)}]
+            with self.assertRaises(ValueError):
+                release.validate_acceptance(receipt, package, root, prepublish=True)
+            receipt, package = acceptance_fixture(root)
+            data = json.loads((root / "native.json").read_bytes())
+            data["checks"].pop("real_music_playback")
+            (root / "native.json").write_text(json.dumps(data))
+            self.rewrite_cases(root, receipt, lambda cases: None)
+            with self.assertRaisesRegex(ValueError, "Unscoped shared evidence"):
+                release.validate_acceptance(receipt, package, root)
 
     def test_usage_requires_verified_build_and_distribution(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(release, "ROOT", Path(tmp)):
@@ -459,13 +513,7 @@ class PublicReleaseGates(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             evidence = root / "native.json"
-            evidence.write_text('{"observation":"real receipt supplied by verifier"}')
-            entry = {"path": evidence.name, "sha256": release.sha(evidence)}
-            package = {"sourceRevision": "a" * 40, "app": {"executableSHA256": "b" * 64}}
-            receipt = {"format": 1, "sourceRevision": package["sourceRevision"],
-                "executableSHA256": package["app"]["executableSHA256"],
-                "checks": {key: {"status": "PASS", "evidence": [entry]} for key in release.REQUIRED_CHECKS}}
-            receipt["productReview"] = completed_review(entry["path"])
+            receipt, package = acceptance_fixture(root)
             release.validate_acceptance(receipt, package, root)
             for mutate in (
                 lambda r: r.update(sourceRevision="c" * 40),

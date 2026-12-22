@@ -26,7 +26,7 @@ LEDGER = """### P0 · NP-QUIT · 退出
 class ProductReviewTests(unittest.TestCase):
     def test_scopes(self):
         self.assertEqual(review.inventory(LEDGER), {
-            "NP-QUIT": "P0", "NP-OPT": "P1", "NP-A": "P1", "NP-B": "P1", "NP-POLISH": "P2"})
+            "NP-MENU": "UNRATED", "NP-QUIT": "P0", "NP-OPT": "P1", "NP-A": "P1", "NP-B": "P1", "NP-POLISH": "P2"})
 
     def test_malformed_or_duplicate_is_never_silent(self):
         for bad in ("", LEDGER.replace("NP-A", "NP-QUIT"), LEDGER.replace("NP-OPT", "missing")):
@@ -40,26 +40,67 @@ class ProductReviewTests(unittest.TestCase):
                 return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
             git("init", "-q")
             ledger = root / "ISSUE_CENTER.md"
-            ledger.write_text(LEDGER)
+            ledger.write_text(LEDGER.replace("设计复核","P2 · 设计复核"))
             git("add", ".")
             git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "candidate")
-            ledger.write_text(LEDGER.replace("P0 ·", "P1 ·").replace("NP-OPT", "NP-NEW"))
+            ledger.write_text(ledger.read_text().replace("P0 ·", "P1 ·").replace("NP-OPT", "NP-NEW"))
             issues = review.priorities(root, git("rev-parse", "HEAD"))
             self.assertEqual(issues, {"NP-QUIT":"P0", "NP-OPT":"P1", "NP-NEW":"P1", "NP-A":"P1", "NP-B":"P1"})
 
+    def test_prose_is_not_a_declaration(self):
+        result = review.inventory(LEDGER.replace("P1 · 另见", "P0退出失败，另见").replace("设计复核", "参考 P0 问题"))
+        self.assertEqual(result["NP-OPT"], "P0")
+        self.assertEqual(result["NP-MENU"], "UNRATED")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/"ISSUE_CENTER.md").write_text(LEDGER)
+            with self.assertRaisesRegex(ValueError, "NP-MENU"):
+                review.priorities(root)
+
+    def test_missing_guard_and_deleted_tests_across_branches(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            here = Path.cwd()
+            os.chdir(tmp)
+            try:
+                def git(*args):
+                    return review.git("-c","user.name=Test","-c","user.email=test@example.invalid",*args)
+                git("init","-q")
+                Path("Tests").mkdir()
+                Path("Sources").mkdir()
+                app = Path("Sources/App.swift")
+                test = Path("Tests/Exit.swift")
+                app.write_text("guard saveDocument() else { return .terminateCancel }\n")
+                test.write_text("@Test func exit() { #expect(saved) }\n")
+                git("add",".")
+                git("commit","-qm","baseline")
+                app.write_text('// .terminateCancel\n/*\n .terminateCancel\n*/\nlet title = "terminateCancel"\n')
+                test.unlink()
+                for new in (None,"HEAD"):
+                    if new:
+                        git("commit","-qam","change")
+                    with patch("builtins.print"):
+                        risks = review.triage("HEAD^" if new else "HEAD", new)
+                    self.assertIn("删除保护或保存逻辑（旧版行号）", risks)
+                    self.assertIn("移除测试或断言", risks)
+                    self.assertNotIn("退出与安装被无关任务否决", risks)
+            finally:
+                os.chdir(here)
+
     def test_release_requires_every_scenario_even_after_issue_archived(self):
         receipt = review.template({})
-        receipt["reviewer"] = "test reviewer"
+        receipt.update(reviewer="test reviewer", implementer="test author", counterexample="unplug storage")
         for row in receipt["rows"]:
             row.update(status="PASS", observation=row["scope"], evidence=["checked.log"])
         evidence = {k: {"checked.log"} for k in review.SCENARIO_CHECKS.values()}
-        self.assertEqual(review.validate(receipt, {}, evidence), [])
+        cases = {k: ("checked.log", "PASS") for k in review.SCENARIO_CHECKS}
+        self.assertEqual(review.validate(receipt, {}, evidence, cases), [])
         with self.assertRaisesRegex(ValueError, "application_automatic_update"):
-            review.validate(receipt, {}, dict(evidence, application_automatic_update={"other.log"}))
+            review.validate(receipt, {}, dict(evidence, application_automatic_update={"other.log"}), cases)
         for row in receipt["rows"]:
             key = row["covers"].pop()
             with self.assertRaises(ValueError):
-                review.validate(receipt, {}, evidence)
+                review.validate(receipt, {}, evidence, cases)
             row["covers"].append(key)
 
 

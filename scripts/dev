@@ -368,6 +368,7 @@ def main():
     doctor_cmd.add_argument("--ci", action="store_true", help="also list GitHub runs for committed HEAD")
     review = actions.add_parser("review", help="triage product risks and check active Stable IDs")
     review.add_argument("--all", action="store_true", help="show all release review scenarios")
+    review.add_argument("--target", help="compare a parallel commit with the common ancestor, without checkout")
     review.add_argument("--base", help="compare tracked and local changes since this revision")
     actions.add_parser("build", help="debug build and package verification")
     test = actions.add_parser("test", help="native tests")
@@ -403,7 +404,7 @@ def main():
         return show(data)
     try:
         if args.action == "review":
-            return product_review.scan(args.all, args.base)
+            return product_review.scan(args.all, args.base, args.target)
         result = execute(args)
         product_review.scan("all" in getattr(args, "suite", ()))
         return result
