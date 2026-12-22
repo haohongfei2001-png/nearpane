@@ -197,6 +197,26 @@ impl<P: Platform> State<P> {
         }
     }
 
+    // The first pair of WindowServer reads can straddle panel creation or a
+    // Space change. Re-read only this private probe, with the original lease
+    // and witness. Never repeat an action or accept a stale first sample.
+    fn canary_view(&self, c: i32, lease: Lease, w: &P::Witness, sid: u64,
+                   a: &impl Authority) -> Check<Seen> {
+        let first = self.view(c, lease, w, sid, sid != 0, None);
+        if !matches!(first, Err(Fault(UNKNOWN, Why::Readback))) {
+            return first;
+        }
+        a.active()?;
+        self.sys.wait(Duration::from_millis(4));
+        a.active()?;
+        let run = self.launch.as_ref().ok_or(unknown(Why::Stale))?;
+        if self.sys.connection()? != c || !fixed(&run.topology, &self.sys.desktops(c)?) {
+            return Err(unknown(Why::Topology));
+        }
+        a.active()?;
+        self.view(c, lease, w, sid, sid != 0, None)
+    }
+
     pub(super) fn start_canary(
         &mut self,
         c: i32,
@@ -268,7 +288,7 @@ impl<P: Platform> State<P> {
                 return Err(fail(Why::TrialOwnWindow));
             }
             phase = "initial-visible-view";
-            let original = self.view(c, lease, &w, 0, false, None)?;
+            let original = self.canary_view(c, lease, &w, 0, a)?;
             self.launch.as_mut().unwrap().frame = Some(original.rect);
             phase = "hide";
             let hidden = self.hide(c, lease, original.rect, route, a);
@@ -277,7 +297,7 @@ impl<P: Platform> State<P> {
             hidden?;
             let sid = sid.ok_or(unknown(Why::Unowned))?;
             phase = "hidden-view";
-            let read = self.view(c, lease, &w, sid, true, None)?;
+            let read = self.canary_view(c, lease, &w, sid, a)?;
             if read.rect != original.rect {
                 return Err(unknown(Why::Identity));
             }
@@ -362,7 +382,7 @@ impl<P: Platform> State<P> {
                     return Err(fail(Why::TrialOwnWindow));
                 }
                 for _ in 0..2 {
-                    let seen = self.view(c, lease, &w, 0, false, None).inspect_err(|&fault| trace_fault("canary-returned-view", lease, 0, fault))?;
+                    let seen = self.canary_view(c, lease, &w, 0, a).inspect_err(|&fault| trace_fault("canary-returned-view", lease, 0, fault))?;
                     if frame.is_some_and(|original| seen.rect != original) {
                         trace_geometry("canary-returned-frame", lease, Seen { rect: frame.unwrap(), ..seen }, seen);
                         return Err(unknown(Why::Identity));

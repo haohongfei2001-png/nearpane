@@ -3428,6 +3428,34 @@ fn unknown_or_ambiguous_initial_home_never_creates_a_space() {
 }
 
 #[test]
+fn one_transient_canary_read_reuses_the_original_without_replaying_any_move() {
+    for route in [Route::Classic, Route::Bridge] {
+        let (mut s, mut guard) = setup();
+        guard.approved = Some(route);
+        s.sys.binding_faults.borrow_mut().push_back(Why::Readback);
+        let result = s.run(&launch_request(LAUNCH), &guard);
+        assert_eq!((result.status, result.owned, result.native_id), (PASS, 0, 10));
+        assert_eq!(s.sys.moved, vec![(route, 77, 101, 7), (route, 77, 10, 15)]);
+        assert_eq!(s.sys.probe_closes, 1);
+        assert_eq!(s.sys.destroyed, vec![101]);
+        assert_eq!(s.run(&request(1, HEALTH, 3), &guard).status, PASS);
+    }
+}
+
+#[test]
+fn repeated_canary_readback_or_changed_identity_cannot_arm_a_route() {
+    for faults in [vec![Why::Readback, Why::Readback], vec![Why::Identity],
+                   vec![Why::Readback, Why::Identity]] {
+        let (mut s, mut guard) = setup();
+        guard.approved = Some(Route::Classic);
+        s.sys.binding_faults.borrow_mut().extend(faults);
+        let result = s.run(&launch_request(LAUNCH), &guard);
+        assert_ne!(result.status, PASS);
+        assert!(s.route.is_none() && s.sys.moved.is_empty());
+    }
+}
+
+#[test]
 fn approved_launch_arms_only_its_evidence_route_after_its_own_canary_dies() {
     for route in [Route::Classic, Route::Bridge] {
         let (mut s, mut guard) = setup();

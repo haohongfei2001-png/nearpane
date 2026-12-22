@@ -8,7 +8,18 @@ import Testing
 @MainActor @Suite(.serialized)
 struct NotebookExportNativeTests {
     @Test func productionExportPresentsACancellableSheetAndSavesTheExistingBodyAndDates() async throws {
-        _ = NSApplication.shared
+        let app = NSApplication.shared
+        // A prohibited CLI helper can display an XPC save sheet while AX
+        // cannot enumerate its owner. Only the disposable hosted test process
+        // registers as an accessory. Never change the user's app policy.
+        let previousPolicy = app.activationPolicy()
+        let register = ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted"
+            && previousPolicy == .prohibited && !app.isRunning
+        if register {
+            try #require(app.setActivationPolicy(.accessory))
+            app.activate()
+        }
+        defer { if register { _ = app.setActivationPolicy(previousPolicy) } }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-native-export-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let notebook = SidebarNotebook(directory: directory)

@@ -497,10 +497,21 @@ import SaytileKit
 
     private static func verifyCaptureMenu(in panel: NSWindow, modules: EmbeddedModules,
                                           output: URL, name: String) async throws -> [String: Any] {
-        let entry = "tray-capture-mode-" + String(describing: modules.tray.defaultCapture)
-        guard try await UnifiedWorkbenchAcceptance.press(entry, in: panel, diagnostics: output),
-              let selection = modules.tray.captureSelection else {
-            throw Failure("The selected screenshot domain's capture header did not start its default session.")
+        // The 0.0.19 camera selector starts the session. Mode buttons
+        // exist only after that press replaces the ordinary button board.
+        let entry = "nearpane-domain-" + BuiltinCatalog.screenshots
+        let expected = modules.tray.defaultCapture
+        guard !modules.tray.captureSessionActive,
+              try await UnifiedWorkbenchAcceptance.press(entry, in: panel, diagnostics: output) else {
+            throw Failure("The idle camera selector did not receive the capture request.")
+        }
+        defer { modules.tray.endBoardCapture() }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while modules.tray.captureSelection == nil, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        guard let selection = modules.tray.captureSelection, selection == expected else {
+            throw Failure("The camera selector did not start its configured default session.")
         }
         let active = String(describing: selection)
         let identifiers = ["window", "region", "fullScreen"].map {
@@ -524,9 +535,10 @@ import SaytileKit
             ["identifier": $0.0, "frame": NSStringFromRect($0.1)]
         }, "screenshot": try imageReceipt(url), "captureInvoked": modules.tray.captureSelection != nil,
             "scope": "Actual native AX button action and observed nonoverlapping control frames in the same board"]
-        // The selected domain's capture header started the real session; cancel it before returning.
-        modules.tray.collapseMenu()
-        try await Task.sleep(for: .milliseconds(120))
+        guard try await UnifiedWorkbenchAcceptance.press("tray-capture-cancel", in: panel, diagnostics: output),
+              !modules.tray.captureSessionActive && modules.tray.captureSelection == nil else {
+            throw Failure("The camera cancellation control did not end its own session.")
+        }
         return result
     }
 

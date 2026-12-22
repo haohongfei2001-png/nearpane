@@ -2196,7 +2196,12 @@ import Security
         }
         if !clean && failedFixtureYellow == nil { report["status"] = "UNKNOWN"; report["reason"] = "productionRestoreIncomplete" }
         if !companionsStopped, clean {
-            report["status"] = "FAIL"; report["reason"] = "companionModuleLifecycleUnconfirmed"
+            // An aborted first switch prevents the companion actions from
+            // running. Preserve that primary error alongside their own receipt.
+            if report["statusBeforeCleanup"] as? String != "FAIL" {
+                report["reason"] = "companionModuleLifecycleUnconfirmed"
+            }
+            report["status"] = "FAIL"
         }
         if cohort == nil, config.operatorRapid == nil, let original, let originalImage,
            pids.contains(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1) || NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid(),

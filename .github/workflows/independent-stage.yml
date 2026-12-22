@@ -283,6 +283,7 @@ jobs:
             grep -F "Suite $suite passed" build/sidebar-integration/preview-tests.log
           done
       - name: Replay all native sidebar scenes twice after verified cleanup
+        id: sidebar_replay
         if: ${{ env.SIDEBAR_INTEGRATION == 'true' }}
         env:
           NEARPANE_VISUAL_CANDIDATE_SOURCE: ${{ github.sha }}
@@ -338,15 +339,18 @@ jobs:
           summary['status'] = 'PASS' if len(summary['runs']) == 2 and all(run['status'] == 'PASS' for run in summary['runs']) else 'FAIL'
           save()
           print(json.dumps(summary, indent=2))
+          if len(summary['runs']) == 2 and not summary.get('stoppedReason'):
+              with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
+                  print('desktop_released=true', file=stream)
           raise SystemExit(0 if summary['status'] == 'PASS' else 1)
           PYTHON
       - name: Verify native note completion and disclosure
         if: ${{ env.SIDEBAR_INTEGRATION != 'true' && inputs.native_lane != 'sidebar-scroll-remainder' }}
         run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app --usage-only
       - name: Verify group pressure and persistent content at four edges
-        # Reuse the clean Debug donor only after both native replays and
-        # their desktop restoration passed. Preserve the standalone lane.
-        if: ${{ !cancelled() && (env.SIDEBAR_INTEGRATION != 'true' || success()) && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        # An unrelated control failure remains red but need not hide pressure
+        # results after both environments and fixture exits were verified.
+        if: ${{ !cancelled() && (env.SIDEBAR_INTEGRATION != 'true' || steps.sidebar_replay.outputs.desktop_released == 'true') && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         env:
           NEARPANE_SIDEBAR_SCROLL_REMAINDER: ${{ inputs.native_lane == 'sidebar-scroll-remainder' }}
         run: python3 -B scripts/acceptance/sidebar-desktop/run.py build/debug/Nearpane.app --pressure-only
