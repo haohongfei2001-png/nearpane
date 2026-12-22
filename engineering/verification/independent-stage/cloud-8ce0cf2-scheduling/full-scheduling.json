@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "qualificationGranted": false,
+  "sourceTrace": "full-product.stderr.log.gz",
+  "phaseCounts": {
+    "observer-navigation-wait-enter": 1,
+    "cold-opening-directory-staged": 1,
+    "desktop-foreground-published": 1,
+    "observer-navigation-wait-exit": 1
+  },
+  "initialCompletionsWithObserverAdmissionBlockedTrue": 0,
+  "creatorKindCounts": {
+    "observer": 9,
+    "direct": 2
+  },
+  "foregroundSnapshotKinds": {
+    "incomplete-or-unknown": 1
+  },
+  "protectedR4IntervalCount": 0,
+  "observerProducersInsideProtectedR4Intervals": 0,
+  "jobIntervals": [
+    {
+      "dequeue": {
+        "originalLine": 60,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "92B0B999-147F-4EE0-BF94-F8F2ADCA4767",
+        "event": "independentStageProduct",
+        "job": "46BDA2B9-D46F-4216-BF89-6EBE03B1DF3A",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": false,
+        "taskPriority": 25,
+        "uptime": 1071.3131818333334,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 93,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "46BDA2B9-D46F-4216-BF89-6EBE03B1DF3A",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1073.3824714583334
+      },
+      "terminalOutcome": {
+        "originalLine": 92,
+        "event": "independentStageProduct",
+        "phase": "navigation-job-failed",
+        "reason": "尚未核对完整的窗口组状态。",
+        "uptime": 1073.3803939583333
+      },
+      "exclusiveBoundaryLine": 93,
+      "protectedR4Observed": false,
+      "initialObservationCompletions": [],
+      "foregroundPublications": [
+        {
+          "originalLine": 87,
+          "catalogComplete": false,
+          "event": "independentStageProduct",
+          "job": "46BDA2B9-D46F-4216-BF89-6EBE03B1DF3A",
+          "navigationEpoch": "92B0B999-147F-4EE0-BF94-F8F2ADCA4767",
+          "phase": "desktop-foreground-published",
+          "producer": "FB5DFCC2-03E2-4C9A-80F3-19ACFCD36578",
+          "readRevision": 5,
+          "snapshotPresent": true,
+          "uptime": 1073.184032625
+        }
+      ],
+      "observerProducersDuringInterval": [],
+      "observerProducersAfterInitialCompletion": [],
+      "systemOwnershipChangesDuringInterval": []
+    }
+  ],
+  "events": [
+    {
+      "originalLine": 66,
+      "epoch": "6CB7827D-E197-4CA9-843D-C41E3EBD2990",
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-enter",
+      "revision": 4,
+      "uptime": 1071.3950610000002,
+      "waiter": "8BDE3CBF-AF68-4B80-9440-AB55E5F55E65"
+    },
+    {
+      "originalLine": 76,
+      "boundaryRevision": 3,
+      "event": "independentStageProduct",
+      "phase": "cold-opening-directory-staged",
+      "revision": 4,
+      "token": "18D51FBC-1921-4DA0-A169-9095D4E61E95",
+      "uptime": 1072.3958314583333
+    },
+    {
+      "originalLine": 87,
+      "catalogComplete": false,
+      "event": "independentStageProduct",
+      "job": "46BDA2B9-D46F-4216-BF89-6EBE03B1DF3A",
+      "navigationEpoch": "92B0B999-147F-4EE0-BF94-F8F2ADCA4767",
+      "phase": "desktop-foreground-published",
+      "producer": "FB5DFCC2-03E2-4C9A-80F3-19ACFCD36578",
+      "readRevision": 5,
+      "snapshotPresent": true,
+      "uptime": 1073.184032625
+    },
+    {
+      "originalLine": 96,
+      "blocked": false,
+      "cancelled": false,
+      "dispatching": false,
+      "durationMS": 2299.6510416667206,
+      "epochMatches": true,
+      "event": "independentStageProduct",
+      "phase": "observer-navigation-wait-exit",
+      "ready": true,
+      "uptime": 1073.6942490416668,
+      "waiter": "8BDE3CBF-AF68-4B80-9440-AB55E5F55E65"
+    }
+  ],
+  "limits": [
+    "Intervals end at the earliest next dequeue, matching activity end or terminal job outcome; retained activity may outlive a finished job.",
+    "An observer recorded within an interval requires inspection of prior admission and system revocation; it is not automatically a gate violation.",
+    "Only new producer creation is counted; already-admitted read completion or publication is different.",
+    "Foreground publication and blocked admission are scheduling/display facts, never window authority or physical success.",
+    "No absence in this run proves permanent absence or fixes an unrelated metadata-owner failure."
+  ],
+  "hostTraceFile": "full-product.stderr.log.gz",
+  "revision": "8ce0cf24cffe4ad0d962b497f1aaf2849450eebb"
+}

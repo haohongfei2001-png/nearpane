@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "repository": "haohongfei2001-png/nearpane",
+  "source_commit": "0bcc8ec4fce93e31b50cdfc7bbd22dd540ad39f0",
+  "recorded_at": "2026-12-10T02:29:07Z",
+  "classification": "PASS_ENGINEERING_BUILD_NOT_DISTRIBUTION",
+  "runs": [
+    {
+      "event": "push",
+      "run_id": 48452778373,
+      "job_id": 148832972856,
+      "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48452778373",
+      "head_sha": "0bcc8ec4fce93e31b50cdfc7bbd22dd540ad39f0",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "event": "pull_request",
+      "run_id": 48452786473,
+      "job_id": 148833001488,
+      "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48452786473",
+      "head_sha": "0bcc8ec4fce93e31b50cdfc7bbd22dd540ad39f0",
+      "status": "completed",
+      "conclusion": "success",
+      "as_of": "2026-12-10T02:29:07Z",
+      "source_test_step": "success",
+      "latest_observed_active_steps": [],
+      "complete_native_application_step": "success",
+      "evidence_scope": "Terminal run/candidate and source/build step statuses verified; the downloaded test XML and native input belong to the push run."
+    }
+  ],
+  "source_tests": {
+    "source": "push artifact source-tests.log and source-tests.xml",
+    "log_test_count": 2241,
+    "log_suite_count": 296,
+    "duration_seconds": 108.182,
+    "xml_tests_excluding_skips": 2235,
+    "xml_skipped": 6,
+    "xml_testcase_elements": 2241,
+    "failures": 0,
+    "errors": 0
+  },
+  "stages": {
+    "optimized_application_compile": "success",
+    "integrated_source": "success",
+    "complete_native_application": "success",
+    "preserve_native_build_input": "success",
+    "beta_measurement_kit": "success",
+    "public_distribution_packaging": "skipped",
+    "public_distribution_inspection": "skipped",
+    "installation-smoke": "skipped",
+    "r4-private-sparkle": "skipped",
+    "r4-public-profile-upgrades": "skipped"
+  },
+  "artifacts": [
+    {
+      "id": 16357894407,
+      "name": "Nearpane-0.1.0-130-engineering-only",
+      "bytes": 248170,
+      "sha256": "1ebdb450be06e19e8ec6b79189d238fee6bef286afb71534b10ecf82edd0907a",
+      "verified_sha256": true,
+      "zip_crc_verified": true
+    },
+    {
+      "id": 16359556433,
+      "name": "Nearpane-0.1.0-130-native-build-input",
+      "bytes": 42450495,
+      "sha256": "b91b8d4181290b5121a09e65cd4b919e6dd99c056e58079774293946501106d1",
+      "verified_sha256": true,
+      "zip_crc_verified": true
+    }
+  ],
+  "native_input": {
+    "source_revision": "0bcc8ec4fce93e31b50cdfc7bbd22dd540ad39f0",
+    "source_state": "clean",
+    "version": "0.1.0",
+    "build": 130,
+    "channel": "beta",
+    "actual_app_info_plist_verified": true,
+    "app_zip_bytes": 33573479,
+    "app_zip_sha256": "330f7309384cac8f03e657fd27dc9dd84bb371e94f0dcb289017bc0d65933398",
+    "app_zip_digest_and_crc_verified": true,
+    "scope": "native_build_input_not_distribution",
+    "sdk": "26.5",
+    "engine_archive_sha256": "286eaa4dc8463ea845cda6123d19e7d659f1bffaf013831aa19aaf64a31dcd0d",
+    "measurement_kit_source": "0bcc8ec4fce93e31b50cdfc7bbd22dd540ad39f0",
+    "measurement_kit_signing": "ad-hoc",
+    "qualification_granted": false
+  },
+  "runtime_scope": "Public engineering build evidence only; independent native run 48452778397 is handled and reported separately.",
+  "actions": {
+    "source_modified": false,
+    "branch_modified": false,
+    "manual_rerun": false,
+    "user_mac_accessed": false
+  }
+}

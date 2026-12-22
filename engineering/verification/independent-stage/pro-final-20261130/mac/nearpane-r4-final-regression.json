@@ -1,0 +1,16 @@
+{
+  "head": "f722655d08c3a3710e122a76267f0a4a1bbdd3a4",
+  "configuration": "full",
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--jobs",
+    "4",
+    "--filter",
+    "VoiceTests|TrayTests|PlaybackSessionLifetimeTests|SidebarUsageAllocationTests|SidebarVisualV2LayoutTests|LyricsLayoutTests|PanelSizingTests|QuickNotesPresentationTests|WorkspacePanelTests|SidebarNaturalExtentTests|PanelSizeDraftTests|StageWindowMinimizationTransitionTests|StageWindowEngineTests|StageHostDirectoryBoundaryTests|SpacePreviewGeometryTests|SpacePreviewCardStripTests|StageHostMinimizedPhysicalReadTests|StageSidebarSelectionFeedbackTests|IndependentStageConfigurationTests",
+    "--xunit-output",
+    "/tmp/nearpane-r4-final-regression.xml"
+  ],
+  "exitCode": 0,
+  "elapsedSeconds": 229.79348802566528
+}

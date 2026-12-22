@@ -1,0 +1,71 @@
+{
+  "fixtures": [
+    {
+      "birth": 1796031885867722,
+      "directory": "/Users/runner/work/_temp/independent-comparison/03-B-f6a0493e/FixtureA",
+      "executable": "/Users/runner/work/_temp/independent-comparison/03-B-f6a0493e/kit/FixtureA.app/Contents/MacOS/FixtureA",
+      "pid": 44070,
+      "windows": [
+        {
+          "frame": [
+            120,
+            180,
+            250,
+            202
+          ],
+          "fullScreen": 0,
+          "index": 0,
+          "key": false,
+          "miniaturized": false,
+          "number": 207,
+          "text": "Fixture 0 / ready",
+          "visible": true
+        },
+        {
+          "frame": [
+            400,
+            180,
+            250,
+            202
+          ],
+          "fullScreen": 0,
+          "index": 1,
+          "key": false,
+          "miniaturized": false,
+          "number": 209,
+          "text": "Fixture 1 / ready",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "birth": 1796031886282650,
+      "directory": "/Users/runner/work/_temp/independent-comparison/03-B-f6a0493e/FixtureB",
+      "executable": "/Users/runner/work/_temp/independent-comparison/03-B-f6a0493e/kit/FixtureB.app/Contents/MacOS/FixtureB",
+      "pid": 44075,
+      "windows": [
+        {
+          "frame": [
+            680,
+            180,
+            250,
+            202
+          ],
+          "fullScreen": 0,
+          "index": 0,
+          "key": false,
+          "miniaturized": false,
+          "number": 212,
+          "text": "Fixture 0 / ready",
+          "visible": true
+        }
+      ]
+    }
+  ],
+  "iterations": 3,
+  "nonce": "2d645e06-b3dc-461d-a1d8-8b1fa854794e",
+  "output": "/Users/runner/work/_temp/independent-comparison/03-B-f6a0493e",
+  "r4Controller": "/Users/runner/work/_temp/independent-comparison/03-B-f6a0493e/kit/Controller.app/Contents/MacOS/Controller",
+  "schema": 1,
+  "systemHelper": "/Users/runner/work/_temp/independent-comparison/03-B-f6a0493e/kit/SplitViewHelper"
+}

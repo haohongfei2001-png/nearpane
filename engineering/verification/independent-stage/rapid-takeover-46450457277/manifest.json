@@ -1,0 +1,140 @@
+{
+  "run": 46450457277,
+  "head": "03856e89e377b6f5cd346901e7f7e5545a24bdbe",
+  "conclusion": "failure",
+  "overall": "INCOMPLETE",
+  "qualificationGranted": false,
+  "overlapMilliseconds": [
+    181.515,
+    76.255
+  ],
+  "hostPhysicalReturn": true,
+  "hostWorkerTerminalAndProfileReturned": true,
+  "independentInventoryRestored": false,
+  "originalSpaceInventory": [
+    1,
+    4,
+    5,
+    6,
+    7,
+    8,
+    10,
+    11,
+    12
+  ],
+  "unexpectedSpaceInBothIndependentReturnChecks": [
+    20
+  ],
+  "workerConfirmedMoveDestinations": [
+    12,
+    13,
+    14,
+    15
+  ],
+  "nativeFullscreenSpace": 16,
+  "unknownSpaceCreator": true,
+  "files": [
+    {
+      "original": "summary.json",
+      "file": "summary.json.gz",
+      "sha256": "8c07d75cf7ecb05a5f5df298ff61dc421b5583cc4d3475ff6bbc743ee222a6c9",
+      "size": 117199
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "file": "runtime-engine-result.json",
+      "sha256": "f78d608236859b8c3ed6dd5c8326bfd14fa4b04270f76872be786657c2e71504",
+      "size": 3505
+    },
+    {
+      "original": "runtime/product/product-result.json",
+      "file": "runtime-product-product-result.json.gz",
+      "sha256": "885836217d4c98722ed842b3a195c7bdb07a5a98e70e15e7da8f29e839e38928",
+      "size": 86114
+    },
+    {
+      "original": "runtime/product/selection-timing.json",
+      "file": "runtime-product-selection-timing.json",
+      "sha256": "802d031277a2c006e76cd32cd465e4935e44a063ecb51be864fe034f63c2d18a",
+      "size": 7139
+    },
+    {
+      "original": "runtime/product.stderr.log",
+      "file": "runtime-product.stderr.log.gz",
+      "sha256": "c40a26642cd708f1e2c00e3d72ec481d8d60b5fe849e141df6695c8f59af1526",
+      "size": 515470
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "file": "runtime-fixture-cleanup.json",
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198",
+      "size": 117
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "file": "runtime-ci-workspace-cleanup-receipt.json",
+      "sha256": "db31af2e3da1eb09356070c8f1536c0821f4943d34df85984d31004e3eaf652a",
+      "size": 579
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "file": "runtime-ci-workspace-prepare-receipt.json",
+      "sha256": "10d27c5646d3eb759a3055fa6b8c74c3883c13d3e7a00452038488c6f2b4a7a6",
+      "size": 591
+    },
+    {
+      "original": "runtime/ci-workspace-state.json",
+      "file": "runtime-ci-workspace-state.json",
+      "sha256": "2d16d1bb0e1ceeea482e13efa3943fdb05395a7d7133b9fa1d00025c3da16443",
+      "size": 5122
+    },
+    {
+      "original": "runtime/product/rapid-home-and-worker-exit-0-config.json",
+      "file": "runtime-product-rapid-home-and-worker-exit-0-config.json",
+      "sha256": "e96f9da80d0c35a2dfc24d810cb42433ca81ff7e49dc393274319570328f98ac",
+      "size": 1491
+    },
+    {
+      "original": "runtime/product/rapid-home-and-worker-exit-0.json",
+      "file": "runtime-product-rapid-home-and-worker-exit-0.json",
+      "sha256": "2058986d956b97b2c22b7564b2aa789211f1cb98edaaf4d1b698309c9298776d",
+      "size": 2179
+    },
+    {
+      "original": "runtime/product/rapid-original-home-config.json",
+      "file": "runtime-product-rapid-original-home-config.json",
+      "sha256": "da74eb9d7a5dde28a604c1e9c18a90485dc3629aa10f7aba696a0b502e403b5a",
+      "size": 1279
+    },
+    {
+      "original": "runtime/product/rapid-original-home.json",
+      "file": "runtime-product-rapid-original-home.json",
+      "sha256": "b5d1d563940ad5d63090b03ff1cb8c0d65872093bd0151b1370e31cd3c7fc306",
+      "size": 1935
+    },
+    {
+      "original": "runtime/product/profile/Nearpane/spaces-lifecycle-72d1cd4f-be30-46ff-8061-3da0cde4d602.json",
+      "file": "runtime-product-profile-Nearpane-spaces-lifecycle-72d1cd4f-be30-46ff-8061-3da0cde4d602.json",
+      "sha256": "714b56ebb9136440733a129042fa3c61c287da7bf820439d83dd543bbeacec30",
+      "size": 1077
+    },
+    {
+      "original": "runtime/product/profile/Nearpane/spaces-worker-edc67bc8-ebb8-4c11-9574-a7e7e763ee15.jsonl",
+      "file": "runtime-product-profile-Nearpane-spaces-worker-edc67bc8-ebb8-4c11-9574-a7e7e763ee15.jsonl.gz",
+      "sha256": "014531f9b351631db9d963c074e9ad3f44d7b30116ba7320cd6b93418393deee",
+      "size": 183729
+    },
+    {
+      "original": "runtime/product/profile/Nearpane/stage-groups-v2.json",
+      "file": "runtime-product-profile-Nearpane-stage-groups-v2.json",
+      "sha256": "3100723c16aaac901b06706eeaf16b26f5fce684b2a08cedd6acb4a2ca306767",
+      "size": 1089
+    },
+    {
+      "original": "runtime/product/profile/Nearpane/stage-visibility-v1.json",
+      "file": "runtime-product-profile-Nearpane-stage-visibility-v1.json",
+      "sha256": "1849ad4d95f16317a2d717332e125b5a763e6bb5d554ae270d965198183b5acf",
+      "size": 24
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "acceptedWindowWrites": 0,
+  "attempts": [
+    "historical-baseline.json",
+    "current-baseline.json",
+    "quiet-current-baseline.json"
+  ],
+  "candidateRevision": "279eefe16db6281918224fd5b881f67f45be4083",
+  "engineArchiveSHA256": "c18c676f2bf714d93e385b0b46e90d65d4de4be377427ea70a1a409e596937bd",
+  "fixtureProcessesStarted": 0,
+  "qualificationGranted": false,
+  "rapidInputs": 0,
+  "rawReleaseHostSHA256": "409ec9487434688c9a9379d739a4e84c758d839817b6b7c6c5806ec01e02743d",
+  "result": "BLOCKED_BEFORE_GUI_DISPATCH",
+  "schema": 1,
+  "sourceF722Measured": false,
+  "target": "Mac17,3 / macOS 27.0 (26A428)"
+}

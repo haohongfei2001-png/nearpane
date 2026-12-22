@@ -11,6 +11,8 @@ public struct NativeStageEngineRequest: Sendable {
     public let nativeID: UInt64
     public let bottomSitesOnly: Bool
     let measuredReturn: Bool
+    // Internal release context; never accepted for a normal window operation.
+    var systemOverviewReturn = false
     public let frame, target: SurfaceRect?
     public init(backend: UInt32, operation: UInt32, intent: UUID, group: UUID? = nil,
                 scope: StageGroupScope? = nil, member: UUID? = nil, lifetime: UUID? = nil,
@@ -25,6 +27,7 @@ public struct NativeStageEngineRequest: Sendable {
     }
 }
 public struct NativeStageEngineReceipt: Sendable {
+    var minimizationHandoffEndpoint: StageNativeFocusEndpoint? = nil
     public let status, flags, detail, owned: UInt32
     public let nativeID, epoch: UInt64
     public let frame: SurfaceRect
@@ -92,6 +95,7 @@ public actor NativeStageWindowEngine {
         request.backend = input.backend; request.operation = input.operation; request.timeout_ms = timeout
         if input.bottomSitesOnly { request.flags = UInt32(NP_CORNER_BOTTOM_SITES_ONLY) }
         if input.measuredReturn { request.flags |= UInt32(NP_CORNER_RETURN_MEASURED) }
+        if input.systemOverviewReturn { request.flags |= UInt32(NP_SPACES_OVERVIEW_RETURN) }
         request.epoch = epoch
         request.intent = input.intent.uuid
         if let id = input.group { request.group = id.uuid }

@@ -1,0 +1,68 @@
+{
+  "base": "03ee92999d78d6f5c5d0235be74055ba71801c5c",
+  "candidateSourceFiles": [
+    "Engine/nearpane-window-engine/src/spaces/mod.rs",
+    "Engine/nearpane-window-engine/src/spaces/tests.rs",
+    "Sources/NearpaneUI/CurrentDesktopWindows.swift",
+    "Tests/NearpaneUITests/StageHostForegroundPublicationTests.swift"
+  ],
+  "nativeRuntimeAcceptance": false,
+  "files": [
+    {
+      "file": "nearpane-pr16-command-health-spaces-rust.json",
+      "rawBytes": 8449,
+      "rawSHA256": "558bf30f890fd6f606ebb2961419b7116f97fde6642133db02ea5ef906625978",
+      "storedBytes": 8449,
+      "storedSHA256": "558bf30f890fd6f606ebb2961419b7116f97fde6642133db02ea5ef906625978"
+    },
+    {
+      "file": "nearpane-pr16-command-health-spaces-rust.log.gz",
+      "rawBytes": 26693,
+      "rawSHA256": "d13239769f8924d36d6bd0577812619ef88caf3690ed3cecec3a334d11d0c711",
+      "storedBytes": 7197,
+      "storedSHA256": "6958db385d19fd4420629a9fcd912234cc4df4b2fb4bf438fb58fbad899cdb1c"
+    },
+    {
+      "file": "nearpane-pr16-creator-health-ci.full.log.gz",
+      "rawBytes": 181913,
+      "rawSHA256": "ed7e905ee67ba984a64f0e97b59f0e0c9518d22795ccbd6ecae3a6175a222ba8",
+      "storedBytes": 35169,
+      "storedSHA256": "7f9aba3c678181f7d9361806c977272ddda9473e4d21bfbbb2e39eefd04be26e"
+    },
+    {
+      "file": "nearpane-pr16-creator-health-ci.full.xml.gz",
+      "rawBytes": 76125,
+      "rawSHA256": "752d8e3d66c4c187ac195e375fe74eee5698f29dfc24a69fc091090e4d8d278c",
+      "storedBytes": 17000,
+      "storedSHA256": "aeb4d09b084143f5ff6e08efe6093a3a335c13b5b754343b9f35a3605ebad0e2"
+    },
+    {
+      "file": "nearpane-pr16-creator-health-ci.json",
+      "rawBytes": 10446,
+      "rawSHA256": "b1c7b5fef8156bb0c24d1d9c56c4d3b5a2c026cd80ea00f5e96073fab9c5b4fd",
+      "storedBytes": 10446,
+      "storedSHA256": "b1c7b5fef8156bb0c24d1d9c56c4d3b5a2c026cd80ea00f5e96073fab9c5b4fd"
+    },
+    {
+      "file": "nearpane-pr16-creator-health-ci.target.log.gz",
+      "rawBytes": 479020,
+      "rawSHA256": "35b6faa81e254f4520abce5455545503d496b28d3b6b39d7ccb0427b456bda7f",
+      "storedBytes": 14844,
+      "storedSHA256": "9246e1064060eb4b716bc9280d958fa37486f21791ebfd7b6badf32275ac89ac"
+    },
+    {
+      "file": "nearpane-pr16-creator-health-ci.target.xml.gz",
+      "rawBytes": 5161,
+      "rawSHA256": "ee3eec5554a264212da1e63cd52f3b337c3c1dc973cb9735a6db81f164d913b9",
+      "storedBytes": 1448,
+      "storedSHA256": "4caf538f7e753f88138f19187323eeb1dd50a65cb38ef235a4ad925ad0d9467b"
+    },
+    {
+      "file": "nearpane-pr16-creator-health-source-manifest.json",
+      "rawBytes": 5653,
+      "rawSHA256": "94d512198a902dcf0cd48ef8750e1425cf4105178c135b6a13e79f727836b173",
+      "storedBytes": 5653,
+      "storedSHA256": "94d512198a902dcf0cd48ef8750e1425cf4105178c135b6a13e79f727836b173"
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+R4 codesign attempt 1 failed for com.holdsnow.nearpane.module.riftlet: /var/folders/6f/fl5l5wdx1f1brqkw39j31wf80000gn/T/nearpane-r4-tsa-regression-25yhgfhp/Riftlet.nearmodule: A timestamp was expected but was not found.
+R4 codesign verified the timestamp for com.holdsnow.nearpane.module.riftlet on attempt 2

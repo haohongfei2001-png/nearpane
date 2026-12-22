@@ -1,0 +1,6 @@
+{
+  "exit": 0,
+  "log": "product.log",
+  "status": "PASS",
+  "stderr": "product.stderr.log"
+}

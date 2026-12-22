@@ -1,0 +1,6 @@
+{
+  "exit": 0,
+  "log": "read-only-context.log",
+  "status": "PASS",
+  "stderr": "read-only-context.stderr.log"
+}

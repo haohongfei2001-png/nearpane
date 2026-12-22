@@ -1,0 +1,59 @@
+{
+  "sourcePath": "/tmp/nearpane-pr16-p1-combined-ci.full.log",
+  "sourceSHA256": "2a0a64b577ba73f96e005c59510383b9c16c6d94176f65a2574db97a9951dc51",
+  "sourceBytes": 173857,
+  "sourceLines": 1789,
+  "oneBasedInclusive": true,
+  "segments": [
+    {
+      "startLine": 1,
+      "endLine": 8,
+      "text": "warning: multiple associated items are never used\n   --> src/corner/geometry.rs:62:18\n    |\n55  | impl Rect {\n    | --------- associated items in this implementation\n...\n62  |     pub const fn from_parts(origin: Point, size: Size) -> Self {\n    |                  ^^^^^^^^^^\n"
+    },
+    {
+      "startLine": 228,
+      "endLine": 230,
+      "text": "[0/10] Write swift-version--1AB21518FC5DEDBE.txt\nBuild complete! (0.39s)\n◇ Test run started.\n"
+    },
+    {
+      "startLine": 452,
+      "endLine": 454,
+      "text": "◇ Test aColdReadSealDoesNotReplaceTheOriginalJournalCheckBeforeAnyWindowWrite() started.\n◇ Test supersedingDuringTheThirdReadStillRequiresTheOriginalFreshHandoff(_:) started.\n◇ Test aHideCanReorderOnlyTheIncomingStackAndLateRepairStillRequiresTheOriginalIntent(_:) started.\n"
+    },
+    {
+      "startLine": 471,
+      "endLine": 473,
+      "text": "◇ Test cancellationCannotQualifyAnUnknownWriteOrChangedLayoutForRelease(_:) started.\n◇ Test changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test aDirectCoordinatorTransactionCannotLeaveAnOldColdSealReusable(_:) started.\n"
+    },
+    {
+      "startLine": 506,
+      "endLine": 508,
+      "text": "◇ Test malformedCatalogFailureFactsCannotBypassTheWireBounds(_:) started.\n◇ Test aNewChoiceDuringFinalHealthRetiresOnlyTheFullyVerifiedScopedPrefix(_:) started.\n◇ Test frameHasPortableBoundedNetworkLength() started.\n"
+    },
+    {
+      "startLine": 796,
+      "endLine": 799,
+      "text": "◇ Test case passing 1 argument failure → \"freeze\" to aFailedPrimitivePreparationCannotLeakItsMetadataScopeOrIssueAWrite(_:) started.\n◇ Test case passing 1 argument changed → false to supersedingDuringTheThirdReadStillRequiresTheOriginalFreshHandoff(_:) started.\n◇ Test case passing 1 argument changed → true to supersedingDuringTheThirdReadStillRequiresTheOriginalFreshHandoff(_:) started.\n◇ Test case passing 1 argument change → \"current\" to anOpeningAfterASealedHideStillNeedsTheSameLiveTransaction(_:) started.\n"
+    },
+    {
+      "startLine": 825,
+      "endLine": 833,
+      "text": "◇ Test case passing 1 argument kind → \"focus\" to ordinaryAndRecoveryReadsDoNotReceiveTheNewOpeningCapability(_:) started.\n◇ Test case passing 1 argument change → \"scope\" to changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test case passing 1 argument change → \"owner\" to changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test case passing 1 argument change → \"member\" to changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test case passing 1 argument change → \"wal\" to changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test case passing 1 argument change → \"directory\" to changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test case passing 1 argument change → \"superseded\" to aHideCanReorderOnlyTheIncomingStackAndLateRepairStillRequiresTheOriginalIntent(_:) started.\n◇ Test case passing 1 argument change → \"minimized\" to changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test case passing 1 argument kind → \"ordinary\" to ordinaryAndRecoveryReadsDoNotReceiveTheNewOpeningCapability(_:) started.\n"
+    },
+    {
+      "startLine": 842,
+      "endLine": 848,
+      "text": "◇ Test case passing 1 argument change → \"wal\" to finalBatchRechecksAuthorityAndDurableWALAfterTheLastHealthAwait(_:) started.\n◇ Test case passing 1 argument change → \"permission\" to changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test case passing 1 argument change → \"cancel\" to changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) started.\n◇ Test case passing 1 argument attested → false to aNewChoiceDuringFinalHealthRetiresOnlyTheFullyVerifiedScopedPrefix(_:) started.\n◇ Test case passing 1 argument mutation → \"role-owner\" to malformedCatalogFailureFactsCannotBypassTheWireBounds(_:) started.\n◇ Test case passing 1 argument attested → true to aNewChoiceDuringFinalHealthRetiresOnlyTheFullyVerifiedScopedPrefix(_:) started.\n◇ Test case passing 1 argument mutation → \"membership-count\" to malformedCatalogFailureFactsCannotBypassTheWireBounds(_:) started.\n"
+    },
+    {
+      "startLine": 1568,
+      "endLine": 1572,
+      "text": "◇ Test case passing 1 argument visibility → .exposed to aCompletedUnknownOrExposedReadImmediatelyRevokesDispatch(_:) started.\n✔ Test supersedingDuringTheThirdReadStillRequiresTheOriginalFreshHandoff(_:) with 2 test cases passed after 3.624 seconds.\n✔ Test changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_:) with 8 test cases passed after 3.634 seconds.\n✔ Test aNewChoiceDuringFinalHealthRetiresOnlyTheFullyVerifiedScopedPrefix(_:) with 2 test cases passed after 3.654 seconds.\n◇ Test case passing 1 argument drained → true to observerDrainsBeforeOwningPublicationAndAFailedDrainCannotPublishOldEvidence(_:) started.\n"
+    },
+    {
+      "startLine": 1771,
+      "endLine": 1789,
+      "text": "✔ Test revokedObserverWaitsCannotBlockANewFeedEpoch(_:) with 3 test cases passed after 0.004 seconds.\n◇ Test eachActualQueuedJobOwnsItsGateAndAReadyJobKeepsPublishing() started.\n✔ Test eachActualQueuedJobOwnsItsGateAndAReadyJobKeepsPublishing() passed after 0.002 seconds.\n◇ Test anOptOutJobCanPublishEvenWhenItReplacesAnOptedInPendingChoice(replacesPending:) started.\n◇ Test case passing 1 argument replacesPending → false to anOptOutJobCanPublishEvenWhenItReplacesAnOptedInPendingChoice(replacesPending:) started.\n◇ Test case passing 1 argument replacesPending → true to anOptOutJobCanPublishEvenWhenItReplacesAnOptedInPendingChoice(replacesPending:) started.\n✔ Test anOptOutJobCanPublishEvenWhenItReplacesAnOptedInPendingChoice(replacesPending:) with 2 test cases passed after 0.001 seconds.\n◇ Test aJobThatEndsWithoutACompleteInitialReadReleasesItsGate(fails:) started.\n◇ Test case passing 1 argument fails → false to aJobThatEndsWithoutACompleteInitialReadReleasesItsGate(fails:) started.\n◇ Test case passing 1 argument fails → true to aJobThatEndsWithoutACompleteInitialReadReleasesItsGate(fails:) started.\n✔ Test aJobThatEndsWithoutACompleteInitialReadReleasesItsGate(fails:) with 2 test cases passed after 0.001 seconds.\n◇ Test anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) started.\n◇ Test case passing 1 argument cancelBeforeRegistration → false to anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) started.\n◇ Test case passing 1 argument cancelBeforeRegistration → true to anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) started.\n✔ Test anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) with 2 test cases passed after 0.001 seconds.\n✔ Suite StageHostNavigationObservationTests passed after 4.201 seconds.\n✔ Test continuousR4JobsShowTheirActualFreshSamplesWithoutCallingTheObserverConsumers() passed after 6.104 seconds.\n✔ Suite StageHostForegroundPublicationTests passed after 6.112 seconds.\n✔ Test run with 437 tests in 69 suites passed after 6.113 seconds.\n"
+    }
+  ]
+}

@@ -1,0 +1,185 @@
+{
+  "run": 46517636507,
+  "source": "e1613173bd87d091f1bf037e920ff18de82d5f27",
+  "artifactPrefix": "responder/",
+  "scope": "disposable hosted fixture",
+  "status": "OBSERVED",
+  "outcome": "hiddenOriginalStillReceivesAfterResponderWrite",
+  "qualificationGranted": false,
+  "files": [
+    {
+      "original": "runtime/FixtureA/command.json",
+      "archive": "runtime/FixtureA/command.json",
+      "bytes": 105,
+      "sha256": "de11ecc8465c702ea990800392088aee9ab2f8fc2d7cb1173a677fc1355ee16d"
+    },
+    {
+      "original": "runtime/FixtureA/state.json",
+      "archive": "runtime/FixtureA/state.json",
+      "bytes": 869,
+      "sha256": "d49ec99bf523cf07087f7d61f457c9c1c8b19457aed3d9b281512e0e0a757823"
+    },
+    {
+      "original": "runtime/FixtureA/stderr.log",
+      "archive": "runtime/FixtureA/stderr.log",
+      "bytes": 1291,
+      "sha256": "8ad2a0d927517f7a7869e939961e37513575c6d632a982e1cb2e7a2c141de707"
+    },
+    {
+      "original": "runtime/FixtureA/stdout.log",
+      "archive": "runtime/FixtureA/stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "original": "runtime/FixtureB/command.json",
+      "archive": "runtime/FixtureB/command.json",
+      "bytes": 105,
+      "sha256": "3299d9496c0edaa6f05fe9d2523d3b930b3348fec9e62b55df24129b1bdd3de1"
+    },
+    {
+      "original": "runtime/FixtureB/state.json",
+      "archive": "runtime/FixtureB/state.json",
+      "bytes": 648,
+      "sha256": "46cd7fa867f02f7a3f3e156814c714f25fcc988fa15069a41a170a1ecb352c22"
+    },
+    {
+      "original": "runtime/FixtureB/stderr.log",
+      "archive": "runtime/FixtureB/stderr.log",
+      "bytes": 1291,
+      "sha256": "fb473d73855ca423be933ac900824d97265e196ffdaafe0e77fa3ad5dd7cb8e1"
+    },
+    {
+      "original": "runtime/FixtureB/stdout.log",
+      "archive": "runtime/FixtureB/stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "archive": "runtime/ci-workspace-cleanup-receipt.json",
+      "bytes": 579,
+      "sha256": "77e897d1a5d0cbbd336aca250cf7735e3db04a2ac4dd2188cbc1a82b9e327e35"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup.json",
+      "archive": "runtime/ci-workspace-cleanup.json",
+      "bytes": 120,
+      "sha256": "afae4b604b5e75376d0e72f7db1fcf5996868dfd81d12950f9a491e704338b07"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup.log",
+      "archive": "runtime/ci-workspace-cleanup.log",
+      "bytes": 361,
+      "sha256": "8368a63226a0449193b9a1226b00dc30aba29e7ce9d4e7541fae2c37d155480a"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup.stderr.log",
+      "archive": "runtime/ci-workspace-cleanup.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "archive": "runtime/ci-workspace-prepare-receipt.json",
+      "bytes": 591,
+      "sha256": "9e7efad6ce2b4c36c8999632b60e77059896f660ebc00bb03a536f30c62346ee"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare.json",
+      "archive": "runtime/ci-workspace-prepare.json",
+      "bytes": 120,
+      "sha256": "bed5ac5c5929166d4cf45515db708347fdd754492af3ed3a3df4bf496e6a828b"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare.log",
+      "archive": "runtime/ci-workspace-prepare.log",
+      "bytes": 373,
+      "sha256": "ac72ecd775058c62547c883c705d985e0a58a873c6ed2d46bc2794c32f798f3f"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare.stderr.log",
+      "archive": "runtime/ci-workspace-prepare.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "original": "runtime/ci-workspace-state.json",
+      "archive": "runtime/ci-workspace-state.json.gz",
+      "bytes": 5130,
+      "sha256": "658562f2505a7f1bbde39fffbffa7cde545dbdd49ac1d9de2bcb0574c1aec29c"
+    },
+    {
+      "original": "runtime/config.json",
+      "archive": "runtime/config.json",
+      "bytes": 2420,
+      "sha256": "627c5f93b624e31c0be9e088bda6b8acfefeffdf9ece2499cef2e6b686372653"
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "archive": "runtime/engine-result.json.gz",
+      "bytes": 182983,
+      "sha256": "a45122e2ff45e4a8e2e23f9fd02bbf2608fc3e3f27a057869c64eedc8ff77afb"
+    },
+    {
+      "original": "runtime/engine.json",
+      "archive": "runtime/engine.json",
+      "bytes": 92,
+      "sha256": "5a2f1fb2f8673ce64de917c563087b857865589284893bbe29116d13b57266f3"
+    },
+    {
+      "original": "runtime/engine.log",
+      "archive": "runtime/engine.log.gz",
+      "bytes": 18409,
+      "sha256": "79f099b13bbc24bb3badfb5487a75134a7acd870b611c09cac1d88af62a3bf5d"
+    },
+    {
+      "original": "runtime/engine.stderr.log",
+      "archive": "runtime/engine.stderr.log.gz",
+      "bytes": 287797,
+      "sha256": "49005d2ca65dfef9cd923062944649eab490d58f23b6802b853db7b9a2642a68"
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "archive": "runtime/fixture-cleanup.json",
+      "bytes": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "original": "runtime/kit/build.json",
+      "archive": "runtime/kit/build.json",
+      "bytes": 1824,
+      "sha256": "3ad095d17d24f550189c89a0c1977e41d2fad897f071f8fb09f1b153fa3e587e"
+    },
+    {
+      "original": "runtime/kit-build.log",
+      "archive": "runtime/kit-build.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "original": "runtime/kit-build.stderr.log",
+      "archive": "runtime/kit-build.stderr.log",
+      "bytes": 519,
+      "sha256": "8c426012d3330e0d74070fa9672308a93d6ca9b3558376e90b04cc3f215d5f48"
+    },
+    {
+      "original": "runtime/responder-sealed-input.json",
+      "archive": "runtime/responder-sealed-input.json.gz",
+      "bytes": 72887,
+      "sha256": "00fada85a8b7353b87e06ef7ae9a5c5975305efc18d9bf8ccfd611214c088a67"
+    },
+    {
+      "original": "runtime/summary.json",
+      "archive": "runtime/summary.json.gz",
+      "bytes": 192376,
+      "sha256": "e2acd4ac2451a10e5adee2d7dcd7fdc299d7256c28cb29de1de5c5e96f93b06c"
+    },
+    {
+      "original": "summary.json",
+      "archive": "summary.json.gz",
+      "bytes": 204667,
+      "sha256": "0aef2f6667cccd0770744c9c1e2a536c8afeb1de49177d27713ea6a404661fd2"
+    }
+  ]
+}

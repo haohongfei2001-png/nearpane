@@ -1,0 +1,36 @@
+{
+  "files": [
+    {
+      "path": "nearpane-pr16-revocation-ci.log",
+      "bytes": 531826,
+      "sha256": "1c864b51a23262a8aa16bbb10df03142d4955ba1f9c088b9e872d29a11263cfa",
+      "storedFile": "nearpane-pr16-revocation-ci.log.gz",
+      "storedSHA256": "c02bc1da5c7a36de31359f5d5b6ebf07be758435fed034eb7dc7564101f97503",
+      "storedBytes": 41195,
+      "encoding": "gzip"
+    },
+    {
+      "path": "nearpane-pr16-revocation-ci.xml",
+      "bytes": 64656,
+      "sha256": "d022a668a4b57be7f0657fd21fec2bff53e3a7cde7e9dc846b4f6de26ab2b460",
+      "storedFile": "nearpane-pr16-revocation-ci.xml",
+      "encoding": "raw"
+    },
+    {
+      "path": "nearpane-pr16-revocation-ci-receipt.json",
+      "bytes": 5377,
+      "sha256": "e50c642a2e6586b3666ed4639929be43f344a3208b8d386c2ee2652968304b6e",
+      "storedFile": "nearpane-pr16-revocation-ci-receipt.json",
+      "encoding": "raw"
+    },
+    {
+      "path": "nearpane-pr16-revocation-source.json",
+      "bytes": 5177,
+      "sha256": "6c44490703cff72eaf583f909a5743d24c357e6ac002203b9122c7b0021ee12b",
+      "storedFile": "nearpane-pr16-revocation-source.json",
+      "encoding": "raw"
+    }
+  ],
+  "transferSHA256": "acf67cf3e9c0db1b33240df1d20cfaba45d2db45891239e4ace3e1efe5be76f9",
+  "postTestSourceHashesMatch": true
+}

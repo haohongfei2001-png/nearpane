@@ -1,0 +1,111 @@
+{
+  "evidence": {
+    "101": {
+      "archiveSHA256": "09441899ccb7857bbe0cc2c04ba6183f8cbec0e674fbe7c712e122268cefc3dd",
+      "artifactID": 15588326666,
+      "bytes": 14369,
+      "candidatePIDs": [
+        7120,
+        7238
+      ],
+      "data": [
+        {
+          "count": 6,
+          "digest": "58407099c3a8a0efadefffd1b87cec1be2d02044edf106765f9598ee185c4d18",
+          "personalFiles": 1
+        },
+        {
+          "count": 6,
+          "digest": "58407099c3a8a0efadefffd1b87cec1be2d02044edf106765f9598ee185c4d18",
+          "personalFiles": 1
+        },
+        {
+          "count": 6,
+          "digest": "58407099c3a8a0efadefffd1b87cec1be2d02044edf106765f9598ee185c4d18",
+          "personalFiles": 1
+        }
+      ],
+      "kernelWaitStatuses": [
+        0,
+        0
+      ],
+      "packageDMG": "23c6185bc9c9d83b69dd9c82e95edbfbc24e1cd36c1d5eb9f8a96aa8b24eac45",
+      "publicPredecessor": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+      "results": "PASS as dispatched",
+      "run": "323bd0ad-f010-470a-aa19-bcec6be6ad5f",
+      "targetCDHash": "a1f5c9d3ec253e3dcadc07b404fce81559b7aa68"
+    },
+    "105": {
+      "archiveSHA256": "1e3814815262f60cb9595504857f06647637aeb4a8359fe1081a54adb1345ede",
+      "artifactID": 15586862676,
+      "bytes": 24933,
+      "candidatePIDs": [
+        6164,
+        6193
+      ],
+      "data": [
+        {
+          "count": 6,
+          "digest": "15716e43bb368a2d332b59a4dee3844f987af1d4ca18b90196323a72a12c10c3",
+          "personalFiles": 1
+        },
+        {
+          "count": 6,
+          "digest": "15716e43bb368a2d332b59a4dee3844f987af1d4ca18b90196323a72a12c10c3",
+          "personalFiles": 1
+        },
+        {
+          "count": 6,
+          "digest": "d1485acf014482c53d5c889cfe5592f77b2f87b8b75b37fa6959434b003ebffd",
+          "personalFiles": 1
+        }
+      ],
+      "kernelWaitStatuses": [
+        0,
+        0
+      ],
+      "packageDMG": "23c6185bc9c9d83b69dd9c82e95edbfbc24e1cd36c1d5eb9f8a96aa8b24eac45",
+      "publicPredecessor": "530027fb992a1f756993a199c39c6441d1095805",
+      "results": "PASS direct DMG after independent stopped-receipt replay; original raw data comparison failed",
+      "run": "52191fe8-feaf-4375-a886-385f44335516",
+      "targetCDHash": "a1f5c9d3ec253e3dcadc07b404fce81559b7aa68"
+    }
+  },
+  "frozenSource": "4bc373e6052ab02d16082102aa01bf3c4ed9138b",
+  "installDraft": 465966877,
+  "ordinary105": {
+    "countsPerSample": {
+      "ancestryMatch": 0,
+      "hitRead": 0,
+      "insideWindow": 4,
+      "matchedID": 4,
+      "topWindow": 0
+    },
+    "management": {
+      "observed": false,
+      "reason": "Original UI refused: originalModulePageScrollbarUnavailable"
+    },
+    "managementWindow": 39,
+    "resources": {
+      "facts": {
+        "cpuSeconds": 0.16675099999999998,
+        "elapsedSeconds": 14.439759125000023,
+        "onlyOriginalHostObserved": true,
+        "residentRangeBytes": [
+          97812480,
+          98353152
+        ],
+        "samples": 6,
+        "scope": "Snapshot of Host descendants and executables under canonical application/profile roots during this interval",
+        "unclassifiedSameUIDMax": 0
+      },
+      "observed": true
+    },
+    "samples": 7
+  },
+  "reviewerRevision": "67abc49c9ea21d71d01a16aac339ef0b9887774f",
+  "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46847350915",
+  "targetBuild": 108,
+  "workflowConclusion": "failure",
+  "workflowRevision": "9b4d2e2865d308f5579cf0a47be2c77351adfbe2"
+}

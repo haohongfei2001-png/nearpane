@@ -1,0 +1,377 @@
+{
+  "run": 46517636507,
+  "arm": "document",
+  "head": "e1613173bd87d091f1bf037e920ff18de82d5f27",
+  "externalHideReturn": false,
+  "externalUnhideReturn": false,
+  "externalUnhideConfirmed": true,
+  "ownerFallback": false,
+  "sourceIdentityAndFrameReturned": true,
+  "allSevenOtherSurfacesUnchanged": true,
+  "phases": {
+    "beforeHide": [
+      {
+        "source": 73,
+        "sourceAXHidden": {
+          "read": 0,
+          "value": false
+        },
+        "sourceFixtureHidden": false,
+        "frontPID": 2315,
+        "signedFinderDesktop": 0,
+        "sourceOwnerAXWindows": [
+          73
+        ],
+        "extras": [
+          74,
+          78,
+          81,
+          82,
+          83,
+          89,
+          90
+        ],
+        "controls": [
+          {
+            "kind": "document",
+            "number": 89,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ]
+          },
+          {
+            "kind": "nonactivatingPanel",
+            "number": 90,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ]
+          }
+        ],
+        "census": [
+          {
+            "pid": 2300,
+            "status": 1,
+            "surfaceCount": 7,
+            "spaceCount": 12
+          },
+          {
+            "pid": 2315,
+            "status": 1,
+            "surfaceCount": 8,
+            "spaceCount": 12
+          }
+        ]
+      },
+      {
+        "source": 73,
+        "sourceAXHidden": {
+          "read": 0,
+          "value": false
+        },
+        "sourceFixtureHidden": false,
+        "frontPID": 2315,
+        "signedFinderDesktop": 0,
+        "sourceOwnerAXWindows": [
+          73
+        ],
+        "extras": [
+          74,
+          78,
+          81,
+          82,
+          83,
+          89,
+          90
+        ],
+        "controls": [
+          {
+            "kind": "document",
+            "number": 89,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ]
+          },
+          {
+            "kind": "nonactivatingPanel",
+            "number": 90,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ]
+          }
+        ],
+        "census": [
+          {
+            "pid": 2300,
+            "status": 1,
+            "surfaceCount": 7,
+            "spaceCount": 12
+          },
+          {
+            "pid": 2315,
+            "status": 1,
+            "surfaceCount": 8,
+            "spaceCount": 12
+          }
+        ]
+      }
+    ],
+    "afterHide": [
+      {
+        "source": 73,
+        "sourceAXHidden": {
+          "read": 0,
+          "value": true
+        },
+        "sourceFixtureHidden": true,
+        "frontPID": 417,
+        "signedFinderDesktop": 1,
+        "sourceOwnerAXWindows": [
+          73
+        ],
+        "extras": [
+          74,
+          78,
+          81,
+          82,
+          83,
+          89,
+          90
+        ],
+        "controls": [
+          {
+            "kind": "document",
+            "number": 89,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ]
+          },
+          {
+            "kind": "nonactivatingPanel",
+            "number": 90,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ]
+          }
+        ],
+        "census": [
+          {
+            "pid": 2300,
+            "status": 1,
+            "surfaceCount": 7,
+            "spaceCount": 12
+          },
+          {
+            "pid": 2315,
+            "status": 1,
+            "surfaceCount": 8,
+            "spaceCount": 12
+          }
+        ]
+      },
+      {
+        "source": 73,
+        "sourceAXHidden": {
+          "read": 0,
+          "value": true
+        },
+        "sourceFixtureHidden": true,
+        "frontPID": 417,
+        "signedFinderDesktop": 1,
+        "sourceOwnerAXWindows": [
+          73
+        ],
+        "extras": [
+          74,
+          78,
+          81,
+          82,
+          83,
+          89,
+          90
+        ],
+        "controls": [
+          {
+            "kind": "document",
+            "number": 89,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ]
+          },
+          {
+            "kind": "nonactivatingPanel",
+            "number": 90,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ]
+          }
+        ],
+        "census": [
+          {
+            "pid": 2300,
+            "status": 1,
+            "surfaceCount": 7,
+            "spaceCount": 12
+          },
+          {
+            "pid": 2315,
+            "status": 1,
+            "surfaceCount": 8,
+            "spaceCount": 12
+          }
+        ]
+      }
+    ],
+    "afterExternalUnhide": [
+      {
+        "source": 73,
+        "sourceAXHidden": {
+          "read": 0,
+          "value": false
+        },
+        "sourceFixtureHidden": false,
+        "frontPID": 417,
+        "signedFinderDesktop": 1,
+        "sourceOwnerAXWindows": [
+          73
+        ],
+        "extras": [
+          74,
+          78,
+          81,
+          82,
+          83,
+          89,
+          90
+        ],
+        "controls": [
+          {
+            "kind": "document",
+            "number": 89,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ]
+          },
+          {
+            "kind": "nonactivatingPanel",
+            "number": 90,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ]
+          }
+        ],
+        "census": [
+          {
+            "pid": 2300,
+            "status": 1,
+            "surfaceCount": 7,
+            "spaceCount": 12
+          },
+          {
+            "pid": 2315,
+            "status": 1,
+            "surfaceCount": 8,
+            "spaceCount": 12
+          }
+        ]
+      },
+      {
+        "source": 73,
+        "sourceAXHidden": {
+          "read": 0,
+          "value": false
+        },
+        "sourceFixtureHidden": false,
+        "frontPID": 417,
+        "signedFinderDesktop": 1,
+        "sourceOwnerAXWindows": [
+          73
+        ],
+        "extras": [
+          74,
+          78,
+          81,
+          82,
+          83,
+          89,
+          90
+        ],
+        "controls": [
+          {
+            "kind": "document",
+            "number": 89,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ]
+          },
+          {
+            "kind": "nonactivatingPanel",
+            "number": 90,
+            "frame": [
+              0,
+              0,
+              500,
+              500
+            ]
+          }
+        ],
+        "census": [
+          {
+            "pid": 2300,
+            "status": 1,
+            "surfaceCount": 7,
+            "spaceCount": 12
+          },
+          {
+            "pid": 2315,
+            "status": 1,
+            "surfaceCount": 8,
+            "spaceCount": 12
+          }
+        ]
+      }
+    ]
+  },
+  "engineCleanup": true,
+  "controlExitHelper": {
+    "exit": 0,
+    "log": "exited-preloads.log",
+    "status": "PASS",
+    "stderr": "exited-preloads.stderr.log"
+  },
+  "exitCoverage": "Controller exit 0 requires paired owner generation and CG/reverse absence. Its detailed receipt was overwritten by the same-named process envelope.",
+  "overall": "INCOMPLETE",
+  "qualificationGranted": false
+}

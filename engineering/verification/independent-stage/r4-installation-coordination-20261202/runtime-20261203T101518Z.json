@@ -1,0 +1,33 @@
+{
+  "observation": "read-only signed process identity",
+  "selectedFields": [
+    "startedAt",
+    "finishedAt",
+    "ok",
+    "issued",
+    "target",
+    "securedMetadata"
+  ],
+  "startedAt": "2026-12-03T10:15:18Z",
+  "finishedAt": "2026-12-03T10:15:18Z",
+  "ok": true,
+  "issued": false,
+  "target": {
+    "birthMicros": 647639,
+    "birthSeconds": 1796292728,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/Applications/Nearpane.app",
+    "executablePath": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "be82f894cbf7f78e5156e8d31a1d5e6ab7fe33c1",
+    "liveSignatureValid": true,
+    "pid": 46790,
+    "uid": 501
+  },
+  "securedMetadata": {
+    "build": "107",
+    "identifier": "com.holdsnow.nearpane.alpha",
+    "source": "67dbc199de948c3a7a1b02cb0b0223470856b3ef",
+    "team": "ZB9D4T66QB",
+    "version": "0.0.2"
+  }
+}

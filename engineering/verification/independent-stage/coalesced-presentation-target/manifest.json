@@ -1,0 +1,78 @@
+{
+  "base": "d9031822c6917081fd38daa5edf19cff8a5cc936",
+  "sourceFiles": [
+    "Sources/NearpaneUI/CurrentDesktopWindows.swift",
+    "Sources/NearpaneUI/NativeSidebarNavigation.swift",
+    "Tests/NearpaneUITests/StageHostForegroundPublicationTests.swift"
+  ],
+  "nativeRuntimeAcceptance": false,
+  "performanceImprovementDemonstrated": false,
+  "files": [
+    {
+      "file": "nearpane-pr16-coalesced-presentation-ci-v2.full.log.gz",
+      "kind": "original-mac-export",
+      "rawBytes": 193033,
+      "rawSHA256": "8acf87b1064997534b45d4bfb6b57d9d9f6016933dae177ee7d093fd88db9f2f",
+      "storedBytes": 37025,
+      "storedSHA256": "b63b28cc19c41881a912f67eef7f730cc54f0c15e60dc500f5512d5cb09332b1"
+    },
+    {
+      "file": "nearpane-pr16-coalesced-presentation-ci-v2.full.xml.gz",
+      "kind": "original-mac-export",
+      "rawBytes": 80297,
+      "rawSHA256": "60d38d441f873db3ca3bbfcc13856cca9991164487288b112f745f420c7903d8",
+      "storedBytes": 17803,
+      "storedSHA256": "db871e1d90444e92ddef945805aa405e91252c472be587c7ed4adc9c5714c77e"
+    },
+    {
+      "file": "nearpane-pr16-coalesced-presentation-ci-v2.json",
+      "kind": "original-mac-export",
+      "rawBytes": 11301,
+      "rawSHA256": "32a01daf38d3a95211fb86eeaca6ab06d0b77c6b5ef99e9a4b08539f19225053",
+      "storedBytes": 11301,
+      "storedSHA256": "32a01daf38d3a95211fb86eeaca6ab06d0b77c6b5ef99e9a4b08539f19225053"
+    },
+    {
+      "file": "nearpane-pr16-coalesced-presentation-ci-v2.target.log.gz",
+      "kind": "original-mac-export",
+      "rawBytes": 107488,
+      "rawSHA256": "eadcf2fb2b72bfc5091e5e17cb596d0d17de787beeecd0958f54c69cec5bd994",
+      "storedBytes": 9730,
+      "storedSHA256": "9e6fbff9d7cf908ec4df93b272169f3cf9554695b3b1b061a9d2cb438c10993c"
+    },
+    {
+      "file": "nearpane-pr16-coalesced-presentation-ci-v2.target.xml.gz",
+      "kind": "original-mac-export",
+      "rawBytes": 10897,
+      "rawSHA256": "515ad6313c11d370cb529170bb623b9bd2dd18fcc50e754e7219d0666c40d3e6",
+      "storedBytes": 2818,
+      "storedSHA256": "0373ab2ab2fd5b051b24deaf7b80eec711d11c218c17aa1e2f8248ccd2de09a8"
+    },
+    {
+      "file": "nearpane-pr16-coalesced-presentation-source-manifest-v2.json",
+      "kind": "original-mac-export",
+      "rawBytes": 6174,
+      "rawSHA256": "94a73607d6a74f93c68067c1fc33ff55c158ee1bac531e0e34042b96113f5319",
+      "storedBytes": 6174,
+      "storedSHA256": "94a73607d6a74f93c68067c1fc33ff55c158ee1bac531e0e34042b96113f5319"
+    },
+    {
+      "file": "d092-abba-indexed-analysis.json.gz",
+      "kind": "derived-indexed-analysis",
+      "sourceArtifactID": 15326907159,
+      "rawBytes": 191007,
+      "rawSHA256": "73f60c0a402ad879b7ca2409db722f1873e46390e47876aef61c43178f2af676",
+      "storedBytes": 51916,
+      "storedSHA256": "38d19ba08cb6f1db52c92b8fec91b03b17e546170bde2f7bee7a1a25b0fcbf91"
+    },
+    {
+      "file": "d092-abba-failure-cleanup.json.gz",
+      "kind": "derived-indexed-analysis",
+      "sourceArtifactID": 15326907159,
+      "rawBytes": 23094,
+      "rawSHA256": "b9addc243842efcaf21684113077dc2ce752471c08b8cddd03692ba725f246f8",
+      "storedBytes": 3615,
+      "storedSHA256": "d89ea949c32cee767fdbe818b802a322e688686b9cf0ecb0cfa88daf1a57fcf6"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="1" failures="4" skipped="0" time="0.102018084">
+    <testcase classname="NearpaneUITests.StageHostIdleObserverRaceTests" name="aSelectionStartingDuringTheIdleFollowupRequiresItsOwnFreshReadWithoutOldOwnerRevocation(_:)" time="0.100859042" >
+      <failure message="Expectation failed: race.revocations == 0 &amp;&amp; race.accepted.isEmpty (error): // The observer drains its original publication, but cannot revoke the&#10;// new job or supply that job's required post-input native evidence." />
+      <failure message="Expectation failed: race.revocations == 0 &amp;&amp; race.accepted.isEmpty (error): // The observer drains its original publication, but cannot revoke the&#10;// new job or supply that job's required post-input native evidence." />
+      <failure message="Expectation failed: proceeded == freshAvailable &amp;&amp; race.revocations == 0 (error)" />
+      <failure message="Expectation failed: proceeded == freshAvailable &amp;&amp; race.revocations == 0 (error)" />
+    </testcase>
+  </testsuite>
+</testsuites>

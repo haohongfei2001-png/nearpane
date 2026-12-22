@@ -1,0 +1,10 @@
+{
+  "qualificationGranted": false,
+  "moves": [],
+  "limits": [
+    "Native move-confirmation records belong to the product worker only; independent controller writes are separate."
+  ],
+  "hostTraceFile": "full-product.stderr.log.gz",
+  "workerFiles": {},
+  "revision": "8ce0cf24cffe4ad0d962b497f1aaf2849450eebb"
+}

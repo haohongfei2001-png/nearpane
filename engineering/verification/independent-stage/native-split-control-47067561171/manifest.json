@@ -1,0 +1,272 @@
+{
+  "run": 47067561171,
+  "job": 144118383970,
+  "artifact": 15698839944,
+  "sha256": "c61be148edcfe38fe2194bc9ca4d2aa9ad98c30be379ecea7afc73a5507ab366",
+  "revision": "98cf3a27881b13fd64f307bd594e4588533526c2",
+  "nativeSplitControl": "INCOMPLETE",
+  "r4ProductPath": "NOT_RUN",
+  "productQualificationGranted": false,
+  "originalWindowCleanup": false,
+  "windowWrites": 0,
+  "fixtureFocusCommands": 1,
+  "tile": {
+    "axError": 0,
+    "issued": true,
+    "menuMatches": 1,
+    "operation": "tile",
+    "originalSourceCGFrame": [
+      120,
+      386,
+      250,
+      202
+    ],
+    "physicalGestureClaimed": false,
+    "qualificationGranted": false,
+    "route": "systemFullscreenLeftMenuAXPress",
+    "schema": 1,
+    "status": "ISSUED"
+  },
+  "pair": {
+    "input": "syntheticClickOnVerifiedPicker",
+    "issued": true,
+    "labelMatches": 0,
+    "mouseEvents": 2,
+    "operation": "pair",
+    "physicalGestureClaimed": false,
+    "pickerEvidence": {
+      "budgetLimitedOwners": [],
+      "kernelOwners": [
+        "appleDock",
+        "appleWindowManager"
+      ],
+      "markerAXFrame": [
+        413,
+        435,
+        224,
+        42
+      ],
+      "markerAXHitStatus": 0,
+      "markerCount": 1,
+      "markerExactIDCount": 1,
+      "markerFirstSurface": "enrolledDocumentB",
+      "markerHitOwner": "enrolledDocumentB",
+      "markerHitRole": "AXWindow",
+      "markerIdentifierRequired": true,
+      "markerIdentity": "nonceIdentifierAndValue",
+      "markerLegacyValueCount": 1,
+      "markerMismatchedValueCount": 0,
+      "markerScreenPoint": [
+        656,
+        564
+      ],
+      "nativeHalfPresentation": true,
+      "scannedOwnerNodes": {
+        "appleDock": 27,
+        "appleWindowManager": 1
+      },
+      "semanticHits": 0,
+      "semanticPresses": 0
+    },
+    "qualificationGranted": false,
+    "recheckEvidence": {
+      "kernelOwners": [
+        "appleDock",
+        "appleWindowManager"
+      ],
+      "markerAXFrame": [
+        413,
+        435,
+        224,
+        42
+      ],
+      "markerAXHitStatus": 0,
+      "markerCount": 1,
+      "markerExactIDCount": 1,
+      "markerFirstSurface": "enrolledDocumentB",
+      "markerHitOwner": "enrolledDocumentB",
+      "markerHitRole": "AXWindow",
+      "markerIdentifierRequired": true,
+      "markerIdentity": "nonceIdentifierAndValue",
+      "markerLegacyValueCount": 1,
+      "markerMismatchedValueCount": 0,
+      "markerScreenPoint": [
+        656,
+        564
+      ],
+      "nativeHalfPresentation": true
+    },
+    "route": "presentedMarkerHitEnrolledDocument",
+    "schema": 1,
+    "status": "ISSUED"
+  },
+  "ciWorkspaceCleanup": {
+    "cleanup": false,
+    "created": {
+      "id": 12,
+      "type": 0,
+      "uuid": "FF503968-0A0E-0ACB-DC12-C57A19C9E545"
+    },
+    "current": 12,
+    "currentHasSystemUUID": true,
+    "directWindowOperations": 0,
+    "lastRecordedStep": "observed:missionControlStablyClosedAtEntry",
+    "originalCurrent": 1,
+    "phase": "readyCreated",
+    "physicalGestureClaimed": false,
+    "process": {
+      "exit": 0,
+      "log": "ci-workspace-cleanup.log",
+      "status": "PASS",
+      "stderr": "ci-workspace-cleanup.stderr.log"
+    },
+    "qualificationGranted": false,
+    "readOnlyDiagnostics": {
+      "AXTrusted": true,
+      "boundedNodes": 23,
+      "current": 13,
+      "identifierCounts": {
+        "other": 23
+      },
+      "records": [
+        {
+          "id": 1,
+          "type": 0,
+          "uuid": ""
+        },
+        {
+          "id": 12,
+          "type": 0,
+          "uuid": "FF503968-0A0E-0ACB-DC12-C57A19C9E545"
+        },
+        {
+          "id": 13,
+          "type": 4,
+          "uuid": "AECF2745-B108-486E-BACA-2084EA29D776"
+        }
+      ],
+      "roleCounts": {
+        "AXDockItem": 22,
+        "AXList": 1
+      },
+      "rootChildCount": 1,
+      "rootChildrenAXError": 0,
+      "screens": 1,
+      "signedDockBirth": 1796286717816792,
+      "signedDockPID": 376
+    },
+    "reason": "unownedDesktopRemainsAtCleanup",
+    "schema": 1,
+    "status": "FAIL",
+    "systemInputs": 6
+  },
+  "fixtureCleanup": [
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    },
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    }
+  ],
+  "files": {
+    "build-engine.log": "fee4d73f16c5d9fe6276b016016a594929c1e78a9b288c5992075423fcbd29b5",
+    "build-engine.stderr.log": "ba8ad24ef5a8f52b4171e07aaace140252056d122e8616d221d918b79ca35d18",
+    "build-engine.json": "fcd2dd9d5a8ee718e93e1c550110d84fe1480bd726a5d07699222ae36a232d84",
+    "runtime/FixtureA/command.json": "7836df750d52ac4612c73e7b96b8e252471a863af127fad20cd77d3815c6ae9e",
+    "runtime/FixtureA/stderr.log": "ad2815bb3165d70d2ccbea17b08b1977e062967dda7bbda60a837a0c36e64e77",
+    "runtime/FixtureA/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/FixtureB/command.json": "e1ede08395ca552b9d4574f68291236758c754597d52cfd60fd04d525c099553",
+    "runtime/FixtureA/state.json": "4c0672920f4f06f5c5d808e5574717c173b71e67d4a1742f410f0a25c50ddaa0",
+    "runtime/FixtureB/state.json": "fdb6c6e105e4e9ddf426d0421d5b85b203848256b712383e530031d3bfb7ff01",
+    "runtime/FixtureB/stderr.log": "34bf8308b55a801b6bd635b95dfb77a4324c2c5a7bdacef786533a25dfde9af5",
+    "runtime/FixtureB/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/ci-workspace-cleanup-receipt.json": "268ea07ed8be92f3d3509ab70596afd94f62009b60a4b63a2e2fb6430e302310",
+    "runtime/ci-workspace-cleanup.json": "afae4b604b5e75376d0e72f7db1fcf5996868dfd81d12950f9a491e704338b07",
+    "runtime/ci-workspace-cleanup.log": "a076b2085f98f219d1855f0e39a6573a4c3aa060c078a60f337fa60b3a40b92f",
+    "runtime/ci-workspace-cleanup.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/ci-workspace-prepare-receipt.json": "e7852158e5ef9bd8267a33a1bed048b439e195268c7b910eb176c00ebb08fa30",
+    "runtime/ci-workspace-prepare.json": "bed5ac5c5929166d4cf45515db708347fdd754492af3ed3a3df4bf496e6a828b",
+    "runtime/ci-workspace-prepare.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/ci-workspace-state.json": "0f134b2c5c779b1e696b3edb2f2c461e8b75f6a46439bdcd409d53a1f405e55c",
+    "runtime/ci-workspace-prepare.log": "18539c9da1d640c405aa014b024e7ff978da68cf89d66f64dc93d6ec1865dd32",
+    "runtime/config.json": "d43f21d01af50cd9284f4d41a8717639622fe34f6cda4011572afb4b00edf2a4",
+    "runtime/engine-result.json": "e652faa509c194570c0c95d96f0cce8ef4230a321372a01ee4a3442e5f7b0436",
+    "runtime/engine.log": "1004ffba22e5f6a9103549f9212b0e5f76f5a352f5fb1ebb451bb8acddcd3f76",
+    "runtime/engine.json": "67580aaef7d093b880b8dfd0fed2c8570e0458bfee83ff285583378f6f2e7f89",
+    "runtime/engine.stderr.log": "3a1df6b6a96eca7df630130e212e579782bb674d7cffdc7e2dc75f53268601ed",
+    "runtime/fixture-cleanup.json": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198",
+    "runtime/kit/build.json": "8688360c85558d28c7c7f8855b38b55a497ee5d08b34a71fe721179fbe9edad7",
+    "runtime/kit-build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/kit-build.stderr.log": "e6a2969bc67fe102687a8e689f6efd97cbec551b426cf5624f4a4083c77f2526",
+    "runtime/native-split-pair.request.json": "8acbe208f8121ae170837a46166ece56d2c3a13e64655a221991b6522c8c42e0",
+    "runtime/native-split-pair.result.json": "7b24fad73465375accbc95b6cb182a7152c9a2f6dcb5216c92bb7c57237b765b",
+    "runtime/native-split-pair.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/native-split-tile.request.json": "cfca6cc051cca520f0c4de44bf7c6a1c19327fc0b9f16805cee4cff275c65885",
+    "runtime/native-split-tile.result.json": "52e8361d83972b2a54cd7af74178aefb61486fac1c8c587f404166a34bc86f02",
+    "runtime/native-split-tile.stderr.log": "51c68207d88579b37a80cbf2f7205fbf9e9d4263ef1e7a035b9d3965de169bbb",
+    "runtime/summary.json": "82c5e665902939f99125fbfe5e3d8e75ee8a5b34492ec576b04cb43b609e6bce",
+    "summary.json": "45804148bc669bff88cec4168d29d4719a251d33a9577e2f8ea4deb4a654724c"
+  },
+  "runner": {
+    "id": 1000062968,
+    "label": "xcode-27",
+    "environment": {
+      "exactTarget": false,
+      "kernelBuild": "26A434",
+      "sipEnabled": false
+    }
+  },
+  "observations": {
+    "sourceOriginalHome": 12,
+    "siblingOriginalHome": 12,
+    "originalPair": [
+      51,
+      53
+    ],
+    "nativeSpace": 13,
+    "pairReadbacks": 2,
+    "originalSourceReturn": true,
+    "originalOffscreenSiblingReadbacks": 2,
+    "keyPosted": true,
+    "listenerCreated": true,
+    "markedShortcut": {
+      "conflict": false,
+      "countersAfter": [
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      "expectedCounters": null,
+      "phases": 0,
+      "senderPID": 2597
+    },
+    "independentArrivalReadbacks": 0,
+    "originalSiblingExitIssued": false,
+    "engineCreated": false,
+    "ciCleanupReason": "unownedDesktopRemainsAtCleanup",
+    "finalWindows": [
+      {
+        "number": 51,
+        "space": 12,
+        "onScreen": false,
+        "verified": false
+      },
+      {
+        "number": 53,
+        "space": 13,
+        "onScreen": true,
+        "verified": false
+      },
+      {
+        "number": 54,
+        "space": 12,
+        "onScreen": false,
+        "verified": false
+      }
+    ]
+  }
+}

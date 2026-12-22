@@ -1,0 +1,54 @@
+{
+  "result": "OBSERVED",
+  "source": "d3a252a047903005d7ea38648357594fc58e96ed",
+  "hostSHA256": "797857424eec2d9f22a8b3971ab9343ab2e4def47dfcff877c2a8f45d5c5b2ce",
+  "bundle": "com.holdsnow.nearpane.independent-stage-candidate",
+  "signer": "adhoc",
+  "mode": "workspace",
+  "formalVersionQualified": false,
+  "originalMarker": {
+    "session": "E40C8297-85D0-4DAC-BC62-0E79E23422C4",
+    "executableSHA256": "797857424eec2d9f22a8b3971ab9343ab2e4def47dfcff877c2a8f45d5c5b2ce",
+    "version": 2
+  },
+  "commandExit": {
+    "--native-acceptance-prepare-draft": 0,
+    "--desktop-tiling-readiness": 0,
+    "--selected-window-readiness": 0
+  },
+  "rawHostReadbacks": {
+    "desktop-tiling-readiness.json": {
+      "currentOrdinarySpace": true,
+      "hostAccessibility": true,
+      "readerAccessibility": true,
+      "oneDisplay": true
+    },
+    "preview-readiness.json": {
+      "single": true,
+      "capture": true
+    }
+  },
+  "fingerprint": {
+    "original-machine-desktop.json": "1b7642a84a41121cf2bdcb304840feac98b27cd97e78972850db95e12e178dd6",
+    "session.json": "62621e3b2da1dea05a23550daa3bac4e00c25d8b1ff72dc89194614bd2be5817",
+    "desktop-tiling-readiness.json": "b0b82a7e3d012aff5dc1eb28de85540f6979edb10e74ff5cace1a8df28fcaaf3",
+    "preview-readiness.json": "9ad28da7f04e610b8fecf3c02247bba7109d54ce56e0d0badf20ba46bca97ab7"
+  },
+  "priorAttempt": {
+    "location": "temporary-worktree",
+    "phase": "native-acceptance-prepare-draft",
+    "exit": 1,
+    "stderr": "Unable to verify packaged resources or prepare the requested fixture.",
+    "permissionSamples": 0
+  },
+  "operatorWorkspace": {
+    "begin": "two consistent reads",
+    "temporaryDesktopsObserved": 0,
+    "enrollment": "twoDistinctOperatorDesktopsRequired",
+    "gestureCases": 0,
+    "candidateUIOpened": false,
+    "dailyApplicationOpened": false,
+    "preferencesWritten": 0,
+    "spaceWrites": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "sourceSHA256": {
+    "Sources/NearpaneUI/CurrentDesktopWindows.swift": "c6667ca912f5a7e65bb53421cefa221af42dda69c64c71c73b3d6ed213e15cdc",
+    "Sources/NearpaneUI/StageWindowEngineWitness.swift": "48e0e27d26b72c6735b01fa9d63de7348ba9b837ea3d11a6effb4188a4eac7c8"
+  },
+  "xmlSHA256": "350218b711154c4f2dda699a711ed3d59980a0eea70813776ce26b0a1d145cdf",
+  "baseRevision": "a12afb6d02a388ebc379d8ff13017a0e9e9d850c",
+  "targetKernelBuild": "26A428",
+  "testStatus": "PASS",
+  "testFunctions": 89,
+  "qualificationGranted": false
+}

@@ -1,0 +1,72 @@
+{
+  "run": 46503510061,
+  "head": "f8107b04f9e13bac47c28df50095643b9c7c0768",
+  "files": [
+    {
+      "original": "summary.json",
+      "file": "summary.json.gz",
+      "bytes": 130137,
+      "sha256": "93240fcc466ca9b04227607056844adbdefcb571086a2f34a29d988db26bbf6f"
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "file": "runtime-engine-result.json.gz",
+      "bytes": 115213,
+      "sha256": "5c48e025e15644a118dc6bde31ee132df2820811ff20584c9d3540dafb22d7b4"
+    },
+    {
+      "original": "runtime/engine.log",
+      "file": "runtime-engine.log.gz",
+      "bytes": 23061,
+      "sha256": "f8fdd2d21b15fd2084971fdea313d80840e823f1ccc736dfcad5e291264939d4"
+    },
+    {
+      "original": "runtime/engine.stderr.log",
+      "file": "runtime-engine.stderr.log.gz",
+      "bytes": 309066,
+      "sha256": "a3d96de6ce5f5aaabb312768963c59706139dbeadecfd46fa6cf20c02be860c1"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "file": "runtime-ci-workspace-prepare-receipt.json",
+      "bytes": 591,
+      "sha256": "47d1c66714ae2bbc725162af7dd600e73423b8e14ec87356eec1e3dbf88e294f"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "file": "runtime-ci-workspace-cleanup-receipt.json",
+      "bytes": 579,
+      "sha256": "39476328be8d762a64b5c13b2d90f5ef9f66b8b74b0fe180e58dbcda959edb77"
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "file": "runtime-fixture-cleanup.json",
+      "bytes": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "original": "runtime/FixtureA/state.json",
+      "file": "runtime-FixtureA-state.json",
+      "bytes": 918,
+      "sha256": "f70bcb96130b5832d9b5cfa20c1b8265c67ec1d2eff9dbaa811bc0f26344b30c"
+    },
+    {
+      "original": "runtime/FixtureB/state.json",
+      "file": "runtime-FixtureB-state.json",
+      "bytes": 701,
+      "sha256": "2808dd6a2bd2bcf28e7d244b6456c2e59276b5ac4e2de9e549e3597a3776b47b"
+    },
+    {
+      "original": "runtime/FixtureA/stderr.log",
+      "file": "runtime-FixtureA-stderr.log",
+      "bytes": 2105,
+      "sha256": "188fc2d6ae271e94d10b3c963b5049b185a1897b0064b6cb402c4649e96b56ad"
+    },
+    {
+      "original": "runtime/FixtureB/stderr.log",
+      "file": "runtime-FixtureB-stderr.log",
+      "bytes": 1291,
+      "sha256": "d9ba9cc20841e3ad28c7bb7259f9d56b4f0d47b92774d93aa7646204f4d09c4b"
+    }
+  ]
+}

@@ -199,7 +199,7 @@ public extension DesktopSnapshot {
     func presentationDemand(for displayID: String, now: Date, uptime: Double) -> DisplayDemand {
         guard isStructurallyValid, nativeIsFresh(now: now, uptime: uptime), let native, !native.windowLimitReached else { return .init() }
         let onDisplay = windows.filter { $0.displayID == displayID }
-        if onDisplay.contains(where: { $0.metadata?.fullScreen == true && $0.metadata?.minimized == false }) {
+        if hasCurrentFullscreenSpace(on: displayID) || onDisplay.contains(where: { $0.metadata?.fullScreen == true && $0.metadata?.minimized == false }) {
             return .init(blocked: true)
         }
         let records = Set(native.rows.filter { $0.displayID == displayID }.map(\.recordID))

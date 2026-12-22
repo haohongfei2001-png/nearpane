@@ -1,0 +1,6 @@
+{
+  "exit": 0,
+  "log": "binding-attributes-build.log",
+  "status": "PASS",
+  "stderr": "binding-attributes-build.stderr.log"
+}

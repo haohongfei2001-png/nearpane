@@ -1,0 +1,49 @@
+{
+  "observer": "inspect-release (live SecCode and kernel process) and separate installed Info.plist/codesign reads",
+  "runtime": {
+    "startedAt": "2026-12-02T13:32:47Z",
+    "finishedAt": "2026-12-02T13:32:47Z",
+    "ok": true,
+    "issued": false,
+    "target": {
+      "birthMicros": 50110,
+      "birthSeconds": 1796212383,
+      "bundleID": "com.holdsnow.nearpane.alpha",
+      "bundlePath": "/tmp/nearpane-auto-update-20261129/acceptance/build100-update-baseline-upgrade-001/seal-f65367a2f749/Nearpane.app",
+      "executablePath": "/tmp/nearpane-auto-update-20261129/acceptance/build100-update-baseline-upgrade-001/seal-f65367a2f749/Nearpane.app/Contents/MacOS/NearpaneHost",
+      "liveCDHash": "e15a3701f4555bba59c2b25611a157f6291089da",
+      "liveSignatureValid": true,
+      "pid": 72881,
+      "uid": 501
+    },
+    "securedMetadata": {
+      "build": "100",
+      "identifier": "com.holdsnow.nearpane.alpha",
+      "source": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+      "team": "ZB9D4T66QB",
+      "version": "0.0.0"
+    }
+  },
+  "standardInstallation": {
+    "path": "/Applications/Nearpane.app",
+    "identifier": "com.holdsnow.nearpane.alpha",
+    "version": "0.0.2",
+    "build": "107",
+    "source": "67dbc199de948c3a7a1b02cb0b0223470856b3ef",
+    "cdhash": "be82f894cbf7f78e5156e8d31a1d5e6ab7fe33c1",
+    "team": "ZB9D4T66QB"
+  },
+  "r4HostStarted": false,
+  "pidOwnershipInferred": false,
+  "processesTerminated": 0,
+  "desktopInputsIssued": 0,
+  "repeatObservation": {
+    "startedAt": "2026-12-02T15:15:42Z",
+    "finishedAt": "2026-12-02T15:15:42Z",
+    "runtimeTargetAndSecuredMetadataEqual": true,
+    "ok": true,
+    "issued": false,
+    "installedBuild": "107",
+    "installedCDHash": "be82f894cbf7f78e5156e8d31a1d5e6ab7fe33c1"
+  }
+}

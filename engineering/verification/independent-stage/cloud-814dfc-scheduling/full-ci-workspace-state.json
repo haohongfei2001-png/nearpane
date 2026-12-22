@@ -1,0 +1,132 @@
+{
+  "attempt" : "1",
+  "boot" : "0A79A2E8-D2DB-4484-9DFB-FFF330451923",
+  "created" : {
+    "id" : 12,
+    "type" : 0,
+    "uuid" : "3F59BBE3-C2CD-93B6-24DF-F00ECC26BF78"
+  },
+  "events" : [
+    {
+      "operation" : "intent:launchFinder",
+      "uptime" : 780.4939679166667
+    },
+    {
+      "operation" : "issued:launchFinder",
+      "uptime" : 780.6000417500001
+    },
+    {
+      "operation" : "intent:openMissionControl",
+      "uptime" : 780.7555588333333
+    },
+    {
+      "operation" : "issued:openMissionControl",
+      "uptime" : 780.9262592916667
+    },
+    {
+      "operation" : "intent:closeMissionControl",
+      "uptime" : 780.95405325
+    },
+    {
+      "operation" : "issued:closeMissionControl",
+      "uptime" : 781.0176794583334
+    },
+    {
+      "operation" : "intent:openMissionControl",
+      "uptime" : 781.5888365000001
+    },
+    {
+      "operation" : "issued:openMissionControl",
+      "uptime" : 781.652452375
+    },
+    {
+      "operation" : "intent:add",
+      "uptime" : 782.1459182916667
+    },
+    {
+      "axError" : 0,
+      "operation" : "issued:add",
+      "uptime" : 782.1464473750001
+    },
+    {
+      "operation" : "intent:select",
+      "uptime" : 782.3752235000001
+    },
+    {
+      "axError" : 0,
+      "operation" : "issued:select",
+      "uptime" : 782.3820130416667
+    },
+    {
+      "operation" : "intent:openMissionControl",
+      "uptime" : 831.1054083333333
+    },
+    {
+      "operation" : "issued:openMissionControl",
+      "uptime" : 831.1597887083334
+    },
+    {
+      "operation" : "intent:select",
+      "uptime" : 831.35955775
+    },
+    {
+      "axError" : 0,
+      "operation" : "issued:select",
+      "uptime" : 831.3601798750001
+    },
+    {
+      "operation" : "intent:openMissionControl",
+      "uptime" : 832.1252535833333
+    },
+    {
+      "operation" : "issued:openMissionControl",
+      "uptime" : 832.1777776666668
+    },
+    {
+      "operation" : "intent:remove",
+      "uptime" : 832.4414454166667
+    },
+    {
+      "axError" : 0,
+      "operation" : "issued:remove",
+      "uptime" : 832.4420448750001
+    },
+    {
+      "operation" : "intent:closeMissionControl",
+      "uptime" : 832.5494345000001
+    },
+    {
+      "operation" : "issued:closeMissionControl",
+      "uptime" : 832.6006269583334
+    }
+  ],
+  "latest" : {
+    "current" : 1,
+    "display" : "2109FE05-700B-4D86-963C-08B091DE5E60",
+    "rawInventoryJSON" : "[{\"Current Space\":{\"id64\":1,\"ManagedSpaceID\":1,\"type\":0,\"uuid\":\"\"},\"Display Identifier\":\"2109FE05-700B-4D86-963C-08B091DE5E60\",\"Spaces\":[{\"id64\":1,\"ManagedSpaceID\":1,\"type\":0,\"uuid\":\"\"}]}]",
+    "records" : [
+      {
+        "id" : 1,
+        "type" : 0,
+        "uuid" : ""
+      }
+    ]
+  },
+  "original" : {
+    "current" : 1,
+    "display" : "2109FE05-700B-4D86-963C-08B091DE5E60",
+    "rawInventoryJSON" : "[{\"Current Space\":{\"id64\":1,\"ManagedSpaceID\":1,\"type\":0,\"uuid\":\"\"},\"Display Identifier\":\"2109FE05-700B-4D86-963C-08B091DE5E60\",\"Spaces\":[{\"id64\":1,\"ManagedSpaceID\":1,\"type\":0,\"uuid\":\"\"}]}]",
+    "records" : [
+      {
+        "id" : 1,
+        "type" : 0,
+        "uuid" : ""
+      }
+    ]
+  },
+  "pendingAdd" : false,
+  "phase" : "cleaned",
+  "repository" : "haohongfei2001-png\/nearpane",
+  "runID" : "46265394743",
+  "schema" : 1
+}

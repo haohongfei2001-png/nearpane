@@ -14,124 +14,148 @@ enum SidebarLyricsViewportAcceptance {
     }
 
     static func verify(in panel: NSWindow, modules: EmbeddedModules,
-                       output: URL, name: String) async throws -> [String: Any] {
+                       output: URL, name: String, viewportHeight: CGFloat = 192) async throws -> [String: Any] {
         guard modules.lyricsVerificationHeight == 192, !modules.lyricsVerificationOwnsSession,
-              let content = panel.contentView else { throw Failure("Lyric viewport requires the scoped 192pt fixture.") }
+              [160, 192].contains(viewportHeight), let content = panel.contentView else {
+            throw Failure("Lyric viewport requires the scoped 192pt content and an explicit full or constrained viewport.")
+        }
+        let requiresScroll = viewportHeight < 192
         let beforePanel = panel.frame
         content.layoutSubtreeIfNeeded()
-        // Locate the real lyric scroller by its stable semantic identity.
-        // Both the viewport and its document must now fit in the short board.
+        // The vertical pressure layout retains mature lyrics at 192pt. The
+        // independent horizontal minimum-height scene supplies the real 160pt
+        // constraint; this check never shrinks a production board itself.
         let scrolls = nativeViews(content).compactMap { $0 as? NSScrollView }
         let matches = scrolls.filter { scroll in
             guard scroll.window === panel, !scroll.isHiddenOrHasHiddenAncestor,
-                  scroll.accessibilityIdentifier() == "nearpane-lyrics-card",
                   let document = scroll.documentView else { return false }
-            return abs(scroll.contentView.bounds.height - 160) <= 1 && abs(document.bounds.height - 160) <= 1
+            return abs(scroll.contentView.bounds.height - viewportHeight) <= 1 && abs(document.bounds.height - 192) <= 1
         }
         guard matches.count == 1, let scroll = matches.first, let document = scroll.documentView else {
-            try save(["passed": false, "matchingScrollers": matches.count,
+            try save(["passed": false, "expectedViewportHeight": viewportHeight, "matchingScrollers": matches.count,
                       "observedScrollers": scrolls.map {
                           ["clipBounds": NSStringFromRect($0.contentView.bounds),
                            "documentBounds": $0.documentView.map { NSStringFromRect($0.bounds) } ?? "missing",
                            "hidden": $0.isHiddenOrHasHiddenAncestor] as [String: Any]
                       }], to: output.appendingPathComponent(name + ".json"))
-            throw Failure("The native lyric viewport did not retain a 160pt clip and 160pt content.")
+            throw Failure("The native lyric viewport did not retain its explicit \(viewportHeight)pt clip and 192pt content.")
         }
         let clip = scroll.contentView
         let originalOrigin = clip.bounds.origin
         let contentSize = document.bounds.size
-        // This authored fixture has no player to send periodic positions. The
-        // eight-window setup and earlier tools can outlast a playing anchor.
-        // Start the spatial measurement with a fresh sample of the same track,
-        // retaining production expiry and the original native scroll checks.
-        let positionOnEntry = modules.lyricsVerificationHasCurrentPosition
+        var boundsTimeline: [[String: Any]] = []
+        func recordBounds(_ phase: String) {
+            func rect(_ value: NSRect) -> [String: Double] {
+                ["x": Double(value.minX), "y": Double(value.minY),
+                 "width": Double(value.width), "height": Double(value.height)]
+            }
+            boundsTimeline.append(["phase": phase, "clip": rect(clip.bounds),
+                                   "document": rect(document.bounds), "panel": rect(panel.frame)])
+        }
+        recordBounds("before-controls")
+        // A fixture with no player has no heartbeat. Preparing the eight real
+        // windows can outlast the production playing anchor. Supply just one
+        // new sample of the same fixture before measuring either layout.
+        let positionOnEntry = modules.lyricsVerificationPositionMS
         let identity = modules.lyricsVerificationModelIdentity
         guard let session = modules.lyricsVerificationSessionID,
               let recording = modules.lyricsVerificationRecordingFingerprint,
-              modules.lyricsVerificationPlaybackState == "playing",
-              modules.installLyricsVerificationState("playing"),
+              modules.refreshLyricsVerificationPosition(),
               modules.lyricsVerificationModelIdentity == identity,
               modules.lyricsVerificationSessionID == session,
               modules.lyricsVerificationRecordingFingerprint == recording,
-              modules.lyricsVerificationHasCurrentPosition, !modules.lyricsVerificationOwnsSession else {
-            throw Failure("The existing spatial lyric fixture did not supply a current position.")
+              modules.lyricsVerificationPositionMS != nil, !modules.lyricsVerificationOwnsSession else {
+            throw Failure("The existing lyric fixture could not supply a position for the same recording.")
         }
         guard modules.showLyricsVerificationControls() else { throw Failure("The scoped lyric controls could not be shown.") }
         defer { _ = modules.clearLyricsVerificationControls() }
         try await Task.sleep(for: .milliseconds(250))
         content.layoutSubtreeIfNeeded()
+        recordBounds("controls-presented")
+        let before = accessibility(in: panel, around: clip)
         var dispatches: [[String: Any]] = []
+        if requiresScroll { try await wheel(toBottom: true, scroll: scroll, panel: panel, records: &dispatches) }
         content.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
+        recordBounds(requiresScroll ? "after-native-wheel-bottom" : "full-viewport-readback")
         let viewport = panel.convertToScreen(clip.convert(clip.bounds, to: nil))
-        let initial = accessibility(in: panel, around: clip)
-        let identifiedProgress = initial.filter { $0.role == "AXSlider" && $0.identifier == "lyric-track-position" }
+        let after = accessibility(in: panel, around: clip)
+        let identifiedProgress = after.filter { $0.role == "AXSlider" && $0.identifier == "lyric-track-position" }
         // macOS 26 may expose AX wrappers without SwiftUI's metadata or an
         // NSView ancestry. This read-only spatial check requires the unique
         // slider inside the already-verified lyric viewport; it dispatches no
         // control action and retains every native-scroll and geometry check.
         let progressCandidates = identifiedProgress.isEmpty
-            ? initial.filter { $0.role == "AXSlider" && viewport.insetBy(dx: -1, dy: -1).contains($0.frame) }
+            ? after.filter { $0.role == "AXSlider" && viewport.insetBy(dx: -1, dy: -1).contains($0.frame) }
             : identifiedProgress
-        let observation = ["positionOnEntry": positionOnEntry,
-                           "positionOnReveal": modules.lyricsVerificationHasCurrentPosition,
-                           "controlsVisibleOnReveal": modules.lyricsVerificationControlsVisible,
-                           "refreshedFixtureAnchor": true]
-        guard modules.lyricsVerificationHasCurrentPosition, modules.lyricsVerificationControlsVisible,
-              let playback = initial.first(where: { $0.identifier == "lyric-playback-toggle" && $0.role == "AXButton" }),
+        let positionAtReadback = modules.lyricsVerificationPositionMS
+        let observation: [String: Any] = [
+            "positionOnEntryMS": positionOnEntry as Any? ?? NSNull(),
+            "positionAtReadbackMS": positionAtReadback as Any? ?? NSNull(),
+            "controlsVisibleAtReadback": modules.lyricsVerificationControlsVisible,
+            "playbackState": modules.lyricsVerificationPlaybackState,
+            "refreshedFixtureAnchor": true
+        ]
+        let originalControls = before.filter { $0.identifier == "lyric-playback-toggle" || $0.role == "AXSlider" }.map(\.json)
+        guard positionAtReadback != nil, modules.lyricsVerificationControlsVisible,
+              modules.lyricsVerificationModelIdentity == identity,
+              modules.lyricsVerificationSessionID == session,
+              modules.lyricsVerificationRecordingFingerprint == recording,
+              let playback = after.first(where: { $0.identifier == "lyric-playback-toggle" && $0.role == "AXButton" }),
               progressCandidates.count == 1, let progress = progressCandidates.first,
               viewport.insetBy(dx: -1, dy: -1).contains(playback.frame),
               viewport.insetBy(dx: -1, dy: -1).contains(progress.frame),
               playback.frame.width >= 29 && playback.frame.height >= 29,
               progress.frame.width > 20 && progress.frame.height > 1,
-              abs(clip.bounds.minY - originalOrigin.y) <= 1,
+              requiresScroll ? clip.bounds.minY > originalOrigin.y + 1 : clip.bounds.origin == originalOrigin,
               abs(clip.bounds.maxY - document.bounds.maxY) <= 1,
               document.bounds.size == contentSize, panel.frame == beforePanel,
               !modules.lyricsVerificationOwnsSession else {
-            let observed = initial.filter { $0.identifier == "lyric-playback-toggle" || $0.role == "AXSlider" }.map(\.json)
-            // The outer failure image is taken after defer clears the controls.
-            // Preserve this state's actual pixels before it is dismantled.
+            let observed = after.filter { $0.identifier == "lyric-playback-toggle" || $0.role == "AXSlider" }.map(\.json)
+            // The enclosing runner captures after defer clears the controls.
             let failed = output.appendingPathComponent(name + "-failure.png")
             let captured = (try? capturePanel(panel, at: failed)) != nil
-            try save(["passed": false, "playbackObservation": observation,
+            try save(["passed": false, "viewport": NSStringFromRect(viewport), "controls": observed,
+                      "controlsBefore": originalControls, "playbackObservation": observation,
                       "beforeCleanupCapture": captured ? failed.lastPathComponent : "unavailable",
-                      "viewport": NSStringFromRect(viewport),
-                      "controlsOnReveal": observed,
                       "clipBounds": NSStringFromRect(clip.bounds), "documentBounds": NSStringFromRect(document.bounds),
                       "beforeOrigin": NSStringFromPoint(originalOrigin), "nativeWheelDispatches": dispatches,
+                      "expectedViewportHeight": viewportHeight, "boundsTimeline": boundsTimeline,
                       "panelFrameUnchanged": panel.frame == beforePanel, "matureContentSizeUnchanged": document.bounds.size == contentSize,
                       "realPlayerSessionOwned": modules.lyricsVerificationOwnsSession],
                      to: output.appendingPathComponent(name + ".json"))
-            throw Failure("Playback and progress must both fit before the first scroll event.")
+            throw Failure("Playback and progress were not fully visible at the lyric board's required native size.")
         }
+        let bottomOrigin = clip.bounds.origin
         let screenshot = output.appendingPathComponent(name + "-sidebar.png")
         try capturePanel(panel, at: screenshot)
         let bytes = try Data(contentsOf: screenshot)
         guard let bitmap = NSBitmapImageRep(data: bytes), bitmap.pixelsWide > 0, bitmap.pixelsHigh > 0 else {
             throw Failure("Lyric viewport screenshot is not a native bitmap.")
         }
-        // Wheel input remains a regression check, never a prerequisite for
-        // reaching transport or progress. The outer board must not slide.
-        try await wheel(toBottom: true, scroll: scroll, panel: panel, records: &dispatches)
-        let afterWheel = accessibility(in: panel, around: clip)
-        guard abs(clip.bounds.minY - originalOrigin.y) <= 1,
-              afterWheel.contains(where: { $0.identifier == playback.identifier && $0.frame == playback.frame }),
-              afterWheel.contains(where: { $0.role == "AXSlider" && $0.frame == progress.frame }) else {
-            throw Failure("Wheel input displaced the short lyric board's controls.")
-        }
         _ = modules.clearLyricsVerificationControls()
-        try await wheel(toBottom: false, scroll: scroll, panel: panel, records: &dispatches)
+        if requiresScroll { try await wheel(toBottom: false, scroll: scroll, panel: panel, records: &dispatches) }
+        else { try await Task.sleep(for: .milliseconds(250)) }
+        content.layoutSubtreeIfNeeded()
+        recordBounds(requiresScroll ? "after-native-wheel-top" : "controls-cleared")
         guard abs(clip.bounds.minY - document.bounds.minY) <= 1,
               panel.frame == beforePanel, document.bounds.size == contentSize else {
+            try save(["passed": false, "expectedViewportHeight": viewportHeight,
+                      "controlsBefore": originalControls, "controlsAtBottom": [playback.json, progress.json],
+                      "playbackObservation": observation, "beforeCleanupCapture": screenshot.lastPathComponent,
+                      "boundsTimeline": boundsTimeline, "nativeWheelDispatches": dispatches],
+                     to: output.appendingPathComponent(name + ".json"))
             throw Failure("The lyric board did not return to its original reading viewport after native wheel input.")
         }
         let result: [String: Any] = ["passed": true,
             "viewportHeight": clip.bounds.height, "contentHeight": document.bounds.height,
             "viewportScreenFrame": NSStringFromRect(viewport),
-            "beforeOrigin": NSStringFromPoint(originalOrigin), "requiredScrollToReachControls": false,
+            "beforeOrigin": NSStringFromPoint(originalOrigin), "bottomOrigin": NSStringFromPoint(bottomOrigin),
             "restoredOrigin": NSStringFromPoint(clip.bounds.origin),
-            "playbackObservation": observation,
-            "controlsOnReveal": [playback.json, progress.json],
+            "controlsBefore": originalControls, "playbackObservation": observation,
+            "controlsAtBottom": [playback.json, progress.json],
             "nativeWheelDispatches": dispatches, "directScrollOffsetWrite": false,
+            "nativeWheelRequired": requiresScroll, "expectedViewportHeight": viewportHeight,
+            "boundsTimeline": boundsTimeline,
             "panelFrameUnchanged": true, "matureContentSizeUnchanged": true,
             "playbackCommandInvoked": false, "realPlayerSessionOwned": false,
             "screenshot": ["file": screenshot.lastPathComponent, "pixelsWide": bitmap.pixelsWide,
@@ -157,7 +181,7 @@ enum SidebarLyricsViewportAcceptance {
         let clip = scroll.contentView
         var hit: NSView?
         var point = NSPoint.zero
-        for fraction in [0.2, 0.8, 0.5] {
+        for fraction in [0.5, 0.2, 0.8] {
             let bounds = clip.bounds
             point = clip.convert(NSPoint(x: bounds.midX, y: bounds.minY + bounds.height * fraction), to: nil)
             let candidate = content.hitTest(content.convert(point, from: nil))

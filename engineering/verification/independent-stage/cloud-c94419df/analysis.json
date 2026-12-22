@@ -1,0 +1,602 @@
+{
+  "schema": 1,
+  "revision": "c94419df3f8e770ff4def17d8251bd6fc64dcc0b",
+  "run": 46288667133,
+  "attempt": 1,
+  "qualificationGranted": false,
+  "controlledPerformanceComparison": false,
+  "lanes": {
+    "fast": {
+      "product": {
+        "status": "UNKNOWN",
+        "reason": "productionRestoreIncomplete",
+        "statusBeforeCleanup": "FAIL",
+        "reasonBeforeCleanup": "realExternalR4ButtonNotAccepted",
+        "actualR4Inputs": 15,
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "FAIL",
+        "cleanup": false,
+        "stageWindowShutdown": {
+          "end": 605.8115586250001,
+          "milliseconds": 38.33766666673455,
+          "released": false,
+          "start": 605.7732209583334
+        },
+        "shutdownReturnReadback": {
+          "confirmed": false,
+          "observations": []
+        },
+        "lastShutdownReturnReadback": {
+          "focus": {
+            "required": false
+          },
+          "readEnd": 609.7325874166667,
+          "readStart": 609.7292287916667,
+          "received": 609.761243,
+          "uptime": 609.761243,
+          "verified": false,
+          "windows": [
+            {
+              "failure": "physicalWindowUnavailableOrChanged",
+              "number": 51,
+              "pid": 13470
+            }
+          ]
+        }
+      },
+      "qualification": {
+        "overall": "INCOMPLETE",
+        "qualificationGranted": false,
+        "R4ProductPath": "UNKNOWN",
+        "applicationExitLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "hostCrashRecovery": "NOT_RUN",
+        "fixtureCleanup": [
+          {
+            "command": "ownedWindowQuit",
+            "exit": 0
+          },
+          {
+            "command": "ownedWindowQuit",
+            "exit": 0
+          }
+        ]
+      },
+      "latency": {
+        "definition": "R4 press to two matching physical readbacks, not final transaction commit",
+        "all": {
+          "samples": 15,
+          "medianMS": 1628.912166666737,
+          "receiptNearestRankP50MS": 1628.912166666737,
+          "maxMS": 2417.0111666667253
+        },
+        "singleton": {
+          "samples": 10,
+          "medianMS": 1731.257979166685,
+          "receiptNearestRankP50MS": 1641.8718333333118,
+          "maxMS": 2417.0111666667253
+        },
+        "coldMS": 2364.803208333342,
+        "warm": {
+          "samples": 9,
+          "medianMS": 1641.8718333333118,
+          "receiptNearestRankP50MS": 1641.8718333333118,
+          "maxMS": 2417.0111666667253
+        },
+        "originalReceipt": {
+          "max": 2417.0111666667253,
+          "measurement": "R4 press to two matching physical readbacks",
+          "p50": 1628.912166666737,
+          "p95": 2417.0111666667253,
+          "samples": 15
+        },
+        "individual": [
+          {
+            "step": "singletonCycle/0",
+            "window": 51,
+            "ms": 2364.803208333342
+          },
+          {
+            "step": "singletonCycle/1",
+            "window": 53,
+            "ms": 1348.073958333316
+          },
+          {
+            "step": "singletonCycle/2",
+            "window": 54,
+            "ms": 1494.2192083333339
+          },
+          {
+            "step": "singletonCycle/3",
+            "window": 51,
+            "ms": 1641.8718333333118
+          },
+          {
+            "step": "singletonCycle/4",
+            "window": 53,
+            "ms": 1496.1222083334178
+          },
+          {
+            "step": "singletonCycle/5",
+            "window": 54,
+            "ms": 1580.4497916666378
+          },
+          {
+            "step": "singletonCycle/6",
+            "window": 51,
+            "ms": 2417.0111666667253
+          },
+          {
+            "step": "singletonCycle/7",
+            "window": 53,
+            "ms": 1820.644125000058
+          },
+          {
+            "step": "singletonCycle/8",
+            "window": 54,
+            "ms": 2041.7049166667312
+          },
+          {
+            "step": "singletonCycle/9",
+            "window": 51,
+            "ms": 2052.8431249999812
+          },
+          {
+            "step": "leaveCombinedGroup",
+            "window": 53,
+            "ms": 1628.912166666737
+          },
+          {
+            "step": "restoreCombinedGroup",
+            "window": 51,
+            "ms": 1465.9408333333204
+          },
+          {
+            "step": "exactMemberWithinCombinedGroup",
+            "window": 54,
+            "ms": 729.3019166667136
+          },
+          {
+            "step": "holdCombinedForSplit",
+            "window": 53,
+            "ms": 1651.345416666686
+          },
+          {
+            "step": "returnAfterSplit",
+            "window": 51,
+            "ms": 1505.1113749999558
+          }
+        ]
+      },
+      "hostTrace": {
+        "sourceArtifactPath": "independent-runtime/runtime/product.stderr.log",
+        "sourceRawBytes": 4096064,
+        "sourceRawSHA256": "2978c8e6cc3429d425c308f9059dcb26416952afb8b4c3411048993082dd4ad0",
+        "completedNativeOperations": {
+          "8": 3,
+          "6": 85,
+          "2": 86,
+          "3": 20,
+          "4": 14,
+          "13": 3
+        },
+        "nativeOperation14Count": 0,
+        "phaseCounts": {
+          "minimize-window-notice": 0,
+          "minimize-notice-pending": 0,
+          "minimize-notice-confirmed": 0,
+          "minimize-notice-read": 0
+        },
+        "swiftCG0SuccessfulFullReadTraceCount": 0
+      },
+      "workers": [
+        {
+          "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-ff3419d3-7951-4d8f-baa1-28e8cb8cebbb.jsonl",
+          "sourceRawSHA256": "b6cb60a304729146114d213b15beccf5898ea452ce5a9ef141c08e3da0d52fb6",
+          "sourceRawBytes": 979735,
+          "generation": "308B4E95-6852-4836-9495-A1BA20BBFF0E",
+          "worker": {
+            "birth": 1795972913306207,
+            "executable": "/Users/runner/work/_temp/independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/Helpers/NearpaneSpacesEngine",
+            "pid": 14433
+          },
+          "closedSourceLine": 2855,
+          "closed": {
+            "event": "spacesWorker",
+            "phase": "closed",
+            "pid": 14433,
+            "parentPID": 14419,
+            "birth": 1795972913306207,
+            "parentBirth": 1795972911082301,
+            "lifecycleNonce": "ff3419d3-7951-4d8f-baa1-28e8cb8cebbb",
+            "engineDestroyed": true,
+            "pendingDrained": true,
+            "transport": 0,
+            "status": 0,
+            "detail": 0,
+            "flags": 0,
+            "owned": 0
+          },
+          "nativeMinimizedEntryCount": 0,
+          "nativePairedCG0SurfaceCount": 0,
+          "miniCompletionCount": 0
+        },
+        {
+          "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-b968f0b9-34be-46d8-b49a-5e43bc44f5be.jsonl",
+          "sourceRawSHA256": "68fb411bdc4c37015c252e138b8bbcb4417b57631b70e731c3a82af0ac3bf837",
+          "sourceRawBytes": 452367,
+          "generation": "3CC67F27-5DA0-472A-AC67-7D9DA5A2782B",
+          "worker": {
+            "birth": 1795972936162738,
+            "executable": "/Users/runner/work/_temp/independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/Helpers/NearpaneSpacesEngine",
+            "pid": 15229
+          },
+          "closedSourceLine": 1375,
+          "closed": {
+            "event": "spacesWorker",
+            "phase": "closed",
+            "pid": 15229,
+            "parentPID": 14419,
+            "birth": 1795972936162738,
+            "parentBirth": 1795972911082301,
+            "lifecycleNonce": "b968f0b9-34be-46d8-b49a-5e43bc44f5be",
+            "engineDestroyed": true,
+            "pendingDrained": true,
+            "transport": 0,
+            "status": 0,
+            "detail": 0,
+            "flags": 0,
+            "owned": 0
+          },
+          "nativeMinimizedEntryCount": 0,
+          "nativePairedCG0SurfaceCount": 0,
+          "miniCompletionCount": 0
+        },
+        {
+          "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-90c38166-b44b-4a29-9678-0c7eaea9bf5a.jsonl",
+          "sourceRawSHA256": "b2213d29e0c5bfe4b49507d0e3d76cfcf661332eafafe57c924638f1beaae6d3",
+          "sourceRawBytes": 247583,
+          "generation": "8DC8DDF9-A592-4EE1-8D0B-0B35C1A0453B",
+          "worker": {
+            "birth": 1795972944562354,
+            "pid": 15473,
+            "executable": "/Users/runner/work/_temp/independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/Helpers/NearpaneSpacesEngine"
+          },
+          "closedSourceLine": 777,
+          "closed": {
+            "event": "spacesWorker",
+            "phase": "closed",
+            "pid": 15473,
+            "parentPID": 14419,
+            "birth": 1795972944562354,
+            "parentBirth": 1795972911082301,
+            "lifecycleNonce": "90c38166-b44b-4a29-9678-0c7eaea9bf5a",
+            "engineDestroyed": true,
+            "pendingDrained": true,
+            "transport": 0,
+            "status": 0,
+            "detail": 0,
+            "flags": 0,
+            "owned": 0
+          },
+          "nativeMinimizedEntryCount": 0,
+          "nativePairedCG0SurfaceCount": 0,
+          "miniCompletionCount": 0
+        }
+      ],
+      "controller": {
+        "result": "PASS",
+        "scope": "Independent ABI controller; not the formal R4 observer route",
+        "sourceArtifactPath": "independent-runtime/runtime/engine.stderr.log",
+        "sourceRawSHA256": "49cff18d4386ebbfcd51f028ec5a3ad898d0fe08ccee6c531eccc5100d8d10ed",
+        "sourceRawBytes": 636430,
+        "miniCompletionCount": 12,
+        "allMiniCompletionCGRecordsPresent": true,
+        "nativePairedCG0SurfaceCount": 0
+      }
+    },
+    "full": {
+      "product": {
+        "status": "UNKNOWN",
+        "reason": "productionRestoreIncomplete",
+        "statusBeforeCleanup": "FAIL",
+        "reasonBeforeCleanup": "realExternalR4ButtonNotAccepted",
+        "actualR4Inputs": 15,
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "FAIL",
+        "cleanup": false,
+        "stageWindowShutdown": {
+          "end": 1038.0874996666666,
+          "milliseconds": 7.685166666533405,
+          "released": true,
+          "start": 1038.0798145
+        },
+        "shutdownReturnReadback": {
+          "confirmed": false,
+          "observations": []
+        },
+        "lastShutdownReturnReadback": {
+          "focus": {
+            "required": false
+          },
+          "readEnd": 1042.0930769166666,
+          "readStart": 1042.083318125,
+          "received": 1042.1160234583333,
+          "uptime": 1042.1160234583333,
+          "verified": false,
+          "windows": [
+            {
+              "failure": "physicalWindowUnavailableOrChanged",
+              "number": 53,
+              "pid": 36636
+            }
+          ]
+        }
+      },
+      "qualification": {
+        "overall": "INCOMPLETE",
+        "qualificationGranted": false,
+        "R4ProductPath": "UNKNOWN",
+        "applicationExitLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "hostCrashRecovery": "NOT_RUN",
+        "fixtureCleanup": [
+          {
+            "command": "ownedWindowQuit",
+            "exit": 0
+          },
+          {
+            "command": "ownedWindowQuit",
+            "exit": 0
+          }
+        ]
+      },
+      "latency": {
+        "definition": "R4 press to two matching physical readbacks, not final transaction commit",
+        "all": {
+          "samples": 15,
+          "medianMS": 1608.6614166666777,
+          "receiptNearestRankP50MS": 1608.6614166666777,
+          "maxMS": 2934.737208333331
+        },
+        "singleton": {
+          "samples": 10,
+          "medianMS": 1601.3066875000277,
+          "receiptNearestRankP50MS": 1593.036958333414,
+          "maxMS": 2934.737208333331
+        },
+        "coldMS": 2934.737208333331,
+        "warm": {
+          "samples": 9,
+          "medianMS": 1593.036958333414,
+          "receiptNearestRankP50MS": 1593.036958333414,
+          "maxMS": 1663.1672916666957
+        },
+        "originalReceipt": {
+          "max": 2934.737208333331,
+          "measurement": "R4 press to two matching physical readbacks",
+          "p50": 1608.6614166666777,
+          "p95": 2934.737208333331,
+          "samples": 15
+        },
+        "individual": [
+          {
+            "step": "singletonCycle/0",
+            "window": 53,
+            "ms": 2934.737208333331
+          },
+          {
+            "step": "singletonCycle/1",
+            "window": 55,
+            "ms": 1396.792208333295
+          },
+          {
+            "step": "singletonCycle/2",
+            "window": 56,
+            "ms": 1656.0035416666778
+          },
+          {
+            "step": "singletonCycle/3",
+            "window": 53,
+            "ms": 1631.5644166667198
+          },
+          {
+            "step": "singletonCycle/4",
+            "window": 55,
+            "ms": 1554.5039583333846
+          },
+          {
+            "step": "singletonCycle/5",
+            "window": 56,
+            "ms": 1663.1672916666957
+          },
+          {
+            "step": "singletonCycle/6",
+            "window": 53,
+            "ms": 1593.036958333414
+          },
+          {
+            "step": "singletonCycle/7",
+            "window": 55,
+            "ms": 1563.7582916666588
+          },
+          {
+            "step": "singletonCycle/8",
+            "window": 56,
+            "ms": 1609.5764166666413
+          },
+          {
+            "step": "singletonCycle/9",
+            "window": 53,
+            "ms": 1371.578500000055
+          },
+          {
+            "step": "leaveCombinedGroup",
+            "window": 55,
+            "ms": 1608.6614166666777
+          },
+          {
+            "step": "restoreCombinedGroup",
+            "window": 53,
+            "ms": 1935.2132916666278
+          },
+          {
+            "step": "exactMemberWithinCombinedGroup",
+            "window": 56,
+            "ms": 1001.7405833333441
+          },
+          {
+            "step": "holdCombinedForSplit",
+            "window": 55,
+            "ms": 2373.538541666676
+          },
+          {
+            "step": "returnAfterSplit",
+            "window": 53,
+            "ms": 1415.7186666667485
+          }
+        ]
+      },
+      "hostTrace": {
+        "sourceArtifactPath": "independent-runtime/runtime/product.stderr.log",
+        "sourceRawBytes": 4267774,
+        "sourceRawSHA256": "0dd4c3f52577e1eb0b0567700028b60b3d3097b640c8d250c05c1fbabf242ccf",
+        "completedNativeOperations": {
+          "8": 3,
+          "6": 85,
+          "2": 86,
+          "3": 20,
+          "4": 14,
+          "13": 3
+        },
+        "nativeOperation14Count": 0,
+        "phaseCounts": {
+          "minimize-window-notice": 1,
+          "minimize-notice-pending": 1,
+          "minimize-notice-confirmed": 0,
+          "minimize-notice-read": 1
+        },
+        "swiftCG0SuccessfulFullReadTraceCount": 0
+      },
+      "workers": [
+        {
+          "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-dd35b228-e262-4f3f-b212-d0933794f9fa.jsonl",
+          "sourceRawSHA256": "8082b2ecf95f8e00825836664082b0ee7f7551b5cac9e7b63f9f7f8ad383f528",
+          "sourceRawBytes": 466946,
+          "generation": "93E8BA7F-4CC8-49CA-8FA9-F42E64BE3EB0",
+          "worker": {
+            "birth": 1795973464659350,
+            "pid": 38601,
+            "executable": "/Users/runner/work/_temp/independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/Helpers/NearpaneSpacesEngine"
+          },
+          "closedSourceLine": 1411,
+          "closed": {
+            "event": "spacesWorker",
+            "phase": "closed",
+            "pid": 38601,
+            "parentPID": 37768,
+            "birth": 1795973464659350,
+            "parentBirth": 1795973441370977,
+            "lifecycleNonce": "dd35b228-e262-4f3f-b212-d0933794f9fa",
+            "engineDestroyed": true,
+            "pendingDrained": true,
+            "transport": 0,
+            "status": 0,
+            "detail": 0,
+            "flags": 0,
+            "owned": 0
+          },
+          "nativeMinimizedEntryCount": 0,
+          "nativePairedCG0SurfaceCount": 0,
+          "miniCompletionCount": 0
+        },
+        {
+          "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-ee20b6b1-62cb-4759-ab65-94cc02e8d20b.jsonl",
+          "sourceRawSHA256": "3b44b742be6e0785318cd58c73296bd26b62b5e0d24ce9a6603592c25adcd7f1",
+          "sourceRawBytes": 954287,
+          "generation": "CDD35776-E2FE-4608-AE11-C288396F5B2D",
+          "worker": {
+            "birth": 1795973443541555,
+            "executable": "/Users/runner/work/_temp/independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/Helpers/NearpaneSpacesEngine",
+            "pid": 37778
+          },
+          "closedSourceLine": 2777,
+          "closed": {
+            "event": "spacesWorker",
+            "phase": "closed",
+            "pid": 37778,
+            "parentPID": 37768,
+            "birth": 1795973443541555,
+            "parentBirth": 1795973441370977,
+            "lifecycleNonce": "ee20b6b1-62cb-4759-ab65-94cc02e8d20b",
+            "engineDestroyed": true,
+            "pendingDrained": true,
+            "transport": 0,
+            "status": 0,
+            "detail": 0,
+            "flags": 0,
+            "owned": 0
+          },
+          "nativeMinimizedEntryCount": 0,
+          "nativePairedCG0SurfaceCount": 0,
+          "miniCompletionCount": 0
+        },
+        {
+          "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-7443f274-e000-4f69-a6aa-2d773f56612f.jsonl",
+          "sourceRawSHA256": "b7b6f79b2246d11cd969cb311c5224055b1b6d8ec48b05d15d78ecc04684128e",
+          "sourceRawBytes": 256406,
+          "generation": "CE5BC065-2208-4B73-AD93-A5D9C219B6D9",
+          "worker": {
+            "pid": 38920,
+            "executable": "/Users/runner/work/_temp/independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/Helpers/NearpaneSpacesEngine",
+            "birth": 1795973474828368
+          },
+          "closedSourceLine": 794,
+          "closed": {
+            "event": "spacesWorker",
+            "phase": "closed",
+            "pid": 38920,
+            "parentPID": 37768,
+            "birth": 1795973474828368,
+            "parentBirth": 1795973441370977,
+            "lifecycleNonce": "7443f274-e000-4f69-a6aa-2d773f56612f",
+            "engineDestroyed": true,
+            "pendingDrained": true,
+            "transport": 0,
+            "status": 0,
+            "detail": 0,
+            "flags": 0,
+            "owned": 0
+          },
+          "nativeMinimizedEntryCount": 0,
+          "nativePairedCG0SurfaceCount": 0,
+          "miniCompletionCount": 0
+        }
+      ],
+      "controller": {
+        "result": "PASS",
+        "scope": "Independent ABI controller; not the formal R4 observer route",
+        "sourceArtifactPath": "independent-runtime/runtime/engine.stderr.log",
+        "sourceRawSHA256": "1c39ff4172da5c7184fe73a0222b2898ea7323aaf641db972af86771e747dd81",
+        "sourceRawBytes": 624337,
+        "miniCompletionCount": 11,
+        "allMiniCompletionCGRecordsPresent": true,
+        "nativePairedCG0SurfaceCount": 0
+      }
+    }
+  },
+  "fullSource": {
+    "status": "PASS",
+    "swiftTestcases": 429,
+    "swiftPassed": 428,
+    "swiftSkipped": 1,
+    "swiftFailures": 0,
+    "rustPassed": 191
+  },
+  "limits": [
+    "No paired native CG0 minimized surface invocation occurred in the product workers or independent controller.",
+    "FULL observer read returned observed/minimized true after takeover; its CG row count was not logged, so its Swift helper branch cannot be inferred.",
+    "Neither lane records previous/current topology geometry; the changed field and cause are unknown.",
+    "No controlled latency gain or Guardian/crash qualification is granted."
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "cleanup" : false,
+  "mode" : "home",
+  "nonce" : "52c2faa7-bf9d-434a-8c70-670eea05fb8f",
+  "observations" : [
+    {
+      "hostUnchanged" : true,
+      "observedSpaceInventory" : [
+        1,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        11,
+        12,
+        20
+      ],
+      "originalInventoryRestored" : false,
+      "uptime" : 802.99131825000006,
+      "verified" : false,
+      "windows" : [
+        {
+          "birth" : 1796070500690321,
+          "expectedOnScreen" : true,
+          "expectedSpace" : 12,
+          "foreignProcess" : true,
+          "geometryPreserved" : true,
+          "identityMatches" : true,
+          "number" : 51,
+          "onScreen" : 1,
+          "pid" : 19477,
+          "spaceContainsWindow" : true,
+          "verified" : true,
+          "windowSpace" : 12,
+          "windowSpaceCount" : 1
+        },
+        {
+          "birth" : 1796070500690321,
+          "expectedOnScreen" : true,
+          "expectedSpace" : 12,
+          "foreignProcess" : true,
+          "geometryPreserved" : true,
+          "identityMatches" : true,
+          "number" : 53,
+          "onScreen" : 1,
+          "pid" : 19477,
+          "spaceContainsWindow" : true,
+          "verified" : true,
+          "windowSpace" : 12,
+          "windowSpaceCount" : 1
+        },
+        {
+          "birth" : 1796070501947101,
+          "expectedOnScreen" : true,
+          "expectedSpace" : 12,
+          "foreignProcess" : true,
+          "geometryPreserved" : true,
+          "identityMatches" : true,
+          "number" : 54,
+          "onScreen" : 1,
+          "pid" : 19480,
+          "spaceContainsWindow" : true,
+          "verified" : true,
+          "windowSpace" : 12,
+          "windowSpaceCount" : 1
+        }
+      ],
+      "worker" : {
+        "requested" : 0
+      }
+    }
+  ],
+  "qualificationGranted" : false,
+  "schema" : 1,
+  "status" : "UNKNOWN",
+  "unmatchedInventoryDiagnostic" : {
+    "closing" : [
+      1,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      11,
+      12,
+      20
+    ],
+    "extraDetails" : [
+      {
+        "enrolledOccupants" : [
+
+        ],
+        "occupantCountRead" : 2,
+        "space" : 20,
+        "type" : 3,
+        "typeRead" : 1
+      }
+    ],
+    "opening" : [
+      1,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      11,
+      12,
+      20
+    ],
+    "sameAsFailedObservation" : 1,
+    "windowWrites" : 0
+  },
+  "windowWrites" : 0
+}

@@ -9,6 +9,32 @@ import Testing
 }
 
 @MainActor struct PanelSizeDraftTests {
+    @Test func verticalPressureFixtureAdmitsBothFileRowsAndOneWholeGroupAfterStowing() throws {
+        let screen = ScreenGeometry(id: "hosted", frame: .init(width: 1280, height: 720),
+                                    visibleFrame: .init(width: 1280, height: 615))
+        let order = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.memo,
+                     BuiltinCatalog.clock, BuiltinCatalog.desktop]
+        let usage = SidebarUsageState(voiceInUse: true, trayHasContent: true)
+        for edge in [SurfaceEdge.left, .right] {
+            var settings = DisplaySettings()
+            settings.edge = edge
+            settings.measures[.panelWidth] = .init(360, .points)
+            let available = try #require(settings.applyingWorkbenchVisualPolicy().panel(on: screen, fallbackEdge: edge))
+            let layouts = [0, 3, 8, 0].map { count in
+                LayoutComposer.compose(width: available.width, height: available.height, pinnedCount: 0,
+                    expanded: false, settings: settings, trayRows: 2, notesHeight: 108,
+                    toolOrder: order, edge: edge, spaceCount: count, usage: usage)
+            }
+            #expect(layouts.map { $0.screenshots.height } == [144, 76, 76, 144])
+            #expect(layouts.map { $0.additionalTools[BuiltinCatalog.memo]?.height } == [108, 80, 80, 108])
+            #expect(layouts.allSatisfy { $0.voice.height == 144 && $0.contentHeight <= available.height })
+            for layout in layouts[1...2] {
+                #expect(layout.windowArea.height >= layout.spaceCardSize.height)
+                #expect(layout.windowArea.y + layout.windowArea.height <= available.height)
+            }
+        }
+    }
+
     @Test func allWorkbenchModulesUseTheSameFittedGeometryAndPausedVoiceState() throws {
         let frame = SurfaceRect(width: 1440, height: 832)
         let screen = ScreenGeometry(id: "workbench", frame: frame, visibleFrame: frame)

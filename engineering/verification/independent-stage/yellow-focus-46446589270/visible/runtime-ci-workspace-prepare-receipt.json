@@ -1,0 +1,25 @@
+{
+  "cleanup": false,
+  "created": {
+    "id": 19,
+    "type": 0,
+    "uuid": "4C00DF79-EA51-9A49-7DAA-FD55B5C8578E"
+  },
+  "current": 19,
+  "currentHasSystemUUID": true,
+  "directWindowOperations": 0,
+  "lastRecordedStep": "observed:missionControlStablyClosedAtEntry",
+  "originalCurrent": 1,
+  "phase": "readyCreated",
+  "physicalGestureClaimed": false,
+  "process": {
+    "exit": 0,
+    "log": "ci-workspace-prepare.log",
+    "status": "PASS",
+    "stderr": "ci-workspace-prepare.stderr.log"
+  },
+  "qualificationGranted": false,
+  "schema": 1,
+  "status": "READY",
+  "systemInputs": 6
+}

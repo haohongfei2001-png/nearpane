@@ -1,0 +1,37 @@
+{
+  "artifact": {
+    "id": 15440101659,
+    "sha256": "ffaddabb19fac7fccc15bd0fc2db9bd92829020780e2cfcaf9aaf450220981ac"
+  },
+  "diagnosis": "The original non-truncated 34-node main window on the normal initial Modules section had none of the secondary update-page controls. In the released 101 SettingsView, main-nav-settings opens the only section containing settings-nav-app. The enrolled historical native UI measurement also used these two actions in order.",
+  "facts": {
+    "birthMicros": 526696,
+    "birthSeconds": 1796086510,
+    "bounds": [
+      52,
+      31,
+      920,
+      674
+    ],
+    "cdhash": "721461bdc478e7817cd15bf5113e0474945d592f",
+    "nodes": 34,
+    "normalExit": 0,
+    "pid": 2243,
+    "stopped": true,
+    "uiPermission": {
+      "accessibility": true,
+      "rc": 0,
+      "reason": null,
+      "screenCapture": true
+    },
+    "window": 34,
+    "writer": [
+      2243
+    ]
+  },
+  "harness": "4a3a35b571f06645599f1d25ead18518ed7050fb",
+  "run": 46548954019,
+  "scope": "100 signed Host startup and window diagnostic only",
+  "status": "OBSERVED",
+  "upgradeQualification": false
+}

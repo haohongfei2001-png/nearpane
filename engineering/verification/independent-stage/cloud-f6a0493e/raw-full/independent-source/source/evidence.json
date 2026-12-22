@@ -1,0 +1,6 @@
+{
+  "exit": 0,
+  "log": "evidence.log",
+  "status": "PASS",
+  "stderr": "evidence.stderr.log"
+}

@@ -1,0 +1,67 @@
+{
+  "app-notary.json": {
+    "originalSHA256": "ac2ec574a8adbf90119d69874e4091373b5eb939c6d931e64d5559c80bfd5b8e",
+    "receipt": {
+      "archiveSHA256": "0a9c53c0d2261fd25783faf9625dd0901e5c8ec445670a4e1450d2a0233ad4f5",
+      "id": "f8de8c46-5a2b-4a2b-ab2c-61637ffe4139",
+      "message": "Processing complete",
+      "status": "Accepted"
+    }
+  },
+  "engineering-baseline.json": {
+    "originalSHA256": "0c26333ad1c27dc645362f40fe31f71a0f9b7f0b381c07e0d549aa9bc0b69795",
+    "receipt": {
+      "appLaunches": 0,
+      "archiveSHA256": "f73cba4e2cc258960c2f35ce3acb22ff2cb0a1c618f7119e2bc6299ea3be5f46",
+      "build": 100,
+      "bundleIdentifier": "com.holdsnow.nearpane.alpha",
+      "bundleTreeSHA256": "abdb16a0cb7a249181f6dbb7d0a0e13d475da930a410e3e75f4d23776f9159c1",
+      "catalogSHA256": "b1568b364a89f15e28dcd2edf5095c0a66d31fc3ce29f3133e1c1545cf12db35",
+      "compiledHostSHA256": "3c0ce199b1f0e82a587eeddc6e11aec068318661b55db479ec3816d8055d6dce",
+      "doNotPublish": true,
+      "feedBoundInSignedInfoOnly": true,
+      "feedSHA256": "c33cee67e9ee146b24f54f5187ef74060e8a505531913a5fbb2fa590805ebc61",
+      "gatekeeper": "ACCEPTED_NOTARIZED_DEVELOPER_ID",
+      "notAReleaseCandidate": true,
+      "notarization": "Accepted",
+      "notaryID": "f8de8c46-5a2b-4a2b-ab2c-61637ffe4139",
+      "packageResolvedSHA256": "776c986e713e5b56499c7d73e78775a361b847908426eef42b19ad61dd581b2d",
+      "productionOutputUnchanged": true,
+      "scope": "PRIVATE_ENGINEERING_R4_SPARKLE",
+      "signedHostSHA256": "8780747603b428928942a9fcd4236261eb7a564862f7c9b4bf7ec3af411ce514",
+      "sourceDirectoryMode": "0700",
+      "sourceRestoredClean": true,
+      "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+      "staple": "VALID",
+      "targetSource": "e8b83b9bc78c4889538839c9e39c80f564a562e2",
+      "targetZIP": "2cb139bae0e4daa9035e9412cd3a66d6887c083c2a573d4d695d0cd55cf13ac0",
+      "updateAcceptance": "NOT_RUN",
+      "version": "0.0.0"
+    }
+  },
+  "private-feed-ready.json": {
+    "originalSHA256": "69b75bca506a39df585b6961f208686d79a96ba51cb1307bd37a0b01be26cab2",
+    "receipt": {
+      "applicationStarted": false,
+      "buildPerformed": false,
+      "feedAssetID": 815169640,
+      "feedBytes": 2323,
+      "feedHTTPSReadback": "PASS_EXACT_BYTES",
+      "feedSHA256": "7a1edb350cb1895a8c5b3498d78293c465021c9cb53113232db5ec09b4a2b8b5",
+      "feedURLExpiresAt": "2026-12-01T01:09:38+00:00",
+      "installationPerformed": false,
+      "releaseID": 464108058,
+      "releaseQualification": "HOLD",
+      "repository": "haohongfei2001-png/nearpane",
+      "scope": "private_engineering_feed_ready_not_update_acceptance",
+      "signedURLsStoredPrivately": true,
+      "sourceRevision": "e8b83b9bc78c4889538839c9e39c80f564a562e2",
+      "targetAssetID": 815046772,
+      "targetBytes": 30985958,
+      "targetHTTPSReadback": "PASS_EXACT_BYTES",
+      "targetSHA256": "2cb139bae0e4daa9035e9412cd3a66d6887c083c2a573d4d695d0cd55cf13ac0",
+      "targetStillDraft": true,
+      "targetURLExpiresAt": "2026-12-01T01:34:28+00:00"
+    }
+  }
+}

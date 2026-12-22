@@ -1,0 +1,196 @@
+{
+  "activeDisplayCount" : 2,
+  "allSpaceCount" : 19,
+  "allSpaceIDs" : [
+    7251,
+    7251,
+    7105,
+    7104,
+    7103,
+    7102,
+    7101,
+    654,
+    38,
+    31,
+    19,
+    18,
+    17,
+    14,
+    12,
+    11,
+    10,
+    9,
+    4
+  ],
+  "appKitScreens" : [
+    [
+      0,
+      0,
+      1920,
+      1080
+    ],
+    [
+      -800,
+      -200,
+      800,
+      1280
+    ]
+  ],
+  "applicationRunning" : true,
+  "checkedInventoryCount" : 19,
+  "connection" : 3056255,
+  "desktopReadCount" : 3,
+  "desktops" : [
+    {
+      "current" : 1,
+      "id" : 4,
+      "type" : 0
+    },
+    {
+      "current" : 0,
+      "id" : 7251,
+      "type" : 4
+    },
+    {
+      "current" : 1,
+      "id" : 7103,
+      "type" : 0
+    }
+  ],
+  "mainDisplay" : 3,
+  "mainDisplayBounds" : [
+    0,
+    0,
+    1920,
+    1080
+  ],
+  "mainDisplayMirrored" : false,
+  "mainDisplayUUID" : "3CABDCB3-3795-41D2-9FFD-27A521ADD5F8",
+  "onlineDisplayCount" : 2,
+  "ordinaryCurrentCount" : 2,
+  "qualificationGranted" : false,
+  "rawManagedDisplays" : [
+    {
+      "current" : {
+        "id64" : {
+          "class" : "__NSCFNumber",
+          "value" : 4
+        },
+        "ManagedSpaceID" : {
+          "class" : "__NSCFNumber",
+          "value" : 4
+        },
+        "type" : {
+          "class" : "__NSCFNumber",
+          "value" : 0
+        },
+        "uuid" : {
+          "class" : "__NSCFString",
+          "value" : "0695C8A7-8344-4AEC-A780-2FE0562E63B9"
+        }
+      },
+      "directCurrentID" : 4,
+      "displayIdentifier" : "3CABDCB3-3795-41D2-9FFD-27A521ADD5F8",
+      "spaces" : [
+        {
+          "id64" : {
+            "class" : "__NSCFNumber",
+            "value" : 4
+          },
+          "ManagedSpaceID" : {
+            "class" : "__NSCFNumber",
+            "value" : 4
+          },
+          "type" : {
+            "class" : "__NSCFNumber",
+            "value" : 0
+          },
+          "uuid" : {
+            "class" : "__NSCFString",
+            "value" : "0695C8A7-8344-4AEC-A780-2FE0562E63B9"
+          }
+        },
+        {
+          "id64" : {
+            "class" : "__NSCFNumber",
+            "value" : 7251
+          },
+          "ManagedSpaceID" : {
+            "class" : "__NSCFNumber",
+            "value" : 7251
+          },
+          "type" : {
+            "class" : "__NSCFNumber",
+            "value" : 4
+          },
+          "uuid" : {
+            "class" : "__NSCFString",
+            "value" : "DBA82748-F63A-44B7-9100-C15856DBDA32"
+          }
+        }
+      ]
+    },
+    {
+      "current" : {
+        "id64" : {
+          "class" : "__NSCFNumber",
+          "value" : 7103
+        },
+        "ManagedSpaceID" : {
+          "class" : "__NSCFNumber",
+          "value" : 7103
+        },
+        "type" : {
+          "class" : "__NSCFNumber",
+          "value" : 0
+        },
+        "uuid" : {
+          "class" : "__NSCFString",
+          "value" : "F99A62D2-6A03-4710-9765-DFBA4270BCFA"
+        }
+      },
+      "directCurrentID" : 7103,
+      "displayIdentifier" : "C92BDE5E-0D5D-4811-8EF2-04EE7B99A3A9",
+      "spaces" : [
+        {
+          "id64" : {
+            "class" : "__NSCFNumber",
+            "value" : 7103
+          },
+          "ManagedSpaceID" : {
+            "class" : "__NSCFNumber",
+            "value" : 7103
+          },
+          "type" : {
+            "class" : "__NSCFNumber",
+            "value" : 0
+          },
+          "uuid" : {
+            "class" : "__NSCFString",
+            "value" : "F99A62D2-6A03-4710-9765-DFBA4270BCFA"
+          }
+        }
+      ]
+    }
+  ],
+  "rawManagedReadable" : true,
+  "schema" : 1,
+  "session" : {
+    "loginDone" : true,
+    "onConsole" : true,
+    "userID" : 501
+  },
+  "symbols" : 7,
+  "systemProcesses" : [
+    {
+      "bundleIdentifier" : "com.apple.WindowManager",
+      "pid" : 647
+    },
+    {
+      "bundleIdentifier" : "com.apple.dock",
+      "pid" : 697
+    }
+  ],
+  "uid" : 501,
+  "windowWrites" : 0
+}

@@ -1,0 +1,59 @@
+{
+  "attempt" : "1",
+  "boot" : "12F70030-20F4-4DBF-B795-E642FCC152BC",
+  "events" : [
+    {
+      "operation" : "intent:launchFinder",
+      "uptime" : 420.2159166666667
+    },
+    {
+      "operation" : "issued:launchFinder",
+      "uptime" : 420.44836929166667
+    },
+    {
+      "operation" : "intent:openMissionControl",
+      "uptime" : 420.751189
+    },
+    {
+      "operation" : "issued:openMissionControl",
+      "uptime" : 420.94215295833334
+    },
+    {
+      "operation" : "intent:closeMissionControl",
+      "uptime" : 421.0137569583334
+    },
+    {
+      "operation" : "issued:closeMissionControl",
+      "uptime" : 421.1346950416667
+    }
+  ],
+  "latest" : {
+    "current" : 1,
+    "display" : "2109FE05-700B-4D86-963C-08B091DE5E60",
+    "rawInventoryJSON" : "[{\"Current Space\":{\"id64\":1,\"ManagedSpaceID\":1,\"type\":0,\"uuid\":\"\"},\"Display Identifier\":\"2109FE05-700B-4D86-963C-08B091DE5E60\",\"Spaces\":[{\"id64\":1,\"ManagedSpaceID\":1,\"type\":0,\"uuid\":\"\"}]}]",
+    "records" : [
+      {
+        "id" : 1,
+        "type" : 0,
+        "uuid" : ""
+      }
+    ]
+  },
+  "original" : {
+    "current" : 1,
+    "display" : "2109FE05-700B-4D86-963C-08B091DE5E60",
+    "rawInventoryJSON" : "[{\"Current Space\":{\"id64\":1,\"ManagedSpaceID\":1,\"type\":0,\"uuid\":\"\"},\"Display Identifier\":\"2109FE05-700B-4D86-963C-08B091DE5E60\",\"Spaces\":[{\"id64\":1,\"ManagedSpaceID\":1,\"type\":0,\"uuid\":\"\"}]}]",
+    "records" : [
+      {
+        "id" : 1,
+        "type" : 0,
+        "uuid" : ""
+      }
+    ]
+  },
+  "pendingAdd" : false,
+  "phase" : "cleaned",
+  "repository" : "haohongfei2001-png\/nearpane",
+  "runID" : "46265394743",
+  "schema" : 1
+}

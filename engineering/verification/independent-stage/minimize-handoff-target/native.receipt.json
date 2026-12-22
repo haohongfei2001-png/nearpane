@@ -1,0 +1,229 @@
+{
+  "base": "f3bc9acaa0a6eb45b0784f0de1510b9335d58d0f",
+  "exitCode": 0,
+  "elapsedSeconds": 51.84631896018982,
+  "error": null,
+  "steps": [
+    {
+      "name": "c-build",
+      "command": [
+        "xcrun",
+        "clang",
+        "-std=gnu11",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "scripts/acceptance/independent-stage/minimized-surface-selftest.c",
+        "-o",
+        "/tmp/nearpane-pr16-minimized-surface-selftest"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 0.22640013694763184,
+      "logPath": "/tmp/nearpane-pr16-minimized-native-ci.c-build.log",
+      "logSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logBytes": 0
+    },
+    {
+      "name": "c-proof",
+      "command": [
+        "/tmp/nearpane-pr16-minimized-surface-selftest"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 0.5187110900878906,
+      "logPath": "/tmp/nearpane-pr16-minimized-native-ci.c-proof.log",
+      "logSHA256": "c61b3eb00c7c3fd8b923da9e98226ddb7b31c8a3549ffba816b5c5fd10509b8c",
+      "logBytes": 48
+    },
+    {
+      "name": "rust",
+      "command": [
+        "cargo",
+        "test",
+        "--manifest-path",
+        "Engine/nearpane-window-engine/Cargo.toml",
+        "--locked",
+        "--offline",
+        "--no-default-features",
+        "--features",
+        "corner,spaces,isolated-fixtures"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 16.727570295333862,
+      "logPath": "/tmp/nearpane-pr16-minimized-native-ci.rust.log",
+      "logSHA256": "df2596c6ef830e83589a58946bf5ff5144700e922cd2f658505ae97f73b7a5a4",
+      "logBytes": 26002,
+      "testResults": [
+        {
+          "passed": 191,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "name": "archive",
+      "command": [
+        "bash",
+        "scripts/build-window-engine.sh"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 12.48563289642334,
+      "logPath": "/tmp/nearpane-pr16-minimized-native-ci.archive.log",
+      "logSHA256": "5fdc981ed8107127763056487c50666d345abb19ce76babb0e9aa771eab42202",
+      "logBytes": 7119
+    },
+    {
+      "name": "worker-build",
+      "command": [
+        "bash",
+        "Engine/nearpane-window-engine/build-spaces-worker.sh",
+        "/tmp/nearpane-pr16-minimized-worker",
+        "/private/tmp/nearpane-pr16-20261129-e070/build/standalone.pr16-native/cache/window-engine/aarch64-apple-darwin/f4d026c7ae5e866d943d89c18995f5fe2a2526da1fde381d860d909b7d4cb83f/libnearpane_window_engine.a"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 1.3377809524536133,
+      "logPath": "/tmp/nearpane-pr16-minimized-native-ci.worker-build.log",
+      "logSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logBytes": 0
+    },
+    {
+      "name": "worker-protocol",
+      "command": [
+        "/tmp/nearpane-pr16-minimized-worker",
+        "--protocol-selftest"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 0.5089941024780273,
+      "logPath": "/tmp/nearpane-pr16-minimized-native-ci.worker-protocol.log",
+      "logSHA256": "00c2354acce6916e6fd781f402a4ddf257f6aca1391dd98419661e7eb59899e6",
+      "logBytes": 75
+    },
+    {
+      "name": "swift",
+      "command": [
+        "bash",
+        "scripts/test.sh",
+        "--jobs",
+        "4",
+        "--filter",
+        "IndependentStage|StageGroup|StageWindow|StageHost|EngineABI|NativeMinimize|AppleStageMinimize|OrdinaryDesktopMembership|StageCreationFocus|StagePhysicalReadBatch|SpaceInventory|OverviewWindowOrderTests|SpacesWorkerLifecycleTests|NativeSidebarNavigationTests|DesktopPreviewContinuityTests|DesktopReaderFrameTests|DesktopOverviewReaderTests|MissionControlReaderSchedulingTests|SystemWindowDispatchTests",
+        "--xunit-output",
+        "/tmp/nearpane-pr16-minimized-linked-swift.xml"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 20.037177801132202,
+      "logPath": "/tmp/nearpane-pr16-minimized-native-ci.swift.log",
+      "logSHA256": "b13a88a5e0417bf6bebc5471f5c1f286d412968fba1544b711167a9b09a65d20",
+      "logBytes": 163944,
+      "counts": {
+        "tests": 429,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 1
+      }
+    }
+  ],
+  "files": [
+    {
+      "path": "Sources/NearpaneCore/StageGroupCoordinator.swift",
+      "sha256": "938f1a903f51f64629d9979bc891e3619cacf2e6ce5b0fe147832d8b35f3513f",
+      "afterSHA256": "938f1a903f51f64629d9979bc891e3619cacf2e6ce5b0fe147832d8b35f3513f"
+    },
+    {
+      "path": "Sources/NearpaneCore/StageWindowEngine.swift",
+      "sha256": "8a68170659a2770da3e4cdce1366a2ca8125be0627f60740b78d6921bedaeeef",
+      "afterSHA256": "8a68170659a2770da3e4cdce1366a2ca8125be0627f60740b78d6921bedaeeef"
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/StageHostWindow.swift",
+      "sha256": "f0bcb274f2210b845602b360f2d5a7a4ef82b59c42c5bd10e131271626e94a1b",
+      "afterSHA256": "f0bcb274f2210b845602b360f2d5a7a4ef82b59c42c5bd10e131271626e94a1b"
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/StageWindowPhysicalReader.swift",
+      "sha256": "0bcb4cc923bbf5361c876a2b073f19bbe3337863225d41064eaf7889eb5824c8",
+      "afterSHA256": "0bcb4cc923bbf5361c876a2b073f19bbe3337863225d41064eaf7889eb5824c8"
+    },
+    {
+      "path": "Sources/NearpaneUI/IndependentStageMinimizeObserver.swift",
+      "sha256": "b3faa929168b1b11a48bb92e04777bdddbd5b4d83bc4810d27982d21ebe9ab8f",
+      "afterSHA256": "b3faa929168b1b11a48bb92e04777bdddbd5b4d83bc4810d27982d21ebe9ab8f"
+    },
+    {
+      "path": "Sources/NearpaneUI/StageWindowEngineHost.swift",
+      "sha256": "0be3df65b68d2f45f16ee02cfbb1ca6d97b1f6585542adfef30986851823002e",
+      "afterSHA256": "0be3df65b68d2f45f16ee02cfbb1ca6d97b1f6585542adfef30986851823002e"
+    },
+    {
+      "path": "Sources/NearpaneUI/StageWindowEngineWitness.swift",
+      "sha256": "96fefdd3366ec903905dd2ee1bb404990a04e388c981fda436ed469d3e285986",
+      "afterSHA256": "96fefdd3366ec903905dd2ee1bb404990a04e388c981fda436ed469d3e285986"
+    },
+    {
+      "path": "Tests/NearpaneCoreTests/StageWindowEngineTests.swift",
+      "sha256": "4316fcf4c9ec8ecbf721828b388c72ddd9ef64274a4837e07fedefe52bc7e1b8",
+      "afterSHA256": "4316fcf4c9ec8ecbf721828b388c72ddd9ef64274a4837e07fedefe52bc7e1b8"
+    },
+    {
+      "path": "Tests/NearpaneOrdinaryWindowControllerTests/StageHostMinimizedPhysicalReadTests.swift",
+      "sha256": "73a5d37d45cadde6e11093303d686c6c9193eeda77b1c93ec45fbb0f21bbf46b",
+      "afterSHA256": "73a5d37d45cadde6e11093303d686c6c9193eeda77b1c93ec45fbb0f21bbf46b"
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageWindowEngineWitnessTests.swift",
+      "sha256": "b051c5515e60da3de7f7fe576455c15b437f9377c93aa11357affd58baf57bbd",
+      "afterSHA256": "b051c5515e60da3de7f7fe576455c15b437f9377c93aa11357affd58baf57bbd"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/build.rs",
+      "sha256": "3722e15e0f2f42968520b4173da3a0a3c1e6ee632c6bbfe1a5d8eadf25bb9982",
+      "afterSHA256": "3722e15e0f2f42968520b4173da3a0a3c1e6ee632c6bbfe1a5d8eadf25bb9982"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/mod.rs",
+      "sha256": "01dc6976a06132eb7d8f7ba91976b611a227543fd535331e48ca159cc23828b5",
+      "afterSHA256": "01dc6976a06132eb7d8f7ba91976b611a227543fd535331e48ca159cc23828b5"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/platform.h",
+      "sha256": "d936efca66e36a40f76b0a0caf3a146a2f3199ccc74bba7fa9b5c6185ef06424",
+      "afterSHA256": "d936efca66e36a40f76b0a0caf3a146a2f3199ccc74bba7fa9b5c6185ef06424"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/platform.m",
+      "sha256": "a5d3ea9ebfcc7bee48569b0aba45f8c56798cccac866fe03687a9373751c83be",
+      "afterSHA256": "a5d3ea9ebfcc7bee48569b0aba45f8c56798cccac866fe03687a9373751c83be"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/system.rs",
+      "sha256": "4c3d2ad3bcb02ab1863ca840d91b43e365ddcbbd53fa5f9df5e8e2e215ab3a41",
+      "afterSHA256": "4c3d2ad3bcb02ab1863ca840d91b43e365ddcbbd53fa5f9df5e8e2e215ab3a41"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/minimized-surface.h",
+      "sha256": "caac18294454d0460b7c8ad8e7505201b713a5a3ac3c2ad683f828e4d4e4d51d",
+      "afterSHA256": "caac18294454d0460b7c8ad8e7505201b713a5a3ac3c2ad683f828e4d4e4d51d"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/tests.rs",
+      "sha256": "b2ad3938e8ea556c1d3645adb6dc6cf5c6b0e60393af86116bb217fb74ed0b65",
+      "afterSHA256": "b2ad3938e8ea556c1d3645adb6dc6cf5c6b0e60393af86116bb217fb74ed0b65"
+    },
+    {
+      "path": "scripts/acceptance/independent-stage/run.py",
+      "sha256": "0842be7f6fe9d3a9611c0ec17c3a63b140180208f8501fa02e1a914c9dc41946",
+      "afterSHA256": "0842be7f6fe9d3a9611c0ec17c3a63b140180208f8501fa02e1a914c9dc41946"
+    },
+    {
+      "path": "scripts/acceptance/independent-stage/minimized-surface-selftest.c",
+      "sha256": "3e3b7c5e804192142aa8c53f90f5bdda01cab70f8bdc745c5ac170cfd74f2ef2",
+      "afterSHA256": "3e3b7c5e804192142aa8c53f90f5bdda01cab70f8bdc745c5ac170cfd74f2ef2"
+    }
+  ]
+}

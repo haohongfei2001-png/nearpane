@@ -1,0 +1,60 @@
+{
+  "run": 46406584892,
+  "head": "2eb572a6d5d3721f62219b88cfb4ff58809cf58f",
+  "files": [
+    {
+      "original": "summary.json",
+      "file": "summary.json.gz",
+      "size": 167627,
+      "sha256": "4343432a2da0153aff8e0ce37b0a3921139f3851ef92c666ccb0b545c6081f82"
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "file": "runtime-engine-result.json.gz",
+      "size": 149337,
+      "sha256": "3831816d64a84dbeec3b1dfd1a09c737421add653f2aa0f4ce0b8e8635e7894b"
+    },
+    {
+      "original": "runtime/engine.log",
+      "file": "runtime-engine.log.gz",
+      "size": 18313,
+      "sha256": "db44809d833f5da7037eafbf1c9ce82861900e53e39ab0548e5ee13a1eb74db5"
+    },
+    {
+      "original": "runtime/engine.stderr.log",
+      "file": "runtime-engine.stderr.log.gz",
+      "size": 282353,
+      "sha256": "1c1920bd2824dccdc31b9e43f9cb2740a42f4785481c34a470a8d5a2ca288879"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "file": "runtime-ci-workspace-prepare-receipt.json",
+      "size": 591,
+      "sha256": "fef487eef4bc5ecb731bf5485e9e3eb47540643032db6f3efacb37a15d90c6c4"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "file": "runtime-ci-workspace-cleanup-receipt.json",
+      "size": 579,
+      "sha256": "d7fe901e9e915e56e8bdf1342257129c978d476ccf7f9c8ebffcff73e072f2a8"
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "file": "runtime-fixture-cleanup.json",
+      "size": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "original": "runtime/FixtureA/state.json",
+      "file": "runtime-FixtureA-state.json",
+      "size": 860,
+      "sha256": "406c0cd5c0edd078c45bb01684aa53e6bba387ba7f31c09981ba0e998c8a9c31"
+    },
+    {
+      "original": "runtime/FixtureB/state.json",
+      "file": "runtime-FixtureB-state.json",
+      "size": 636,
+      "sha256": "3800a02e87014816d88b7e8dd21164e03ff69d068bc021bee7c7f0930de8cc7a"
+    }
+  ]
+}

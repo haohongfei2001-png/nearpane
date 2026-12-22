@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "qualificationGranted": false,
+  "sourceTrace": "fast-product.stderr.log.gz",
+  "stageEventCount": 0,
+  "confirmationEventCount": 0,
+  "matchedConfirmationCount": 0,
+  "cases": [],
+  "allConfirmations": [],
+  "limits": [
+    "Pairs match original observer ID and firstRevision, not just adjacent timestamps.",
+    "A staged event alone is not a completed read or a successful selection.",
+    "A confirmation alone does not establish same-worker continuity or the next physical input; inspect original native moves and input receipts.",
+    "Only explicit phase events are counted; the matching desktop-read-task-exit step is retained without double counting."
+  ],
+  "hostTraceFile": "fast-product.stderr.log.gz",
+  "revision": "8ce0cf24cffe4ad0d962b497f1aaf2849450eebb"
+}

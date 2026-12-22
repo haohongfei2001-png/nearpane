@@ -2,30 +2,35 @@
 //! Extracted from Eugene Tiutiunnyk's stage-manager (MIT); see origins/spaces.json.
 //! All live state is confined to the WM worker. Durable member and intent authority stays with Swift.
 use crate::contract::*;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 #[cfg(target_os = "macos")]
 mod installed;
 mod launch;
+mod read_timing;
 mod system;
+use read_timing::{AckShape, MoveConfirmationTiming, ReadTiming};
 type Id = [u8; 16];
 type Check<T> = Result<T, Fault>;
 type Rows = BTreeSet<u64>;
 const LIMIT: usize = 64;
 const DEADLINE: Duration = Duration::from_millis(120);
+// Bound waiting for placement and starting its first complete original-AX view,
+// measured from the one issued move. Once a view succeeds, finish the two-read
+// confirmation under the original request's authority: a slow positive native
+// read is not an unknown window state. Actual read failures keep their shorter
+// retry limit, and no path renews the request or sends another move.
+const MOVE_CONFIRMATION_BUDGET: Duration = Duration::from_millis(650);
 const AX_OBSERVATION_BUDGET: Duration = Duration::from_millis(650);
 // A same-app native animation can keep the original AX object temporarily
 // unresponsive. Only that transport result permits this total read-only budget;
 // it is measured from the original tick, never extended after each failed read.
 const AX_UNAVAILABLE_RECOVERY_BUDGET: Duration = Duration::from_millis(1000);
-// An active AppKit deminiaturization includes the system animation and two full
-// settled observations. It is distinct from passive AX health and Space move ack.
-const MINIMIZE_COMPLETION_BUDGET: Duration = Duration::from_millis(1000);
-#[cfg(not(test))]
-const GRACE: Duration = Duration::from_millis(40);
-const STRIKE_WINDOW: Duration = Duration::from_secs(60);
-const STRIKES: usize = 3;
+// An active AppKit deminiaturization includes the system animation, at most one
+// original sibling focus return, and two complete post-action observations.
+// This fixed upper bound never restarts; the original ticket can expire sooner.
+const MINIMIZE_COMPLETION_BUDGET: Duration = Duration::from_millis(2000);
 
 // Stable values for the bounded ABI receipt; no window title or private data.
 #[repr(u32)]
@@ -62,6 +67,10 @@ enum Why {
     ProbeClosed,
     ProbeFocus,
     AXCannotComplete,
+    MinimizedFocus,
+    // Reserved receipt code: list bystanders no longer define retained identity.
+    #[allow(dead_code)]
+    ListedWindowNumberUnavailable,
 }
 #[derive(Clone, Copy, Debug)]
 struct Fault(u32, Why);
@@ -156,6 +165,14 @@ struct Desktop {
     kind: i32,
     current: u32,
 }
+#[derive(Clone, Copy)]
+enum WindowScope<'a> {
+    Transaction(&'a [Desktop]),
+    OriginalHome { parking: u64 },
+}
+impl WindowScope<'_> {
+    fn returning(self) -> bool { matches!(self, Self::OriginalHome { .. }) }
+}
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u32)]
 enum Route {
@@ -174,8 +191,58 @@ struct Seen {
     rect: [f64; 4],
 }
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct SiblingScope {
+    connection: i32, pid: i32,
+    birth: u64, home: u64, hidden: u64,
+    target: u32, receiver: u32,
+    target_rect: [f64; 4], receiver_rect: [f64; 4],
+    hid: [u32; 5],
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SiblingFocus { Receiver, MinimizedOriginal }
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[repr(i32)]
+enum OwnerReturnObservation { Visible = 1, Exited = 2, Hidden = 3, OriginalStillFront = 4, HideNotSent = 5, ExternallyReturned = 6, RetainedFinderFrontmostGap = 7, VisibilityPending = 8 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OwnerReturnRead { Transaction, Release }
+impl OwnerReturnObservation {
+    fn from_read(value: i32) -> Check<Self> {
+        match value {
+            1 => Ok(Self::Visible), 2 => Ok(Self::Exited), 3 => Ok(Self::Hidden), 4 => Ok(Self::OriginalStillFront),
+            5 => Ok(Self::HideNotSent), 6 => Ok(Self::ExternallyReturned), 7 => Ok(Self::RetainedFinderFrontmostGap),
+            8 => Ok(Self::VisibilityPending),
+            _ => Err(unknown(Why::RestoreFirst)),
+        }
+    }
+}
+struct OwnerReturnPeer<'a,W> {
+    lease: Lease,
+    parking: u64,
+    frame: [f64;4],
+    witness: &'a W,
+}
 trait Platform {
     type Witness: Clone;
+    type MinimizedFocus;
+    type OwnerReturn;
+    fn owner_return_marker(&self) -> bool { false }
+    fn prepare_owner_return(&self, _request: &Request, _ticket: u64, _c: i32, _original: &Self::Witness,
+                            _hid: &[u32; 5], _peer: Option<OwnerReturnPeer<Self::Witness>>) -> Check<(Self::OwnerReturn,bool)> { Err(unknown(Why::RestoreFirst)) }
+    fn seal_owner_return(&self, _token: &Self::OwnerReturn) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
+    fn hide_original_owner<A: Authority>(&self, _token: &Self::OwnerReturn, _a: &A) -> Check<()> { Err(unknown(Why::MinimizedFocus)) }
+    fn returned_owner_focus(&self, _token: &Self::OwnerReturn) -> Check<(Self::MinimizedFocus, MinimizedHandoffEndpoint)> {
+        Err(unknown(Why::MinimizedFocus))
+    }
+    fn confirm_original_receiver(&self, _focus: &Self::MinimizedFocus, _window: Window, _witness: &Self::Witness) -> Check<()> {
+        Err(unknown(Why::MinimizedFocus))
+    }
+    fn abort_unsent_owner_return(&self, _token: &Self::OwnerReturn) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
+    fn observe_owner_return(&self, _token: &Self::OwnerReturn, _purpose: OwnerReturnRead) -> Check<OwnerReturnObservation> { Err(unknown(Why::RestoreFirst)) }
+    fn unhide_original_owner<A: Authority>(&self, _token: &Self::OwnerReturn, _purpose: OwnerReturnRead, _a: &A) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
+    fn complete_owner_return(&self, _token: &Self::OwnerReturn, _observed: OwnerReturnObservation) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
     fn flags(&self) -> u32;
     fn now(&self) -> Instant {
         Instant::now()
@@ -186,8 +253,11 @@ trait Platform {
     fn target(&self) -> bool;
     fn connection(&self) -> Check<i32>;
     fn desktops(&self, c: i32) -> Check<Vec<Desktop>>;
+    /// Returning an existing lease needs its original home, not a stable current Desktop.
+    fn return_desktops(&self, c: i32) -> Check<Vec<Desktop>> { self.desktops(c) }
     /// The sorted full inventory retains the multiplicity of managed full-screen Spaces.
     fn all(&self, c: i32) -> Check<Vec<u64>>;
+    fn return_inventory(&self, c: i32) -> Check<Vec<u64>> { self.all(c) }
     fn members(&self, c: i32, space: u64) -> Check<Rows>;
     fn spaces(&self, c: i32, number: u32) -> Check<Rows>;
     /// Optional diagnostic query; no numeric private type grants write authority.
@@ -196,8 +266,25 @@ trait Platform {
     fn bind(&self, window: Window) -> Check<Self::Witness>;
     fn adopt_minimized(&self, _window: Window, _original: &Self::Witness) -> Check<Self::Witness> { Err(unknown(Why::MinimizedOrAX)) }
     fn see(&self, w: Window, witness: &Self::Witness) -> Check<Seen>;
+    fn see_minimized(&self, _c: i32, window: Window, witness: &Self::Witness,
+                     _target: u64, _other: u64) -> Check<Seen> { self.see(window, witness) }
     fn minimized(&self, _w: &Self::Witness) -> Check<bool> { Ok(false) }
-    fn set_minimized(&mut self, _w: Window, _witness: &Self::Witness, _minimized: bool) -> Delivery { Delivery::Refused }
+    fn minimized_focus(&self, _w: Window) -> Check<Self::MinimizedFocus> { Err(unknown(Why::MinimizedFocus)) }
+    fn confirm_minimized_focus(&self, _w: Window, _focus: &Self::MinimizedFocus) -> Check<()> { Err(unknown(Why::MinimizedFocus)) }
+    fn physical_input(&self) -> Check<[u32; 5]> { Err(unknown(Why::MinimizedFocus)) }
+    fn sibling_focus(&self, _focus: &Self::MinimizedFocus, _target: &Self::Witness,
+                     _sibling: &Self::Witness, _scope: &SiblingScope) -> Check<SiblingFocus> {
+        Err(unknown(Why::MinimizedFocus))
+    }
+    fn return_sibling_focus<F: Fn() -> bool>(&self, _focus: &Self::MinimizedFocus, _target: &Self::Witness,
+                            _sibling: &Self::Witness, _scope: &SiblingScope, _allowed: &F) -> Delivery {
+        Delivery::Refused
+    }
+    fn clear_minimized<A: Authority>(&mut self, _w: Window, _witness: &Self::Witness, _focus: &Self::MinimizedFocus, _a: &A) -> Delivery { Delivery::Refused }
+    // This is an unverified candidate for the next normal visible READBACK.
+    // The strict document view must succeed before it can replace a lease witness.
+    fn restored_document_frame(&self, _w: &Self::Witness) -> Check<[f64; 4]> { Err(unknown(Why::Identity)) }
+    fn restored_document_candidate(&self, _w: &Self::Witness) -> Option<Self::Witness> { None }
     fn transparent_canary(&self, _w: &Self::Witness) -> bool {
         false
     }
@@ -217,6 +304,9 @@ trait Platform {
     fn move_window(&mut self, c: i32, route: Route, w: Window, target: u64, mask: u32) -> Delivery;
 }
 trait Authority {
+    fn original_held_peer(&self) -> Option<Request> { None }
+    fn minimized_origin_input(&self) -> Option<[u32;5]> { None }
+    fn original_ticket(&self) -> Option<(u64,u64)> { None }
     fn active(&self) -> Check<()>;
     fn observation(&self) -> Check<()>;
     fn fixture_parked_input(&self, _parking: u64) -> Check<()> {
@@ -268,6 +358,9 @@ impl PanelPermit {
     }
 }
 impl Authority for Control {
+    fn original_held_peer(&self) -> Option<Request> { self.original_held_peer }
+    fn minimized_origin_input(&self) -> Option<[u32;5]> { self.minimized_origin_input }
+    fn original_ticket(&self) -> Option<(u64,u64)> { Some((self.ticket,self.expected)) }
     fn approved_route(&self) -> Option<Route> {
         match self.approved_spaces_route()? {
             1 => Some(Route::Classic),
@@ -291,17 +384,28 @@ impl Authority for Control {
     }
 }
 
-struct Passive(Instant);
+struct Passive {
+    until: Instant,
+    // Only this private read budget may defer health. A native Readback fault
+    // with the same detail is still a fault, not evidence of budget exhaustion.
+    exhausted: std::cell::Cell<bool>,
+}
+impl Passive {
+    fn observation_at(&self, now: Instant) -> Check<()> {
+        if now < self.until {
+            Ok(())
+        } else {
+            self.exhausted.set(true);
+            Err(Fault(TIMEOUT, Why::Readback))
+        }
+    }
+}
 impl Authority for Passive {
     fn active(&self) -> Check<()> {
         Err(Fault(UNSUPPORTED, Why::Disabled))
     }
     fn observation(&self) -> Check<()> {
-        if Instant::now() < self.0 {
-            Ok(())
-        } else {
-            Err(Fault(TIMEOUT, Why::Readback))
-        }
+        self.observation_at(Instant::now())
     }
 }
 
@@ -311,18 +415,36 @@ struct Bound<W> {
     original: [f64; 4],
     pending_target: std::cell::Cell<Option<u64>>,
 }
+struct ShownDocument<W> {
+    candidate: W,
+    original_frame: [f64; 4],
+    original_parking: u64,
+}
 struct Remembered<W> {
     lease: Lease,
     witness: W,
+    shown: Option<ShownDocument<W>>,
 }
 struct Space {
     id: u64,
     destroy_issued: bool,
     owner: Lease,
 }
+struct OriginalOwnerReturn<T> {
+    token: T,
+    lease: Lease,
+    intent: Id,
+    epoch: u64,
+    ticket: u64,
+    hid: [u32; 5],
+    durable: bool,
+    may_have_dispatched: bool,
+    unhide_sent: bool,
+}
 struct State<P: Platform> {
     sys: P,
     connection: Option<i32>,
+    owner_return: Option<OriginalOwnerReturn<P::OwnerReturn>>,
     route: Option<Route>,
     owned: BTreeMap<Window, Bound<P::Witness>>,
     // Read-only original AX identities for visible standard windows. These are
@@ -330,8 +452,10 @@ struct State<P: Platform> {
     visible: BTreeMap<Window, Remembered<P::Witness>>,
     slots: BTreeMap<Slot, Space>,
     seen_intents: BTreeSet<Id>,
-    strikes: VecDeque<Instant>,
     failed: bool,
+    // A passive observation was incomplete without contrary evidence. No health or normal
+    // write is granted until command_health completes the full current proof.
+    pending_health: bool,
     next_tick: Option<Instant>,
     launch: Option<launch::CanaryRun>,
     tick_cursor: usize,
@@ -341,13 +465,14 @@ impl<P: Platform> State<P> {
         Self {
             sys,
             connection: None,
+            owner_return: None,
             route: None,
             owned: BTreeMap::new(),
             visible: BTreeMap::new(),
             slots: BTreeMap::new(),
             seen_intents: BTreeSet::new(),
-            strikes: VecDeque::new(),
             failed: false,
+            pending_health: false,
             next_tick: None,
             launch: None,
             tick_cursor: 0,
@@ -375,10 +500,13 @@ impl<P: Platform> State<P> {
         Ok(c)
     }
     fn topology(&self, c: i32, home: Home) -> Check<Vec<Desktop>> {
+        self.read_topology(c, home, false)
+    }
+    fn read_topology(&self, c: i32, home: Home, returning: bool) -> Check<Vec<Desktop>> {
         if self.sys.connection()? != c {
             return Err(unknown(Why::Connection));
         }
-        let mut list = self.sys.desktops(c)?;
+        let mut list = if returning { self.sys.return_desktops(c)? } else { self.sys.desktops(c)? };
         let mut ids = Rows::new();
         let mut scopes = BTreeSet::new();
         let mut current = BTreeMap::new();
@@ -386,17 +514,17 @@ impl<P: Platform> State<P> {
             if d.id == 0
                 || d.display == [0; 16]
                 || !ids.insert(d.id)
-                // An uninitialized inactive Desktop remains part of the exact
-                // topology, but cannot be the current or retained home scope.
-                || (d.uuid == [0; 16] && (d.current != 0 ||
-                    (d.display == home.display && d.id == home.id)))
+                // An uninitialized Desktop can become current through normal
+                // system navigation. Observe it exactly without allowing it to
+                // become the retained home of any managed window transaction.
+                || (d.uuid == [0; 16] && d.display == home.display && d.id == home.id)
                 || (d.uuid != [0; 16] && !scopes.insert((d.display, d.uuid)))
             {
                 return Err(unknown(Why::Topology));
             }
             *current.entry(d.display).or_insert(0u32) += d.current;
         }
-        if !current.values().all(|v| *v == 1)
+        if (!returning && !current.values().all(|v| *v == 1))
             || !list.iter().any(|d| {
                 d.display == home.display
                     && d.id == home.id
@@ -412,11 +540,28 @@ impl<P: Platform> State<P> {
         Ok(list)
     }
     fn scope(&self, c: i32, home: Home, top: &[Desktop], a: &impl Authority) -> Check<()> {
+        self.window_scope(c, home, WindowScope::Transaction(top), a)
+    }
+    fn window_scope(&self, c: i32, home: Home, scope: WindowScope<'_>, a: &impl Authority) -> Check<()> {
         a.observation()?;
-        if self.topology(c, home)? != top {
-            return Err(unknown(Why::Topology));
+        match scope {
+            WindowScope::Transaction(top) => {
+                if self.topology(c, home)? != top { return Err(unknown(Why::Topology)); }
+            }
+            WindowScope::OriginalHome { parking } => {
+                // Native full-screen entry can change the current Space and its
+                // roster while this retained receiver is returning home. Only
+                // the original home and our still-private parking slot matter.
+                let current = self.read_topology(c, home, true)?;
+                if parking == 0 || current.iter().any(|d| d.id == parking) {
+                    return Err(unknown(Why::Conflict));
+                }
+            }
         }
         Ok(())
+    }
+    fn scope_inventory(&self, c: i32, scope: WindowScope<'_>) -> Check<Vec<u64>> {
+        if scope.returning() { self.sys.return_inventory(c) } else { self.sys.all(c) }
     }
     fn occupants(&self, c: i32, slot: Slot, sid: u64) -> Check<Rows> {
         let set = self.sys.members(c, sid)?;
@@ -455,7 +600,7 @@ impl<P: Platform> State<P> {
         let before = self.sys.all(c)?;
         self.scope(c, slot.home, top, a)?;
         if from_minimized { self.minimized_view(c, lease, witness, 0)?; }
-        else { self.view(c, lease, witness, 0, false)?; }
+        else { self.view(c, lease, witness, 0, false, None)?; }
         a.active()?;
         let sid = self.sys.create(c).inspect_err(|_| self.failed = true)?;
         // Never claim or destroy a pre-existing ID, even when creation returned it.
@@ -471,16 +616,15 @@ impl<P: Platform> State<P> {
                 owner: lease,
             },
         );
-        let mut expected = before;
-        expected.push(sid);
-        expected.sort_unstable();
-        if self.sys.all(c)? != expected || !self.sys.members(c, sid)?.is_empty() {
+        // The native call returned this new, previously absent ID. Other apps
+        // may create private Spaces concurrently; they do not grant us ownership.
+        if !self.sys.all(c)?.contains(&sid) || !self.sys.members(c, sid)?.is_empty() {
             return Err(unknown(Why::Conflict));
         }
         self.scope(c, slot.home, top, a)?;
         Ok(sid)
     }
-    fn cleanup(&mut self, c: i32, slot: Slot, top: &[Desktop], a: &impl Authority) -> Check<()> {
+    fn cleanup(&mut self, c: i32, slot: Slot, scope: WindowScope<'_>, a: &impl Authority) -> Check<()> {
         let Some(s) = self.slots.get(&slot) else {
             return Ok(());
         };
@@ -488,11 +632,12 @@ impl<P: Platform> State<P> {
         if self.owned.values().any(|w| w.lease.slot == slot) {
             return Ok(());
         }
-        self.scope(c, slot.home, top, a)?;
-        if top.iter().any(|d| d.id == sid) {
+        self.window_scope(c, slot.home, scope, a)?;
+        if matches!(scope, WindowScope::Transaction(top) if top.iter().any(|d| d.id == sid)) ||
+           matches!(scope, WindowScope::OriginalHome { parking } if parking != sid) {
             return Err(unknown(Why::Conflict));
         }
-        let before = self.sys.all(c)?;
+        let before = self.scope_inventory(c, scope)?;
         if !before.contains(&sid) {
             if s.destroy_issued {
                 self.slots.remove(&slot);
@@ -506,7 +651,7 @@ impl<P: Platform> State<P> {
         if !self.sys.members(c, sid)?.is_empty() {
             return Err(unknown(Why::NotEmpty));
         }
-        self.scope(c, slot.home, top, a)?;
+        self.window_scope(c, slot.home, scope, a)?;
         if !self.sys.members(c, sid)?.is_empty() {
             return Err(unknown(Why::NotEmpty));
         }
@@ -516,12 +661,10 @@ impl<P: Platform> State<P> {
             self.slots.get_mut(&slot).unwrap().destroy_issued = false;
             return Err(fail(Why::NoDelivery));
         }
-        let mut expected = before;
-        expected.retain(|id| *id != sid);
         let until = self.sys.now() + DEADLINE;
         loop {
-            self.scope(c, slot.home, top, a)?;
-            if self.sys.all(c)? == expected {
+            self.window_scope(c, slot.home, scope, a)?;
+            if !self.scope_inventory(c, scope)?.contains(&sid) {
                 self.slots.remove(&slot);
                 return Ok(());
             }
@@ -531,15 +674,23 @@ impl<P: Platform> State<P> {
             self.sys.wait(Duration::from_millis(4));
         }
     }
-    fn view(&self, c: i32, lease: Lease, w: &P::Witness, sid: u64, hidden: bool) -> Check<Seen> {
+    fn view(&self, c: i32, lease: Lease, w: &P::Witness, sid: u64, hidden: bool,
+            overview_frame: Option<[f64; 4]>) -> Check<Seen> {
+        self.window_view(c, lease, w, sid, hidden, overview_frame, false)
+    }
+    fn window_view(&self, c: i32, lease: Lease, w: &P::Witness, sid: u64, hidden: bool,
+                   overview_frame: Option<[f64; 4]>, returning: bool) -> Check<Seen> {
         let window = lease.window;
+        let mut timing = ReadTiming::new("view", window, "minimized");
         if self.sys.minimized(w).inspect_err(|&fault| trace_fault("view-minimized-read", lease, sid, fault))? {
             let fault = unknown(Why::MinimizedOrAX);
             trace_fault("view-confirmed-minimized", lease, sid, fault);
             return Err(fault);
         }
         let target = if hidden { sid } else { lease.slot.home.id };
+        timing.stage("first-see");
         let a = self.sys.see(window, w)?;
+        timing.stage("forward-and-target-membership");
         let membership = self.sys.spaces(c, window.number)?;
         if membership != Rows::from([target])
             || !self
@@ -549,6 +700,7 @@ impl<P: Platform> State<P> {
         {
             return Err(unknown(Why::Membership));
         }
+        timing.stage("other-membership");
         let other = if hidden { lease.slot.home.id } else { sid };
         if other != 0
             && self
@@ -558,22 +710,42 @@ impl<P: Platform> State<P> {
         {
             return Err(unknown(Why::Membership));
         }
+        timing.stage("second-see");
         let b = self.sys.see(window, w)?;
-        let home_visible = self.sys.desktops(c)?.iter().any(|d| {
-            d.display == lease.slot.home.display && d.id == lease.slot.home.id && d.current == 1
-        });
-        if a.rect != b.rect
-            || a.visible != b.visible
-            || (!self.sys.transparent_canary(w)
-                && b.visible == hidden
-                && (hidden || (home_visible && !self.sys.enrolled_transparent_fixture(window))))
-        {
-            return Err(unknown(Why::Readback));
+        if let Some(expected) = overview_frame {
+            timing.stage("original-ax-layout");
+            // OP13 returns real windows to macOS while its overview controls
+            // their CG presentation. App Expose can keep another app offscreen;
+            // membership and the original AX layout still prove its return.
+            if hidden || self.sys.restored_document_frame(w)? != expected {
+                return Err(unknown(Why::Identity));
+            }
+        } else {
+            timing.stage("managed-desktops");
+            // A native system transition may keep the original home offscreen.
+            // The return reader marks current only with positive native proof;
+            // an unsettled current header does not invalidate the original home.
+            let desktops = if returning { self.sys.return_desktops(c)? } else { self.sys.desktops(c)? };
+            let home_visible = desktops.iter().any(|d| {
+                d.display == lease.slot.home.display && d.id == lease.slot.home.id && d.current == 1
+            });
+            timing.stage("geometry-and-visibility");
+            if a.rect != b.rect
+                || a.visible != b.visible
+                || (!self.sys.transparent_canary(w)
+                    && b.visible == hidden
+                    && (hidden || (home_visible && !self.sys.enrolled_transparent_fixture(window))))
+            {
+                return Err(unknown(Why::Readback));
+            }
         }
+        timing.completed();
         Ok(b)
     }
     fn minimized_view(&self, c: i32, lease: Lease, w: &P::Witness, sid: u64) -> Check<Seen> {
-        let seen = self.sys.see(lease.window, w)?;
+        let target = if sid == 0 { lease.slot.home.id } else { sid };
+        let other = if sid == 0 { 0 } else { lease.slot.home.id };
+        let seen = self.sys.see_minimized(c, lease.window, w, target, other)?;
         if seen.visible {
             let fault = unknown(Why::MinimizedOrAX);
             trace_fault("minimized-still-onscreen", lease, sid, fault);
@@ -600,24 +772,30 @@ impl<P: Platform> State<P> {
         sid: u64,
         hidden: bool,
         route: Route,
-        top: &[Desktop],
+        scope: WindowScope<'_>,
         a: &impl Authority,
-    ) -> Check<()> {
+        overview_return: bool,
+    ) -> Check<Seen> {
         let bound = self.owned.get(&lease.window).ok_or(fail(Why::Unowned))?;
         if bound.lease != lease {
             return Err(fail(Why::Identity));
         }
         self.occupants(c, lease.slot, sid)?;
-        let original = self.view(c, lease, &bound.witness, sid, !hidden)?;
+        let original = self.window_view(c, lease, &bound.witness, sid, !hidden, None, scope.returning())?;
+        // Only OP13 may interpret a signed system overview presentation. The
+        // retained original AX receiver must still expose its unchanged logical
+        // layout; a CG thumbnail is never adopted as the window's new layout.
+        let overview_frame = if overview_return {
+            if hidden { return Err(fail(Why::Identity)); }
+            let frame = self.sys.restored_document_frame(&bound.witness)?;
+            if frame != bound.original { return Err(unknown(Why::Identity)); }
+            Some(frame)
+        } else { None };
         if hidden && original.rect != bound.original {
             trace_geometry("before-hide", lease, Seen { rect: bound.original, ..original }, original);
             return Err(unknown(Why::Identity));
         }
-        self.scope(c, lease.slot.home, top, a)?;
-        #[cfg(test)]
-        let grace = Duration::from_millis(4);
-        #[cfg(not(test))]
-        let grace = GRACE;
+        self.window_scope(c, lease.slot.home, scope, a)?;
         let latest = self.sys.see(lease.window, &bound.witness)?;
         if latest.visible != original.visible || latest.rect != original.rect {
             trace_geometry("before-move", lease, original, latest);
@@ -639,25 +817,126 @@ impl<P: Platform> State<P> {
             bound.pending_target.set(None);
             return Err(fail(Why::NoDelivery));
         }
+        // Preserve the original anchor immediately after move_window returns;
+        // preflight and the native write itself remain under the same request.
         let started = self.sys.now();
         let until = started + DEADLINE;
-        let mut hit = 0;
-        let mut missed = false;
+        let confirmation_until = started + MOVE_CONFIRMATION_BUDGET;
+        let mut timing = MoveConfirmationTiming::new(lease.window, target, started,
+            MOVE_CONFIRMATION_BUDGET, MOVE_CONFIRMATION_BUDGET);
+        let other = if hidden { lease.slot.home.id } else { sid };
+        let number = u64::from(lease.window.number);
+        let clock = || self.sys.now();
+        let observe_scope = || { self.window_scope(c, lease.slot.home, scope, a)?; a.observation() };
+        let occupant_shape = |rows: &Rows| AckShape::Reverse { count: rows.len(), window_present: rows.contains(&number) };
+        // This acknowledgement is only Space placement, never an AX identity or
+        // geometry proof. Reobserve after a delayed wake within the same total
+        // budget; both complete original-window views are still required below.
         loop {
-            self.scope(c, lease.slot.home, top, a)?;
-            match self.view(c, lease, &bound.witness, sid, hidden) {
-                Ok(seen) if seen.rect == original.rect => {
+            timing.begin_ack_attempt();
+            timing.ack_read("opening-scope", clock, observe_scope, |_| AckShape::Scope)?;
+            if self.sys.now() >= confirmation_until {
+                self.failed = true;
+                return Err(Fault(TIMEOUT, Why::Uncertain));
+            }
+            let membership = (|| {
+                let forward = timing.ack_read("window-spaces", clock,
+                    || self.sys.spaces(c, lease.window.number), |rows| AckShape::Forward {
+                        count: rows.len(), target_present: rows.contains(&target), source_present: rows.contains(&other),
+                    })?;
+                if forward != Rows::from([target]) {
+                    return Err(unknown(Why::Membership));
+                }
+                let target_members = timing.ack_read("target-members", clock, || self.sys.members(c, target), occupant_shape)?;
+                if !target_members.contains(&number) {
+                    return Err(unknown(Why::Membership));
+                }
+                if other != 0 && timing.ack_read("source-members", clock,
+                    || self.sys.members(c, other), occupant_shape)?.contains(&number) {
+                    return Err(unknown(Why::Membership));
+                }
+                Ok(())
+            })();
+            match membership {
+                Ok(()) => {
+                    timing.ack_read("closing-scope", clock, observe_scope, |_| AckShape::Scope)?;
+                    let now = self.sys.now();
+                    if now >= confirmation_until {
+                        self.failed = true;
+                        return Err(Fault(TIMEOUT, Why::Uncertain));
+                    }
+                    timing.acknowledged(now);
+                    break;
+                }
+                Err(Fault(_, Why::Membership | Why::Readback | Why::AXCannotComplete)) => {}
+                Err(e) => {
+                    self.failed = true;
+                    return Err(e);
+                }
+            }
+            if self.sys.now() >= confirmation_until {
+                self.failed = true;
+                return Err(Fault(TIMEOUT, Why::Uncertain));
+            }
+            timing.wait_before_retry(clock, || self.sys.wait(Duration::from_millis(4)));
+            if self.sys.now() >= confirmation_until {
+                // A late wake never starts a new budget or authorizes a read
+                // after the original move's placement observation deadline.
+                a.observation()?;
+                self.failed = true;
+                return Err(Fault(TIMEOUT, Why::Uncertain));
+            }
+        }
+        let mut hit = 0;
+        let mut retrying_miss = false;
+        let confirmed = loop {
+            self.window_scope(c, lease.slot.home, scope, a)?;
+            a.observation()?;
+            // Before the first positive view, an unconfirmed placement still
+            // has its original observation window. A successful first view
+            // grants only the next independent read, never a write or a new
+            // request deadline. Scope and original authority bracket both.
+            let observation_expired = if retrying_miss {
+                self.sys.now() >= until
+            } else {
+                hit == 0 && self.sys.now() >= confirmation_until
+            };
+            if observation_expired {
+                self.failed = true;
+                return Err(Fault(TIMEOUT, Why::Uncertain));
+            }
+            timing.begin_full_view();
+            let observation = self.window_view(c, lease, &bound.witness, sid, hidden, overview_frame, scope.returning());
+            match observation {
+                Ok(seen) if overview_frame.is_some() || seen.rect == original.rect => {
+                    timing.positive_full_view();
+                    // A completed positive read must still match the current
+                    // scope and the original request's deadline/cancel/epoch.
+                    // Do not discard correct native evidence solely because
+                    // producing it crossed the placement observation window.
+                    // Recovery from a real miss retains its shorter deadline.
+                    self.window_scope(c, lease.slot.home, scope, a)?;
+                    a.observation()?;
+                    if retrying_miss && self.sys.now() >= until {
+                        self.failed = true;
+                        return Err(Fault(TIMEOUT, Why::Uncertain));
+                    }
+                    retrying_miss = false;
                     hit += 1;
                     if hit >= 2 {
-                        break;
+                        break seen;
                     }
                 }
                 Err(Fault(_, Why::Membership | Why::Readback | Why::AXCannotComplete)) => {
                     // Reobserve the same original binding after a transient AX
-                    // transport miss. The move is never resent and the original
-                    // acknowledgement deadline still bounds both full samples.
+                    // transport miss. The move is never resent; errors keep the
+                    // original 120 ms retry deadline even after a timely ACK.
                     hit = 0;
-                    missed |= self.sys.now().saturating_duration_since(started) >= grace;
+                    retrying_miss = true;
+                    if self.sys.now() >= until {
+                        self.failed = true;
+                        return Err(Fault(TIMEOUT, Why::Uncertain));
+                    }
                 }
                 Err(e) => {
                     self.failed = true;
@@ -669,18 +948,17 @@ impl<P: Platform> State<P> {
                     return Err(unknown(Why::Identity));
                 }
             }
-            if self.sys.now() >= until {
-                self.failed = true;
-                return Err(Fault(TIMEOUT, Why::Uncertain));
+            // A second positive view is a new native AX/CG and membership read,
+            // bracketed by fresh scope/authority checks. It needs no timer gap.
+            // Only a real unavailable or unsettled observation backs off.
+            if retrying_miss {
+                self.sys.wait(Duration::from_millis(4));
             }
-            self.sys.wait(Duration::from_millis(4));
-        }
+        };
         bound.pending_target.set(None);
         a.fixture_membership_receipt(lease.window, target, hidden)?;
-        if missed {
-            self.record_late(self.sys.now());
-        }
-        Ok(())
+        timing.completed();
+        Ok(confirmed)
     }
     fn hide(
         &mut self,
@@ -689,7 +967,7 @@ impl<P: Platform> State<P> {
         expected: [f64; 4],
         route: Route,
         a: &impl Authority,
-    ) -> Check<()> {
+    ) -> Check<Seen> {
         let top = self.topology(c, lease.slot.home)?;
         // A normal hide belongs to the ordinary Desktop currently shown. Merely
         // changing Desktops never moves a window or rewrites another Desktop's group.
@@ -707,7 +985,7 @@ impl<P: Platform> State<P> {
             return Err(fail(Why::Conflict));
         }
         let witness = match self.remembered(lease) { Some(w) => w, None => self.sys.bind(lease.window)? };
-        let original = self.view(c, lease, &witness, 0, false)?;
+        let original = self.view(c, lease, &witness, 0, false, None)?;
         if original.rect != expected {
             return Err(unknown(Why::Identity));
         }
@@ -722,9 +1000,11 @@ impl<P: Platform> State<P> {
             },
         );
         self.visible.remove(&lease.window);
-        self.moved(c, lease, sid, true, route, &top, a)
+        self.moved(c, lease, sid, true, route, WindowScope::Transaction(&top), a, false)
     }
-    fn hide_minimized(&mut self, c: i32, lease: Lease, expected: [f64; 4], route: Route, a: &impl Authority) -> Check<()> {
+    fn hide_minimized(&mut self, c: i32, request: &Request, lease: Lease, route: Route,
+                      a: &impl Authority, sibling: Option<&MinimizedSibling>) -> Check<Option<MinimizedHandoffEndpoint>> {
+        let expected = [request.frame.x, request.frame.y, request.frame.width, request.frame.height];
         let top = self.topology(c, lease.slot.home)?;
         if !top.iter().any(|d| d.id == lease.slot.home.id && d.current == 1)
             || self.owned.len() >= LIMIT || self.owned.contains_key(&lease.window)
@@ -736,13 +1016,62 @@ impl<P: Platform> State<P> {
         let witness = self.sys.adopt_minimized(lease.window, &original).inspect_err(|&fault| trace_fault("minimized-original-binding", lease, 0, fault))?;
         let before = self.minimized_view(c, lease, &witness, 0).inspect_err(|&fault| trace_fault("minimized-before-move", lease, 0, fault))?;
         if before.rect != expected { return Err(unknown(Why::Identity)); }
+        // An active app can make its last window key again when AXMinimized is
+        // cleared, even on a hidden Space. Retain the actual alternate input
+        // receiver before acquiring a slot. Never manufacture a handoff.
+        let sibling = if let Some(request) = sibling {
+            let q = &request.request;
+            let named = Lease::from(q)?;
+            let saved = self.visible.get(&named.window).filter(|s| s.lease == named).ok_or(fail(Why::Unowned))
+                .inspect_err(|&fault| trace_fault("minimized-sibling-original-lease", named, 0, fault))?;
+            if self.owned.contains_key(&named.window) { return Err(fail(Why::Conflict)); }
+            let frame = [q.frame.x, q.frame.y, q.frame.width, q.frame.height];
+            let hid = request.hid;
+            if self.sys.physical_input()? != hid { return Err(unknown(Why::MinimizedFocus)); }
+            if self.view(c, named, &saved.witness, 0, false, None)?.rect != frame { return Err(unknown(Why::Identity)); }
+            Some((named, saved.witness.clone(), SiblingScope {
+                connection: c, pid: lease.window.pid, birth: lease.window.birth, home: lease.slot.home.id, hidden: 0,
+                target: lease.window.number, receiver: named.window.number, target_rect: before.rect, receiver_rect: frame, hid,
+            }))
+        } else { None };
+        let origin = a.minimized_origin_input();
+        let (focus, endpoint) = if let Some(hid) = origin {
+            if sibling.is_some() { return Err(fail(Why::Conflict)); }
+            let (focus, endpoint) = self.handoff_original_owner(request, &hid, a)?;
+            if let Some((pid, birth, number)) = endpoint.window_identity() {
+                let receiver = Window { pid, birth, number };
+                let saved = self.visible.get(&receiver).filter(|saved|
+                    saved.lease.slot.home == lease.slot.home && saved.lease.generation == lease.generation
+                    && !self.owned.contains_key(&receiver)).ok_or(unknown(Why::MinimizedFocus))?;
+                if !self.view(c, saved.lease, &saved.witness, 0, false, None)?.visible {
+                    return Err(unknown(Why::MinimizedFocus));
+                }
+                self.sys.confirm_original_receiver(&focus, receiver, &saved.witness)?;
+            }
+            (focus, Some(endpoint))
+        } else {
+            (self.sys.minimized_focus(lease.window)
+                .inspect_err(|&fault| trace_fault("minimized-focus-before-slot", lease, 0, fault))?, None)
+        };
+        let original_input = |sys: &P| -> Check<()> {
+            if let Some(hid) = origin && sys.physical_input()? != hid { return Err(unknown(Why::MinimizedFocus)); }
+            Ok(())
+        };
+        original_input(&self.sys)?;
+        if let Some((_, receiver, proof)) = &sibling
+            && self.sys.sibling_focus(&focus, &witness, receiver, proof)? != SiblingFocus::Receiver {
+            return Err(unknown(Why::MinimizedFocus));
+        }
         let sid = self.get_slot(c, lease, &witness, &top, a, true)?;
+        self.scope(c, lease.slot.home, &top, a)?;
+        self.sys.confirm_minimized_focus(lease.window, &focus)
+            .inspect_err(|&fault| trace_fault("minimized-focus-before-move", lease, sid, fault))?;
+        a.active()?;
+        original_input(&self.sys)?;
         self.owned.insert(lease.window, Bound { lease, witness, original: before.rect,
             pending_target: std::cell::Cell::new(None) });
         self.visible.remove(&lease.window);
         let bound = &self.owned[&lease.window];
-        self.scope(c, lease.slot.home, &top, a)?;
-        a.active()?;
         bound.pending_target.set(Some(sid));
         if self.sys.move_window(c, route, lease.window, sid, 7) == Delivery::Refused {
             bound.pending_target.set(None); return Err(fail(Why::NoDelivery));
@@ -758,12 +1087,22 @@ impl<P: Platform> State<P> {
         // Clearing Dock minimization is safe only after exclusive hidden-Space
         // membership is independently observed. Never reveal first and hide later.
         a.active()?;
-        if self.sys.set_minimized(lease.window, &bound.witness, false) == Delivery::Refused {
+        original_input(&self.sys)?;
+        let sibling = sibling.map(|(named, receiver, mut proof)| { proof.hidden = sid; (named, receiver, proof) });
+        if let Some((named, receiver, proof)) = &sibling {
+            if self.view(c, *named, receiver, sid, false, None)?.rect != proof.receiver_rect ||
+               self.sys.sibling_focus(&focus, &bound.witness, receiver, proof)? != SiblingFocus::Receiver {
+                return Err(unknown(Why::MinimizedFocus));
+            }
+        }
+        if self.sys.clear_minimized(lease.window, &bound.witness, &focus, a) == Delivery::Refused {
             return Err(fail(Why::NoDelivery));
         }
         // AX deminiaturization is an AppKit animation, not a Space move ack.
         // Observe its completion through the same original witness; never send
         // set_minimized again or conceal a positive return to a managed desktop.
+        let mut attempted_return = false;
+        let mut observed_receiver = false;
         let started = self.sys.now();
         let until = started + MINIMIZE_COMPLETION_BUDGET;
         let mut consecutive = 0;
@@ -815,11 +1154,42 @@ impl<P: Platform> State<P> {
             let sample = match (surface, minimized) {
                 (Err(fault), _) | (_, Err(fault)) => Err(fault),
                 (_, Ok(true)) => Err(unknown(Why::MinimizedOrAX)),
-                (Ok(_), Ok(false)) if confined => self.view(c, lease, &bound.witness, sid, true),
+                (Ok(_), Ok(false)) if confined => self.view(c, lease, &bound.witness, sid, true, None),
                 _ => Err(unknown(Why::Readback)),
             };
             match sample {
-                Ok(seen) if seen.rect == before.rect => consecutive += 1,
+                Ok(seen) if seen.rect == before.rect => {
+                    if let Some((named, receiver, proof)) = &sibling {
+                        if self.view(c, *named, receiver, sid, false, None)?.rect != proof.receiver_rect {
+                            return Err(unknown(Why::Identity));
+                        }
+                        match self.sys.sibling_focus(&focus, &bound.witness, receiver, proof)? {
+                            SiblingFocus::Receiver => {
+                                self.scope(c, lease.slot.home, &top, a)?;
+                                observed_receiver = true;
+                            }
+                            SiblingFocus::MinimizedOriginal if !attempted_return && !observed_receiver => {
+                                self.scope(c, lease.slot.home, &top, a)?;
+                                a.active()?;
+                                if self.sys.now() >= until { return Err(Fault(TIMEOUT, Why::MinimizedFocus)); }
+                                attempted_return = true;
+                                let permitted = || self.sys.now() < until && self.scope(c, lease.slot.home, &top, a).is_ok()
+                                    && a.active().is_ok() && self.sys.now() < until;
+                                if self.sys.return_sibling_focus(&focus, &bound.witness, receiver, proof, &permitted) != Delivery::Accepted {
+                                    return Err(unknown(Why::MinimizedFocus));
+                                }
+                                // Neither the action result nor its preimage can serve as a post-return proof.
+                                continue;
+                            }
+                            SiblingFocus::MinimizedOriginal => return Err(unknown(Why::MinimizedFocus)),
+                        }
+                    } else {
+                        self.sys.confirm_minimized_focus(lease.window, &focus)
+                            .inspect_err(|&fault| trace_fault("minimized-focus-after-clear", lease, sid, fault))?;
+                    }
+                    a.observation()?;
+                    consecutive += 1;
+                }
                 Ok(seen) => {
                     trace_geometry("minimized-completion-frame", lease, before, seen);
                     return Err(unknown(Why::Identity));
@@ -835,7 +1205,10 @@ impl<P: Platform> State<P> {
                     lease.window.number,self.sys.now().saturating_duration_since(started).as_millis(),MINIMIZE_COMPLETION_BUDGET.as_millis());
             }
             if expired { return Err(last); }
-            if consecutive == 2 { return Ok(()); }
+            if consecutive == 2 {
+                original_input(&self.sys)?;
+                return Ok(endpoint);
+            }
             self.sys.wait(Duration::from_millis(4).min(until.saturating_duration_since(self.sys.now())));
         }
     }
@@ -844,9 +1217,10 @@ impl<P: Platform> State<P> {
         c: i32,
         lease: Lease,
         route: Route,
-        top: &[Desktop],
+        scope: WindowScope<'_>,
         a: &impl Authority,
-    ) -> Check<()> {
+        overview_return: bool,
+    ) -> Check<Option<Seen>> {
         let sid = self.slots.get(&lease.slot).ok_or(fail(Why::Unowned))?.id;
         let Some(saved) = self.owned.get(&lease.window) else {
             if self
@@ -858,24 +1232,50 @@ impl<P: Platform> State<P> {
                     .values()
                     .all(|other| other.lease.slot != lease.slot)
             {
-                return Ok(());
+                return Ok(None);
             }
             return Err(fail(Why::Unowned));
         };
         if saved.lease != lease {
             return Err(fail(Why::Identity));
         }
-        if self.sys.minimized(&saved.witness).inspect_err(|&fault| trace_fault("restore-minimized-read", lease, sid, fault))? {
+        // AppKit may briefly stop answering AX during a native picker transition.
+        // Only the original retained release (not a new SHOW) can re-read this
+        // pre-write classification. Never repeat a move or extend the request.
+        let began = self.sys.now();
+        let first = self.sys.minimized(&saved.witness)
+            .inspect_err(|&fault| trace_fault("restore-minimized-read", lease, sid, fault));
+        let minimized = match first {
+            Err(fault @ Fault(UNKNOWN, Why::AXCannotComplete)) if scope.returning() => {
+                let deadline = began + AX_OBSERVATION_BUDGET;
+                if self.sys.now() >= deadline { return Err(fault); }
+                self.window_scope(c, lease.slot.home, scope, a)?;
+                if self.sys.now() >= deadline { return Err(fault); }
+                let observed = self.sys.minimized(&saved.witness)
+                    .inspect_err(|&error| trace_fault("restore-minimized-read-retry", lease, sid, error))?;
+                self.window_scope(c, lease.slot.home, scope, a)?;
+                if self.sys.now() >= deadline { return Err(fault); }
+                // A newly observed minimization still needs the exact original
+                // window and its parking membership before the minimized route.
+                if observed {
+                    self.minimized_view(c, lease, &saved.witness, sid)?;
+                    if self.sys.now() >= deadline { return Err(fault); }
+                }
+                observed
+            }
+            other => other?,
+        };
+        if minimized {
             // An interrupted mini adoption still belongs to this lease. Return its
             // real Space membership while preserving its existing Dock minimization.
-            self.scope(c, lease.slot.home, top, a)?;
+            self.window_scope(c, lease.slot.home, scope, a)?;
             a.active()?;
             if self.sys.move_window(c, route, lease.window, lease.slot.home.id, 15) == Delivery::Refused {
                 return Err(fail(Why::NoDelivery));
             }
             let until = self.sys.now() + DEADLINE;
             loop {
-                self.scope(c, lease.slot.home, top, a)?;
+                self.window_scope(c, lease.slot.home, scope, a)?;
                 let membership = self.sys.spaces(c, lease.window.number)?;
                 if !membership.contains(&sid) && !self.sys.members(c, sid)?.contains(&u64::from(lease.window.number))
                     && self.minimized_view(c, lease, &saved.witness, 0).is_ok() { break; }
@@ -884,55 +1284,99 @@ impl<P: Platform> State<P> {
             }
             self.owned.remove(&lease.window);
             if let Some(s) = self.slots.get_mut(&lease.slot) { s.owner = lease; }
-            return Ok(());
+            return Ok(None);
         }
         // A failed callback may have completed. Reconcile twice without replaying the move.
-        if self
-            .view(c, lease, &saved.witness, sid, false)
+        // The overview variant also retains the original logical AX layout for
+        // these two reads; it cannot clear an uncertain move by geometry alone.
+        if overview_return && self.sys.restored_document_frame(&saved.witness)? != saved.original {
+            return Err(unknown(Why::Identity));
+        }
+        let overview_frame = overview_return.then_some(saved.original);
+        let confirmed = if self
+            .window_view(c, lease, &saved.witness, sid, false, overview_frame, scope.returning())
             .is_ok()
         {
-            self.scope(c, lease.slot.home, top, a)?;
-            self.view(c, lease, &saved.witness, sid, false)?;
+            self.window_scope(c, lease.slot.home, scope, a)?;
+            self.window_view(c, lease, &saved.witness, sid, false, overview_frame, scope.returning())?;
+            // Recovery of an already completed move still uses normal READBACK.
+            None
         } else {
-            self.moved(c, lease, sid, false, route, top, a)?;
-        }
+            Some(self.moved(c, lease, sid, false, route, scope, a, overview_return)?)
+        };
         if let Some(saved) = self.owned.remove(&lease.window) {
             if !self.sys.transparent_canary(&saved.witness) {
-                self.visible.insert(lease.window, Remembered { lease, witness: saved.witness });
+                self.visible.insert(lease.window, Remembered { lease, witness: saved.witness, shown: None });
             }
         }
         if let Some(s) = self.slots.get_mut(&lease.slot) {
             s.owner = lease;
         }
-        Ok(())
+        Ok(confirmed)
     }
-    fn show(&mut self, c: i32, lease: Lease, route: Route, a: &impl Authority) -> Check<()> {
+    fn show(&mut self, c: i32, lease: Lease, route: Route, a: &impl Authority, overview_return: bool) -> Check<Option<Seen>> {
         let top = self.topology(c, lease.slot.home)?;
-        self.restore_member(c, lease, route, &top, a)?;
-        self.cleanup(c, lease.slot, &top, a)
+        self.show_in_scope(c, lease, route, WindowScope::Transaction(&top), a, overview_return)
+    }
+    fn show_in_scope(&mut self, c: i32, lease: Lease, route: Route, scope: WindowScope<'_>,
+                     a: &impl Authority, overview_return: bool) -> Check<Option<Seen>> {
+        let confirmed = self.restore_member(c, lease, route, scope, a, overview_return)?;
+        self.cleanup(c, lease.slot, scope, a)?;
+        Ok(confirmed)
     }
     fn read(&mut self, c: i32, lease: Lease, a: &impl Authority) -> Check<(Seen, bool)> {
+        let mut timing = ReadTiming::new("read", lease.window, "opening-topology");
         let top = self.topology(c, lease.slot.home)?;
         if let Some(saved) = self.owned.get(&lease.window) {
             if saved.lease != lease {
                 return Err(fail(Why::Identity));
             }
+            timing.stage("lease-membership");
             let sid = self.slots.get(&lease.slot).ok_or(unknown(Why::Unowned))?.id;
             let m = self.sys.spaces(c, lease.window.number)?;
             let hidden = m == Rows::from([sid]);
-            let seen = self.view(c, lease, &saved.witness, sid, hidden)?;
+            timing.stage("paired-window-observation");
+            let seen = self.view(c, lease, &saved.witness, sid, hidden, None)?;
+            timing.stage("closing-scope");
             self.scope(c, lease.slot.home, &top, a)?;
+            timing.completed();
             Ok((seen, hidden))
         } else {
             if self.visible.len() >= LIMIT && !self.visible.contains_key(&lease.window) {
                 return Err(fail(Why::Capacity));
             }
-            let w = match self.remembered(lease) { Some(w) => w, None => self.sys.bind(lease.window)? };
-            let seen = self.view(c, lease, &w, 0, false)?;
-            self.scope(c, lease.slot.home, &top, a)?;
-            if !self.sys.transparent_canary(&w) {
-                self.visible.insert(lease.window, Remembered { lease, witness: w });
+            timing.stage("window-binding");
+            let shown = self.visible.get(&lease.window).filter(|saved| saved.lease == lease)
+                .and_then(|saved| saved.shown.as_ref());
+            let (w, parking) = if let Some(shown) = shown {
+                // A destroyed parking Space cannot be queried as an empty Space.
+                // Its proven removal must still agree with the complete inventory.
+                let retained = self.slots.get(&lease.slot).is_some_and(|slot| slot.id == shown.original_parking);
+                if self.sys.all(c)?.contains(&shown.original_parking) != retained ||
+                   !top.iter().any(|d| d.id == lease.slot.home.id && d.current == 1) {
+                    return Err(unknown(Why::Scope));
+                }
+                (shown.candidate.clone(), if retained { shown.original_parking } else { 0 })
+            } else {
+                (match self.remembered(lease) { Some(w) => w, None => self.sys.bind(lease.window)? }, 0)
+            };
+            timing.stage("paired-window-observation");
+            let seen = self.view(c, lease, &w, parking, false, None)?;
+            if let Some(shown) = shown {
+                if !seen.visible || seen.rect != shown.original_frame || self.sys.restored_document_frame(&w)? != seen.rect {
+                    return Err(unknown(Why::Identity));
+                }
+                if self.sys.all(c)?.contains(&shown.original_parking) != (parking != 0) {
+                    return Err(unknown(Why::Membership));
+                }
             }
+            timing.stage("closing-scope");
+            self.scope(c, lease.slot.home, &top, a)?;
+            if shown.is_some() { a.observation()?; }
+            if !self.sys.transparent_canary(&w) {
+                self.visible.insert(lease.window, Remembered { lease, witness: w, shown: None });
+            }
+            timing.completed();
             Ok((seen, false))
         }
     }
@@ -957,10 +1401,10 @@ impl<P: Platform> State<P> {
         self.route = None;
         let hidden = self.hide(c, lease, expected, route, a);
         let restored = if self.owned.contains_key(&lease.window) {
-            self.show(c, lease, route, a)
+            self.show(c, lease, route, a, false).map(|_| ())
         } else if self.slots.contains_key(&lease.slot) {
             let top = self.topology(c, lease.slot.home)?;
-            self.cleanup(c, lease.slot, &top, a)
+            self.cleanup(c, lease.slot, WindowScope::Transaction(&top), a)
         } else {
             Ok(())
         };
@@ -988,7 +1432,6 @@ impl<P: Platform> State<P> {
         if self.next_tick.is_some_and(|t| now < t) {
             return;
         }
-        self.next_tick = Some(now + Duration::from_millis(350));
         let index = self.tick_cursor % self.owned.len();
         self.tick_cursor = index + 1;
         let lease = self.owned.values().nth(index).unwrap().lease;
@@ -1008,85 +1451,48 @@ impl<P: Platform> State<P> {
         }
         // A confirmed departure ends this observation, without rebinding the
         // number, selecting another window or reporting a healthy sample.
-        if selected_departed { return; }
+        if selected_departed {
+            self.next_tick = Some(self.sys.now() + Duration::from_millis(350));
+            return;
+        }
         let mut phase = "health-preparation";
         let mut parking = 0;
-        let mut deadline = Passive(now + AX_OBSERVATION_BUDGET);
-        let mut unavailable = None;
-        let mut confirmed = 0;
-        let result = loop {
-            if self.sys.now() >= deadline.0 {
-                break Err(unavailable.unwrap_or(Fault(TIMEOUT, Why::Readback)));
+        let deadline = Passive { until: now + AX_OBSERVATION_BUDGET,
+            exhausted: std::cell::Cell::new(false) };
+        let result = (|| -> Check<()> {
+            deadline.observation_at(self.sys.now())?;
+            deadline.observation()?;
+            phase = "health-connection";
+            let c = self.connection.ok_or(unknown(Why::Connection))?;
+            let sid = self.slots.get(&lease.slot).ok_or(unknown(Why::Unowned))?.id;
+            parking = sid;
+            phase = "health-occupants";
+            self.occupants(c, lease.slot, sid)?;
+            phase = "health-owned-readback";
+            if !self.read(c, lease, &deadline)?.1 {
+                return Err(unknown(Why::Membership));
             }
-            let sample = (|| -> Check<()> {
-                deadline.observation()?;
-                phase = "health-connection";
-                let c = self.connection.ok_or(unknown(Why::Connection))?;
-                let sid = self.slots.get(&lease.slot).ok_or(unknown(Why::Unowned))?.id;
-                parking = sid;
-                phase = "health-occupants";
-                self.occupants(c, lease.slot, sid)?;
-                phase = "health-owned-readback";
-                if !self.read(c, lease, &deadline)?.1 {
-                    return Err(unknown(Why::Membership));
-                }
-                Ok(())
-            })();
-            match sample {
-                Err(fault @ Fault(_, Why::AXCannotComplete)) => {
-                    // AppKit's minimize animation can temporarily stop answering
-                    // AX for a different, already hidden window in the same app.
-                    // Retry only this absent transport observation, on the original
-                    // witness, inside one bounded recovery interval. Never resend
-                    // a move or interpret the absent response as healthy.
-                    if unavailable.is_none() { deadline.0 = now + AX_UNAVAILABLE_RECOVERY_BUDGET; }
-                    trace_fault("health-ax-unavailable", lease, parking, fault);
-                    if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
-                        eprintln!("{{\"event\":\"spacesHealthReadUnavailable\",\"window\":{},\"pid\":{},\"parking\":{parking},\"elapsedMS\":{},\"budgetMS\":{}}}",
-                            lease.window.number,lease.window.pid,self.sys.now().saturating_duration_since(now).as_millis(),AX_UNAVAILABLE_RECOVERY_BUDGET.as_millis());
-                    }
-                    unavailable = Some(fault);
-                    confirmed = 0;
-                }
-                Ok(()) if unavailable.is_some() => {
-                    if self.sys.now() >= deadline.0 { break Err(unavailable.unwrap()); }
-                    confirmed += 1;
-                    if confirmed == 2 {
-                        if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
-                            eprintln!("{{\"event\":\"spacesHealthReadRecovered\",\"window\":{},\"pid\":{},\"completeObservations\":2,\"elapsedMS\":{},\"budgetMS\":{}}}",
-                                lease.window.number,lease.window.pid,self.sys.now().saturating_duration_since(now).as_millis(),AX_UNAVAILABLE_RECOVERY_BUDGET.as_millis());
-                        }
-                        break Ok(());
-                    }
-                }
-                Err(Fault(TIMEOUT, Why::Readback)) if unavailable.is_some() => break Err(unavailable.unwrap()),
-                // Positive minimization, identity replacement, changed membership
-                // and every other fault still stop immediately, without a retry.
-                other => break other,
-            }
-            self.sys.wait(Duration::from_millis(4).min(deadline.0.saturating_duration_since(self.sys.now())));
-        };
+            // A native call can finish after its permit was checked. A late
+            // complete view still cannot count as a completed passive sample.
+            deadline.observation_at(self.sys.now())
+        })();
+        // A slow native read must not make the next idle tick immediately due.
+        self.next_tick = Some(self.sys.now() + Duration::from_millis(350));
         if let Err(fault) = result {
-            // Preserve the first actual failure before the sticky restore-only
-            // state makes a later request report only RestoreFirst.
-            trace_fault(phase, lease, parking, fault);
+            let deferred = matches!(fault, Fault(_, Why::AXCannotComplete)) ||
+                (deadline.exhausted.get() && matches!(fault, Fault(TIMEOUT, Why::Readback)));
+            // An absent AX reply ends this passive tick without a recovery loop.
+            // Keep the complete owner proof pending; the next explicit command
+            // must freshly read every original before it can grant a write.
+            // Native identity/membership/readback faults still stop immediately.
+            if !deferred { trace_fault(phase, lease, parking, fault); }
             if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
-                eprintln!("{{\"event\":\"spacesHealthReadFailed\",\"window\":{},\"pid\":{},\"parking\":{parking},\"detail\":{},\"completeObservations\":{confirmed},\"elapsedMS\":{},\"budgetMS\":{}}}",
-                    lease.window.number,lease.window.pid,fault.1 as u32,self.sys.now().saturating_duration_since(now).as_millis(),deadline.0.saturating_duration_since(now).as_millis());
+                eprintln!("{{\"event\":\"{}\",\"window\":{},\"pid\":{},\"parking\":{parking},\"detail\":{},\"completeObservations\":0,\"elapsedMS\":{},\"budgetMS\":{}}}",
+                    if deferred { "spacesHealthReadDeferred" } else { "spacesHealthReadFailed" },
+                    lease.window.number,lease.window.pid,fault.1 as u32,self.sys.now().saturating_duration_since(now).as_millis(),deadline.until.saturating_duration_since(now).as_millis());
             }
-            self.failed = true;
-        }
-    }
-
-    fn record_late(&mut self, now: Instant) {
-        self.strikes
-            .retain(|t| now.duration_since(*t) < STRIKE_WINDOW);
-        self.strikes.push_back(now);
-        if self.strikes.len() >= STRIKES {
-            if !self.failed && std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
-                eprintln!("{{\"event\":\"spacesLateHealthFailure\",\"strikes\":{}}}", self.strikes.len());
-            }
-            self.failed = true;
+            if deferred { self.pending_health = true; }
+            else { self.failed = true; }
         }
     }
 
@@ -1099,10 +1505,251 @@ impl<P: Platform> State<P> {
         for window in gone { self.visible.remove(&window); }
     }
 
+    /// An explicit health command can meet the same temporary AX transport
+    /// failure as the passive tick. Recovery remains inside this command's
+    /// original authority and deadline; no failed owner is ever revived.
+    fn command_health(&mut self, c: i32, a: &impl Authority, began: Instant) -> Check<()> {
+        let leases: Vec<_> = self.owned.values().map(|saved| saved.lease).collect();
+        let deadline = began + AX_UNAVAILABLE_RECOVERY_BUDGET;
+        let mut unavailable = None;
+        let mut previous = None;
+        let mut attempts = 0;
+        let mut confirmed = 0;
+        let result = loop {
+            // Cancellation or an expired caller deadline always wins, including
+            // after a native call returned and between the two complete proofs.
+            if let Err(fault) = a.observation() { break Err(fault); }
+            if unavailable.is_some() && self.sys.now() >= deadline {
+                break Err(unavailable.unwrap());
+            }
+            attempts += 1;
+            let recovering = unavailable.is_some();
+            let sample = (|| -> Check<_> {
+                let mut windows = Vec::with_capacity(leases.len());
+                for &lease in &leases {
+                    a.observation()?;
+                    if recovering && self.sys.now() >= deadline { return Err(unavailable.unwrap()); }
+                    let (seen, hidden) = self.read(c, lease, a)?;
+                    if !hidden { return Err(unknown(Why::Membership)); }
+                    windows.push((lease.window, seen.rect));
+                }
+                let mut slots = Vec::with_capacity(self.slots.len());
+                for (&slot, space) in &self.slots {
+                    a.observation()?;
+                    if recovering && self.sys.now() >= deadline { return Err(unavailable.unwrap()); }
+                    let occupants = self.occupants(c, slot, space.id)?;
+                    slots.push((slot, space.id, occupants));
+                }
+                // One closing system inventory must contain every parking Space
+                // together. Keep its full contents (including repeated fullscreen
+                // IDs) in this proof only. Recovery reads a new one on each pass.
+                let inventory = if slots.is_empty() {
+                    Vec::new()
+                } else {
+                    a.observation()?;
+                    if recovering && self.sys.now() >= deadline { return Err(unavailable.unwrap()); }
+                    let ids = self.sys.all(c)?;
+                    if slots.iter().any(|(_, id, _)| !ids.contains(id)) {
+                        return Err(unknown(Why::Membership));
+                    }
+                    ids
+                };
+                a.observation()?;
+                Ok((windows, slots, inventory))
+            })();
+            if let Err(fault) = a.observation() { break Err(fault); }
+            match sample {
+                Err(fault @ Fault(_, Why::AXCannotComplete)) => {
+                    // Only an absent AX transport result is retryable. Every
+                    // retry starts the entire owned-window/Space proof again.
+                    if unavailable.is_none() && std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
+                        eprintln!("{{\"event\":\"spacesCommandHealthRetry\",\"phase\":\"ax-unavailable\",\"elapsedMS\":{},\"budgetMS\":{}}}",
+                            self.sys.now().saturating_duration_since(began).as_millis(), AX_UNAVAILABLE_RECOVERY_BUDGET.as_millis());
+                    }
+                    unavailable = Some(fault);
+                    previous = None;
+                    confirmed = 0;
+                }
+                Ok(proof) if unavailable.is_some() => {
+                    if self.sys.now() >= deadline { break Err(unavailable.unwrap()); }
+                    confirmed += 1;
+                    if let Some(first) = previous {
+                        if first != proof { break Err(unknown(Why::Readback)); }
+                        break Ok(());
+                    }
+                    previous = Some(proof);
+                }
+                // Healthy commands retain one complete pass. Positive bad
+                // identity, minimization, membership or any other failure stops.
+                other => break other.map(|_| ()),
+            }
+            let remaining = deadline.saturating_duration_since(self.sys.now());
+            self.sys.wait(Duration::from_millis(4).min(remaining));
+        };
+        if unavailable.is_some() && std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
+            eprintln!("{{\"event\":\"spacesCommandHealthRetry\",\"phase\":\"{}\",\"attempts\":{attempts},\"completeObservations\":{confirmed},\"elapsedMS\":{},\"budgetMS\":{},\"status\":{},\"detail\":{}}}",
+                if result.is_ok() { "recovered" } else { "failed" },
+                self.sys.now().saturating_duration_since(began).as_millis(), AX_UNAVAILABLE_RECOVERY_BUDGET.as_millis(),
+                result.as_ref().err().map_or(PASS, |f| f.0), result.as_ref().err().map_or(Why::Health as u32, |f| f.1 as u32));
+        }
+        // A later single-window passive read cannot discharge this obligation.
+        // Only this complete owned-window and hidden-Space proof can do so.
+        if result.is_ok() { self.pending_health = false; }
+        result
+    }
+
+    fn owes_owner_visibility(&self) -> bool {
+        self.owner_return.is_some() || self.sys.owner_return_marker()
+    }
+
+    // This preparation is private to the original worker. There is no general
+    // submission for application visibility. A sample cannot grant a hide.
+    fn prepare_original_owner_return(&mut self, r: &Request, ticket: u64, hid: &[u32; 5], a: &impl Authority) -> Check<()> {
+        a.active()?;
+        let lease = Lease::from(r)?;
+        if r.operation != HIDE_MINIMIZED || !r.valid() || ticket == 0 || a.original_ticket()!=Some((ticket,r.epoch)) || self.failed || self.route.is_none() || self.owes_owner_visibility() ||
+           self.visible.keys().any(|w| w.pid == lease.window.pid && w.birth == lease.window.birth && *w != lease.window) ||
+           self.owned.contains_key(&lease.window) || self.sys.physical_input()? != *hid {
+            return Err(unknown(Why::Conflict));
+        }
+        let saved = self.visible.get(&lease.window).filter(|saved| saved.lease == lease).ok_or(fail(Why::Unowned))?;
+        let witness = self.sys.adopt_minimized(lease.window, &saved.witness)?;
+        let c = self.connect()?;
+        let top = self.topology(c, lease.slot.home)?;
+        self.scope(c, lease.slot.home, &top, a)?;
+        let expected = [r.frame.x,r.frame.y,r.frame.width,r.frame.height];
+        if self.minimized_view(c,lease,&witness,0)?.rect != expected { return Err(unknown(Why::Identity)); }
+        a.active()?;
+        let mut others = self.owned.values().filter(|bound| bound.lease.window.pid == r.pid && bound.lease.window.birth == r.birth);
+        let peer = if let Some(bound) = others.next() {
+            let named = bound.lease;
+            let space = self.slots.get(&named.slot).ok_or(unknown(Why::Unowned))?;
+            if others.next().is_some() || named.slot.home != lease.slot.home || named.generation != lease.generation ||
+                named.member == lease.member || named.lifetime == lease.lifetime || named.slot.group == lease.slot.group ||
+                space.destroy_issued || bound.pending_target.get().is_some() || space.id == 0 || space.id == r.native_id ||
+                self.view(c,named,&bound.witness,space.id,true,None)?.rect != bound.original { return Err(unknown(Why::Conflict)); }
+            let descriptor=a.original_held_peer().ok_or(unknown(Why::Unowned))?;
+            if !r.names_held_minimization_peer(&descriptor) || descriptor.native_id!=space.id ||
+                descriptor.window!=named.window.number || descriptor.group!=named.slot.group || descriptor.member!=named.member ||
+                descriptor.lifetime!=named.lifetime || bound.original!=[descriptor.frame.x,descriptor.frame.y,descriptor.frame.width,descriptor.frame.height] {
+                return Err(unknown(Why::Conflict));
+            }
+            Some(OwnerReturnPeer { lease:named, parking:space.id, frame:bound.original, witness:&bound.witness })
+        } else {
+            if a.original_held_peer().is_some() {return Err(unknown(Why::Unowned));}
+            None
+        };
+        let (token, durable) = self.sys.prepare_owner_return(r,ticket,c,&witness,hid,peer)?;
+        // Even a partial file creation is owned until the exact worker returns it.
+        self.owner_return = Some(OriginalOwnerReturn { token, lease, intent:r.intent, epoch:r.epoch, ticket,
+            hid:*hid, durable, may_have_dispatched:false, unhide_sent:false });
+        if !durable { return Err(unknown(Why::RestoreFirst)); }
+        a.active()
+    }
+
+    fn seal_original_owner_return(&mut self,r:&Request,ticket:u64,a:&impl Authority) -> Check<()> {
+        a.active()?;
+        let debt=self.owner_return.as_mut().ok_or(unknown(Why::Unowned))?;
+        if self.failed || !r.valid() || a.original_ticket()!=Some((ticket,r.epoch)) || r.operation!=HIDE_MINIMIZED || debt.lease!=Lease::from(r)? || debt.ticket!=ticket ||
+           debt.intent!=r.intent || debt.epoch!=r.epoch || !debt.durable || debt.may_have_dispatched ||
+           self.sys.physical_input()?!=debt.hid { return Err(unknown(Why::Conflict)); }
+        self.sys.seal_owner_return(&debt.token)?;
+        debt.may_have_dispatched=true;
+        a.active()
+    }
+
+    fn handoff_original_owner(&mut self, r: &Request, hid: &[u32; 5], a: &impl Authority)
+        -> Check<(P::MinimizedFocus, MinimizedHandoffEndpoint)> {
+        let (ticket, epoch) = a.original_ticket().ok_or(unknown(Why::Conflict))?;
+        if epoch != r.epoch { return Err(fail(Why::Stale)); }
+        self.prepare_original_owner_return(r, ticket, hid, a)?;
+        self.seal_original_owner_return(r, ticket, a)?;
+        let debt = self.owner_return.as_mut().ok_or(unknown(Why::RestoreFirst))?;
+        self.sys.hide_original_owner(&debt.token, a)?;
+        // Only the same dispatched operation may wait for its fresh AX state.
+        // Identity, input and receiver changes still stop this ticket.
+        let deadline = self.sys.now() + Duration::from_millis(450);
+        loop {
+            self.sys.wait(Duration::from_millis(25));
+            a.active()?;
+            if self.sys.now() >= deadline { return Err(unknown(Why::RestoreFirst)); }
+            let observation = self.sys.observe_owner_return(&debt.token, OwnerReturnRead::Transaction)?;
+            if self.sys.now() >= deadline { return Err(unknown(Why::RestoreFirst)); }
+            match observation {
+                OwnerReturnObservation::Hidden => break,
+                OwnerReturnObservation::OriginalStillFront | OwnerReturnObservation::VisibilityPending => continue,
+                _ => return Err(unknown(Why::MinimizedFocus)),
+            }
+        }
+        self.sys.unhide_original_owner(&debt.token, OwnerReturnRead::Transaction, a)?;
+        debt.unhide_sent = true;
+        let deadline = self.sys.now() + Duration::from_millis(450);
+        let mut rereading_finder = false;
+        loop {
+            self.sys.wait(Duration::from_millis(25));
+            a.active()?;
+            if self.sys.now() >= deadline { return Err(unknown(Why::RestoreFirst)); }
+            let observation = self.sys.observe_owner_return(&debt.token, OwnerReturnRead::Transaction)?;
+            if self.sys.now() >= deadline { return Err(unknown(Why::RestoreFirst)); }
+            match observation {
+                OwnerReturnObservation::Visible => break,
+                OwnerReturnObservation::Hidden | OwnerReturnObservation::VisibilityPending if !rereading_finder => continue,
+                OwnerReturnObservation::RetainedFinderFrontmostGap if !rereading_finder && self.sys.now() < deadline => {
+                    // All original identities survived a missing AXFrontmost. A single
+                    // fresh, complete observation must return before the same deadline.
+                    rereading_finder = true;
+                }
+                _ => return Err(unknown(Why::RestoreFirst)),
+            }
+        }
+        self.sys.wait(Duration::from_millis(20));
+        a.active()?;
+        let (focus, endpoint) = self.sys.returned_owner_focus(&debt.token)?;
+        if !endpoint.accepts(r) || self.sys.physical_input()? != *hid { return Err(unknown(Why::MinimizedFocus)); }
+        self.sys.complete_owner_return(&debt.token, OwnerReturnObservation::Visible)?;
+        self.owner_return = None;
+        if self.sys.owner_return_marker() { return Err(unknown(Why::RestoreFirst)); }
+        a.active()?;
+        Ok((focus, endpoint))
+    }
+
+    fn reconcile_owner_return(&mut self, a: &impl Authority) -> Check<()> {
+        let Some(debt) = self.owner_return.as_mut() else {
+            return if self.sys.owner_return_marker() { Err(unknown(Why::RestoreFirst)) } else { Ok(()) };
+        };
+        a.observation()?;
+        let mut first = if debt.may_have_dispatched {
+            self.sys.observe_owner_return(&debt.token, OwnerReturnRead::Release)?
+        } else {
+            OwnerReturnObservation::HideNotSent
+        };
+        if first == OwnerReturnObservation::HideNotSent {
+            self.sys.abort_unsent_owner_return(&debt.token)?;
+        } else {
+            if first == OwnerReturnObservation::Hidden {
+                if debt.unhide_sent { return Err(unknown(Why::RestoreFirst)); }
+                self.sys.wait(Duration::from_millis(20));
+                a.active()?;
+                self.sys.unhide_original_owner(&debt.token, OwnerReturnRead::Release, a)?;
+                debt.unhide_sent = true;
+                self.sys.wait(Duration::from_millis(20));
+                a.observation()?;
+                first = self.sys.observe_owner_return(&debt.token, OwnerReturnRead::Release)?;
+            }
+            if !matches!(first, OwnerReturnObservation::Visible | OwnerReturnObservation::Exited | OwnerReturnObservation::ExternallyReturned) { return Err(unknown(Why::RestoreFirst)); }
+            self.sys.wait(Duration::from_millis(20));
+            a.observation()?;
+            self.sys.complete_owner_return(&debt.token, first)?;
+        }
+        self.owner_return = None;
+        if self.sys.owner_return_marker() { return Err(unknown(Why::RestoreFirst)); }
+        Ok(())
+    }
+
     /// Shutdown is driven by retained leases, so closed windows or a changed UI
     /// roster cannot strand the remaining windows. Each surviving window is still
     /// checked against its process birth, AX reference and hidden Space membership.
-    fn release_all(&mut self, c: i32, a: &impl Authority) -> Check<()> {
+    fn release_all(&mut self, c: i32, a: &impl Authority, overview_return: bool) -> Check<()> {
         a.active()?;
         if self.launch.as_ref().is_some_and(|p| !p.cleaned) {
             let route = a.approved_route().ok_or(Fault(UNSUPPORTED, Why::Disabled))?;
@@ -1114,10 +1761,22 @@ impl<P: Platform> State<P> {
         self.reap_departed();
         let route = self.route.or_else(|| a.approved_route())
             .ok_or(Fault(UNSUPPORTED, Why::Disabled))?;
+        // A visibility debt is created and settled before the original source
+        // can acquire a parking slot. An older same-owner held peer must remain
+        // in its recorded slot while the original worker proves the return.
+        if self.owes_owner_visibility() {
+            self.reconcile_owner_return(a)?;
+        }
         let leases: Vec<_> = self.owned.values().map(|b| b.lease).collect();
         let mut error = None;
         for lease in leases {
-            if let Err(e) = self.show(c, lease, route, a) {
+            let returned = (|| {
+                let parking = self.slots.get(&lease.slot).ok_or(fail(Why::Unowned))?.id;
+                let scope = WindowScope::OriginalHome { parking };
+                self.window_scope(c, lease.slot.home, scope, a)?;
+                self.show_in_scope(c, lease, route, scope, a, overview_return)
+            })();
+            if let Err(e) = returned {
                 trace_fault("release-member", lease, self.slots.get(&lease.slot).map_or(0, |s| s.id), e);
                 error = Some(e);
             }
@@ -1125,35 +1784,43 @@ impl<P: Platform> State<P> {
         let empty: Vec<_> = self.slots.keys().copied()
             .filter(|slot| !self.owned.values().any(|b| b.lease.slot == *slot)).collect();
         for slot in empty {
-            match self.topology(c, slot.home).and_then(|top| self.cleanup(c, slot, &top, a)) {
+            let scope = WindowScope::OriginalHome { parking: self.slots[&slot].id };
+            match self.cleanup(c, slot, scope, a) {
                 Ok(()) => (), Err(e) => error = Some(e),
             }
         }
         if let Some(error) = error { return Err(error); }
+        self.reconcile_owner_return(a)?;
         if !self.owned.is_empty() || !self.slots.is_empty() { return Err(unknown(Why::RestoreFirst)); }
         self.visible.clear();
         Ok(())
     }
 
     fn run(&mut self, r: &Request, a: &impl Authority) -> Outcome {
+        self.run_with_sibling(r, a, None)
+    }
+    fn run_with_sibling(&mut self, r: &Request, a: &impl Authority, sibling: Option<&MinimizedSibling>) -> Outcome {
+        if sibling.is_some_and(|s| !r.names_minimized_sibling(&s.request)) { return Outcome::new(UNSUPPORTED); }
         let mut out = Outcome::new(UNKNOWN);
         let mut detail = Why::Ready;
+        let request_began = self.sys.now();
         let res = (|| -> Check<()> {
             a.observation()?;
             let c = self.connect()?;
             self.reap_departed();
             if r.operation == RELEASE_SPACES {
                 if !r.valid() { return Err(fail(Why::Identity)); }
-                self.release_all(c, a)?;
+                self.release_all(c, a, r.flags == SPACES_OVERVIEW_RETURN)?;
                 out.status = PASS;
                 out.flags = MEMBERSHIP_VALID;
                 detail = Why::Cleanup;
                 return Ok(());
             }
+            if self.owes_owner_visibility() { return Err(unknown(Why::RestoreFirst)); }
             if r.operation == PROBE {
                 // Symbol availability is diagnostic only; no operating capability or health is granted.
                 let flags = self.sys.flags();
-                out.status = if self.route.is_some() && !self.failed {
+                out.status = if self.route.is_some() && !self.failed && !self.pending_health {
                     PASS
                 } else {
                     UNKNOWN
@@ -1174,18 +1841,7 @@ impl<P: Platform> State<P> {
                 if self.route.is_none() || self.failed {
                     return Err(unknown(Why::RestoreFirst));
                 }
-                let leases: Vec<_> = self.owned.values().map(|saved| saved.lease).collect();
-                for lease in leases {
-                    if !self.read(c, lease, a)?.1 {
-                        return Err(unknown(Why::Membership));
-                    }
-                }
-                for (&slot, space) in &self.slots {
-                    self.occupants(c, slot, space.id)?;
-                    if !self.sys.all(c)?.contains(&space.id) {
-                        return Err(unknown(Why::Membership));
-                    }
-                }
+                self.command_health(c, a, request_began)?;
                 out.flags = HEALTHY;
                 out.status = PASS;
                 detail = Why::Health;
@@ -1275,20 +1931,51 @@ impl<P: Platform> State<P> {
                 if self.failed && r.operation != RESTORE {
                     return Err(unknown(Why::RestoreFirst));
                 }
+                if self.pending_health && matches!(r.operation, HIDE | HIDE_MINIMIZED | SHOW) {
+                    // Use this request's original authority and deadline before
+                    // its unchanged write preflight. Recovery never waits here.
+                    self.command_health(c, a, request_began)?;
+                }
                 match r.operation {
                     HIDE | HIDE_MINIMIZED => {
-                        if r.operation == HIDE_MINIMIZED { self.hide_minimized(c, lease, requested, route, a)?; }
-                        else { self.hide(c, lease, requested, route, a)?; }
+                        if r.operation == HIDE_MINIMIZED { out.minimization_handoff = self.hide_minimized(c, r, lease, route, a, sibling)?; }
+                        else {
+                            // Return the last actual original-window view from
+                            // this move's complete pair, not the requested frame.
+                            let seen = self.hide(c, lease, requested, route, a)?;
+                            out.frame = Rect { x: seen.rect[0], y: seen.rect[1],
+                                width: seen.rect[2], height: seen.rect[3] };
+                        }
                         detail = Why::HideVerified;
                         out.flags = HIDDEN | OWNED;
                     }
                     SHOW | RESTORE => {
                         let remains_minimized = self.owned.get(&lease.window)
                             .map(|b| self.sys.minimized(&b.witness)).transpose()?.unwrap_or(false);
-                        self.show(c, lease, route, a)?;
+                        let shown = self.owned.get(&lease.window).filter(|_| r.operation == SHOW && !remains_minimized)
+                            .and_then(|bound| Some(ShownDocument {
+                                candidate: self.sys.restored_document_candidate(&bound.witness)?,
+                                original_frame: bound.original,
+                                original_parking: self.slots.get(&lease.slot)?.id,
+                            }));
+                        let confirmed = self.show(c, lease, route, a, false)?;
+                        let needs_document_readback = shown.is_some();
+                        if let (Some(shown), Some(saved)) = (shown, self.visible.get_mut(&lease.window)) {
+                            saved.shown = Some(shown);
+                        }
                         // An interrupted yellow-button adoption can return to its
                         // original Dock state. That is clean release, not visible-window success.
                         if remains_minimized { return Err(unknown(Why::MinimizedOrAX)); }
+                        // The normal document's move already returned two full
+                        // views. Publish the last actual one only after the empty
+                        // parking Space has also completed its checked cleanup.
+                        // Yellow-document re-enrollment and recovery keep READBACK.
+                        if r.operation == SHOW && !needs_document_readback {
+                            if let Some(seen) = confirmed.filter(|seen| seen.visible) {
+                                out.frame = Rect { x: seen.rect[0], y: seen.rect[1],
+                                    width: seen.rect[2], height: seen.rect[3] };
+                            }
+                        }
                         detail = Why::ShowVerified;
                         out.flags = VISIBLE;
                     }
@@ -1306,7 +1993,7 @@ impl<P: Platform> State<P> {
         })();
         if let Err(Fault(s, d)) = res {
             if matches!(r.operation, HEALTH | HIDE | HIDE_MINIMIZED | SHOW)
-                && (!self.owned.is_empty() || !self.slots.is_empty())
+                && (!self.owned.is_empty() || !self.slots.is_empty() || self.owes_owner_visibility())
             {
                 self.failed = true;
             }
@@ -1323,6 +2010,7 @@ impl<P: Platform> State<P> {
         if self.launch.as_ref().is_some_and(|p| !p.cleaned) {
             out.owned = out.owned.saturating_add(1);
         }
+        if self.owes_owner_visibility() { out.owned = out.owned.saturating_add(1); }
         if out.owned > 0 {
             out.flags |= OWNED;
         }
@@ -1345,6 +2033,9 @@ impl Default for Spaces {
 impl WindowEngine for Spaces {
     fn execute(&mut self, r: &Request, c: &Control) -> Outcome {
         self.0.run(r, c)
+    }
+    fn execute_with_sibling(&mut self, r: &Request, sibling: &MinimizedSibling, c: &Control) -> Outcome {
+        self.0.run_with_sibling(r, c, Some(sibling))
     }
     fn tick(&mut self) {
         self.0.observe_health()

@@ -1,0 +1,57 @@
+{
+  "originals": 12,
+  "archiveSHA256": "ac7a0f95d263450c625c35423b84c5b9d18b578b0fbe32f5b476e78eb677cdf8",
+  "run": 46547557136,
+  "source": "e8b83b9bc78c4889538839c9e39c80f564a562e2",
+  "driver": "8fe68039",
+  "status": "INCOMPLETE",
+  "direct105": {
+    "prior": {
+      "build": 105,
+      "cdhash": "8018ff174642713a0049398d5541efe1e75c41e7",
+      "feed": "https://nearpane.com/updates/nearpane/appcast.xml",
+      "host": "ddddfc3311127ca6273405c9b708b31744b26ba845b46221084fdca122110c40",
+      "id": "com.holdsnow.nearpane.alpha",
+      "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+      "source": "530027fb992a1f756993a199c39c6441d1095805",
+      "team": "ZB9D4T66QB",
+      "tree": "17db169a8f9c61ccfb2d1c23a0528a3c3d1e70df503d1222d99b9652577728fa",
+      "version": "0.0.1"
+    },
+    "originalData": {
+      "count": 6,
+      "digest": "5885b660ed0c14f52aacaa1637b3de9bd55e16fa58c719e8564004a31ccf3adf",
+      "personalFiles": 1
+    },
+    "sameVolumeInstall": true,
+    "oldAppRetained": true,
+    "normalFirstExit": {
+      "exit": {
+        "birthMicros": 49102,
+        "birthSeconds": 1796086118,
+        "kernelWaitStatus": 0,
+        "normalRequestAccepted": true,
+        "pid": 6533
+      },
+      "live": {
+        "birthMicros": 49102,
+        "birthSeconds": 1796086118,
+        "bundleID": "com.holdsnow.nearpane.alpha",
+        "bundlePath": "/Applications/Nearpane.app",
+        "executablePath": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+        "liveCDHash": "b65d08015d65b8e099d978b080eaf06adabcf8f7",
+        "liveSignatureValid": true,
+        "pid": 6533,
+        "uid": 501
+      }
+    },
+    "pending": "Saved module choices incomplete after first exit; second launch not reached."
+  },
+  "direct101": {
+    "downloadedAndDeleted": [
+      "com.holdsnow.nearpane.riftlet"
+    ],
+    "oldHost": "129c071964a6c3f9e5f78d0f841c47c497b71b05",
+    "pending": "Installed predecessor differed from original public DMG at begin; subsequent identity unknown."
+  }
+}

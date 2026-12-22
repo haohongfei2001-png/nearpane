@@ -1,0 +1,397 @@
+{
+  "after": {
+    "active": "94844acc-1e62-4f1b-919d-2676a170e2d8",
+    "config": "a98e893aa97388a0bd753f1d2be7eadc2995cda10b6e8b4169361406284b4bf1",
+    "data": {
+      "count": 6,
+      "digest": "15716e43bb368a2d332b59a4dee3844f987af1d4ca18b90196323a72a12c10c3",
+      "personalFiles": 1
+    },
+    "dataFiles": {
+      "112c86e14a31fe33acfdf92f0b1315023f5207d65673cc20ac1be690b265bd84": {
+        "digest": "929b4904eb0f79e99a997841fafcb55fc80243dcfaa8bfc4b7a0777d376de883",
+        "jsonValueDigest": "78382bfbe5359b9bc3f13e8610fdd74463fe19260b7eb3c015bd9913f0b93496",
+        "kind": "Nearpane/Lyrics/Bindings/*"
+      },
+      "8002e287cfdad5cb6c7a3b000cc59659b0a2f84bce4f82be00e87d204b9ebf14": {
+        "digest": "c5f259b47f5e6a5687acc5498eac7db7c67b5220a3630fec0ef64c049b6a0949",
+        "kind": "Riftlet/instance.lock"
+      },
+      "8550949d76958f2e0a952e666a3d220ef11c830d8a1b9a719f68d1ee4e7b0912": {
+        "digest": "76a6fa8a5e901283bc5d99f042e1d6a7611ea124d92a25fd727d744e800e9250",
+        "kind": "profile.version"
+      },
+      "87c4eff443ede3da3273e492380276d38e78e65967b82559a3be1259df1df463": {
+        "digest": "cc37a62aad1b76a577eafda75cdba979c496e29920dbc8bd01e6493b4233dda3",
+        "kind": "other .lock"
+      },
+      "9d8c7b4ea4d180ae8e49a6850cb87e8b0b117a27c518f4c68d9a008152ad88be": {
+        "digest": "007c732a6f6d56b34e5bbe77ec1d008b738b677ebf8e0645cccc0101f0827c7a",
+        "jsonValueDigest": "2f7932b46cd3ef3e9ed275b0d25549b14cbfbcaf299c03953e44ae1ee97c9963",
+        "kind": "other .json"
+      },
+      "fef0425a90668851ac73792e4f8d413f59f53f6a1a5ebcc8d7be84b0de8ba62f": {
+        "digest": "d9ca3e59549aaa3a13feac6ef588b8e4e9b676e9e675ce35a0795e211aea550a",
+        "jsonValueDigest": "5d2e78dc0caf6996e459ac429e5d6bcf164d55089bb983f336c749e2901ed7b0",
+        "kind": "Nearpane/Lyrics/index-v1.json"
+      }
+    },
+    "generation": [
+      16777228,
+      3115541
+    ],
+    "generations": [
+      "94844acc-1e62-4f1b-919d-2676a170e2d8"
+    ],
+    "index": "80b3489da29f7611a5ab34397e40eea3cc326d4c9248abc9ac3dfa503c7f8d0a",
+    "moduleState": {
+      "installed": {
+        "com.holdsnow.nearpane.lyrictile": {
+          "archive": "a3ce4c2568d97b43080ddbef0a9df736caaba740563c839d8978cd131bd41c94",
+          "bundleTree": "bbd5768f2be90b8c879cab06864f58a69f9dd926644d6e3cf514190eb0da922a"
+        }
+      },
+      "removed": []
+    },
+    "modules": [
+      {
+        "enabled": false,
+        "id": "com.holdsnow.nearpane.riftlet",
+        "pinned": true
+      },
+      {
+        "enabled": true,
+        "id": "com.holdsnow.nearpane.lyrictile",
+        "pinned": true
+      },
+      {
+        "enabled": false,
+        "id": "com.holdsnow.nearpane.desktop",
+        "pinned": true
+      }
+    ],
+    "preferences": {
+      "anyHost": {
+        "SUSendProfileInfo": false
+      },
+      "currentHost": {}
+    },
+    "root": [
+      16777228,
+      3115539
+    ]
+  },
+  "before": {
+    "active": "94844acc-1e62-4f1b-919d-2676a170e2d8",
+    "config": "a98e893aa97388a0bd753f1d2be7eadc2995cda10b6e8b4169361406284b4bf1",
+    "data": {
+      "count": 6,
+      "digest": "15716e43bb368a2d332b59a4dee3844f987af1d4ca18b90196323a72a12c10c3",
+      "personalFiles": 1
+    },
+    "dataFiles": {
+      "112c86e14a31fe33acfdf92f0b1315023f5207d65673cc20ac1be690b265bd84": {
+        "digest": "929b4904eb0f79e99a997841fafcb55fc80243dcfaa8bfc4b7a0777d376de883",
+        "jsonValueDigest": "78382bfbe5359b9bc3f13e8610fdd74463fe19260b7eb3c015bd9913f0b93496",
+        "kind": "Nearpane/Lyrics/Bindings/*"
+      },
+      "8002e287cfdad5cb6c7a3b000cc59659b0a2f84bce4f82be00e87d204b9ebf14": {
+        "digest": "c5f259b47f5e6a5687acc5498eac7db7c67b5220a3630fec0ef64c049b6a0949",
+        "kind": "Riftlet/instance.lock"
+      },
+      "8550949d76958f2e0a952e666a3d220ef11c830d8a1b9a719f68d1ee4e7b0912": {
+        "digest": "76a6fa8a5e901283bc5d99f042e1d6a7611ea124d92a25fd727d744e800e9250",
+        "kind": "profile.version"
+      },
+      "87c4eff443ede3da3273e492380276d38e78e65967b82559a3be1259df1df463": {
+        "digest": "cc37a62aad1b76a577eafda75cdba979c496e29920dbc8bd01e6493b4233dda3",
+        "kind": "other .lock"
+      },
+      "9d8c7b4ea4d180ae8e49a6850cb87e8b0b117a27c518f4c68d9a008152ad88be": {
+        "digest": "007c732a6f6d56b34e5bbe77ec1d008b738b677ebf8e0645cccc0101f0827c7a",
+        "jsonValueDigest": "2f7932b46cd3ef3e9ed275b0d25549b14cbfbcaf299c03953e44ae1ee97c9963",
+        "kind": "other .json"
+      },
+      "fef0425a90668851ac73792e4f8d413f59f53f6a1a5ebcc8d7be84b0de8ba62f": {
+        "digest": "d9ca3e59549aaa3a13feac6ef588b8e4e9b676e9e675ce35a0795e211aea550a",
+        "jsonValueDigest": "5d2e78dc0caf6996e459ac429e5d6bcf164d55089bb983f336c749e2901ed7b0",
+        "kind": "Nearpane/Lyrics/index-v1.json"
+      }
+    },
+    "generation": [
+      16777228,
+      3115541
+    ],
+    "generations": [
+      "94844acc-1e62-4f1b-919d-2676a170e2d8"
+    ],
+    "index": "80b3489da29f7611a5ab34397e40eea3cc326d4c9248abc9ac3dfa503c7f8d0a",
+    "moduleState": {
+      "installed": {
+        "com.holdsnow.nearpane.lyrictile": {
+          "archive": "ca9622844e0467d585033d118e3e501975f3af804fb141c29f6ec0038f7b6f3d",
+          "bundleTree": "42ece94e4bf7dd1b8f6021d3b727b97c36073311c80d80984210e85ea254a225"
+        }
+      },
+      "removed": []
+    },
+    "modules": [
+      {
+        "enabled": false,
+        "id": "com.holdsnow.nearpane.riftlet",
+        "pinned": true
+      },
+      {
+        "enabled": true,
+        "id": "com.holdsnow.nearpane.lyrictile",
+        "pinned": true
+      }
+    ],
+    "preferences": {
+      "anyHost": {
+        "SUSendProfileInfo": false
+      },
+      "currentHost": {}
+    },
+    "root": [
+      16777228,
+      3115539
+    ]
+  },
+  "candidate": {
+    "dmgSHA256": "23c6185bc9c9d83b69dd9c82e95edbfbc24e1cd36c1d5eb9f8a96aa8b24eac45",
+    "identity": {
+      "build": 108,
+      "cdhash": "a1f5c9d3ec253e3dcadc07b404fce81559b7aa68",
+      "feed": "https://nearpane.com/updates/nearpane/appcast.xml",
+      "host": "979f60b9c39f7a25286f6df33a253d50bbd81a4da499b98bde7f057faa5a0484",
+      "id": "com.holdsnow.nearpane.alpha",
+      "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+      "source": "4bc373e6052ab02d16082102aa01bf3c4ed9138b",
+      "team": "ZB9D4T66QB",
+      "tree": "6369707d6564c852f51374cafec8989ca569d9c3431dae24eccd235b72b12132",
+      "version": "0.1.0"
+    },
+    "modules": {
+      "com.holdsnow.nearpane.desktop": {
+        "archive": "d70a8d205c92a1bc5415ca972b6eb8ff47cc3d296437d18297391f4b73eca1e0",
+        "bundleTree": "fb25ba1d99e72c39c86d8d5cf47f3f4b33e4b4aa38bd5f4d1ef4ee15ba1976be",
+        "worker": "ceef6c31c375d028c54a3f8da38f1b7422a9018e180330689486eca9650bfb27"
+      },
+      "com.holdsnow.nearpane.lyrictile": {
+        "archive": "a3ce4c2568d97b43080ddbef0a9df736caaba740563c839d8978cd131bd41c94",
+        "bundleTree": "bbd5768f2be90b8c879cab06864f58a69f9dd926644d6e3cf514190eb0da922a"
+      },
+      "com.holdsnow.nearpane.riftlet": {
+        "archive": "b3fe6c5fbc0a5aa23c82a9348223483576bf2781b16acab10a64132f66050763",
+        "bundleTree": "0d4f47812e0f98ef6a38f9ecd736a59b575bb2d0f0629e000be96053a8cfd8eb"
+      }
+    },
+    "workerSHA256": "ceef6c31c375d028c54a3f8da38f1b7422a9018e180330689486eca9650bfb27"
+  },
+  "canonicalInstallation": "/Applications/Nearpane.app",
+  "cycles": [
+    {
+      "exit": {
+        "birthMicros": 794339,
+        "birthSeconds": 1796202485,
+        "kernelWaitStatus": 0,
+        "normalRequestAccepted": true,
+        "pid": 6164
+      },
+      "live": {
+        "birthMicros": 794339,
+        "birthSeconds": 1796202485,
+        "bundleID": "com.holdsnow.nearpane.alpha",
+        "bundlePath": "/Applications/Nearpane.app",
+        "executablePath": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+        "liveCDHash": "a1f5c9d3ec253e3dcadc07b404fce81559b7aa68",
+        "liveSignatureValid": true,
+        "pid": 6164,
+        "uid": 501
+      }
+    },
+    {
+      "exit": {
+        "birthMicros": 201398,
+        "birthSeconds": 1796202488,
+        "kernelWaitStatus": 0,
+        "normalRequestAccepted": true,
+        "pid": 6193
+      },
+      "live": {
+        "birthMicros": 201398,
+        "birthSeconds": 1796202488,
+        "bundleID": "com.holdsnow.nearpane.alpha",
+        "bundlePath": "/Applications/Nearpane.app",
+        "executablePath": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+        "liveCDHash": "a1f5c9d3ec253e3dcadc07b404fce81559b7aa68",
+        "liveSignatureValid": true,
+        "pid": 6193,
+        "uid": 501
+      }
+    }
+  ],
+  "installation": {
+    "candidate": {
+      "dmgSHA256": "23c6185bc9c9d83b69dd9c82e95edbfbc24e1cd36c1d5eb9f8a96aa8b24eac45",
+      "identity": {
+        "build": 108,
+        "cdhash": "a1f5c9d3ec253e3dcadc07b404fce81559b7aa68",
+        "feed": "https://nearpane.com/updates/nearpane/appcast.xml",
+        "host": "979f60b9c39f7a25286f6df33a253d50bbd81a4da499b98bde7f057faa5a0484",
+        "id": "com.holdsnow.nearpane.alpha",
+        "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+        "source": "4bc373e6052ab02d16082102aa01bf3c4ed9138b",
+        "team": "ZB9D4T66QB",
+        "tree": "6369707d6564c852f51374cafec8989ca569d9c3431dae24eccd235b72b12132",
+        "version": "0.1.0"
+      },
+      "modules": {
+        "com.holdsnow.nearpane.desktop": {
+          "archive": "d70a8d205c92a1bc5415ca972b6eb8ff47cc3d296437d18297391f4b73eca1e0",
+          "bundleTree": "fb25ba1d99e72c39c86d8d5cf47f3f4b33e4b4aa38bd5f4d1ef4ee15ba1976be",
+          "worker": "ceef6c31c375d028c54a3f8da38f1b7422a9018e180330689486eca9650bfb27"
+        },
+        "com.holdsnow.nearpane.lyrictile": {
+          "archive": "a3ce4c2568d97b43080ddbef0a9df736caaba740563c839d8978cd131bd41c94",
+          "bundleTree": "bbd5768f2be90b8c879cab06864f58a69f9dd926644d6e3cf514190eb0da922a"
+        },
+        "com.holdsnow.nearpane.riftlet": {
+          "archive": "b3fe6c5fbc0a5aa23c82a9348223483576bf2781b16acab10a64132f66050763",
+          "bundleTree": "0d4f47812e0f98ef6a38f9ecd736a59b575bb2d0f0629e000be96053a8cfd8eb"
+        }
+      },
+      "workerSHA256": "ceef6c31c375d028c54a3f8da38f1b7422a9018e180330689486eca9650bfb27"
+    },
+    "installedExactTree": true,
+    "newDirectory": [
+      16777228,
+      3116069
+    ],
+    "oldDirectory": [
+      16777228,
+      3115248
+    ],
+    "originalRetained": true,
+    "run": "52191fe8-feaf-4375-a886-385f44335516",
+    "source": "finalStapledDMG",
+    "stage": "/Applications/.nearpane-r4-install.z49te8gq"
+  },
+  "kind": "upgrade",
+  "offlineReview": {
+    "changedFile": "Nearpane/PublicBoundary/recovery.json",
+    "originalArtifactSHA256": "1e3814815262f60cb9595504857f06647637aeb4a8359fe1081a54adb1345ede",
+    "originalStatus": "HOLD",
+    "originals": {
+      "before.json": "860d0f6b2522cd8979f7264d7c86592f908a2a1b71e4fbe6c97bf32ddf5cacb6",
+      "cycle-1-1796202470129414000.json": "b2a6950bf08f12ab1c8b1d44144b759925b0d85dc7af58f77b5b11a4e2a15b07",
+      "cycle-2-1796202470129414000.json": "eaafb61e51d6f935a3a92a4f4f22c360eeca2b7411482617a38c3036094371dc",
+      "failure-1796202470129414000.json": "1e48b7c7707848b396042b25f4d8563590d35ac27a4c8c4f028a7e05acb11aaf",
+      "failure.json": "8147fa8211f5e26c9fa3ae208f60836b86d5b3dfe0265fd38a40d3616600e205",
+      "install-dmg.json": "fb3365120264394198367b9f2a267a2c7f1df706db6fa834059db0ca401cba9b",
+      "stopped-profile-1-1796202470129414000.json": "bf94d5454b6a904782a848d8d41fe630d5a14a6edca35f15c935d41c256b2dd9",
+      "stopped-profile-2-1796202470129414000.json": "072d772972db91586218470d135e55d0950deaaf2382669103b007fb27252965"
+    },
+    "outstandingWindows": 0
+  },
+  "prior": {
+    "build": 105,
+    "cdhash": "8018ff174642713a0049398d5541efe1e75c41e7",
+    "feed": "https://nearpane.com/updates/nearpane/appcast.xml",
+    "host": "ddddfc3311127ca6273405c9b708b31744b26ba845b46221084fdca122110c40",
+    "id": "com.holdsnow.nearpane.alpha",
+    "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+    "source": "530027fb992a1f756993a199c39c6441d1095805",
+    "team": "ZB9D4T66QB",
+    "tree": "17db169a8f9c61ccfb2d1c23a0528a3c3d1e70df503d1222d99b9652577728fa",
+    "version": "0.0.1"
+  },
+  "restart": {
+    "active": "94844acc-1e62-4f1b-919d-2676a170e2d8",
+    "config": "a98e893aa97388a0bd753f1d2be7eadc2995cda10b6e8b4169361406284b4bf1",
+    "data": {
+      "count": 6,
+      "digest": "d1485acf014482c53d5c889cfe5592f77b2f87b8b75b37fa6959434b003ebffd",
+      "personalFiles": 1
+    },
+    "dataFiles": {
+      "112c86e14a31fe33acfdf92f0b1315023f5207d65673cc20ac1be690b265bd84": {
+        "digest": "929b4904eb0f79e99a997841fafcb55fc80243dcfaa8bfc4b7a0777d376de883",
+        "jsonValueDigest": "78382bfbe5359b9bc3f13e8610fdd74463fe19260b7eb3c015bd9913f0b93496",
+        "kind": "Nearpane/Lyrics/Bindings/*"
+      },
+      "8002e287cfdad5cb6c7a3b000cc59659b0a2f84bce4f82be00e87d204b9ebf14": {
+        "digest": "c5f259b47f5e6a5687acc5498eac7db7c67b5220a3630fec0ef64c049b6a0949",
+        "kind": "Riftlet/instance.lock"
+      },
+      "8550949d76958f2e0a952e666a3d220ef11c830d8a1b9a719f68d1ee4e7b0912": {
+        "digest": "76a6fa8a5e901283bc5d99f042e1d6a7611ea124d92a25fd727d744e800e9250",
+        "kind": "profile.version"
+      },
+      "87c4eff443ede3da3273e492380276d38e78e65967b82559a3be1259df1df463": {
+        "digest": "cc37a62aad1b76a577eafda75cdba979c496e29920dbc8bd01e6493b4233dda3",
+        "kind": "other .lock"
+      },
+      "9d8c7b4ea4d180ae8e49a6850cb87e8b0b117a27c518f4c68d9a008152ad88be": {
+        "digest": "f7ee2220105e6d03d055975fb8b5457acaba449ecd1776716e9952fd3046e9e3",
+        "jsonValueDigest": "2f7932b46cd3ef3e9ed275b0d25549b14cbfbcaf299c03953e44ae1ee97c9963",
+        "kind": "other .json"
+      },
+      "fef0425a90668851ac73792e4f8d413f59f53f6a1a5ebcc8d7be84b0de8ba62f": {
+        "digest": "d9ca3e59549aaa3a13feac6ef588b8e4e9b676e9e675ce35a0795e211aea550a",
+        "jsonValueDigest": "5d2e78dc0caf6996e459ac429e5d6bcf164d55089bb983f336c749e2901ed7b0",
+        "kind": "Nearpane/Lyrics/index-v1.json"
+      }
+    },
+    "generation": [
+      16777228,
+      3115541
+    ],
+    "generations": [
+      "94844acc-1e62-4f1b-919d-2676a170e2d8"
+    ],
+    "index": "80b3489da29f7611a5ab34397e40eea3cc326d4c9248abc9ac3dfa503c7f8d0a",
+    "moduleState": {
+      "installed": {
+        "com.holdsnow.nearpane.lyrictile": {
+          "archive": "a3ce4c2568d97b43080ddbef0a9df736caaba740563c839d8978cd131bd41c94",
+          "bundleTree": "bbd5768f2be90b8c879cab06864f58a69f9dd926644d6e3cf514190eb0da922a"
+        }
+      },
+      "removed": []
+    },
+    "modules": [
+      {
+        "enabled": false,
+        "id": "com.holdsnow.nearpane.riftlet",
+        "pinned": true
+      },
+      {
+        "enabled": true,
+        "id": "com.holdsnow.nearpane.lyrictile",
+        "pinned": true
+      },
+      {
+        "enabled": false,
+        "id": "com.holdsnow.nearpane.desktop",
+        "pinned": true
+      }
+    ],
+    "preferences": {
+      "anyHost": {
+        "SUSendProfileInfo": false
+      },
+      "currentHost": {}
+    },
+    "root": [
+      16777228,
+      3115539
+    ]
+  },
+  "run": "52191fe8-feaf-4375-a886-385f44335516",
+  "schema": 1,
+  "sparkle": null,
+  "status": "PASS",
+  "uid": 501
+}

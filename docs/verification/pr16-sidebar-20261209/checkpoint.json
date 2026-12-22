@@ -1,0 +1,1301 @@
+{
+  "schema": 1,
+  "date": "2026-12-09",
+  "status": "IN_PROGRESS",
+  "productLine": "Independent Beta PR16; no Stable merge or release qualification",
+  "originalPR16Head": "f6c1017d0f96e5bd9b460a6c28f58ec5692f9084",
+  "issueIDs": [
+    "NP-WINDOW-PREVIEW-STREAM-001",
+    "NP-R4-LYRIC-VIEWPORT-001"
+  ],
+  "baselineReferences": [
+    {
+      "source": "f6c1017d0f96e5bd9b460a6c28f58ec5692f9084",
+      "run": 48242000485,
+      "artifact": 16256021456,
+      "zipSHA256": "3d92242312e63773226731904a66e396e5f5e6ab0b040f5fca0073e879ac865e",
+      "result": "First replay missing current frame; second replay current eight frames pass then obsolete 160px lyric assumption fails against 192px production contract."
+    },
+    {
+      "source": "375baeb5b8ad5cda56b4ea1d1b40c3ed50fb2598",
+      "run": 48248027853,
+      "artifact": 16258635927,
+      "zipSHA256": "5b35656e439a63880f4ccd42b0f7ca2dc23a58f1812529893585b428f73cc45e",
+      "result": "Separate true160 viewport failed: native document width207→224 after wheel; clip224×160 and contentHeight192 unchanged. Fixed HostLyricsCard width to its existing geometry proposal."
+    }
+  ],
+  "diagnostics": [
+    {
+      "schema": 1,
+      "status": "FAIL",
+      "workflowRun": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48250510616",
+      "workflowCommit": "a50d3a770bfe9ac458d592755294b710960b322a",
+      "productSourceCommit": "11efd3198c40e804d96b29f3ccbcdbdf82b3ff8d",
+      "productChange": "HostLyricsCard content width is bound to the existing outer allocation; mature content height remains unchanged. Stream production code, 8-stream capacity and 5/12-second budgets are unchanged.",
+      "build": "PASS",
+      "cache": "Restored exact prior diagnostic 375baeb5 native cache; actual Swift build still recompiled the UI/Host modules.",
+      "environmentValid": true,
+      "exactSourceMatched": true,
+      "artifact": {
+        "id": 16258069498,
+        "bytes": 44403346,
+        "sha256": "b72db4d73dd073da68fe199eb4db5496d21fde5159e18289ed5aff0a69080abd"
+      },
+      "failure": {
+        "scene": "28-dynamic-eight-groups",
+        "rejectedWindow": 151,
+        "reason": "liveStreamActive",
+        "acceptedPrecedingSceneCount": 32,
+        "oldStreamStops": "Windows 150–153 stop completions all confirmed by uptime1041.105 before replacement acquisition.",
+        "captureGate": "All seven readiness samples report permitsCapture=true, holds=0, unconfirmedStops=0 and unchanged epoch. This failure does not implicate stop quarantine.",
+        "replacementWindow151": {
+          "acquiredUptime": 1042.83096025,
+          "nativeStartBeganUptime": 1044.32656025,
+          "nativeStartEndedUptime": 1051.2482439166668,
+          "nativeStartSucceeded": true,
+          "nativeStartElapsedMS": 6921.4668333333975,
+          "firstFrameCancellationUptime": 1051.3342132916666,
+          "elapsedMSAtFirstFrameTimeout": 8502.746583333419,
+          "publishedFrames": 0
+        },
+        "additionalWindow152": "Start was delayed until1049.474 and succeeded1052.919; the stream had already been cancelled at1051.354 after7277ms from acquisition.",
+        "additionalWindow153": "Consumer ended at1051.250 with started=false and sequence0; its acquisition budget was already expired before start.",
+        "actorQueueDelay": {
+          "createdUptime": 1044.12140825,
+          "startedUptime": 1048.4226578333335,
+          "queueMS": 4301.2495833334015
+        },
+        "readinessElapsedSeconds": 13.48407245833323,
+        "largestRecordedReadinessIterationSeconds": 1.7728599166666754,
+        "interpretation": "Acquisition-to-consumption/start delay exhausted the unchanged first-frame budget. The trace proves delayed execution and cancellation, but does not yet identify the exact blocking call or whether valid native samples were already queued. No timeout-only or guessed production fix was applied."
+      },
+      "lyricQualification": "The strict 192pt check in scene28 and the independent160pt wheel regression in scene31 were not reached; width fix remains unqualified by this run.",
+      "nextStep": "One bounded diagnostic adds DEBUG timestamps from the existing Output delivery lock, post-construction admission/owner binding durations, and a single ten-second native process sample at the existing scene28 command. Keep production decisions/budgets unchanged until the blocking operation is identified.",
+      "originalFileIntegrity": [
+        {
+          "path": "raw/source-proof.json",
+          "sha256": "5dfad80e27d22c759a1b9e44f5faa6acb169c78e14a6ab39d1c6c91404cd8a3f",
+          "bytes": 998
+        },
+        {
+          "path": "raw/repeat-summary.json",
+          "sha256": "947be94a51da47f5e12b376591f3e11d119c052c60ba15fb7bfd3d52d8f3e243",
+          "bytes": 15730
+        },
+        {
+          "path": "raw/run-1/environment.json",
+          "sha256": "68ead4374fb5f32a7c4f1ac655bb4276301ef1a75e31f41dc7956661aab430fd",
+          "bytes": 30864
+        },
+        {
+          "path": "raw/run-1/runner-receipt.json",
+          "sha256": "112bdd401d38332897b3e82cd03dbded6450ef2928e1a0b35a9618c431bbf310",
+          "bytes": 3698
+        },
+        {
+          "path": "raw/run-1/native/native-desktop-visual-receipt.json",
+          "sha256": "c485c29655d34876c79e4c53f83ebe5b8e81909f3b9059d9f2beaa1693abbd3f",
+          "bytes": 964595
+        }
+      ],
+      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48250510616",
+      "artifactURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48250510616/artifacts/16258069498"
+    },
+    {
+      "schema": 1,
+      "status": "FAIL",
+      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48254279665",
+      "runID": 48254279665,
+      "jobID": 148132030730,
+      "candidateSourceCommit": "60ec8883e566949a41f3d9fcc10802389a362f79",
+      "workflowCommit": "dc76b2746d35bd296503b0be3a707d56f883a68e",
+      "sourceClean": true,
+      "build": "PASS",
+      "environmentValid": true,
+      "scene": "28-dynamic-eight-groups",
+      "artifact": {
+        "id": 16261047899,
+        "bytes": 44527351,
+        "sha256": "0ba0ae20513b5b5d3f13aa61fcb0a620fb2773c837e24d0e952522f6c8cf3f5e"
+      },
+      "readiness": {
+        "deadlineSeconds": 12,
+        "waitStartedUptime": 1067.4501312083335,
+        "waitEndedUptime": 1084.579539625,
+        "actualElapsedSeconds": 17.129408416666593,
+        "window": 160,
+        "rejection": "liveStreamActive",
+        "sampleCount": 6,
+        "unconfirmedStopsObserved": [
+          0
+        ],
+        "activeStreamCounts": [
+          3,
+          4,
+          5,
+          6,
+          8,
+          8
+        ]
+      },
+      "observations": {
+        "timelyNativeFramesCancelledBeforeMainActorPublication": [
+          {
+            "window": 160,
+            "acquiredUptime": 1070.167754125,
+            "timeoutUptime": 1075.6043053333333,
+            "nativeOutput": {
+              "epoch": 0,
+              "firstFrameReceivedUptime": 1071.225071125,
+              "issued": 10,
+              "lastUnavailableReason": null,
+              "latestFrameReceivedUptime": 1075.5743521666668,
+              "published": null
+            },
+            "firstNativeFrameAfterAcquiredSeconds": 1.0573170000000118
+          },
+          {
+            "window": 161,
+            "acquiredUptime": 1070.858927625,
+            "timeoutUptime": 1079.3624803333335,
+            "nativeOutput": {
+              "epoch": 0,
+              "firstFrameReceivedUptime": 1075.7501228333333,
+              "issued": 7,
+              "lastUnavailableReason": null,
+              "latestFrameReceivedUptime": 1079.3510710833334,
+              "published": null
+            },
+            "firstNativeFrameAfterAcquiredSeconds": 4.891195208333329
+          },
+          {
+            "window": 162,
+            "acquiredUptime": 1071.4570360833334,
+            "timeoutUptime": 1079.3627665000001,
+            "nativeOutput": {
+              "epoch": 0,
+              "firstFrameReceivedUptime": null,
+              "issued": 0,
+              "lastUnavailableReason": null,
+              "latestFrameReceivedUptime": null,
+              "published": null
+            },
+            "firstNativeFrameAfterAcquiredSeconds": null
+          }
+        ],
+        "ownerBindingMaxMS": 4.813041666693607,
+        "enrollmentAdmissionMaxMS": 131.99541666654113
+      },
+      "conclusions": [
+        "Window 160 delivered its first valid current-epoch native buffer 1.057317 seconds after acquisition, before the 5-second first-frame budget. Its native output issued 10 frames by cancellation and 26 by consumer end, but the main-actor publication sequence remained zero.",
+        "Window 161 also received its first valid buffer within 5 seconds of acquisition, then was cancelled before publication. The publication-sequence-only timeout mistakes timely native delivery for missing native output.",
+        "Window 162 native start began 7.693467 seconds after acquisition. This remaining main-actor queue delay is separate and still requires direct diagnosis.",
+        "All four replaced old streams confirmed native stop. Every readiness observation has unconfirmedStops=0 and permitsCapture=true. There is no evidence of a fixed seven-stream capacity or a stop quarantine in this failure.",
+        "Owner binding and post-construction admission timing do not explain the multi-second stalls in this replay."
+      ],
+      "sampling": {
+        "status": "FAILED",
+        "reason": "The external /usr/bin/sample subprocess exceeded its 30-second caller timeout and no .txt report was preserved. No main-thread stack conclusion is available. This does not turn product FAIL into sampler-only FAIL."
+      },
+      "lyrics192Regression": "NOT_REACHED",
+      "lyrics160WidthRegression": "NOT_REACHED",
+      "scope": "One instrumented native macos-26 replay. This source adds DEBUG delivery/enrollment observations to the independent Beta lyric width candidate. No production stream lifetime, admission, capacity or time budgets changed. PR16 and Stable production refs were not moved.",
+      "originalFileIntegrity": [
+        {
+          "artifactPath": "beta-sidebar-audit/source-proof.json",
+          "sha256": "2ca2f22c854f5542fb4befd7a04bc6d6a05c23f8de9ba2be01e7892b22e67bf2",
+          "bytes": 1051
+        },
+        {
+          "artifactPath": "beta-sidebar-audit/repeat-summary.json",
+          "sha256": "c40bea5e5f4ca7006c446d46eafb2f1c107fb8223854e23e0935b320177a3dc2",
+          "bytes": 15788
+        },
+        {
+          "artifactPath": "beta-sidebar-audit/run-1-scene-28-sample.json",
+          "sha256": "efbea0cb30497256680d7e7b9fefacc06a4f7d41e46ba0f62ae89531b24e4f69",
+          "bytes": 801
+        },
+        {
+          "artifactPath": "beta-sidebar-audit/run-1/environment.json",
+          "sha256": "5a165222240e1bf99f8ecc51b62a2366ba7a9d609ac055977bbb6d5db7257905",
+          "bytes": 30848
+        },
+        {
+          "artifactPath": "beta-sidebar-audit/run-1/runner-receipt.json",
+          "sha256": "9e6e9f77768beb861e3042be8c1ae64ac3c900dd365d87676cf25c94eeb451e6",
+          "bytes": 3698
+        },
+        {
+          "artifactPath": "beta-sidebar-audit/run-1/native/native-desktop-visual-receipt.json",
+          "sha256": "6b0346a709f172ae77f5dea92351c7b3ff7ec6f43a87010d5d1f7e9e908e174e",
+          "bytes": 971591
+        }
+      ],
+      "artifactURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48254279665/artifacts/16261047899",
+      "originalCriticalEvents": [
+        {
+          "cancelled": false,
+          "captureGate": {
+            "epoch": "88FD3A80-1CEE-4CCF-B4BE-CC0C0BD7A91F",
+            "holds": 0,
+            "pending": [
+              {
+                "phase": "streaming",
+                "pid": 25531,
+                "ticket": "BB1DDFB9-2020-4EA7-9C66-32C8706EA762",
+                "window": 162
+              },
+              {
+                "phase": "streaming",
+                "pid": 25531,
+                "ticket": "CBC3C100-FE1F-4C63-AC42-3F1D1701BDBE",
+                "window": 160
+              },
+              {
+                "phase": "streaming",
+                "pid": 25531,
+                "ticket": "A7B58125-8E83-4E0A-8DDF-B29D62D181A6",
+                "window": 33
+              },
+              {
+                "phase": "stopping",
+                "pid": 25531,
+                "ticket": "B0698581-DD19-419D-93E4-B17E270D72CE",
+                "window": 159
+              },
+              {
+                "phase": "stopping",
+                "pid": 25531,
+                "ticket": "0348799F-7C2F-4129-A05A-B6E8E4AD0644",
+                "window": 161
+              }
+            ],
+            "permitsCapture": true,
+            "unconfirmedStops": 0
+          },
+          "event": "independentStageProduct",
+          "nativeOutput": {
+            "epoch": 0,
+            "firstFrameReceivedUptime": 1063.1527570416667,
+            "issued": 19,
+            "lastUnavailableReason": null,
+            "latestFrameReceivedUptime": 1066.4233445416667,
+            "published": 17
+          },
+          "phase": "preview-stream-consumer-ended",
+          "pid": 25531,
+          "sequence": 6,
+          "started": true,
+          "stream": "922B1099-F695-4DDC-AE3F-61B5EA7DB208",
+          "uptime": 1066.5039509166668,
+          "window": 160
+        },
+        {
+          "acquiredUptime": 1070.167754125,
+          "durationMS": 1.4917083333330083,
+          "event": "independentStageProduct",
+          "ownerBound": true,
+          "phase": "preview-stream-owner-bound",
+          "pid": 25531,
+          "stream": "5CCEC1D4-7173-4744-B962-F64C8FE7B539",
+          "uptime": 1070.1693647083334,
+          "window": 160
+        },
+        {
+          "dispatching": false,
+          "event": "independentStageProduct",
+          "phase": "preview-stream-start-began",
+          "pid": 25531,
+          "uptime": 1070.9758602916668,
+          "window": 160
+        },
+        {
+          "dispatching": false,
+          "durationMS": 4542.9557916666,
+          "event": "independentStageProduct",
+          "phase": "preview-stream-start-ended",
+          "pid": 25531,
+          "started": true,
+          "uptime": 1075.5188489583334,
+          "window": 160
+        },
+        {
+          "acquiredUptime": 1070.167754125,
+          "captureGate": {
+            "epoch": "88FD3A80-1CEE-4CCF-B4BE-CC0C0BD7A91F",
+            "holds": 0,
+            "pending": [
+              {
+                "phase": "starting",
+                "pid": 25531,
+                "ticket": "9B55B9E7-1C6C-4945-81F2-BC4C469CB679",
+                "window": 161
+              },
+              {
+                "phase": "starting",
+                "pid": 25531,
+                "ticket": "0BDBB2BC-A59D-4909-9FFB-224BB6C1A3EC",
+                "window": 160
+              },
+              {
+                "phase": "streaming",
+                "pid": 25531,
+                "ticket": "A7B58125-8E83-4E0A-8DDF-B29D62D181A6",
+                "window": 33
+              },
+              {
+                "phase": "streaming",
+                "pid": 25531,
+                "ticket": "4E404594-5A61-4F6A-B9A7-26866D5B5F5F",
+                "window": 175
+              },
+              {
+                "phase": "streaming",
+                "pid": 25531,
+                "ticket": "FF3807C3-19F1-4FCC-8B7D-FF6F1357E811",
+                "window": 159
+              },
+              {
+                "phase": "streaming",
+                "pid": 25531,
+                "ticket": "487DFF3F-3477-47D8-BB77-92897D453CC7",
+                "window": 173
+              },
+              {
+                "phase": "streaming",
+                "pid": 25531,
+                "ticket": "9C8C74E4-FF14-4673-8606-0EFB21B44023",
+                "window": 174
+              },
+              {
+                "phase": "starting",
+                "pid": 25531,
+                "ticket": "BCF6AD8A-0AD9-45DA-B138-DD9224D09AB1",
+                "window": 162
+              }
+            ],
+            "permitsCapture": true,
+            "unconfirmedStops": 0
+          },
+          "elapsedMS": 5436.261791666539,
+          "event": "independentStageProduct",
+          "nativeOutput": {
+            "epoch": 0,
+            "firstFrameReceivedUptime": 1071.225071125,
+            "issued": 10,
+            "lastUnavailableReason": null,
+            "latestFrameReceivedUptime": 1075.5743521666668,
+            "published": null
+          },
+          "phase": "preview-first-frame-timeout",
+          "pid": 25531,
+          "stream": "5CCEC1D4-7173-4744-B962-F64C8FE7B539",
+          "uptime": 1075.6043053333333,
+          "window": 160
+        },
+        {
+          "cancelled": true,
+          "captureGate": {
+            "epoch": "88FD3A80-1CEE-4CCF-B4BE-CC0C0BD7A91F",
+            "holds": 0,
+            "pending": [
+              {
+                "phase": "stopping",
+                "pid": 25531,
+                "ticket": "9B55B9E7-1C6C-4945-81F2-BC4C469CB679",
+                "window": 161
+              },
+              {
+                "phase": "stopping",
+                "pid": 25531,
+                "ticket": "0BDBB2BC-A59D-4909-9FFB-224BB6C1A3EC",
+                "window": 160
+              },
+              {
+                "phase": "stopping",
+                "pid": 25531,
+                "ticket": "A7B58125-8E83-4E0A-8DDF-B29D62D181A6",
+                "window": 33
+              },
+              {
+                "phase": "stopping",
+                "pid": 25531,
+                "ticket": "4E404594-5A61-4F6A-B9A7-26866D5B5F5F",
+                "window": 175
+              },
+              {
+                "phase": "stopping",
+                "pid": 25531,
+                "ticket": "FF3807C3-19F1-4FCC-8B7D-FF6F1357E811",
+                "window": 159
+              },
+              {
+                "phase": "stopping",
+                "pid": 25531,
+                "ticket": "487DFF3F-3477-47D8-BB77-92897D453CC7",
+                "window": 173
+              },
+              {
+                "phase": "stopping",
+                "pid": 25531,
+                "ticket": "9C8C74E4-FF14-4673-8606-0EFB21B44023",
+                "window": 174
+              },
+              {
+                "phase": "stopping",
+                "pid": 25531,
+                "ticket": "BCF6AD8A-0AD9-45DA-B138-DD9224D09AB1",
+                "window": 162
+              }
+            ],
+            "permitsCapture": true,
+            "unconfirmedStops": 0
+          },
+          "event": "independentStageProduct",
+          "nativeOutput": {
+            "epoch": 0,
+            "firstFrameReceivedUptime": 1071.225071125,
+            "issued": 26,
+            "lastUnavailableReason": null,
+            "latestFrameReceivedUptime": 1083.4421404583334,
+            "published": null
+          },
+          "phase": "preview-stream-consumer-ended",
+          "pid": 25531,
+          "sequence": 0,
+          "started": true,
+          "stream": "5CCEC1D4-7173-4744-B962-F64C8FE7B539",
+          "uptime": 1084.1776719166667,
+          "window": 160
+        }
+      ]
+    },
+    {
+      "schema": 1,
+      "status": "FAIL",
+      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48258327395",
+      "runID": 48258327395,
+      "jobID": 148145531385,
+      "candidateSourceCommit": "efe978ac7efe88a0ae1855704efb7534a46ed10d",
+      "workflowCommit": "aea56f691d37a17b250b35f677073b601c55f386",
+      "build": "PASS",
+      "targetedTests": {
+        "status": "PASS",
+        "tests": 28,
+        "suites": [
+          "WindowFrameStreamTests",
+          "StageHostPreviewCaptureGateTests"
+        ],
+        "seconds": 0.914
+      },
+      "sourceClean": true,
+      "environmentValid": true,
+      "artifact": {
+        "id": 16263481357,
+        "bytes": 54432721,
+        "sha256": "e1b7597a11ca04c4ef5c59778f88a6a7617d106cdb6c25491795cea5640726c8"
+      },
+      "nativeEightWindows": {
+        "status": "PASS",
+        "currentFrames": 8,
+        "waitElapsedSeconds": 9.640842541666643,
+        "waitDeadlineSeconds": 12,
+        "stableSamples": 3,
+        "captureBoundaryBefore": true,
+        "captureBoundaryAfter": true
+      },
+      "lyrics": {
+        "normal192": "PASS",
+        "minimum160": "PASS",
+        "minimumNativeWheelDispatches": 4,
+        "minimumClipHeight": 160,
+        "contentHeight": 192,
+        "minimumDocumentWidth": 224,
+        "minimumContentSizeUnchanged": true,
+        "minimumOrigins": [
+          0,
+          32,
+          0
+        ],
+        "panelFramesUnchanged": true,
+        "scope": "Actual NSClipView/document bounds, fixture control AX frames and hit-tested in-process AppKit wheel input; not player/HID qualification."
+      },
+      "remainingFailure": {
+        "error": "Reducing or reintroducing groups left a stale native scroll offset or changed the group card frames.",
+        "threeGroupFrames": "three-group-restoration.json",
+        "note": "Eight-group scroll then shrink to three retains a legal clamped offset of 124pt; exact baseline-frame restoration assertion fails. This occurred before case31; no claim that case31 caused the difference."
+      },
+      "mainActorBottleneckObserved": {
+        "beganUptime": 1170.65171,
+        "durationMS": 2386.637333333283,
+        "event": "independentStageProduct",
+        "phase": "preview-physical-check-slow",
+        "pid": 29632,
+        "stepsMS": {
+          "owner": 0.7607083332459297,
+          "publicWindowList": 2366.9730000001437,
+          "surfaceMetadata": 18.90362499989351
+        },
+        "uptime": 1173.03885975,
+        "window": 162
+      },
+      "sampler": {
+        "processExitCode": 0,
+        "fileProduced": true,
+        "stackEvidence": "UNAVAILABLE",
+        "reason": "The sample report has an empty Call graph and no thread samples. Binary inventory and exit0 do not count as captured stacks.",
+        "callerDurationSeconds": 45.596675958000105
+      },
+      "scope": "One instrumented native replay after current-epoch timely-arrival deadline correction, plus two targeted suites. One eight-window PASS does not close the prior intermittent issue. No stream budget/capacity increase or PR16/Stable ref move.",
+      "originalFileIntegrity": [
+        {
+          "artifactPath": "beta-sidebar-audit/source-proof.json",
+          "sha256": "5bbd7409818dc8d3421247cf92a0264e0cbfab4e0203a98d20e191c05b236d69",
+          "bytes": 1117
+        },
+        {
+          "artifactPath": "beta-sidebar-audit/repeat-summary.json",
+          "sha256": "5c1fa17cad9d4df68b4d4abb334d551cb43c695d10462bea957c1c09f46bc758",
+          "bytes": 721
+        },
+        {
+          "artifactPath": "beta-sidebar-audit/run-1-scene-28-sample.json",
+          "sha256": "bae1cd63b884bef3971dfed5e725044300d7df99861cfd354f1922f98d6a3980",
+          "bytes": 1182
+        },
+        {
+          "artifactPath": "beta-sidebar-audit/run-1-scene-28-sample.txt",
+          "sha256": "30f746caacec44a740db67c69e40526bcda3b632aae0787537a8066ee8b1dee8",
+          "bytes": 204991
+        },
+        {
+          "artifactPath": "beta-sidebar-audit/run-1/environment.json",
+          "sha256": "68ead4374fb5f32a7c4f1ac655bb4276301ef1a75e31f41dc7956661aab430fd",
+          "bytes": 30864
+        },
+        {
+          "artifactPath": "beta-sidebar-audit/run-1/runner-receipt.json",
+          "sha256": "b896278e72043fc817a8f501213f4084f2720d35c3beb1c8ad1c0839476973d6",
+          "bytes": 3698
+        },
+        {
+          "artifactPath": "beta-sidebar-audit/run-1/native/native-desktop-visual-receipt.json",
+          "sha256": "177e9abfb34bcf2f9dab547d77e5f247179ac929b1021f6ecc90f72455d43e0a",
+          "bytes": 1219797
+        },
+        {
+          "artifactPath": "beta-sidebar-audit/run-1/native/28-dynamic-eight-groups-lyrics-viewport.json",
+          "sha256": "093db70caa0bd43f6b82ef808ca190fa4ad9c7b0ee17c858ff872194f85959db",
+          "bytes": 3125
+        },
+        {
+          "artifactPath": "beta-sidebar-audit/run-1/native/31-horizontal-minimum-lyrics-lyrics-viewport.json",
+          "sha256": "7612094a09f0c579409547970976c4ed846a44f0101438cf9c6809e5e8f2890a",
+          "bytes": 3769
+        }
+      ],
+      "artifactURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48258327395/artifacts/16263481357",
+      "originalCurrentFrameCohort": {
+        "sceneRequestUptime": 1166.6323256666667,
+        "waitStartedUptime": 1167.8051330833334,
+        "waitElapsedSeconds": 9.640842541666643,
+        "currentFrames": [
+          {
+            "birth": 1796804811148798,
+            "epoch": 0,
+            "logicalHeight": 916,
+            "logicalWidth": 1620,
+            "number": 32,
+            "pid": 29632,
+            "pixelHeight": 237,
+            "pixelState": {
+              "birth": 1796804811148798,
+              "contentScope": "Read-only SHA-256 of the real fixture NSTextView text; typography is immutable for each window lifetime",
+              "contentSHA256": "784c14c89d57d63078e4fd62293db6381884bf493975a3cd6145e381d0543dab",
+              "dark": false,
+              "height": 916,
+              "number": 32,
+              "pid": 29632,
+              "width": 1620
+            },
+            "pixelWidth": 420,
+            "publishedUptime": 1170.0040353333334,
+            "receivedAfterSceneRequest": true,
+            "receivedUptime": 1169.4383802500001,
+            "requiredReceivedUptime": 1162.5099822083334,
+            "reusedUnchangedPixelState": true,
+            "sequence": 11,
+            "source": "Current accepted SCStream frame; never previousImage"
+          },
+          {
+            "birth": 1796804811148798,
+            "epoch": 0,
+            "logicalHeight": 916,
+            "logicalWidth": 1620,
+            "number": 148,
+            "pid": 29632,
+            "pixelHeight": 237,
+            "pixelState": {
+              "birth": 1796804811148798,
+              "contentScope": "Read-only SHA-256 of the real fixture NSTextView text; typography is immutable for each window lifetime",
+              "contentSHA256": "7082ae2c858c0516607fb6c6b1bf6ee4a1ce6e82a3c146fc3afaefabb1458b8c",
+              "dark": false,
+              "height": 916,
+              "number": 148,
+              "pid": 29632,
+              "width": 1620
+            },
+            "pixelWidth": 420,
+            "publishedUptime": 1170.188101125,
+            "receivedAfterSceneRequest": true,
+            "receivedUptime": 1169.6972646666668,
+            "requiredReceivedUptime": 1166.6323256666667,
+            "reusedUnchangedPixelState": false,
+            "sequence": 3,
+            "source": "Current accepted SCStream frame; never previousImage"
+          },
+          {
+            "birth": 1796804811148798,
+            "epoch": 0,
+            "logicalHeight": 916,
+            "logicalWidth": 1620,
+            "number": 149,
+            "pid": 29632,
+            "pixelHeight": 237,
+            "pixelState": {
+              "birth": 1796804811148798,
+              "contentScope": "Read-only SHA-256 of the real fixture NSTextView text; typography is immutable for each window lifetime",
+              "contentSHA256": "ad58e5f9ece169e1ea664e2add58ba18bfd0142d416f1503a43cb68ef9984c76",
+              "dark": false,
+              "height": 916,
+              "number": 149,
+              "pid": 29632,
+              "width": 1620
+            },
+            "pixelWidth": 420,
+            "publishedUptime": 1176.3829530833334,
+            "receivedAfterSceneRequest": true,
+            "receivedUptime": 1176.2311586666667,
+            "requiredReceivedUptime": 1166.6323256666667,
+            "reusedUnchangedPixelState": false,
+            "sequence": 2,
+            "source": "Current accepted SCStream frame; never previousImage"
+          },
+          {
+            "birth": 1796804811148798,
+            "epoch": 0,
+            "logicalHeight": 916,
+            "logicalWidth": 1620,
+            "number": 150,
+            "pid": 29632,
+            "pixelHeight": 237,
+            "pixelState": {
+              "birth": 1796804811148798,
+              "contentScope": "Read-only SHA-256 of the real fixture NSTextView text; typography is immutable for each window lifetime",
+              "contentSHA256": "784c14c89d57d63078e4fd62293db6381884bf493975a3cd6145e381d0543dab",
+              "dark": false,
+              "height": 916,
+              "number": 150,
+              "pid": 29632,
+              "width": 1620
+            },
+            "pixelWidth": 420,
+            "publishedUptime": 1176.37417275,
+            "receivedAfterSceneRequest": true,
+            "receivedUptime": 1176.2405960416668,
+            "requiredReceivedUptime": 1166.6323256666667,
+            "reusedUnchangedPixelState": false,
+            "sequence": 1,
+            "source": "Current accepted SCStream frame; never previousImage"
+          },
+          {
+            "birth": 1796804811148798,
+            "epoch": 0,
+            "logicalHeight": 916,
+            "logicalWidth": 1620,
+            "number": 151,
+            "pid": 29632,
+            "pixelHeight": 237,
+            "pixelState": {
+              "birth": 1796804811148798,
+              "contentScope": "Read-only SHA-256 of the real fixture NSTextView text; typography is immutable for each window lifetime",
+              "contentSHA256": "7082ae2c858c0516607fb6c6b1bf6ee4a1ce6e82a3c146fc3afaefabb1458b8c",
+              "dark": false,
+              "height": 916,
+              "number": 151,
+              "pid": 29632,
+              "width": 1620
+            },
+            "pixelWidth": 420,
+            "publishedUptime": 1177.2110129166667,
+            "receivedAfterSceneRequest": true,
+            "receivedUptime": 1177.1247445000001,
+            "requiredReceivedUptime": 1166.6323256666667,
+            "reusedUnchangedPixelState": false,
+            "sequence": 5,
+            "source": "Current accepted SCStream frame; never previousImage"
+          },
+          {
+            "birth": 1796804811148798,
+            "epoch": 0,
+            "logicalHeight": 916,
+            "logicalWidth": 1620,
+            "number": 162,
+            "pid": 29632,
+            "pixelHeight": 237,
+            "pixelState": {
+              "birth": 1796804811148798,
+              "contentScope": "Read-only SHA-256 of the real fixture NSTextView text; typography is immutable for each window lifetime",
+              "contentSHA256": "ad58e5f9ece169e1ea664e2add58ba18bfd0142d416f1503a43cb68ef9984c76",
+              "dark": false,
+              "height": 916,
+              "number": 162,
+              "pid": 29632,
+              "width": 1620
+            },
+            "pixelWidth": 420,
+            "publishedUptime": 1176.3669699166667,
+            "receivedAfterSceneRequest": true,
+            "receivedUptime": 1176.2101546666668,
+            "requiredReceivedUptime": 1166.6323256666667,
+            "reusedUnchangedPixelState": false,
+            "sequence": 8,
+            "source": "Current accepted SCStream frame; never previousImage"
+          },
+          {
+            "birth": 1796804811148798,
+            "epoch": 0,
+            "logicalHeight": 916,
+            "logicalWidth": 1620,
+            "number": 163,
+            "pid": 29632,
+            "pixelHeight": 237,
+            "pixelState": {
+              "birth": 1796804811148798,
+              "contentScope": "Read-only SHA-256 of the real fixture NSTextView text; typography is immutable for each window lifetime",
+              "contentSHA256": "784c14c89d57d63078e4fd62293db6381884bf493975a3cd6145e381d0543dab",
+              "dark": false,
+              "height": 916,
+              "number": 163,
+              "pid": 29632,
+              "width": 1620
+            },
+            "pixelWidth": 420,
+            "publishedUptime": 1170.2136591666667,
+            "receivedAfterSceneRequest": true,
+            "receivedUptime": 1170.1412785416667,
+            "requiredReceivedUptime": 1166.6323256666667,
+            "reusedUnchangedPixelState": false,
+            "sequence": 2,
+            "source": "Current accepted SCStream frame; never previousImage"
+          },
+          {
+            "birth": 1796804811148798,
+            "epoch": 0,
+            "logicalHeight": 916,
+            "logicalWidth": 1620,
+            "number": 164,
+            "pid": 29632,
+            "pixelHeight": 237,
+            "pixelState": {
+              "birth": 1796804811148798,
+              "contentScope": "Read-only SHA-256 of the real fixture NSTextView text; typography is immutable for each window lifetime",
+              "contentSHA256": "7082ae2c858c0516607fb6c6b1bf6ee4a1ce6e82a3c146fc3afaefabb1458b8c",
+              "dark": false,
+              "height": 916,
+              "number": 164,
+              "pid": 29632,
+              "width": 1620
+            },
+            "pixelWidth": 420,
+            "publishedUptime": 1177.2211189583334,
+            "receivedAfterSceneRequest": true,
+            "receivedUptime": 1177.1076991666666,
+            "requiredReceivedUptime": 1166.6323256666667,
+            "reusedUnchangedPixelState": false,
+            "sequence": 11,
+            "source": "Current accepted SCStream frame; never previousImage"
+          }
+        ]
+      },
+      "originalLyricReadbacks": [
+        {
+          "beforeOrigin": "{0, 0}",
+          "bottomOrigin": "{0, 0}",
+          "boundsTimeline": [
+            {
+              "clip": {
+                "height": 192,
+                "width": 240,
+                "x": 0,
+                "y": 0
+              },
+              "document": {
+                "height": 192,
+                "width": 240,
+                "x": 0,
+                "y": 0
+              },
+              "panel": {
+                "height": 962,
+                "width": 240,
+                "x": 1674,
+                "y": 84
+              },
+              "phase": "before-controls"
+            },
+            {
+              "clip": {
+                "height": 192,
+                "width": 240,
+                "x": 0,
+                "y": 0
+              },
+              "document": {
+                "height": 192,
+                "width": 240,
+                "x": 0,
+                "y": 0
+              },
+              "panel": {
+                "height": 962,
+                "width": 240,
+                "x": 1674,
+                "y": 84
+              },
+              "phase": "controls-presented"
+            },
+            {
+              "clip": {
+                "height": 192,
+                "width": 240,
+                "x": 0,
+                "y": 0
+              },
+              "document": {
+                "height": 192,
+                "width": 240,
+                "x": 0,
+                "y": 0
+              },
+              "panel": {
+                "height": 962,
+                "width": 240,
+                "x": 1674,
+                "y": 84
+              },
+              "phase": "full-viewport-readback"
+            },
+            {
+              "clip": {
+                "height": 192,
+                "width": 240,
+                "x": 0,
+                "y": 0
+              },
+              "document": {
+                "height": 192,
+                "width": 240,
+                "x": 0,
+                "y": 0
+              },
+              "panel": {
+                "height": 962,
+                "width": 240,
+                "x": 1674,
+                "y": 84
+              },
+              "phase": "controls-cleared"
+            }
+          ],
+          "contentHeight": 192,
+          "controlsAtBottom": [
+            {
+              "enabled": false,
+              "frame": "{{1779, 581}, {30, 30}}",
+              "identifier": "lyric-playback-toggle",
+              "label": "Pause",
+              "role": "AXButton"
+            },
+            {
+              "enabled": false,
+              "frame": "{{1717, 562}, {154, 14}}",
+              "identifier": "",
+              "label": "",
+              "role": "AXSlider"
+            }
+          ],
+          "controlsBefore": [
+            {
+              "enabled": false,
+              "frame": "{{1717, 562}, {154, 14}}",
+              "identifier": "",
+              "label": "",
+              "role": "AXSlider"
+            },
+            {
+              "enabled": false,
+              "frame": "{{1779, 581}, {30, 30}}",
+              "identifier": "lyric-playback-toggle",
+              "label": "Pause",
+              "role": "AXButton"
+            }
+          ],
+          "directScrollOffsetWrite": false,
+          "expectedViewportHeight": 192,
+          "matureContentSizeUnchanged": true,
+          "nativeWheelDispatches": [],
+          "nativeWheelRequired": false,
+          "panelFrameUnchanged": true,
+          "passed": true,
+          "playbackCommandInvoked": false,
+          "realPlayerSessionOwned": false,
+          "restoredOrigin": "{0, 0}",
+          "scope": "DEBUG controls presentation; actual native clip, disabled fixture AX frames and hit-tested AppKit wheel input; no playback qualification",
+          "screenshot": {
+            "file": "28-dynamic-eight-groups-lyrics-viewport-sidebar.png",
+            "pixelsHigh": 962,
+            "pixelsWide": 240,
+            "sha256": "783f473fb9e2fa793e2c62b5be22f6c39b3dd37e618fa8258a61777ce4b36142"
+          },
+          "viewportHeight": 192,
+          "viewportScreenFrame": "{{1674, 550}, {240, 192}}"
+        },
+        {
+          "beforeOrigin": "{0, 0}",
+          "bottomOrigin": "{0, 32}",
+          "boundsTimeline": [
+            {
+              "clip": {
+                "height": 160,
+                "width": 224,
+                "x": 0,
+                "y": 0
+              },
+              "document": {
+                "height": 192,
+                "width": 224,
+                "x": 0,
+                "y": 0
+              },
+              "panel": {
+                "height": 160,
+                "width": 863,
+                "x": 528,
+                "y": 84
+              },
+              "phase": "before-controls"
+            },
+            {
+              "clip": {
+                "height": 160,
+                "width": 224,
+                "x": 0,
+                "y": 0
+              },
+              "document": {
+                "height": 192,
+                "width": 224,
+                "x": 0,
+                "y": 0
+              },
+              "panel": {
+                "height": 160,
+                "width": 863,
+                "x": 528,
+                "y": 84
+              },
+              "phase": "controls-presented"
+            },
+            {
+              "clip": {
+                "height": 160,
+                "width": 224,
+                "x": 0,
+                "y": 32
+              },
+              "document": {
+                "height": 192,
+                "width": 224,
+                "x": 0,
+                "y": 0
+              },
+              "panel": {
+                "height": 160,
+                "width": 863,
+                "x": 528,
+                "y": 84
+              },
+              "phase": "after-native-wheel-bottom"
+            },
+            {
+              "clip": {
+                "height": 160,
+                "width": 224,
+                "x": 0,
+                "y": 0
+              },
+              "document": {
+                "height": 192,
+                "width": 224,
+                "x": 0,
+                "y": 0
+              },
+              "panel": {
+                "height": 160,
+                "width": 863,
+                "x": 528,
+                "y": 84
+              },
+              "phase": "after-native-wheel-top"
+            }
+          ],
+          "contentHeight": 192,
+          "controlsAtBottom": [
+            {
+              "enabled": false,
+              "frame": "{{992, 115}, {30, 30}}",
+              "identifier": "lyric-playback-toggle",
+              "label": "Pause",
+              "role": "AXButton"
+            },
+            {
+              "enabled": false,
+              "frame": "{{938, 96}, {138, 14}}",
+              "identifier": "",
+              "label": "",
+              "role": "AXSlider"
+            }
+          ],
+          "controlsBefore": [
+            {
+              "enabled": false,
+              "frame": "{{938, 64}, {138, 14}}",
+              "identifier": "",
+              "label": "",
+              "role": "AXSlider"
+            },
+            {
+              "enabled": false,
+              "frame": "{{992, 83}, {30, 30}}",
+              "identifier": "lyric-playback-toggle",
+              "label": "Pause",
+              "role": "AXButton"
+            }
+          ],
+          "directScrollOffsetWrite": false,
+          "expectedViewportHeight": 160,
+          "matureContentSizeUnchanged": true,
+          "nativeWheelDispatches": [
+            {
+              "deltaY": -96,
+              "direction": "bottom",
+              "responder": "SwiftUI.HostingScrollView.PlatformGroupContainer",
+              "windowNumber": 42
+            },
+            {
+              "deltaY": -96,
+              "direction": "bottom",
+              "responder": "SwiftUI.HostingScrollView.PlatformGroupContainer",
+              "windowNumber": 42
+            },
+            {
+              "deltaY": 96,
+              "direction": "top",
+              "responder": "SwiftUI.HostingScrollView.PlatformGroupContainer",
+              "windowNumber": 42
+            },
+            {
+              "deltaY": 96,
+              "direction": "top",
+              "responder": "SwiftUI.HostingScrollView.PlatformGroupContainer",
+              "windowNumber": 42
+            }
+          ],
+          "nativeWheelRequired": true,
+          "panelFrameUnchanged": true,
+          "passed": true,
+          "playbackCommandInvoked": false,
+          "realPlayerSessionOwned": false,
+          "restoredOrigin": "{0, 0}",
+          "scope": "DEBUG controls presentation; actual native clip, disabled fixture AX frames and hit-tested AppKit wheel input; no playback qualification",
+          "screenshot": {
+            "file": "31-horizontal-minimum-lyrics-lyrics-viewport-sidebar.png",
+            "pixelsHigh": 160,
+            "pixelsWide": 863,
+            "sha256": "1d24cfb6385b3fc89413c268b19cb0410b4861f185fa2b62c82475ecab850fbf"
+          },
+          "viewportHeight": 160,
+          "viewportScreenFrame": "{{895, 84}, {224, 160}}"
+        }
+      ],
+      "originalGroupComparison": [
+        {
+          "scene": "27-dynamic-three-groups",
+          "panelFrame": {
+            "height": 962,
+            "width": 240,
+            "x": 1674,
+            "y": 84
+          },
+          "nativeGroupCardFrames": {
+            "visual-group-1": {
+              "height": 142,
+              "width": 240,
+              "x": 0,
+              "y": 176
+            },
+            "visual-group-2": {
+              "height": 142,
+              "width": 240,
+              "x": 0,
+              "y": 26
+            },
+            "visual-group-3": {
+              "height": 142,
+              "width": 240,
+              "x": 0,
+              "y": -124
+            }
+          },
+          "visualGroups": [
+            {
+              "id": "visual-group-1",
+              "selectedForPresentation": true,
+              "windowNumbers": [
+                32
+              ]
+            },
+            {
+              "id": "visual-group-2",
+              "selectedForPresentation": false,
+              "windowNumbers": [
+                148,
+                149
+              ]
+            },
+            {
+              "id": "visual-group-3",
+              "selectedForPresentation": false,
+              "windowNumbers": [
+                150,
+                151
+              ]
+            }
+          ]
+        },
+        {
+          "scene": "28a-dynamic-three-after-scroll",
+          "panelFrame": {
+            "height": 962,
+            "width": 240,
+            "x": 1674,
+            "y": 84
+          },
+          "nativeGroupCardFrames": {
+            "visual-group-1": {
+              "height": 142,
+              "width": 240,
+              "x": 0,
+              "y": 300
+            },
+            "visual-group-2": {
+              "height": 142,
+              "width": 240,
+              "x": 0,
+              "y": 150
+            },
+            "visual-group-3": {
+              "height": 142,
+              "width": 240,
+              "x": 0,
+              "y": 0
+            }
+          },
+          "visualGroups": [
+            {
+              "id": "visual-group-1",
+              "selectedForPresentation": true,
+              "windowNumbers": [
+                32
+              ]
+            },
+            {
+              "id": "visual-group-2",
+              "selectedForPresentation": false,
+              "windowNumbers": [
+                148,
+                149
+              ]
+            },
+            {
+              "id": "visual-group-3",
+              "selectedForPresentation": false,
+              "windowNumbers": [
+                150,
+                151
+              ]
+            }
+          ]
+        },
+        {
+          "scene": "30-dynamic-three-returned",
+          "panelFrame": {
+            "height": 962,
+            "width": 240,
+            "x": 1674,
+            "y": 84
+          },
+          "nativeGroupCardFrames": {
+            "visual-group-1": {
+              "height": 142,
+              "width": 240,
+              "x": 0,
+              "y": 176
+            },
+            "visual-group-2": {
+              "height": 142,
+              "width": 240,
+              "x": 0,
+              "y": 26
+            },
+            "visual-group-3": {
+              "height": 142,
+              "width": 240,
+              "x": 0,
+              "y": -124
+            }
+          },
+          "visualGroups": [
+            {
+              "id": "visual-group-1",
+              "selectedForPresentation": true,
+              "windowNumbers": [
+                32
+              ]
+            },
+            {
+              "id": "visual-group-2",
+              "selectedForPresentation": false,
+              "windowNumbers": [
+                192,
+                193
+              ]
+            },
+            {
+              "id": "visual-group-3",
+              "selectedForPresentation": false,
+              "windowNumbers": [
+                194,
+                195
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "storage": "Full unmodified logs/receipts/captures are in the listed GitHub Actions artifacts. Embedded observations are selected original JSON fields. Integrity path fields describe archived diagnostic extraction names, not files shipped beside this checkpoint. No stack conclusion is drawn from an empty sample call graph.",
+  "nextStep": "Native verification of removing redundant per-frame global NSWindow list reads; direct clip/document/clamp readback for existing3→8→3 group scrolling, retaining user scroll position and native content geometry."
+}

@@ -19,6 +19,21 @@ FILES = {"Sources/one.swift": b"first", "Sources/two.swift": b"second"}
 
 
 class PackagedWindowEngineTests(unittest.TestCase):
+    def test_only_the_bound_focus_function_and_its_raise_trace_sites_are_admitted(self):
+        spec = importlib.util.spec_from_file_location("package_verifier", Path(__file__).with_name("verify-packages.py"))
+        verifier = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(verifier)
+        focus = "NearpaneOrdinaryWindowRuntime.focusCurrentWindow(id: NearpaneCore.ManagedWindowID)"
+        closure = "closure #7 () -> __C.AXError in "
+        wrapper = "observedWrite #1 (NearpaneCore.WindowFocusTiming.Write, () -> __C.AXError) -> __C.AXError in "
+        for site in (focus, closure + focus, "function signature specialization <Arg[3]> of " + wrapper + focus):
+            self.assertTrue(verifier.is_verified_focus_site(site), site)
+        for site in (closure + focus.replace("focusCurrentWindow", "closeCurrentWindow"),
+                     wrapper + focus.replace("NearpaneOrdinaryWindowRuntime", "OtherModule"),
+                     closure.replace("()", "(Swift.String)") + focus, wrapper.replace("observedWrite", "press") + focus,
+                     closure + wrapper + focus):
+            self.assertFalse(verifier.is_verified_focus_site(site), site)
+
     def test_only_the_reviewed_installed_guest_rule_and_pin_are_admitted(self):
         spec = importlib.util.spec_from_file_location("package_verifier", Path(__file__).with_name("verify-packages.py"))
         verifier = importlib.util.module_from_spec(spec)

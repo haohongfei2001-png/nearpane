@@ -1,0 +1,70 @@
+{
+  "diagnoseInventoryDelta": true,
+  "mode": "home",
+  "nonce": "52c2faa7-bf9d-434a-8c70-670eea05fb8f",
+  "originalSpaceInventory": [
+    1,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    11,
+    12
+  ],
+  "schema": 1,
+  "seconds": 20,
+  "windows": [
+    {
+      "birth": 1796070500690321,
+      "executable": "/Users/runner/work/_temp/rapid-selection/runtime/kit/FixtureA.app/Contents/MacOS/FixtureA",
+      "expectedOnScreen": true,
+      "expectedSpace": 12,
+      "frame": [
+        120,
+        386,
+        250,
+        202
+      ],
+      "home": 12,
+      "number": 51,
+      "pid": 19477
+    },
+    {
+      "birth": 1796070500690321,
+      "executable": "/Users/runner/work/_temp/rapid-selection/runtime/kit/FixtureA.app/Contents/MacOS/FixtureA",
+      "expectedOnScreen": true,
+      "expectedSpace": 12,
+      "frame": [
+        400,
+        386,
+        250,
+        202
+      ],
+      "home": 12,
+      "number": 53,
+      "pid": 19477
+    },
+    {
+      "birth": 1796070501947101,
+      "executable": "/Users/runner/work/_temp/rapid-selection/runtime/kit/FixtureB.app/Contents/MacOS/FixtureB",
+      "expectedOnScreen": true,
+      "expectedSpace": 12,
+      "frame": [
+        680,
+        386,
+        250,
+        202
+      ],
+      "home": 12,
+      "number": 54,
+      "pid": 19480
+    }
+  ],
+  "worker": {
+    "birth": 1796070509102194,
+    "executable": "/Users/runner/work/_temp/rapid-selection/runtime/product/NearpaneIndependentStage.app/Contents/Helpers/NearpaneSpacesEngine",
+    "pid": 19629
+  }
+}

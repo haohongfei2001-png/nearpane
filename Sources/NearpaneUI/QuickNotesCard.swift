@@ -52,7 +52,7 @@ struct QuickNotesCard: View {
                     foreground: SidebarTextColor.primary, startsAtEnd: true,
                     revision: notebook.textRevision, position: notebook.editingPosition, session: editorSession,
                     documentHistory: notebook.documentHistory,
-                    onTextEdit: { [notebook] in notebook.acceptContinuousEdit($0, text: $1) })
+                    onTextEdit: { [notebook] in notebook.markBoardInUse(); return notebook.acceptContinuousEdit($0, text: $1) })
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, QuickNotesMetrics.inset)
                     .padding(.vertical, 16)

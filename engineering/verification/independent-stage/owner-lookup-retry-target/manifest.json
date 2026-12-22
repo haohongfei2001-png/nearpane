@@ -1,0 +1,48 @@
+{
+  "base": "fc5aa3a7c0a78acf77aecca764f25e459802d8d0",
+  "nativeRuntimeAcceptance": false,
+  "files": [
+    {
+      "file": "nearpane-pr16-owner-retry-ci.full.log.gz",
+      "rawBytes": 180054,
+      "rawSHA256": "ce4f39327f7a23a395e2c8d6ecb23f2ade3f07874451ffc9c3bad5ca4ed3a3cb",
+      "storedBytes": 34604,
+      "storedSHA256": "462676b0c434a763b8e97a70c6f914e45e31f00bd567a718828a6f47c42fffc7"
+    },
+    {
+      "file": "nearpane-pr16-owner-retry-ci.full.xml.gz",
+      "rawBytes": 75324,
+      "rawSHA256": "3af83cfc028c1685ab7d77800b2ee6130a16cb8296db9385664c094f5a745ffb",
+      "storedBytes": 16740,
+      "storedSHA256": "7e08f082e6ac525365b91c23273b50dd39ba820292241236621059a414e67b95"
+    },
+    {
+      "file": "nearpane-pr16-owner-retry-ci.json",
+      "rawBytes": 10789,
+      "rawSHA256": "d718d862683412f2c91cdb4804cc9289ed1cd668f51d3833430216ab47e2fdd1",
+      "storedBytes": 10789,
+      "storedSHA256": "d718d862683412f2c91cdb4804cc9289ed1cd668f51d3833430216ab47e2fdd1"
+    },
+    {
+      "file": "nearpane-pr16-owner-retry-ci.target.log.gz",
+      "rawBytes": 18451,
+      "rawSHA256": "5ea6168d158a9ab80ff48716e10e0be4e7608ee6864c59fa4bdbe54ef91506d2",
+      "storedBytes": 4178,
+      "storedSHA256": "decb13c51ea54a9bb3acc41ff63f16f961821cb44b8766333d48a7df350fd2a5"
+    },
+    {
+      "file": "nearpane-pr16-owner-retry-ci.target.xml.gz",
+      "rawBytes": 3784,
+      "rawSHA256": "42616d21aa07e142eb042e9cca163c023503b3e30f142e444a301bfa027ce99a",
+      "storedBytes": 1166,
+      "storedSHA256": "cc7a2876de0360b693793eabc5844aa852a753dcb5562d6390aaf25115e5bc04"
+    },
+    {
+      "file": "nearpane-pr16-p1-source-manifest.json",
+      "rawBytes": 4502,
+      "rawSHA256": "3af69d11daedf2c302b8fd8388735fbb1a14313cdab4e50f0f1d1010d481372b",
+      "storedBytes": 4502,
+      "storedSHA256": "3af69d11daedf2c302b8fd8388735fbb1a14313cdab4e50f0f1d1010d481372b"
+    }
+  ]
+}

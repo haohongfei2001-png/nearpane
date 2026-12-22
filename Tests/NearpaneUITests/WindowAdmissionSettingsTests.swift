@@ -75,6 +75,54 @@ import Testing
         #expect(WorkspacePolicySettings.exclusionIdentifier(at: root.appendingPathComponent("absent.app")) == nil)
     }
 
+    @Test func failedRuleSaveKeepsTheSavedApplicationRulesAndLayoutUntilRetry() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let parent = root.appendingPathComponent("preferences")
+        let backup = root.appendingPathComponent("saved-preferences")
+        let store = FileConfigurationStore(url: parent.appendingPathComponent("configuration.json"))
+        let host = HostSession(store: store)
+        await host.start()
+        defer { host.stop() }
+        let manager = CandidateWorkRect(support: root.appendingPathComponent("window-control"))
+        manager.connect(to: host)
+        var saved = host.workspacePreferencesDraft
+        saved.excludedApps.insert("test.excluded")
+        saved.applicationLayouts = ["test.centered": .centered]
+        let initialSave = await host.setWorkspacePreferences(saved)
+        try #require(initialSave)
+        let screen = ScreenGeometry(id: "saved-layout", frame: .init(width: 1600, height: 1000),
+                                    visibleFrame: .init(width: 1600, height: 970))
+        let currentWorkArea = SurfaceRect(y: 30, width: 1600, height: 970)
+        let savedArea = try #require(manager.stageLayoutArea(on: screen.id, currentWorkArea: currentWorkArea, screens: [screen]))
+
+        // Preserve the saved file, but make its original parent unwritable as a
+        // directory. This exercises the real failed atomic save and UI draft.
+        try fm.moveItem(at: parent, to: backup)
+        try Data([1]).write(to: parent, options: .withoutOverwriting)
+        var draft = saved
+        draft.excludedApps.remove("test.excluded")
+        draft.applicationLayouts = ["test.centered": .naturalSize]
+        let blockedSave = await host.setWorkspacePreferences(draft)
+        #expect(!blockedSave)
+        #expect(host.unsavedWorkspacePreferences == draft)
+        let effective = try #require(manager.stageWindowPreferences)
+        #expect(effective == saved)
+        #expect(StageWindowEngineHost.applicationRuleExcludes(.init(pid: 52, birth: 8, number: 123),
+            preferences: effective, application: (birth: 8, bundle: "test.excluded")))
+        #expect(manager.stageLayoutArea(on: screen.id, currentWorkArea: currentWorkArea, screens: [screen]) == savedArea)
+
+        try fm.removeItem(at: parent)
+        try fm.moveItem(at: backup, to: parent)
+        let retriedSave = await host.setWorkspacePreferences(host.workspacePreferencesDraft)
+        #expect(retriedSave)
+        #expect(host.unsavedWorkspacePreferences == nil && manager.stageWindowPreferences == draft)
+        let reloaded = try await store.load()
+        #expect(reloaded.workspaces == draft)
+        #expect(manager.stageLayoutArea(on: screen.id, currentWorkArea: currentWorkArea, screens: [screen]) == savedArea)
+    }
+
     @Test func rulesRequireFreshRetainedIdentityAndNeverStartManagement() async {
         let reader = Reader(), selection = AdmissionSelection(reader: reader)
         let store = MemoryConfigurationStore(), host = HostSession(store: store)

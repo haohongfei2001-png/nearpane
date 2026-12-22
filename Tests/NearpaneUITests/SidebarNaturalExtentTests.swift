@@ -5,6 +5,38 @@ import Testing
 
 @MainActor @Suite(.serialized)
 struct SidebarNaturalExtentTests {
+    @Test func verticalScreenshotSelectorDoesNotAddASecondCaptureHeader() throws {
+        let frame = SurfaceRect(width: 1920, height: 1080)
+        let screen = ScreenGeometry(id: "capture", frame: frame, visibleFrame: frame)
+        let order = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics,
+                     BuiltinCatalog.memo, BuiltinCatalog.clock, BuiltinCatalog.desktop]
+        var settings = DisplaySettings()
+        settings.edge = .right
+        let layout = try #require(PanelSizeLayout(settings: settings, screen: screen, edge: .right,
+            content: .full, voice: false, tray: true, floating: false, toolOrder: order,
+            trayRows: 2, spaceCount: 0, activeModuleID: BuiltinCatalog.screenshots, trayImageCount: 3,
+            favoriteButtonCount: 5, enabledButtonCount: order.count, usesDualSurface: true))
+        #expect(layout.frame.width == 240)
+        #expect(layout.frame.height == 128 + 8 + 144)
+    }
+
+    @Test func horizontalPlaybackReservesFourButtonsAndOneMusicWorkspace() throws {
+        let frame = SurfaceRect(width: 1920, height: 1080)
+        let screen = ScreenGeometry(id: "playback", frame: frame, visibleFrame: frame)
+        let order = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics,
+                     BuiltinCatalog.memo, BuiltinCatalog.clock]
+        var settings = DisplaySettings()
+        settings.edge = .bottom
+        settings.measures[.panelHeight] = .init(192, .points)
+        let layout = try #require(PanelSizeLayout(settings: settings, screen: screen, edge: .bottom,
+            content: .full, voice: false, tray: false, floating: false, toolOrder: order,
+            lyricsHeight: 192, spaceCount: 0, activeModuleID: BuiltinCatalog.lyrics,
+            favoriteButtonCount: 4, enabledButtonCount: order.count, usesDualSurface: true))
+        // Two columns of controls, the board gap and the independent lyric view.
+        #expect(layout.frame.width == 128 + 8 + 224)
+        #expect(layout.frame.height == 192)
+    }
+
     @Test func horizontalNativePanelRefitsOnlyTheSelectedDomainWhenSpacesChange() async throws {
         _ = NSApplication.shared
         let order = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.clock, BuiltinCatalog.desktop]
@@ -58,24 +90,35 @@ struct SidebarNaturalExtentTests {
         let window = try #require(controller.window)
         let content = try #require(window.contentView)
         let identity = window.windowNumber
+        var frameFailure = ""
         func waitForFrame(_ expected: SurfaceRect) async throws -> Bool {
-            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            let started = ContinuousClock.now, deadline = started.advanced(by: .seconds(3))
+            var lastSample = window.frame, samples = 0
+            func matches(_ frame: NSRect) -> Bool {
+                abs(frame.width - expected.width) <= 1 && abs(frame.minX - expected.x) <= 1
+            }
             repeat {
                 content.layoutSubtreeIfNeeded()
                 content.displayIfNeeded()
-                if abs(window.frame.width - expected.width) <= 1,
-                   abs(window.frame.minX - expected.x) <= 1 { return true }
+                lastSample = window.frame; samples += 1
+                if matches(lastSample) { return true }
                 try await Task.sleep(for: .milliseconds(20))
             } while ContinuousClock.now < deadline
+            // The last suspension can resume after the deadline even though
+            // the native frame settled meanwhile. Inspect once without another
+            // wait or layout pass; failure must describe the current rectangle.
+            let atDeadline = window.frame
+            if matches(atDeadline) { return true }
+            frameFailure = "expected=\(expected); lastSample=\(lastSample); atDeadline=\(atDeadline); content=\(content.bounds); samples=\(samples); elapsed=\(started.duration(to: .now))"
             return false
         }
         let buttons = try expected(0, selected: nil)
-        try #require(try await waitForFrame(buttons))
+        try #require(try await waitForFrame(buttons), "\(frameFailure)")
         let saved = host.configuration
         try publish(count: 3, revision: 2)
         try await Task.sleep(for: .milliseconds(120))
         #expect(controller.domainSelection.activeModuleID == nil)
-        #expect(try await waitForFrame(buttons))
+        #expect(try await waitForFrame(buttons), "\(frameFailure)")
         // A controller unit test selects through the same shared state as the
         // real button. Native button delivery has separate packaged UI coverage.
         controller.domainSelection.selectManually(BuiltinCatalog.desktop, favoriteIDs: [])
@@ -83,19 +126,19 @@ struct SidebarNaturalExtentTests {
         let three = try expected(3, selected: BuiltinCatalog.desktop)
         let emptyDesktop = try expected(0, selected: BuiltinCatalog.desktop)
         #expect(three.width > emptyDesktop.width && emptyDesktop.width > buttons.width)
-        #expect(try await waitForFrame(three))
+        #expect(try await waitForFrame(three), "\(frameFailure)")
         #expect(abs(content.bounds.width - three.width) <= 1)
         #expect(window.windowNumber == identity)
         try publish(count: 0, revision: 3)
-        #expect(try await waitForFrame(emptyDesktop))
+        #expect(try await waitForFrame(emptyDesktop), "\(frameFailure)")
         controller.domainSelection.selectManually(BuiltinCatalog.screenshots, favoriteIDs: [])
         controller.domainSelection.collapseOverflow()
         let screenshots = try expected(0, selected: BuiltinCatalog.screenshots)
-        #expect(try await waitForFrame(screenshots))
+        #expect(try await waitForFrame(screenshots), "\(frameFailure)")
         try publish(count: 3, revision: 4)
         try await Task.sleep(for: .milliseconds(120))
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots)
-        #expect(try await waitForFrame(screenshots))
+        #expect(try await waitForFrame(screenshots), "\(frameFailure)")
         #expect(window.windowNumber == identity && host.configuration == saved)
     }
 }

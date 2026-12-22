@@ -1,0 +1,314 @@
+{
+  "revision": "67bc9654cdcca5e0c48ace7270d93f6aa755f004",
+  "run": 46240693932,
+  "qualificationGranted": false,
+  "controlledPerformanceComparison": false,
+  "source": {
+    "checks": {
+      "bindingAttributes": {
+        "exit": 0,
+        "log": "binding-attributes.log",
+        "status": "PASS",
+        "stderr": "binding-attributes.stderr.log"
+      },
+      "bindingAttributesBuild": {
+        "exit": 0,
+        "log": "binding-attributes-build.log",
+        "status": "PASS",
+        "stderr": "binding-attributes-build.stderr.log"
+      },
+      "departureIdentity": {
+        "exit": 0,
+        "log": "departure-identity.log",
+        "status": "PASS",
+        "stderr": "departure-identity.stderr.log"
+      },
+      "departureIdentityBuild": {
+        "exit": 0,
+        "log": "departure-identity-build.log",
+        "status": "PASS",
+        "stderr": "departure-identity-build.stderr.log"
+      },
+      "evidence": {
+        "exit": 0,
+        "log": "evidence.log",
+        "status": "PASS",
+        "stderr": "evidence.stderr.log"
+      },
+      "nativeDiagnostic": {
+        "exit": 0,
+        "log": "native-diagnostic.log",
+        "status": "PASS",
+        "stderr": "native-diagnostic.stderr.log"
+      },
+      "r4FileIdentity": {
+        "exit": 0,
+        "log": "r4-file-identity.log",
+        "status": "PASS",
+        "stderr": "r4-file-identity.stderr.log"
+      },
+      "r4FileIdentityBuild": {
+        "exit": 0,
+        "log": "r4-file-identity-build.log",
+        "status": "PASS",
+        "stderr": "r4-file-identity-build.stderr.log"
+      },
+      "readOnlyContext": {
+        "exit": 0,
+        "log": "read-only-context.log",
+        "status": "PASS",
+        "stderr": "read-only-context.stderr.log"
+      },
+      "rust": {
+        "exit": 0,
+        "log": "rust.log",
+        "passed": 188,
+        "status": "PASS",
+        "stderr": "rust.stderr.log"
+      },
+      "spacesWorkerBuild": {
+        "exit": 0,
+        "log": "build-spaces-worker.log",
+        "status": "PASS",
+        "stderr": "build-spaces-worker.stderr.log"
+      },
+      "spacesWorkerProtocol": {
+        "exit": 0,
+        "log": "spaces-worker-protocol.log",
+        "status": "PASS",
+        "stderr": "spaces-worker-protocol.stderr.log"
+      },
+      "swift": {
+        "exit": 0,
+        "log": "swift.log",
+        "passed": 317,
+        "skipped": 1,
+        "status": "PASS",
+        "stderr": "swift.stderr.log"
+      }
+    },
+    "foreignWindowDispatch": "NOT_RUN",
+    "productR4": "NOT_RUN",
+    "schema": 1,
+    "status": "PASS",
+    "windowServer": "READ_ONLY_CONTEXT"
+  },
+  "candidate": {
+    "schema": 1,
+    "revision": "67bc9654cdcca5e0c48ace7270d93f6aa755f004",
+    "sourceChecks": "PASS",
+    "fullBuild": "PASS",
+    "bundleSignature": "PASS",
+    "qualificationGranted": false
+  },
+  "lanes": {
+    "fast": {
+      "job": 141276585138,
+      "artifact": 15301873280,
+      "verifiedArchiveSHA256": "92a9aa05a5a922d3e04ec58594185d6a204af9390794903431a0097d4d2c1fc3",
+      "status": "FAIL",
+      "reason": "R4SwitchReadbackFailed",
+      "actualR4Inputs": 2,
+      "physicalConfirmationCount": 1,
+      "originalSwitchLatencyMS": {
+        "max": 4548.242749999872,
+        "measurement": "R4 press to two matching physical readbacks",
+        "p50": 4548.242749999872,
+        "p95": 4548.242749999872,
+        "samples": 1
+      },
+      "cleanup": true,
+      "stageWindowShutdown": {
+        "end": 1902.4622292916667,
+        "milliseconds": 1.0810833332470793,
+        "released": true,
+        "start": 1902.4611482083335
+      },
+      "workerTerminal": [
+        {
+          "event": "spacesWorker",
+          "phase": "closed",
+          "pid": 56854,
+          "parentPID": 56734,
+          "birth": 1795939518084390,
+          "parentBirth": 1795939516569355,
+          "lifecycleNonce": "3131b5fe-520b-49a6-889e-1b2e8a1f3cb1",
+          "engineDestroyed": true,
+          "pendingDrained": true,
+          "transport": 0,
+          "status": 0,
+          "detail": 0,
+          "flags": 0,
+          "owned": 0
+        }
+      ],
+      "failedWorkerRequests": [],
+      "workerRequestCount": 16,
+      "completeWitnessCount": 11,
+      "externalDoubleReturnHomeConfirmed": true,
+      "dockCounts": {
+        "created": 40,
+        "completed": 40,
+        "consumed": 40,
+        "expired": 0
+      },
+      "dockTimings": {
+        "requestToReadStartMS": {
+          "count": 40,
+          "median": 0.248083,
+          "max": 9.969167
+        },
+        "nativeReadMS": {
+          "count": 40,
+          "median": 0.8708125,
+          "max": 9.50825
+        },
+        "readEndToCompletionMS": {
+          "count": 40,
+          "median": 14.0939795,
+          "max": 85.585167
+        },
+        "readEndToConsumptionMS": {
+          "count": 40,
+          "median": 14.2626875,
+          "max": 85.809625
+        },
+        "readStartToConsumptionMS": {
+          "count": 40,
+          "median": 15.247375,
+          "max": 86.472875
+        }
+      },
+      "nativeEnqueueFlagTrue": 40,
+      "sameGenerationCount": 40,
+      "currentConsumptionCount": 40,
+      "departureTimings": {
+        "count": 39,
+        "totalMS": 46.399,
+        "computedMedianMS": 0.268,
+        "maxMS": 10.013
+      }
+    },
+    "full": {
+      "job": 141276585075,
+      "artifact": 15301683802,
+      "verifiedArchiveSHA256": "b34b2fcf85219e22ac075344104e8bca4fd67fea589148c4d46fd9a01236c737",
+      "status": "FAIL",
+      "reason": "R4SwitchReadbackFailed",
+      "actualR4Inputs": 3,
+      "physicalConfirmationCount": 2,
+      "originalSwitchLatencyMS": {
+        "max": 3245.0074999997014,
+        "measurement": "R4 press to two matching physical readbacks",
+        "p50": 1577.243958332474,
+        "p95": 3245.0074999997014,
+        "samples": 2
+      },
+      "cleanup": true,
+      "stageWindowShutdown": {
+        "end": 9237.030117541668,
+        "milliseconds": 269.600541667387,
+        "released": true,
+        "start": 9236.760517
+      },
+      "workerTerminal": [
+        {
+          "event": "spacesWorker",
+          "phase": "closed",
+          "pid": 64144,
+          "parentPID": 63885,
+          "birth": 1795940122258775,
+          "parentBirth": 1795940116611441,
+          "lifecycleNonce": "983dc281-7927-4cd4-a33a-9548948a6e21",
+          "engineDestroyed": true,
+          "pendingDrained": true,
+          "transport": 0,
+          "status": 0,
+          "detail": 0,
+          "flags": 0,
+          "owned": 0
+        },
+        {
+          "event": "spacesWorker",
+          "phase": "closed",
+          "pid": 63896,
+          "parentPID": 63885,
+          "birth": 1795940117866865,
+          "parentBirth": 1795940116611441,
+          "lifecycleNonce": "d9825a75-919d-480c-993d-c56b61fcd811",
+          "engineDestroyed": true,
+          "pendingDrained": true,
+          "transport": 0,
+          "status": 0,
+          "detail": 0,
+          "flags": 0,
+          "owned": 0
+        },
+        {
+          "event": "spacesWorker",
+          "phase": "closed",
+          "pid": 64295,
+          "parentPID": 63885,
+          "birth": 1795940128053877,
+          "parentBirth": 1795940116611441,
+          "lifecycleNonce": "eecce05a-8320-43ae-8884-739b07b449ee",
+          "engineDestroyed": true,
+          "pendingDrained": true,
+          "transport": 0,
+          "status": 0,
+          "detail": 0,
+          "flags": 0,
+          "owned": 0
+        }
+      ],
+      "failedWorkerRequests": [],
+      "workerRequestCount": 54,
+      "completeWitnessCount": 42,
+      "externalDoubleReturnHomeConfirmed": true,
+      "dockCounts": {
+        "created": 48,
+        "completed": 48,
+        "consumed": 48,
+        "expired": 0
+      },
+      "dockTimings": {
+        "requestToReadStartMS": {
+          "count": 48,
+          "median": 0.2501875,
+          "max": 1.917333
+        },
+        "nativeReadMS": {
+          "count": 48,
+          "median": 0.8819375,
+          "max": 86.35475
+        },
+        "readEndToCompletionMS": {
+          "count": 48,
+          "median": 0.41683349999999997,
+          "max": 394.712542
+        },
+        "readEndToConsumptionMS": {
+          "count": 48,
+          "median": 0.8027085,
+          "max": 394.901667
+        },
+        "readStartToConsumptionMS": {
+          "count": 48,
+          "median": 1.7906875,
+          "max": 397.009625
+        }
+      },
+      "nativeEnqueueFlagTrue": 48,
+      "sameGenerationCount": 48,
+      "currentConsumptionCount": 48,
+      "departureTimings": {
+        "count": 146,
+        "totalMS": 415.269,
+        "computedMedianMS": 0.2305,
+        "maxMS": 320.117
+      }
+    }
+  },
+  "newRebindingFailureFieldsObserved": false,
+  "interpretation": "Trace-only revision. Same-run rows establish observed nonordinary evidence with read attributes; no candidate is excluded by size or by an unknown role. Later predicate changes need their own receipts. No cross-run speed or resolution claim."
+}

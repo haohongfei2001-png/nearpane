@@ -1,0 +1,61 @@
+{
+  "observedUTC": "2026-12-04T08:55:23.077632+00:00",
+  "main": "3aacecfce4f060e6b8aafe8cc722ab3017ddbc72",
+  "pullRequests": [
+    {
+      "number": 16,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "merged_at": null,
+      "merge_commit_sha": null,
+      "updated_at": "2026-12-04T08:55:03Z",
+      "head": "7b12a9d5e3e296ddf78005f11a654afdf403331e",
+      "base": "5f0ad2d5c5363f1e3dffe1e86cc1e50ff1190861"
+    },
+    {
+      "number": 27,
+      "state": "closed",
+      "draft": false,
+      "merged": true,
+      "merged_at": "2026-11-30T11:06:43Z",
+      "merge_commit_sha": "2c6d05ff8d731b6c530592610577577fd6cb7f27",
+      "updated_at": "2026-11-30T11:07:35Z",
+      "head": "48970b6f441a014b5e66c6c1db961d9e01941ea8",
+      "base": "b17c1fd27de0cecf340ce79f0a51baa565dacffd"
+    },
+    {
+      "number": 35,
+      "state": "closed",
+      "draft": false,
+      "merged": true,
+      "merged_at": "2026-11-30T23:41:28Z",
+      "merge_commit_sha": "cc309b23890a1397252be513804ef0bd67e93448",
+      "updated_at": "2026-11-30T23:43:25Z",
+      "head": "db3b0c9642c57779db3f933cf20bed95ed80e080",
+      "base": "1dbcc235e4539782aa053e9506eb8104e6dd9ed8"
+    },
+    {
+      "number": 40,
+      "state": "closed",
+      "draft": false,
+      "merged": true,
+      "merged_at": "2026-12-03T19:00:07Z",
+      "merge_commit_sha": "cbc913f4f36d44494d2c1d2bf293062b8b07d133",
+      "updated_at": "2026-12-03T20:07:21Z",
+      "head": "3abb28f259099eefddf652243bab1ba4a6e30c74",
+      "base": "5f0ad2d5c5363f1e3dffe1e86cc1e50ff1190861"
+    },
+    {
+      "number": 42,
+      "state": "closed",
+      "draft": false,
+      "merged": true,
+      "merged_at": "2026-12-04T00:22:16Z",
+      "merge_commit_sha": "3aacecfce4f060e6b8aafe8cc722ab3017ddbc72",
+      "updated_at": "2026-12-04T00:26:32Z",
+      "head": "9ca7d7195812ad9c40e613b8cb741a56444f3f80",
+      "base": "76035ab174ba7c12e66f5e1c1e876d3901b35653"
+    }
+  ]
+}

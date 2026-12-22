@@ -405,7 +405,7 @@ private struct DomainKeyFinish: ButtonStyle {
     }
 }
 
-private extension View {
+extension View {
     @ViewBuilder func boardActivationEvents() -> some View {
         if #available(macOS 15.0, *) { allowsWindowActivationEvents() }
         else { self }

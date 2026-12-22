@@ -44,10 +44,22 @@ package struct OrdinaryProcessImage: Equatable, Sendable {
         self.inode = inode
     }
 
+    // Foundation rewrites /private/tmp and /private/var to display aliases even
+    // after resolving links. The worker receives a kernel pathname; compare real paths.
+    package static func canonicalPath(_ file: URL) -> String? {
+        guard let value = realpath(file.path, nil) else { return nil }
+        defer { free(value) }
+        return String(cString: value)
+    }
+
     package static func read(_ pid: pid_t) throws -> Self {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout.size(ofValue: info))
-        try require(proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size, "系统未返回完整的窗口进程身份。")
+        let count = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size)
+        guard count == size else {
+            let code = errno
+            throw WindowIdentityFailure("系统未返回完整的窗口进程身份 (proc_pidinfo=\(count), errno=\(code))。")
+        }
         try require(info.pbi_pid == UInt32(pid) && info.pbi_uid == getuid(), "系统返回的窗口进程或用户身份不符。")
         guard let path = windowExecutablePath(pid)?.resolvingSymlinksInPath() else { throw WindowIdentityFailure("系统未返回窗口进程的可执行文件。") }
         var file = stat()
@@ -74,6 +86,17 @@ package final class OrdinaryOwnerIdentity {
     private var bound: (app: any OrdinaryApplicationReference, image: OrdinaryProcessImage, digest: Data, bundle: String)?
 
     package init() {}
+
+    /// Reuse the original application metadata when preparing another actor's
+    /// owner. This is not a fresh identity proof: the receiving owner must still
+    /// verify its live process, application state and signature independently.
+    package var retainedApplication: (any OrdinaryApplicationReference)? { bound?.app }
+
+    /// The immutable result of the last successful verify. Callers use it
+    /// immediately after a fresh verify; reading it performs no new check.
+    package var verifiedIdentity: (image: OrdinaryProcessImage, digest: Data)? {
+        bound.map { ($0.image, $0.digest) }
+    }
 
     package func verify(_ pid: pid_t, launch: UInt64, bundle: String,
                 kernel: (pid_t) throws -> OrdinaryProcessImage = OrdinaryProcessImage.read,

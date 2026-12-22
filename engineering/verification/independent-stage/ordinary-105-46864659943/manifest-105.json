@@ -1,0 +1,100 @@
+{
+  "artifactID": 15595406653,
+  "artifactSHA256": "40640c9f6429e9189e5f574bb5bcd74cec99122b097337d1847ff3f8ac8ac170",
+  "captureRefusals": {},
+  "centerConfirmed": 8,
+  "closingIdentity": {
+    "command": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "hostBirth": 1796208616992672,
+    "hostCDHash": "41d9e87791d3b50584c05e3891bb169c68d6f213",
+    "hostExecutable": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "hostPID": 6203,
+    "signingIdentifier": "com.holdsnow.nearpane.alpha",
+    "team": "ZB9D4T66QB",
+    "uptime": 285.23038329166667
+  },
+  "closingSeal": {
+    "bundleTreeSHA256": "8d0fb35c2ae81544b212c192cf8cad78ea80b3a8e9dc6c134aa91be5e67d0656",
+    "catalogSHA256": "22f3305120f641d51082b92bd1f42a11b39c384a922c964cbf62c090e2b6a06c",
+    "hostBirth": 1796208616992672,
+    "hostCDHash": "41d9e87791d3b50584c05e3891bb169c68d6f213",
+    "hostPID": 6203,
+    "nonce": "2dc29e80-f5b6-404b-9674-86b6a38e4e1b",
+    "window": 40
+  },
+  "closingSealSHA256": "f72ab65415a76c52a2261ee17462bc55691b49192e5ff723f21c884eb71a808e",
+  "completedPixelComparisons": 8,
+  "directUpgrade": {
+    "prior": 105,
+    "run": "85ac3bc5-941c-4ba3-9e9b-6666458f19b7",
+    "scope": "direct DMG install, same profile and two normal exits",
+    "source": "90e5166c344625d0afe19972a2f578e208b3c422",
+    "status": "PASS_PUBLIC_PREDECESSOR_UPGRADE"
+  },
+  "driver": "f65830b5bded81e1e21df3de7a3ef2796728f7c0",
+  "exactDockExclusionMatches": 8,
+  "hostPIDs": [
+    6133,
+    6203
+  ],
+  "immutableManagementIndexSHA256": "ba982566ebbb83d4b0f0943a50b936a39b05bafcb06a6e5fa9876e4325865f22",
+  "kernelWaitStatuses": [
+    0,
+    0
+  ],
+  "observedDeletionLink": {
+    "AXPressAvailable": true,
+    "identifier": "module-delete-com.holdsnow.nearpane.lyrictile",
+    "originalReads": 2,
+    "role": "AXLink"
+  },
+  "openingIdentity": {
+    "command": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "hostBirth": 1796208616992672,
+    "hostCDHash": "41d9e87791d3b50584c05e3891bb169c68d6f213",
+    "hostExecutable": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "hostPID": 6203,
+    "signingIdentifier": "com.holdsnow.nearpane.alpha",
+    "team": "ZB9D4T66QB",
+    "uptime": 283.45279500000004
+  },
+  "ordinary": {
+    "management": {
+      "facts": {
+        "index": "management/management-index.json",
+        "window": 40
+      },
+      "observed": true
+    },
+    "resources": {
+      "facts": {
+        "cpuSeconds": 0.12070329166666666,
+        "elapsedSeconds": 13.059964457999968,
+        "onlyOriginalHostObserved": true,
+        "residentRangeBytes": [
+          98205696,
+          98222080
+        ],
+        "samples": 6,
+        "scope": "Snapshot of Host descendants and executables under canonical application/profile roots during this interval",
+        "unclassifiedSameUIDMax": 0
+      },
+      "observed": true
+    }
+  },
+  "ordinaryArchiveSHA256": "f0c13f7a41faee4bfa7c0b3fbe79753a13f980a1db774240927ac81e4eda45f0",
+  "ordinaryStatus": "OBSERVED_ORDINARY_MANAGEMENT_AND_BOUNDED_RESOURCES",
+  "originalControlHits": 8,
+  "originalReads": 2,
+  "positiveHostExclusions": 8,
+  "qualifiedControls": {
+    "com.holdsnow.nearpane.desktop": 2,
+    "com.holdsnow.nearpane.lyrictile": 4,
+    "com.holdsnow.nearpane.riftlet": 2
+  },
+  "screenshotScope": "The display evidence contains hashes and pixel counts for the four original control crops.",
+  "source": "90e5166c344625d0afe19972a2f578e208b3c422",
+  "stableFullDisplayMatches": 8,
+  "targetBuild": 108,
+  "workflow": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46864659943"
+}

@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "apps": {
+    "FixtureA": {
+      "bundle": "com.holdsnow.stage-engine-fixture-a",
+      "app": "/private/tmp/nearpane-r4-candidate-a3074b2/build/r4-measurement-kit-a3074b2/FixtureA.app",
+      "executable": "/private/tmp/nearpane-r4-candidate-a3074b2/build/r4-measurement-kit-a3074b2/FixtureA.app/Contents/MacOS/FixtureA",
+      "sha256": "fe8bc623a07c8a83a9ab3af7730da1716bb6deecc33168c2803e5df080ecdb3c"
+    },
+    "FixtureB": {
+      "bundle": "com.holdsnow.stage-engine-fixture-b",
+      "app": "/private/tmp/nearpane-r4-candidate-a3074b2/build/r4-measurement-kit-a3074b2/FixtureB.app",
+      "executable": "/private/tmp/nearpane-r4-candidate-a3074b2/build/r4-measurement-kit-a3074b2/FixtureB.app/Contents/MacOS/FixtureB",
+      "sha256": "5a975be63906efd87d3ec0434c15ae2ec8aa4e865b8c18c2a0044da047ba6392"
+    },
+    "Controller": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-controller",
+      "app": "/private/tmp/nearpane-r4-candidate-a3074b2/build/r4-measurement-kit-a3074b2/Controller.app",
+      "executable": "/private/tmp/nearpane-r4-candidate-a3074b2/build/r4-measurement-kit-a3074b2/Controller.app/Contents/MacOS/Controller",
+      "sha256": "28b34cdd91d9099e8ca841b6fa62ba91ac715ba4709993d1e52baf0d8e0067d9"
+    },
+    "SplitViewHelper": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-split-helper",
+      "executable": "/private/tmp/nearpane-r4-candidate-a3074b2/build/r4-measurement-kit-a3074b2/SplitViewHelper",
+      "sha256": "e7555ac0e29805bbd708efe255ed758cd6b34bcffb1ae3711d2c3d67da93ec12"
+    },
+    "CIWorkspace": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-ci-workspace",
+      "executable": "/private/tmp/nearpane-r4-candidate-a3074b2/build/r4-measurement-kit-a3074b2/CIWorkspace",
+      "sha256": "841b3099a1a0806a75d90376033fb6c2c624d7a4a7e641bb78d5189d565c5dbb"
+    },
+    "FeedbackFrames": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-feedback",
+      "executable": "/private/tmp/nearpane-r4-candidate-a3074b2/build/r4-measurement-kit-a3074b2/FeedbackFrames",
+      "sha256": "1a7b7291591ae5594a6ba5e1dfd94667d2150dfabd04669e4f481cbe2ff11a11"
+    }
+  },
+  "sourceRevision": "a3074b2d57c787ff0e9f524d1ea608ffe2c2ecac",
+  "sourceState": "clean",
+  "archiveSHA256": "8a0ed97f92f4a1880d1f9fc270ece30a56e94ed5ba567ea1129e3a003f480791"
+}

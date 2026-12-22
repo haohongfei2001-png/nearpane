@@ -52,6 +52,8 @@ pub const PROBE_CLEAN_FLAGS: u32 = PROBE_RESTORED | PROBE_CLOSED | PROBE_SPACE_D
 pub const TRIAL_CLASSIC: u32 = 1 << 16;
 pub const CORNER_BOTTOM_SITES_ONLY: u32 = 1 << 17;
 pub const CORNER_RETURN_MEASURED: u32 = 1 << 18;
+/// Only RELEASE_SPACES after the Host positively observes the signed system overview.
+pub const SPACES_OVERVIEW_RETURN: u32 = 1 << 19;
 #[repr(C)]
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct Rect {
@@ -93,7 +95,7 @@ pub struct Config {
     pub processes: [Process; 2],
 }
 #[repr(C)]
-#[derive(Default, Debug, Clone, Copy)]
+#[derive(Default, Debug, Clone, Copy, PartialEq)]
 pub struct Request {
     pub size: u32,
     pub version: u32,
@@ -116,7 +118,30 @@ pub struct Request {
     pub frame: Rect,
     pub target: Rect,
 }
+#[derive(Debug, Clone, Copy)]
+pub struct MinimizedSibling {
+    pub request: Request,
+    pub hid: [u32; 5],
+}
 impl Request {
+    pub fn names_held_minimization_peer(&self, other: &Request) -> bool {
+        self.valid() && other.valid() && self.backend == SPACES && other.backend == SPACES &&
+            self.operation == HIDE_MINIMIZED && other.operation == HIDE_MINIMIZED &&
+            self.epoch == other.epoch && self.intent == other.intent && self.generation == other.generation &&
+            self.native_space == other.native_space && self.display == other.display && self.native_id != other.native_id &&
+            self.pid == other.pid && self.birth == other.birth && self.window != other.window &&
+            self.member != other.member && self.lifetime != other.lifetime && self.group != other.group &&
+            self.timeout_ms == other.timeout_ms && self.target == Rect::default() && other.target == Rect::default()
+    }
+    pub fn names_minimized_sibling(&self, other: &Request) -> bool {
+        self.valid() && other.valid() && self.backend == SPACES && self.operation == HIDE_MINIMIZED
+            && other.backend == SPACES && other.operation == READBACK && other.flags == 0
+            && self.intent == other.intent && self.epoch == other.epoch && self.timeout_ms == other.timeout_ms
+            && self.native_id == other.native_id && self.display == other.display && self.native_space == other.native_space
+            && self.pid == other.pid && self.birth == other.birth && self.generation == other.generation
+            && self.window != other.window && self.member != other.member && self.lifetime != other.lifetime
+            && other.frame.valid() && other.target == Rect::default()
+    }
     pub fn writes(&self) -> bool {
         matches!(
             self.operation,
@@ -135,6 +160,7 @@ impl Request {
         if self.operation == HIDE_MINIMIZED && self.backend != SPACES { return false; }
         if self.flags != 0
             && !(self.backend == SPACES && self.operation == TRIAL && self.flags == TRIAL_CLASSIC)
+            && !(self.backend == SPACES && self.operation == RELEASE_SPACES && self.flags == SPACES_OVERVIEW_RETURN)
             && !(self.backend == CORNER && self.operation == CORNER_RETIREMENT_SURFACE && self.flags == CORNER_BOTTOM_SITES_ONLY)
             && !(self.backend == CORNER && self.operation == RESTORE && self.flags == CORNER_RETURN_MEASURED)
         {
@@ -155,7 +181,7 @@ impl Request {
         if matches!(self.operation, LAUNCH | CLEAN_LAUNCH | CORNER_PARK_ACCESS | RELEASE_SPACES) {
             let backend = if self.operation == CORNER_PARK_ACCESS { CORNER } else { SPACES };
             return self.backend == backend
-                && self.flags == 0
+                && (self.flags == 0 || (self.operation == RELEASE_SPACES && self.flags == SPACES_OVERVIEW_RETURN))
                 && self.pid == 0
                 && self.window == 0
                 && self.birth == 0
@@ -192,6 +218,9 @@ impl Request {
 }
 #[derive(Clone)]
 pub struct Control {
+    pub(crate) ticket: u64,
+    pub(crate) minimized_origin_input: Option<[u32; 5]>,
+    pub(crate) original_held_peer: Option<Request>,
     pub(crate) epoch: Arc<AtomicU64>,
     pub(crate) expected: u64,
     pub(crate) cancelled: Arc<AtomicBool>,
@@ -223,8 +252,35 @@ impl Control {
         self.corner_input_check && self.guard().is_ok()
     }
 }
+/// A positively measured native endpoint of this particular original op14.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MinimizedHandoffEndpoint {
+    kind: u32,
+    pid: i32,
+    birth: u64,
+    number: u32,
+    reserved: u32,
+}
+impl MinimizedHandoffEndpoint {
+    pub fn window(pid: i32, birth: u64, number: u32) -> Self {
+        Self { kind: 1, pid, birth, number, reserved: 0 }
+    }
+    pub fn finder_desktop(pid: i32, birth: u64) -> Self {
+        Self { kind: 2, pid, birth, number: 0, reserved: 0 }
+    }
+    pub(crate) fn window_identity(self) -> Option<(i32, u64, u32)> {
+        (self.kind == 1).then_some((self.pid, self.birth, self.number))
+    }
+    pub fn accepts(&self, original: &Request) -> bool {
+        self.pid > 1 && self.pid != original.pid && self.birth != 0 && self.reserved == 0 &&
+            ((self.kind == 1 && self.number != 0 && self.number != original.window) ||
+             (self.kind == 2 && self.number == 0))
+    }
+}
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Outcome {
+    pub minimization_handoff: Option<MinimizedHandoffEndpoint>,
     pub status: u32,
     pub flags: u32,
     pub detail: u32,
@@ -254,6 +310,9 @@ impl Outcome {
 }
 pub trait WindowEngine {
     fn execute(&mut self, request: &Request, control: &Control) -> Outcome;
+    fn execute_with_sibling(&mut self, _original: &Request, _sibling: &MinimizedSibling, _control: &Control) -> Outcome {
+        Outcome::new(UNSUPPORTED)
+    }
     fn tick(&mut self) {}
 }
 #[repr(C)]

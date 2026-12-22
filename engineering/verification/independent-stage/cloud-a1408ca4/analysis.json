@@ -1,0 +1,51 @@
+{
+  "revision": "a1408ca4a2a6ccd26d362c06fe15713fd79d703e",
+  "run": 46303289473,
+  "qualificationGranted": false,
+  "lanes": {
+    "fast": {
+      "inputs": 9,
+      "confirmed": 9,
+      "groupMergeSplit": "PASS",
+      "yellow": "FAIL",
+      "cleanup": false,
+      "hostShutdown": {
+        "end": 575.5433745416667,
+        "milliseconds": 277.9129583333315,
+        "released": false,
+        "start": 575.2654615833334
+      },
+      "latency": {
+        "samples": 9,
+        "medianMS": 2024.1181666666535,
+        "maxMS": 2581.465666666645,
+        "controlledComparison": false
+      }
+    },
+    "full": {
+      "inputs": 6,
+      "confirmed": 5,
+      "groupMergeSplit": "NOT_RUN",
+      "yellow": "NOT_RUN",
+      "cleanup": true,
+      "hostShutdown": {
+        "end": 1346.9164207916667,
+        "milliseconds": 3.159083333230228,
+        "released": true,
+        "start": 1346.9132617083335
+      },
+      "latency": {
+        "samples": 5,
+        "medianMS": 1719.139291666579,
+        "maxMS": 3746.0767500001566,
+        "controlledComparison": false
+      }
+    }
+  },
+  "source": {
+    "swift": 465,
+    "passed": 464,
+    "skipped": 1,
+    "rust": 198
+  }
+}

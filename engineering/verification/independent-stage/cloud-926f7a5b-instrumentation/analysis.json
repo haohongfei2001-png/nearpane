@@ -1,0 +1,77 @@
+{
+  "revision": "926f7a5b1fe8c5fa00d48bc18b0d82016dcf71bc",
+  "run": 46303782140,
+  "qualificationGranted": false,
+  "sameSealedDonor": true,
+  "confirmedByRun": [
+    10,
+    10,
+    10,
+    10
+  ],
+  "allFourStrictCleanupPassed": true,
+  "comparison": {
+    "cold": {
+      "A": {
+        "maxMS": 1648.0033749999166,
+        "medianMS": 1523.6429999999928,
+        "nearestRankP50MS": 1399.282625000069,
+        "p95MS": 1648.0033749999166,
+        "samples": 2
+      },
+      "B": {
+        "maxMS": 1442.9677499999798,
+        "medianMS": 1407.9645416666153,
+        "nearestRankP50MS": 1372.9613333332509,
+        "p95MS": 1442.9677499999798,
+        "samples": 2
+      },
+      "diagnosticMedianOverheadPercent": 8.216006505138843,
+      "diagnosticMinusProductionMedianMS": 115.67845833337742
+    },
+    "comparisonKind": "instrumentation",
+    "completedRuns": 4,
+    "expectedSamplesPerRun": 10,
+    "limits": "Same runner and boot, fresh profiles/fixtures; OS caches and background load are not eliminated. Later product failures remain failures. These timings end at double physical confirmation, not WAL settlement. The code is identical; a trace-policy difference is not a source-code speedup.",
+    "measurementScope": "same-code instrumentation overhead",
+    "productScenario": "switching",
+    "qualificationGranted": false,
+    "sharedSteps": [
+      "singletonCycle/0",
+      "singletonCycle/1",
+      "singletonCycle/2",
+      "singletonCycle/3",
+      "singletonCycle/4",
+      "singletonCycle/5",
+      "singletonCycle/6",
+      "singletonCycle/7",
+      "singletonCycle/8",
+      "singletonCycle/9"
+    ],
+    "statistics": "medianMS averages the two middle values for an even count; receipt p50 is nearest-rank",
+    "status": "COMPARABLE",
+    "tracePolicies": {
+      "A": "diagnostic",
+      "B": "production"
+    },
+    "warm": {
+      "A": {
+        "maxMS": 1193.5101250001026,
+        "medianMS": 971.2603958333261,
+        "nearestRankP50MS": 969.998291666684,
+        "p95MS": 1193.5101250001026,
+        "samples": 18
+      },
+      "B": {
+        "maxMS": 1704.9587499999461,
+        "medianMS": 964.6996458333774,
+        "nearestRankP50MS": 949.8579166667014,
+        "p95MS": 1704.9587499999461,
+        "samples": 18
+      },
+      "diagnosticMedianOverheadPercent": 0.6800821404138757,
+      "diagnosticMinusProductionMedianMS": 6.560749999948712
+    }
+  },
+  "sourceCodeSpeedupClaimed": false
+}

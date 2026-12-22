@@ -1,0 +1,233 @@
+{
+  "base": "fc5aa3a7c0a78acf77aecca764f25e459802d8d0",
+  "exitCode": 0,
+  "elapsedSeconds": 41.24107503890991,
+  "error": null,
+  "steps": [
+    {
+      "name": "target",
+      "command": [
+        "bash",
+        "scripts/test.sh",
+        "--jobs",
+        "4",
+        "--filter",
+        "OverviewOwnerLookupRetryTests|OverviewRoleSchedulingTests|DesktopOverviewReaderTests|StageWindowFocusTests|StageMinimizedObservationTests",
+        "--xunit-output",
+        "/tmp/nearpane-pr16-owner-retry-ci.target.xml"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 32.05182099342346,
+      "logPath": "/tmp/nearpane-pr16-owner-retry-ci.target.log",
+      "logSHA256": "5ea6168d158a9ab80ff48716e10e0be4e7608ee6864c59fa4bdbe54ef91506d2",
+      "counts": {
+        "tests": 22,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "name": "full",
+      "command": [
+        "bash",
+        "scripts/test.sh",
+        "--jobs",
+        "4",
+        "--filter",
+        "IndependentStage|StageGroup|StageWindow|StageHost|EngineABI|NativeMinimize|AppleStageMinimize|OrdinaryDesktopMembership|StageCreationFocus|StagePhysicalReadBatch|SpaceInventory|OverviewWindowOrderTests|OverviewOwnerLookupRetryTests|OverviewRoleSchedulingTests|SpacesWorkerLifecycleTests|NativeSidebarNavigationTests|DesktopPreviewContinuityTests|DesktopReaderFrameTests|DesktopOverviewReaderTests|MissionControlReaderSchedulingTests|SystemWindowDispatchTests",
+        "--xunit-output",
+        "/tmp/nearpane-pr16-owner-retry-ci.full.xml"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 9.171673774719238,
+      "logPath": "/tmp/nearpane-pr16-owner-retry-ci.full.log",
+      "logSHA256": "ce4f39327f7a23a395e2c8d6ecb23f2ade3f07874451ffc9c3bad5ca4ed3a3cb",
+      "counts": {
+        "tests": 449,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 1
+      }
+    }
+  ],
+  "baseFiles": [
+    {
+      "path": "Sources/NearpaneDesktopReader/CurrentSpaceWindows.swift",
+      "sha256": "70f784cc5c6733e2d990c58fd38d7e7e63fe2dd85a915a26486d01427223b7c1"
+    },
+    {
+      "path": "Sources/NearpaneDesktopReader/OverviewReaderService.swift",
+      "sha256": "fa138ada8b10a204e96ae92acbe3e6cd770c8bc64cc3b4ba886b5f50e04d102c"
+    },
+    {
+      "path": "Tests/NearpaneDesktopReaderTests/OverviewRoleSchedulingTests.swift",
+      "sha256": "a1994b0562e72d875404ca0f7c335b3f8e296e91dcca55b486b5af3e50f779c5"
+    },
+    {
+      "path": "scripts/acceptance/independent-stage/run.py",
+      "sha256": "db6210d81968c3f68dcc873e6602547ae66101ffade8b075d0c84476b2a67ede"
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/SystemEvidence.swift",
+      "sha256": "0350de1adbfcf05dab6794a39b974feaca51e9f6fc2c3a5e731ec9e4bd731727"
+    }
+  ],
+  "files": [
+    {
+      "path": "Sources/NearpaneCore/StageGroupCoordinator.swift",
+      "sha256": "bdfd746ae08dcb12a134dd32a9a26218afda6763e3016172d0964fa309220ac2",
+      "afterSHA256": "bdfd746ae08dcb12a134dd32a9a26218afda6763e3016172d0964fa309220ac2"
+    },
+    {
+      "path": "Sources/NearpaneCore/StageWindowEngine.swift",
+      "sha256": "71a2e760e583ff235728730d69a4a9ef57af7de4b060ed71c4ba0971f14c158a",
+      "afterSHA256": "71a2e760e583ff235728730d69a4a9ef57af7de4b060ed71c4ba0971f14c158a"
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/StageHostWindow.swift",
+      "sha256": "f0bcb274f2210b845602b360f2d5a7a4ef82b59c42c5bd10e131271626e94a1b",
+      "afterSHA256": "f0bcb274f2210b845602b360f2d5a7a4ef82b59c42c5bd10e131271626e94a1b"
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/StageWindowPhysicalReader.swift",
+      "sha256": "0bcb4cc923bbf5361c876a2b073f19bbe3337863225d41064eaf7889eb5824c8",
+      "afterSHA256": "0bcb4cc923bbf5361c876a2b073f19bbe3337863225d41064eaf7889eb5824c8"
+    },
+    {
+      "path": "Sources/NearpaneUI/IndependentStageMinimizeObserver.swift",
+      "sha256": "f0c03842ccb229d608a5dde2aa44a7e7c91af8796e72b35052b87f7794740961",
+      "afterSHA256": "f0c03842ccb229d608a5dde2aa44a7e7c91af8796e72b35052b87f7794740961"
+    },
+    {
+      "path": "Sources/NearpaneUI/StageWindowEngineHost.swift",
+      "sha256": "b0aa6f882209a6db1279ad788773b46a8dea025992cf2eedd9aca1e1714c4393",
+      "afterSHA256": "b0aa6f882209a6db1279ad788773b46a8dea025992cf2eedd9aca1e1714c4393"
+    },
+    {
+      "path": "Sources/NearpaneUI/StageWindowEngineWitness.swift",
+      "sha256": "7fa7e8d09f2abd51740d52e949e7d73ffebb6a483d7eb2326ea497b534285500",
+      "afterSHA256": "7fa7e8d09f2abd51740d52e949e7d73ffebb6a483d7eb2326ea497b534285500"
+    },
+    {
+      "path": "Tests/NearpaneCoreTests/StageWindowEngineTests.swift",
+      "sha256": "177dcbfcaebb81f76b58e5b51601ab834f9a1b5778ed35252787e694dc7a835a",
+      "afterSHA256": "177dcbfcaebb81f76b58e5b51601ab834f9a1b5778ed35252787e694dc7a835a"
+    },
+    {
+      "path": "Tests/NearpaneOrdinaryWindowControllerTests/StageHostMinimizedPhysicalReadTests.swift",
+      "sha256": "73a5d37d45cadde6e11093303d686c6c9193eeda77b1c93ec45fbb0f21bbf46b",
+      "afterSHA256": "73a5d37d45cadde6e11093303d686c6c9193eeda77b1c93ec45fbb0f21bbf46b"
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageWindowEngineWitnessTests.swift",
+      "sha256": "b051c5515e60da3de7f7fe576455c15b437f9377c93aa11357affd58baf57bbd",
+      "afterSHA256": "b051c5515e60da3de7f7fe576455c15b437f9377c93aa11357affd58baf57bbd"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/build.rs",
+      "sha256": "3722e15e0f2f42968520b4173da3a0a3c1e6ee632c6bbfe1a5d8eadf25bb9982",
+      "afterSHA256": "3722e15e0f2f42968520b4173da3a0a3c1e6ee632c6bbfe1a5d8eadf25bb9982"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/mod.rs",
+      "sha256": "01dc6976a06132eb7d8f7ba91976b611a227543fd535331e48ca159cc23828b5",
+      "afterSHA256": "01dc6976a06132eb7d8f7ba91976b611a227543fd535331e48ca159cc23828b5"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/platform.h",
+      "sha256": "d936efca66e36a40f76b0a0caf3a146a2f3199ccc74bba7fa9b5c6185ef06424",
+      "afterSHA256": "d936efca66e36a40f76b0a0caf3a146a2f3199ccc74bba7fa9b5c6185ef06424"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/platform.m",
+      "sha256": "a5d3ea9ebfcc7bee48569b0aba45f8c56798cccac866fe03687a9373751c83be",
+      "afterSHA256": "a5d3ea9ebfcc7bee48569b0aba45f8c56798cccac866fe03687a9373751c83be"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/system.rs",
+      "sha256": "4c3d2ad3bcb02ab1863ca840d91b43e365ddcbbd53fa5f9df5e8e2e215ab3a41",
+      "afterSHA256": "4c3d2ad3bcb02ab1863ca840d91b43e365ddcbbd53fa5f9df5e8e2e215ab3a41"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/minimized-surface.h",
+      "sha256": "caac18294454d0460b7c8ad8e7505201b713a5a3ac3c2ad683f828e4d4e4d51d",
+      "afterSHA256": "caac18294454d0460b7c8ad8e7505201b713a5a3ac3c2ad683f828e4d4e4d51d"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/tests.rs",
+      "sha256": "b2ad3938e8ea556c1d3645adb6dc6cf5c6b0e60393af86116bb217fb74ed0b65",
+      "afterSHA256": "b2ad3938e8ea556c1d3645adb6dc6cf5c6b0e60393af86116bb217fb74ed0b65"
+    },
+    {
+      "path": "scripts/acceptance/independent-stage/run.py",
+      "sha256": "adb5642e60ab5e969fefc1e7c781262d19b5353b992542d8290a764857360954",
+      "afterSHA256": "adb5642e60ab5e969fefc1e7c781262d19b5353b992542d8290a764857360954"
+    },
+    {
+      "path": "scripts/acceptance/independent-stage/minimized-surface-selftest.c",
+      "sha256": "3e3b7c5e804192142aa8c53f90f5bdda01cab70f8bdc745c5ac170cfd74f2ef2",
+      "afterSHA256": "3e3b7c5e804192142aa8c53f90f5bdda01cab70f8bdc745c5ac170cfd74f2ef2"
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/FocusCurrentWindow.swift",
+      "sha256": "a86946e3de44c2aff60739dd2245e8a1dec9dc0350fb774dfbd746165c21298f",
+      "afterSHA256": "a86946e3de44c2aff60739dd2245e8a1dec9dc0350fb774dfbd746165c21298f"
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/SystemEvidence.swift",
+      "sha256": "b719c8e4fc1b6d95e0cc452c4a9ceb9237df58a8a228bca85eacda9b9ffe3662",
+      "afterSHA256": "b719c8e4fc1b6d95e0cc452c4a9ceb9237df58a8a228bca85eacda9b9ffe3662"
+    },
+    {
+      "path": "Sources/NearpaneUI/IndependentStageAcceptance.swift",
+      "sha256": "5c95c411dfca07961c41bc3f0e733ff05465b9dd482fbe5c112b048939c03823",
+      "afterSHA256": "5c95c411dfca07961c41bc3f0e733ff05465b9dd482fbe5c112b048939c03823"
+    },
+    {
+      "path": "Tests/NearpaneUITests/IndependentStageConfigurationTests.swift",
+      "sha256": "24ad3ef24b325f0d1e8c064d98eb6c1b0c3e7890019a71f890089e4038d95b2f",
+      "afterSHA256": "24ad3ef24b325f0d1e8c064d98eb6c1b0c3e7890019a71f890089e4038d95b2f"
+    },
+    {
+      "path": "scripts/acceptance/independent-stage/compare.py",
+      "sha256": "82a460b861f06af67f6ac5dca52b1c73562c56c0f60699c4b31cad2d80cab4b7",
+      "afterSHA256": "82a460b861f06af67f6ac5dca52b1c73562c56c0f60699c4b31cad2d80cab4b7"
+    },
+    {
+      "path": "scripts/acceptance/independent-stage/test_compare.py",
+      "sha256": "2a11638859fd330bbaf8058ff357bd27d282b7b591547216d0e3f9bab67cee06",
+      "afterSHA256": "2a11638859fd330bbaf8058ff357bd27d282b7b591547216d0e3f9bab67cee06"
+    },
+    {
+      "path": "scripts/acceptance/independent-stage/test_lifecycle_runner.py",
+      "sha256": "008b74bfd592f5950f50713445f938e9f033d6f11d3f8182cede4892d2d0f538",
+      "afterSHA256": "008b74bfd592f5950f50713445f938e9f033d6f11d3f8182cede4892d2d0f538"
+    },
+    {
+      "path": "Sources/NearpaneUI/StageHostSessionReader.swift",
+      "sha256": "6aac743bea89df4b02884c430d9e901770b7f33c0788374a1d4021bcbe0a535e",
+      "afterSHA256": "6aac743bea89df4b02884c430d9e901770b7f33c0788374a1d4021bcbe0a535e"
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageHostSessionSchedulingTests.swift",
+      "sha256": "69cc78f3078a3bda649860d9241e7cbd9326382bb0eeee12f95a09a92d07f00c",
+      "afterSHA256": "69cc78f3078a3bda649860d9241e7cbd9326382bb0eeee12f95a09a92d07f00c"
+    },
+    {
+      "path": "Sources/NearpaneDesktopReader/CurrentSpaceWindows.swift",
+      "sha256": "1f066b51374e672eb157c86312cc15e83a5cbcf04ae5e38d32510c682bd694fd",
+      "afterSHA256": "1f066b51374e672eb157c86312cc15e83a5cbcf04ae5e38d32510c682bd694fd"
+    },
+    {
+      "path": "Sources/NearpaneDesktopReader/OverviewReaderService.swift",
+      "sha256": "aca2fb45765143755f0335b58db1ef6a12942a4330778c65992e40c80a3f5a51",
+      "afterSHA256": "aca2fb45765143755f0335b58db1ef6a12942a4330778c65992e40c80a3f5a51"
+    },
+    {
+      "path": "Tests/NearpaneDesktopReaderTests/OverviewRoleSchedulingTests.swift",
+      "sha256": "5be88c997c1df777ae5a9163c3fe120aaf0a45f9d5b998e06863b6169c928105",
+      "afterSHA256": "5be88c997c1df777ae5a9163c3fe120aaf0a45f9d5b998e06863b6169c928105"
+    }
+  ]
+}

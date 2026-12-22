@@ -1,0 +1,34 @@
+{
+  "actualBaselineHead": "78bf65d7a958cbcde63122bc2111c18464eb0262",
+  "basis": "command-before-wide.sh asserts HEAD and a clean working tree before running; original receipt base came from the earlier source-transfer manifest and is preserved unmodified",
+  "results": {
+    "before": {
+      "total": 979,
+      "passed": 975,
+      "skipped": 3,
+      "failures": [
+        "NearpaneUITests.DesktopRosterPresentationTests.nativeRosterStartsAfterToolsAndTheFifthWindowContinuesDown()"
+      ],
+      "errors": 0
+    },
+    "ci-before": {
+      "total": 386,
+      "passed": 385,
+      "skipped": 1,
+      "failures": [],
+      "errors": 0
+    },
+    "ci-after-v2": {
+      "total": 386,
+      "passed": 385,
+      "skipped": 1,
+      "failures": [],
+      "errors": 0
+    }
+  },
+  "originalResponseTestUnchanged": {
+    "path": "Tests/NearpaneUITests/StageHostObservationSchedulingTests.swift",
+    "sha256": "669f59b0f87b2fdad31a0b0c50bff799be7d180dcc49f2f5c8a70273baf2e515"
+  },
+  "qualification": false
+}

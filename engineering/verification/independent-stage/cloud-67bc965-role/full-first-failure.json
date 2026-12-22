@@ -1,0 +1,457 @@
+{
+  "revision": "67bc9654cdcca5e0c48ace7270d93f6aa755f004",
+  "qualificationGranted": false,
+  "evidenceBoundaries": [
+    "The third input enters the existing retained-member selection after a normal supersession; missing current appearance is not a missing fallback.",
+    "The first failed witness is opening-roster role-read-error for extra87, rejected at window-list with WindowIdentityFailure. The exact underlying AX error is not logged.",
+    "The same complete returned row already has ordinaryRole=false, minimized=false and fullScreen=false. This is observed nonordinary evidence under the existing attribute-provenance rule; its66x20 size is not a classifier.",
+    "No rebindingRejection or rebindingDifference event occurs in this run; a12 FULL rebinding differences remain unexplained.",
+    "Final empty ledgers do not provide historical WAL state."
+  ],
+  "timeline": [
+    {
+      "originalLine": 908,
+      "record": {
+        "appearancePresent": false,
+        "event": "independentStageProduct",
+        "feedPresent": true,
+        "memberCount": 0,
+        "memberPresent": true,
+        "navigationPresented": true,
+        "phase": "current-card-press",
+        "pid": 63511,
+        "routesGroupChoice": true,
+        "uptime": 9228.675555375,
+        "visibleGroup": "none",
+        "window": 56
+      }
+    },
+    {
+      "originalLine": 909,
+      "record": {
+        "canNavigate": true,
+        "event": "independentStageProduct",
+        "group": "C19D0F72-89D0-40CD-A692-5ABA790D9905",
+        "lifetimePresent": false,
+        "phase": "choose-group",
+        "pid": 63511,
+        "routesGroupChoice": true,
+        "stillGrouped": false,
+        "uptime": 9228.675972750001,
+        "window": 56
+      }
+    },
+    {
+      "originalLine": 910,
+      "record": {
+        "event": "independentStageProduct",
+        "group": "C19D0F72-89D0-40CD-A692-5ABA790D9905",
+        "hostRevision": 1,
+        "member": "40B42ECA-888D-4847-92BD-3B8FEC14FFDD",
+        "phase": "owned-member-selection-queued",
+        "uptime": 9228.676149375,
+        "window": 56
+      }
+    },
+    {
+      "originalLine": 911,
+      "record": {
+        "dispatchAvailable": true,
+        "event": "independentStageProduct",
+        "needsInitialObservation": true,
+        "pending": 0,
+        "phase": "navigation-submit",
+        "running": true,
+        "selection": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "uptime": 9228.676246041667
+      }
+    },
+    {
+      "originalLine": 958,
+      "record": {
+        "completed": false,
+        "event": "spacesHostLifecycle",
+        "lastPhase": "activate",
+        "permittedRejection": {
+          "expectedHostRevision": 1,
+          "phase": "activate",
+          "reason": "current",
+          "snapshotRevision": 42,
+          "snapshotSession": "69442C97-2D0F-41F8-A89D-08E5DF303FFD",
+          "window": 55
+        },
+        "phase": "group-choice-exit",
+        "uptime": 9228.980958958335
+      }
+    },
+    {
+      "originalLine": 959,
+      "record": {
+        "event": "independentStageProduct",
+        "phase": "navigation-job-superseded",
+        "reason": "\u5df2\u6536\u5230\u65b0\u7684\u5de5\u4f5c\u96c6\u5408\u9009\u62e9\u3002",
+        "uptime": 9228.981175375
+      }
+    },
+    {
+      "originalLine": 961,
+      "record": {
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "6091AD22-5C3A-406B-8F7B-9A3FE51E1CF7",
+        "event": "independentStageProduct",
+        "job": "195BFCCA-2918-4A61-B801-E0932AA434AB",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 9228.981367333334,
+        "userActivity": true
+      }
+    },
+    {
+      "originalLine": 964,
+      "record": {
+        "confirmed": true,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "event": "independentStageProduct",
+        "phase": "navigation-system-confirmation",
+        "sameEpoch": true,
+        "uptime": 9229.028903583334
+      }
+    },
+    {
+      "originalLine": 965,
+      "record": {
+        "event": "independentStageProduct",
+        "group": "C19D0F72-89D0-40CD-A692-5ABA790D9905",
+        "hostRevision": 1,
+        "member": "40B42ECA-888D-4847-92BD-3B8FEC14FFDD",
+        "phase": "owned-member-selection-enter",
+        "uptime": 9229.028988208334,
+        "window": 56
+      }
+    },
+    {
+      "originalLine": 1014,
+      "record": {
+        "epoch": "6091AD22-5C3A-406B-8F7B-9A3FE51E1CF7",
+        "event": "independentStageProduct",
+        "job": "195BFCCA-2918-4A61-B801-E0932AA434AB",
+        "phase": "navigation-initial-observation-complete",
+        "uptime": 9229.213583916668
+      }
+    },
+    {
+      "originalLine": 1082,
+      "record": {
+        "beganUptime": 9229.582773333334,
+        "birth": 1795940104704851,
+        "durationMS": 595.4736666662939,
+        "event": "stageHostRoleReadRejected",
+        "phase": "window-list",
+        "pid": 63508,
+        "uptime": 9230.178247,
+        "window": 87
+      }
+    },
+    {
+      "originalLine": 1083,
+      "record": {
+        "bindings": 3,
+        "claims": 2,
+        "durationMS": 621.2781249996624,
+        "event": "independentStageProduct",
+        "expectedDisplay": "2109FE05-700B-4D86-963C-08B091DE5E60",
+        "expectedSession": "69442C97-2D0F-41F8-A89D-08E5DF303FFD",
+        "expectedSpace": "CA79B3CA-5D37-5A84-D28C-0112839F5EB3",
+        "openingRosterMetrics": {
+          "candidateCount": 2,
+          "candidateEnumerationCompleted": true,
+          "nestedInPhaseDurations": true,
+          "retainedCount": 0,
+          "roleReadCount": 1,
+          "roleReadMaxMS": 595.6773333346064,
+          "roleReadTotalMS": 595.6773333346064,
+          "roleTimingIncludesTaskQueueAndActorResume": true
+        },
+        "phase": "witness-read-rejected",
+        "pid": 0,
+        "rosterRejection": {
+          "authorized": false,
+          "birth": 1795940104704851,
+          "currentRecord": "12",
+          "display": "2109FE05-700B-4D86-963C-08B091DE5E60",
+          "errorCode": "other",
+          "errorType": "NearpaneCore.WindowIdentityFailure",
+          "exactIdentityRowCount": 1,
+          "pid": 63508,
+          "reason": "role-read-error",
+          "retained": false,
+          "revision": 84,
+          "rows": [
+            {
+              "axFrame": {
+                "present": false
+              },
+              "axStandardWindowNumber": null,
+              "birth": 1795940104704851,
+              "bounds": {
+                "finite": true,
+                "height": 20,
+                "present": true,
+                "width": 66,
+                "x": 406,
+                "y": 392
+              },
+              "catalogLogicalFrame": {
+                "finite": true,
+                "height": 20,
+                "present": true,
+                "width": 66,
+                "x": 406,
+                "y": 392
+              },
+              "display": "2109FE05-700B-4D86-963C-08B091DE5E60",
+              "displayTruncated": false,
+              "frontToBack": 0,
+              "fullScreen": false,
+              "globalFrame": {
+                "finite": true,
+                "height": 20,
+                "present": true,
+                "width": 66,
+                "x": 406,
+                "y": 392
+              },
+              "hasCatalogGeometry": true,
+              "identityConfidence": "unknown",
+              "isOnscreen": true,
+              "membership": "known",
+              "membershipCount": 1,
+              "membershipRecords": [
+                "12"
+              ],
+              "membershipRecordsTruncated": false,
+              "minimized": false,
+              "onActiveDesktop": true,
+              "overviewIsPresented": false,
+              "overviewOrdinaryRole": false,
+              "pid": 63508,
+              "window": 87
+            }
+          ],
+          "rowsTruncated": false,
+          "sameNumberRowCount": 1,
+          "stage": "ordinary-roster",
+          "window": 87
+        },
+        "rosterSnapshot": {
+          "catalogCensus": {
+            "first": {
+              "acceptedWindows": 20,
+              "eligibleSurfaceRows": 26,
+              "expandedRows": 42,
+              "ownerRejectedRows": 6,
+              "ownersAccepted": 3,
+              "ownersChecked": 8,
+              "ownersExcludedBundle": 0,
+              "ownersMissingBundle": 0,
+              "ownersNotRegular": 5,
+              "ownersUnavailable": 0,
+              "parentExcludedRows": 0,
+              "publicRows": 38
+            },
+            "second": {
+              "acceptedWindows": 20,
+              "eligibleSurfaceRows": 26,
+              "expandedRows": 42,
+              "ownerRejectedRows": 6,
+              "ownersAccepted": 3,
+              "ownersChecked": 8,
+              "ownersExcludedBundle": 0,
+              "ownersMissingBundle": 0,
+              "ownersNotRegular": 5,
+              "ownersUnavailable": 0,
+              "parentExcludedRows": 0,
+              "publicRows": 38
+            }
+          },
+          "catalogComplete": "true",
+          "catalogIssueCount": 0,
+          "catalogIssues": [],
+          "catalogIssuesTruncated": false,
+          "displayCount": 1,
+          "displayPresent": true,
+          "freshness": "fresh",
+          "matchingScopeCount": 1,
+          "nativeBeganUptime": 9229.559243791668,
+          "nativeEndedUptime": 9229.580937666668,
+          "population": "workWindows",
+          "revision": 84,
+          "sampledFrom": 1795940126.379891,
+          "sampledTo": 1795940126.401493,
+          "scopeCount": 1,
+          "scopeFactsTruncated": false,
+          "scopes": [
+            {
+              "recordCount": 2,
+              "records": [
+                {
+                  "current": false,
+                  "fullscreenUUID": "unavailable",
+                  "id": "1",
+                  "ordinaryUUID": "unavailable"
+                },
+                {
+                  "current": true,
+                  "fullscreenUUID": "unavailable",
+                  "id": "12",
+                  "ordinaryUUID": "CA79B3CA-5D37-5A84-D28C-0112839F5EB3"
+                }
+              ]
+            }
+          ],
+          "separateSpaces": "true",
+          "session": "69442C97-2D0F-41F8-A89D-08E5DF303FFD",
+          "spaces": "observed",
+          "stageManagerEnabled": "false",
+          "topologyConsistent": true,
+          "windowCount": 2,
+          "windowLimitReached": false
+        },
+        "sequence": 17,
+        "step": "opening-roster",
+        "unchangedPermitTiming": {
+          "availabilityPhaseIncludesRejectionFacts": true,
+          "count": 1,
+          "maxMS": 0.2729999996518018,
+          "nestedInPhaseDurations": true,
+          "phaseDurationsNestedInPermit": true,
+          "phases": {
+            "ordinary/accessibility": {
+              "count": 1,
+              "maxMS": 0.0015000005078036338,
+              "totalMS": 0.0015000005078036338
+            },
+            "ordinary/availability": {
+              "count": 1,
+              "maxMS": 0.09170833254756872,
+              "totalMS": 0.09170833254756872
+            },
+            "ordinary/backend-owner": {
+              "count": 1,
+              "maxMS": 0.00029166585591156036,
+              "totalMS": 0.00029166585591156036
+            },
+            "ordinary/corner-permissions": {
+              "count": 1,
+              "maxMS": 0.0001249991328222677,
+              "totalMS": 0.0001249991328222677
+            },
+            "ordinary/generation": {
+              "count": 1,
+              "maxMS": 0.0004166668077232316,
+              "totalMS": 0.0004166668077232316
+            },
+            "ordinary/native-stage-manager": {
+              "count": 1,
+              "maxMS": 0.026041665478260256,
+              "totalMS": 0.026041665478260256
+            },
+            "ordinary/session": {
+              "count": 1,
+              "maxMS": 0.1460416679037735,
+              "totalMS": 0.1460416679037735
+            }
+          },
+          "totalMS": 0.2729999996518018
+        },
+        "uptime": 9230.178787291667,
+        "window": 0
+      }
+    },
+    {
+      "originalLine": 1085,
+      "record": {
+        "completed": false,
+        "event": "independentStageProduct",
+        "member": "40B42ECA-888D-4847-92BD-3B8FEC14FFDD",
+        "phase": "owned-member-selection-exit",
+        "uptime": 9230.261279416667,
+        "window": 56
+      }
+    },
+    {
+      "originalLine": 1086,
+      "record": {
+        "event": "independentStageProduct",
+        "phase": "navigation-job-failed",
+        "reason": "\u65e0\u6cd5\u6838\u5bf9\u5b8c\u6574\u7a97\u53e3\u6e05\u5355\u3002",
+        "uptime": 9230.261705666668
+      }
+    }
+  ],
+  "lastPhysicalReadback": {
+    "focus": {
+      "expectedPID": 63511,
+      "expectedWindow": 56,
+      "focusedElementTypeConfirmed": true,
+      "focusedTimeoutSetError": 0,
+      "focusedWindow": 56,
+      "focusedWindowRead": 0,
+      "frontPID": 63508,
+      "frontPIDBefore": 63508,
+      "frontUnchanged": true,
+      "required": true,
+      "rootTimeoutSetError": 0,
+      "verified": false
+    },
+    "readEnd": 9236.606459666667,
+    "readStart": 9236.597803958333,
+    "received": 9236.614524791667,
+    "uptime": 9236.614524791667,
+    "verified": false,
+    "windows": [
+      {
+        "framePreserved": true,
+        "frameRequired": true,
+        "home": 12,
+        "homeRequired": false,
+        "number": 53,
+        "onScreen": false,
+        "pid": 63508,
+        "space": 23,
+        "visibilityMatched": true
+      },
+      {
+        "framePreserved": true,
+        "frameRequired": true,
+        "home": 12,
+        "homeRequired": false,
+        "number": 55,
+        "onScreen": true,
+        "pid": 63508,
+        "space": 12,
+        "visibilityMatched": false
+      },
+      {
+        "framePreserved": true,
+        "frameRequired": true,
+        "home": 12,
+        "homeRequired": true,
+        "number": 56,
+        "onScreen": false,
+        "pid": 63511,
+        "space": 24,
+        "visibilityMatched": false
+      }
+    ]
+  },
+  "hostTraceFile": "full-product.stderr.log.gz"
+}

@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "apps": {
+    "FixtureA": {
+      "bundle": "com.holdsnow.stage-engine-fixture-a",
+      "app": "/private/tmp/nearpane-r4-distribution-108/build/r4-measurement-kit-4bc373e6/FixtureA.app",
+      "executable": "/private/tmp/nearpane-r4-distribution-108/build/r4-measurement-kit-4bc373e6/FixtureA.app/Contents/MacOS/FixtureA",
+      "sha256": "72dbae4e42565400131bd875d498fb734b5325e8148f1b813570ae44d9442537"
+    },
+    "FixtureB": {
+      "bundle": "com.holdsnow.stage-engine-fixture-b",
+      "app": "/private/tmp/nearpane-r4-distribution-108/build/r4-measurement-kit-4bc373e6/FixtureB.app",
+      "executable": "/private/tmp/nearpane-r4-distribution-108/build/r4-measurement-kit-4bc373e6/FixtureB.app/Contents/MacOS/FixtureB",
+      "sha256": "68f324136e95436e66e28169c690eeb0900c7f236abe42417ea37a13e64b43b2"
+    },
+    "Controller": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-controller",
+      "app": "/private/tmp/nearpane-r4-distribution-108/build/r4-measurement-kit-4bc373e6/Controller.app",
+      "executable": "/private/tmp/nearpane-r4-distribution-108/build/r4-measurement-kit-4bc373e6/Controller.app/Contents/MacOS/Controller",
+      "sha256": "75a52456f3e473be6cba0aba3e33e35e5ba0293c994ee7df0a87245f0baab4a8"
+    },
+    "SplitViewHelper": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-split-helper",
+      "executable": "/private/tmp/nearpane-r4-distribution-108/build/r4-measurement-kit-4bc373e6/SplitViewHelper",
+      "sha256": "649ff3ef01969152d399cd9f41808a05a64e50f14bdbff181929b452a7a3aced"
+    },
+    "CIWorkspace": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-ci-workspace",
+      "executable": "/private/tmp/nearpane-r4-distribution-108/build/r4-measurement-kit-4bc373e6/CIWorkspace",
+      "sha256": "15379020511a4aeede537463120bbcbea2be9885f14cd8a51351d58be6dfaaa9"
+    },
+    "FeedbackFrames": {
+      "bundle": "com.holdsnow.nearpane.independent-stage-feedback",
+      "executable": "/private/tmp/nearpane-r4-distribution-108/build/r4-measurement-kit-4bc373e6/FeedbackFrames",
+      "sha256": "44db3fcd5b0689f8cebb0536d91905fede32cbcb1e58c1bddaae2839131082ca"
+    }
+  },
+  "sourceRevision": "4bc373e6052ab02d16082102aa01bf3c4ed9138b",
+  "sourceState": "clean",
+  "archiveSHA256": "277b79df3e40224716f046f20c0ad474e13d8d24b77f089a6c89d80bd9820c51"
+}

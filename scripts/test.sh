@@ -24,6 +24,8 @@ if [ -d "$testing_frameworks/Testing.framework" ]; then
     -Xswiftc "$toolchain_bin/../lib/swift/host/plugins/testing#$toolchain_bin/swift-plugin-server")
 fi
 scratch="$build_root/native"
+# Only the CLI Swift Testing host needs the AppKit tracking loop.
+export NEARPANE_SWIFTPM_TEST_LOOP=1
 if [ "${NEARPANE_FOUNDATION_ONLY:-0}" = 1 ]; then scratch="$build_root/native-foundation"; fi
 # The package manifest reads an external domain lock; neither manifest cache
 # may silently retain a source directory from the previous adaptation digest.

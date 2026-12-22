@@ -1,0 +1,1624 @@
+warning: multiple associated items are never used
+   --> src/corner/geometry.rs:62:18
+    |
+55  | impl Rect {
+    | --------- associated items in this implementation
+...
+62  |     pub const fn from_parts(origin: Point, size: Size) -> Self {
+    |                  ^^^^^^^^^^
+...
+67  |     pub const fn origin(&self) -> Point {
+    |                  ^^^^^^
+...
+92  |     pub fn area(&self) -> f64 {
+    |            ^^^^
+...
+134 |     pub fn union(&self, other: &Rect) -> Rect {
+    |            ^^^^^
+...
+145 |     pub fn translate(&self, dx: f64, dy: f64) -> Rect {
+    |            ^^^^^^^^^
+...
+150 |     pub fn with_origin(&self, origin: Point) -> Rect {
+    |            ^^^^^^^^^^^
+...
+155 |     pub fn centered_on(&self, center: Point) -> Rect {
+    |            ^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` on by default
+
+warning: constant `TITLE_BAR_HEIGHT` is never used
+  --> src/corner/park.rs:54:11
+   |
+54 | pub const TITLE_BAR_HEIGHT: f64 = 28.0;
+   |           ^^^^^^^^^^^^^^^^
+
+warning: constant `FALLBACK_SIZE` is never used
+  --> src/corner/park.rs:62:11
+   |
+62 | pub const FALLBACK_SIZE: Size = Size::new(800.0, 600.0);
+   |           ^^^^^^^^^^^^^
+
+warning: function `park_frame` is never used
+   --> src/corner/park.rs:100:8
+    |
+100 | pub fn park_frame(size: Size, display: Rect) -> Rect {
+    |        ^^^^^^^^^^
+
+warning: function `shown_area` is never used
+   --> src/corner/park.rs:179:8
+    |
+179 | pub fn shown_area(landed: Rect, display: Rect) -> f64 {
+    |        ^^^^^^^^^^
+
+warning: function `best_request` is never used
+   --> src/corner/park.rs:187:8
+    |
+187 | pub fn best_request(
+    |        ^^^^^^^^^^^^
+
+warning: variant `Ignored` is never constructed
+   --> src/corner/park.rs:307:5
+    |
+303 | pub enum Slivers {
+    |          ------- variant in this enum
+...
+307 |     Ignored,
+    |     ^^^^^^^
+    |
+    = note: `Slivers` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: function `is_parked` is never used
+   --> src/corner/park.rs:312:8
+    |
+312 | pub fn is_parked(frame: Rect, display: Rect) -> bool {
+    |        ^^^^^^^^^
+
+warning: function `is_sliver` is never used
+   --> src/corner/park.rs:346:8
+    |
+346 | pub fn is_sliver(frame: Rect, display: Rect) -> bool {
+    |        ^^^^^^^^^
+
+warning: function `is_parked_at` is never used
+   --> src/corner/park.rs:386:8
+    |
+386 | pub fn is_parked_at(frame: Rect, display: Rect, corner: Corner) -> bool {
+    |        ^^^^^^^^^^^^
+
+warning: function `is_parked_in` is never used
+   --> src/corner/park.rs:413:8
+    |
+413 | pub fn is_parked_in(frame: Rect, display: Rect, visible: Rect) -> bool {
+    |        ^^^^^^^^^^^^
+
+warning: function `is_parked_anywhere` is never used
+   --> src/corner/park.rs:437:8
+    |
+437 | pub fn is_parked_anywhere(frame: Rect, display: Rect) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: constant `GRAB_WIDTH` is never used
+   --> src/corner/park.rs:445:11
+    |
+445 | pub const GRAB_WIDTH: f64 = PARK_MARGIN + 16.0;
+    |           ^^^^^^^^^^
+
+warning: constant `CORNER_PIECE_WIDTH` is never used
+   --> src/corner/park.rs:451:11
+    |
+451 | pub const CORNER_PIECE_WIDTH: f64 = 1.5 * GRAB_WIDTH;
+    |           ^^^^^^^^^^^^^^^^^^
+
+warning: constant `CORNER_PIECE_HEIGHT` is never used
+   --> src/corner/park.rs:454:11
+    |
+454 | pub const CORNER_PIECE_HEIGHT: f64 = 2.0 * MACOS_KEEPS_TITLE;
+    |           ^^^^^^^^^^^^^^^^^^^
+
+warning: function `is_corner_piece_in` is never used
+   --> src/corner/park.rs:465:8
+    |
+465 | pub fn is_corner_piece_in(frame: Rect, display: Rect, visible: Rect, corner: Corner) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: function `corner_piece` is never used
+   --> src/corner/park.rs:473:4
+    |
+473 | fn corner_piece(frame: Rect, area: Rect, corner: Corner) -> bool {
+    |    ^^^^^^^^^^^^
+
+warning: function `onto_visible` is never used
+   --> src/corner/park.rs:498:8
+    |
+498 | pub fn onto_visible(frame: Rect, visible: Rect) -> Rect {
+    |        ^^^^^^^^^^^^
+
+warning: function `clamp_to_visible` is never used
+   --> src/corner/park.rs:526:8
+    |
+526 | pub fn clamp_to_visible(frame: Rect, visible: Rect) -> Rect {
+    |        ^^^^^^^^^^^^^^^^
+
+warning: function `reach_in` is never used
+   --> src/corner/park.rs:549:8
+    |
+549 | pub fn reach_in(frame: Rect, visible: Rect, display: Rect, parks: impl Fn(Rect) -> bool) -> Rect {
+    |        ^^^^^^^^
+
+warning: function `between` is never used
+   --> src/corner/park.rs:570:4
+    |
+570 | fn between(v: f64, lo: f64, hi: f64) -> f64 {
+    |    ^^^^^^^
+
+warning: function `fallback` is never used
+   --> src/corner/park.rs:575:4
+    |
+575 | fn fallback(visible: Rect) -> Rect {
+    |    ^^^^^^^^
+
+warning: function `center_size` is never used
+   --> src/corner/park.rs:584:4
+    |
+584 | fn center_size(size: Size, visible: Rect) -> Rect {
+    |    ^^^^^^^^^^^
+
+warning: associated items `even` and `max` are never used
+  --> src/corner/patch.rs:20:18
+   |
+18 | impl Reach {
+   | ---------- associated items in this implementation
+19 |     /// The same reach on every side (`[windows] corner_patch_reach` set to a number).
+20 |     pub const fn even(r: f64) -> Self {
+   |                  ^^^^
+...
+42 |     pub fn max(self, o: Self) -> Self {
+   |            ^^^
+
+warning: constant `ACTIVE_REACH` is never used
+  --> src/corner/patch.rs:91:11
+   |
+91 | pub const ACTIVE_REACH: Reach = Reach::even(60.0);
+   |           ^^^^^^^^^^^^
+
+warning: function `steady_rect` is never used
+   --> src/corner/patch.rs:121:8
+    |
+121 | pub fn steady_rect(prev: Option<Rect>, next: Rect, slack: Reach) -> Rect {
+    |        ^^^^^^^^^^^
+
+warning: function `zones` is never used
+  --> src/corner/sliver.rs:59:8
+   |
+59 | pub fn zones(displays: impl IntoIterator<Item = (Rect, Rect, Corner)>) -> Vec<Rect> {
+   |        ^^^^^
+
+warning: function `zone_owner` is never used
+  --> src/corner/sliver.rs:74:8
+   |
+74 | pub fn zone_owner(front_to_back: &[Listed], zone: Rect, own_pid: i32, shield: &Shield) -> Option<Listed> {
+   |        ^^^^^^^^^^
+
+warning: method `seen_through` is never used
+   --> src/corner/sliver.rs:125:12
+    |
+112 | impl DockBar {
+    | ------------ method in this implementation
+...
+125 |     pub fn seen_through(&self, pid: i32, layer: i64, bounds: Rect, at: Point) -> bool {
+    |            ^^^^^^^^^^^^
+
+warning: constant `DOCK_REACH` is never used
+   --> src/corner/sliver.rs:148:11
+    |
+148 | pub const DOCK_REACH: f64 = 160.0;
+    |           ^^^^^^^^^^
+
+warning: function `dock_reach` is never used
+   --> src/corner/sliver.rs:154:8
+    |
+154 | pub fn dock_reach(bar: Rect, window: Rect) -> Rect {
+    |        ^^^^^^^^^^
+
+warning: `nearpane-window-engine` (lib) generated 31 warnings
+    Finished `release` profile [optimized] target(s) in 0.05s
+Foundation only: no domain inputs required.
+Building for debugging...
+[0/10] Write swift-version--1AB21518FC5DEDBE.txt
+Build complete! (0.39s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite StageWindowInventoryDiagnosticTests started.
+◇ Suite OrdinaryDesktopMembershipTests started.
+◇ Suite StageHostWindowAccessTests started.
+◇ Suite DesktopReaderFrameTests started.
+◇ Suite StageGroupStoreTests started.
+◇ Suite StageGroupCoordinatorTests started.
+◇ Suite StageWindowFocusTests started.
+◇ Suite SpacesWorkerLifecycleTests started.
+◇ Suite StageWindowReturnTests started.
+◇ Suite StageWindowAttributesTests started.
+◇ Suite AppleStageMembershipTests started.
+◇ Suite StageHostHeldDirectoryStagingTests started.
+◇ Suite StageWindowEngineTests started.
+◇ Suite StageHostForegroundPublicationTests started.
+◇ Suite StageHostObservationSchedulingTests started.
+◇ Suite StageHostOwnedSelectionTests started.
+◇ Suite StageHostNonordinaryRosterTests started.
+◇ Suite StageHostCoordinatedDirectoryStagingTests started.
+◇ Suite StageWindowArrivalTests started.
+◇ Suite SpaceInventoryTests started.
+◇ Suite StageGroupHistoryPictureTests started.
+◇ Suite StageHostAfterActionReadTests started.
+◇ Suite IndependentStageGroupEditingTests started.
+◇ Suite NativeSidebarNavigationTests started.
+◇ Suite StageCreationFocusTests started.
+◇ Suite StageHostNavigationObservationTests started.
+◇ Suite StageHostHeldOpeningReadTests started.
+◇ Suite SystemWindowDispatchTests started.
+◇ Suite StageGroupWindowLifetimesTests started.
+◇ Suite StagePhysicalReadBatchTests started.
+◇ Suite StageHostIdleRefreshSchedulingTests started.
+◇ Suite DesktopOverviewReaderTests started.
+◇ Suite EngineABITests started.
+◇ Suite StageHostColdOpeningRaceTests started.
+◇ Suite StageHostColdOpeningReadTests started.
+◇ Suite NativeMinimizeFixtureTests started.
+◇ Suite StageHostCaptureSchedulingTests started.
+◇ Suite IndependentStageMinimizeObserverTests started.
+◇ Suite StageHostManagementObservationTests started.
+◇ Suite DesktopPreviewContinuityTests started.
+◇ Suite IndependentStageDockFreshnessTests started.
+◇ Suite StageHostInitialDirectoryStagingTests started.
+◇ Suite StageHostBadgeSchedulingTests started.
+◇ Suite StageHostCoordinatedOpeningTests started.
+◇ Suite DesktopGalleryTargetTests started.
+◇ Suite StageWindowEngineWitnessTests started.
+◇ Suite StageHostMetadataReadSchedulingTests started.
+◇ Suite MissionControlReaderSchedulingTests started.
+◇ Suite StageHostMiniatureGeometryTests started.
+◇ Suite StageHostR4ObservationSchedulingTests started.
+◇ Suite StageHostDesktopSchedulingTests started.
+◇ Suite StageWindowOwnershipTests started.
+◇ Suite StageHostIdleObserverRaceTests started.
+◇ Suite IndependentStageWallpaperTests started.
+◇ Suite IndependentStageConfigurationTests started.
+◇ Suite StageHostInitialRosterReadTests started.
+◇ Suite StageHostGroupProjectionTests started.
+◇ Suite StageHostOwnershipSchedulingTests started.
+◇ Suite StageHostGroupEditQueueTests started.
+◇ Test differencesNameOnlyChangedFieldsAndBoundTheirTraversal() started.
+◇ Suite AppleStageMinimizeObserverTests started.
+◇ Test currentScopeRebindIsAtomicAndPreservesWhollyAbsentHistory() started.
+◇ Test ordinaryHelperKeepsTheExistingAlphaParentRule() started.
+◇ Test explicitReassignmentAfterPhysicalMoveKeepsOnlyOneSlot() started.
+◇ Test confirmedDepartureRemovesOnlyTheBoundUnownedMember() started.
+◇ Suite IndependentStageDockCompletionTests started.
+◇ Test returnCanBeVerifiedOnAnotherDesktopButRequiresTheOriginalOrdinaryHome() started.
+◇ Test currentScopeRebindRejectsAChangedPartitionWithoutBindingAnyMember() started.
+◇ Test physicalInputRevocationDeadlineAndPrimitiveLimitEachEndTheIntent() started.
+◇ Test inactiveOrdinaryRecordWithoutUUIDPreservesOrderButCannotBecomeTheFocusDesktop() started.
+◇ Test eachWriteRequiresTheSameOrdinarySpaceUUIDCurrentDisplayAndExclusiveMember() started.
+◇ Test diskWriteFailureNeverPublishesGroupOrBinding() started.
+◇ Test legacyWorkerRejectsStageOperationsBeforeReadingAnOwnerOrPrompting() started.
+◇ Test relativeFramesUseDisplayLocalUsableOrigin() started.
+◇ Test duplicateOrMissingReadbackCannotPublishAGroupOrDeleteASlot() started.
+◇ Test oneSelectedMemberMovesAndTheOtherScreenKeepsItsGroup() started.
+◇ Test reopenAndReusedNumberNeedExplicitBindingAndKeepLayout() started.
+◇ Test namesSurviveReopenAndGroupingWithoutChangingScopeLayoutOrMembership() started.
+◇ Test hostNeedsTheCanonicalKernelExecutableAndTheApprovedSigningDigest() started.
+◇ Test v1MigrationKeepsOriginalAndDoesNotGuessSpaceOrFocus() started.
+◇ Test scopesSurviveIndependentDesktopSelectionAndNativeMoves() started.
+◇ Test listedDesktopMustReferToItselfExactlyOnceWithoutBecomingAnOrdinaryWindow() started.
+◇ Test coldSpacesReadPlanIncludesUncertainMinimizeAndCannotClearAChangedJournal() started.
+◇ Test ordinaryHelperRecognizesOnlyTheSealedCandidatesSingleModeAndExactExecutables() started.
+◇ Test desktopRequiresPositiveNonWindowStructureAndACompleteOrdinaryWindowList() started.
+◇ Test coldStartupReleasesOnlyADischargedDeadOwnerWithoutWindowWrites() started.
+◇ Test currentWorkerCannotBeMistakenForAnExitedGeneration() started.
+◇ Test aStageLayoutOrFocusRequiresTheOriginalOwnerWindowLifetimeAndOrdinarySpace() started.
+◇ Test aHomeWindowAndAnEmptyWALCannotSubstituteForTheExactWorkerTerminal() started.
+◇ Test reselectingAWorksetCannotAcknowledgeAnExternallyChangedDirectory() started.
+◇ Test systemHandoffUsesExactAXLayoutAndBidirectionalHomeMembershipWithoutFocusOrCGTransforms() started.
+◇ Test unsupportedCorruptOrExternallyChangedDirectoryPreservesOriginalBytes() started.
+◇ Test onlyAnIncompleteYellowButtonTransactionMayRemainNativelyMinimized() started.
+◇ Test unavailableRetirementSurfacePreservesKeyboardAndDirectoryBeforeAnyGroupWrite() started.
+◇ Test unknownSystemOwnershipIsDistinctFromReadableFactoryDefault() started.
+◇ Test userFocusBetweenPrimitivesOrAtFinalReadSurvivesRecovery(_:) started.
+◇ Test changedDisplayOfFocusCannotPassTheBackendStartReadback() started.
+◇ Test movingParkedWindowBetweenReadbacksLeavesHideUnconfirmed() started.
+◇ Test focusCannotTakeOwnershipOfUserGeometry() started.
+◇ Test reservedMemberProtectsWholeCompositeWhileOtherGroupsSwitch() started.
+◇ Test focusTakeoverAfterHideNeverRefocusesOrCommitsTheSwitch() started.
+◇ Test reselectingTheFocusedWorksetKeepsBothFilesAndYieldsToAFocusChange() started.
+◇ Test supersededAfterFocusDoesNotHideOrRefocusUnasked() started.
+◇ Test firstClickFocusesSelectedGroupBeforeHidingOutgoingWindow() started.
+◇ Test engineActionsSeeThePrivateCommittedIntentOnDisk() started.
+◇ Test coldSpacesOwnerWithAnEmptyWindowWALStillNeedsCompletedWorkerAndPhysicalProof() started.
+◇ Test anUnconfirmedHideNeverPublishesTheDepartingLayout() started.
+◇ Test lossOfAnIndividualWindowLeaseStopsEvenWhenItsGeometryIsUnchanged() started.
+◇ Test differentBootRetiresOnlyTheMatchingPrivateOwnerAssociation() started.
+◇ Test recoveryReturnsKeyboardBeforeRetiringTheShownSibling(_:) started.
+◇ Test supersededLastReadCannotPublishLayoutAndNextSelectionCanProceed() started.
+◇ Test switchAwayAndBackPreservesBothManuallyMovedFramesOfTheComposite() started.
+◇ Test threeGroupsRequireConsentFocusOwnershipAndFullReadback() started.
+◇ Test retainedBindingStillRejectsVisibleModalFullscreenUnknownOrUnrelatedElements() started.
+◇ Test latePhysicalChangeProtectsBystandersAndTheLastVerifiedGroup() started.
+◇ Test queuedHeldSelectionCanRefocusEitherMemberAfterASealedShowPrefix(_:takeover:) started.
+◇ Test enrolledUserMinimizedSiblingKeepsItsStateAndLayoutDuringOtherWorksetSwitches() started.
+◇ Test miniaturizedOriginalKeepsItsFrameWithoutAdmittingANewDialog() started.
+◇ Test aNewNativeMinimizedStageNeedsItsExactLiveStripItemAndListedOwner() started.
+◇ Test cancellationCannotQualifyAnUnknownWriteOrChangedLayoutForRelease(_:) started.
+◇ Test groupSelectionUsesItsLastExactMemberAndPreservesSiblingFocusChoices() started.
+◇ Test spacesCoordinatorHandsItsCompletePreflightToTheSameSession() started.
+◇ Test anObservedOwnerLifecycleCannotTurnAnOldColdSealBackOn() started.
+◇ Test aRecoveryTransitionOrRevokedMetadataScopeCannotFinishTheOpening(_:) started.
+◇ Test preparedSpacesDispatchReadsAfterHealthAndConsumesItsPermissionOnce() started.
+◇ Test aConfiguredSessionBlocksColdReadsBeforeItOwnsAnyWindowAndAfterFreeze() started.
+◇ Test oneUnknownRustWriteBlocksReplacementButOtherConfirmedWindowsCanReturn() started.
+◇ Test tallWindowsRestrictCornerSelectionOnlyWhenTheyMustRetire(tallOutgoing:) started.
+◇ Test invalidationCannotReviveAnEarlierColdOpeningSeal(_:) started.
+◇ Test aDirectCoordinatorTransactionCannotLeaveAnOldColdSealReusable(_:) started.
+◇ Test aLostHeldPreparationCannotStageItsLaterFailure(_:) started.
+◇ Test ownWindowAndCandidateProvenanceDoNotCreateReleaseQualification() started.
+◇ Test cancelledSealedPrefixReleasesOnlyAfterCompleteUnchangedReadback(_:) started.
+◇ Test newInputDuringCoordinatedHealthStopsBeforeAnyWindowWrite() started.
+◇ Test changedLifetimeOrExternalGeometryNeverUsedForRestoration() started.
+◇ Test changedDurableTransactionCannotBeClearedByAnOtherwiseValidWithdrawal() started.
+◇ Test selectingTheAlreadyVisibleSingletonKeepsItsCurrentFrameAndDoesNotDispatch() started.
+◇ Test aHeldFailureStaysUnpublishedWhileItsExactScopeReadsFreshAndTheObserverWaits() started.
+◇ Test coordinatedPreflightCannotWriteAfterItsBaselineChanges(_:) started.
+◇ Test confirmedTakeoverReleasesOnlyAfterTheOriginalRosterReturns(_:) started.
+◇ Test wallpaperReturnVerifiesOwnedVisibilityWithoutRequiringOrChangingKeyboardFocus() started.
+◇ Test aReloadedJournalWithAuthorityOrRecoveryMarkersIsNeverAColdOwner(_:) started.
+◇ Test anOpeningAfterASealedHideStillNeedsTheSameLiveTransaction(_:) started.
+◇ Test failedRetirementReturnsOnlyTheMeasuredWindow(_:) started.
+◇ Test isolatedSingleWindowProofNeverEnablesShippingAndMissingEvidenceNeverAdmitsAGroup() started.
+◇ Test aNewerSpacesChoiceStillSettlesBothPhysicalConfirmationsBeforeYielding() started.
+◇ Test nextOwnedGroupIsActuallyRevealedBeforeRetiringLastVisibleGroup() started.
+◇ Test externalFocusIsReadOnlyAndPermissionLossDoesNotDisqualifyTheBackend() started.
+◇ Test continuousR4JobsShowTheirActualFreshSamplesWithoutCallingTheObserverConsumers() started.
+◇ Test aQueuedClickCannotDischargeAnUnknownHide() started.
+◇ Test aLateCreatorCannotUseAnEndedJobOrRevokedReadToPublishDirectly(_:) started.
+◇ Test aMissingManagedRowIsNotEvidenceThatAHiddenSpaceWasDestroyed() started.
+◇ Test currentForegroundFailuresNeverLeaveTheOldGoodSnapshotAsTheCurrentObservation(_:) started.
+◇ Test aStoppedDetectorCannotPublishItsDelayedHint() started.
+◇ Test aBystanderChangeDuringHandoffRetainsTheSealedLease() started.
+◇ Test aLateObserverCannotPublishOrRunItsEnvironmentConsumersAfterTheNewForegroundReceipt(_:) started.
+◇ Test aPreProducerFailureFencesTheOlderGoodObserverAtTheSameRevisionWithoutInventingAPublication() started.
+◇ Test anR4JoinerCannotRetroactivelyGiveAnOlderProducerItsDisplayStamp(_:) started.
+◇ Test ordinaryAndRecoveryReadsDoNotReceiveTheNewOpeningCapability(_:) started.
+◇ Test aStagedResultIsWithheldFromBothManagementAndR4DisplayPublication() started.
+◇ Test onlyAnEntireOriginallyBoundHiddenGroupCanCrossTheCardHandoff(_:) started.
+◇ Test aRealQueuedClickWaitsForThePreviousSelectionAndRevalidatesBeforeItsExactHeldRead(_:) started.
+◇ Test aSlowWindowNumberHintDoesNotBlockTheInputActor() started.
+◇ Test cancellationReleasesTheExactMetadataScopeBeforeABlockedOperationReturns() started.
+◇ Test spacesCoordinatorConfirmsEachVisibilityWriteWithTwoDistinctHostReadsAndRustReadback() started.
+◇ Test lostHideTransportMayWithdrawOnlyBeforeRustTakesTheTicket(_:) started.
+◇ Test exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test coordinatedVisibilityChecksTheEntireFirstAndSecondSample(_:_:) started.
+◇ Test publicAndRestoringDispatchKeepTheirOwnReadsAndReturnNoCoordinatedSample(_:) started.
+◇ Test aNewerGroupCanReuseOnlyIndependentlySettledWork(_:) started.
+◇ Test guardianConfirmationFailureBlocksReplacementAndNeverRepeatsTheRustHide() started.
+◇ Test anUnavailablePreflightPermitLeavesTheOriginalBadReadVisibleToManagement(_:) started.
+◇ Test aReaderFallbackOrAnOrdinaryRoleStillRequiresTheOriginalHostRoleRead(_:) started.
+◇ Test aFailedSpacesRustReadbackCannotSupplyACoordinatedConfirmation() started.
+◇ Test aSecondFailedDirectoryReplacesManagementEvidenceAndCannotBeStagedAgain() started.
+◇ Test aKnownOtherRoleNeverRemovesAnOriginalOrAuthorizedTargetFromHostChecks(_:) started.
+◇ Test anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) started.
+◇ Test anExplicitOtherRoleFromTheExactDirectoryRowCanExcludeAnExtraSurface(_:) started.
+◇ Test preparedSpacesDispatchRejectsChangesDuringWorkerHealth(_:) started.
+◇ Test takeoverDuringOldWorkerShutdownVetoesAlreadyRequestedReplacement() started.
+◇ Test confirmedNewWindowGetsItsOwnGroupAndNoInheritedAuthority() started.
+◇ Test aCoordinatedOpeningKeepsItsFailureOutOfEveryConsumerBeforeOneFreshDirectory() started.
+◇ Test ordinaryAndUnknownRowsKeepTheirFreshRoleFailuresAfterExcludingAnExtraSurface() started.
+◇ Test aFailedPrimitivePreparationCannotLeakItsMetadataScopeOrIssueAWrite(_:) started.
+◇ Test anyChangeInScopeFocusOriginOrTheRestOfTheRosterWithholdsTheMetadataWrite() started.
+◇ Test unknownAfterIssuedIsDurableAndNeverReplayed() started.
+◇ Test coordinatedPreflightRemovesOnlyTheDuplicateReadBeforeWorkerHealth(_:) started.
+◇ Test withdrawnActivityOrConcurrentDirectoryEditCannotCommitAnEarlierEvent() started.
+◇ Test initialWindowsAndExplicitlyDetachedMembersAreNeverReclaimed() started.
+◇ Test independentSpacesUsesRealMembershipAndRestoresEveryOriginalWindow() started.
+◇ Test aCoordinatedOpeningHasASealedPrefixButNoWALForItsNextVisibilityWrite() started.
+◇ Test unhealthyBackendYieldsOnlyAfterRecoveryAndPositiveClose() started.
+◇ Test productSelectsOnlySpacesAndNeverFallsBackToCorner() started.
+◇ Test lostPrepareReplyAndUnknownSubmittedHideCannotBeWithdrawn() started.
+◇ Test aHideCanReorderOnlyTheIncomingStackAndLateRepairStillRequiresTheOriginalIntent(_:) started.
+◇ Test yellowMinimizeRetiresOnlyTheObservedWindowAndReturnsThroughTheSameGroupEngine() started.
+◇ Test aColdOpeningSealOnlyObservesTheUnownedControllerAndJournal() started.
+◇ Test withdrawalAfterLostReadDoesNotInventAUserFocusForPreviousEffects() started.
+◇ Test missingWorkerOrGuardianAcknowledgementRetainsTheMayHaveIssuedEntry(_:) started.
+◇ Test fullGroupCycleUsesOnlyOneBackendAndRestoresBystandersUnchanged() started.
+◇ Test preparedSpacesDispatchCannotOutliveItsCommandAndSession(_:) started.
+◇ Test orderingEvidenceNeverConvertsMissingMalformedOrDuplicateNumbersToAbsence() started.
+◇ Test withdrawalRetainsExistingOwnershipAndTheEarlierConfirmedShow() started.
+◇ Test windowDisplayNeedsStableOwnershipAcrossSamplesAndUnambiguousTies() started.
+◇ Test oneMetadataScopeCoversThePrimitiveAndBothConfirmationsUntilItsWALAfterImage() started.
+◇ Test newerCardDuringReadOnlyHealthYieldsOnlyAnUnchangedRoster(_:) started.
+◇ Test independentGeometryAndFrontOrderMustAgreeBeforeSaving() started.
+◇ Test coveredDisplayRetainsBothGroupMembersWhileOnlyTheirHomeDesktopCanDrawThem() started.
+◇ Test spacesRegistersTheInitiallyVisibleCurrentGroupBeforeAnyRetirement() started.
+◇ Test aColdSealCannotSurviveAConfigurationAttemptThatReturnsToAnEmptySession(_:) started.
+◇ Test systemOverviewReturnsWindowsWithoutRequiringTheOldDesktopToRemainCurrent() started.
+◇ Test hiddenCatalogueExclusionCannotHideVisibleChangingOrUnmeasuredRows() started.
+◇ Test membershipKeepsMultipleIDsAndEmptyOrInvalidIsUnknown() started.
+◇ Test rosterRequiresOrderingIndependentlyOfSpaceMembership() started.
+◇ Test absentAppKitNumberNeedsBothSpaceDirectionsAndExactSurfaceOwner() started.
+◇ Test exactHistoricalSelectionAcceptsOnlyTheOriginalWindowInAnIndependentHiddenSpace() started.
+◇ Test ordinaryCandidatesPreserveDisplayAndUnfilteredRecordOrder() started.
+◇ Test incompleteWorkerReadAfterConfirmedRestoresKeepsDurableOwnerAcrossRestart() started.
+◇ Test unplacedSurfaceNeedsTwoEmptyInclusiveReadsAndCompleteNegativeOrdering() started.
+◇ Test historicalPixelsConsumeVerifiedHiddenStateAndRejectReturnOrChangedOwnership() started.
+◇ Test theOpeningCapabilityCannotReplaceTheCompleteBaselineComparison(_:) started.
+◇ Test withdrawnHidePreservesEarlierIntentsAndTheUsersFocus(_:) started.
+◇ Test stableStageStripCGDoesNotReplaceTheLogicalWindowFrame() started.
+◇ Test onlyValidatedOrdinaryUUIDsCanIdentifyARecordAcrossVisits() started.
+◇ Test aChangedJournalStillStopsAtTheOriginalAppendBeforeTheNextWindowWrite() started.
+◇ Test historicalWorksetContainsOnlyIndependentlyVisibleMembers() started.
+◇ Test productionGroupPictureRendersTheTwoStoredMembersInTheirActualOverlappingSlots() started.
+◇ Test alreadyDisplayedOrdinaryGroupCanKeepPixelsWithoutAnyWindowEngineOrNewCapture() started.
+◇ Test onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) started.
+◇ Test lateGuardianReleaseUsesTheSameIntentWithoutRestoringTheWindowAgain(userMoved:) started.
+◇ Test unknownDisplayMalformedCurrentAndReusedIDsRejectInventory() started.
+◇ Test hiddenCatalogueExclusionNeedsBothDirectionsOutsideEveryManagedSpace() started.
+◇ Test pendingFirstFrameRejectsChangedLifetimeStreamAndRevokedOriginal() started.
+◇ Test currentSpaceNeedsAnIndependentWitnessAndExactOrderedMembership() started.
+◇ Test firstCompositorFrameAfterDepartureBecomesHistoryWithoutAnEarlierDraw() started.
+◇ Test returningMixedGroupRepairsCompositorStackingBeforeConfirmingSelectedFocus() started.
+◇ Test aMenuOpenedForAnOlderRosterCannotEditTheNewPartition() started.
+◇ Test historicalClicksUseWindowStackingAndNeverFallThroughAMissingFrontImage() started.
+◇ Test heldPixelsOutliveTheCaptureButRejectReusedIdentityWrongSpaceAndLostPermission() started.
+◇ Test staleUnselectedSiblingRejectsTheWholeEditBeforeTheFirstDirectoryWrite() started.
+◇ Test frameHasPortableBoundedNetworkLength() started.
+◇ Test censusDistinguishesFilteringFromAnEmptyEnumerationWithoutRepairingTheRoster() started.
+◇ Test detachingOneOfTwoSameAppWindowsSelectsTheNewSingletonWithoutMovingItsSibling() started.
+◇ Test returnedInactiveGroupJoinsCurrentGroupAcrossApplicationsAndKeepsItsExactWindows() started.
+◇ Test malformedCensusCountsFailWireValidation(_:) started.
+◇ Test obstructionAfterLastHideCannotCommitActivityAndRecoveryKeepsTheReviewedBackend(focusChanged:) started.
+◇ Test catalogFailureFactsAreOptionalAndDoNotRepairTheFailedDirectory() started.
+◇ Test groupNameReadCannotCommitAcrossASidebarIntentOrOwnershipLoss() started.
+◇ Test existingSiblingOrUnobservedReceiverPoisonsAnOtherwiseMatchingReturn() started.
+◇ Test uncertainStartupRetainsOriginalWorkerUntilItCanClose() started.
+◇ Test aNewlyFocusedOriginalAxObjectMustMatchTheCreatedObject() started.
+◇ Test lateFocusWriteNeedsFreshIntentAndTheOriginalLifetime() started.
+◇ Test newWindowMayRemainUnfocusedWhileTheOriginKeepsFocus() started.
+◇ Test malformedCatalogFailureFactsCannotBypassTheWireBounds(_:) started.
+◇ Test userActivityBeginsBeforePreparationAndEndsAfterWorkReturns() started.
+◇ Test selectedHistoricalWindowMustStillBeTheSameParkedIncarnationOnTheSameDesktop() started.
+◇ Test groupOwnerExcludesQueuedAndNewFocusAndDragBeforePreparation() started.
+◇ Test catalogFailureFactsBoundMembershipAndCanEncodeInvalidDiagnosticFrames() started.
+◇ Test replacedAndClearedActivitiesEndWithoutEndingRunningWork() started.
+◇ Test subsequentSelectionCannotDiscardQueuedMove() started.
+◇ Test explicitSpacesSelectionCanStartFromDesktopOrAnUnmanagedWindow(_:) started.
+◇ Test eachGestureRequiresTheOriginalAXElementEvenIfTheNumericIDIsReused() started.
+◇ Test externalActivationRetiresOnlyThePendingCrossSpaceFocus() started.
+◇ Test emptyOrdinaryFullscreenAndUnreadSpacesProduceNoSidebarEntries() started.
+◇ Test thumbnailDispatchWaitCanBeCancelledWithoutWaitingForTheWindowAction() started.
+◇ Test interveningQueuedMoveCannotResurrectAnOlderStageSelection() started.
+◇ Test thumbnailAdmissionWaitsForEveryQueuedWindowActionThenReadsPermissionAgain() started.
+◇ Test anInitialObservationGateOpensDuringItsJobWithoutBlockingForegroundReads() started.
+◇ Test utilitySubmissionKeepsUserActionPriorityAcrossSuspension() started.
+◇ Test idleResamplingNeverClassifiesTheUnknownNewcomerOrCertifiesTheHiddenOriginal(ordinary:) started.
+◇ Test thumbnailDispatchWaitDoesNotRenewAnExpiredFirstFrameOrRetiredCapture() started.
+◇ Test gestureSurvivesUnrelatedRefreshButNotReplacedOwnerSpaceOrTopology() started.
+◇ Test revocationCancelsOnlyFutureGestureSteps() started.
+◇ Test internalCatalogKeepsNeverVisitedAndEmptySpacesForDispatch() started.
+◇ Test onlyConfirmedWindowsAppearOnceAndDisappearWhenTheyClose() started.
+◇ Test freshReadbackCannotExtendAnExistingOwnerToAnyNewOrReopenedWindow() started.
+◇ Test theOnlyReplacementMustBeCompleteLaterAndKeepKnownEvidence(_:) started.
+◇ Test cancellationDuringTheReplacementCannotReturnACompleteResult() started.
+◇ Test observerCompletionHoldsOutliveOnlyTheirRunningUserJob() started.
+◇ Test rejectedAndAutomaticJobsDoNotBeginUserActivities() started.
+◇ Test overlappingLiveMembersDragAndSelectOnlyTheFrontWindowInOneGroupSnapshot() started.
+◇ Test anUnboundMembershipConflictIsNotErasedWhenItsRowDisappears(unknown:) started.
+◇ Test aCompleteReplacementExposesANewOrdinaryWindowToTheOriginalRoster(ordinary:) started.
+◇ Test newerChoiceSuppressesOldPostSwitchFocusAndCoalescesIntermediateIntent() started.
+◇ Test ordinaryCardPointerDistinguishesClickDropAndCancelledTargetsWithoutOrderingAWindow() started.
+◇ Test currentSelectionMustSurviveBothSidesOfTheOnlyFreshRead(lostAfterRead:) started.
+◇ Test skippedUnconfirmedAndThrowingJobsEachEndTheirAcceptedActivity() started.
+◇ Test aRetainedConflictCannotDisappearBehindResampling(_:) started.
+◇ Test draggingALiveMemberOutDetachesOnlyOnReleaseInTheSameWorkspace() started.
+◇ Test unreadableIntermediateFocusOrReturnToOriginCannotBeHiddenByTheFinalSample() started.
+◇ Test missingOrConflictingFailureFactsCannotStartAnotherRead(_:) started.
+◇ Test aHeldPreparationUsesOneWholeNewDirectoryAndKeepsTheHiddenOriginal(newSurface:) started.
+◇ Test aHandoffCancelsAWaitingSwitchMoveAndOldFocusEvenAfterReentry() started.
+◇ Test incompleteOrChangedWitnessNeverRebindsAReusedWindowNumber() started.
+◇ Test onlyANewerGroupChoiceInTheOriginalOwnershipEpochMayTakeOver() started.
+◇ Test overlappingSystemOwnershipAndSessionTransitionsRefreshWithoutPersistingARequest() started.
+◇ Test onlyDirectOverviewOrOrdinaryDockListCanDecideOwnership() started.
+◇ Test preparedHelperStepRereadsSystemOwnershipAndRechecksIntentAfterThatRead() started.
+◇ Test anIdleReplacementKeepsTheOriginalContextAndAllKnownIdentities(_:) started.
+◇ Test aReadStartedWhileIdleStillFinishesBeforeSelectionFreshProof() started.
+◇ Test restoredOriginalKeepsItsGroupWithoutRevalidatingOldInput() started.
+◇ Test independentReadsOverlapWithinTheBoundAndReturnEveryFreshObservation() started.
+◇ Test failureOrCancellationDrainsNativeReadsBeforeReturningAndStopsTheQueue(_:) started.
+◇ Test idleVerificationCannotEnterSelectionPreparationOrCommitOrItsQueuedSuccessor() started.
+◇ Test invalidSnapshotInvalidatesTheChannelEvenWhenFramingIsCorrect() started.
+◇ Test changedExecutableCannotStartANewReader() started.
+◇ Test freshPreflightMustBelongToTheSameOwnershipPeriodAsTheClick() started.
+◇ Test malformedFrameCannotBeConsumedByTheNextRequest(_:) started.
+◇ Test retainedWindowsMayOutnumberTheVisibleDirectoryWithoutANewCapacityLimit() started.
+◇ Test anotherFeedUsesANewChildAndRetiresThePreviousOne() started.
+◇ Test delayedSubmissionCannotAdoptTheEpochThatReplacedItsAuthorization() started.
+◇ Test duplicateIdentitiesCannotEnterAnyReceiver() started.
+◇ Test cancelledQueuedReadCannotRetireTheSuccessfulPredecessorsChild() started.
+◇ Test unusedFeedReleasesItsChildAndTheNextReadStartsCleanly() started.
+◇ Test ordinaryHandleCannotDispatchFixtureWritesAndRevocationIsThreadSafe() started.
+◇ Test aColdSelectionStagesBeforeEveryConsumerAndKeepsTheBoundFastPath() started.
+◇ Test absenceOfARealColdSealOrTypedFailureNeverStages(_:) started.
+◇ Test rebindingStillNeedsItsTwoOriginalPhysicalPassesAndCannotReuseColdStaging(_:) started.
+◇ Test repeatedRequestsReuseOneChildAndPreserveDistinctFragmentedReplies() started.
+◇ Test cancellationDoesNotBlockTheMainActorAndReapsItsExactChild() started.
+◇ Test coldCaptureConstructionAllowsTheInputActorToProgress() started.
+◇ Test cLayoutAndSwiftRuntimeAgree() started.
+➜ Test observeSignedInactiveSiblingAcrossItsOwnMinimizeAndRestore() skipped.
+◇ Test oneNewReadCannotHideASecondFailureOrLostOriginalContext(_:) started.
+◇ Test cornerParkPreflightObservesOnlyTheCallingProcess() started.
+◇ Test delayedMiniNoticeAfterRestoreCannotHideAVisibleWindow() started.
+◇ Test closedOrReplacedIdentityLosesItsPriorObservation() started.
+◇ Test preexistingMinimizedWindowsNeverBecomeARequest() started.
+◇ Test theReplacementNeverReusesAnExtraNumberForAnotherIdentity(_:) started.
+◇ Test onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) started.
+◇ Test aCatalogReadCannotConsumeThePendingNativeEvent() started.
+◇ Test aYellowButtonEventActsOnlyOnThePreviouslyVisibleExactWindow() started.
+◇ Test cancellingOneWaiterDoesNotRevokeAnotherWaitersValidSharedProducer() started.
+◇ Test anUnavailableSessionBeforeCreatingAReadRevokesManagementImmediately() started.
+◇ Test aStagedIncompleteDirectoryDoesNotPublishOrReplaceManagementEvidence() started.
+◇ Test cappedInventoryKeepsTheReadOnlyCardOnlyOnItsVerifiedDesktop(changedHome:) started.
+◇ Test aLateUIPublisherCannotRollManagementBackToItsOlderIncompleteDirectory() started.
+◇ Test aReturningCardUsesTheIdenticalBitmapUntilItsOwnContentChanges() started.
+◇ Test anOldEpochCannotReplaceANewerCompletedManagementRead() started.
+◇ Test clearingMinimizationInHiddenSpaceDoesNotRearmTheWindow() started.
+◇ Test revokingAnInFlightMetadataOwnerWithholdsItsLateReply() started.
+◇ Test aFreshForegroundDirectoryReachesManagementBeforeTheUIObserverPublishesAgain() started.
+◇ Test aSpaceNotificationRetainsOnlyPresentationUntilTheNextConfirmedRoster() started.
+◇ Test aTokenCannotProtectAnotherFailureAfterItsFirstCompleteOrStagedRead(firstComplete:) started.
+◇ Test sharedPendingFailureCannotMutateOrReplayOverTheFreshDirectory(latePublisher:) started.
+◇ Test aBackgroundRequestWhileTheActionDrainsItsPriorReadCannotClaimTheActionToken() started.
+◇ Test cancellationOrLostInitialAuthorityPublishesTheFailureNormally(_:) started.
+◇ Test queuedDockReadUsesActualObservationAgeWithoutExtendingFreshness() started.
+◇ Test aFreshDirectoryMustBeCompleteLaterAndPreserveTheRetainedContext(_:) started.
+◇ Test cancelledIconPreparationCannotPublishItsLateBitmap() started.
+◇ Test aKnownNonordinarySurfaceCanDisappearOrReturnWithCompleteHomeMembership(withExtra:) started.
+◇ Test theSpecificPreflightMustRemainCurrentAcrossTheOnlyAwait(_:) started.
+◇ Test aNewBadOrMissingProducerOutcomeCannotBorrowThePreviousGoodObservation(_:) started.
+◇ Test lazyAppIconsAreRasterizedBeforeReachingTheInputActor() started.
+◇ Test hiddenRequiresSpecificConfirmedWorkerAndIndependentGeometryOrMembership() started.
+◇ Test missingHiddenRowsRemainUnprovedUntilTheOriginalPhysicalRead() started.
+◇ Test coveredSiblingsAndClassifiedStageWindowsStayInTheSameDesk() started.
+◇ Test unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test shutdownReturnsFalseForUnresolvedJournalAndTrueForNewIsolatedProfile() started.
+◇ Test endingAScopeCannotReturnItsLateProducerThroughAnUnchangedEpoch() started.
+◇ Test geometryPermitIsBoundToItsExactCommandAndNeverGrantsReadbackOrOrdinaryWrite() started.
+◇ Test windowOwnerKeepsMetadataReaderAliveAfterSidebarHides() started.
+◇ Test aChangedOwnerDirectoryOrRetainedRowCannotUseThisOpening(_:) started.
+◇ Test interruptedDrainReopensAdmissionAndCannotGrantTheOldScope(_:) started.
+◇ Test noPreferenceOrForgedSidecarCanReplacePinnedPhysicalSignerAndEvidenceID() started.
+◇ Test anAdmittedProducerAndItsLatePublisherDrainWithoutDroppingTheOutcome(incomplete:) started.
+◇ Test ordinaryReadersWaitOutsidePendingWhileTheExactScopeReadsTwice() started.
+◇ Test aSystemEpochChangeOpensTheGateWithoutRevivingTheSameActiveJob(reenableWhileBusy:) started.
+◇ Test aSupersededActiveJobKeepsItsDisplayStampUntilTheNextActualJob() started.
+◇ Test cancellingWhileWaitingCannotStartAReadWhenDispatchEnds() started.
+◇ Test anAlreadyAdmittedObserverStillPublishesAndDrainsBeforeForegroundOwnership(incomplete:) started.
+◇ Test everyActualJobExitReleasesItsGateWithoutNeedingAnInitialCompletion(fails:) started.
+◇ Test pendingLayoutExcludesItsExactWindowsAndStillProtectsUpdate() started.
+◇ Test dispatchDefersAutomaticReadsWithoutDiscardingTheDisplayedSnapshot() started.
+◇ Test aMemberWithoutVisibleAreaKeepsTheUnplacedMenuPath(position:) started.
+◇ Test aCompleteInitialReadKeepsNewObserversOutWhileForegroundReadsCanContinue() started.
+◇ Test onlyAnExplicitStageJobWithAnInitialObservationGetsTheLongerGate(_:) started.
+◇ Test dockFreshnessBoundsTheWholePhysicalReadAndDeliveryInterval() started.
+◇ Test unreadableOwnershipCannotAuthorizeAWindow() started.
+◇ Test bothWritersContendForSameFileLeaseButSiblingIsIndependent() started.
+◇ Test theActualSingleRetryPublishesAndRejectsASecondIncompleteDirectory() started.
+◇ Test anObserverJoiningAForegroundProducerCannotStageThatProducersFailure() started.
+◇ Test anIdleCreatorsFailureStaysOutOfConsumersUntilItsSingleFreshRead() started.
+◇ Test wallpaperWaitsForANewOrdinaryReadWithoutHandingBackHiddenGroups() started.
+◇ Test aCancelledSharedWaiterStillReceivesTheOriginalFailureAndCannotCancelTheCreatorsFollowup() started.
+◇ Test anInvalidatedEpochsLateFollowupCannotClearANewerManagementObservation() started.
+◇ Test aVisibleMemberBoundsItsButtonWithoutResizingItsFullPicture(edge:) started.
+◇ Test aLaterRevisionMustAlsoHaveBegunAfterTheSecondReadBoundary(_:) started.
+◇ Test aFailedSecondReadCannotKeepOldManagementOrAskForAThird(_:) started.
+◇ Test animatedInventoryInvalidationKeepsTheExplicitWallpaperPause() started.
+◇ Test theSameObserverCanFinishItsOneReadWhileAMetadataReservationWaits() started.
+◇ Test realSystemTakeoverOverridesWallpaperEvenWhenDispatchWasAlreadyDisabled() started.
+◇ Test timeoutReapsChildAndDoesNotReturnAnyLateResponse() started.
+◇ Test losingCurrentBeforeTheSecondReadOnlyRevokesTheSameOwner(_:) started.
+◇ Test anOpenObserverAdmissionIsNotAnIdleOwnerProof(_:) started.
+◇ Test anExistingOrSpecializedWitnessNeverRetries(_:) started.
+◇ Test otherOrPotentiallyTruncatedIssuesCannotAuthorizeARetry(_:) started.
+◇ Test oneRosterChangeUsesOnlyTheLaterCompleteDirectoryWithoutRepairingTheFailedOne() started.
+◇ Test aFreshResponseCannotChangeIdentityScopeTargetOrTheSamplingBoundary(_:) started.
+◇ Test anIdleObservationRequiresOnlyAdditionsAndEveryNewcomerFact(_:) started.
+◇ Test aLostInitialContextCannotRequestAnotherDirectory(_:) started.
+◇ Test aSecondIncompleteDirectoryFailsAfterExactlyOneFreshRead() started.
+◇ Test anOldStagedObserverCannotRevokeANewerProducer(beforeItFinishes:) started.
+◇ Test concurrentReadersRunFreshSerialSamplesOffMain() started.
+◇ Test aRealProfileOutsideTheOutputDoesNotPassBecauseItsAliasIsInside() started.
+◇ Test anAbsentProfileUnderTheSameRealDirectoryAcceptsAPathAlias() started.
+◇ Test aColdReadSealDoesNotReplaceTheOriginalJournalCheckBeforeAnyWindowWrite() started.
+◇ Test theOriginalSelectionAndUnenrolledStateMustSurviveTheAwait(_:) started.
+◇ Test case passing 1 argument boundary → 1 to userFocusBetweenPrimitivesOrAtFinalReadSurvivesRecovery(_:) started.
+◇ Test case passing 1 argument boundary → 3 to userFocusBetweenPrimitivesOrAtFinalReadSurvivesRecovery(_:) started.
+◇ Test case passing 1 argument interruption → .none to recoveryReturnsKeyboardBeforeRetiringTheShownSibling(_:) started.
+◇ Test case passing 1 argument interruption → .originalBecameUnmanaged to recoveryReturnsKeyboardBeforeRetiringTheShownSibling(_:) started.
+◇ Test case passing 1 argument interruption → .lostFocusReply to recoveryReturnsKeyboardBeforeRetiringTheShownSibling(_:) started.
+◇ Test case passing 1 argument interruption → .takeoverAfterFocus to recoveryReturnsKeyboardBeforeRetiringTheShownSibling(_:) started.
+◇ Test case passing 2 arguments shows → 1, takeover → false to queuedHeldSelectionCanRefocusEitherMemberAfterASealedShowPrefix(_:takeover:) started.
+◇ Test case passing 1 argument boundary → "unknown-hide" to cancellationCannotQualifyAnUnknownWriteOrChangedLayoutForRelease(_:) started.
+◇ Test case passing 1 argument boundary → "layout" to cancellationCannotQualifyAnUnknownWriteOrChangedLayoutForRelease(_:) started.
+◇ Test case passing 2 arguments shows → 1, takeover → true to queuedHeldSelectionCanRefocusEitherMemberAfterASealedShowPrefix(_:takeover:) started.
+◇ Test case passing 2 arguments shows → 2, takeover → false to queuedHeldSelectionCanRefocusEitherMemberAfterASealedShowPrefix(_:takeover:) started.
+◇ Test anUnavailableGroupClickKeepsTheWorkSetAndOnlyAnExplicitMemberMayFocus() started.
+◇ Test case passing 2 arguments shows → 2, takeover → true to queuedHeldSelectionCanRefocusEitherMemberAfterASealedShowPrefix(_:takeover:) started.
+◇ Test case passing 1 argument change → "recovering" to aRecoveryTransitionOrRevokedMetadataScopeCannotFinishTheOpening(_:) started.
+◇ Test case passing 1 argument change → "scope" to aRecoveryTransitionOrRevokedMetadataScopeCannotFinishTheOpening(_:) started.
+◇ Test case passing 1 argument tallOutgoing → true to tallWindowsRestrictCornerSelectionOnlyWhenTheyMustRetire(tallOutgoing:) started.
+◇ Test case passing 1 argument boundary → "coordinator" to invalidationCannotReviveAnEarlierColdOpeningSeal(_:) started.
+◇ Test case passing 1 argument outcome → "readRejected" to aDirectCoordinatorTransactionCannotLeaveAnOldColdSealReusable(_:) started.
+◇ Test case passing 1 argument outcome → "released" to aDirectCoordinatorTransactionCannotLeaveAnOldColdSealReusable(_:) started.
+◇ Test case passing 1 argument invalidation → "metadata" to aLostHeldPreparationCannotStageItsLaterFailure(_:) started.
+◇ Test case passing 1 argument tallOutgoing → false to tallWindowsRestrictCornerSelectionOnlyWhenTheyMustRetire(tallOutgoing:) started.
+◇ Test case passing 1 argument boundary → "controller" to invalidationCannotReviveAnEarlierColdOpeningSeal(_:) started.
+◇ Test case passing 1 argument invalidation → "epoch" to aLostHeldPreparationCannotStageItsLaterFailure(_:) started.
+◇ Test case passing 1 argument invalidation → "cancel" to aLostHeldPreparationCannotStageItsLaterFailure(_:) started.
+◇ Test case passing 1 argument change → "focus" to cancelledSealedPrefixReleasesOnlyAfterCompleteUnchangedReadback(_:) started.
+◇ Test case passing 1 argument change → "bystander" to cancelledSealedPrefixReleasesOnlyAfterCompleteUnchangedReadback(_:) started.
+◇ Test case passing 1 argument change → "lifetime" to cancelledSealedPrefixReleasesOnlyAfterCompleteUnchangedReadback(_:) started.
+◇ Test case passing 1 argument change → "unchanged" to cancelledSealedPrefixReleasesOnlyAfterCompleteUnchangedReadback(_:) started.
+◇ Test case passing 1 argument change → "bystanderDuringHealth" to coordinatedPreflightCannotWriteAfterItsBaselineChanges(_:) started.
+◇ Test focusOnAnotherDisplayNeedsTwoInventoriesAndIndependentVisibleFocus() started.
+◇ Test case passing 1 argument stable → true to confirmedTakeoverReleasesOnlyAfterTheOriginalRosterReturns(_:) started.
+◇ Test case passing 1 argument change → "focusDuringHealth" to coordinatedPreflightCannotWriteAfterItsBaselineChanges(_:) started.
+◇ Test case passing 1 argument stable → false to confirmedTakeoverReleasesOnlyAfterTheOriginalRosterReturns(_:) started.
+◇ Test case passing 1 argument change → "scope" to coordinatedPreflightCannotWriteAfterItsBaselineChanges(_:) started.
+◇ Test case passing 1 argument state → "owner" to aReloadedJournalWithAuthorityOrRecoveryMarkersIsNeverAColdOwner(_:) started.
+◇ Test case passing 1 argument interruption → .none to failedRetirementReturnsOnlyTheMeasuredWindow(_:) started.
+◇ Test case passing 1 argument change → "current" to anOpeningAfterASealedHideStillNeedsTheSameLiveTransaction(_:) started.
+◇ Test case passing 1 argument state → "legacyOwned" to aReloadedJournalWithAuthorityOrRecoveryMarkersIsNeverAColdOwner(_:) started.
+◇ Test case passing 1 argument invalidation → "current" to aLostHeldPreparationCannotStageItsLaterFailure(_:) started.
+◇ Test case passing 1 argument change → "epoch" to anOpeningAfterASealedHideStillNeedsTheSameLiveTransaction(_:) started.
+◇ Test case passing 1 argument interruption → .newSelection to failedRetirementReturnsOnlyTheMeasuredWindow(_:) started.
+◇ Test case passing 1 argument change → "nativeID" to coordinatedPreflightCannotWriteAfterItsBaselineChanges(_:) started.
+◇ Test case passing 1 argument change → "generation" to coordinatedPreflightCannotWriteAfterItsBaselineChanges(_:) started.
+◇ Test case passing 1 argument state → "pending" to aReloadedJournalWithAuthorityOrRecoveryMarkersIsNeverAColdOwner(_:) started.
+◇ Test aCurrentClickRebindsEveryLiveGroupOnlyAfterTwoUnchangedPhysicalReads(change:) started.
+◇ Test case passing 1 argument interruption → .finalReplyLost to failedRetirementReturnsOnlyTheMeasuredWindow(_:) started.
+◇ Test case passing 1 argument change → "cancel" to anOpeningAfterASealedHideStillNeedsTheSameLiveTransaction(_:) started.
+◇ Test interruptedDirectoryReadCannotPublishPartialHistoryOrQueryAnotherWindow() started.
+◇ Test case passing 1 argument state → "release" to aReloadedJournalWithAuthorityOrRecoveryMarkersIsNeverAColdOwner(_:) started.
+◇ Test aPhysicalDirectoryReadAllowsMainActorProgressBeforeReturning() started.
+◇ Test case passing 1 argument change → "freeze" to anOpeningAfterASealedHideStillNeedsTheSameLiveTransaction(_:) started.
+◇ Test case passing 1 argument change → "targetState" to coordinatedPreflightCannotWriteAfterItsBaselineChanges(_:) started.
+◇ Test case passing 1 argument state → "activeScopes" to aReloadedJournalWithAuthorityOrRecoveryMarkersIsNeverAColdOwner(_:) started.
+◇ Test overlappingMembersRemainSelectableByIdentityUntilRemovedFromTheirGroup() started.
+◇ Test actualHostEvidenceSuppliesAGroupProjectionWithoutChangingTheReaderReceipt() started.
+◇ Test case passing 1 argument interruption → .bystanderMoved to failedRetirementReturnsOnlyTheMeasuredWindow(_:) started.
+◇ Test aMissingOrChangedDesktopCannotAuthorizeContinuationOrRecoveryOnAnotherDesktop() started.
+◇ Test theIndependentRawRosterRequiresUniqueCurrentKeysAndAKnownRole() started.
+◇ Test foreignMembershipRebuiltWindowDisagreementAndNativeTakeoverWithholdTheCard() started.
+◇ Test inputChangedDuringTheFinalPhysicalReadCannotPublishItsResult() started.
+◇ Test case passing 1 argument change → "jobEnded" to aLateCreatorCannotUseAnEndedJobOrRevokedReadToPublishDirectly(_:) started.
+◇ Test case passing 1 argument change → "feedEpoch" to aLateCreatorCannotUseAnEndedJobOrRevokedReadToPublishDirectly(_:) started.
+◇ Test case passing 1 argument change → "systemEpoch" to aLateCreatorCannotUseAnEndedJobOrRevokedReadToPublishDirectly(_:) started.
+◇ Test case passing 1 argument kind → "incomplete" to currentForegroundFailuresNeverLeaveTheOldGoodSnapshotAsTheCurrentObservation(_:) started.
+◇ Test case passing 1 argument change → "metadataRevoked" to aLateCreatorCannotUseAnEndedJobOrRevokedReadToPublishDirectly(_:) started.
+◇ Test case passing 1 argument kind → "missing" to currentForegroundFailuresNeverLeaveTheOldGoodSnapshotAsTheCurrentObservation(_:) started.
+◇ Test case passing 1 argument kind → "capped" to currentForegroundFailuresNeverLeaveTheOldGoodSnapshotAsTheCurrentObservation(_:) started.
+◇ Test case passing 1 argument kind → "good" to aLateObserverCannotPublishOrRunItsEnvironmentConsumersAfterTheNewForegroundReceipt(_:) started.
+◇ Test case passing 1 argument kind → "bad" to aLateObserverCannotPublishOrRunItsEnvironmentConsumersAfterTheNewForegroundReceipt(_:) started.
+◇ Test case passing 1 argument kind → "nil" to aLateObserverCannotPublishOrRunItsEnvironmentConsumersAfterTheNewForegroundReceipt(_:) started.
+◇ Test case passing 1 argument origin → "observer" to anR4JoinerCannotRetroactivelyGiveAnOlderProducerItsDisplayStamp(_:) started.
+◇ Test case passing 1 argument kind → "focus" to ordinaryAndRecoveryReadsDoNotReceiveTheNewOpeningCapability(_:) started.
+◇ Test case passing 1 argument origin → "direct" to anR4JoinerCannotRetroactivelyGiveAnOlderProducerItsDisplayStamp(_:) started.
+◇ Test case passing 1 argument kind → "ordinary" to ordinaryAndRecoveryReadsDoNotReceiveTheNewOpeningCapability(_:) started.
+◇ Test case passing 1 argument change → "allHidden" to onlyAnEntireOriginallyBoundHiddenGroupCanCrossTheCardHandoff(_:) started.
+◇ Test case passing 1 argument kind → "noProof" to ordinaryAndRecoveryReadsDoNotReceiveTheNewOpeningCapability(_:) started.
+◇ Test case passing 1 argument change → "none" to aRealQueuedClickWaitsForThePreviousSelectionAndRevalidatesBeforeItsExactHeldRead(_:) started.
+◇ Test case passing 1 argument change → "minimizedSibling" to onlyAnEntireOriginallyBoundHiddenGroupCanCrossTheCardHandoff(_:) started.
+◇ Test case passing 1 argument kind → "held" to ordinaryAndRecoveryReadsDoNotReceiveTheNewOpeningCapability(_:) started.
+◇ Test case passing 1 argument change → "revokedBinding" to aRealQueuedClickWaitsForThePreviousSelectionAndRevalidatesBeforeItsExactHeldRead(_:) started.
+◇ Test case passing 1 argument change → "newInput" to aRealQueuedClickWaitsForThePreviousSelectionAndRevalidatesBeforeItsExactHeldRead(_:) started.
+◇ Test case passing 1 argument change → "visibleSibling" to onlyAnEntireOriginallyBoundHiddenGroupCanCrossTheCardHandoff(_:) started.
+◇ Test case passing 1 argument kind → "recovering" to ordinaryAndRecoveryReadsDoNotReceiveTheNewOpeningCapability(_:) started.
+◇ Test case passing 1 argument change → "missingSibling" to onlyAnEntireOriginallyBoundHiddenGroupCanCrossTheCardHandoff(_:) started.
+◇ Test case passing 1 argument kind → "restoring" to ordinaryAndRecoveryReadsDoNotReceiveTheNewOpeningCapability(_:) started.
+◇ Test case passing 1 argument change → "systemTakeover" to aRealQueuedClickWaitsForThePreviousSelectionAndRevalidatesBeforeItsExactHeldRead(_:) started.
+◇ Test case passing 1 argument change → "unclaimedHidden" to onlyAnEntireOriginallyBoundHiddenGroupCanCrossTheCardHandoff(_:) started.
+◇ Test case passing 1 argument admitted → false to lostHideTransportMayWithdrawOnlyBeforeRustTakesTheTicket(_:) started.
+◇ Test case passing 1 argument admitted → true to lostHideTransportMayWithdrawOnlyBeforeRustTakesTheTicket(_:) started.
+◇ Test case passing 1 argument change → "badFreshLifetime" to aRealQueuedClickWaitsForThePreviousSelectionAndRevalidatesBeforeItsExactHeldRead(_:) started.
+◇ Test case passing 1 argument change → "claimedMinimized" to onlyAnEntireOriginallyBoundHiddenGroupCanCrossTheCardHandoff(_:) started.
+◇ Test case passing 1 argument change → "owner" to exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test case passing 1 argument afterHide → false to aNewerGroupCanReuseOnlyIndependentlySettledWork(_:) started.
+◇ Test case passing 1 argument change → "birth" to exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test case passing 1 argument change → "current" to anUnavailablePreflightPermitLeavesTheOriginalBadReadVisibleToManagement(_:) started.
+◇ Test case passing 1 argument afterHide → true to aNewerGroupCanReuseOnlyIndependentlySettledWork(_:) started.
+◇ Test case passing 1 argument change → "number" to exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test case passing 1 argument kind → "falseProof" to ordinaryAndRecoveryReadsDoNotReceiveTheNewOpeningCapability(_:) started.
+◇ Test case passing 1 argument kind → "noMetadata" to ordinaryAndRecoveryReadsDoNotReceiveTheNewOpeningCapability(_:) started.
+◇ Test case passing 1 argument change → "noToken" to anUnavailablePreflightPermitLeavesTheOriginalBadReadVisibleToManagement(_:) started.
+◇ Test case passing 1 argument change → "zeroBirth" to exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test case passing 1 argument change → "tokenCancellation" to anUnavailablePreflightPermitLeavesTheOriginalBadReadVisibleToManagement(_:) started.
+◇ Test case passing 1 argument change → "missingBirth" to exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test case passing 1 argument change → "otherDisplay" to exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test case passing 1 argument evidence → "ordinary" to aReaderFallbackOrAnOrdinaryRoleStillRequiresTheOriginalHostRoleRead(_:) started.
+◇ Test case passing 1 argument change → "otherHome" to exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test directoryReadsWithoutAParkedWindowOrWriterAndPreservesAlreadyVerifiedRows() started.
+◇ Test case passing 1 argument change → "zeroOwner" to exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test case passing 2 arguments change → "bystander", changeAt → 1 to coordinatedVisibilityChecksTheEntireFirstAndSecondSample(_:_:) started.
+◇ Test case passing 1 argument evidence → "unknown" to aReaderFallbackOrAnOrdinaryRoleStillRequiresTheOriginalHostRoleRead(_:) started.
+◇ Test case passing 1 argument evidence → "missingNumberFallback" to aReaderFallbackOrAnOrdinaryRoleStillRequiresTheOriginalHostRoleRead(_:) started.
+◇ Test case passing 1 argument change → "clickedMinimized" to onlyAnEntireOriginallyBoundHiddenGroupCanCrossTheCardHandoff(_:) started.
+◇ Test case passing 2 arguments change → "bystander", changeAt → 2 to coordinatedVisibilityChecksTheEntireFirstAndSecondSample(_:_:) started.
+◇ Test case passing 1 argument backend → .corner to publicAndRestoringDispatchKeepTheirOwnReadsAndReturnNoCoordinatedSample(_:) started.
+◇ Test case passing 1 argument change → "unknownMembership" to exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test case passing 2 arguments change → "focus", changeAt → 1 to coordinatedVisibilityChecksTheEntireFirstAndSecondSample(_:_:) started.
+◇ Test case passing 1 argument change → "missingRow" to exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test case passing 1 argument backend → .spaces to publicAndRestoringDispatchKeepTheirOwnReadsAndReturnNoCoordinatedSample(_:) started.
+◇ Test case passing 1 argument change → "duplicateRow" to exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test case passing 1 argument change → "multipleHomes" to exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test case passing 1 argument change → "reusedNumber" to exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test case passing 1 argument change → "none" to anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) started.
+◇ Test case passing 2 arguments change → "target", changeAt → 1 to coordinatedVisibilityChecksTheEntireFirstAndSecondSample(_:_:) started.
+◇ Test case passing 1 argument ownership → "retainedAndAuthorized" to aKnownOtherRoleNeverRemovesAnOriginalOrAuthorizedTargetFromHostChecks(_:) started.
+◇ Test case passing 1 argument change → "owner" to anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) started.
+◇ Test case passing 1 argument change → "missingMetadata" to exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test case passing 1 argument evidence → "nonstandard" to anExplicitOtherRoleFromTheExactDirectoryRowCanExcludeAnExtraSurface(_:) started.
+◇ Test case passing 1 argument evidence → "modal" to anExplicitOtherRoleFromTheExactDirectoryRowCanExcludeAnExtraSurface(_:) started.
+◇ Test case passing 2 arguments change → "target", changeAt → 2 to coordinatedVisibilityChecksTheEntireFirstAndSecondSample(_:_:) started.
+◇ Test case passing 1 argument change → "incomplete" to exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test case passing 1 argument change → "bystander" to preparedSpacesDispatchRejectsChangesDuringWorkerHealth(_:) started.
+◇ Test case passing 1 argument change → "hostRevision" to anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) started.
+◇ Test case passing 1 argument evidence → "onlyMinimizedRead" to anExplicitOtherRoleFromTheExactDirectoryRowCanExcludeAnExtraSurface(_:) started.
+◇ Test case passing 1 argument change → "unknownCompleteness" to exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test case passing 1 argument change → "generation" to anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) started.
+◇ Test case passing 1 argument change → "focus" to preparedSpacesDispatchRejectsChangesDuringWorkerHealth(_:) started.
+◇ Test case passing 1 argument change → "missingNativeEvidence" to exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) started.
+◇ Test case passing 1 argument evidence → "duplicateNumberFallback" to aReaderFallbackOrAnOrdinaryRoleStillRequiresTheOriginalHostRoleRead(_:) started.
+◇ Test case passing 1 argument evidence → "onlyFullscreenRead" to anExplicitOtherRoleFromTheExactDirectoryRowCanExcludeAnExtraSurface(_:) started.
+◇ Test case passing 1 argument change → "lifetime" to preparedSpacesDispatchRejectsChangesDuringWorkerHealth(_:) started.
+◇ Test case passing 2 arguments change → "lifetime", changeAt → 1 to coordinatedVisibilityChecksTheEntireFirstAndSecondSample(_:_:) started.
+◇ Test case passing 1 argument change → "scope" to anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) started.
+◇ Test case passing 1 argument change → "roster" to preparedSpacesDispatchRejectsChangesDuringWorkerHealth(_:) started.
+◇ Test case passing 1 argument change → "feedSession" to anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) started.
+◇ Test case passing 2 arguments change → "lifetime", changeAt → 2 to coordinatedVisibilityChecksTheEntireFirstAndSecondSample(_:_:) started.
+◇ Test case passing 1 argument change → "engineSession" to anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) started.
+◇ Test case passing 1 argument ownership → "authorized" to aKnownOtherRoleNeverRemovesAnOriginalOrAuthorizedTargetFromHostChecks(_:) started.
+◇ Test case passing 1 argument change → "home" to anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) started.
+◇ Test case passing 2 arguments change → "roster", changeAt → 1 to coordinatedVisibilityChecksTheEntireFirstAndSecondSample(_:_:) started.
+◇ Test case passing 1 argument ownership → "retained" to aKnownOtherRoleNeverRemovesAnOriginalOrAuthorizedTargetFromHostChecks(_:) started.
+◇ Test case passing 1 argument change → "topology" to anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) started.
+◇ Test case passing 1 argument change → "window" to anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) started.
+◇ Test case passing 1 argument change → "group" to anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) started.
+◇ Test case passing 2 arguments change → "roster", changeAt → 2 to coordinatedVisibilityChecksTheEntireFirstAndSecondSample(_:_:) started.
+◇ Test case passing 1 argument failure → "health" to aFailedPrimitivePreparationCannotLeakItsMetadataScopeOrIssueAWrite(_:) started.
+◇ Test case passing 1 argument change → "member" to anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) started.
+◇ Test case passing 1 argument failure → "preflight" to aFailedPrimitivePreparationCannotLeakItsMetadataScopeOrIssueAWrite(_:) started.
+◇ Test case passing 1 argument change → "input" to preparedSpacesDispatchRejectsChangesDuringWorkerHealth(_:) started.
+◇ Test utilityCallerPrioritySurvivesNativeQueueBeforeActorDelivery(duringUserAction:) started.
+◇ Test case passing 1 argument change → "memberSet" to anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) started.
+◇ Test case passing 1 argument failure → "cancelDuringAcquire" to aFailedPrimitivePreparationCannotLeakItsMetadataScopeOrIssueAWrite(_:) started.
+◇ Test case passing 1 argument failure → "freeze" to aFailedPrimitivePreparationCannotLeakItsMetadataScopeOrIssueAWrite(_:) started.
+◇ Test case passing 1 argument coordinated → true to coordinatedPreflightRemovesOnlyTheDuplicateReadBeforeWorkerHealth(_:) started.
+◇ Test case passing 1 argument coordinated → false to coordinatedPreflightRemovesOnlyTheDuplicateReadBeforeWorkerHealth(_:) started.
+◇ Test case passing 1 argument change → "originalAX" to anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) started.
+◇ Test case passing 1 argument change → "lifetime" to anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) started.
+◇ Test case passing 1 argument change → "current" to aHideCanReorderOnlyTheIncomingStackAndLateRepairStillRequiresTheOriginalIntent(_:) started.
+◇ Test case passing 1 argument change → "cancelled" to aHideCanReorderOnlyTheIncomingStackAndLateRepairStillRequiresTheOriginalIntent(_:) started.
+◇ Test case passing 2 arguments change → "focus", changeAt → 2 to coordinatedVisibilityChecksTheEntireFirstAndSecondSample(_:_:) started.
+◇ Test case passing 1 argument mode → .lostReply to missingWorkerOrGuardianAcknowledgementRetainsTheMayHaveIssuedEntry(_:) started.
+◇ Test case passing 1 argument mode → .denied to missingWorkerOrGuardianAcknowledgementRetainsTheMayHaveIssuedEntry(_:) started.
+◇ Test case passing 1 argument userMovedWindow → false to newerCardDuringReadOnlyHealthYieldsOnlyAnUnchangedRoster(_:) started.
+◇ Test case passing 1 argument userMovedWindow → true to newerCardDuringReadOnlyHealthYieldsOnlyAnUnchangedRoster(_:) started.
+◇ Test case passing 1 argument change → "revoked" to anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) started.
+◇ Test case passing 1 argument change → "superseded" to aHideCanReorderOnlyTheIncomingStackAndLateRepairStillRequiresTheOriginalIntent(_:) started.
+◇ Test rejectedSubmissionHasExactlyOneOutcome(systemOwnsLane:) started.
+◇ Test case passing 1 argument outcome → "invalidCandidate" to aColdSealCannotSurviveAConfigurationAttemptThatReturnsToAnEmptySession(_:) started.
+◇ Test case passing 1 argument outcome → "noCandidate" to aColdSealCannotSurviveAConfigurationAttemptThatReturnsToAnEmptySession(_:) started.
+◇ Test case passing 1 argument change → "other-command" to preparedSpacesDispatchCannotOutliveItsCommandAndSession(_:) started.
+◇ Test case passing 1 argument change → "later-read" to preparedSpacesDispatchCannotOutliveItsCommandAndSession(_:) started.
+◇ Test case passing 1 argument change → "freeze" to preparedSpacesDispatchCannotOutliveItsCommandAndSession(_:) started.
+◇ Test case passing 1 argument change → "focus" to theOpeningCapabilityCannotReplaceTheCompleteBaselineComparison(_:) started.
+◇ Test case passing 1 argument hasEarlierFocus → false to withdrawnHidePreservesEarlierIntentsAndTheUsersFocus(_:) started.
+◇ Test case passing 1 argument change → "release" to preparedSpacesDispatchCannotOutliveItsCommandAndSession(_:) started.
+◇ Test case passing 1 argument change → "bystander" to theOpeningCapabilityCannotReplaceTheCompleteBaselineComparison(_:) started.
+◇ Test case passing 1 argument hasEarlierFocus → true to withdrawnHidePreservesEarlierIntentsAndTheUsersFocus(_:) started.
+◇ Test case passing 1 argument change → "other-session" to preparedSpacesDispatchCannotOutliveItsCommandAndSession(_:) started.
+◇ Test case passing 1 argument change → "input" to preparedSpacesDispatchCannotOutliveItsCommandAndSession(_:) started.
+◇ Test case passing 1 argument change → "lifetime" to theOpeningCapabilityCannotReplaceTheCompleteBaselineComparison(_:) started.
+◇ Test case passing 1 argument change → "roster" to theOpeningCapabilityCannotReplaceTheCompleteBaselineComparison(_:) started.
+◇ Test case passing 1 argument mode → .uptimeOnly to onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) started.
+◇ Test case passing 1 argument mode → .wallClockOnly to onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) started.
+◇ Test case passing 1 argument mode → .beforeEntry to onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) started.
+◇ Test case passing 1 argument userMoved → false to lateGuardianReleaseUsesTheSameIntentWithoutRestoringTheWindowAgain(userMoved:) started.
+◇ Test case passing 1 argument mode → .equalWallClock to onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) started.
+◇ Test case passing 1 argument userMoved → true to lateGuardianReleaseUsesTheSameIntentWithoutRestoringTheWindowAgain(userMoved:) started.
+◇ Test case passing 1 argument mode → .equalUptime to onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) started.
+◇ Test case passing 1 argument mode → .otherSession to onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) started.
+◇ Test case passing 1 argument mode → .wrongRevision to onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) started.
+◇ Test case passing 1 argument mode → .incompleteCatalog to onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) started.
+◇ Test case passing 1 argument mode → .cappedInventory to onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) started.
+◇ Test case passing 1 argument mode → .backwardsNativeTime to onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) started.
+◇ Test case passing 1 argument mode → .futureWallClock to onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) started.
+◇ Test case passing 1 argument mode → .sessionUnavailable to onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) started.
+◇ Test case passing 1 argument mode → .epochChanged to onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) started.
+◇ Test case passing 1 argument mode → .observationStopped to onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) started.
+◇ Test case passing 1 argument mode → .actionCancelled to onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) started.
+◇ Test case passing 1 argument focusChanged → false to obstructionAfterLastHideCannotCommitActivityAndRecoveryKeepsTheReviewedBackend(focusChanged:) started.
+◇ Test case passing 1 argument mutation → "overflow" to malformedCensusCountsFailWireValidation(_:) started.
+◇ Test case passing 1 argument focusChanged → true to obstructionAfterLastHideCannotCommitActivityAndRecoveryKeepsTheReviewedBackend(focusChanged:) started.
+◇ Test case passing 1 argument mutation → "accepted-without-surface" to malformedCensusCountsFailWireValidation(_:) started.
+◇ Test case passing 1 argument mode → .afterEntry to onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) started.
+◇ Test case passing 1 argument mutation → "negative" to malformedCensusCountsFailWireValidation(_:) started.
+◇ Test case passing 1 argument mutation → "owner-partition" to malformedCensusCountsFailWireValidation(_:) started.
+◇ Test case passing 1 argument mutation → "samples" to malformedCatalogFailureFactsCannotBypassTheWireBounds(_:) started.
+◇ Test case passing 1 argument mutation → "issue-index" to malformedCatalogFailureFactsCannotBypassTheWireBounds(_:) started.
+◇ Test case passing 1 argument mutation → "role-owner" to malformedCatalogFailureFactsCannotBypassTheWireBounds(_:) started.
+◇ Test case passing 1 argument mutation → "membership-count" to malformedCatalogFailureFactsCannotBypassTheWireBounds(_:) started.
+◇ Test case passing 1 argument mutation → "membership-id" to malformedCatalogFailureFactsCannotBypassTheWireBounds(_:) started.
+◇ Test case passing 1 argument mutation → "frame" to malformedCatalogFailureFactsCannotBypassTheWireBounds(_:) started.
+◇ Test case passing 1 argument unmanaged → false to explicitSpacesSelectionCanStartFromDesktopOrAnUnmanagedWindow(_:) started.
+◇ Test case passing 1 argument unmanaged → true to explicitSpacesSelectionCanStartFromDesktopOrAnUnmanagedWindow(_:) started.
+◇ Test case passing 1 argument ordinary → false to idleResamplingNeverClassifiesTheUnknownNewcomerOrCertifiesTheHiddenOriginal(ordinary:) started.
+◇ Test case passing 1 argument ordinary → true to idleResamplingNeverClassifiesTheUnknownNewcomerOrCertifiesTheHiddenOriginal(ordinary:) started.
+◇ Test case passing 1 argument change → "incomplete" to theOnlyReplacementMustBeCompleteLaterAndKeepKnownEvidence(_:) started.
+◇ Test case passing 1 argument change → "wallBoundary" to theOnlyReplacementMustBeCompleteLaterAndKeepKnownEvidence(_:) started.
+◇ Test case passing 1 argument change → "nativeBoundary" to theOnlyReplacementMustBeCompleteLaterAndKeepKnownEvidence(_:) started.
+◇ Test case passing 1 argument change → "scope" to theOnlyReplacementMustBeCompleteLaterAndKeepKnownEvidence(_:) started.
+◇ Test case passing 1 argument change → "display" to theOnlyReplacementMustBeCompleteLaterAndKeepKnownEvidence(_:) started.
+◇ Test case passing 1 argument change → "retainedFrame" to theOnlyReplacementMustBeCompleteLaterAndKeepKnownEvidence(_:) started.
+◇ Test case passing 1 argument change → "newOwner" to theOnlyReplacementMustBeCompleteLaterAndKeepKnownEvidence(_:) started.
+◇ Test case passing 1 argument change → "retainedMembership" to theOnlyReplacementMustBeCompleteLaterAndKeepKnownEvidence(_:) started.
+◇ Test case passing 1 argument change → "newBirth" to theOnlyReplacementMustBeCompleteLaterAndKeepKnownEvidence(_:) started.
+◇ Test case passing 1 argument change → "newFrame" to theOnlyReplacementMustBeCompleteLaterAndKeepKnownEvidence(_:) started.
+◇ Test case passing 1 argument unknown → false to anUnboundMembershipConflictIsNotErasedWhenItsRowDisappears(unknown:) started.
+◇ Test case passing 1 argument lostAfterRead → false to currentSelectionMustSurviveBothSidesOfTheOnlyFreshRead(lostAfterRead:) started.
+◇ Test case passing 1 argument lostAfterRead → true to currentSelectionMustSurviveBothSidesOfTheOnlyFreshRead(lostAfterRead:) started.
+◇ Test case passing 1 argument unknown → true to anUnboundMembershipConflictIsNotErasedWhenItsRowDisappears(unknown:) started.
+◇ Test case passing 1 argument change → "readonlyMissing" to aRetainedConflictCannotDisappearBehindResampling(_:) started.
+◇ Test case passing 1 argument change → "readonlyFrame" to aRetainedConflictCannotDisappearBehindResampling(_:) started.
+◇ Test case passing 1 argument change → "readonlyOwner" to aRetainedConflictCannotDisappearBehindResampling(_:) started.
+◇ Test case passing 1 argument change → "missingFacts" to missingOrConflictingFailureFactsCannotStartAnotherRead(_:) started.
+◇ Test case passing 1 argument change → "firstPresent" to missingOrConflictingFailureFactsCannotStartAnotherRead(_:) started.
+◇ Test case passing 1 argument newSurface → false to aHeldPreparationUsesOneWholeNewDirectoryAndKeepsTheHiddenOriginal(newSurface:) started.
+◇ Test case passing 1 argument change → "sameRevision" to theOnlyReplacementMustBeCompleteLaterAndKeepKnownEvidence(_:) started.
+◇ Test case passing 1 argument newSurface → true to aHeldPreparationUsesOneWholeNewDirectoryAndKeepsTheHiddenOriginal(newSurface:) started.
+◇ Test case passing 1 argument change → "retainedNumber" to missingOrConflictingFailureFactsCannotStartAnotherRead(_:) started.
+◇ Test case passing 1 argument change → "visibleMissing" to aRetainedConflictCannotDisappearBehindResampling(_:) started.
+◇ Test case passing 1 argument change → "hiddenOwner" to aRetainedConflictCannotDisappearBehindResampling(_:) started.
+◇ Test case passing 1 argument change → "hiddenVisible" to aRetainedConflictCannotDisappearBehindResampling(_:) started.
+◇ Test case passing 1 argument change → "knownNewOrdinary" to aRetainedConflictCannotDisappearBehindResampling(_:) started.
+◇ Test case passing 1 argument change → "unknownBirth" to missingOrConflictingFailureFactsCannotStartAnotherRead(_:) started.
+◇ Test case passing 1 argument change → "knownRole" to missingOrConflictingFailureFactsCannotStartAnotherRead(_:) started.
+◇ Test case passing 1 argument change → "readonlyBirth" to aRetainedConflictCannotDisappearBehindResampling(_:) started.
+◇ Test case passing 1 argument change → "knownMembership" to missingOrConflictingFailureFactsCannotStartAnotherRead(_:) started.
+◇ Test case passing 1 argument ordinary → false to aCompleteReplacementExposesANewOrdinaryWindowToTheOriginalRoster(ordinary:) started.
+◇ Test case passing 1 argument change → "otherIssue" to missingOrConflictingFailureFactsCannotStartAnotherRead(_:) started.
+◇ Test case passing 1 argument change → "cappedIssues" to missingOrConflictingFailureFactsCannotStartAnotherRead(_:) started.
+◇ Test case passing 1 argument change → "extraFacts" to missingOrConflictingFailureFactsCannotStartAnotherRead(_:) started.
+◇ Test case passing 1 argument change → "visibleMembership" to aRetainedConflictCannotDisappearBehindResampling(_:) started.
+◇ Test case passing 1 argument change → "revision" to anIdleReplacementKeepsTheOriginalContextAndAllKnownIdentities(_:) started.
+◇ Test case passing 1 argument change → "bad" to anIdleReplacementKeepsTheOriginalContextAndAllKnownIdentities(_:) started.
+◇ Test case passing 1 argument change → "session" to anIdleReplacementKeepsTheOriginalContextAndAllKnownIdentities(_:) started.
+◇ Test case passing 1 argument change → "space" to anIdleReplacementKeepsTheOriginalContextAndAllKnownIdentities(_:) started.
+◇ Test case passing 1 argument change → "readonlyNumber" to missingOrConflictingFailureFactsCannotStartAnotherRead(_:) started.
+◇ Test case passing 1 argument cancel → false to failureOrCancellationDrainsNativeReadsBeforeReturningAndStopsTheQueue(_:) started.
+◇ Test case passing 1 argument ordinary → true to aCompleteReplacementExposesANewOrdinaryWindowToTheOriginalRoster(ordinary:) started.
+◇ Test case passing 1 argument change → "readonlyFrame" to anIdleReplacementKeepsTheOriginalContextAndAllKnownIdentities(_:) started.
+◇ Test case passing 1 argument change → "newBirth" to anIdleReplacementKeepsTheOriginalContextAndAllKnownIdentities(_:) started.
+◇ Test case passing 1 argument action → "oversize" to malformedFrameCannotBeConsumedByTheNextRequest(_:) started.
+◇ Test case passing 1 argument action → "truncated" to malformedFrameCannotBeConsumedByTheNextRequest(_:) started.
+◇ Test case passing 1 argument change → "newFrame" to anIdleReplacementKeepsTheOriginalContextAndAllKnownIdentities(_:) started.
+◇ Test case passing 1 argument change → "visibleMissing" to anIdleReplacementKeepsTheOriginalContextAndAllKnownIdentities(_:) started.
+◇ Test case passing 1 argument change → "topology" to anIdleReplacementKeepsTheOriginalContextAndAllKnownIdentities(_:) started.
+◇ Test case passing 1 argument change → "unprovenFailure" to absenceOfARealColdSealOrTypedFailureNeverStages(_:) started.
+◇ Test case passing 1 argument change → "lostBeforeStage" to absenceOfARealColdSealOrTypedFailureNeverStages(_:) started.
+◇ Test case passing 1 argument change → "complete" to rebindingStillNeedsItsTwoOriginalPhysicalPassesAndCannotReuseColdStaging(_:) started.
+◇ Test case passing 1 argument change → "incomplete" to oneNewReadCannotHideASecondFailureOrLostOriginalContext(_:) started.
+◇ Test case passing 1 argument change → "missing" to oneNewReadCannotHideASecondFailureOrLostOriginalContext(_:) started.
+◇ Test case passing 1 argument change → "oldWallSample" to oneNewReadCannotHideASecondFailureOrLostOriginalContext(_:) started.
+◇ Test case passing 1 argument change → "oldNativeSample" to oneNewReadCannotHideASecondFailureOrLostOriginalContext(_:) started.
+◇ Test case passing 1 argument change → "noController" to absenceOfARealColdSealOrTypedFailureNeverStages(_:) started.
+◇ Test case passing 1 argument change → "newOwner" to anIdleReplacementKeepsTheOriginalContextAndAllKnownIdentities(_:) started.
+◇ Test case passing 1 argument change → "changedIdentity" to oneNewReadCannotHideASecondFailureOrLostOriginalContext(_:) started.
+◇ Test case passing 1 argument change → "newOrdinaryGroup" to oneNewReadCannotHideASecondFailureOrLostOriginalContext(_:) started.
+◇ Test case passing 1 argument change → "regrouped" to oneNewReadCannotHideASecondFailureOrLostOriginalContext(_:) started.
+◇ Test case passing 1 argument change → "closingIncomplete" to rebindingStillNeedsItsTwoOriginalPhysicalPassesAndCannotReuseColdStaging(_:) started.
+◇ Test case passing 1 argument cancel → true to failureOrCancellationDrainsNativeReadsBeforeReturningAndStopsTheQueue(_:) started.
+◇ Test case passing 1 argument change → "gone" to theReplacementNeverReusesAnExtraNumberForAnotherIdentity(_:) started.
+◇ Test case passing 1 argument change → "intentLost" to oneNewReadCannotHideASecondFailureOrLostOriginalContext(_:) started.
+◇ Test case passing 1 argument change → "hostInvalidated" to oneNewReadCannotHideASecondFailureOrLostOriginalContext(_:) started.
+◇ Test case passing 1 argument change → "same" to theReplacementNeverReusesAnExtraNumberForAnotherIdentity(_:) started.
+◇ Test case passing 1 argument change → "epochChanged" to oneNewReadCannotHideASecondFailureOrLostOriginalContext(_:) started.
+◇ Test case passing 1 argument change → "none" to onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) started.
+◇ Test case passing 1 argument change → "changedBirth" to theReplacementNeverReusesAnExtraNumberForAnotherIdentity(_:) started.
+◇ Test case passing 1 argument change → "missingDetail" to onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) started.
+◇ Test case passing 1 argument change → "changedFrame" to theReplacementNeverReusesAnExtraNumberForAnotherIdentity(_:) started.
+◇ Test case passing 1 argument change → "bareRoster" to onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) started.
+◇ Test case passing 1 argument change → "duplicateDetail" to onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) started.
+◇ Test case passing 1 argument change → "hadFirst" to onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) started.
+◇ Test case passing 1 argument changedHome → false to cappedInventoryKeepsTheReadOnlyCardOnlyOnItsVerifiedDesktop(changedHome:) started.
+◇ Test case passing 1 argument change → "missingBirth" to onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) started.
+◇ Test case passing 1 argument changedHome → true to cappedInventoryKeepsTheReadOnlyCardOnlyOnItsVerifiedDesktop(changedHome:) started.
+◇ Test case passing 1 argument change → "roleAlreadyRead" to onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) started.
+◇ Test case passing 1 argument change → "membershipKnown" to onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) started.
+◇ Test case passing 1 argument change → "smallFrame" to onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) started.
+◇ Test case passing 1 argument change → "protectedNumber" to onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) started.
+◇ Test case passing 1 argument change → "rowAlreadyPresent" to onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) started.
+◇ Test case passing 1 argument change → "missingCensus" to onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) started.
+◇ Test case passing 1 argument change → "concurrentRemoval" to onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) started.
+◇ Test case passing 1 argument change → "unaccountedAddition" to onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) started.
+◇ Test case passing 1 argument change → "anotherIssue" to onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) started.
+◇ Test case passing 1 argument change → "changedProtectedBirth" to onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) started.
+◇ Test case passing 1 argument firstComplete → true to aTokenCannotProtectAnotherFailureAfterItsFirstCompleteOrStagedRead(firstComplete:) started.
+◇ Test case passing 1 argument latePublisher → true to sharedPendingFailureCannotMutateOrReplayOverTheFreshDirectory(latePublisher:) started.
+◇ Test case passing 1 argument latePublisher → false to sharedPendingFailureCannotMutateOrReplayOverTheFreshDirectory(latePublisher:) started.
+◇ Test case passing 1 argument change → "cancelledBeforeReply" to cancellationOrLostInitialAuthorityPublishesTheFailureNormally(_:) started.
+◇ Test case passing 1 argument change → "intent" to cancellationOrLostInitialAuthorityPublishesTheFailureNormally(_:) started.
+◇ Test case passing 1 argument change → "incomplete" to aFreshDirectoryMustBeCompleteLaterAndPreserveTheRetainedContext(_:) started.
+◇ Test case passing 1 argument change → "cancelledDuringEligibility" to cancellationOrLostInitialAuthorityPublishesTheFailureNormally(_:) started.
+◇ Test case passing 1 argument change → "bindings" to cancellationOrLostInitialAuthorityPublishesTheFailureNormally(_:) started.
+◇ Test case passing 1 argument change → "sameRevision" to aFreshDirectoryMustBeCompleteLaterAndPreserveTheRetainedContext(_:) started.
+◇ Test case passing 1 argument withExtra → true to aKnownNonordinarySurfaceCanDisappearOrReturnWithCompleteHomeMembership(withExtra:) started.
+◇ Test case passing 1 argument change → "before" to theSpecificPreflightMustRemainCurrentAcrossTheOnlyAwait(_:) started.
+◇ Test case passing 1 argument change → "wallBoundary" to aFreshDirectoryMustBeCompleteLaterAndPreserveTheRetainedContext(_:) started.
+◇ Test case passing 1 argument change → "nativeBoundary" to aFreshDirectoryMustBeCompleteLaterAndPreserveTheRetainedContext(_:) started.
+◇ Test case passing 1 argument failure → "incomplete" to aNewBadOrMissingProducerOutcomeCannotBorrowThePreviousGoodObservation(_:) started.
+◇ Test case passing 1 argument firstComplete → false to aTokenCannotProtectAnotherFailureAfterItsFirstCompleteOrStagedRead(firstComplete:) started.
+◇ Test case passing 1 argument change → "topology" to aFreshDirectoryMustBeCompleteLaterAndPreserveTheRetainedContext(_:) started.
+◇ Test case passing 1 argument failure → "capped" to aNewBadOrMissingProducerOutcomeCannotBorrowThePreviousGoodObservation(_:) started.
+◇ Test case passing 1 argument change → "space" to aFreshDirectoryMustBeCompleteLaterAndPreserveTheRetainedContext(_:) started.
+◇ Test case passing 1 argument failure → "missing" to aNewBadOrMissingProducerOutcomeCannotBorrowThePreviousGoodObservation(_:) started.
+◇ Test case passing 1 argument failure → "wrongSession" to aNewBadOrMissingProducerOutcomeCannotBorrowThePreviousGoodObservation(_:) started.
+◇ Test case passing 1 argument change → "missing" to aFreshDirectoryMustBeCompleteLaterAndPreserveTheRetainedContext(_:) started.
+◇ Test case passing 1 argument failure → "stale" to aNewBadOrMissingProducerOutcomeCannotBorrowThePreviousGoodObservation(_:) started.
+◇ Test case passing 1 argument change → "during" to theSpecificPreflightMustRemainCurrentAcrossTheOnlyAwait(_:) started.
+◇ Test case passing 1 argument change → "retainedFrame" to aFreshDirectoryMustBeCompleteLaterAndPreserveTheRetainedContext(_:) started.
+◇ Test case passing 1 argument change → "cancelled" to theSpecificPreflightMustRemainCurrentAcrossTheOnlyAwait(_:) started.
+◇ Test case passing 1 argument failure → "sessionLost" to aNewBadOrMissingProducerOutcomeCannotBorrowThePreviousGoodObservation(_:) started.
+◇ Test case passing 1 argument change → "retainedBirth" to aFreshDirectoryMustBeCompleteLaterAndPreserveTheRetainedContext(_:) started.
+◇ Test case passing 1 argument change → "visibleMissing" to aFreshDirectoryMustBeCompleteLaterAndPreserveTheRetainedContext(_:) started.
+◇ Test case passing 1 argument change → "extraOrdinary" to aFreshDirectoryMustBeCompleteLaterAndPreserveTheRetainedContext(_:) started.
+◇ Test case passing 1 argument change → "extraMembership" to aFreshDirectoryMustBeCompleteLaterAndPreserveTheRetainedContext(_:) started.
+◇ Test case passing 1 argument change → "retained" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "pid" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "birth" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "session" to aChangedOwnerDirectoryOrRetainedRowCannotUseThisOpening(_:) started.
+◇ Test case passing 1 argument change → "extraBirth" to aFreshDirectoryMustBeCompleteLaterAndPreserveTheRetainedContext(_:) started.
+◇ Test case passing 1 argument change → "cancel" to interruptedDrainReopensAdmissionAndCannotGrantTheOldScope(_:) started.
+◇ Test case passing 1 argument change → "missingOwner" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "missingFirst" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "epoch" to interruptedDrainReopensAdmissionAndCannotGrantTheOldScope(_:) started.
+◇ Test case passing 1 argument incomplete → false to anAdmittedProducerAndItsLatePublisherDrainWithoutDroppingTheOutcome(incomplete:) started.
+◇ Test case passing 1 argument withExtra → false to aKnownNonordinarySurfaceCanDisappearOrReturnWithCompleteHomeMembership(withExtra:) started.
+◇ Test case passing 1 argument change → "space" to aChangedOwnerDirectoryOrRetainedRowCannotUseThisOpening(_:) started.
+◇ Test case passing 1 argument change → "current" to interruptedDrainReopensAdmissionAndCannotGrantTheOldScope(_:) started.
+◇ Test case passing 1 argument change → "frame" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument incomplete → true to anAdmittedProducerAndItsLatePublisherDrainWithoutDroppingTheOutcome(incomplete:) started.
+◇ Test case passing 1 argument change → "unknownNumber" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "topology" to aChangedOwnerDirectoryOrRetainedRowCannotUseThisOpening(_:) started.
+◇ Test case passing 1 argument reenableWhileBusy → false to aSystemEpochChangeOpensTheGateWithoutRevivingTheSameActiveJob(reenableWhileBusy:) started.
+◇ Test case passing 1 argument change → "complete" to aChangedOwnerDirectoryOrRetainedRowCannotUseThisOpening(_:) started.
+◇ Test case passing 1 argument change → "missingRole" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "stale" to aChangedOwnerDirectoryOrRetainedRowCannotUseThisOpening(_:) started.
+◇ Test case passing 1 argument change → "authorized" to aChangedOwnerDirectoryOrRetainedRowCannotUseThisOpening(_:) started.
+◇ Test case passing 1 argument change → "unknownRole" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "nilAttributes" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "duplicateNumber" to aChangedOwnerDirectoryOrRetainedRowCannotUseThisOpening(_:) started.
+◇ Test case passing 1 argument change → "partialRoles" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "visibleMissing" to aChangedOwnerDirectoryOrRetainedRowCannotUseThisOpening(_:) started.
+◇ Test case passing 1 argument change → "multipleMembership" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "unknownMembership" to aChangedOwnerDirectoryOrRetainedRowCannotUseThisOpening(_:) started.
+◇ Test case passing 1 argument change → "retainedFrame" to aChangedOwnerDirectoryOrRetainedRowCannotUseThisOpening(_:) started.
+◇ Test case passing 1 argument change → "unavailable" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "wrongIssue" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "foreign" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument fails → false to everyActualJobExitReleasesItsGateWithoutNeedingAnInitialCompletion(fails:) started.
+◇ Test case passing 1 argument incomplete → true to anAlreadyAdmittedObserverStillPublishesAndDrainsBeforeForegroundOwnership(incomplete:) started.
+◇ Test case passing 1 argument change → "anotherIssue" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument incomplete → false to anAlreadyAdmittedObserverStillPublishesAndDrainsBeforeForegroundOwnership(incomplete:) started.
+◇ Test case passing 1 argument change → "background" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument fails → true to everyActualJobExitReleasesItsGateWithoutNeedingAnInitialCompletion(fails:) started.
+◇ Test case passing 1 argument change → "duplicateFacts" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "censusChanged" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "missingFacts" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "stage" to aChangedOwnerDirectoryOrRetainedRowCannotUseThisOpening(_:) started.
+◇ Test case passing 1 argument kind → "default" to onlyAnExplicitStageJobWithAnInitialObservationGetsTheLongerGate(_:) started.
+◇ Test case passing 1 argument position → "touchingBottom" to aMemberWithoutVisibleAreaKeepsTheUnplacedMenuPath(position:) started.
+◇ Test case passing 1 argument position → "outside" to aMemberWithoutVisibleAreaKeepsTheUnplacedMenuPath(position:) started.
+◇ Test case passing 1 argument kind → "explicitOff" to onlyAnExplicitStageJobWithAnInitialObservationGetsTheLongerGate(_:) started.
+◇ Test case passing 1 argument change → "ordinary" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument kind → "nonStage" to onlyAnExplicitStageJobWithAnInitialObservationGetsTheLongerGate(_:) started.
+◇ Test case passing 1 argument reenableWhileBusy → true to aSystemEpochChangeOpensTheGateWithoutRevivingTheSameActiveJob(reenableWhileBusy:) started.
+◇ Test case passing 1 argument change → "knownRight" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument position → "touchingRight" to aMemberWithoutVisibleAreaKeepsTheUnplacedMenuPath(position:) started.
+◇ Test case passing 1 argument change → "missingCensus" to unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument edge → "right" to aVisibleMemberBoundsItsButtonWithoutResizingItsFullPicture(edge:) started.
+◇ Test case passing 1 argument clock → "wall" to aLaterRevisionMustAlsoHaveBegunAfterTheSecondReadBoundary(_:) started.
+◇ Test case passing 1 argument edge → "allEdges" to aVisibleMemberBoundsItsButtonWithoutResizingItsFullPicture(edge:) started.
+◇ Test case passing 1 argument failure → "incomplete" to aFailedSecondReadCannotKeepOldManagementOrAskForAThird(_:) started.
+◇ Test aNewerNoticeDiscardsTheOldReadAndNeverAdvancesItsSibling() started.
+◇ Test case passing 1 argument kind → "noInitial" to onlyAnExplicitStageJobWithAnInitialObservationGetsTheLongerGate(_:) started.
+◇ Test case passing 1 argument kind → "neither" to onlyAnExplicitStageJobWithAnInitialObservationGetsTheLongerGate(_:) started.
+◇ Test registersOnlyCurrentUnambiguousOrdinaryWindowIdentities() started.
+◇ Test case passing 1 argument failure → "rejected" to aFailedSecondReadCannotKeepOldManagementOrAskForAThird(_:) started.
+◇ Test boundsProcessAndWindowRegistrationsInCallerOrder() started.
+◇ Test case passing 1 argument failure → "current" to aFailedSecondReadCannotKeepOldManagementOrAskForAThird(_:) started.
+◇ Test case passing 1 argument failure → "owner-incomplete" to aFailedSecondReadCannotKeepOldManagementOrAskForAThird(_:) started.
+◇ Test case passing 1 argument failure → "owner-missing" to aFailedSecondReadCannotKeepOldManagementOrAskForAThird(_:) started.
+◇ Test case passing 1 argument absent → "prepared" to anOpenObserverAdmissionIsNotAnIdleOwnerProof(_:) started.
+◇ Test case passing 1 argument absent → "noOwner" to anOpenObserverAdmissionIsNotAnIdleOwnerProof(_:) started.
+◇ Test case passing 1 argument edge → "inside" to aVisibleMemberBoundsItsButtonWithoutResizingItsFullPicture(edge:) started.
+◇ Test case passing 1 argument failure → "missing" to aFailedSecondReadCannotKeepOldManagementOrAskForAThird(_:) started.
+◇ Test case passing 1 argument change → "owner" to losingCurrentBeforeTheSecondReadOnlyRevokesTheSameOwner(_:) started.
+◇ Test case passing 1 argument change → "sequence" to anExistingOrSpecializedWitnessNeverRetries(_:) started.
+◇ Test case passing 1 argument change → "bindings" to anExistingOrSpecializedWitnessNeverRetries(_:) started.
+◇ Test case passing 1 argument issues → [] to otherOrPotentiallyTruncatedIssuesCannotAuthorizeARetry(_:) started.
+◇ Test case passing 1 argument change → "claims" to anExistingOrSpecializedWitnessNeverRetries(_:) started.
+◇ Test case passing 1 argument clock → "native" to aLaterRevisionMustAlsoHaveBegunAfterTheSecondReadBoundary(_:) started.
+◇ Test case passing 1 argument change → "enrolled" to anExistingOrSpecializedWitnessNeverRetries(_:) started.
+◇ Test case passing 1 argument issues → ["windowIdentityOrBounds:pid=614,window=86"] to otherOrPotentiallyTruncatedIssuesCannotAuthorizeARetry(_:) started.
+◇ Test case passing 1 argument issues → ["windowRosterChanged", "backgroundRosterIncomplete"] to otherOrPotentiallyTruncatedIssuesCannotAuthorizeARetry(_:) started.
+◇ Test case passing 1 argument change → "specialized" to anExistingOrSpecializedWitnessNeverRetries(_:) started.
+◇ Test case passing 1 argument issues → ["windowRosterChanged", "membershipDisplayMismatch:pid=614,window=86"] to otherOrPotentiallyTruncatedIssuesCannotAuthorizeARetry(_:) started.
+◇ Test case passing 1 argument issues → ["windowRosterChanged", "nativeInventoryUnavailable"] to otherOrPotentiallyTruncatedIssuesCannotAuthorizeARetry(_:) started.
+◇ Test case passing 1 argument change → "missingCensus" to anIdleObservationRequiresOnlyAdditionsAndEveryNewcomerFact(_:) started.
+◇ Test case passing 1 argument issues → ["windowRosterChanged", "windowIdentityOrBounds:pid=614,window=53"] to otherOrPotentiallyTruncatedIssuesCannotAuthorizeARetry(_:) started.
+◇ Test case passing 1 argument change → "topology" to aFreshResponseCannotChangeIdentityScopeTargetOrTheSamplingBoundary(_:) started.
+◇ Test case passing 1 argument change → "scope" to aFreshResponseCannotChangeIdentityScopeTargetOrTheSamplingBoundary(_:) started.
+◇ Test case passing 1 argument change → "zeroNewcomers" to anIdleObservationRequiresOnlyAdditionsAndEveryNewcomerFact(_:) started.
+◇ Test case passing 1 argument change → "session" to aLostInitialContextCannotRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "oneAddedOneRemoved" to anIdleObservationRequiresOnlyAdditionsAndEveryNewcomerFact(_:) started.
+◇ Test case passing 1 argument change → "navigation" to losingCurrentBeforeTheSecondReadOnlyRevokesTheSameOwner(_:) started.
+◇ Test case passing 1 argument issues → ["windowRosterChanged", "windowIdentityOrBounds:pid=0,window=86"] to otherOrPotentiallyTruncatedIssuesCannotAuthorizeARetry(_:) started.
+◇ Test case passing 1 argument issues → ["windowRosterChanged", "windowIdentityOrBounds:pid=614,window=86,extra=1"] to otherOrPotentiallyTruncatedIssuesCannotAuthorizeARetry(_:) started.
+◇ Test case passing 1 argument change → "topology" to aLostInitialContextCannotRequestAnotherDirectory(_:) started.
+◇ Test aCompletedCurrentPollIsConsumedBeforeTheOldObservationExpires() started.
+◇ Test case passing 1 argument change → "space" to aLostInitialContextCannotRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "twoAddedOneRemoved" to anIdleObservationRequiresOnlyAdditionsAndEveryNewcomerFact(_:) started.
+◇ Test case passing 1 argument issues → ["windowRosterChanged", "windowRosterChanged"] to otherOrPotentiallyTruncatedIssuesCannotAuthorizeARetry(_:) started.
+◇ Test case passing 1 argument change → "stale" to aLostInitialContextCannotRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "permission" to aLostInitialContextCannotRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument beforeItFinishes → false to anOldStagedObserverCannotRevokeANewerProducer(beforeItFinishes:) started.
+◇ Test case passing 1 argument change → "oneAddedTwoRemoved" to anIdleObservationRequiresOnlyAdditionsAndEveryNewcomerFact(_:) started.
+◇ Test case passing 1 argument change → "session" to aFreshResponseCannotChangeIdentityScopeTargetOrTheSamplingBoundary(_:) started.
+◇ Test case passing 1 argument edge → "leftAndTop" to aVisibleMemberBoundsItsButtonWithoutResizingItsFullPicture(edge:) started.
+◇ Test case passing 1 argument change → "complete" to aLostInitialContextCannotRequestAnotherDirectory(_:) started.
+◇ Test case passing 1 argument change → "extraIssue" to anIdleObservationRequiresOnlyAdditionsAndEveryNewcomerFact(_:) started.
+◇ Test case passing 1 argument change → "firstPresent" to anIdleObservationRequiresOnlyAdditionsAndEveryNewcomerFact(_:) started.
+◇ Test case passing 1 argument change → "identity" to aFreshResponseCannotChangeIdentityScopeTargetOrTheSamplingBoundary(_:) started.
+◇ Test case passing 1 argument beforeItFinishes → true to anOldStagedObserverCannotRevokeANewerProducer(beforeItFinishes:) started.
+◇ Test case passing 1 argument change → "display" to aFreshResponseCannotChangeIdentityScopeTargetOrTheSamplingBoundary(_:) started.
+◇ Test case passing 1 argument change → "membership" to aFreshResponseCannotChangeIdentityScopeTargetOrTheSamplingBoundary(_:) started.
+◇ Test case passing 1 argument change → "missingAuthorized" to aFreshResponseCannotChangeIdentityScopeTargetOrTheSamplingBoundary(_:) started.
+◇ Test case passing 1 argument change → "targetFrame" to aFreshResponseCannotChangeIdentityScopeTargetOrTheSamplingBoundary(_:) started.
+◇ Test case passing 1 argument change → "wallBefore" to aFreshResponseCannotChangeIdentityScopeTargetOrTheSamplingBoundary(_:) started.
+◇ Test case passing 1 argument change → "retainedNumber" to anIdleObservationRequiresOnlyAdditionsAndEveryNewcomerFact(_:) started.
+◇ Test case passing 1 argument change → "wallEqual" to aFreshResponseCannotChangeIdentityScopeTargetOrTheSamplingBoundary(_:) started.
+◇ Test case passing 1 argument change → "nativeBefore" to aFreshResponseCannotChangeIdentityScopeTargetOrTheSamplingBoundary(_:) started.
+◇ Test case passing 1 argument change → "nativeEqual" to aFreshResponseCannotChangeIdentityScopeTargetOrTheSamplingBoundary(_:) started.
+◇ Test case passing 1 argument change → "unexplainedAddition" to anIdleObservationRequiresOnlyAdditionsAndEveryNewcomerFact(_:) started.
+◇ Test case passing 1 argument change → "intent" to theOriginalSelectionAndUnenrolledStateMustSurviveTheAwait(_:) started.
+◇ Test case passing 1 argument change → "sequence" to theOriginalSelectionAndUnenrolledStateMustSurviveTheAwait(_:) started.
+◇ Test case passing 1 argument change → "bindings" to theOriginalSelectionAndUnenrolledStateMustSurviveTheAwait(_:) started.
+◇ Test case passing 1 argument change → "specialized" to theOriginalSelectionAndUnenrolledStateMustSurviveTheAwait(_:) started.
+◇ Test case passing 1 argument issues → ["windowRosterChanged", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86", "windowIdentityOrBounds:pid=614,window=86"] to otherOrPotentiallyTruncatedIssuesCannotAuthorizeARetry(_:) started.
+✔ Test listedDesktopMustReferToItselfExactlyOnceWithoutBecomingAnOrdinaryWindow() passed after 0.025 seconds.
+◇ Test case passing 1 argument change → "context" to losingCurrentBeforeTheSecondReadOnlyRevokesTheSameOwner(_:) started.
+✔ Test retainedBindingStillRejectsVisibleModalFullscreenUnknownOrUnrelatedElements() passed after 0.025 seconds.
+✔ Test miniaturizedOriginalKeepsItsFrameWithoutAdmittingANewDialog() passed after 0.025 seconds.
+✔ Test returnCanBeVerifiedOnAnotherDesktopButRequiresTheOriginalOrdinaryHome() passed after 0.025 seconds.
+◇ Test case passing 1 argument change → "enrolled" to theOriginalSelectionAndUnenrolledStateMustSurviveTheAwait(_:) started.
+✔ Test onlyAnIncompleteYellowButtonTransactionMayRemainNativelyMinimized() passed after 0.025 seconds.
+✔ Test currentWorkerCannotBeMistakenForAnExitedGeneration() passed after 0.025 seconds.
+✔ Test desktopRequiresPositiveNonWindowStructureAndACompleteOrdinaryWindowList() passed after 0.025 seconds.
+◇ Test case passing 1 argument change → "cancelled" to theOriginalSelectionAndUnenrolledStateMustSurviveTheAwait(_:) started.
+◇ Test case passing 1 argument change → "claims" to theOriginalSelectionAndUnenrolledStateMustSurviveTheAwait(_:) started.
+✔ Test systemHandoffUsesExactAXLayoutAndBidirectionalHomeMembershipWithoutFocusOrCGTransforms() passed after 0.025 seconds.
+✔ Test differencesNameOnlyChangedFieldsAndBoundTheirTraversal() passed after 0.026 seconds.
+◇ Test case passing 1 argument change → "none" to aCurrentClickRebindsEveryLiveGroupOnlyAfterTwoUnchangedPhysicalReads(change:) started.
+◇ Test linkedABIRequiresLivePerWindowReadbackAndPassesOtherEvents() started.
+✔ Test eachWriteRequiresTheSameOrdinarySpaceUUIDCurrentDisplayAndExclusiveMember() passed after 0.025 seconds.
+◇ Test case passing 1 argument change → "sameRevision" to aFreshResponseCannotChangeIdentityScopeTargetOrTheSamplingBoundary(_:) started.
+◇ Test case passing 1 argument change → "unselectedFrame" to aCurrentClickRebindsEveryLiveGroupOnlyAfterTwoUnchangedPhysicalReads(change:) started.
+◇ Test case passing 1 argument change → "newInputDuringRead" to aCurrentClickRebindsEveryLiveGroupOnlyAfterTwoUnchangedPhysicalReads(change:) started.
+◇ Test case passing 1 argument duringUserAction → false to utilityCallerPrioritySurvivesNativeQueueBeforeActorDelivery(duringUserAction:) started.
+✔ Test orderingEvidenceNeverConvertsMissingMalformedOrDuplicateNumbersToAbsence() passed after 0.024 seconds.
+✔ Test rosterRequiresOrderingIndependentlyOfSpaceMembership() passed after 0.024 seconds.
+◇ Test case passing 1 argument systemOwnsLane → false to rejectedSubmissionHasExactlyOneOutcome(systemOwnsLane:) started.
+✔ Test ordinaryCandidatesPreserveDisplayAndUnfilteredRecordOrder() passed after 0.024 seconds.
+✔ Test stableStageStripCGDoesNotReplaceTheLogicalWindowFrame() passed after 0.024 seconds.
+✔ Test onlyValidatedOrdinaryUUIDsCanIdentifyARecordAcrossVisits() passed after 0.024 seconds.
+✔ Test aNewNativeMinimizedStageNeedsItsExactLiveStripItemAndListedOwner() passed after 0.026 seconds.
+✔ Test unknownDisplayMalformedCurrentAndReusedIDsRejectInventory() passed after 0.024 seconds.
+✔ Test unplacedSurfaceNeedsTwoEmptyInclusiveReadsAndCompleteNegativeOrdering() passed after 0.024 seconds.
+✔ Test windowDisplayNeedsStableOwnershipAcrossSamplesAndUnambiguousTies() passed after 0.025 seconds.
+✔ Test aHomeWindowAndAnEmptyWALCannotSubstituteForTheExactWorkerTerminal() passed after 0.026 seconds.
+✔ Test aMissingManagedRowIsNotEvidenceThatAHiddenSpaceWasDestroyed() passed after 0.025 seconds.
+✔ Test hiddenCatalogueExclusionNeedsBothDirectionsOutsideEveryManagedSpace() passed after 0.024 seconds.
+✔ Test hiddenCatalogueExclusionCannotHideVisibleChangingOrUnmeasuredRows() passed after 0.025 seconds.
+✔ Test absentAppKitNumberNeedsBothSpaceDirectionsAndExactSurfaceOwner() passed after 0.025 seconds.
+✔ Test membershipKeepsMultipleIDsAndEmptyOrInvalidIsUnknown() passed after 0.025 seconds.
+✔ Test differentBootRetiresOnlyTheMatchingPrivateOwnerAssociation() passed after 0.027 seconds.
+✔ Test aNewlyFocusedOriginalAxObjectMustMatchTheCreatedObject() passed after 0.024 seconds.
+✔ Test newWindowMayRemainUnfocusedWhileTheOriginKeepsFocus() passed after 0.024 seconds.
+✔ Test existingSiblingOrUnobservedReceiverPoisonsAnOtherwiseMatchingReturn() passed after 0.024 seconds.
+✔ Test currentSpaceNeedsAnIndependentWitnessAndExactOrderedMembership() passed after 0.024 seconds.
+◇ Test case passing 1 argument duringUserAction → true to utilityCallerPrioritySurvivesNativeQueueBeforeActorDelivery(duringUserAction:) started.
+✔ Test malformedCensusCountsFailWireValidation(_:) with 4 test cases passed after 0.024 seconds.
+✔ Test catalogFailureFactsAreOptionalAndDoNotRepairTheFailedDirectory() passed after 0.024 seconds.
+✔ Test frameHasPortableBoundedNetworkLength() passed after 0.024 seconds.
+✔ Test malformedCatalogFailureFactsCannotBypassTheWireBounds(_:) with 6 test cases passed after 0.024 seconds.
+✔ Test censusDistinguishesFilteringFromAnEmptyEnumerationWithoutRepairingTheRoster() passed after 0.024 seconds.
+✔ Test unreadableIntermediateFocusOrReturnToOriginCannotBeHiddenByTheFinalSample() passed after 0.024 seconds.
+✔ Suite NativeMinimizeFixtureTests passed after 0.030 seconds.
+✔ Test cLayoutAndSwiftRuntimeAgree() passed after 0.023 seconds.
+✔ Test delayedMiniNoticeAfterRestoreCannotHideAVisibleWindow() passed after 0.023 seconds.
+✔ Test preexistingMinimizedWindowsNeverBecomeARequest() passed after 0.023 seconds.
+✔ Test catalogFailureFactsBoundMembershipAndCanEncodeInvalidDiagnosticFrames() passed after 0.024 seconds.
+✔ Test aCatalogReadCannotConsumeThePendingNativeEvent() passed after 0.023 seconds.
+✔ Test clearingMinimizationInHiddenSpaceDoesNotRearmTheWindow() passed after 0.023 seconds.
+✔ Test aYellowButtonEventActsOnlyOnThePreviouslyVisibleExactWindow() passed after 0.023 seconds.
+✔ Test closedOrReplacedIdentityLosesItsPriorObservation() passed after 0.023 seconds.
+✔ Suite StageWindowAttributesTests passed after 0.031 seconds.
+✔ Suite StageWindowReturnTests passed after 0.031 seconds.
+✔ Suite OrdinaryDesktopMembershipTests passed after 0.031 seconds.
+✔ Suite StageWindowInventoryDiagnosticTests passed after 0.031 seconds.
+✔ Suite SpacesWorkerLifecycleTests passed after 0.031 seconds.
+✔ Suite DesktopReaderFrameTests passed after 0.031 seconds.
+✔ Suite SpaceInventoryTests passed after 0.031 seconds.
+✔ Suite StageCreationFocusTests passed after 0.031 seconds.
+✔ Suite AppleStageMembershipTests passed after 0.031 seconds.
+✔ Suite IndependentStageMinimizeObserverTests passed after 0.030 seconds.
+✔ Test linkedABIRequiresLivePerWindowReadbackAndPassesOtherEvents() passed after 0.004 seconds.
+✔ Suite StageWindowFocusTests passed after 0.031 seconds.
+✔ Test aNewerNoticeDiscardsTheOldReadAndNeverAdvancesItsSibling() passed after 0.004 seconds.
+✔ Test registersOnlyCurrentUnambiguousOrdinaryWindowIdentities() passed after 0.005 seconds.
+✔ Test boundsProcessAndWindowRegistrationsInCallerOrder() passed after 0.005 seconds.
+✔ Suite AppleStageMinimizeObserverTests passed after 0.029 seconds.
+✔ Test ordinaryHandleCannotDispatchFixtureWritesAndRevocationIsThreadSafe() passed after 0.026 seconds.
+✔ Test delayedSubmissionCannotAdoptTheEpochThatReplacedItsAuthorization() passed after 0.027 seconds.
+✔ Test cornerParkPreflightObservesOnlyTheCallingProcess() passed after 0.057 seconds.
+✔ Suite EngineABITests passed after 0.063 seconds.
+✔ Test firstClickFocusesSelectedGroupBeforeHidingOutgoingWindow() passed after 0.141 seconds.
+✔ Test engineActionsSeeThePrivateCommittedIntentOnDisk() passed after 0.187 seconds.
+✔ Test groupSelectionUsesItsLastExactMemberAndPreservesSiblingFocusChoices() passed after 0.437 seconds.
+✔ Test spacesCoordinatorHandsItsCompletePreflightToTheSameSession() passed after 0.513 seconds.
+✔ Test changedExecutableCannotStartANewReader() passed after 0.537 seconds.
+✔ Test anObservedOwnerLifecycleCannotTurnAnOldColdSealBackOn() passed after 0.637 seconds.
+✔ Test aConfiguredSessionBlocksColdReadsBeforeItOwnsAnyWindowAndAfterFreeze() passed after 0.641 seconds.
+✔ Test selectingTheAlreadyVisibleSingletonKeepsItsCurrentFrameAndDoesNotDispatch() passed after 0.752 seconds.
+✔ Test switchAwayAndBackPreservesBothManuallyMovedFramesOfTheComposite() passed after 0.822 seconds.
+✔ Test wallpaperReturnVerifiesOwnedVisibilityWithoutRequiringOrChangingKeyboardFocus() passed after 0.912 seconds.
+✔ Test nextOwnedGroupIsActuallyRevealedBeforeRetiringLastVisibleGroup() passed after 0.985 seconds.
+✔ Test spacesCoordinatorConfirmsEachVisibilityWriteWithTwoDistinctHostReadsAndRustReadback() passed after 1.011 seconds.
+✔ Test publicAndRestoringDispatchKeepTheirOwnReadsAndReturnNoCoordinatedSample(_:) with 2 test cases passed after 1.076 seconds.
+✔ Test coordinatedPreflightRemovesOnlyTheDuplicateReadBeforeWorkerHealth(_:) with 2 test cases passed after 1.169 seconds.
+✔ Test yellowMinimizeRetiresOnlyTheObservedWindowAndReturnsThroughTheSameGroupEngine() passed after 1.210 seconds.
+✔ Test independentSpacesUsesRealMembershipAndRestoresEveryOriginalWindow() passed after 1.265 seconds.
+✔ Test oneMetadataScopeCoversThePrimitiveAndBothConfirmationsUntilItsWALAfterImage() passed after 1.369 seconds.
+✔ Test spacesRegistersTheInitiallyVisibleCurrentGroupBeforeAnyRetirement() passed after 1.414 seconds.
+✔ Test fullGroupCycleUsesOnlyOneBackendAndRestoresBystandersUnchanged() passed after 1.482 seconds.
+✔ Test systemOverviewReturnsWindowsWithoutRequiringTheOldDesktopToRemainCurrent() passed after 1.500 seconds.
+✔ Test aColdSealCannotSurviveAConfigurationAttemptThatReturnsToAnEmptySession(_:) with 2 test cases passed after 1.513 seconds.
+✔ Test returningMixedGroupRepairsCompositorStackingBeforeConfirmingSelectedFocus() passed after 1.698 seconds.
+✔ Test timeoutReapsChildAndDoesNotReturnAnyLateResponse() passed after 1.713 seconds.
+✔ Test explicitSpacesSelectionCanStartFromDesktopOrAnUnmanagedWindow(_:) with 2 test cases passed after 1.803 seconds.
+✔ Test anUnboundMembershipConflictIsNotErasedWhenItsRowDisappears(unknown:) with 2 test cases passed after 1.810 seconds.
+✔ Test aHeldPreparationUsesOneWholeNewDirectoryAndKeepsTheHiddenOriginal(newSurface:) with 2 test cases passed after 1.812 seconds.
+✔ Test aRetainedConflictCannotDisappearBehindResampling(_:) with 9 test cases passed after 1.815 seconds.
+✔ Test missingOrConflictingFailureFactsCannotStartAnotherRead(_:) with 10 test cases passed after 1.815 seconds.
+✔ Test aCompleteReplacementExposesANewOrdinaryWindowToTheOriginalRoster(ordinary:) with 2 test cases passed after 1.815 seconds.
+✔ Test theReplacementNeverReusesAnExtraNumberForAnotherIdentity(_:) with 4 test cases passed after 1.816 seconds.
+✔ Test missingHiddenRowsRemainUnprovedUntilTheOriginalPhysicalRead() passed after 1.826 seconds.
+✔ Test shutdownReturnsFalseForUnresolvedJournalAndTrueForNewIsolatedProfile() passed after 1.841 seconds.
+✔ Test aKnownNonordinarySurfaceCanDisappearOrReturnWithCompleteHomeMembership(withExtra:) with 2 test cases passed after 1.847 seconds.
+✔ Test aChangedOwnerDirectoryOrRetainedRowCannotUseThisOpening(_:) with 11 test cases passed after 1.856 seconds.
+✔ Test unprovenOrOtherFailuresNeverRequestAnotherDirectory(_:) with 23 test cases passed after 1.858 seconds.
+✔ Test oneRosterChangeUsesOnlyTheLaterCompleteDirectoryWithoutRepairingTheFailedOne() passed after 1.857 seconds.
+✔ Test anExistingOrSpecializedWitnessNeverRetries(_:) with 5 test cases passed after 1.858 seconds.
+✔ Test otherOrPotentiallyTruncatedIssuesCannotAuthorizeARetry(_:) with 10 test cases passed after 1.905 seconds.
+✔ Test reselectingAWorksetCannotAcknowledgeAnExternallyChangedDirectory() passed after 1.964 seconds.
+✔ Test unavailableRetirementSurfacePreservesKeyboardAndDirectoryBeforeAnyGroupWrite() passed after 1.964 seconds.
+✔ Test changedDisplayOfFocusCannotPassTheBackendStartReadback() passed after 1.965 seconds.
+✔ Test movingParkedWindowBetweenReadbacksLeavesHideUnconfirmed() passed after 1.965 seconds.
+✔ Test focusCannotTakeOwnershipOfUserGeometry() passed after 1.967 seconds.
+✔ Test unusedFeedReleasesItsChildAndTheNextReadStartsCleanly() passed after 1.998 seconds.
+✔ Test reservedMemberProtectsWholeCompositeWhileOtherGroupsSwitch() passed after 2.013 seconds.
+✔ Test focusTakeoverAfterHideNeverRefocusesOrCommitsTheSwitch() passed after 2.014 seconds.
+✔ Test supersededAfterFocusDoesNotHideOrRefocusUnasked() passed after 2.015 seconds.
+✔ Test anUnconfirmedHideNeverPublishesTheDepartingLayout() passed after 2.016 seconds.
+✔ Test reselectingTheFocusedWorksetKeepsBothFilesAndYieldsToAFocusChange() passed after 2.023 seconds.
+✔ Test lossOfAnIndividualWindowLeaseStopsEvenWhenItsGeometryIsUnchanged() passed after 2.024 seconds.
+✔ Test supersededLastReadCannotPublishLayoutAndNextSelectionCanProceed() passed after 2.044 seconds.
+✔ Test malformedFrameCannotBeConsumedByTheNextRequest(_:) with 2 test cases passed after 2.050 seconds.
+✔ Test invalidSnapshotInvalidatesTheChannelEvenWhenFramingIsCorrect() passed after 2.063 seconds.
+✔ Test repeatedRequestsReuseOneChildAndPreserveDistinctFragmentedReplies() passed after 2.105 seconds.
+✔ Test preparedSpacesDispatchReadsAfterHealthAndConsumesItsPermissionOnce() passed after 2.142 seconds.
+✔ Test aDirectCoordinatorTransactionCannotLeaveAnOldColdSealReusable(_:) with 2 test cases passed after 2.145 seconds.
+✔ Test newInputDuringCoordinatedHealthStopsBeforeAnyWindowWrite() passed after 2.151 seconds.
+✔ Test tallWindowsRestrictCornerSelectionOnlyWhenTheyMustRetire(tallOutgoing:) with 2 test cases passed after 2.152 seconds.
+✔ Test changedDurableTransactionCannotBeClearedByAnOtherwiseValidWithdrawal() passed after 2.165 seconds.
+✔ Test coordinatedPreflightCannotWriteAfterItsBaselineChanges(_:) with 6 test cases passed after 2.248 seconds.
+✔ Test aNewerSpacesChoiceStillSettlesBothPhysicalConfirmationsBeforeYielding() passed after 2.264 seconds.
+✔ Test externalFocusIsReadOnlyAndPermissionLossDoesNotDisqualifyTheBackend() passed after 2.273 seconds.
+✔ Test aQueuedClickCannotDischargeAnUnknownHide() passed after 2.274 seconds.
+✔ Test aBystanderChangeDuringHandoffRetainsTheSealedLease() passed after 2.275 seconds.
+✔ Test ordinaryAndRecoveryReadsDoNotReceiveTheNewOpeningCapability(_:) with 8 test cases passed after 2.276 seconds.
+✔ Test lostHideTransportMayWithdrawOnlyBeforeRustTakesTheTicket(_:) with 2 test cases passed after 2.278 seconds.
+✔ Test aNewerGroupCanReuseOnlyIndependentlySettledWork(_:) with 2 test cases passed after 2.334 seconds.
+✔ Test aFailedSpacesRustReadbackCannotSupplyACoordinatedConfirmation() passed after 2.339 seconds.
+✔ Test takeoverDuringOldWorkerShutdownVetoesAlreadyRequestedReplacement() passed after 2.341 seconds.
+✔ Test anotherFeedUsesANewChildAndRetiresThePreviousOne() passed after 2.348 seconds.
+✔ Test preparedSpacesDispatchRejectsChangesDuringWorkerHealth(_:) with 5 test cases passed after 2.362 seconds.
+✔ Test cancelledQueuedReadCannotRetireTheSuccessfulPredecessorsChild() passed after 2.366 seconds.
+✔ Test aColdOpeningSealOnlyObservesTheUnownedControllerAndJournal() passed after 2.404 seconds.
+✔ Test coordinatedVisibilityChecksTheEntireFirstAndSecondSample(_:_:) with 10 test cases passed after 2.413 seconds.
+✔ Test withdrawalRetainsExistingOwnershipAndTheEarlierConfirmedShow() passed after 2.419 seconds.
+✔ Test newerCardDuringReadOnlyHealthYieldsOnlyAnUnchangedRoster(_:) with 2 test cases passed after 2.437 seconds.
+✔ Test withdrawnHidePreservesEarlierIntentsAndTheUsersFocus(_:) with 2 test cases passed after 2.456 seconds.
+✔ Test preparedSpacesDispatchCannotOutliveItsCommandAndSession(_:) with 6 test cases passed after 2.456 seconds.
+✔ Test theOpeningCapabilityCannotReplaceTheCompleteBaselineComparison(_:) with 4 test cases passed after 2.458 seconds.
+✔ Test aChangedJournalStillStopsAtTheOriginalAppendBeforeTheNextWindowWrite() passed after 2.459 seconds.
+✔ Test groupNameReadCannotCommitAcrossASidebarIntentOrOwnershipLoss() passed after 2.674 seconds.
+✔ Test currentSelectionMustSurviveBothSidesOfTheOnlyFreshRead(lostAfterRead:) with 2 test cases passed after 2.686 seconds.
+✔ Test theOnlyReplacementMustBeCompleteLaterAndKeepKnownEvidence(_:) with 11 test cases passed after 2.688 seconds.
+✔ Test onlyANewerGroupChoiceInTheOriginalOwnershipEpochMayTakeOver() passed after 2.689 seconds.
+✔ Test duplicateIdentitiesCannotEnterAnyReceiver() passed after 2.712 seconds.
+✔ Test aFreshDirectoryMustBeCompleteLaterAndPreserveTheRetainedContext(_:) with 13 test cases passed after 2.726 seconds.
+✔ Test confirmedDepartureRemovesOnlyTheBoundUnownedMember() passed after 2.761 seconds.
+✔ Test explicitReassignmentAfterPhysicalMoveKeepsOnlyOneSlot() passed after 2.761 seconds.
+✔ Test aLostInitialContextCannotRequestAnotherDirectory(_:) with 6 test cases passed after 2.755 seconds.
+✔ Test aSecondIncompleteDirectoryFailsAfterExactlyOneFreshRead() passed after 2.756 seconds.
+✔ Test physicalInputRevocationDeadlineAndPrimitiveLimitEachEndTheIntent() passed after 2.763 seconds.
+✔ Test legacyWorkerRejectsStageOperationsBeforeReadingAnOwnerOrPrompting() passed after 2.763 seconds.
+✔ Test diskWriteFailureNeverPublishesGroupOrBinding() passed after 2.763 seconds.
+✔ Test currentScopeRebindRejectsAChangedPartitionWithoutBindingAnyMember() passed after 2.763 seconds.
+✔ Test inactiveOrdinaryRecordWithoutUUIDPreservesOrderButCannotBecomeTheFocusDesktop() passed after 2.772 seconds.
+✔ Test duplicateOrMissingReadbackCannotPublishAGroupOrDeleteASlot() passed after 2.773 seconds.
+✔ Test reopenAndReusedNumberNeedExplicitBindingAndKeepLayout() passed after 2.773 seconds.
+✔ Test hostNeedsTheCanonicalKernelExecutableAndTheApprovedSigningDigest() passed after 2.773 seconds.
+✔ Test relativeFramesUseDisplayLocalUsableOrigin() passed after 2.773 seconds.
+✔ Test currentScopeRebindIsAtomicAndPreservesWhollyAbsentHistory() passed after 2.773 seconds.
+✔ Test ordinaryHelperRecognizesOnlyTheSealedCandidatesSingleModeAndExactExecutables() passed after 2.773 seconds.
+✔ Test coldSpacesReadPlanIncludesUncertainMinimizeAndCannotClearAChangedJournal() passed after 2.773 seconds.
+✔ Test aStageLayoutOrFocusRequiresTheOriginalOwnerWindowLifetimeAndOrdinarySpace() passed after 2.773 seconds.
+✔ Test scopesSurviveIndependentDesktopSelectionAndNativeMoves() passed after 2.773 seconds.
+✔ Test oneSelectedMemberMovesAndTheOtherScreenKeepsItsGroup() passed after 2.773 seconds.
+✔ Test v1MigrationKeepsOriginalAndDoesNotGuessSpaceOrFocus() passed after 2.773 seconds.
+✔ Test coldStartupReleasesOnlyADischargedDeadOwnerWithoutWindowWrites() passed after 2.773 seconds.
+✔ Test namesSurviveReopenAndGroupingWithoutChangingScopeLayoutOrMembership() passed after 2.773 seconds.
+✔ Test ordinaryHelperKeepsTheExistingAlphaParentRule() passed after 2.774 seconds.
+✔ Test aColdReadSealDoesNotReplaceTheOriginalJournalCheckBeforeAnyWindowWrite() passed after 2.767 seconds.
+✔ Suite StageHostWindowAccessTests passed after 2.777 seconds.
+✔ Test unsupportedCorruptOrExternallyChangedDirectoryPreservesOriginalBytes() passed after 2.777 seconds.
+✔ Test interruptedDirectoryReadCannotPublishPartialHistoryOrQueryAnotherWindow() passed after 2.768 seconds.
+✔ Test aFreshResponseCannotChangeIdentityScopeTargetOrTheSamplingBoundary(_:) with 13 test cases passed after 2.774 seconds.
+✔ Test directoryReadsWithoutAParkedWindowOrWriterAndPreservesAlreadyVerifiedRows() passed after 2.769 seconds.
+✔ Test unknownSystemOwnershipIsDistinctFromReadableFactoryDefault() passed after 2.786 seconds.
+✔ Suite StageGroupStoreTests passed after 2.789 seconds.
+✔ Test userFocusBetweenPrimitivesOrAtFinalReadSurvivesRecovery(_:) with 2 test cases passed after 2.788 seconds.
+✔ Test coldSpacesOwnerWithAnEmptyWindowWALStillNeedsCompletedWorkerAndPhysicalProof() passed after 2.787 seconds.
+✔ Test threeGroupsRequireConsentFocusOwnershipAndFullReadback() passed after 2.833 seconds.
+✔ Test recoveryReturnsKeyboardBeforeRetiringTheShownSibling(_:) with 4 test cases passed after 2.835 seconds.
+✔ Test latePhysicalChangeProtectsBystandersAndTheLastVerifiedGroup() passed after 2.835 seconds.
+✔ Test enrolledUserMinimizedSiblingKeepsItsStateAndLayoutDuringOtherWorksetSwitches() passed after 2.836 seconds.
+✔ Test queuedHeldSelectionCanRefocusEitherMemberAfterASealedShowPrefix(_:takeover:) with 4 test cases passed after 2.846 seconds.
+✔ Test aRecoveryTransitionOrRevokedMetadataScopeCannotFinishTheOpening(_:) with 2 test cases passed after 2.845 seconds.
+✔ Test invalidationCannotReviveAnEarlierColdOpeningSeal(_:) with 2 test cases passed after 2.845 seconds.
+✔ Test changedLifetimeOrExternalGeometryNeverUsedForRestoration() passed after 2.846 seconds.
+✔ Test ownWindowAndCandidateProvenanceDoNotCreateReleaseQualification() passed after 2.846 seconds.
+✔ Test isolatedSingleWindowProofNeverEnablesShippingAndMissingEvidenceNeverAdmitsAGroup() passed after 2.847 seconds.
+✔ Test confirmedTakeoverReleasesOnlyAfterTheOriginalRosterReturns(_:) with 2 test cases passed after 2.847 seconds.
+✔ Test aReloadedJournalWithAuthorityOrRecoveryMarkersIsNeverAColdOwner(_:) with 5 test cases passed after 2.849 seconds.
+✔ Test failedRetirementReturnsOnlyTheMeasuredWindow(_:) with 4 test cases passed after 2.850 seconds.
+✔ Test guardianConfirmationFailureBlocksReplacementAndNeverRepeatsTheRustHide() passed after 2.850 seconds.
+✔ Test anExplicitOtherRoleFromTheExactDirectoryRowCanExcludeAnExtraSurface(_:) with 4 test cases passed after 2.851 seconds.
+✔ Test confirmedNewWindowGetsItsOwnGroupAndNoInheritedAuthority() passed after 2.850 seconds.
+✔ Test onlyAnEntireOriginallyBoundHiddenGroupCanCrossTheCardHandoff(_:) with 7 test cases passed after 2.851 seconds.
+✔ Test anyChangeInScopeFocusOriginOrTheRestOfTheRosterWithholdsTheMetadataWrite() passed after 2.850 seconds.
+✔ Test exclusionCannotBorrowRoleEvidenceFromAnotherIdentityOrScope(_:) with 17 test cases passed after 2.851 seconds.
+✔ Test ordinaryAndUnknownRowsKeepTheirFreshRoleFailuresAfterExcludingAnExtraSurface() passed after 2.851 seconds.
+✔ Test aReaderFallbackOrAnOrdinaryRoleStillRequiresTheOriginalHostRoleRead(_:) with 4 test cases passed after 2.851 seconds.
+✔ Test aKnownOtherRoleNeverRemovesAnOriginalOrAuthorizedTargetFromHostChecks(_:) with 3 test cases passed after 2.851 seconds.
+✔ Suite StageHostNonordinaryRosterTests passed after 2.855 seconds.
+✔ Test unknownAfterIssuedIsDurableAndNeverReplayed() passed after 2.851 seconds.
+✔ Test initialWindowsAndExplicitlyDetachedMembersAreNeverReclaimed() passed after 2.851 seconds.
+✔ Suite StageGroupCoordinatorTests passed after 2.856 seconds.
+✔ Test productSelectsOnlySpacesAndNeverFallsBackToCorner() passed after 2.863 seconds.
+✔ Test lostPrepareReplyAndUnknownSubmittedHideCannotBeWithdrawn() passed after 2.864 seconds.
+✔ Test unhealthyBackendYieldsOnlyAfterRecoveryAndPositiveClose() passed after 2.870 seconds.
+✔ Test withdrawnActivityOrConcurrentDirectoryEditCannotCommitAnEarlierEvent() passed after 2.870 seconds.
+✔ Test independentGeometryAndFrontOrderMustAgreeBeforeSaving() passed after 2.870 seconds.
+✔ Test coveredDisplayRetainsBothGroupMembersWhileOnlyTheirHomeDesktopCanDrawThem() passed after 2.870 seconds.
+✔ Test missingWorkerOrGuardianAcknowledgementRetainsTheMayHaveIssuedEntry(_:) with 2 test cases passed after 2.871 seconds.
+✔ Test exactHistoricalSelectionAcceptsOnlyTheOriginalWindowInAnIndependentHiddenSpace() passed after 2.870 seconds.
+✔ Test anExactMemberWithoutPicturesRequiresTheSameOriginalIdentityAtDequeue(_:) with 16 test cases passed after 2.871 seconds.
+✔ Test incompleteWorkerReadAfterConfirmedRestoresKeepsDurableOwnerAcrossRestart() passed after 2.870 seconds.
+✔ Test historicalWorksetContainsOnlyIndependentlyVisibleMembers() passed after 2.871 seconds.
+✔ Test withdrawalAfterLostReadDoesNotInventAUserFocusForPreviousEffects() passed after 2.871 seconds.
+✔ Test alreadyDisplayedOrdinaryGroupCanKeepPixelsWithoutAnyWindowEngineOrNewCapture() passed after 2.871 seconds.
+✔ Test productionGroupPictureRendersTheTwoStoredMembersInTheirActualOverlappingSlots() passed after 2.871 seconds.
+✔ Test historicalPixelsConsumeVerifiedHiddenStateAndRejectReturnOrChangedOwnership() passed after 2.871 seconds.
+✔ Test firstCompositorFrameAfterDepartureBecomesHistoryWithoutAnEarlierDraw() passed after 2.871 seconds.
+✔ Test staleUnselectedSiblingRejectsTheWholeEditBeforeTheFirstDirectoryWrite() passed after 2.874 seconds.
+✔ Test lateGuardianReleaseUsesTheSameIntentWithoutRestoringTheWindowAgain(userMoved:) with 2 test cases passed after 2.874 seconds.
+✔ Test pendingFirstFrameRejectsChangedLifetimeStreamAndRevokedOriginal() passed after 2.874 seconds.
+✔ Test detachingOneOfTwoSameAppWindowsSelectsTheNewSingletonWithoutMovingItsSibling() passed after 2.874 seconds.
+✔ Test heldPixelsOutliveTheCaptureButRejectReusedIdentityWrongSpaceAndLostPermission() passed after 2.874 seconds.
+✔ Test returnedInactiveGroupJoinsCurrentGroupAcrossApplicationsAndKeepsItsExactWindows() passed after 2.874 seconds.
+✔ Test aMenuOpenedForAnOlderRosterCannotEditTheNewPartition() passed after 2.874 seconds.
+✔ Suite IndependentStageGroupEditingTests passed after 2.879 seconds.
+✔ Test historicalClicksUseWindowStackingAndNeverFallThroughAMissingFrontImage() passed after 2.875 seconds.
+✔ Test obstructionAfterLastHideCannotCommitActivityAndRecoveryKeepsTheReviewedBackend(focusChanged:) with 2 test cases passed after 2.875 seconds.
+✔ Test uncertainStartupRetainsOriginalWorkerUntilItCanClose() passed after 2.876 seconds.
+✔ Test lateFocusWriteNeedsFreshIntentAndTheOriginalLifetime() passed after 2.876 seconds.
+✔ Test selectedHistoricalWindowMustStillBeTheSameParkedIncarnationOnTheSameDesktop() passed after 2.876 seconds.
+✔ Suite StageGroupHistoryPictureTests passed after 2.882 seconds.
+✔ Test groupOwnerExcludesQueuedAndNewFocusAndDragBeforePreparation() passed after 2.876 seconds.
+✔ Test externalActivationRetiresOnlyThePendingCrossSpaceFocus() passed after 2.876 seconds.
+✔ Test subsequentSelectionCannotDiscardQueuedMove() passed after 2.876 seconds.
+✔ Test emptyOrdinaryFullscreenAndUnreadSpacesProduceNoSidebarEntries() passed after 2.876 seconds.
+✔ Test interveningQueuedMoveCannotResurrectAnOlderStageSelection() passed after 2.877 seconds.
+✔ Test gestureSurvivesUnrelatedRefreshButNotReplacedOwnerSpaceOrTopology() passed after 2.876 seconds.
+✔ Test ordinaryCardPointerDistinguishesClickDropAndCancelledTargetsWithoutOrderingAWindow() passed after 2.876 seconds.
+✔ Test draggingALiveMemberOutDetachesOnlyOnReleaseInTheSameWorkspace() passed after 2.876 seconds.
+✔ Test idleResamplingNeverClassifiesTheUnknownNewcomerOrCertifiesTheHiddenOriginal(ordinary:) with 2 test cases passed after 2.876 seconds.
+✔ Test revocationCancelsOnlyFutureGestureSteps() passed after 2.876 seconds.
+✔ Test overlappingLiveMembersDragAndSelectOnlyTheFrontWindowInOneGroupSnapshot() passed after 2.876 seconds.
+✔ Test onlyConfirmedWindowsAppearOnceAndDisappearWhenTheyClose() passed after 2.876 seconds.
+✔ Test internalCatalogKeepsNeverVisitedAndEmptySpacesForDispatch() passed after 2.876 seconds.
+✔ Test incompleteOrChangedWitnessNeverRebindsAReusedWindowNumber() passed after 2.876 seconds.
+✔ Test overlappingSystemOwnershipAndSessionTransitionsRefreshWithoutPersistingARequest() passed after 2.876 seconds.
+✔ Test newerChoiceSuppressesOldPostSwitchFocusAndCoalescesIntermediateIntent() passed after 2.877 seconds.
+✔ Test restoredOriginalKeepsItsGroupWithoutRevalidatingOldInput() passed after 2.877 seconds.
+✔ Suite StageGroupWindowLifetimesTests passed after 2.883 seconds.
+✔ Test onlyDirectOverviewOrOrdinaryDockListCanDecideOwnership() passed after 2.877 seconds.
+✔ Test anIdleReplacementKeepsTheOriginalContextAndAllKnownIdentities(_:) with 10 test cases passed after 2.877 seconds.
+✔ Test aReturningCardUsesTheIdenticalBitmapUntilItsOwnContentChanges() passed after 2.876 seconds.
+✔ Test queuedDockReadUsesActualObservationAgeWithoutExtendingFreshness() passed after 2.876 seconds.
+✔ Test hiddenRequiresSpecificConfirmedWorkerAndIndependentGeometryOrMembership() passed after 2.875 seconds.
+✔ Test geometryPermitIsBoundToItsExactCommandAndNeverGrantsReadbackOrOrdinaryWrite() passed after 2.875 seconds.
+✔ Test coveredSiblingsAndClassifiedStageWindowsStayInTheSameDesk() passed after 2.875 seconds.
+✔ Suite DesktopGalleryTargetTests passed after 2.883 seconds.
+✔ Test onlyFullyDescribedUnprotectedAdditionsCanOfferAColdRead(_:) with 16 test cases passed after 2.877 seconds.
+✔ Suite StageHostColdOpeningReadTests passed after 2.883 seconds.
+✔ Test noPreferenceOrForgedSidecarCanReplacePinnedPhysicalSignerAndEvidenceID() passed after 2.876 seconds.
+✔ Test dockFreshnessBoundsTheWholePhysicalReadAndDeliveryInterval() passed after 2.877 seconds.
+✔ Test unreadableOwnershipCannotAuthorizeAWindow() passed after 2.876 seconds.
+✔ Test animatedInventoryInvalidationKeepsTheExplicitWallpaperPause() passed after 2.876 seconds.
+✔ Test aVisibleMemberBoundsItsButtonWithoutResizingItsFullPicture(edge:) with 4 test cases passed after 2.876 seconds.
+✔ Test bothWritersContendForSameFileLeaseButSiblingIsIndependent() passed after 2.876 seconds.
+✔ Test wallpaperWaitsForANewOrdinaryReadWithoutHandingBackHiddenGroups() passed after 2.876 seconds.
+✔ Test aRealProfileOutsideTheOutputDoesNotPassBecauseItsAliasIsInside() passed after 2.875 seconds.
+✔ Test anAbsentProfileUnderTheSameRealDirectoryAcceptsAPathAlias() passed after 2.875 seconds.
+✔ Test anIdleObservationRequiresOnlyAdditionsAndEveryNewcomerFact(_:) with 9 test cases passed after 2.876 seconds.
+✔ Test pendingLayoutExcludesItsExactWindowsAndStillProtectsUpdate() passed after 2.876 seconds.
+✔ Test anUnavailableGroupClickKeepsTheWorkSetAndOnlyAnExplicitMemberMayFocus() passed after 2.872 seconds.
+✔ Suite IndependentStageConfigurationTests passed after 2.884 seconds.
+✔ Suite StageWindowOwnershipTests passed after 2.884 seconds.
+✔ Test aMemberWithoutVisibleAreaKeepsTheUnplacedMenuPath(position:) with 3 test cases passed after 2.876 seconds.
+✔ Suite IndependentStageDockFreshnessTests passed after 2.884 seconds.
+✔ Test realSystemTakeoverOverridesWallpaperEvenWhenDispatchWasAlreadyDisabled() passed after 2.876 seconds.
+✔ Test focusOnAnotherDisplayNeedsTwoInventoriesAndIndependentVisibleFocus() passed after 2.871 seconds.
+✔ Suite StageHostMiniatureGeometryTests passed after 2.884 seconds.
+✔ Suite IndependentStageWallpaperTests passed after 2.884 seconds.
+✔ Test theIndependentRawRosterRequiresUniqueCurrentKeysAndAKnownRole() passed after 2.872 seconds.
+◇ Test case passing 1 argument systemOwnsLane → true to rejectedSubmissionHasExactlyOneOutcome(systemOwnsLane:) started.
+✔ Test coldCaptureConstructionAllowsTheInputActorToProgress() passed after 2.884 seconds.
+✔ Suite StageHostCaptureSchedulingTests passed after 2.891 seconds.
+✔ Test lazyAppIconsAreRasterizedBeforeReachingTheInputActor() passed after 2.887 seconds.
+✔ Test aMissingOrChangedDesktopCannotAuthorizeContinuationOrRecoveryOnAnotherDesktop() passed after 2.880 seconds.
+✔ Test aCompletedCurrentPollIsConsumedBeforeTheOldObservationExpires() passed after 2.868 seconds.
+✔ Test aPhysicalDirectoryReadAllowsMainActorProgressBeforeReturning() passed after 2.880 seconds.
+◇ Test aCompletedUnknownOrExposedReadImmediatelyRevokesDispatch(_:) started.
+◇ Test case passing 1 argument visibility → .unknown to aCompletedUnknownOrExposedReadImmediatelyRevokesDispatch(_:) started.
+✔ Test oneUnknownRustWriteBlocksReplacementButOtherConfirmedWindowsCanReturn() passed after 2.897 seconds.
+✔ Test aFailedPrimitivePreparationCannotLeakItsMetadataScopeOrIssueAWrite(_:) with 4 test cases passed after 2.915 seconds.
+✔ Test aHideCanReorderOnlyTheIncomingStackAndLateRepairStillRequiresTheOriginalIntent(_:) with 3 test cases passed after 2.930 seconds.
+✔ Test aHandoffCancelsAWaitingSwitchMoveAndOldFocusEvenAfterReentry() passed after 2.928 seconds.
+✔ Test freshPreflightMustBelongToTheSameOwnershipPeriodAsTheClick() passed after 2.928 seconds.
+✔ Test theSpecificPreflightMustRemainCurrentAcrossTheOnlyAwait(_:) with 3 test cases passed after 2.927 seconds.
+✔ Suite StageHostCoordinatedOpeningTests passed after 2.934 seconds.
+✔ Test theOriginalSelectionAndUnenrolledStateMustSurviveTheAwait(_:) with 7 test cases passed after 2.926 seconds.
+✔ Suite StageHostInitialRosterReadTests passed after 2.935 seconds.
+✔ Test overlappingMembersRemainSelectableByIdentityUntilRemovedFromTheirGroup() passed after 2.926 seconds.
+✔ Test actualHostEvidenceSuppliesAGroupProjectionWithoutChangingTheReaderReceipt() passed after 2.934 seconds.
+✔ Test cancellationCannotQualifyAnUnknownWriteOrChangedLayoutForRelease(_:) with 2 test cases passed after 2.948 seconds.
+✔ Test cancelledSealedPrefixReleasesOnlyAfterCompleteUnchangedReadback(_:) with 4 test cases passed after 2.949 seconds.
+✔ Test anOpeningAfterASealedHideStillNeedsTheSameLiveTransaction(_:) with 4 test cases passed after 2.952 seconds.
+✔ Test aSlowWindowNumberHintDoesNotBlockTheInputActor() passed after 2.952 seconds.
+✔ Test aCoordinatedOpeningHasASealedPrefixButNoWALForItsNextVisibilityWrite() passed after 2.970 seconds.
+✔ Test aReadStartedWhileIdleStillFinishesBeforeSelectionFreshProof() passed after 2.969 seconds.
+✔ Test windowOwnerKeepsMetadataReaderAliveAfterSidebarHides() passed after 2.982 seconds.
+✔ Suite StageWindowEngineWitnessTests passed after 2.989 seconds.
+✔ Test foreignMembershipRebuiltWindowDisagreementAndNativeTakeoverWithholdTheCard() passed after 2.975 seconds.
+✔ Test aRealQueuedClickWaitsForThePreviousSelectionAndRevalidatesBeforeItsExactHeldRead(_:) with 5 test cases passed after 2.986 seconds.
+✔ Suite StageHostOwnedSelectionTests passed after 2.991 seconds.
+✔ Test userActivityBeginsBeforePreparationAndEndsAfterWorkReturns() passed after 2.985 seconds.
+✔ Test rejectedAndAutomaticJobsDoNotBeginUserActivities() passed after 2.985 seconds.
+✔ Test cancelledIconPreparationCannotPublishItsLateBitmap() passed after 2.984 seconds.
+✔ Suite StageHostBadgeSchedulingTests passed after 2.991 seconds.
+✔ Test cancellingWhileWaitingCannotStartAReadWhenDispatchEnds() passed after 2.984 seconds.
+✔ Test inputChangedDuringTheFinalPhysicalReadCannotPublishItsResult() passed after 2.978 seconds.
+✔ Test thumbnailDispatchWaitCanBeCancelledWithoutWaitingForTheWindowAction() passed after 2.992 seconds.
+✔ Test thumbnailAdmissionWaitsForEveryQueuedWindowActionThenReadsPermissionAgain() passed after 2.993 seconds.
+✔ Test rejectedSubmissionHasExactlyOneOutcome(systemOwnsLane:) with 2 test cases passed after 2.983 seconds.
+◇ Test queueCapacityAndEpochDiscardFinishEachSubmissionOnce() started.
+✔ Test replacedAndClearedActivitiesEndWithoutEndingRunningWork() passed after 2.995 seconds.
+✔ Test cancellationDuringTheReplacementCannotReturnACompleteResult() passed after 2.995 seconds.
+✔ Test utilitySubmissionKeepsUserActionPriorityAcrossSuspension() passed after 2.995 seconds.
+✔ Suite StageHostHeldOpeningReadTests passed after 3.001 seconds.
+◇ Test case passing 1 argument visibility → .exposed to aCompletedUnknownOrExposedReadImmediatelyRevokesDispatch(_:) started.
+✔ Test eachGestureRequiresTheOriginalAXElementEvenIfTheNumericIDIsReused() passed after 2.999 seconds.
+✔ Test idleVerificationCannotEnterSelectionPreparationOrCommitOrItsQueuedSuccessor() passed after 2.999 seconds.
+✔ Suite StageHostIdleRefreshSchedulingTests passed after 3.005 seconds.
+✔ Test cancellationReleasesTheExactMetadataScopeBeforeABlockedOperationReturns() passed after 3.003 seconds.
+✔ Suite StageWindowEngineTests passed after 3.008 seconds.
+✔ Test observerCompletionHoldsOutliveOnlyTheirRunningUserJob() passed after 3.002 seconds.
+✔ Test thumbnailDispatchWaitDoesNotRenewAnExpiredFirstFrameOrRetiredCapture() passed after 3.003 seconds.
+✔ Test skippedUnconfirmedAndThrowingJobsEachEndTheirAcceptedActivity() passed after 3.012 seconds.
+✔ Suite NativeSidebarNavigationTests passed after 3.018 seconds.
+✔ Test freshReadbackCannotExtendAnExistingOwnerToAnyNewOrReopenedWindow() passed after 3.052 seconds.
+✔ Test aStoppedDetectorCannotPublishItsDelayedHint() passed after 3.053 seconds.
+✔ Suite StageWindowArrivalTests passed after 3.058 seconds.
+✔ Suite StageHostObservationSchedulingTests passed after 3.058 seconds.
+✔ Test concurrentReadersRunFreshSerialSamplesOffMain() passed after 3.069 seconds.
+✔ Test aCompletedUnknownOrExposedReadImmediatelyRevokesDispatch(_:) with 2 test cases passed after 0.183 seconds.
+✔ Suite MissionControlReaderSchedulingTests passed after 3.078 seconds.
+◇ Test aCompletedPollStillUsesTheWholeOriginalPhysicalClockBudget(_:) started.
+◇ Test case passing 1 argument change → "late" to aCompletedPollStillUsesTheWholeOriginalPhysicalClockBudget(_:) started.
+✔ Test queueCapacityAndEpochDiscardFinishEachSubmissionOnce() passed after 0.080 seconds.
+◇ Test coalescingReportsOnlyTheDiscardedSelection() started.
+✔ Test aSpaceNotificationRetainsOnlyPresentationUntilTheNextConfirmedRoster() passed after 3.080 seconds.
+✔ Test dispatchDefersAutomaticReadsWithoutDiscardingTheDisplayedSnapshot() passed after 3.094 seconds.
+✔ Suite StageHostDesktopSchedulingTests passed after 3.102 seconds.
+✔ Test failureOrCancellationDrainsNativeReadsBeforeReturningAndStopsTheQueue(_:) with 2 test cases passed after 3.097 seconds.
+✔ Test preparedHelperStepRereadsSystemOwnershipAndRechecksIntentAfterThatRead() passed after 3.097 seconds.
+✔ Suite SystemWindowDispatchTests passed after 3.103 seconds.
+◇ Test case passing 1 argument change → "backwards" to aCompletedPollStillUsesTheWholeOriginalPhysicalClockBudget(_:) started.
+✔ Test anUnavailableSessionBeforeCreatingAReadRevokesManagementImmediately() passed after 3.120 seconds.
+✔ Test everyActualJobExitReleasesItsGateWithoutNeedingAnInitialCompletion(fails:) with 2 test cases passed after 3.120 seconds.
+✔ Test coalescingReportsOnlyTheDiscardedSelection() passed after 0.051 seconds.
+◇ Test skippedConfirmationCompletesWithoutRunningWork(changeEpoch:) started.
+◇ Test case passing 1 argument changeEpoch → false to skippedConfirmationCompletesWithoutRunningWork(changeEpoch:) started.
+✔ Test onlyAnExplicitStageJobWithAnInitialObservationGetsTheLongerGate(_:) with 5 test cases passed after 3.127 seconds.
+✔ Test utilityCallerPrioritySurvivesNativeQueueBeforeActorDelivery(duringUserAction:) with 2 test cases passed after 3.129 seconds.
+✔ Suite StageHostOwnershipSchedulingTests passed after 3.146 seconds.
+✔ Test aSupersededActiveJobKeepsItsDisplayStampUntilTheNextActualJob() passed after 3.138 seconds.
+✔ Test independentReadsOverlapWithinTheBoundAndReturnEveryFreshObservation() passed after 3.142 seconds.
+◇ Test case passing 1 argument change → "future" to aCompletedPollStillUsesTheWholeOriginalPhysicalClockBudget(_:) started.
+✔ Test onlyAnActualSampleAfterBothEntryClocksCanReplaceTheFreshRead(mode:) with 16 test cases passed after 3.148 seconds.
+✔ Suite StageHostAfterActionReadTests passed after 3.153 seconds.
+✔ Test currentForegroundFailuresNeverLeaveTheOldGoodSnapshotAsTheCurrentObservation(_:) with 3 test cases passed after 3.171 seconds.
+✔ Test absenceOfARealColdSealOrTypedFailureNeverStages(_:) with 3 test cases passed after 3.172 seconds.
+✔ Test aCurrentClickRebindsEveryLiveGroupOnlyAfterTwoUnchangedPhysicalReads(change:) with 3 test cases passed after 3.174 seconds.
+✔ Suite StageHostGroupProjectionTests passed after 3.187 seconds.
+✔ Test aLostHeldPreparationCannotStageItsLaterFailure(_:) with 4 test cases passed after 3.186 seconds.
+◇ Test case passing 1 argument change → "nanBegin" to aCompletedPollStillUsesTheWholeOriginalPhysicalClockBudget(_:) started.
+✔ Test anUnavailablePreflightPermitLeavesTheOriginalBadReadVisibleToManagement(_:) with 3 test cases passed after 3.187 seconds.
+◇ Test case passing 1 argument changeEpoch → true to skippedConfirmationCompletesWithoutRunningWork(changeEpoch:) started.
+✔ Test revokingAnInFlightMetadataOwnerWithholdsItsLateReply() passed after 3.185 seconds.
+✔ Test aFreshForegroundDirectoryReachesManagementBeforeTheUIObserverPublishesAgain() passed after 3.186 seconds.
+✔ Test aNewBadOrMissingProducerOutcomeCannotBorrowThePreviousGoodObservation(_:) with 6 test cases passed after 3.187 seconds.
+✔ Test cancellationOrLostInitialAuthorityPublishesTheFailureNormally(_:) with 4 test cases passed after 3.192 seconds.
+✔ Test anObserverJoiningAForegroundProducerCannotStageThatProducersFailure() passed after 3.192 seconds.
+✔ Test losingCurrentBeforeTheSecondReadOnlyRevokesTheSameOwner(_:) with 3 test cases passed after 3.192 seconds.
+✔ Test aLateCreatorCannotUseAnEndedJobOrRevokedReadToPublishDirectly(_:) with 4 test cases passed after 3.197 seconds.
+✔ Test cancellingOneWaiterDoesNotRevokeAnotherWaitersValidSharedProducer() passed after 3.200 seconds.
+✔ Test endingAScopeCannotReturnItsLateProducerThroughAnUnchangedEpoch() passed after 3.201 seconds.
+✔ Test aCompleteInitialReadKeepsNewObserversOutWhileForegroundReadsCanContinue() passed after 3.202 seconds.
+✔ Test anOpenObserverAdmissionIsNotAnIdleOwnerProof(_:) with 2 test cases passed after 3.202 seconds.
+◇ Test case passing 1 argument change → "infEnd" to aCompletedPollStillUsesTheWholeOriginalPhysicalClockBudget(_:) started.
+✔ Test cappedInventoryKeepsTheReadOnlyCardOnlyOnItsVerifiedDesktop(changedHome:) with 2 test cases passed after 3.213 seconds.
+✔ Suite DesktopPreviewContinuityTests passed after 3.220 seconds.
+✔ Test anR4JoinerCannotRetroactivelyGiveAnOlderProducerItsDisplayStamp(_:) with 2 test cases passed after 3.216 seconds.
+✔ Test aSystemEpochChangeOpensTheGateWithoutRevivingTheSameActiveJob(reenableWhileBusy:) with 2 test cases passed after 3.218 seconds.
+✔ Test oneNewReadCannotHideASecondFailureOrLostOriginalContext(_:) with 10 test cases passed after 3.232 seconds.
+✔ Test skippedConfirmationCompletesWithoutRunningWork(changeEpoch:) with 2 test cases passed after 0.106 seconds.
+◇ Test sharedEditUsesProductionSchedulingUntilItsActualOutcome(fails:) started.
+◇ Test case passing 1 argument fails → false to sharedEditUsesProductionSchedulingUntilItsActualOutcome(fails:) started.
+✔ Test anAdmittedProducerAndItsLatePublisherDrainWithoutDroppingTheOutcome(incomplete:) with 2 test cases passed after 3.232 seconds.
+◇ Test case passing 1 argument change → "nonfiniteNow" to aCompletedPollStillUsesTheWholeOriginalPhysicalClockBudget(_:) started.
+✔ Test aPreProducerFailureFencesTheOlderGoodObserverAtTheSameRevisionWithoutInventingAPublication() passed after 3.243 seconds.
+✔ Test aColdSelectionStagesBeforeEveryConsumerAndKeepsTheBoundFastPath() passed after 3.242 seconds.
+✔ Test anIdleCreatorsFailureStaysOutOfConsumersUntilItsSingleFreshRead() passed after 3.244 seconds.
+✔ Test aFailedSecondReadCannotKeepOldManagementOrAskForAThird(_:) with 6 test cases passed after 3.244 seconds.
+✔ Test aLaterRevisionMustAlsoHaveBegunAfterTheSecondReadBoundary(_:) with 2 test cases passed after 3.244 seconds.
+✔ Test aStagedResultIsWithheldFromBothManagementAndR4DisplayPublication() passed after 3.255 seconds.
+✔ Test aSecondFailedDirectoryReplacesManagementEvidenceAndCannotBeStagedAgain() passed after 3.255 seconds.
+✔ Test aStagedIncompleteDirectoryDoesNotPublishOrReplaceManagementEvidence() passed after 3.253 seconds.
+✔ Test aLateUIPublisherCannotRollManagementBackToItsOlderIncompleteDirectory() passed after 3.253 seconds.
+✔ Test anOldEpochCannotReplaceANewerCompletedManagementRead() passed after 3.253 seconds.
+✔ Suite StageHostManagementObservationTests passed after 3.260 seconds.
+✔ Test aLateObserverCannotPublishOrRunItsEnvironmentConsumersAfterTheNewForegroundReceipt(_:) with 3 test cases passed after 3.261 seconds.
+◇ Test case passing 1 argument change → "exactBudget" to aCompletedPollStillUsesTheWholeOriginalPhysicalClockBudget(_:) started.
+✔ Test aCancelledSharedWaiterStillReceivesTheOriginalFailureAndCannotCancelTheCreatorsFollowup() passed after 3.260 seconds.
+✔ Test anOldStagedObserverCannotRevokeANewerProducer(beforeItFinishes:) with 2 test cases passed after 3.260 seconds.
+✔ Test cancellationDoesNotBlockTheMainActorAndReapsItsExactChild() passed after 3.264 seconds.
+✔ Suite DesktopOverviewReaderTests passed after 3.271 seconds.
+✔ Test sharedPendingFailureCannotMutateOrReplayOverTheFreshDirectory(latePublisher:) with 2 test cases passed after 3.264 seconds.
+✔ Test interruptedDrainReopensAdmissionAndCannotGrantTheOldScope(_:) with 3 test cases passed after 3.264 seconds.
+✔ Test theSameObserverCanFinishItsOneReadWhileAMetadataReservationWaits() passed after 3.263 seconds.
+✔ Test rebindingStillNeedsItsTwoOriginalPhysicalPassesAndCannotReuseColdStaging(_:) with 2 test cases passed after 3.273 seconds.
+✔ Suite StageHostColdOpeningRaceTests passed after 3.279 seconds.
+✔ Test aTokenCannotProtectAnotherFailureAfterItsFirstCompleteOrStagedRead(firstComplete:) with 2 test cases passed after 3.272 seconds.
+✔ Test theActualSingleRetryPublishesAndRejectsASecondIncompleteDirectory() passed after 3.273 seconds.
+◇ Test case passing 1 argument change → "justExpired" to aCompletedPollStillUsesTheWholeOriginalPhysicalClockBudget(_:) started.
+◇ Test case passing 1 argument fails → true to sharedEditUsesProductionSchedulingUntilItsActualOutcome(fails:) started.
+✔ Test anAlreadyAdmittedObserverStillPublishesAndDrainsBeforeForegroundOwnership(incomplete:) with 2 test cases passed after 3.278 seconds.
+✔ Suite StageHostR4ObservationSchedulingTests passed after 3.286 seconds.
+✔ Test aCompletedPollStillUsesTheWholeOriginalPhysicalClockBudget(_:) with 8 test cases passed after 0.207 seconds.
+◇ Test aCompletedOldPeriodCannotReopenDispatchAfterInvalidation(_:) started.
+◇ Test case passing 1 argument change → "generation" to aCompletedOldPeriodCannotReopenDispatchAfterInvalidation(_:) started.
+✔ Test anInvalidatedEpochsLateFollowupCannotClearANewerManagementObservation() passed after 3.279 seconds.
+✔ Suite StageHostIdleObserverRaceTests passed after 3.286 seconds.
+✔ Test aBackgroundRequestWhileTheActionDrainsItsPriorReadCannotClaimTheActionToken() passed after 3.283 seconds.
+✔ Suite StageHostInitialDirectoryStagingTests passed after 3.290 seconds.
+✔ Test aHeldFailureStaysUnpublishedWhileItsExactScopeReadsFreshAndTheObserverWaits() passed after 3.288 seconds.
+✔ Test aCoordinatedOpeningKeepsItsFailureOutOfEveryConsumerBeforeOneFreshDirectory() passed after 3.287 seconds.
+✔ Suite StageHostHeldDirectoryStagingTests passed after 3.291 seconds.
+◇ Test case passing 1 argument change → "stop" to aCompletedOldPeriodCannotReopenDispatchAfterInvalidation(_:) started.
+✔ Suite StageHostCoordinatedDirectoryStagingTests passed after 3.291 seconds.
+✔ Test ordinaryReadersWaitOutsidePendingWhileTheExactScopeReadsTwice() passed after 3.286 seconds.
+✔ Suite StageHostMetadataReadSchedulingTests passed after 3.293 seconds.
+◇ Test case passing 1 argument change → "suspend" to aCompletedOldPeriodCannotReopenDispatchAfterInvalidation(_:) started.
+✔ Test sharedEditUsesProductionSchedulingUntilItsActualOutcome(fails:) with 2 test cases passed after 0.057 seconds.
+◇ Test sharedEditKeepsTheInputStampBeforeWriting() started.
+◇ Test case passing 1 argument change → "resume" to aCompletedOldPeriodCannotReopenDispatchAfterInvalidation(_:) started.
+✔ Test anInitialObservationGateOpensDuringItsJobWithoutBlockingForegroundReads() passed after 3.299 seconds.
+◇ Test anAlreadyAdmittedPublisherStillDrainsDuringNavigation(incomplete:) started.
+◇ Test case passing 1 argument incomplete → false to anAlreadyAdmittedPublisherStillDrainsDuringNavigation(incomplete:) started.
+◇ Test case passing 1 argument change → "beforeAcceptGeneration" to aCompletedOldPeriodCannotReopenDispatchAfterInvalidation(_:) started.
+✔ Test sharedEditKeepsTheInputStampBeforeWriting() passed after 0.008 seconds.
+◇ Test cancellingAnEditRevokesOnlyItsTicketAndDoesNotClaimRecoveryFinished(queued:) started.
+◇ Test case passing 1 argument queued → false to cancellingAnEditRevokesOnlyItsTicketAndDoesNotClaimRecoveryFinished(queued:) started.
+◇ Test case passing 1 argument change → "beforeAcceptSuspend" to aCompletedOldPeriodCannotReopenDispatchAfterInvalidation(_:) started.
+✔ Test retainedWindowsMayOutnumberTheVisibleDirectoryWithoutANewCapacityLimit() passed after 3.303 seconds.
+✔ Suite StagePhysicalReadBatchTests passed after 3.309 seconds.
+✔ Test aCompletedOldPeriodCannotReopenDispatchAfterInvalidation(_:) with 6 test cases passed after 0.026 seconds.
+◇ Test anUnfinishedReadStillExpiresAndItsLaterCompletionCannotReviveThatPeriod() started.
+✔ Test anUnfinishedReadStillExpiresAndItsLaterCompletionCannotReviveThatPeriod() passed after 0.003 seconds.
+◇ Test aConsumedPollCannotOverwriteItsResultOrClearTheNextRequest() started.
+◇ Test case passing 1 argument queued → true to cancellingAnEditRevokesOnlyItsTicketAndDoesNotClaimRecoveryFinished(queued:) started.
+✔ Test aConsumedPollCannotOverwriteItsResultOrClearTheNextRequest() passed after 0.005 seconds.
+◇ Test theNativeQueueStoresOneResultWhileActorApplicationIsHeld() started.
+✔ Test theNativeQueueStoresOneResultWhileActorApplicationIsHeld() passed after 0.079 seconds.
+◇ Test synchronousEnqueueCompletesBeforeAnyActorDeliveryCanRunAndCannotReviveAnOldPeriod(_:) started.
+◇ Test case passing 1 argument invalidate → false to synchronousEnqueueCompletesBeforeAnyActorDeliveryCanRunAndCannotReviveAnOldPeriod(_:) started.
+◇ Test case passing 1 argument incomplete → true to anAlreadyAdmittedPublisherStillDrainsDuringNavigation(incomplete:) started.
+✔ Test cancellingAnEditRevokesOnlyItsTicketAndDoesNotClaimRecoveryFinished(queued:) with 2 test cases passed after 0.109 seconds.
+✔ Suite StageHostGroupEditQueueTests passed after 3.414 seconds.
+◇ Test case passing 1 argument invalidate → true to synchronousEnqueueCompletesBeforeAnyActorDeliveryCanRunAndCannotReviveAnOldPeriod(_:) started.
+✔ Test synchronousEnqueueCompletesBeforeAnyActorDeliveryCanRunAndCannotReviveAnOldPeriod(_:) with 2 test cases passed after 0.039 seconds.
+✔ Suite IndependentStageDockCompletionTests passed after 3.440 seconds.
+✔ Test anAlreadyAdmittedPublisherStillDrainsDuringNavigation(incomplete:) with 2 test cases passed after 0.137 seconds.
+◇ Test aRevokedActualJobLeavesAdmissionOpenUntilTheNextJobDequeues(reenableWhileBusy:) started.
+◇ Test case passing 1 argument reenableWhileBusy → false to aRevokedActualJobLeavesAdmissionOpenUntilTheNextJobDequeues(reenableWhileBusy:) started.
+◇ Test case passing 1 argument reenableWhileBusy → true to aRevokedActualJobLeavesAdmissionOpenUntilTheNextJobDequeues(reenableWhileBusy:) started.
+✔ Test aRevokedActualJobLeavesAdmissionOpenUntilTheNextJobDequeues(reenableWhileBusy:) with 2 test cases passed after 0.004 seconds.
+◇ Test revokedObserverWaitsCannotBlockANewFeedEpoch(_:) started.
+◇ Test case passing 1 argument change → "stop" to revokedObserverWaitsCannotBlockANewFeedEpoch(_:) started.
+◇ Test case passing 1 argument change → "epoch" to revokedObserverWaitsCannotBlockANewFeedEpoch(_:) started.
+◇ Test case passing 1 argument change → "before-registration" to revokedObserverWaitsCannotBlockANewFeedEpoch(_:) started.
+✔ Test revokedObserverWaitsCannotBlockANewFeedEpoch(_:) with 3 test cases passed after 0.004 seconds.
+◇ Test eacwarning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+hActualQueuedJobOwnsItsGateAndAReadyJobKeepsPublishing() started.
+✔ Test eachActualQueuedJobOwnsItsGateAndAReadyJobKeepsPublishing() passed after 0.004 seconds.
+◇ Test anOptOutJobCanPublishEvenWhenItReplacesAnOptedInPendingChoice(replacesPending:) started.
+◇ Test case passing 1 argument replacesPending → false to anOptOutJobCanPublishEvenWhenItReplacesAnOptedInPendingChoice(replacesPending:) started.
+◇ Test case passing 1 argument replacesPending → true to anOptOutJobCanPublishEvenWhenItReplacesAnOptedInPendingChoice(replacesPending:) started.
+✔ Test anOptOutJobCanPublishEvenWhenItReplacesAnOptedInPendingChoice(replacesPending:) with 2 test cases passed after 0.002 seconds.
+◇ Test aJobThatEndsWithoutACompleteInitialReadReleasesItsGate(fails:) started.
+◇ Test case passing 1 argument fails → false to aJobThatEndsWithoutACompleteInitialReadReleasesItsGate(fails:) started.
+◇ Test case passing 1 argument fails → true to aJobThatEndsWithoutACompleteInitialReadReleasesItsGate(fails:) started.
+✔ Test aJobThatEndsWithoutACompleteInitialReadReleasesItsGate(fails:) with 2 test cases passed after 0.002 seconds.
+◇ Test anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) started.
+◇ Test case passing 1 argument cancelBeforeRegistration → false to anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) started.
+◇ Test case passing 1 argument cancelBeforeRegistration → true to anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) started.
+✔ Test anObserverWaitCancellationUnregistersItsContinuation(cancelBeforeRegistration:) with 2 test cases passed after 0.001 seconds.
+✔ Suite StageHostNavigationObservationTests passed after 3.463 seconds.
+✔ Test continuousR4JobsShowTheirActualFreshSamplesWithoutCallingTheObserverConsumers() passed after 5.446 seconds.
+✔ Suite StageHostForegroundPublicationTests passed after 5.451 seconds.
+✔ Test run with 386 tests in 61 suites passed after 5.452 seconds.

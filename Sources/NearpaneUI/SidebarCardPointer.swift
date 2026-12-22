@@ -57,10 +57,27 @@ struct SidebarCardPointer: NSViewRepresentable {
     func register(_ area: SidebarCardPointer.CardArea) { areas.add(area) }
 
     private func hits(in panel: NSWindow, at point: NSPoint) -> [Hit] {
-        areas.allObjects.compactMap { area in
+        let candidates: [Hit] = areas.allObjects.compactMap { area in
             guard area.window === panel, let side = area.side(at: point) else { return nil }
             return (area, side)
         }
+        guard !candidates.isEmpty else { return [] }
+        // A native Menu can sit above a projected member (for example, the
+        // unplaced-member menu). Let AppKit handle that actual control instead
+        // of treating its rectangle as a click or drop on the window behind it.
+        if let content = panel.contentView {
+            let local = content.superview?.convert(point, from: nil) ?? point
+            var receiver = content.hitTest(local)
+            while let view = receiver {
+                if let control = view as? NSControl {
+                    let role = control.accessibilityRole()
+                    if control is NSPopUpButton || role == .popUpButton || role == .menuButton { return [] }
+                }
+                if view === content { break }
+                receiver = view.superview
+            }
+        }
+        return candidates
     }
 
     private func top(_ hits: [Hit]) -> Hit? {

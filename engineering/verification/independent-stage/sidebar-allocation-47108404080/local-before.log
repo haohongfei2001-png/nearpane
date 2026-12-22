@@ -1,0 +1,6 @@
+◇ Test allocationNeverReordersUserModulesOrChangesTheirSharedThickness() started.
+✘ Test allocationNeverReordersUserModulesOrChangesTheirSharedThickness() recorded an issue at SidebarUsageAllocationTests.swift:80:13: Expectation failed: frames.allSatisfy { edge.isHorizontal ? $0.height == 192 : $0.width == 240 }
+✘ Test allocationNeverReordersUserModulesOrChangesTheirSharedThickness() recorded an issue at SidebarUsageAllocationTests.swift:80:13: Expectation failed: frames.allSatisfy { edge.isHorizontal ? $0.height == 192 : $0.width == 240 }
+✘ Test allocationNeverReordersUserModulesOrChangesTheirSharedThickness() failed after 0.001 seconds with 2 issues.
+✘ Suite SidebarUsageAllocationTests failed after 0.001 seconds with 2 issues.
+✘ Test run with 1 test in 1 suite failed after 0.001 seconds with 2 issues.

@@ -1,0 +1,155 @@
+{
+  "run": 46504433983,
+  "head": "f8107b04f9e13bac47c28df50095643b9c7c0768",
+  "conclusion": "failure",
+  "overall": "INCOMPLETE",
+  "qualificationGranted": false,
+  "overlapMilliseconds": [
+    87.248,
+    295.838
+  ],
+  "workerCreatedAndDestroyed": [
+    13,
+    14,
+    15
+  ],
+  "observedFullscreen": 16,
+  "entryEvidence": "UNKNOWN",
+  "globalInventoryBeforeFullscreenReturn": [
+    20,
+    16,
+    16,
+    12,
+    11,
+    9,
+    8,
+    7,
+    6,
+    5,
+    4,
+    1
+  ],
+  "unmatchedInventoryAfterReturn": [
+    20
+  ],
+  "extraSpaceType": 3,
+  "extraSpaceOccupants": 2,
+  "enrolledOccupants": [],
+  "creator": "UNKNOWN",
+  "files": [
+    {
+      "original": "runtime/FixtureB/state.json",
+      "file": "runtime-FixtureB-state.json",
+      "size": 444,
+      "sha256": "5632e7a0a86cc6a839b131e370197ff6fbe3f3c5da9efc2e6ea534e48369f550"
+    },
+    {
+      "original": "runtime/FixtureB/stderr.log",
+      "file": "runtime-FixtureB-stderr.log",
+      "size": 6945,
+      "sha256": "b1ba32edd6d684ed95eee329389b1deeabb94e7f0219467d57621f8640cc9080"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "file": "runtime-ci-workspace-cleanup-receipt.json",
+      "size": 579,
+      "sha256": "36cb28a311a7a588aeeb549b31b32228d9b41e18a58c30a0bfa31cf1f2ced440"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "file": "runtime-ci-workspace-prepare-receipt.json",
+      "size": 591,
+      "sha256": "44e55521b9b02f02435ffaf9699e9257b21347d37d47e1698f147a4426a05c22"
+    },
+    {
+      "original": "runtime/ci-workspace-state.json",
+      "file": "runtime-ci-workspace-state.json",
+      "size": 5119,
+      "sha256": "9eac0f004a3ac783a79496e6cba5da5b965f2fd96b57619e11621837d0ff7dbf"
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "file": "runtime-engine-result.json",
+      "size": 3504,
+      "sha256": "59f262683b5aaa610e0bad34cb7fce138146c273d8121b7df38d885dbc6945f5"
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "file": "runtime-fixture-cleanup.json",
+      "size": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "original": "runtime/product.stderr.log",
+      "file": "runtime-product.stderr.log.gz",
+      "size": 523265,
+      "sha256": "01d598e07f94b3df78fb3dfd2567c33fd97915ec01d66b8ac03550e271182988"
+    },
+    {
+      "original": "runtime/product/product-result.json",
+      "file": "runtime-product-product-result.json.gz",
+      "size": 79310,
+      "sha256": "44a03f07fbc50dbe6d4f37e7321d4229889c3344322dc9d91d84d045db7e4eac"
+    },
+    {
+      "original": "runtime/product/profile/Nearpane/spaces-lifecycle-6861aabc-f8ef-476a-8ba5-04b03e25edcb.json",
+      "file": "runtime-product-profile-Nearpane-spaces-lifecycle-6861aabc-f8ef-476a-8ba5-04b03e25edcb.json",
+      "size": 1077,
+      "sha256": "c317dc09a1be9f60953cc0a04a55a2f0142839083b09b6c7173e7c30a3650ffc"
+    },
+    {
+      "original": "runtime/product/profile/Nearpane/spaces-worker-5733473a-64f2-4ee7-8e92-24631a2243e8.jsonl",
+      "file": "runtime-product-profile-Nearpane-spaces-worker-5733473a-64f2-4ee7-8e92-24631a2243e8.jsonl.gz",
+      "size": 184295,
+      "sha256": "15759d648cc8992bbcccd074afd3b4521e2539418bc267d792df1cc23fac17e8"
+    },
+    {
+      "original": "runtime/product/profile/Nearpane/stage-groups-v2.json",
+      "file": "runtime-product-profile-Nearpane-stage-groups-v2.json",
+      "size": 1089,
+      "sha256": "e62f8f1a39c64a39d3474edf100bd2ce697c6eb1c2f9c42f09d4a155a4bb240a"
+    },
+    {
+      "original": "runtime/product/profile/Nearpane/stage-visibility-v1.json",
+      "file": "runtime-product-profile-Nearpane-stage-visibility-v1.json",
+      "size": 24,
+      "sha256": "7b9cb31f49ea69234d8619bdc05b9c6ee9b7b57c9fe33425699cf2257b86057c"
+    },
+    {
+      "original": "runtime/product/rapid-home-and-worker-exit-0-config.json",
+      "file": "runtime-product-rapid-home-and-worker-exit-0-config.json",
+      "size": 1524,
+      "sha256": "342bd461a260d8330adf1693db8ea6a68bbec815df523d897f4ee9e20f206c35"
+    },
+    {
+      "original": "runtime/product/rapid-home-and-worker-exit-0.json",
+      "file": "runtime-product-rapid-home-and-worker-exit-0.json",
+      "size": 2699,
+      "sha256": "d8caa81576e5306b20acd1275559edbdb8651562c860c4012255abc410170588"
+    },
+    {
+      "original": "runtime/product/rapid-original-home-config.json",
+      "file": "runtime-product-rapid-original-home-config.json",
+      "size": 1312,
+      "sha256": "d420683d26ff1d1b5557a1e5ea376c72a6cd7bfd79a7bcefbd8dc1c9c8b2ba42"
+    },
+    {
+      "original": "runtime/product/rapid-original-home.json",
+      "file": "runtime-product-rapid-original-home.json",
+      "size": 2456,
+      "sha256": "4fea0aff4eae7fdb6a1aed07db2b6fffabb36fb940546a7b98185a16bcd34990"
+    },
+    {
+      "original": "runtime/product/selection-timing.json",
+      "file": "runtime-product-selection-timing.json",
+      "size": 7091,
+      "sha256": "5846b032734137ed46a5efb26d43af670271e8eb3b1f20df4734605208d35bb5"
+    },
+    {
+      "original": "summary.json",
+      "file": "summary.json.gz",
+      "size": 108906,
+      "sha256": "31244b26bcc0874e725202d7a374003a11c0e89737446ca1fea6cbd9ff3c2b2c"
+    }
+  ]
+}

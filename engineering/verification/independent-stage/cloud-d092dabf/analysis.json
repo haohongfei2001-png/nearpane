@@ -1,0 +1,99 @@
+{
+  "revision": "d092dabfe0bb3bfcac5dad0423c6091273c7b46a",
+  "run": 46301585463,
+  "qualificationGranted": false,
+  "lanes": {
+    "fast": {
+      "inputs": 9,
+      "confirmed": 9,
+      "groupMergeSplit": "PASS",
+      "yellow": "FAIL",
+      "cleanup": false,
+      "hostShutdown": {
+        "end": 404.16789708333334,
+        "milliseconds": 3.046624999967662,
+        "released": true,
+        "start": 404.1648504583334
+      },
+      "latency": {
+        "samples": 9,
+        "medianMS": 1081.643333333318,
+        "maxMS": 1543.9941666666641,
+        "controlledComparison": false
+      }
+    },
+    "full": {
+      "inputs": 14,
+      "confirmed": 13,
+      "groupMergeSplit": "FAIL",
+      "yellow": "NOT_RUN",
+      "cleanup": true,
+      "hostShutdown": {
+        "end": 1159.1796227500001,
+        "milliseconds": 4.221916666665493,
+        "released": true,
+        "start": 1159.1754008333335
+      },
+      "latency": {
+        "samples": 13,
+        "medianMS": 1724.845374999859,
+        "maxMS": 2571.7350416666704,
+        "controlledComparison": false
+      }
+    }
+  },
+  "source": {
+    "swift": 452,
+    "passed": 451,
+    "skipped": 1,
+    "rust": 198
+  },
+  "abba": {
+    "cold": {
+      "A": {
+        "maxMS": 2406.2160416665392,
+        "medianMS": 2208.849229166617,
+        "nearestRankP50MS": 2011.482416666695,
+        "p95MS": 2406.2160416665392,
+        "samples": 2
+      },
+      "B": {
+        "maxMS": 1978.520916666639,
+        "medianMS": 1783.4856041666853,
+        "nearestRankP50MS": 1588.4502916667316,
+        "p95MS": 1978.520916666639,
+        "samples": 2
+      }
+    },
+    "completedRuns": 4,
+    "expectedSamplesPerRun": 10,
+    "limits": "Same runner and boot, fresh profiles/fixtures; OS caches and background load are not eliminated. Later product failures remain failures. These timings end at double physical confirmation, not WAL settlement.",
+    "productScenario": "switching",
+    "qualificationGranted": false,
+    "sharedSteps": [
+      "singletonCycle/0",
+      "singletonCycle/1",
+      "singletonCycle/2"
+    ],
+    "statistics": "medianMS averages the two middle values for an even count; receipt p50 is nearest-rank",
+    "status": "INCOMPLETE",
+    "warm": {
+      "A": {
+        "maxMS": 1488.4408749999238,
+        "medianMS": 1174.8763750000535,
+        "nearestRankP50MS": 1157.2858750000705,
+        "p95MS": 1488.4408749999238,
+        "samples": 4
+      },
+      "B": {
+        "maxMS": 1801.5475416666504,
+        "medianMS": 1439.818520833228,
+        "nearestRankP50MS": 1218.7852916665634,
+        "p95MS": 1801.5475416666504,
+        "samples": 4
+      }
+    }
+  },
+  "nativeExplicitHealthRetryHits": 0,
+  "performanceImprovementDemonstrated": false
+}

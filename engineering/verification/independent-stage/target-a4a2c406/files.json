@@ -1,0 +1,18 @@
+{
+  "source-summary.json": {
+    "sha256": "a7e6ec97bf46655b72c5ad5234fb8937053bf58d5b5310071fe45cfceff772ad",
+    "bytes": 2262
+  },
+  "source-swift.xml": {
+    "sha256": "5901e62a5d99bc45c42045241ea3c7b6e7b04ad716e73de77bb118a39826a651",
+    "bytes": 52756
+  },
+  "runtime-engine-result.json": {
+    "sha256": "b0f273b20a9b68a3743c8eb032652bd5a451ed34e6aad163f28ebb3bd1cc9651",
+    "bytes": 1711
+  },
+  "runtime-product-result.json": {
+    "sha256": "bad439186b0f1e7b331d37022b04dfd20f0613ff74a8bfee4032ab3dbf7a5305",
+    "bytes": 8983
+  }
+}

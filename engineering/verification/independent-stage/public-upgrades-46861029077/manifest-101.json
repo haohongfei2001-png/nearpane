@@ -1,0 +1,39 @@
+{
+  "DMGSHA256": "57df04e5b8c4929959f985a8835ccff8a1fa06b1b9d0d495219d28e404a8cb41",
+  "artifactID": 15594694730,
+  "artifactSHA256": "b2627dd94bf5dc8c230ae371d68e8f2a156374febbc0ad2e74e905f49b42a751",
+  "candidatePIDs": [
+    5937,
+    5968
+  ],
+  "controlledContentFiles": 1,
+  "directUpgrade": {
+    "prior": 101,
+    "run": "795688ac-9ed4-457b-aa72-e4e6bb784237",
+    "scope": "direct DMG install, same profile and two normal exits",
+    "source": "90e5166c344625d0afe19972a2f578e208b3c422",
+    "status": "PASS_PUBLIC_PREDECESSOR_UPGRADE"
+  },
+  "driver": "cc601e5215c9702d147f446843fe071fa98d7b2b",
+  "kernelWaitStatuses": [
+    0,
+    0
+  ],
+  "originalDeletion": [
+    "com.holdsnow.nearpane.riftlet"
+  ],
+  "source": "90e5166c344625d0afe19972a2f578e208b3c422",
+  "target": {
+    "build": 108,
+    "cdhash": "41d9e87791d3b50584c05e3891bb169c68d6f213",
+    "feed": "https://nearpane.com/updates/nearpane/appcast.xml",
+    "host": "54a5fe5386155467e1a6164a0d2b9d20d76d75b8a7c36ba2586e5f58d97a15ae",
+    "id": "com.holdsnow.nearpane.alpha",
+    "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+    "source": "90e5166c344625d0afe19972a2f578e208b3c422",
+    "team": "ZB9D4T66QB",
+    "tree": "8d0fb35c2ae81544b212c192cf8cad78ea80b3a8e9dc6c134aa91be5e67d0656",
+    "version": "0.1.0"
+  },
+  "workflow": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46861029077"
+}

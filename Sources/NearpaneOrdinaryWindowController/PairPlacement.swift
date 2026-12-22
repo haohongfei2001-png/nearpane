@@ -36,16 +36,38 @@ enum PairPlacementGeometry {
             return next != previous
         }
     }
+
+    /// A confirmed R4 resize can be one point inward before its following move.
+    /// Move that actual size; a position-only AX write cannot restore the
+    /// requested dimensions, and must not add another resize to this route.
+    static func nextStep(from planned: SurfaceRect, to next: SurfaceRect, confirmed: SurfaceRect,
+                         allowInwardSize: Bool) -> SurfaceRect? {
+        if confirmed == planned { return next }
+        guard allowInwardSize, planned.width == next.width, planned.height == next.height,
+              OrdinaryGeometryReadback.matchesInwardSize(confirmed, requested: planned) else { return nil }
+        return .init(x: next.x, y: next.y, width: confirmed.width, height: confirmed.height)
+    }
 }
 
 enum OrdinaryGeometryReadback {
     case pending, confirmed, unexpected
 
+    /// AppKit can inset the requested size by one logical point at a screen edge.
+    /// Reuse the coordinator's one-point geometry bound, but never admit a
+    /// moved origin or enlargement into the sidebar / another window's slot.
+    static func matchesInwardSize(_ actual: SurfaceRect, requested: SurfaceRect) -> Bool {
+        actual.geometry.isValid && requested.geometry.isValid &&
+            actual.x == requested.x && actual.y == requested.y &&
+            actual.width <= requested.width && actual.height <= requested.height &&
+            PublicBoundaryPolicy.close(actual, requested)
+    }
+
     static func assess(from: SurfaceRect, to: SurfaceRect, ax: SurfaceRect, cg: SurfaceRect,
-                       notifications: Int) -> Self {
+                       notifications: Int, allowInwardSize: Bool = false) -> Self {
         if ax != cg { return .pending }
-        if cg != from && cg != to { return .unexpected }
-        return cg == to && notifications == 1 ? .confirmed : .pending
+        let destination = cg == to || (allowInwardSize && matchesInwardSize(cg, requested: to))
+        if cg != from && !destination { return .unexpected }
+        return destination && (cg != from || cg == to) && notifications == 1 ? .confirmed : .pending
     }
 }
 

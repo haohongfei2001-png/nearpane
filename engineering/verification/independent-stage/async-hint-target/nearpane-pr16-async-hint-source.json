@@ -1,0 +1,39 @@
+{
+  "base": "78bf65d7a958cbcde63122bc2111c18464eb0262",
+  "unchangedOriginalResponseTests": {
+    "path": "Tests/NearpaneUITests/StageHostObservationSchedulingTests.swift",
+    "sha256": "669f59b0f87b2fdad31a0b0c50bff799be7d180dcc49f2f5c8a70273baf2e515"
+  },
+  "files": [
+    {
+      "path": "Sources/NearpaneUI/CurrentDesktopWindows.swift",
+      "sha256": "2d83c25b8c7fe3e07ee8e816b654a461bbfefc505f0b61464ce78e32361ee85a",
+      "beforeSHA256": "09624acd57851be27e4047d6bce01fe01a40e461ca2eaa459944a78cd65ca8c4",
+      "bytes": 104725
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageHostAsyncObservationHint.swift",
+      "sha256": "73df940a6c52744bfc2c88db3038b8b5bb53f7e92c309b3633864b4f3980fabc",
+      "beforeSHA256": null,
+      "bytes": 1037
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageHostForegroundPublicationTests.swift",
+      "sha256": "3f98b0e00e694c51a2fe39129e36ba0dabe8825406b0e44c41e372724fe39a39",
+      "beforeSHA256": "85ca4a1cfaf69419b4b7faca82a301a034919e0f5878eec9b940c80b0e0d6b62",
+      "bytes": 19490
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageHostNavigationObservationTests.swift",
+      "sha256": "4e17a28ebe6ad629a60c4058415d180c310b6771dfeb449f014d69ab03ab09d7",
+      "beforeSHA256": "027c4a57b5044078f639dee02252f1c3be34a4823c07a8c59326def8b35de83d",
+      "bytes": 23180
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageHostR4ObservationSchedulingTests.swift",
+      "sha256": "f542a8c616eac23a71bd756030c9d2dc0625d117749114925a4b0db7da50a4e6",
+      "beforeSHA256": "259cd371d223a0187785dd667caf6d756af0e3b88f9365556ceaaefc95fa79d5",
+      "bytes": 16640
+    }
+  ]
+}

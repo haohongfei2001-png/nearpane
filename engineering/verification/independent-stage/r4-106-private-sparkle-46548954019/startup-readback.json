@@ -1,0 +1,572 @@
+{
+  "closing": {
+    "hosts": [
+      {
+        "canonical": true,
+        "finished": true,
+        "pid": 2243
+      }
+    ],
+    "originalLive": true,
+    "process": {
+      "rc": 0,
+      "reason": null,
+      "target": {
+        "birthMicros": 526696,
+        "birthSeconds": 1796086510,
+        "bundleID": "com.holdsnow.nearpane.alpha",
+        "liveCDHash": "721461bdc478e7817cd15bf5113e0474945d592f",
+        "liveSignatureValid": true,
+        "pid": 2243,
+        "uid": 501
+      }
+    },
+    "uiPermissions": {
+      "accessibility": true,
+      "rc": 0,
+      "reason": null,
+      "screenCapture": true
+    },
+    "windows": {
+      "originalBirth": true,
+      "rc": 0,
+      "reason": null,
+      "surfaces": [
+        {
+          "bounds": [
+            52,
+            31,
+            920,
+            674
+          ],
+          "layer": 0,
+          "number": 34,
+          "onScreen": true,
+          "tree": {
+            "controls": [],
+            "nodes": 34,
+            "originalBirth": true,
+            "originalWindow": true,
+            "rc": 0,
+            "reason": null,
+            "truncated": false
+          }
+        }
+      ]
+    },
+    "writerLock": {
+      "holders": [
+        2243
+      ],
+      "inode": [
+        16777226,
+        3110789
+      ],
+      "lsof": 0
+    }
+  },
+  "lowerCDHash": "721461bdc478e7817cd15bf5113e0474945d592f",
+  "lowerHost": "8f71e8cf8c43fae625575c01555dd8c080139292ed09b8d29313b18727dc3d9b",
+  "normalExit": {
+    "birthMicros": 526696,
+    "birthSeconds": 1796086510,
+    "kernelWaitStatus": 0,
+    "normalRequestAccepted": true,
+    "pid": 2243
+  },
+  "normalOpenExitCode": 0,
+  "reopenAfterLive": 0,
+  "samples": [
+    {
+      "elapsed": 0.761,
+      "hosts": [
+        {
+          "canonical": true,
+          "finished": false,
+          "pid": 2243
+        }
+      ],
+      "originalLive": true,
+      "writerLock": {
+        "holders": [],
+        "inode": [
+          16777226,
+          3110789
+        ],
+        "lsof": 1
+      }
+    },
+    {
+      "elapsed": 1.681,
+      "hosts": [
+        {
+          "canonical": true,
+          "finished": true,
+          "pid": 2243
+        }
+      ],
+      "originalLive": true,
+      "process": {
+        "rc": 0,
+        "reason": null,
+        "target": {
+          "birthMicros": 526696,
+          "birthSeconds": 1796086510,
+          "bundleID": "com.holdsnow.nearpane.alpha",
+          "liveCDHash": "721461bdc478e7817cd15bf5113e0474945d592f",
+          "liveSignatureValid": true,
+          "pid": 2243,
+          "uid": 501
+        }
+      },
+      "uiPermissions": {
+        "accessibility": true,
+        "rc": 0,
+        "reason": null,
+        "screenCapture": true
+      },
+      "windows": {
+        "originalBirth": true,
+        "rc": 0,
+        "reason": null,
+        "surfaces": [
+          {
+            "bounds": [
+              52,
+              31,
+              920,
+              674
+            ],
+            "layer": 0,
+            "number": 34,
+            "onScreen": true,
+            "tree": {
+              "controls": [],
+              "nodes": 33,
+              "originalBirth": true,
+              "originalWindow": true,
+              "rc": 0,
+              "reason": null,
+              "truncated": false
+            }
+          }
+        ]
+      },
+      "writerLock": {
+        "holders": [
+          2243
+        ],
+        "inode": [
+          16777226,
+          3110789
+        ],
+        "lsof": 0
+      }
+    },
+    {
+      "elapsed": 3.764,
+      "hosts": [
+        {
+          "canonical": true,
+          "finished": true,
+          "pid": 2243
+        }
+      ],
+      "originalLive": true,
+      "process": {
+        "rc": 0,
+        "reason": null,
+        "target": {
+          "birthMicros": 526696,
+          "birthSeconds": 1796086510,
+          "bundleID": "com.holdsnow.nearpane.alpha",
+          "liveCDHash": "721461bdc478e7817cd15bf5113e0474945d592f",
+          "liveSignatureValid": true,
+          "pid": 2243,
+          "uid": 501
+        }
+      },
+      "uiPermissions": {
+        "accessibility": true,
+        "rc": 0,
+        "reason": null,
+        "screenCapture": true
+      },
+      "windows": {
+        "originalBirth": true,
+        "rc": 0,
+        "reason": null,
+        "surfaces": [
+          {
+            "bounds": [
+              52,
+              31,
+              920,
+              674
+            ],
+            "layer": 0,
+            "number": 34,
+            "onScreen": true,
+            "tree": {
+              "controls": [],
+              "nodes": 34,
+              "originalBirth": true,
+              "originalWindow": true,
+              "rc": 0,
+              "reason": null,
+              "truncated": false
+            }
+          }
+        ]
+      },
+      "writerLock": {
+        "holders": [
+          2243
+        ],
+        "inode": [
+          16777226,
+          3110789
+        ],
+        "lsof": 0
+      }
+    },
+    {
+      "elapsed": 7.467,
+      "hosts": [
+        {
+          "canonical": true,
+          "finished": true,
+          "pid": 2243
+        }
+      ],
+      "originalLive": true,
+      "process": {
+        "rc": 0,
+        "reason": null,
+        "target": {
+          "birthMicros": 526696,
+          "birthSeconds": 1796086510,
+          "bundleID": "com.holdsnow.nearpane.alpha",
+          "liveCDHash": "721461bdc478e7817cd15bf5113e0474945d592f",
+          "liveSignatureValid": true,
+          "pid": 2243,
+          "uid": 501
+        }
+      },
+      "uiPermissions": {
+        "accessibility": true,
+        "rc": 0,
+        "reason": null,
+        "screenCapture": true
+      },
+      "windows": {
+        "originalBirth": true,
+        "rc": 0,
+        "reason": null,
+        "surfaces": [
+          {
+            "bounds": [
+              52,
+              31,
+              920,
+              674
+            ],
+            "layer": 0,
+            "number": 34,
+            "onScreen": true,
+            "tree": {
+              "controls": [],
+              "nodes": 34,
+              "originalBirth": true,
+              "originalWindow": true,
+              "rc": 0,
+              "reason": null,
+              "truncated": false
+            }
+          }
+        ]
+      },
+      "writerLock": {
+        "holders": [
+          2243
+        ],
+        "inode": [
+          16777226,
+          3110789
+        ],
+        "lsof": 0
+      }
+    },
+    {
+      "elapsed": 13.414,
+      "hosts": [
+        {
+          "canonical": true,
+          "finished": true,
+          "pid": 2243
+        }
+      ],
+      "originalLive": true,
+      "process": {
+        "rc": 0,
+        "reason": null,
+        "target": {
+          "birthMicros": 526696,
+          "birthSeconds": 1796086510,
+          "bundleID": "com.holdsnow.nearpane.alpha",
+          "liveCDHash": "721461bdc478e7817cd15bf5113e0474945d592f",
+          "liveSignatureValid": true,
+          "pid": 2243,
+          "uid": 501
+        }
+      },
+      "uiPermissions": {
+        "accessibility": true,
+        "rc": 0,
+        "reason": null,
+        "screenCapture": true
+      },
+      "windows": {
+        "originalBirth": true,
+        "rc": 0,
+        "reason": null,
+        "surfaces": [
+          {
+            "bounds": [
+              52,
+              31,
+              920,
+              674
+            ],
+            "layer": 0,
+            "number": 34,
+            "onScreen": true,
+            "tree": {
+              "controls": [],
+              "nodes": 34,
+              "originalBirth": true,
+              "originalWindow": true,
+              "rc": 0,
+              "reason": null,
+              "truncated": false
+            }
+          }
+        ]
+      },
+      "writerLock": {
+        "holders": [
+          2243
+        ],
+        "inode": [
+          16777226,
+          3110789
+        ],
+        "lsof": 0
+      }
+    },
+    {
+      "elapsed": 22.413,
+      "hosts": [
+        {
+          "canonical": true,
+          "finished": true,
+          "pid": 2243
+        }
+      ],
+      "originalLive": true,
+      "process": {
+        "rc": 0,
+        "reason": null,
+        "target": {
+          "birthMicros": 526696,
+          "birthSeconds": 1796086510,
+          "bundleID": "com.holdsnow.nearpane.alpha",
+          "liveCDHash": "721461bdc478e7817cd15bf5113e0474945d592f",
+          "liveSignatureValid": true,
+          "pid": 2243,
+          "uid": 501
+        }
+      },
+      "uiPermissions": {
+        "accessibility": true,
+        "rc": 0,
+        "reason": null,
+        "screenCapture": true
+      },
+      "windows": {
+        "originalBirth": true,
+        "rc": 0,
+        "reason": null,
+        "surfaces": [
+          {
+            "bounds": [
+              52,
+              31,
+              920,
+              674
+            ],
+            "layer": 0,
+            "number": 34,
+            "onScreen": true,
+            "tree": {
+              "controls": [],
+              "nodes": 34,
+              "originalBirth": true,
+              "originalWindow": true,
+              "rc": 0,
+              "reason": null,
+              "truncated": false
+            }
+          }
+        ]
+      },
+      "writerLock": {
+        "holders": [
+          2243
+        ],
+        "inode": [
+          16777226,
+          3110789
+        ],
+        "lsof": 0
+      }
+    },
+    {
+      "elapsed": 35.452,
+      "hosts": [
+        {
+          "canonical": true,
+          "finished": true,
+          "pid": 2243
+        }
+      ],
+      "originalLive": true,
+      "process": {
+        "rc": 0,
+        "reason": null,
+        "target": {
+          "birthMicros": 526696,
+          "birthSeconds": 1796086510,
+          "bundleID": "com.holdsnow.nearpane.alpha",
+          "liveCDHash": "721461bdc478e7817cd15bf5113e0474945d592f",
+          "liveSignatureValid": true,
+          "pid": 2243,
+          "uid": 501
+        }
+      },
+      "uiPermissions": {
+        "accessibility": true,
+        "rc": 0,
+        "reason": null,
+        "screenCapture": true
+      },
+      "windows": {
+        "originalBirth": true,
+        "rc": 0,
+        "reason": null,
+        "surfaces": [
+          {
+            "bounds": [
+              52,
+              31,
+              920,
+              674
+            ],
+            "layer": 0,
+            "number": 34,
+            "onScreen": true,
+            "tree": {
+              "controls": [],
+              "nodes": 34,
+              "originalBirth": true,
+              "originalWindow": true,
+              "rc": 0,
+              "reason": null,
+              "truncated": false
+            }
+          }
+        ]
+      },
+      "writerLock": {
+        "holders": [
+          2243
+        ],
+        "inode": [
+          16777226,
+          3110789
+        ],
+        "lsof": 0
+      }
+    },
+    {
+      "elapsed": 50.539,
+      "hosts": [
+        {
+          "canonical": true,
+          "finished": true,
+          "pid": 2243
+        }
+      ],
+      "originalLive": true,
+      "process": {
+        "rc": 0,
+        "reason": null,
+        "target": {
+          "birthMicros": 526696,
+          "birthSeconds": 1796086510,
+          "bundleID": "com.holdsnow.nearpane.alpha",
+          "liveCDHash": "721461bdc478e7817cd15bf5113e0474945d592f",
+          "liveSignatureValid": true,
+          "pid": 2243,
+          "uid": 501
+        }
+      },
+      "uiPermissions": {
+        "accessibility": true,
+        "rc": 0,
+        "reason": null,
+        "screenCapture": true
+      },
+      "windows": {
+        "originalBirth": true,
+        "rc": 0,
+        "reason": null,
+        "surfaces": [
+          {
+            "bounds": [
+              52,
+              31,
+              920,
+              674
+            ],
+            "layer": 0,
+            "number": 34,
+            "onScreen": true,
+            "tree": {
+              "controls": [],
+              "nodes": 34,
+              "originalBirth": true,
+              "originalWindow": true,
+              "rc": 0,
+              "reason": null,
+              "truncated": false
+            }
+          }
+        ]
+      },
+      "writerLock": {
+        "holders": [
+          2243
+        ],
+        "inode": [
+          16777226,
+          3110789
+        ],
+        "lsof": 0
+      }
+    }
+  ],
+  "scope": "original-engineering-host-startup-only",
+  "stopped": true,
+  "upgradeQualification": false
+}

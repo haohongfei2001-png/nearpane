@@ -1,0 +1,318 @@
+{
+  "run": 46550296550,
+  "job": 142311590614,
+  "sourceRevision": "3833eeb1052a8358075d07ce6e6e93fd43206181",
+  "actionsArtifactID": 15441475183,
+  "originalArtifactSHA256": "db5728355170a1608da6c9e38fa91de821647297964d3c614b7cbfd936848b80",
+  "workflowConclusion": "failure",
+  "sourceNegativeTests": "PASS",
+  "reader": "scripts/acceptance/independent-stage/canary_focus.py",
+  "readerSHA256": "c8c6822e6bd99e29ddab383ab3590fe0b19f91c3221b1b44dd135f402db64c69",
+  "arms": {
+    "normal": {
+      "asRecorded": "OBSERVED",
+      "replayed": {
+        "status": "OBSERVED",
+        "mode": "normal",
+        "launchTicket": {
+          "detail": 227,
+          "event": "engineReceipt",
+          "flags": 1896,
+          "handoffEndpoint": {
+            "birth": 0,
+            "kind": 0,
+            "number": 0,
+            "pid": 0
+          },
+          "intent": "D2FB2031-ED92-42D0-92BD-04C1D09936EC",
+          "nativeSpace": 12,
+          "operation": 8,
+          "originalInputBound": 0,
+          "owned": 0,
+          "peerWindow": null,
+          "phase": "launch-canary",
+          "poll": 0,
+          "seconds": 0.38679312499999696,
+          "status": 0,
+          "submit": 0,
+          "ticket": 1,
+          "uptime": 212.11033091666667,
+          "verified": true
+        },
+        "originalReceiverBeforeAndAfter": true,
+        "originalThreeAndInventoryReturned": true,
+        "originalProcessesAndDesktopReturned": true,
+        "frontmostGapReproduced": false,
+        "verifiedRecovery": false,
+        "fixtureDelay": null,
+        "gap": [],
+        "homeMemberships": [
+          {
+            "event": "spacesLaunchHome",
+            "phase": "membership",
+            "window": 72,
+            "memberships": [
+              12
+            ],
+            "currentOrdinary": [
+              12
+            ]
+          },
+          {
+            "event": "spacesLaunchHome",
+            "phase": "membership",
+            "window": 72,
+            "memberships": [
+              12
+            ],
+            "currentOrdinary": [
+              12
+            ]
+          }
+        ],
+        "homeDiscovery": [
+          {
+            "event": "spacesLaunchHome",
+            "phase": "sample",
+            "window": 72,
+            "confirmedHome": 12,
+            "previousHome": 0,
+            "deadlineReached": false,
+            "twoMatchingHomes": false,
+            "iteration": 1,
+            "elapsedMS": 11,
+            "budgetMS": 650,
+            "waitMS": 0,
+            "panelReadMS": 5,
+            "systemReadMS": 6,
+            "reverseContains": true,
+            "focusSame": 1,
+            "focusReadError": 0,
+            "frontmostGapWindow": 0
+          },
+          {
+            "event": "spacesLaunchHome",
+            "phase": "sample",
+            "window": 72,
+            "confirmedHome": 12,
+            "previousHome": 12,
+            "deadlineReached": false,
+            "twoMatchingHomes": true,
+            "iteration": 2,
+            "elapsedMS": 36,
+            "budgetMS": 650,
+            "waitMS": 18,
+            "panelReadMS": 4,
+            "systemReadMS": 0,
+            "reverseContains": true,
+            "focusSame": 1,
+            "focusReadError": 0,
+            "frontmostGapWindow": 0
+          }
+        ],
+        "qualificationGranted": false,
+        "R4ProductPath": "NOT_RUN"
+      },
+      "pathInArtifact": "normal/runtime",
+      "command": "python3 scripts/acceptance/independent-stage/canary_focus.py normal/runtime normal"
+    },
+    "receiver-delay": {
+      "asRecorded": "INCOMPLETE",
+      "replayed": {
+        "status": "OBSERVED",
+        "mode": "receiver-delay",
+        "launchTicket": {
+          "detail": 227,
+          "event": "engineReceipt",
+          "flags": 1896,
+          "handoffEndpoint": {
+            "birth": 0,
+            "kind": 0,
+            "number": 0,
+            "pid": 0
+          },
+          "intent": "7F63AD1D-3681-44FA-A447-9CF82C7EF67F",
+          "nativeSpace": 14,
+          "operation": 8,
+          "originalInputBound": 0,
+          "owned": 0,
+          "peerWindow": null,
+          "phase": "launch-canary",
+          "poll": 0,
+          "seconds": 0.5233455416666573,
+          "status": 0,
+          "submit": 0,
+          "ticket": 1,
+          "uptime": 254.24367725000002,
+          "verified": true
+        },
+        "originalReceiverBeforeAndAfter": true,
+        "originalThreeAndInventoryReturned": true,
+        "originalProcessesAndDesktopReturned": true,
+        "frontmostGapReproduced": true,
+        "verifiedRecovery": true,
+        "fixtureDelay": {
+          "actualFrontmostAtReturn": true,
+          "began": 253.83592029166672,
+          "birth": 1796087185582860,
+          "ended": 253.9547138333334,
+          "nonce": "c0ccf672-4008-4a00-908f-c0dffd13d4c3",
+          "originalReadTimedOut": true,
+          "originalStillKey": 1,
+          "pid": 3639,
+          "window": 110
+        },
+        "gap": [
+          {
+            "event": "spacesLaunchFrontmostGap",
+            "axError": -25204,
+            "originalPID": 3639,
+            "originalBirth": 1796087185582860,
+            "originalWindow": 110,
+            "observedPID": 3639,
+            "observedBirth": 1796087185582860,
+            "ownerAtStart": 1,
+            "systemAppError": 0,
+            "focusError": 0,
+            "numberError": 0,
+            "receiverPID": 3639,
+            "focusNumber": 110,
+            "retainedReceiverMatched": 1,
+            "visibleOrdinary": 1,
+            "ownerAtEnd": 1
+          }
+        ],
+        "homeMemberships": [
+          {
+            "event": "spacesLaunchHome",
+            "phase": "membership",
+            "window": 128,
+            "memberships": [
+              14
+            ],
+            "currentOrdinary": [
+              14
+            ]
+          },
+          {
+            "event": "spacesLaunchHome",
+            "phase": "membership",
+            "window": 128,
+            "memberships": [
+              14
+            ],
+            "currentOrdinary": [
+              14
+            ]
+          },
+          {
+            "event": "spacesLaunchHome",
+            "phase": "membership",
+            "window": 128,
+            "memberships": [
+              14
+            ],
+            "currentOrdinary": [
+              14
+            ]
+          },
+          {
+            "event": "spacesLaunchHome",
+            "phase": "membership",
+            "window": 128,
+            "memberships": [
+              14
+            ],
+            "currentOrdinary": [
+              14
+            ]
+          }
+        ],
+        "homeDiscovery": [
+          {
+            "event": "spacesLaunchHome",
+            "phase": "sample",
+            "window": 128,
+            "confirmedHome": 14,
+            "previousHome": 0,
+            "deadlineReached": false,
+            "twoMatchingHomes": false,
+            "iteration": 1,
+            "elapsedMS": 13,
+            "budgetMS": 650,
+            "waitMS": 0,
+            "panelReadMS": 4,
+            "systemReadMS": 8,
+            "reverseContains": true,
+            "focusSame": 1,
+            "focusReadError": 0,
+            "frontmostGapWindow": 0
+          },
+          {
+            "event": "spacesLaunchHome",
+            "phase": "sample",
+            "window": 128,
+            "confirmedHome": 0,
+            "previousHome": 14,
+            "deadlineReached": false,
+            "twoMatchingHomes": false,
+            "iteration": 2,
+            "elapsedMS": 147,
+            "budgetMS": 650,
+            "waitMS": 5,
+            "panelReadMS": 125,
+            "systemReadMS": 0,
+            "reverseContains": true,
+            "focusSame": 0,
+            "focusReadError": -25204,
+            "frontmostGapWindow": 110
+          },
+          {
+            "event": "spacesLaunchHome",
+            "phase": "sample",
+            "window": 128,
+            "confirmedHome": 14,
+            "previousHome": 0,
+            "deadlineReached": false,
+            "twoMatchingHomes": false,
+            "iteration": 3,
+            "elapsedMS": 164,
+            "budgetMS": 650,
+            "waitMS": 12,
+            "panelReadMS": 3,
+            "systemReadMS": 0,
+            "reverseContains": true,
+            "focusSame": 1,
+            "focusReadError": 0,
+            "frontmostGapWindow": 0
+          },
+          {
+            "event": "spacesLaunchHome",
+            "phase": "sample",
+            "window": 128,
+            "confirmedHome": 14,
+            "previousHome": 14,
+            "deadlineReached": false,
+            "twoMatchingHomes": true,
+            "iteration": 4,
+            "elapsedMS": 183,
+            "budgetMS": 650,
+            "waitMS": 16,
+            "panelReadMS": 1,
+            "systemReadMS": 0,
+            "reverseContains": true,
+            "focusSame": 1,
+            "focusReadError": 0,
+            "frontmostGapWindow": 0
+          }
+        ],
+        "qualificationGranted": false,
+        "R4ProductPath": "NOT_RUN"
+      },
+      "pathInArtifact": "delayed/runtime",
+      "command": "python3 scripts/acceptance/independent-stage/canary_focus.py delayed/runtime receiver-delay"
+    }
+  },
+  "qualificationGranted": false,
+  "R4ProductPath": "NOT_RUN"
+}

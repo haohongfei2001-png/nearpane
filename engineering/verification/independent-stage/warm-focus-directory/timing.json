@@ -1,0 +1,192 @@
+{
+  "5e986c3e": {
+    "warmSingleton": {
+      "steps": [
+        "singletonCycle/1",
+        "singletonCycle/2",
+        "singletonCycle/3",
+        "singletonCycle/4",
+        "singletonCycle/5",
+        "singletonCycle/6",
+        "singletonCycle/7",
+        "singletonCycle/8",
+        "singletonCycle/9"
+      ],
+      "medians": {
+        "witnesses": 12,
+        "receivers": 36,
+        "directories": 21,
+        "witnessMS": 1083.582,
+        "workerRequestMS": 333.071,
+        "focusPrimitiveMS": 167.816,
+        "otherElapsedMS": 188.224,
+        "firstSpaceWriteSubmittedMS": 405.497,
+        "witnessesBeforeFirstSpaceWrite": 3,
+        "witnessMSBeforeFirstSpaceWrite": 252.416,
+        "postFocusOpeningMS": 29.212,
+        "postFocusGapMS": 2.457,
+        "jobFinishedMS": 1716.832,
+        "retainedWorkFinishedMS": 1716.712,
+        "openingDirectoryMS": 274.347,
+        "physicalWindowsMS": 374.851,
+        "bindingMS": 17.041,
+        "closingDirectoryMS": 367.148,
+        "readbackRequestMS": 67.308,
+        "hideRequestMS": 91.663,
+        "showRequestMS": 78.772,
+        "healthRequestMS": 105.853,
+        "feedbackPresentedMS": null,
+        "inputQueueWaitMS": 11.91,
+        "firstWindowChangeObservedMS": 460.44,
+        "targetGroupUsableObservedMS": 1355.48,
+        "completePhysicalConfirmationMS": 1428.73
+      }
+    }
+  },
+  "13c6672e": {
+    "singleton": {
+      "steps": [
+        "mixedSelection/0/singleton",
+        "mixedSelection/1/singleton",
+        "mixedSelection/2/singleton"
+      ],
+      "medians": {
+        "witnesses": 15,
+        "receivers": 45,
+        "directories": 26,
+        "witnessMS": 897.205,
+        "workerRequestMS": 409.531,
+        "focusPrimitiveMS": 45.1,
+        "otherElapsedMS": 137.913,
+        "firstSpaceWriteSubmittedMS": 347.994,
+        "witnessesBeforeFirstSpaceWrite": 3,
+        "witnessMSBeforeFirstSpaceWrite": 189.459,
+        "postFocusOpeningMS": 21.902,
+        "postFocusGapMS": 1.533,
+        "jobFinishedMS": 1516.708,
+        "retainedWorkFinishedMS": 1516.619,
+        "openingDirectoryMS": 272.598,
+        "physicalWindowsMS": 311.437,
+        "bindingMS": 26.477,
+        "closingDirectoryMS": 314.434,
+        "readbackRequestMS": 117.602,
+        "hideRequestMS": 124.191,
+        "showRequestMS": 74.072,
+        "healthRequestMS": 91.833,
+        "feedbackPresentedMS": null,
+        "inputQueueWaitMS": 9.397,
+        "firstWindowChangeObservedMS": 420.638,
+        "targetGroupUsableObservedMS": 1212.371,
+        "completePhysicalConfirmationMS": 1327.383
+      }
+    },
+    "pair": {
+      "steps": [
+        "mixedSelection/0/pair",
+        "mixedSelection/1/pair",
+        "mixedSelection/2/pair"
+      ],
+      "medians": {
+        "witnesses": 15,
+        "receivers": 45,
+        "directories": 26,
+        "witnessMS": 688.589,
+        "workerRequestMS": 414.54,
+        "focusPrimitiveMS": 38.211,
+        "otherElapsedMS": 104.211,
+        "firstSpaceWriteSubmittedMS": 262.485,
+        "witnessesBeforeFirstSpaceWrite": 3,
+        "witnessMSBeforeFirstSpaceWrite": 143.862,
+        "postFocusOpeningMS": 18.759,
+        "postFocusGapMS": 1.405,
+        "jobFinishedMS": 1254.073,
+        "retainedWorkFinishedMS": 1253.963,
+        "openingDirectoryMS": 194.258,
+        "physicalWindowsMS": 211.773,
+        "bindingMS": 14.746,
+        "closingDirectoryMS": 267.889,
+        "readbackRequestMS": 71.264,
+        "hideRequestMS": 58.301,
+        "showRequestMS": 151.442,
+        "healthRequestMS": 88.183,
+        "feedbackPresentedMS": null,
+        "inputQueueWaitMS": 6.579,
+        "firstWindowChangeObservedMS": 330.008,
+        "targetGroupUsableObservedMS": 1047.854,
+        "completePhysicalConfirmationMS": 1129.693
+      }
+    },
+    "otherMember": {
+      "steps": [
+        "mixedSelection/0/otherMember",
+        "mixedSelection/1/otherMember",
+        "mixedSelection/2/otherMember"
+      ],
+      "medians": {
+        "witnesses": 7,
+        "receivers": 21,
+        "directories": 14,
+        "witnessMS": 424.626,
+        "workerRequestMS": 108.251,
+        "focusPrimitiveMS": 170.404,
+        "otherElapsedMS": 116.462,
+        "firstSpaceWriteSubmittedMS": null,
+        "witnessesBeforeFirstSpaceWrite": null,
+        "witnessMSBeforeFirstSpaceWrite": null,
+        "postFocusOpeningMS": 17.609,
+        "postFocusGapMS": 1.774,
+        "jobFinishedMS": 865.62,
+        "retainedWorkFinishedMS": 865.451,
+        "openingDirectoryMS": 131.52,
+        "physicalWindowsMS": 114.786,
+        "bindingMS": 6.848,
+        "closingDirectoryMS": 159.479,
+        "readbackRequestMS": 55.975,
+        "hideRequestMS": 0,
+        "showRequestMS": 0,
+        "healthRequestMS": 43.185,
+        "feedbackPresentedMS": null,
+        "inputQueueWaitMS": 5.163,
+        "firstWindowChangeObservedMS": null,
+        "targetGroupUsableObservedMS": 452.049,
+        "completePhysicalConfirmationMS": 594.535
+      }
+    },
+    "firstMember": {
+      "steps": [
+        "mixedSelection/0/firstMember",
+        "mixedSelection/1/firstMember",
+        "mixedSelection/2/firstMember"
+      ],
+      "medians": {
+        "witnesses": 7,
+        "receivers": 21,
+        "directories": 14,
+        "witnessMS": 470.424,
+        "workerRequestMS": 128.265,
+        "focusPrimitiveMS": 126.058,
+        "otherElapsedMS": 121.194,
+        "firstSpaceWriteSubmittedMS": null,
+        "witnessesBeforeFirstSpaceWrite": null,
+        "witnessMSBeforeFirstSpaceWrite": null,
+        "postFocusOpeningMS": 16.767,
+        "postFocusGapMS": 1.685,
+        "jobFinishedMS": 817.675,
+        "retainedWorkFinishedMS": 817.572,
+        "openingDirectoryMS": 134.171,
+        "physicalWindowsMS": 132.987,
+        "bindingMS": 6.573,
+        "closingDirectoryMS": 156.05,
+        "readbackRequestMS": 75.186,
+        "hideRequestMS": 0,
+        "showRequestMS": 0,
+        "healthRequestMS": 49.091,
+        "feedbackPresentedMS": null,
+        "inputQueueWaitMS": 7.173,
+        "firstWindowChangeObservedMS": null,
+        "targetGroupUsableObservedMS": 438.533,
+        "completePhysicalConfirmationMS": 525.013
+      }
+    }
+  }
+}

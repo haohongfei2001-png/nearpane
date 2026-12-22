@@ -1,0 +1,15 @@
+{
+  "head": "26797d09acdf0c4e07a17fc8d5117f1c35077fcd",
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--jobs",
+    "4",
+    "--filter",
+    "StageWindowEngineTests|StageWindowMinimizationTransitionTests|StageHostMinimizedPhysicalReadTests|StageHostDirectoryBoundaryTests|SpacePreviewGeometryTests|StageHostMiniatureGeometryTests|StageSidebarSelectionFeedbackTests|SidebarUsageAllocationTests|SidebarVisualV2LayoutTests|LyricsLayoutTests|PanelSizingTests|QuickNotesPresentationTests|IndependentStageConfigurationTests",
+    "--xunit-output",
+    "/tmp/nearpane-r4-final-integrated-v2.xml"
+  ],
+  "exitCode": 1,
+  "elapsedSeconds": 247.4886360168457
+}

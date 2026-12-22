@@ -1,0 +1,6 @@
+{
+  "exit": 0,
+  "log": "build-spaces-worker.log",
+  "status": "PASS",
+  "stderr": "build-spaces-worker.stderr.log"
+}

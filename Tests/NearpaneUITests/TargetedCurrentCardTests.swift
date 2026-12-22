@@ -9,10 +9,10 @@ import Testing
     let frame = SurfaceRect(x: 50, y: 60, width: 300, height: 210)
 
     func snapshot(stage: Bool? = false, visible: Bool = true, role: Bool = true, shared: Bool = false,
-                  screens: Int = 1, desk: UUID? = nil, reordered: Bool = false) -> DesktopSnapshot {
+                  screens: Int = 1, desk: UUID? = nil, reordered: Bool = false, birth: UInt64 = 746) -> DesktopSnapshot {
         let window = WindowObservation(id: "test-window", displayID: display, bounds: frame,
             membership: .known(recordIDs: shared ? ["41","53"] : ["41"]), confidence: .unknown,
-            metadata: .init(number: 75, pid: 17, launchMicroseconds: 746, element: nil, globalFrame: frame, frontToBack: 0,
+            metadata: .init(number: 75, pid: 17, launchMicroseconds: birth, element: nil, globalFrame: frame, frontToBack: 0,
                 minimized: false, fullScreen: false, isOnscreen: visible, onActiveDesktop: visible, overviewSpaceID: "41",
                 overviewIsPresented: true, overviewOrdinaryRole: role))
         let records = [SpaceRecord(id: "41", isCurrent: true, ordinaryUUID: desk ?? current),
@@ -81,4 +81,5 @@ import Testing
         }
         #expect(fullReads == 1)
     }
+
 }

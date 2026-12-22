@@ -1,0 +1,286 @@
+{
+  "schema": 1,
+  "revision": "cd6da821c9adb91b38a131f7ec3e7d5f23d8f74f",
+  "run": 46242450018,
+  "qualificationGranted": false,
+  "controlledPerformanceComparison": false,
+  "source": {
+    "checks": {
+      "bindingAttributes": {
+        "exit": 0,
+        "log": "binding-attributes.log",
+        "status": "PASS",
+        "stderr": "binding-attributes.stderr.log"
+      },
+      "bindingAttributesBuild": {
+        "exit": 0,
+        "log": "binding-attributes-build.log",
+        "status": "PASS",
+        "stderr": "binding-attributes-build.stderr.log"
+      },
+      "departureIdentity": {
+        "exit": 0,
+        "log": "departure-identity.log",
+        "status": "PASS",
+        "stderr": "departure-identity.stderr.log"
+      },
+      "departureIdentityBuild": {
+        "exit": 0,
+        "log": "departure-identity-build.log",
+        "status": "PASS",
+        "stderr": "departure-identity-build.stderr.log"
+      },
+      "evidence": {
+        "exit": 0,
+        "log": "evidence.log",
+        "status": "PASS",
+        "stderr": "evidence.stderr.log"
+      },
+      "nativeDiagnostic": {
+        "exit": 0,
+        "log": "native-diagnostic.log",
+        "status": "PASS",
+        "stderr": "native-diagnostic.stderr.log"
+      },
+      "r4FileIdentity": {
+        "exit": 0,
+        "log": "r4-file-identity.log",
+        "status": "PASS",
+        "stderr": "r4-file-identity.stderr.log"
+      },
+      "r4FileIdentityBuild": {
+        "exit": 0,
+        "log": "r4-file-identity-build.log",
+        "status": "PASS",
+        "stderr": "r4-file-identity-build.stderr.log"
+      },
+      "readOnlyContext": {
+        "exit": 0,
+        "log": "read-only-context.log",
+        "status": "PASS",
+        "stderr": "read-only-context.stderr.log"
+      },
+      "rust": {
+        "exit": 0,
+        "log": "rust.log",
+        "passed": 188,
+        "status": "PASS",
+        "stderr": "rust.stderr.log"
+      },
+      "spacesWorkerBuild": {
+        "exit": 0,
+        "log": "build-spaces-worker.log",
+        "status": "PASS",
+        "stderr": "build-spaces-worker.stderr.log"
+      },
+      "spacesWorkerProtocol": {
+        "exit": 0,
+        "log": "spaces-worker-protocol.log",
+        "status": "PASS",
+        "stderr": "spaces-worker-protocol.stderr.log"
+      },
+      "swift": {
+        "exit": 0,
+        "log": "swift.log",
+        "passed": 322,
+        "skipped": 1,
+        "status": "PASS",
+        "stderr": "swift.stderr.log"
+      }
+    },
+    "foreignWindowDispatch": "NOT_RUN",
+    "productR4": "NOT_RUN",
+    "schema": 1,
+    "status": "PASS",
+    "windowServer": "READ_ONLY_CONTEXT"
+  },
+  "candidate": {
+    "schema": 1,
+    "revision": "cd6da821c9adb91b38a131f7ec3e7d5f23d8f74f",
+    "sourceChecks": "PASS",
+    "fullBuild": "PASS",
+    "bundleSignature": "PASS",
+    "qualificationGranted": false
+  },
+  "lanes": {
+    "fast": {
+      "status": "FAIL",
+      "reason": "R4SwitchReadbackFailed",
+      "inputs": 1,
+      "physicalConfirmations": 0,
+      "originalSwitchLatencyMS": null,
+      "cleanup": true,
+      "shutdown": {
+        "end": 336.869881,
+        "milliseconds": 2.2844583333494484,
+        "released": true,
+        "start": 336.86759654166667
+      },
+      "workerTerminal": [],
+      "explicitNonordinary": {
+        "rosterMetricRecords": 0,
+        "recordsExcludingExplicitNonordinary": 0,
+        "exclusionCountAcrossRosterCalls": 0,
+        "maxExcludedPerRoster": 0,
+        "roleReadsAcrossRosterCalls": 0,
+        "note": "Counts are repeated per roster call, not unique surfaces; opening and closing are distinct reads."
+      },
+      "dockCounts": {
+        "created": 33,
+        "completed": 33,
+        "consumed": 33,
+        "expired": 0
+      },
+      "dockTimings": {
+        "requestToReadStartMS": {
+          "count": 33,
+          "median": 0.521958,
+          "max": 25.413667
+        },
+        "nativeReadMS": {
+          "count": 33,
+          "median": 1.286417,
+          "max": 38.717542
+        },
+        "readEndToCompletionMS": {
+          "count": 33,
+          "median": 0.50725,
+          "max": 442.40225
+        },
+        "readEndToConsumptionMS": {
+          "count": 33,
+          "median": 0.717292,
+          "max": 417.83525
+        },
+        "readStartToConsumptionMS": {
+          "count": 33,
+          "median": 2.836583,
+          "max": 419.199333
+        }
+      },
+      "independentControllerEngine": "PASS",
+      "firstFailureFile": "fast-first-failure.json"
+    },
+    "full": {
+      "status": "FAIL",
+      "reason": "R4SwitchReadbackFailed",
+      "inputs": 3,
+      "physicalConfirmations": 2,
+      "originalSwitchLatencyMS": {
+        "max": 2096.2864166667714,
+        "measurement": "R4 press to two matching physical readbacks",
+        "p50": 1510.6255833334217,
+        "p95": 2096.2864166667714,
+        "samples": 2
+      },
+      "cleanup": true,
+      "shutdown": {
+        "end": 1122.8650085833333,
+        "milliseconds": 338.41420833323355,
+        "released": true,
+        "start": 1122.526594375
+      },
+      "workerTerminal": [
+        {
+          "event": "spacesWorker",
+          "phase": "closed",
+          "pid": 39169,
+          "parentPID": 38763,
+          "birth": 1795942113697362,
+          "parentBirth": 1795942107547540,
+          "lifecycleNonce": "7e0351f3-3111-443f-8b02-3461eb7b0f6c",
+          "engineDestroyed": true,
+          "pendingDrained": true,
+          "transport": 0,
+          "status": 0,
+          "detail": 0,
+          "flags": 0,
+          "owned": 0
+        },
+        {
+          "event": "spacesWorker",
+          "phase": "closed",
+          "pid": 38778,
+          "parentPID": 38763,
+          "birth": 1795942109004160,
+          "parentBirth": 1795942107547540,
+          "lifecycleNonce": "d767fc43-e1fe-4e6b-ab46-ac7ea0bc443c",
+          "engineDestroyed": true,
+          "pendingDrained": true,
+          "transport": 0,
+          "status": 0,
+          "detail": 0,
+          "flags": 0,
+          "owned": 0
+        },
+        {
+          "event": "spacesWorker",
+          "phase": "closed",
+          "pid": 39441,
+          "parentPID": 38763,
+          "birth": 1795942118788729,
+          "parentBirth": 1795942107547540,
+          "lifecycleNonce": "61d52f06-ac03-42b9-ba54-5d7d0df81a61",
+          "engineDestroyed": true,
+          "pendingDrained": true,
+          "transport": 0,
+          "status": 0,
+          "detail": 0,
+          "flags": 0,
+          "owned": 0
+        }
+      ],
+      "explicitNonordinary": {
+        "rosterMetricRecords": 88,
+        "recordsExcludingExplicitNonordinary": 60,
+        "exclusionCountAcrossRosterCalls": 108,
+        "maxExcludedPerRoster": 3,
+        "roleReadsAcrossRosterCalls": 9,
+        "note": "Counts are repeated per roster call, not unique surfaces; opening and closing are distinct reads."
+      },
+      "dockCounts": {
+        "created": 47,
+        "completed": 47,
+        "consumed": 47,
+        "expired": 0
+      },
+      "dockTimings": {
+        "requestToReadStartMS": {
+          "count": 47,
+          "median": 0.268333,
+          "max": 12.974292
+        },
+        "nativeReadMS": {
+          "count": 47,
+          "median": 0.902792,
+          "max": 9.633417
+        },
+        "readEndToCompletionMS": {
+          "count": 47,
+          "median": 0.331083,
+          "max": 192.625375
+        },
+        "readEndToConsumptionMS": {
+          "count": 47,
+          "median": 0.615333,
+          "max": 192.7855
+        },
+        "readStartToConsumptionMS": {
+          "count": 47,
+          "median": 1.705833,
+          "max": 194.386708
+        }
+      },
+      "independentControllerEngine": "PASS",
+      "firstFailureFile": "full-first-failure.json"
+    },
+    "diag": {
+      "status": "FAIL",
+      "reason": "initialYellowButtonFailed",
+      "R4ProductPath": "NOT_RUN",
+      "firstFailure": "NP_HIDE_MINIMIZED binding window-count AX error -25204, status2/detail209 before parking slot and move",
+      "cleanup": true,
+      "firstFailureFile": "diagnostics-first-failure.json"
+    }
+  }
+}

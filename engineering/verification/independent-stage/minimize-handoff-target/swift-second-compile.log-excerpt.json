@@ -1,0 +1,49 @@
+{
+  "sourcePath": "/tmp/nearpane-pr16-minimize-combined-ci2.log",
+  "sourceSHA256": "1291400e189dfead57df5db0a40ddeaf0a2858c78f681f2a4ddc209a75310294",
+  "sourceBytes": 186625,
+  "sourceLines": 2264,
+  "oneBasedInclusive": true,
+  "segments": [
+    {
+      "startLine": 1,
+      "endLine": 8,
+      "text": "warning: multiple associated items are never used\n   --> src/corner/geometry.rs:62:18\n    |\n55  | impl Rect {\n    | --------- associated items in this implementation\n...\n62  |     pub const fn from_parts(origin: Point, size: Size) -> Self {\n    |                  ^^^^^^^^^^\n"
+    },
+    {
+      "startLine": 513,
+      "endLine": 522,
+      "text": "[197/235] Compiling NearpaneUI DesktopOverviewShortcut.swift\n[198/235] Compiling NearpaneUI DesktopPreviewOwner.swift\n[208/235] Compiling NearpaneUI StageGroupPictures.swift\n/private/tmp/nearpane-pr16-20261129-e070/Sources/NearpaneUI/StageWindowEngineHost.swift:388:62: error: reference to property 'watchedTopology' in closure requires explicit use of 'self' to make capture semantics explicit\n 383 |         let app = NotificationCenter.default\n 384 |         let observer = app.addObserver(forName:NSApplication.didChangeScreenParametersNotification,object:nil,queue:.main) { [weak self] _ in\n 385 |             MainActor.assumeIsolated {\n     |                                      `- note: capture 'self' explicitly to enable implicit 'self' in this closure\n 386 |                 guard let self else { return }\n 387 |                 let current = try? DesktopDisplayTopology()\n"
+    },
+    {
+      "startLine": 526,
+      "endLine": 535,
+      "text": " 389 |                 traceLifecycle(\"screen-parameters-observed\", fields: [\"unchanged\": unchanged,\n 390 |                     \"readable\": current != nil, \"previousReadable\": watchedTopology != nil])\n\n/private/tmp/nearpane-pr16-20261129-e070/Sources/NearpaneUI/StageWindowEngineHost.swift:389:17: error: implicit use of 'self' in closure; use 'self.' to make capture semantics explicit\n 387 |                 let current = try? DesktopDisplayTopology()\n 388 |                 let unchanged = current != nil && current == watchedTopology\n 389 |                 traceLifecycle(\"screen-parameters-observed\", fields: [\"unchanged\": unchanged,\n     |                 `- error: implicit use of 'self' in closure; use 'self.' to make capture semantics explicit\n 390 |                     \"readable\": current != nil, \"previousReadable\": watchedTopology != nil])\n 391 |                 if !unchanged { systemTakesOver(source: NSApplication.didChangeScreenParametersNotification.rawValue) }\n"
+    },
+    {
+      "startLine": 534,
+      "endLine": 543,
+      "text": " 390 |                     \"readable\": current != nil, \"previousReadable\": watchedTopology != nil])\n 391 |                 if !unchanged { systemTakesOver(source: NSApplication.didChangeScreenParametersNotification.rawValue) }\n\n/private/tmp/nearpane-pr16-20261129-e070/Sources/NearpaneUI/StageWindowEngineHost.swift:390:69: error: reference to property 'watchedTopology' in closure requires explicit use of 'self' to make capture semantics explicit\n 383 |         let app = NotificationCenter.default\n 384 |         let observer = app.addObserver(forName:NSApplication.didChangeScreenParametersNotification,object:nil,queue:.main) { [weak self] _ in\n 385 |             MainActor.assumeIsolated {\n     |                                      `- note: capture 'self' explicitly to enable implicit 'self' in this closure\n 386 |                 guard let self else { return }\n 387 |                 let current = try? DesktopDisplayTopology()\n"
+    },
+    {
+      "startLine": 549,
+      "endLine": 558,
+      "text": " 391 |                 if !unchanged { systemTakesOver(source: NSApplication.didChangeScreenParametersNotification.rawValue) }\n 392 |                 needsReassessment = true; feed?.changed()\n\n/private/tmp/nearpane-pr16-20261129-e070/Sources/NearpaneUI/StageWindowEngineHost.swift:391:33: error: implicit use of 'self' in closure; use 'self.' to make capture semantics explicit\n 389 |                 traceLifecycle(\"screen-parameters-observed\", fields: [\"unchanged\": unchanged,\n 390 |                     \"readable\": current != nil, \"previousReadable\": watchedTopology != nil])\n 391 |                 if !unchanged { systemTakesOver(source: NSApplication.didChangeScreenParametersNotification.rawValue) }\n     |                                 `- error: implicit use of 'self' in closure; use 'self.' to make capture semantics explicit\n 392 |                 needsReassessment = true; feed?.changed()\n 393 |             }\n"
+    },
+    {
+      "startLine": 557,
+      "endLine": 566,
+      "text": " 392 |                 needsReassessment = true; feed?.changed()\n 393 |             }\n\n/private/tmp/nearpane-pr16-20261129-e070/Sources/NearpaneUI/StageWindowEngineHost.swift:392:17: error: reference to property 'needsReassessment' in closure requires explicit use of 'self' to make capture semantics explicit\n 383 |         let app = NotificationCenter.default\n 384 |         let observer = app.addObserver(forName:NSApplication.didChangeScreenParametersNotification,object:nil,queue:.main) { [weak self] _ in\n 385 |             MainActor.assumeIsolated {\n     |                                      `- note: capture 'self' explicitly to enable implicit 'self' in this closure\n 386 |                 guard let self else { return }\n 387 |                 let current = try? DesktopDisplayTopology()\n"
+    },
+    {
+      "startLine": 573,
+      "endLine": 582,
+      "text": " 393 |             }\n 394 |         }\n\n/private/tmp/nearpane-pr16-20261129-e070/Sources/NearpaneUI/StageWindowEngineHost.swift:392:43: error: reference to property 'feed' in closure requires explicit use of 'self' to make capture semantics explicit\n 383 |         let app = NotificationCenter.default\n 384 |         let observer = app.addObserver(forName:NSApplication.didChangeScreenParametersNotification,object:nil,queue:.main) { [weak self] _ in\n 385 |             MainActor.assumeIsolated {\n     |                                      `- note: capture 'self' explicitly to enable implicit 'self' in this closure\n 386 |                 guard let self else { return }\n 387 |                 let current = try? DesktopDisplayTopology()\n"
+    },
+    {
+      "startLine": 2234,
+      "endLine": 2264,
+      "text": " 384 |         let observer = app.addObserver(forName:NSApplication.didChangeScreenParametersNotification,object:nil,queue:.main) { [weak self] _ in\n 385 |             MainActor.assumeIsolated {\n     |                                      `- note: capture 'self' explicitly to enable implicit 'self' in this closure\n 386 |                 guard let self else { return }\n 387 |                 let current = try? DesktopDisplayTopology()\n     :\n 390 |                     \"readable\": current != nil, \"previousReadable\": watchedTopology != nil])\n 391 |                 if !unchanged { systemTakesOver(source: NSApplication.didChangeScreenParametersNotification.rawValue) }\n 392 |                 needsReassessment = true; feed?.changed()\n     |                 |- error: reference to property 'needsReassessment' in closure requires explicit use of 'self' to make capture semantics explicit\n     |                 `- note: reference 'self.' explicitly\n 393 |             }\n 394 |         }\n\n/private/tmp/nearpane-pr16-20261129-e070/Sources/NearpaneUI/StageWindowEngineHost.swift:392:43: error: reference to property 'feed' in closure requires explicit use of 'self' to make capture semantics explicit\n 383 |         let app = NotificationCenter.default\n 384 |         let observer = app.addObserver(forName:NSApplication.didChangeScreenParametersNotification,object:nil,queue:.main) { [weak self] _ in\n 385 |             MainActor.assumeIsolated {\n     |                                      `- note: capture 'self' explicitly to enable implicit 'self' in this closure\n 386 |                 guard let self else { return }\n 387 |                 let current = try? DesktopDisplayTopology()\n     :\n 390 |                     \"readable\": current != nil, \"previousReadable\": watchedTopology != nil])\n 391 |                 if !unchanged { systemTakesOver(source: NSApplication.didChangeScreenParametersNotification.rawValue) }\n 392 |                 needsReassessment = true; feed?.changed()\n     |                                           |- error: reference to property 'feed' in closure requires explicit use of 'self' to make capture semantics explicit\n     |                                           `- note: reference 'self.' explicitly\n 393 |             }\n 394 |         }\nwarning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.\nerror: fatalError\n"
+    }
+  ]
+}

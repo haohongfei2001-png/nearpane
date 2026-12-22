@@ -1,0 +1,15 @@
+{
+  "run": 46551015958,
+  "artifact": 15442261012,
+  "artifactSHA256": "317db20b65ccdfffc8c71d0bb5ab8b4fe5ffc69683d858f5a7860eebc94051e8",
+  "source": "994b3fb58b67648638348480b9b169eef2d25187",
+  "scope": "macOS 26 optimized Swift regressions",
+  "tests": {
+    "name": "TestResults",
+    "errors": "0",
+    "tests": "57",
+    "failures": "0",
+    "skipped": "0",
+    "time": "5.916886125"
+  }
+}

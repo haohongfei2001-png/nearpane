@@ -24,6 +24,96 @@ const ACQUISITION_EPOCH: u64 = 1;
 const CORNER_READBACK_GRACE: Duration = Duration::from_millis(500);
 const INTERRUPTED_CORNER_PARK: u32 = 51;
 
+#[cfg(all(target_os = "macos", feature = "spaces"))]
+mod operation_qos {
+    use std::ffi::c_void;
+
+    // Public Darwin qos_class_t values. A Rust pthread does not acquire the
+    // submitting GCD queue's QoS; set it on the thread doing the native reads,
+    // moves and short confirmation waits, only for the duration of that job.
+    const USER_INITIATED: u32 = 0x19;
+    unsafe extern "C" {
+        fn pthread_self() -> *mut c_void;
+        fn pthread_get_qos_class_np(thread: *mut c_void, qos: *mut u32, relative: *mut i32) -> i32;
+        fn pthread_set_qos_class_self_np(qos: u32, relative: i32) -> i32;
+    }
+
+    fn current() -> Option<(u32, i32)> {
+        let (mut qos, mut relative) = (0, 0);
+        let status = unsafe { pthread_get_qos_class_np(pthread_self(), &mut qos, &mut relative) };
+        (status == 0 && qos != 0).then_some((qos, relative))
+    }
+
+    pub(super) struct Scoped(Option<(u32, i32)>);
+    impl Scoped {
+        pub(super) fn enter() -> Self {
+            let original = current().filter(|(qos, _)| *qos < USER_INITIATED);
+            if original.is_some()
+                && unsafe { pthread_set_qos_class_self_np(USER_INITIATED, 0) } == 0
+            {
+                Self(original)
+            } else {
+                // Scheduling is an optimization, never another admission gate.
+                Self(None)
+            }
+        }
+    }
+    impl Drop for Scoped {
+        fn drop(&mut self) {
+            if let Some((qos, relative)) = self.0.take() {
+                unsafe { pthread_set_qos_class_self_np(qos, relative); }
+            }
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn spaces_job_qos_restores_class_and_relative_on_return_error_and_unwind() {
+            // A disposable pthread keeps the test independent of the runner's
+            // QoS and never touches a window, Space, or another thread.
+            std::thread::spawn(|| {
+                let original = current().expect("pthread QoS");
+                let base = (0x11, -1); // QOS_CLASS_UTILITY, nondefault relative priority.
+                assert_eq!(unsafe { pthread_set_qos_class_self_np(base.0, base.1) }, 0);
+                assert_eq!(current(), Some(base));
+                {
+                    let _scope = Scoped::enter();
+                    assert_eq!(current(), Some((USER_INITIATED, 0)));
+                }
+                assert_eq!(current(), Some(base));
+
+                let error: Result<(), ()> = (|| {
+                    let _scope = Scoped::enter();
+                    assert_eq!(current(), Some((USER_INITIATED, 0)));
+                    Err(())
+                })();
+                assert!(error.is_err());
+                assert_eq!(current(), Some(base));
+
+                let unwind = std::panic::catch_unwind(|| {
+                    let _scope = Scoped::enter();
+                    assert_eq!(current(), Some((USER_INITIATED, 0)));
+                    panic!("backend unwind");
+                });
+                assert!(unwind.is_err());
+                assert_eq!(current(), Some(base));
+
+                let already_initiated = (USER_INITIATED, -1);
+                assert_eq!(unsafe { pthread_set_qos_class_self_np(already_initiated.0, already_initiated.1) }, 0);
+                {
+                    let _scope = Scoped::enter();
+                    assert_eq!(current(), Some(already_initiated));
+                }
+                assert_eq!(current(), Some(already_initiated));
+                assert_eq!(unsafe { pthread_set_qos_class_self_np(original.0, original.1) }, 0);
+            }).join().expect("QoS lifecycle test");
+        }
+    }
+}
+
 fn qualified_write(grant: Option<crate::Grant>, r: &Request) -> bool {
     if r.backend != CORNER || !grant.is_some_and(|g| g.backend == CORNER) {
         return false;
@@ -95,6 +185,7 @@ struct Ticket {
     cancelled: Arc<AtomicBool>,
     hide_publication: Option<Arc<OnceLock<()>>>,
     result: Option<Receipt>,
+    handoff: Option<MinimizedHandoffEndpoint>,
     request: Request,
     began: Instant,
     may_have_dispatched: bool,
@@ -244,6 +335,12 @@ impl State {
         }
         if let Some(t) = self.tickets.get_mut(&id) {
             t.result = Some(terminal(r, result, elapsed));
+            if may_enter && control.minimized_origin_input.is_some() && control.ticket == id &&
+                interrupted.is_none() && !lost_guardian && r.operation == HIDE_MINIMIZED && r.backend == SPACES &&
+                result.status == PASS && result.flags & (OWNED | HIDDEN) == OWNED | HIDDEN &&
+                result.flags & VISIBLE == 0 && result.owned > 0 && result.native_id != 0 && result.native_id != r.native_id {
+                t.handoff = result.minimization_handoff.filter(|endpoint| endpoint.accepts(&r));
+            }
             // The worker's provisional HIDDEN read can still be downgraded above.
             // A consumed ticket cannot promote the retained window to ordinary SHOW/RESTORE either.
             let hidden = HIDDEN | AX_VALID | CG_VALID | INPUT_SAFE | MEMBERSHIP_VALID | OWNED;
@@ -260,6 +357,9 @@ impl State {
 }
 struct Job {
     id: u64,
+    origin_input: Option<[u32;5]>,
+    original_held_peer: Option<Request>,
+    sibling: Option<MinimizedSibling>,
     r: Request,
     began: Instant,
     cancelled: Arc<AtomicBool>,
@@ -309,6 +409,17 @@ fn pump_run_loop() {
 }
 #[cfg(not(target_os = "macos"))]
 fn pump_run_loop() {}
+
+fn receive_owned_job<T>(rx: &mpsc::Receiver<T>, owner: u32, mut tick: impl FnMut())
+    -> Result<T, mpsc::RecvTimeoutError> {
+    // Corner refreshes its input tap and masking sheets before commands.
+    // Spaces' tick is passive health only; queued work brings its own proofs.
+    if owner != SPACES { tick(); }
+    let result = rx.recv_timeout(Duration::from_millis(32));
+    if owner == SPACES && matches!(result, Err(mpsc::RecvTimeoutError::Timeout)) { tick(); }
+    result
+}
+
 impl Session {
     pub(super) fn create(config: Config, qualified: Option<crate::Grant>) -> Result<Self, u32> {
         let state = Arc::new(Mutex::new(State {
@@ -331,12 +442,13 @@ impl Session {
                     let owner = lock(&shared).owner;
                     let job = if let Some(owner) = owner {
                         pump_run_loop();
-                        if let Some(b) = backends.get(owner) {
-                            if catch_unwind(AssertUnwindSafe(|| b.tick())).is_err() {
-                                lock(&shared).health_lost = true;
+                        match receive_owned_job(&rx, owner, || {
+                            if let Some(b) = backends.get(owner) {
+                                if catch_unwind(AssertUnwindSafe(|| b.tick())).is_err() {
+                                    lock(&shared).health_lost = true;
+                                }
                             }
-                        }
-                        match rx.recv_timeout(Duration::from_millis(32)) {
+                        }) {
                             Ok(job) => job,
                             Err(mpsc::RecvTimeoutError::Timeout) => continue,
                             Err(_) => break,
@@ -359,7 +471,19 @@ impl Session {
         })
     }
     pub fn submit(&self, r: Request) -> Result<u64, u32> {
-        self.enqueue(r, None)
+        self.enqueue(r, None, None, None, None)
+    }
+    pub fn submit_with_sibling(&self, r: Request, sibling: MinimizedSibling) -> Result<u64, u32> {
+        if !r.names_minimized_sibling(&sibling.request) { return Err(INVALID); }
+        self.enqueue(r, None, Some(sibling), None, None)
+    }
+    pub fn submit_with_original_input(&self, r: Request, hid: [u32; 5]) -> Result<u64, u32> {
+        if r.operation != HIDE_MINIMIZED || r.backend != SPACES { return Err(INVALID); }
+        self.enqueue(r, None, None, Some(hid), None)
+    }
+    pub fn submit_with_held_peer(&self, r: Request, held: Request, hid: [u32;5]) -> Result<u64,u32> {
+        if !r.names_held_minimization_peer(&held) { return Err(INVALID); }
+        self.enqueue(r,None,None,Some(hid),Some(held))
     }
     pub fn submit_corner_hide(&self, r: Request, child: i32, birth: u64, writer: i32) -> Result<u64, u32> {
         if !r.valid() || r.backend != CORNER || r.operation != HIDE || child <= 1 || birth == 0 {
@@ -369,9 +493,9 @@ impl Session {
             return Err(INCOMPATIBLE);
         }
         let peer = GuardianPeer::open(child, birth, writer).ok_or(INCOMPATIBLE)?;
-        self.enqueue(r, Some(Arc::new(peer)))
+        self.enqueue(r, Some(Arc::new(peer)), None, None, None)
     }
-    fn enqueue(&self, r: Request, guardian: Option<Arc<GuardianPeer>>) -> Result<u64, u32> {
+    fn enqueue(&self, r: Request, guardian: Option<Arc<GuardianPeer>>, sibling: Option<MinimizedSibling>, origin_input: Option<[u32;5]>, original_held_peer: Option<Request>) -> Result<u64, u32> {
         if !r.valid() || r.epoch != self.epoch.load(Ordering::Acquire) {
             return Err(INVALID);
         }
@@ -395,6 +519,7 @@ impl Session {
                 cancelled: cancelled.clone(),
                 hide_publication: guardian.as_ref().map(|peer| peer.hide_publication().clone()),
                 result: None,
+                handoff: None,
                 request: r,
                 began,
                 may_have_dispatched: false,
@@ -402,7 +527,7 @@ impl Session {
             },
         );
         if let Err(error) = self.tx.try_send(Job {
-            id,
+            id, sibling, origin_input, original_held_peer,
             r,
             began,
             cancelled,
@@ -438,9 +563,18 @@ impl Session {
         Ok(())
     }
     pub fn poll(&self, id: u64) -> Result<Receipt, u32> {
+        self.poll_with_handoff(id, None).map(|(receipt, _)| receipt)
+    }
+    pub fn poll_with_handoff(&self, id: u64, original: Option<&Request>) -> Result<(Receipt, Option<MinimizedHandoffEndpoint>), u32> {
         let mut s = lock(&self.state);
         let active_corner = s.running == Some(id) && s.corner_hides.is_some();
         let t = s.tickets.get_mut(&id).ok_or(NO_TICKET)?;
+        if original.is_some_and(|r| r.operation != HIDE_MINIMIZED || r.backend != SPACES || *r != t.request) {
+            return Err(INVALID);
+        }
+        let handoff = t.handoff.filter(|_| original.is_some() && !t.cancelled.load(Ordering::Acquire) &&
+            t.request.epoch == self.epoch.load(Ordering::Acquire) &&
+            t.began.elapsed() < Duration::from_millis(t.request.timeout_ms.into()));
         let r = if let Some(r) = t.result {
             r
         } else {
@@ -476,7 +610,7 @@ impl Session {
             terminal(request, outcome, elapsed)
         };
         s.tickets.remove(&id);
-        Ok(r)
+        Ok((r, handoff))
     }
     pub fn cancel(&self, id: u64) -> Result<(), u32> {
         let s = lock(&self.state);
@@ -508,6 +642,8 @@ fn process(
 ) {
     let r = job.r;
     let control = Control {
+        original_held_peer: job.original_held_peer, minimized_origin_input: job.origin_input,
+        ticket: job.id,
         epoch: epoch.clone(),
         expected: r.epoch,
         cancelled: job.cancelled,
@@ -543,7 +679,14 @@ fn process(
     } else if r.writes() && !may_enter {
         Outcome::new(UNSUPPORTED)
     } else if let Some(b) = backends.get(r.backend) {
-        catch_unwind(AssertUnwindSafe(|| b.execute(&r, &control))).unwrap_or(Outcome::new(UNKNOWN))
+        catch_unwind(AssertUnwindSafe(|| {
+            #[cfg(all(target_os = "macos", feature = "spaces"))]
+            let _qos = (r.backend == SPACES).then(operation_qos::Scoped::enter);
+            match &job.sibling {
+                Some(sibling) => b.execute_with_sibling(&r, sibling, &control),
+                None => b.execute(&r, &control),
+            }
+        })).unwrap_or(Outcome::new(UNKNOWN))
     } else {
         Outcome::new(UNSUPPORTED)
     };
@@ -568,6 +711,26 @@ fn terminal(r: Request, result: Outcome, elapsed: Duration) -> Receipt {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn queued_spaces_work_precedes_passive_health_but_corner_keeps_its_refresh() {
+        for owner in [SPACES, CORNER] {
+            let (tx, rx) = mpsc::sync_channel(1);
+            let ticks = std::cell::Cell::new(0);
+            let tick = || ticks.set(ticks.get() + 1);
+            let front_ticks = if owner == CORNER { 1 } else { 0 };
+            tx.send(7).unwrap();
+            assert_eq!(receive_owned_job(&rx, owner, tick), Ok(7));
+            assert_eq!(ticks.get(), front_ticks);
+            let previous = ticks.get();
+            assert_eq!(receive_owned_job(&rx, owner, tick), Err(mpsc::RecvTimeoutError::Timeout));
+            assert_eq!(ticks.get(), previous + 1, "idle ownership still receives its health/refresh tick");
+            drop(tx);
+            assert_eq!(receive_owned_job(&rx, owner, tick), Err(mpsc::RecvTimeoutError::Disconnected));
+            assert_eq!(ticks.get(), previous + 1 + front_ticks);
+        }
+    }
+
     #[cfg(feature = "spaces")]
     #[test]
     fn explicit_spaces_candidate_never_authorizes_corner_or_new_hides_after_revoke() {
@@ -668,6 +831,41 @@ mod tests {
             ..Default::default()
         };
         (session, rx, r)
+    }
+    #[test]
+    fn handoff_is_bound_to_the_original_minimized_ticket_and_input() {
+        for mode in 0..9 {
+            let (session, rx, mut r) = idle_corner_lane();
+            r.backend = SPACES;
+            r.operation = HIDE_MINIMIZED;
+            let input = [2,3,7,8,10];
+            let id = if mode == 2 { session.submit(r) } else { session.submit_with_original_input(r, input) }.unwrap();
+            let job = rx.recv().unwrap();
+            assert_eq!(job.origin_input, (mode != 2).then_some(input));
+            let control = Control {
+                ticket: id, original_held_peer: job.original_held_peer, minimized_origin_input: job.origin_input, epoch: session.epoch.clone(),
+                expected: r.epoch, cancelled: job.cancelled, deadline: Instant::now() + Duration::from_secs(1),
+                write: true, spaces_route: Some(2), corner_input_check: false, guardian: None,
+            };
+            let endpoint = match mode {
+                1 => MinimizedHandoffEndpoint::finder_desktop(199, 222),
+                3 => MinimizedHandoffEndpoint::window(r.pid, 222, 333),
+                _ => MinimizedHandoffEndpoint::window(199, 222, 333),
+            };
+            let result = Outcome { status: if mode == 4 { UNKNOWN } else { PASS }, flags: HIDDEN | OWNED,
+                owned: 1, native_id: 8, minimization_handoff: Some(endpoint), ..Default::default() };
+            lock(&session.state).finish_job(id,r,&control,true,result,Duration::ZERO);
+            let mut different = r; different.lifetime = [88;16];
+            assert!(matches!(session.poll_with_handoff(id,Some(&different)),Err(INVALID)));
+            if mode == 5 { session.cancel(id).unwrap(); }
+            if mode == 6 { session.epoch.store(2,Ordering::Release); }
+            if mode == 7 { lock(&session.state).tickets.get_mut(&id).unwrap().began -= Duration::from_secs(1); }
+            let (_,published) = session.poll_with_handoff(id,(mode != 8).then_some(&r)).unwrap();
+            assert_eq!(published,(mode <= 1).then_some(endpoint), "case {mode}");
+            assert!(matches!(session.poll(id), Err(NO_TICKET)));
+        }
+        let (session,_,r) = idle_corner_lane();
+        assert!(matches!(session.submit_with_original_input(r,[0;5]), Err(INVALID)));
     }
     #[test]
     fn qualified_hide_without_a_guardian_never_enters_the_backend() {
@@ -990,6 +1188,8 @@ mod tests {
                 }
             }
             let control = Control {
+                original_held_peer: None, minimized_origin_input: None,
+                ticket: 0,
                 epoch: session.epoch.clone(), expected: r.epoch, cancelled: job.cancelled,
                 deadline: Instant::now() + Duration::from_secs(1), write: true,
                 spaces_route: None, corner_input_check: false, guardian: None,
@@ -1025,6 +1225,8 @@ mod tests {
         session.cancel(id).unwrap();
         assert!(matches!(session.poll(id), Err(PENDING)));
         let control = Control {
+            original_held_peer: None, minimized_origin_input: None,
+            ticket: 0,
             epoch: session.epoch.clone(), expected: r.epoch, cancelled: job.cancelled,
             deadline: Instant::now() + Duration::from_secs(1), write: true,
             spaces_route: None, corner_input_check: false, guardian: None,
@@ -1111,6 +1313,8 @@ mod tests {
         session.cancel(id).unwrap();
         assert_eq!(session.poll(id).unwrap().status, UNKNOWN);
         let control = Control {
+            original_held_peer: None, minimized_origin_input: None,
+            ticket: 0,
             epoch: session.epoch.clone(),
             expected: r.epoch,
             cancelled,

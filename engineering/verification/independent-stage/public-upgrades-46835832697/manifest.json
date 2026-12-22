@@ -1,0 +1,162 @@
+{
+  "build": 108,
+  "driverRevision": "79e459a0810437c202830a699fc8bd3c3405532c",
+  "predecessors": {
+    "101": {
+      "archiveSHA256": "c0a6152c17cb5d13c6730fe7437da928077f74ea936c88e32242bf927f3084b5",
+      "artifactID": 15582830836,
+      "candidatePIDs": [
+        5807,
+        5927
+      ],
+      "failedComparison": "first_108_stop_to_second_108_stop",
+      "failure": {
+        "error": "ValueError",
+        "observerSites": [
+          {
+            "function": "main",
+            "line": 891
+          },
+          {
+            "function": "continuity",
+            "line": 218
+          },
+          {
+            "function": "require",
+            "line": 48
+          }
+        ],
+        "phase": "installed",
+        "reason": "Original profile changed: data",
+        "status": "HOLD"
+      },
+      "kernelWaitStatuses": [
+        0,
+        0
+      ],
+      "originalData": {
+        "count": 6,
+        "digest": "8f93fd03baba24891033ec31d4a98336d8d1f40a521366231d01429f051e6e59",
+        "personalFiles": 1
+      },
+      "originals": {
+        "before.json": "439db905562e4f9be5f61dc8fde525c32dc5b24c27ef5f9db28a7d8fc198e6ff",
+        "cycle-1-1796197963357058000.json": "aad51dfc8a9456ae445f31fec0b2df6966c42cefa8eeb0788b06ec8b0561c5f0",
+        "cycle-2-1796197963357058000.json": "3dd7ae31f2ffb5fd838a04cd57d175f0d2bdd639afc574288d20f392e31a8a3d",
+        "failure-1796197963357058000.json": "e6ada12d3d434c8fa002a0f77d92549f1d289279790ed93939ea78b6bb3f57fc",
+        "failure.json": "65eed19acc7b0f35eccb63511d5825aee5a0ee213a9a2e43cebd05027867b20a",
+        "install-dmg.json": "9f5b7ce36371b7c82aa9139e8910115b954c19d3efa95bfe6c91fa06c9fafaff",
+        "install-intent.json": "869e8306068463ad5d3900fb27b5552339ce6491c04d878a30a6cfe2873d6659",
+        "original-delete.json": "c80fbf241970d883aaebc7e5de96d8bf1c1b5e90f5f6b3b0577ab45429edd9d9",
+        "original-download.json": "af04a5429900b42c2133f87a4320a660823e932e1f81d5c4c4d98c124718bf04",
+        "original-exit.json": "2e84dfe1bee856a4fe467e68b3fe031d415aa2cc5cd34abfdb22ef9a18c47f12",
+        "original-stopped-identity.json": "254d4e9305e35b404f0e4520a9357bf19c256a495caa6aaefadca6fb2d66f1cb",
+        "prior-update-preferences.json": "797d162acc8ec976c77c311a2ea92748f62b977e2515a60522b9a4da68bb16d2",
+        "private-install-assets.json": "56166b0999195ac349746759a752af4552126f5b354d2b26140e619dd10ee151"
+      },
+      "prior": {
+        "build": 101,
+        "cdhash": "129c071964a6c3f9e5f78d0f841c47c497b71b05",
+        "feed": "https://nearpane.com/updates/nearpane/appcast.xml",
+        "host": "7da7acd9b94dfe71e9a069e063fe98ce62d23b114792db0ec29ee4670634654b",
+        "id": "com.holdsnow.nearpane.alpha",
+        "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+        "source": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+        "team": "ZB9D4T66QB",
+        "tree": "706c2c15f737eae0de5073751014ee5aa672c4c47ead509c4cc9de1a8472c036",
+        "version": "0.0.0"
+      },
+      "sameVolumeExactInstallation": true
+    },
+    "105": {
+      "archiveSHA256": "217721a55a23dd65b7ce1bc7bc43543d26f276c8e5451bc9fe00cd4257b3c7d9",
+      "artifactID": 15582033957,
+      "candidatePIDs": [
+        5486,
+        5660
+      ],
+      "failedComparison": "published_105_stop_to_first_108_stop",
+      "failure": {
+        "error": "ValueError",
+        "observerSites": [
+          {
+            "function": "main",
+            "line": 893
+          },
+          {
+            "function": "continuity",
+            "line": 218
+          },
+          {
+            "function": "require",
+            "line": 48
+          }
+        ],
+        "phase": "installed",
+        "reason": "Original profile changed: data",
+        "status": "HOLD"
+      },
+      "kernelWaitStatuses": [
+        0,
+        0
+      ],
+      "ordinary": {
+        "management": {
+          "observed": false,
+          "reason": "ui failed (2)"
+        },
+        "resources": {
+          "facts": {
+            "cpuSeconds": 0.17558512499999998,
+            "elapsedSeconds": 12.734198916999986,
+            "onlyOriginalHostObserved": true,
+            "residentRangeBytes": [
+              98631680,
+              98631680
+            ],
+            "samples": 6,
+            "scope": "Snapshot of Host descendants and executables under canonical application/profile roots during this interval",
+            "unclassifiedSameUIDMax": 0
+          },
+          "observed": true
+        }
+      },
+      "originalData": {
+        "count": 6,
+        "digest": "50c2e9d62d48a3cb9dee6851ef6a219072506a799995c3f237a3981263b3a265",
+        "personalFiles": 1
+      },
+      "originals": {
+        "before.json": "c7e9e8cfae2ef363fcf9850570a8ad8a82b6fd18ac978aed74363648490c9bb5",
+        "cycle-1-1796197938956620000.json": "fda1c21c7c0d9468c20a7c32b47c1a9a2e3cf623b357bf34b438e876a6b88fdc",
+        "cycle-2-1796197938956620000.json": "1c368b6f9d503986bf3f9bdc3f1b55649b4d4da02d6b525749bac9d3534384d7",
+        "failure-1796197938956620000.json": "c808d675f1c2f68325133e4c7a0a47baab43a65d910b12eda3c2a7d6f04158aa",
+        "failure.json": "e7f1d3a7b43ba17272ba8b6b9250385c694b63dd4c2f3abc1b0e4c801aeb8ee9",
+        "install-dmg.json": "2dda1f486f89937fe9e1ca92cbc39ef8262027efd18261ea3488f6403ade5ddf",
+        "install-intent.json": "12cbeb4cf0dfd4fb94a9f2957fa5e3f2f250ff1dd7995511f298d826eeff16e8",
+        "ordinary-management.zip": "5bf7c63f543218e83edcf4ccd8864d3c3713f554d6ec4effe4d98eb028eddc4e",
+        "original-exit.json": "dbaf0538ac935522451739458cfb75a3a09edf0fc1cf679a0d8be91d51c5d35d",
+        "original-stopped-identity.json": "eb25640012f491aae47752ae5f43a0cb48e919b674153ac6c6bbe49b6af2df2c",
+        "private-install-assets.json": "56166b0999195ac349746759a752af4552126f5b354d2b26140e619dd10ee151"
+      },
+      "prior": {
+        "build": 105,
+        "cdhash": "8018ff174642713a0049398d5541efe1e75c41e7",
+        "feed": "https://nearpane.com/updates/nearpane/appcast.xml",
+        "host": "ddddfc3311127ca6273405c9b708b31744b26ba845b46221084fdca122110c40",
+        "id": "com.holdsnow.nearpane.alpha",
+        "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+        "source": "530027fb992a1f756993a199c39c6441d1095805",
+        "team": "ZB9D4T66QB",
+        "tree": "17db169a8f9c61ccfb2d1c23a0528a3c3d1e70df503d1222d99b9652577728fa",
+        "version": "0.0.1"
+      },
+      "sameVolumeExactInstallation": true
+    }
+  },
+  "privateInstallDraft": 465966877,
+  "run": 46835832697,
+  "sourceRevision": "4bc373e6052ab02d16082102aa01bf3c4ed9138b",
+  "status": "INCOMPLETE",
+  "version": "0.1.0"
+}

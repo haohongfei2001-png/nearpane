@@ -1,9 +1,116 @@
 import Foundation
+import CoreGraphics
+import CryptoKit
+import NearpaneCore
 import Testing
 import WindowGeometryCore
 @testable import NearpaneDesktopReader
 
 struct OverviewWindowOrderTests {
+    @Test func bothTitleSourcesKeepTheSamePrivateSessionToken() {
+        let a = UUID(), b = UUID()
+        #expect(Reader.titleToken("", session: a) == nil)
+        for title in ["文稿 ①🧪", "chapter", "a\u{301}", String(repeating: "长", count: 512)] {
+            let original = SHA256.hash(data: Data((a.uuidString + title).utf8))
+                .map { String(format: "%02x", $0) }.joined()
+            #expect(Reader.titleToken(title, session: a) == original)
+            #expect(Reader.titleToken(title, session: b) != original)
+        }
+    }
+
+    @Test func directoryIDsKeepExactIntegerSemanticsOnBothPaths() {
+        let legal = [NSNumber(value: UInt32.max), NSNumber(value: Int16(2)), NSNumber(value: 1)]
+        #expect(Reader.windowNumberOrder(legal) == [UInt32.max, 2, 1])
+        #expect(Reader.windowNumberSet(legal) == Set([UInt32.max, 2, 1]))
+        for invalid in [NSNumber(value: true), NSNumber(value: 2.0), NSNumber(value: -7),
+                        NSNumber(value: 0), NSNumber(value: UInt64.max), NSNumber(value: UInt64(UInt32.max) + 1)] {
+            #expect(Reader.windowNumberSet([invalid]) == nil)
+            #expect(Reader.windowNumberOrder([invalid]) == nil)
+        }
+        #expect(Reader.windowNumberSet(legal + legal) == nil)
+        #expect(Reader.windowNumberOrder(legal + legal) == nil)
+    }
+
+    private func row(_ number: UInt32, pid: Int32) -> [String: Any] {
+        [kCGWindowNumber as String: NSNumber(value: number), kCGWindowOwnerPID as String: NSNumber(value: pid)]
+    }
+
+    @Test @MainActor func missingNumbersShareOneReadWithoutAssumingBatchOrder() {
+        var calls = 0
+        let rows = Reader.missingWindowRows([86, 156], batch: { requested in
+            calls += 1
+            #expect(requested == [86, 156])
+            return [row(156, pid: 42), row(86, pid: 41)]
+        }, single: { _ in Issue.record("complete batch must not query each window again"); return nil })
+        #expect(calls == 1)
+        #expect(rows.compactMap { $0[kCGWindowNumber as String] as? UInt32 } == [86, 156])
+    }
+
+    @Test @MainActor func aDisappearingBatchMemberKeepsTheOtherExactOwnerAndRetriesOnlyTheMissingNumber() {
+        var retried = [UInt32]()
+        let rows = Reader.missingWindowRows([86, 156], batch: { _ in [row(86, pid: 41)] }, single: {
+            retried.append($0)
+            return [] // Closed between the independent number and description reads.
+        })
+        #expect(retried == [156])
+        #expect(rows.count == 1 && rows[0][kCGWindowOwnerPID as String] as? Int32 == 41)
+    }
+
+    @Test(arguments: ["unavailable", "duplicate", "unrequested", "missingNumber"])
+    @MainActor func invalidBatchesRetainTheOriginalExactNumberLookup(_ defect: String) {
+        var retried = [UInt32]()
+        let rows = Reader.missingWindowRows([86, 156], batch: { _ in
+            switch defect {
+            case "unavailable": return nil
+            case "duplicate": return [row(86, pid: 41), row(86, pid: 42)]
+            case "unrequested": return [row(86, pid: 41), row(157, pid: 42)]
+            default: return [row(86, pid: 41), [:]]
+            }
+        }, single: {
+            retried.append($0)
+            return [row($0, pid: 43)]
+        })
+        #expect(retried == [86, 156])
+        #expect(rows.count == 2 && rows.allSatisfy { $0[kCGWindowOwnerPID as String] as? Int32 == 43 })
+    }
+
+    @Test @MainActor func anUnrelatedTemporarySurfaceCannotInvalidateTheSameBoundOwnerCensus() {
+        let originals = [NativeSpaceWindow(pid: 41, birth: 1, number: 86), .init(pid: 41, birth: 1, number: 156)]
+        let stable = [row(86, pid: 41), row(156, pid: 41)]
+        // The actual failing catalogue had an unrelated PID 702 / 66x20 surface
+        // disappear. It grants no authority or membership to the original owner.
+        let opening = Reader.boundWindowRows([row(146606, pid: 702)] + stable, originals: originals)
+        let closing = Reader.boundWindowRows(stable, originals: originals)
+        #expect(opening.complete && closing.complete && opening.rows.count == 2 && closing.rows.count == 2)
+        let ranks = Reader.overviewRanks(windows: [window(86, frame: Rect(10, 10, 100, 100), onscreen: true)],
+                                         onscreen: [146606, 86])
+        #expect(ranks[86] == 1) // Still uses the new full compositor order.
+    }
+
+    @Test(arguments: ["missingOriginal", "reusedNumber", "duplicate", "unknownOwner"])
+    @MainActor func aChangedOwnerOrUnidentifiableSurfaceRequiresTheFullDirectory(_ change: String) {
+        let originals = [NativeSpaceWindow(pid: 41, birth: 1, number: 86), .init(pid: 41, birth: 1, number: 156)]
+        var rows = [row(86, pid: 41), row(156, pid: 41)]
+        switch change {
+        case "missingOriginal": rows.removeLast()
+        case "reusedNumber": rows[0] = row(86, pid: 42)
+        case "duplicate": rows.append(rows[0])
+        default: rows.append([kCGWindowNumber as String: NSNumber(value: 99)])
+        }
+        #expect(!Reader.boundWindowRows(rows, originals: originals).complete)
+    }
+
+    @Test @MainActor func sameOwnerRawSurfacesArePreservedUntilTheExistingWorkWindowClassification() {
+        let originals = [NativeSpaceWindow(pid: 41, birth: 1, number: 86), .init(pid: 41, birth: 1, number: 156)]
+        let selected = Reader.boundWindowRows([row(86, pid: 41), row(156, pid: 41), row(157, pid: 41)], originals: originals)
+        #expect(selected.complete)
+        #expect(selected.rows.count == 3)
+        let retainedExtra = (selected.rows.last?[kCGWindowNumber as String] as? NSNumber)?.uint32Value
+        #expect(retainedExtra == 157)
+        // Raw coverage grants no private-read completeness: the new surface must
+        // still pass the same two-boundary classification as the full reader.
+    }
+
     private func window(_ number: UInt32, frame: Rect, onscreen: Bool?) -> CGWindowMetadata {
         .init(process: .init(pid: 41, launchEpochMicroseconds: 1), windowID: number,
               title: nil, frame: frame, isOnscreen: onscreen, frontToBackIndex: 0)

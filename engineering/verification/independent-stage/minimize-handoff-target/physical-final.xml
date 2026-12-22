@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="21" failures="0" skipped="0" time="0.006352625">
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostMinimizedPhysicalReadTests" name="onlyAnExistingBindingCanRequestASecondIndependentMinimizedSample()" time="0.001602667" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostMinimizedPhysicalReadTests" name="aRealReturnedDescriptionOrAnOnscreenNumberCannotBeReclassifiedAsAbsence()" time="0.001421125" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostMinimizedPhysicalReadTests" name="eitherSampleMustPositivelyProveTheOriginalMinimizedWindowAndAbsence()" time="0.001603541" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostMinimizedPhysicalReadTests" name="homeIdentityLayoutAndInventoryCannotChangeBetweenTheTwoSamples()" time="0.00169425" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageWindowReturnTests" name="onlyAnIncompleteYellowButtonTransactionMayRemainNativelyMinimized()" time="0.001616208" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageWindowReturnTests" name="systemHandoffUsesExactAXLayoutAndBidirectionalHomeMembershipWithoutFocusOrCGTransforms()" time="0.001409542" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageWindowReturnTests" name="aMissingManagedRowIsNotEvidenceThatAHiddenSpaceWasDestroyed()" time="0.001321875" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostWindowAccessTests" name="inactiveOrdinaryRecordWithoutUUIDPreservesOrderButCannotBecomeTheFocusDesktop()" time="0.005186625" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostWindowAccessTests" name="legacyWorkerRejectsStageOperationsBeforeReadingAnOwnerOrPrompting()" time="0.00532925" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostWindowAccessTests" name="aStageLayoutOrFocusRequiresTheOriginalOwnerWindowLifetimeAndOrdinarySpace()" time="0.005099916" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostWindowAccessTests" name="ordinaryHelperKeepsTheExistingAlphaParentRule()" time="0.005231" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostWindowAccessTests" name="physicalInputRevocationDeadlineAndPrimitiveLimitEachEndTheIntent()" time="0.005288" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostWindowAccessTests" name="ordinaryHelperRecognizesOnlyTheSealedCandidatesSingleModeAndExactExecutables()" time="0.005099958" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostWindowAccessTests" name="hostNeedsTheCanonicalKernelExecutableAndTheApprovedSigningDigest()" time="0.005283417" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageWindowFocusTests" name="listedDesktopMustReferToItselfExactlyOnceWithoutBecomingAnOrdinaryWindow()" time="0.001400167" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageWindowFocusTests" name="desktopRequiresPositiveNonWindowStructureAndACompleteOrdinaryWindowList()" time="0.00129575" />
+    <testcase classname="NearpaneCoreTests.OrdinaryFocusAttributesTests" name="missingOrPositiveMinimizedStateNeverBecomesFalse()" time="0.001512792" />
+    <testcase classname="NearpaneCoreTests.OrdinaryFocusAttributesTests" name="unsupportedBatchReadsAllOriginalFieldsAndAXErrorsRetryOnlyTheirAttribute()" time="0.0011975" />
+    <testcase classname="NearpaneCoreTests.OrdinaryFocusAttributesTests" name="successfulBatchUsesOneIPCAndKeepsExactGeometry()" time="0.001428625" />
+    <testcase classname="NearpaneCoreTests.OrdinaryFocusAttributesTests" name="incompleteRolesOrWrongGeometryRemainIneligible()" time="0.00151275" />
+    <testcase classname="NearpaneCoreTests.OrdinaryFocusAttributesTests" name="focusTraceCanBeReadByAnOlderOrUninstrumentedRequester()" time="0.002228083" />
+  </testsuite>
+</testsuites>

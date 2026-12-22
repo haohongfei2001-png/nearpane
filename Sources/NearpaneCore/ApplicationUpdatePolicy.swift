@@ -4,13 +4,21 @@ import Foundation
 /// Sparkle's persistent settings and cannot replace this channel or its key.
 public enum ApplicationUpdatePolicy {
     public static let feedURL = "https://nearpane.com/updates/nearpane/appcast.xml"
+    public static let betaFeedURL = "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-beta-updates/appcast.xml"
     public static let checkInterval: TimeInterval = 86_400
+
+    public static func feedURL(for info: [String: Any]) -> String {
+        info["NearpaneUpdateChannel"] as? String == "beta" ? betaFeedURL : feedURL
+    }
 
     public static func configurationProblem(_ info: [String: Any]) -> String? {
         guard info["CFBundleIdentifier"] as? String == "com.holdsnow.nearpane.alpha" else {
             return "当前应用身份不支持此更新通道。"
         }
-        guard info["SUFeedURL"] as? String == feedURL,
+        let channel = info["NearpaneUpdateChannel"] as? String
+        let isBeta = info["NearpaneReleasePreset"] as? String == PublicReleasePreset.r4Version
+        guard (channel == nil || channel == "beta"), (channel == "beta") == isBeta,
+              info["SUFeedURL"] as? String == feedURL(for: info),
               let key = info["SUPublicEDKey"] as? String,
               let bytes = Data(base64Encoded: key), bytes.count == 32,
               bytes.contains(where: { $0 != 0 }) else {

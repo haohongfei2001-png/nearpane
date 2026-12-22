@@ -1,0 +1,294 @@
+{
+  "schema": 1,
+  "run": 46395982999,
+  "revision": "f722655d08c3a3710e122a76267f0a4a1bbdd3a4",
+  "qualificationGranted": false,
+  "source": {
+    "rustPassed": 198,
+    "swiftPassed": 501,
+    "swiftSkipped": 1,
+    "ffiWorkerEvidence": "PASS"
+  },
+  "releaseBuild": "PASS",
+  "bundleSignature": "PASS",
+  "engine": "FOREIGN_ENGINE_PASS",
+  "product": {
+    "status": "FAIL",
+    "reason": "R4SwitchReadbackFailed",
+    "actualR4Inputs": 16,
+    "groupMergeSplit": "PASS",
+    "cleanup": true,
+    "switchLatencyMS": {
+      "max": 2695.842833333245,
+      "measurement": "R4 press to two matching physical readbacks",
+      "p50": 1602.6102083333171,
+      "p95": 2695.842833333245,
+      "samples": 15
+    },
+    "stageWindowShutdown": {
+      "end": 1691.4677544583335,
+      "milliseconds": 39.97170833349628,
+      "released": true,
+      "start": 1691.42778275
+    }
+  },
+  "shutdownReturnedTwice": true,
+  "firstCause": {
+    "kind": "hiddenOriginalRemainsFrontmostAXFocusedWindow",
+    "rejections": [
+      {
+        "durationMS": 52.83245833334149,
+        "guardRejection": {
+          "claimBackend": "spaces",
+          "claimFrameMatches": true,
+          "claimMembership": 57,
+          "frontFocusBirth": 1796034071457067,
+          "frontFocusMatchesOriginal": true,
+          "frontFocusPID": 54326,
+          "frontFocusPresent": true,
+          "frontFocusWindow": 54,
+          "home": 12,
+          "listedAtHome": false,
+          "membership": 57,
+          "minimized": false,
+          "onscreen": false,
+          "reason": "physical-window-classification"
+        },
+        "pid": 54326,
+        "sequence": 28,
+        "step": "physical-window-classification",
+        "uptime": 1682.624056,
+        "window": 54
+      },
+      {
+        "durationMS": 89.60700000011457,
+        "guardRejection": {
+          "claimBackend": "spaces",
+          "claimFrameMatches": true,
+          "claimMembership": 57,
+          "frontFocusBirth": 1796034071457067,
+          "frontFocusMatchesOriginal": true,
+          "frontFocusPID": 54326,
+          "frontFocusPresent": true,
+          "frontFocusWindow": 54,
+          "home": 12,
+          "listedAtHome": false,
+          "membership": 57,
+          "minimized": false,
+          "onscreen": false,
+          "reason": "physical-window-classification"
+        },
+        "pid": 54326,
+        "sequence": 28,
+        "step": "physical-window-classification",
+        "uptime": 1682.7146648750002,
+        "window": 54
+      }
+    ],
+    "reread": {
+      "deadline": 1684.8633627083334,
+      "intent": "9C6E1F79-4B47-4C03-91DE-5844DB78E452",
+      "metadata": "1B365947-4D9B-48D0-8AF6-E702F2455ACE",
+      "uptime": 1682.6245171666667,
+      "window": 54
+    },
+    "gapBetweenRejectionsMS": 90.60887500004355,
+    "originalDeadlineRemainingAfterRejectionMS": 2148.6978333332445,
+    "restoreInputUptime": 1683.340187875,
+    "restoreInputAfterSecondRejectionMS": 625.5229999999301
+  },
+  "singleRunWarm": {
+    "samples": [
+      {
+        "step": "singletonCycle/1",
+        "selection": "6908A089-2CD5-489E-A81E-016F0C3417FE",
+        "jobMS": 2651.5263333333223,
+        "doubleConfirmationMS": 2307.472416666542,
+        "witnessCount": 12,
+        "directoryCount": 23,
+        "sharedOpeningCount": 3,
+        "physicalReceiverReadCount": 36,
+        "workerCount": 16,
+        "witnessMS": 1284.4495416670725,
+        "directoryNativeMeanMS_NESTED": 26.307498188395545
+      },
+      {
+        "step": "singletonCycle/2",
+        "selection": "9D51FA7E-F698-4E80-B9A9-E6CCD2BBF24A",
+        "jobMS": 1599.6434999999565,
+        "doubleConfirmationMS": 1340.8693750000111,
+        "witnessCount": 12,
+        "directoryCount": 21,
+        "sharedOpeningCount": 3,
+        "physicalReceiverReadCount": 36,
+        "workerCount": 11,
+        "witnessMS": 984.8817083341146,
+        "directoryNativeMeanMS_NESTED": 22.03893650795137
+      },
+      {
+        "step": "singletonCycle/3",
+        "selection": "050D8961-ABCC-43E1-9C74-2C3F21533A32",
+        "jobMS": 1798.3597916665985,
+        "doubleConfirmationMS": 1624.7428333333573,
+        "witnessCount": 12,
+        "directoryCount": 22,
+        "sharedOpeningCount": 3,
+        "physicalReceiverReadCount": 36,
+        "workerCount": 11,
+        "witnessMS": 1143.5401666669804,
+        "directoryNativeMeanMS_NESTED": 23.125638257531797
+      },
+      {
+        "step": "singletonCycle/4",
+        "selection": "8097F0DF-1562-4C71-811F-A97ED1F6A068",
+        "jobMS": 1620.7341250001264,
+        "doubleConfirmationMS": 1435.371166666755,
+        "witnessCount": 12,
+        "directoryCount": 21,
+        "sharedOpeningCount": 3,
+        "physicalReceiverReadCount": 36,
+        "workerCount": 11,
+        "witnessMS": 994.2924999998013,
+        "directoryNativeMeanMS_NESTED": 22.290373015883752
+      },
+      {
+        "step": "singletonCycle/5",
+        "selection": "9FB695F0-C684-4FDA-877F-357D49385953",
+        "jobMS": 2066.1143333334167,
+        "doubleConfirmationMS": 1863.3713333333617,
+        "witnessCount": 12,
+        "directoryCount": 21,
+        "sharedOpeningCount": 3,
+        "physicalReceiverReadCount": 36,
+        "workerCount": 11,
+        "witnessMS": 1281.4057916664296,
+        "directoryNativeMeanMS_NESTED": 31.716742063476236
+      },
+      {
+        "step": "singletonCycle/6",
+        "selection": "127157ED-FD87-4B53-8005-D12C39923B63",
+        "jobMS": 1703.1594583334027,
+        "doubleConfirmationMS": 1423.530666666693,
+        "witnessCount": 12,
+        "directoryCount": 21,
+        "sharedOpeningCount": 3,
+        "physicalReceiverReadCount": 36,
+        "workerCount": 11,
+        "witnessMS": 961.0227916666645,
+        "directoryNativeMeanMS_NESTED": 23.07910317463644
+      },
+      {
+        "step": "singletonCycle/7",
+        "selection": "AFC398A5-9C62-4C19-AE2C-A9382315775C",
+        "jobMS": 1580.9071666665204,
+        "doubleConfirmationMS": 1367.6402083333414,
+        "witnessCount": 12,
+        "directoryCount": 21,
+        "sharedOpeningCount": 3,
+        "physicalReceiverReadCount": 36,
+        "workerCount": 11,
+        "witnessMS": 972.1862916665032,
+        "directoryNativeMeanMS_NESTED": 22.429898809551084
+      },
+      {
+        "step": "singletonCycle/8",
+        "selection": "31D34CFA-2753-4D7B-8A2E-03DB0B1AA5ED",
+        "jobMS": 1584.59562500002,
+        "doubleConfirmationMS": 1408.4634583332445,
+        "witnessCount": 12,
+        "directoryCount": 22,
+        "sharedOpeningCount": 3,
+        "physicalReceiverReadCount": 36,
+        "workerCount": 11,
+        "witnessMS": 853.2227083328507,
+        "directoryNativeMeanMS_NESTED": 21.337367424259604
+      },
+      {
+        "step": "singletonCycle/9",
+        "selection": "5D6A4F82-44A2-49CB-87F5-CA1C5CDF9372",
+        "jobMS": 1820.7976666667491,
+        "doubleConfirmationMS": 1635.6483750000734,
+        "witnessCount": 12,
+        "directoryCount": 22,
+        "sharedOpeningCount": 3,
+        "physicalReceiverReadCount": 36,
+        "workerCount": 11,
+        "witnessMS": 1126.915208332548,
+        "directoryNativeMeanMS_NESTED": 27.178657196951793
+      }
+    ],
+    "summary": {
+      "jobMS": {
+        "samples": 9,
+        "median": 1703.1594583334027,
+        "min": 1580.9071666665204,
+        "max": 2651.5263333333223
+      },
+      "doubleConfirmationMS": {
+        "samples": 9,
+        "median": 1435.371166666755,
+        "min": 1340.8693750000111,
+        "max": 2307.472416666542
+      },
+      "witnessCount": {
+        "samples": 9,
+        "median": 12,
+        "min": 12,
+        "max": 12
+      },
+      "directoryCount": {
+        "samples": 9,
+        "median": 21,
+        "min": 21,
+        "max": 23
+      },
+      "sharedOpeningCount": {
+        "samples": 9,
+        "median": 3,
+        "min": 3,
+        "max": 3
+      },
+      "physicalReceiverReadCount": {
+        "samples": 9,
+        "median": 36,
+        "min": 36,
+        "max": 36
+      },
+      "workerCount": {
+        "samples": 9,
+        "median": 11,
+        "min": 11,
+        "max": 16
+      },
+      "witnessMS": {
+        "samples": 9,
+        "median": 994.2924999998013,
+        "min": 853.2227083328507,
+        "max": 1284.4495416670725
+      },
+      "directoryNativeMeanMS_NESTED": {
+        "samples": 9,
+        "median": 23.07910317463644,
+        "min": 21.337367424259604,
+        "max": 31.716742063476236
+      }
+    }
+  },
+  "rawSources": {
+    "independent-runtime/runtime/product/product-result.json": {
+      "bytes": 652255,
+      "sha256": "03e5f680dec9973621c6071adf8a3b5f375d01da123ee52adaa8bdedaf436f2f"
+    },
+    "independent-runtime/runtime/product.stderr.log": {
+      "bytes": 4026810,
+      "sha256": "e537e5f1db1da1ced135ffd8010456f04aea480b7898452fc9115640fbeb0f61"
+    }
+  },
+  "limits": [
+    "Single qualification run, not ABBA; do not compare elapsed times causally with earlier runners or claim final-SHA controlled gain.",
+    "15 confirmed inputs mix cold singleton, warm singleton, group edits and exact-member selection.",
+    "Nine warm singleton intervals are navigation-dequeue to latest same-token job/activity end; counts follow the existing controlled-trace analysis.",
+    "Two matching self-focus observations 90.609ms apart do not prove perpetual nonconvergence or actual keyboard input delivery.",
+    "Source/build/engine/cleanup PASS does not grant product R4 or target-Mac qualification."
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "head": "c219dd34d2e126df38903e71a99032d8e1ce1f9c",
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--jobs",
+    "4",
+    "--filter",
+    "StageWindowEngineTests|StageWindowMinimizationTransitionTests|StageHostMinimizedPhysicalReadTests",
+    "--xunit-output",
+    "/tmp/nearpane-r4-final-p01.xml"
+  ],
+  "exitCode": 1,
+  "elapsedSeconds": 331.4774031639099
+}

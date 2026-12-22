@@ -1,0 +1,31 @@
+Executable=/private/tmp/nearpane-r4-upgrade-from-public-105/staged/Nearpane.app/Contents/MacOS/NearpaneHost
+Identifier=com.holdsnow.nearpane.alpha
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20500 size=97927 flags=0x10000(runtime) hashes=3049+7 location=embedded
+VersionPlatform=1
+VersionMin=1703936
+VersionSDK=1705216
+Hash type=sha256 size=32
+CandidateCDHash sha256=8018ff174642713a0049398d5541efe1e75c41e7
+CandidateCDHashFull sha256=8018ff174642713a0049398d5541efe1e75c41e7bca8c3f79856fc0dc104d498
+Hash choices=sha256
+CMSDigest=8018ff174642713a0049398d5541efe1e75c41e7bca8c3f79856fc0dc104d498
+CMSDigestType=2
+Executable Segment base=0
+Executable Segment limit=24084480
+Executable Segment flags=0x1
+Page size=16384
+CDHash=8018ff174642713a0049398d5541efe1e75c41e7
+Signature size=9042
+Authority=Developer ID Application: hongfei hao (ZB9D4T66QB)
+Authority=Developer ID Certification Authority
+Authority=Apple Root CA
+Timestamp=Dec 1, 2026 at 06:29:49
+Notarization Ticket=stapled
+Info.plist entries=38
+TeamIdentifier=ZB9D4T66QB
+Runtime Version=26.5.0
+Sealed Resources version=2 rules=13 files=41
+Internal requirements count=1 size=188
+Total signatures=1
+Chosen signature=1

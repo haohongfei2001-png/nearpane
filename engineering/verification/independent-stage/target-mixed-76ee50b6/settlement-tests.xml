@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="35" failures="0" skipped="1" time="0.059773334">
+    <testcase classname="NearpaneUITests.IndependentStageConfigurationTests" name="switchingMeasurementIsExplicitAndCannotSelectCrashOrLifecyclePurposes()" time="0.033766083" />
+    <testcase classname="NearpaneUITests.IndependentStageConfigurationTests" name="anAbsentProfileUnderTheSameRealDirectoryAcceptsAPathAlias()" time="0.033709292" />
+    <testcase classname="NearpaneUITests.IndependentStageConfigurationTests" name="aRealProfileOutsideTheOutputDoesNotPassBecauseItsAliasIsInside()" time="0.033943208" />
+    <testcase classname="NearpaneUITests.IndependentStageConfigurationTests" name="exactMemberRequestSurvivesPresentationLagWithoutAcceptingAGroupButton()" time="0.0348415" />
+    <testcase classname="NearpaneUITests.IndependentStageConfigurationTests" name="crashAndRestartMustReturnToTheOriginalPopulatedProfile()" time="0.032573916" />
+    <testcase classname="NearpaneUITests.StageHostCaptureSuspensionTests" name="supersessionOrSystemRevocationDuringDrainCannotStartOldWindowWork(_:)" time="0.0014405" />
+    <testcase classname="NearpaneUITests.StageHostCaptureSuspensionTests" name="ordinaryWindowJobsDoNotAcquireTheStageCaptureSuspension()" time="0.000276125" />
+    <testcase classname="NearpaneUITests.StageHostCaptureSuspensionTests" name="anAlreadyStartedRecoveryRetainsCaptureSuspensionUntilItsActualCompletion(_:)" time="0.000658459" />
+    <testcase classname="NearpaneUITests.StageHostCaptureSuspensionTests" name="acceptedInputRespondsBeforeDrainAndFreshWorkWaitsForActualTeardown()" time="0.038325958" />
+    <testcase classname="NearpaneUITests.StageHostCaptureSuspensionTests" name="everyFailedOrCancelledPathResumesOnlyItsOwnAcquiredSuspension(_:)" time="0.001439542" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="revocationCancelsOnlyFutureGestureSteps()" time="0.03453425" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="skippedUnconfirmedAndThrowingJobsEachEndTheirAcceptedActivity()" time="0.039231125" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="thumbnailAdmissionWaitsForEveryQueuedWindowActionThenReadsPermissionAgain()" time="0.058544916" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="externalActivationRetiresOnlyThePendingCrossSpaceFocus()" time="0.033731625" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="draggingALiveMemberOutDetachesOnlyOnReleaseInTheSameWorkspace()" >
+      <skipped>AppKit must expose the screen containing the panel</skipped>
+    </testcase>
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="ordinaryCardPointerDistinguishesClickDropAndCancelledTargetsWithoutOrderingAWindow()" time="0.034865542" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="replacedAndClearedActivitiesEndWithoutEndingRunningWork()" time="0.038983875" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="observerCompletionHoldsOutliveOnlyTheirRunningUserJob()" time="0.039060541" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="onlyANewerGroupChoiceInTheOriginalOwnershipEpochMayTakeOver()" time="0.03289425" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="utilitySubmissionKeepsUserActionPriorityAcrossSuspension()" time="0.038629" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="interveningQueuedMoveCannotResurrectAnOlderStageSelection()" time="0.034328375" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="groupOwnerExcludesQueuedAndNewFocusAndDragBeforePreparation()" time="0.034582208" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="userActivityBeginsBeforePreparationAndEndsAfterWorkReturns()" time="0.038393042" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="rejectedAndAutomaticJobsDoNotBeginUserActivities()" time="0.038423791" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="thumbnailDispatchWaitCanBeCancelledWithoutWaitingForTheWindowAction()" time="0.038966625" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="emptyOrdinaryFullscreenAndUnreadSpacesProduceNoSidebarEntries()" time="0.034792" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="lateFocusWriteNeedsFreshIntentAndTheOriginalLifetime()" time="0.035066875" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="eachGestureRequiresTheOriginalAXElementEvenIfTheNumericIDIsReused()" time="0.039017334" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="gestureSurvivesUnrelatedRefreshButNotReplacedOwnerSpaceOrTopology()" time="0.0349955" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="internalCatalogKeepsNeverVisitedAndEmptySpacesForDispatch()" time="0.035029" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="onlyConfirmedWindowsAppearOnceAndDisappearWhenTheyClose()" time="0.03434025" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="overlappingLiveMembersDragAndSelectOnlyTheFrontWindowInOneGroupSnapshot()" time="0.034334833" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="groupNameReadCannotCommitAcrossASidebarIntentOrOwnershipLoss()" time="0.010556208" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="newerChoiceSuppressesOldPostSwitchFocusAndCoalescesIntermediateIntent()" time="0.035136667" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="thumbnailDispatchWaitDoesNotRenewAnExpiredFirstFrameOrRetiredCapture()" time="0.058732375" />
+    <testcase classname="NearpaneUITests.NativeSidebarNavigationTests" name="subsequentSelectionCannotDiscardQueuedMove()" time="0.035044459" />
+  </testsuite>
+</testsuites>

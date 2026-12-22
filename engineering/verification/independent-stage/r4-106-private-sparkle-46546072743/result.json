@@ -1,0 +1,32 @@
+{
+  "closure": {
+    "beforeOnStandardInstalledLowBuild": 100,
+    "observedModuleSettings": 2,
+    "observedProfileFiles": 4,
+    "readyControlObserved": false,
+    "seedWaitStatus": 0,
+    "sparkleReplacementProved": false
+  },
+  "harness": "aca3a2808cab83bba3670db59a1c4bc8580a7fda",
+  "job": 142297023128,
+  "privateDraft": 464108058,
+  "privateFixture": 815081155,
+  "rawArtifact": {
+    "bytes": 2945,
+    "id": 15439555462,
+    "sha256": "6b5d49e4eb0226931ae73ff8e0e7facbcefc3d6fd143640d92e6e5da572858fc"
+  },
+  "reason": "The RSS address expired in the queue. The original process/management-window observation timed out within 52 seconds of the stopped baseline snapshot. These samples do not distinguish Host admission from management-window readiness. No original ready receipt or update occurred in evidence.",
+  "run": 46546072743,
+  "scope": "private engineering Sparkle measurement",
+  "signedRSSAsset": 815075192,
+  "status": "HOLD",
+  "timingUTC": {
+    "beforeReceipt": "00:40:00",
+    "observationTimeout": "00:40:52",
+    "rssExpires": "00:35:06",
+    "runnerAssignedAfter": "00:37:59",
+    "seedReceipt": "00:39:58"
+  },
+  "zipAsset": 815046772
+}

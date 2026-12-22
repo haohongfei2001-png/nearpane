@@ -1,0 +1,28 @@
+{
+  "observedUTC": "2026-12-04T08:52:50.740908+00:00",
+  "command": "ps -axo pid=,comm= then proc_pidinfo and proc_pidpath for matching processes",
+  "nameFilter": "Nearpane|OwnedCaptureTarget|NPFixture|StageAcceptance|R4Fixture|/Controller\\.app/|SplitFixture|StageController",
+  "rows": [
+    {
+      "pid": 54253,
+      "psExecutable": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+      "readRC": 0,
+      "parentPID": 1,
+      "uid": 501,
+      "kernelBirthMicros": 1796370830607937,
+      "executable": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"
+    }
+  ],
+  "hardware": "Mac17,3",
+  "earlierObservation": {
+    "pid": 54980,
+    "parentPID": 1,
+    "psStartLocal": "2026-12-04 16:08:12 +0800",
+    "executable": "/private/tmp/nearpane-109-input-dffd38bc-c025-4e15-8e58-f9400d09a398/OwnedCaptureTarget.app/Contents/MacOS/OwnedCaptureTarget",
+    "laterExactPIDQuery": {
+      "psExitCode": 1,
+      "output": ""
+    },
+    "kernelBirthMicros": null
+  }
+}

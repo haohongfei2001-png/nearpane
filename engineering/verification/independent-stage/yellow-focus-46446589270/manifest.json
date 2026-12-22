@@ -1,0 +1,114 @@
+{
+  "run": 46446589270,
+  "head": "ab35817d496569c34e2da5fd5201eb98312b50e3",
+  "files": [
+    {
+      "original": "only/summary.json",
+      "file": "only/summary.json.gz",
+      "bytes": 69718,
+      "sha256": "3eac354cc9067d063351821c1d0a6a3671be4b583f5f70c6683a952123ba0335"
+    },
+    {
+      "original": "only/runtime/engine-result.json",
+      "file": "only/runtime-engine-result.json.gz",
+      "bytes": 60609,
+      "sha256": "881856cb6e9f74c45818cc899468ff2046bfe7891ecf81e7301459eacb3c7399"
+    },
+    {
+      "original": "only/runtime/engine.log",
+      "file": "only/runtime-engine.log.gz",
+      "bytes": 20511,
+      "sha256": "6a936f9ba03b0ce9e1caac7dd8c0aa412e30d60a9c1b1162a0e4495f6900440e"
+    },
+    {
+      "original": "only/runtime/engine.stderr.log",
+      "file": "only/runtime-engine.stderr.log.gz",
+      "bytes": 308985,
+      "sha256": "1f42c7597bd6fced3a01eeeb14401e5da98ed25c2f372335f4fe8129f990fcd9"
+    },
+    {
+      "original": "only/runtime/ci-workspace-prepare-receipt.json",
+      "file": "only/runtime-ci-workspace-prepare-receipt.json",
+      "bytes": 591,
+      "sha256": "d5774bc735d0b4903322f7eb5e46667d326770e84c102fc91afae469097e4b4c"
+    },
+    {
+      "original": "only/runtime/ci-workspace-cleanup-receipt.json",
+      "file": "only/runtime-ci-workspace-cleanup-receipt.json",
+      "bytes": 579,
+      "sha256": "f256e6c6ca189c1a9ba28e9bd57da396867c462374d7a37f62edf2486a0ca4d6"
+    },
+    {
+      "original": "only/runtime/fixture-cleanup.json",
+      "file": "only/runtime-fixture-cleanup.json",
+      "bytes": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "original": "only/runtime/FixtureA/state.json",
+      "file": "only/runtime-FixtureA-state.json",
+      "bytes": 854,
+      "sha256": "755c6def1b6da452073a300837b756e021dfff8cf326e25dfbd77852077fbe4b"
+    },
+    {
+      "original": "only/runtime/FixtureB/state.json",
+      "file": "only/runtime-FixtureB-state.json",
+      "bytes": 700,
+      "sha256": "b2c665c03484399830208f90d1f0f56802d933953638f633be035df81cd748ff"
+    },
+    {
+      "original": "visible/summary.json",
+      "file": "visible/summary.json.gz",
+      "bytes": 110825,
+      "sha256": "8bc584f4908af431c559e4572ba50f6948678b14f6c3dc80da38f55b6ff60ace"
+    },
+    {
+      "original": "visible/runtime/engine-result.json",
+      "file": "visible/runtime-engine-result.json.gz",
+      "bytes": 97964,
+      "sha256": "020db6e9392cb2f7be2589febc680740191f52cc7957df46604789db695c2713"
+    },
+    {
+      "original": "visible/runtime/engine.log",
+      "file": "visible/runtime-engine.log.gz",
+      "bytes": 20713,
+      "sha256": "cbc92cca4e794c2085183599c5715a130d1c124dc1b3f57122b9d603cc4bebb6"
+    },
+    {
+      "original": "visible/runtime/engine.stderr.log",
+      "file": "visible/runtime-engine.stderr.log.gz",
+      "bytes": 320295,
+      "sha256": "5849836f53d58a8d947f0f3f5067cb70d2f2158a66d42ed6e3df228ee5d0d0b5"
+    },
+    {
+      "original": "visible/runtime/ci-workspace-prepare-receipt.json",
+      "file": "visible/runtime-ci-workspace-prepare-receipt.json",
+      "bytes": 591,
+      "sha256": "a9eb787fcadf1807d8fb8c123041288d11ad07e75ee67b53adf38044e5cca4b1"
+    },
+    {
+      "original": "visible/runtime/ci-workspace-cleanup-receipt.json",
+      "file": "visible/runtime-ci-workspace-cleanup-receipt.json",
+      "bytes": 579,
+      "sha256": "877fb0b5900504de277cb950d9823c9ece99158a3b2951b5e113a979cd414f3e"
+    },
+    {
+      "original": "visible/runtime/fixture-cleanup.json",
+      "file": "visible/runtime-fixture-cleanup.json",
+      "bytes": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "original": "visible/runtime/FixtureA/state.json",
+      "file": "visible/runtime-FixtureA-state.json",
+      "bytes": 861,
+      "sha256": "4e27dcf407b3e5afdc37f8403a22887d96bc3110f325b81616912e6600557d45"
+    },
+    {
+      "original": "visible/runtime/FixtureB/state.json",
+      "file": "visible/runtime-FixtureB-state.json",
+      "bytes": 701,
+      "sha256": "65686be0aa2b536b63665a2eac15b59afd6f65bad4058a400ef476eea2e58e73"
+    }
+  ]
+}

@@ -315,19 +315,29 @@ CFArrayRef NPContractOnscreenWindowNumbers(void) {
 }
 
 static NSArray *contractTopology(NSArray *inventory) {
-    need(inventory.count == 1, @"one physical display required");
-    NSDictionary *scope = inventory[0];
-    NSString *display = scope[@"Display Identifier"];
-    NSNumber *current = integer(scope[@"Current Space"][@"id64"]);
-    NSMutableArray *records = [NSMutableArray new];
-    for (NSDictionary *r in scope[@"Spaces"]) {
-        NSNumber *sid = integer(r[@"id64"]), *type = integer(r[@"type"]);
-        NSUUID *uuid = [[NSUUID alloc] initWithUUIDString:r[@"uuid"]];
-        need(sid && type && uuid, @"incomplete Space identity");
-        [records addObject:@[sid,type,uuid.UUIDString]];
+    need([inventory isKindOfClass:NSArray.class] && inventory.count > 0, @"missing display inventory");
+    NSMutableArray *topology = [NSMutableArray new];
+    NSMutableSet *displays = [NSMutableSet new], *seen = [NSMutableSet new];
+    for (NSDictionary *scope in inventory) {
+        NSString *display = scope[@"Display Identifier"];
+        NSNumber *current = integer(scope[@"Current Space"][@"id64"]);
+        need([display isKindOfClass:NSString.class] && display.length && ![displays containsObject:display] && current,
+             @"incomplete or duplicate display inventory");
+        [displays addObject:display];
+        NSMutableArray *records = [NSMutableArray new];
+        NSMutableSet *scoped = [NSMutableSet new];
+        for (NSDictionary *r in scope[@"Spaces"]) {
+            NSNumber *sid = integer(r[@"id64"]), *type = integer(r[@"type"]);
+            NSUUID *uuid = [[NSUUID alloc] initWithUUIDString:r[@"uuid"]];
+            need(sid && [sid compare:@0] == NSOrderedDescending && type && uuid && ![seen containsObject:sid],
+                 @"incomplete or duplicate Space identity");
+            [seen addObject:sid]; [scoped addObject:sid];
+            [records addObject:@[sid,type,uuid.UUIDString]];
+        }
+        need([scoped containsObject:current], @"current Space missing from display inventory");
+        [topology addObject:@[display,current,records]];
     }
-    need(display && current && records.count, @"incomplete display inventory");
-    return @[display,current,records];
+    return topology;
 }
 
 static NSDictionary *contractSigning(NSNumber *pid) {
@@ -349,15 +359,25 @@ CFDictionaryRef NPContractMemberReport(CFArrayRef spaceIDs, int hostPID) {
         need(NPReadOnlySpacesOpen() == 1 && spaceIDs && CFArrayGetCount(spaceIDs) > 0 &&
              CFArrayGetCount(spaceIDs) <= 3, @"unavailable per-Space query");
         NSArray *inventory = CFBridgingRelease(NPReadInventory());
-        need(inventory.count == 1, @"one physical display required");
-        NSMutableSet *ordinary = [NSMutableSet new], *allRecords = [NSMutableSet new];
-        for (NSDictionary *r in inventory[0][@"Spaces"]) {
-            NSNumber *sid=integer(r[@"id64"]); need(sid != nil,@"invalid record");
-            [allRecords addObject:sid];
-            if ([r[@"type"] isEqual:@0]) [ordinary addObject:sid];
-        }
+        NSArray *topology = contractTopology(inventory);
         NSArray *selected=(__bridge NSArray *)spaceIDs;
-        need([[NSSet setWithArray:selected] isSubsetOfSet:ordinary],@"not a live ordinary test desktop");
+        NSSet *selection=[NSSet setWithArray:selected];
+        need(selection.count == selected.count, @"duplicate selected desktop");
+        for (id sid in selected) need(integer(sid) && [sid compare:@0] == NSOrderedDescending, @"invalid selected desktop");
+        NSSet *ordinary = nil;
+        NSMutableSet *allRecords = [NSMutableSet new];
+        for (NSArray *scope in topology) {
+            NSMutableSet *scopedOrdinary = [NSMutableSet new];
+            for (NSArray *record in scope[2]) {
+                [allRecords addObject:record[0]];
+                if ([record[1] isEqual:@0]) [scopedOrdinary addObject:record[0]];
+            }
+            if ([selection isSubsetOfSet:scopedOrdinary]) {
+                need(ordinary == nil, @"selected desktops have ambiguous display ownership");
+                ordinary = scopedOrdinary;
+            }
+        }
+        need(ordinary != nil, @"selected desktops must belong to one live ordinary display scope");
         NSSet *all=windowNumbers(kCGWindowListOptionAll), *nonDesktop=windowNumbers(kCGWindowListOptionAll|kCGWindowListExcludeDesktopElements);
         NSMutableDictionary *reads=[NSMutableDictionary new], *report=[NSMutableDictionary new];
         NSUInteger baselineMembers=0;
@@ -413,7 +433,7 @@ CFDictionaryRef NPContractMemberReport(CFArrayRef spaceIDs, int hostPID) {
             report[sid.stringValue]=@{@"ordinary":members,@"desktopElements":@(desktop),@"verifiedSharedOverlays":@(shared),
                                       @"verifiedHostPanels":@(hostPanels),@"systemMenuSurfaces":@(systemMenus),@"otherMembers":@(other),@"otherDetails":details,@"unresolved":@(unknown)};
         }
-        need([contractTopology(inventory) isEqual:contractTopology(CFBridgingRelease(NPReadInventory()))],@"topology changed while resolving occupancy");
+        need([topology isEqual:contractTopology(CFBridgingRelease(NPReadInventory()))],@"topology changed while resolving occupancy");
         return CFBridgingRetain(report);
     } @catch (NSException *exception) { return CFBridgingRetain(@{@"unavailable":exception.reason ?: @"per-Space census unavailable"}); } }
 }

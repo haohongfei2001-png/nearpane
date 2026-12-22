@@ -1,0 +1,30 @@
+{
+  "runScope": "Targeted host, layout, tray, original wallpaper observer and installed-module regression",
+  "mergedMain": "1c7adc6df68d8c43930ef944163c022d1bcb3d9c",
+  "codeFix": "ccc830b8",
+  "physicalR4Qualification": "NOT_RUN",
+  "runs": {
+    "initial-release": {
+      "rawBytes": 26130,
+      "rawSHA256": "e5023ddb1a99f69665e6c8b172e224ccb2e560740c3802868cc3d85f3b42e11e",
+      "final": null,
+      "compileErrors": [
+        "TraySurface.swift:47:18: error: cannot infer contextual base in reference to member 'padding'",
+        "TraySurface.swift:48:40: error: value of type 'CGSize' has no member 'naturalSize'",
+        "TraySurface.swift:48:76: error: value of type 'CGSize' has no member 'naturalSize'"
+      ]
+    },
+    "sandbox": {
+      "rawBytes": 460341,
+      "rawSHA256": "59c4b73e52d4873758c08dee0c9bdc5bb473b8300a226c29cfb3ea5281beab93",
+      "final": "✘ Test run with 158 tests in 17 suites failed after 17.480 seconds with 23 issues.",
+      "compileErrors": []
+    },
+    "mac-services": {
+      "rawBytes": 47660,
+      "rawSHA256": "456b13233b403af9e9e7895c92eabe21fd97de8299a616f326d737558549d521",
+      "final": "✔ Test run with 158 tests in 17 suites passed after 2.963 seconds.",
+      "compileErrors": []
+    }
+  }
+}

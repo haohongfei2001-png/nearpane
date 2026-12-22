@@ -1,0 +1,60 @@
+{
+  "run": 46425887750,
+  "head": "de444d63c5c58f53eeb759299169c16af7639a40",
+  "files": [
+    {
+      "original": "summary.json",
+      "file": "summary.json.gz",
+      "size": 57069,
+      "sha256": "f6aed94395426640bb1ed04a6bc271da7ec50540f26dfa3b8c9e548d83373167"
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "file": "runtime-engine-result.json.gz",
+      "size": 48834,
+      "sha256": "b4d2c257d2009d5d0b82d323af02d5a2a56d85c520abf32b64f074b0711a5647"
+    },
+    {
+      "original": "runtime/engine.log",
+      "file": "runtime-engine.log.gz",
+      "size": 17701,
+      "sha256": "070a0c2ef5be7648c54c976ea06add410066080a005cabd4ee0bf6e3df5e03bf"
+    },
+    {
+      "original": "runtime/engine.stderr.log",
+      "file": "runtime-engine.stderr.log.gz",
+      "size": 192622,
+      "sha256": "e0e4202396e4a3eec5abbd1f9d2c8e6334231de4856d98037e718364de09ca6f"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "file": "runtime-ci-workspace-prepare-receipt.json",
+      "size": 591,
+      "sha256": "483aca04febb6e837809bc021ca3ac42dfb789a781306a03a128dc325d9594fa"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "file": "runtime-ci-workspace-cleanup-receipt.json",
+      "size": 579,
+      "sha256": "0fc30b94ac8447700843242dd0a538b34305c3cef70eba0ea3940c85b85b6b8c"
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "file": "runtime-fixture-cleanup.json",
+      "size": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "original": "runtime/FixtureA/state.json",
+      "file": "runtime-FixtureA-state.json",
+      "size": 859,
+      "sha256": "a1bf0900f93e914c60eff62b02dde417963fab5eeeb8a6ade14fd7f8a4268670"
+    },
+    {
+      "original": "runtime/FixtureB/state.json",
+      "file": "runtime-FixtureB-state.json",
+      "size": 643,
+      "sha256": "ad6f3f053d8a140d2e92dd3208c8b49f05d1b09e25e67c1016d1447c616de3b8"
+    }
+  ]
+}

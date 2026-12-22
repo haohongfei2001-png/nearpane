@@ -142,6 +142,8 @@ public final class TrayModule: HostModule {
     private(set) var browsingWarehouse = false
     public private(set) var captureSessionActive = false
     /// Presentation-only query; automatic board changes cannot cancel a capture or drag.
+    public var sidebarHasContent: Bool { active && (!visibleIDs.isEmpty || (browsingWarehouse && !warehouseRows.isEmpty)) }
+    public var sidebarInUse: Bool { active && (connecting || browsingWarehouse || blocksAutomaticBoardPresentation) }
     public var blocksAutomaticBoardPresentation: Bool {
         captureSessionActive || pendingBoardCapture != nil || pointer.isHolding ||
             pressedThumbnail?.isPreparingHeldDrag == true || !dragOriginalUses.isEmpty

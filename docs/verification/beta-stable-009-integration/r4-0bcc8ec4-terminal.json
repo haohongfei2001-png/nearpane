@@ -1,0 +1,324 @@
+{
+  "schema": 1,
+  "source": "0bcc8ec4fce93e31b50cdfc7bbd22dd540ad39f0",
+  "run": {
+    "id": 48452778397,
+    "fullJobID": 148832972939,
+    "status": "completed",
+    "conclusion": "success",
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48452778397"
+  },
+  "artifact": {
+    "id": 16358389429,
+    "bytes": 81672334,
+    "sha256": "b4820858260aa1f6777033dc5b379f4bb54678d6164940cf2639d602bfacfcbf",
+    "sha256Verified": true,
+    "zipCRCVerified": true
+  },
+  "sourceChecks": {
+    "status": "PASS",
+    "checkCount": 17,
+    "rust": {
+      "exit": 0,
+      "log": "rust.log",
+      "passed": 254,
+      "status": "PASS",
+      "stderr": "rust.stderr.log"
+    },
+    "swift": {
+      "exit": 0,
+      "log": "swift.log",
+      "passed": 773,
+      "skipped": 1,
+      "status": "PASS",
+      "stderr": "swift.stderr.log"
+    }
+  },
+  "candidate": {
+    "schema": 1,
+    "revision": "0bcc8ec4fce93e31b50cdfc7bbd22dd540ad39f0",
+    "sourceChecks": "PASS",
+    "fullBuild": "PASS",
+    "bundleSignature": "PASS",
+    "qualificationGranted": false
+  },
+  "runtime": {
+    "overall": "INCOMPLETE",
+    "qualificationGranted": false,
+    "scenario": "full",
+    "flags": {
+      "R4ProductPath": "PASS",
+      "nativeFullScreen": "PASS",
+      "fullScreenSplitView": "PASS",
+      "missionControl": "PASS",
+      "appExpose": "PASS",
+      "nativeDesktopSwitch": "PASS",
+      "nativeDesktopReveal": "PASS",
+      "yellowButtonRouting": "PASS",
+      "groupMergeSplit": "PASS",
+      "coldHiddenPreview": "PASS",
+      "newWindowLifecycle": "PASS",
+      "windowCloseLifecycle": "PASS",
+      "applicationExitLifecycle": "PASS",
+      "hostCrashRecovery": "PASS",
+      "desktopGestures": "NOT_RUN",
+      "engineYellowButton": "BLOCKED",
+      "engineYellowGuardedRefusal": "PASS",
+      "exactTargetEngine": "NOT_PROVEN"
+    },
+    "mainStatus": "PRODUCT_R4_PASS",
+    "mainReason": "realR4ButtonsDispatchedAndReadBack",
+    "mainActualR4Inputs": 24,
+    "foreignWindowReadback": true,
+    "mainCleanup": true,
+    "shutdownReturnReadback": true,
+    "afterFullScreenR4Readiness": {
+      "controlReadyBeforeDeadline": true,
+      "currentFeed": true,
+      "deadlineUptime": 1075.114229625,
+      "lastSampleUptime": 1067.1149486250001,
+      "ordinaryDispatch": true,
+      "originalHome": true,
+      "originalPanel": 80,
+      "panelOnScreen": true,
+      "panelReady": true,
+      "panelVisible": true,
+      "physicalReturnToControlReadyMS": 156.5253333333203,
+      "physicalReturnToPanelSampleMS": 0.7190000001173757,
+      "physicalReturnUptime": 1067.114229625,
+      "samePanel": true
+    },
+    "afterSplitViewR4Readiness": {
+      "controlReadyBeforeDeadline": true,
+      "currentFeed": true,
+      "deadlineUptime": 1082.1266325833335,
+      "lastSampleUptime": 1074.127757,
+      "ordinaryDispatch": true,
+      "originalHome": true,
+      "originalPanel": 80,
+      "panelOnScreen": true,
+      "panelReady": true,
+      "panelVisible": true,
+      "physicalReturnToControlReadyMS": 216.2121666665371,
+      "physicalReturnToPanelSampleMS": 1.1244166664710065,
+      "physicalReturnUptime": 1074.1266325833335,
+      "samePanel": true
+    },
+    "hostCrash": {
+      "actualR4Inputs": 1,
+      "afterReadback": "INDEPENDENT_READBACK_PASS",
+      "beforeReadback": "INDEPENDENT_READBACK_PASS",
+      "cleanup": true,
+      "helperSignalSent": false,
+      "hostExit": -9,
+      "hostKilled": true,
+      "qualificationGranted": false,
+      "reason": "crashReturnAndSameProfileR4RestartConfirmed",
+      "sameProfileRestart": "PASS",
+      "schema": 1,
+      "status": "PASS"
+    },
+    "restart": {
+      "actualR4Inputs": 9,
+      "afterReadback": "INDEPENDENT_READBACK_PASS",
+      "cleanup": true,
+      "hostExit": 0,
+      "hostPID": 46006,
+      "ledgerBeforeRestartSHA256": "05a15809461fdf66bc01571e4acc850140365deef7316c3a8ca7eface2702d31",
+      "originalLedgerUnchanged": true,
+      "productReason": "realCreationClosureExitAndR4SurvivorsConfirmed",
+      "productStatus": "PRODUCT_LIFECYCLE_PASS",
+      "profile": "/Users/runner/work/_temp/independent-runtime/runtime/product/profile",
+      "reason": "sameRestartedHostSelectedAndRanLifecycle",
+      "sameProfileSelection": "PASS",
+      "schema": 1,
+      "started": true,
+      "status": "PASS"
+    },
+    "lifecycle": {
+      "actualR4Inputs": 9,
+      "appExpose": "NOT_RUN",
+      "applicationExitLifecycle": "PASS",
+      "automaticLayoutReadbackRequired": true,
+      "cleanup": true,
+      "coldHiddenPreview": "PASS",
+      "desktopGestures": "NOT_RUN",
+      "dispatchAttempted": true,
+      "fixtureDisplay": "2109FE05-700B-4D86-963C-08B091DE5E60",
+      "fixtureHome": 12,
+      "fixtureLayout": "automatic",
+      "foreignWindowReadback": true,
+      "fullScreenSplitView": "NOT_RUN",
+      "groupMergeSplit": "NOT_RUN",
+      "hostBirth": 1796868967988636,
+      "hostPID": 46006,
+      "lifecycleAutomaticArrival": "PASS",
+      "lifecycleNewCardSwitch": "PASS",
+      "missionControl": "NOT_RUN",
+      "nativeDesktopReveal": "NOT_RUN",
+      "nativeDesktopSwitch": "NOT_RUN",
+      "nativeFullScreen": "NOT_RUN",
+      "newWindowLifecycle": "PASS",
+      "nonce": "73d4e5f7-144f-477c-95e0-534ea24739c5",
+      "productScenario": "full",
+      "profile": "/Users/runner/work/_temp/independent-runtime/runtime/product/profile",
+      "purpose": "restartLifecycle",
+      "qualificationGranted": false,
+      "r4OpenDisplay": "2109FE05-700B-4D86-963C-08B091DE5E60",
+      "r4OpenRequested": true,
+      "reason": "realCreationClosureExitAndR4SurvivorsConfirmed",
+      "reasonBeforeCleanup": "realCreationClosureExitAndR4SurvivorsConfirmed",
+      "schema": 1,
+      "selectionTimingSchema": 1,
+      "status": "PRODUCT_LIFECYCLE_PASS",
+      "statusBeforeCleanup": "PRODUCT_LIFECYCLE_PASS",
+      "windowCloseLifecycle": "PASS",
+      "yellowButtonRouting": "NOT_RUN"
+    },
+    "ciWorkspaceCleanup": {
+      "cleanup": true,
+      "created": {
+        "id": 12,
+        "type": 0,
+        "uuid": "94FBA38F-DB8E-AD02-D966-85725D513FE5"
+      },
+      "current": 1,
+      "currentHasSystemUUID": false,
+      "directWindowOperations": 0,
+      "lastRecordedStep": "observed:missionControlStablyClosed",
+      "originalCurrent": 1,
+      "phase": "cleaned",
+      "physicalGestureClaimed": false,
+      "process": {
+        "exit": 0,
+        "log": "ci-workspace-cleanup.log",
+        "status": "PASS",
+        "stderr": "ci-workspace-cleanup.stderr.log"
+      },
+      "qualificationGranted": false,
+      "schema": 1,
+      "status": "READY",
+      "systemInputs": 11
+    },
+    "fixtureCleanup": [
+      {
+        "command": "alreadyExited",
+        "exit": 0
+      },
+      {
+        "command": "ownedWindowQuit",
+        "exit": 0
+      }
+    ],
+    "productionMixedWorkflow": "NOT_RUN",
+    "separateWorkflowLifecycleSteps": "SKIPPED; actual lifecycle and crash verification ran nested within full product step and have original receipts",
+    "companionModules": {
+      "main": {
+        "confirmedR4SelectionsWhileRunning": 24,
+        "fileImport": "NOT_RUN",
+        "latestR4Step": "beforeAppExpose",
+        "musicPlayback": "NOT_RUN",
+        "noteID": "ABAB86CD-C48F-4DCE-9E10-DD6D597DC5EE",
+        "restoredOriginalRecords": false,
+        "scope": "real module startup, concurrent R4 inputs, one task control, isolated notebook readback and shutdown",
+        "screenshotCapture": "NOT_RUN",
+        "status": "PASS",
+        "taskID": "4003797C-465C-463E-AF40-34923A1BF3C6"
+      },
+      "lifecycle": {
+        "confirmedR4SelectionsWhileRunning": 9,
+        "fileImport": "NOT_RUN",
+        "latestR4Step": "lifecycleSurvivingA0",
+        "musicPlayback": "NOT_RUN",
+        "noteID": "ABAB86CD-C48F-4DCE-9E10-DD6D597DC5EE",
+        "restoredOriginalRecords": true,
+        "scope": "real module startup, concurrent R4 inputs, one task control, isolated notebook readback and shutdown",
+        "screenshotCapture": "NOT_RUN",
+        "status": "PASS",
+        "taskID": "4003797C-465C-463E-AF40-34923A1BF3C6"
+      },
+      "finalShutdown": {
+        "originalRecordsPersisted": true,
+        "states": {
+          "com.holdsnow.nearpane.desktop": "disabled",
+          "com.holdsnow.nearpane.files": "disabled",
+          "com.holdsnow.nearpane.lyrictile": "disabled",
+          "com.holdsnow.nearpane.memo": "disabled",
+          "com.holdsnow.nearpane.riftlet": "disabled",
+          "com.holdsnow.nearpane.tasks": "disabled"
+        },
+        "stopped": true
+      }
+    }
+  },
+  "moveConfirmation": {
+    "workerLogs": 14,
+    "count": 127,
+    "completedCount": 127,
+    "exactlyTwoPositiveFullViewsCount": 127,
+    "maxDurationMS": 41.478,
+    "over650MS": 0,
+    "completedOver650WithExactlyTwoPositiveFullViews": 0,
+    "launchCanaryHomeReturns": 14,
+    "launchCanaryHomeReturnMaxDurationMS": 30.936,
+    "launchCanaryHomeReturnOver650MS": 0,
+    "slowPositiveBranchNaturallyTriggered": false,
+    "scope": "Real chain passed; crossed-650 positive completion behavior is regression-test covered, not naturally triggered in this native sample."
+  },
+  "originalHomeAXCannotCompleteRetry": {
+    "restoreMinimizedReadFaultEvents": 0,
+    "naturallyTriggered": false,
+    "scope": "No restore-minimized-read fault was observed across all 14 worker logs. Full native Split View return passed; one-read retry branch has source regression coverage only in this run."
+  },
+  "observedMainR4Timings": {
+    "quantileMethod": "R-7 linear interpolation over all recorded successful actions; no causal comparison",
+    "stats": {
+      "R4VisibilityAndFocusConfirmed": {
+        "count": 24,
+        "p50MS": 440.68060416668686,
+        "p95MS": 1220.3732312500717,
+        "maxMS": 1674.631083333452,
+        "first": {
+          "step": "singletonCycle/0",
+          "selection": "49C898AA-BAAC-405C-B264-7FDB0F2BC711",
+          "window": 54,
+          "milliseconds": 1674.631083333452
+        }
+      },
+      "R4SwitchConfirmed": {
+        "count": 24,
+        "p50MS": 614.838666666742,
+        "p95MS": 1680.6110812501383,
+        "maxMS": 2308.236625000063,
+        "first": {
+          "step": "singletonCycle/0",
+          "selection": "49C898AA-BAAC-405C-B264-7FDB0F2BC711",
+          "window": 54,
+          "milliseconds": 2308.236625000063
+        }
+      }
+    },
+    "scope": "24 main successful selections including cold first; readback confirmation timings, not first-pixel latency or causal performance comparison."
+  },
+  "historicalFailure": {
+    "source": "5053d4060283f00db8c6571841ede3942489c99e",
+    "runID": 48443232508,
+    "actualProductStatus": "FAIL",
+    "firstCause": "launch-canary home return had a positive full view at 1368.439ms but the internal 650ms observation timeout discarded it before the required second view; original 9000ms request still valid",
+    "preservedFacts": {
+      "artifactID": 16355651683,
+      "sha256": "d031b32ba54ae64160d275008c4a723a60f6f984868ea98b134231efa7482fdd",
+      "record": "README.md#当前修复与验证"
+    }
+  },
+  "evidencePaths": {
+    "runtimeSummary": "artifact:/independent-runtime/runtime/summary.json",
+    "mainProductResult": "artifact:/independent-runtime/runtime/product/product-result.json",
+    "mainHostLog": "artifact:/independent-runtime/runtime/product.stderr.log",
+    "crashResult": "artifact:/independent-runtime/runtime/product-crash/host-crash-result.json",
+    "restartResult": "artifact:/independent-runtime/runtime/product-crash/restart-result.json",
+    "lifecycleResult": "artifact:/independent-runtime/runtime/product-crash/restart-product-result.json",
+    "workerLogs": "artifact:/independent-runtime/runtime/product/profile/Nearpane",
+    "detailedPerformance": "artifact:/independent-runtime/runtime/product/product-result.json (selectionTiming and events)"
+  }
+}

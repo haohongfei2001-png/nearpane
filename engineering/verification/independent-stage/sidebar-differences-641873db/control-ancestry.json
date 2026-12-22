@@ -1,0 +1,219 @@
+{
+  "scope": "Previously observed hosted AX tree only",
+  "actualClipFrameMeasured": false,
+  "cohorts": {
+    "horizontal": {
+      "sha256": "1ebc294d9fb3033b6cfb13e9c73e13cebad0d7a99e8990489ea71e5d06436937",
+      "windowNumber": 93,
+      "ancestry": [
+        [
+          [
+            81,
+            "SwiftUI.AccessibilityNode",
+            "AXImage"
+          ],
+          [
+            82,
+            "SwiftUI.AccessibilityLazyLayoutNode",
+            "AXOpaqueProviderGroup"
+          ],
+          [
+            16,
+            "SwiftUI.HostingScrollView",
+            "AXScrollArea"
+          ],
+          [
+            1,
+            "SwiftUI.HostingScrollView",
+            "AXScrollArea"
+          ],
+          [
+            2,
+            "NearpaneUI.(unknown context at $1061ce72c).SurfaceHostingView",
+            "AXGroup"
+          ],
+          [
+            3,
+            "NearpaneUI.EdgePanel",
+            "AXWindow"
+          ]
+        ],
+        [
+          [
+            83,
+            "SwiftUI.AccessibilityNode",
+            "AXImage"
+          ],
+          [
+            82,
+            "SwiftUI.AccessibilityLazyLayoutNode",
+            "AXOpaqueProviderGroup"
+          ],
+          [
+            16,
+            "SwiftUI.HostingScrollView",
+            "AXScrollArea"
+          ],
+          [
+            1,
+            "SwiftUI.HostingScrollView",
+            "AXScrollArea"
+          ],
+          [
+            2,
+            "NearpaneUI.(unknown context at $1061ce72c).SurfaceHostingView",
+            "AXGroup"
+          ],
+          [
+            3,
+            "NearpaneUI.EdgePanel",
+            "AXWindow"
+          ]
+        ],
+        [
+          [
+            84,
+            "SwiftUI.AccessibilityNode",
+            "AXImage"
+          ],
+          [
+            82,
+            "SwiftUI.AccessibilityLazyLayoutNode",
+            "AXOpaqueProviderGroup"
+          ],
+          [
+            16,
+            "SwiftUI.HostingScrollView",
+            "AXScrollArea"
+          ],
+          [
+            1,
+            "SwiftUI.HostingScrollView",
+            "AXScrollArea"
+          ],
+          [
+            2,
+            "NearpaneUI.(unknown context at $1061ce72c).SurfaceHostingView",
+            "AXGroup"
+          ],
+          [
+            3,
+            "NearpaneUI.EdgePanel",
+            "AXWindow"
+          ]
+        ]
+      ],
+      "enabledNotes": [
+        "quick-notes-new",
+        "quick-notes-start",
+        "quick-notes-toggle-tasks"
+      ]
+    },
+    "vertical": {
+      "sha256": "2dc30f851ee1651d290551711690ef3909c28307ffccd63eca7a4107ffb81cb0",
+      "windowNumber": 80,
+      "ancestry": [
+        [
+          [
+            92,
+            "SwiftUI.AccessibilityNode",
+            "AXImage"
+          ],
+          [
+            91,
+            "SwiftUI.AccessibilityLazyLayoutNode",
+            "AXOpaqueProviderGroup"
+          ],
+          [
+            16,
+            "SwiftUI.HostingScrollView",
+            "AXScrollArea"
+          ],
+          [
+            1,
+            "SwiftUI.HostingScrollView",
+            "AXScrollArea"
+          ],
+          [
+            2,
+            "NearpaneUI.(unknown context at $103b6272c).SurfaceHostingView",
+            "AXGroup"
+          ],
+          [
+            3,
+            "NearpaneUI.EdgePanel",
+            "AXWindow"
+          ]
+        ],
+        [
+          [
+            93,
+            "SwiftUI.AccessibilityNode",
+            "AXImage"
+          ],
+          [
+            91,
+            "SwiftUI.AccessibilityLazyLayoutNode",
+            "AXOpaqueProviderGroup"
+          ],
+          [
+            16,
+            "SwiftUI.HostingScrollView",
+            "AXScrollArea"
+          ],
+          [
+            1,
+            "SwiftUI.HostingScrollView",
+            "AXScrollArea"
+          ],
+          [
+            2,
+            "NearpaneUI.(unknown context at $103b6272c).SurfaceHostingView",
+            "AXGroup"
+          ],
+          [
+            3,
+            "NearpaneUI.EdgePanel",
+            "AXWindow"
+          ]
+        ],
+        [
+          [
+            94,
+            "SwiftUI.AccessibilityNode",
+            "AXImage"
+          ],
+          [
+            91,
+            "SwiftUI.AccessibilityLazyLayoutNode",
+            "AXOpaqueProviderGroup"
+          ],
+          [
+            16,
+            "SwiftUI.HostingScrollView",
+            "AXScrollArea"
+          ],
+          [
+            1,
+            "SwiftUI.HostingScrollView",
+            "AXScrollArea"
+          ],
+          [
+            2,
+            "NearpaneUI.(unknown context at $103b6272c).SurfaceHostingView",
+            "AXGroup"
+          ],
+          [
+            3,
+            "NearpaneUI.EdgePanel",
+            "AXWindow"
+          ]
+        ]
+      ],
+      "enabledNotes": [
+        "quick-notes-new",
+        "quick-notes-toggle-tasks"
+      ]
+    }
+  }
+}

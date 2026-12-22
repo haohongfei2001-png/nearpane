@@ -1,0 +1,420 @@
+{
+  "baseline": "37efb713b2935ae16ada042007b4a77f0d72cf09",
+  "candidate": "f6a0493eb179a48c5dde44e4aae0df0b262e7a5c",
+  "comparisonStatus": "COMPARABLE",
+  "host": {
+    "architecture": "arm64",
+    "boot": "198A7436-F4EC-4AFE-B8E4-8E98B7642864",
+    "hardware": "VirtualMac2,1",
+    "osBuild": "26A434",
+    "sip": "System Integrity Protection status: disabled."
+  },
+  "limits": [
+    "Warm excludes singletonCycle/0 in each run: 18 samples per revision.",
+    "Phase times are per-selection sums; NESTED overlaps parent phases and must not be added.",
+    "Lower operation counts demonstrate actual removed work; elapsed deltas also contain scheduling/background load and bundled integration changes.",
+    "acceptedModel is an input-acceptance lower bound, not presented sidebar feedback.",
+    "Physical observation ends are upper bounds, not first displayed frames.",
+    "External-confirm-to-job-end is aligned per input; it is not the difference of unrelated medians.",
+    "afterFinalVerificationBatchMS only includes jobs with that existing marker; samples reports its denominator.",
+    "The baseline is 0c4 plus common acceptance/telemetry fixes. The candidate is exactly f6a0493e, not later commits."
+  ],
+  "qualificationGranted": false,
+  "run": 46390436701,
+  "schema": 1,
+  "sourceFiles": {
+    "01-A-37efb713/product.stderr.log": {
+      "bytes": 2299030,
+      "sha256": "b2a9df9aaca2e5b800954cf4f6673528508e4d867e831d4faa7d5d13fa961a5d"
+    },
+    "01-A-37efb713/product/product-result.json": {
+      "bytes": 313348,
+      "sha256": "8bb577150590650118eb7878df7dfe6c8023eea2b1d5f4fbe59f1ff2e3d6c6a4"
+    },
+    "02-B-f6a0493e/product.stderr.log": {
+      "bytes": 2056900,
+      "sha256": "5524ba6ebe0c4e7f7874408c94b179d2e165f45eb0db937790556fc13eb5b8a5"
+    },
+    "02-B-f6a0493e/product/product-result.json": {
+      "bytes": 276396,
+      "sha256": "6472327d8073c234e384e23a8cc4aa6bad69f7a1fabfe0715a9b7bb287e7dba2"
+    },
+    "03-B-f6a0493e/product.stderr.log": {
+      "bytes": 2069370,
+      "sha256": "f1ca15e2a1d0e51556f1bbbacb8f98b251463742e07ec2d02acff1908cb93734"
+    },
+    "03-B-f6a0493e/product/product-result.json": {
+      "bytes": 263944,
+      "sha256": "0c41a30ab7a16eaf5d3a3c0c40ac28ea9e56088d5ecf5975d322724c082f6caa"
+    },
+    "04-A-37efb713/product.stderr.log": {
+      "bytes": 2283882,
+      "sha256": "d67f6e40bc64a8a5ea9a4e80abcedf66216f65677f0f4bf235b3e3c459067652"
+    },
+    "04-A-37efb713/product/product-result.json": {
+      "bytes": 415319,
+      "sha256": "3363f38042c3ff2be389f0458f6c550d1520968e704a31416b911dad955c6ef3"
+    },
+    "comparison.json": {
+      "bytes": 146477,
+      "sha256": "aebb43044d10949554fb34b8a3ad3a2104ac296cad2c1ec3365f873e8a892bda"
+    }
+  },
+  "sourceURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46390436701",
+  "warm": {
+    "A": {
+      "acceptedModelMS": {
+        "max": 13.085791666753721,
+        "median": 0.7371041666601741,
+        "min": 0.5212916667005629,
+        "samples": 18
+      },
+      "afterFinalVerificationBatchMS": {
+        "max": 38.67320833342092,
+        "median": 19.06408333343279,
+        "min": 10.50208333322189,
+        "samples": 17
+      },
+      "closingDirectoryMS": {
+        "max": 486.06820833356323,
+        "median": 298.2362500004001,
+        "min": 217.7009583333529,
+        "samples": 18
+      },
+      "completePhysicalConfirmationMS": {
+        "max": 1952.8438750000987,
+        "median": 1259.5050208333305,
+        "min": 922.7491250001094,
+        "samples": 18
+      },
+      "directoryCount": {
+        "max": 27,
+        "median": 26.0,
+        "min": 26,
+        "samples": 18
+      },
+      "directoryNativeMS_NESTED": {
+        "max": 802.9192916665124,
+        "median": 458.88772916646303,
+        "min": 327.3586666659867,
+        "samples": 18
+      },
+      "externalConfirmedToJobEndMS": {
+        "max": 429.7553750000134,
+        "median": 218.78816666662715,
+        "min": 111.46774999997433,
+        "samples": 18
+      },
+      "feedbackPresentedMS": {
+        "max": null,
+        "median": null,
+        "min": null,
+        "samples": 0
+      },
+      "finalHealthMS": {
+        "max": 43.059083333446324,
+        "median": 18.725604166547782,
+        "min": 12.464625000120577,
+        "samples": 18
+      },
+      "firstWindowChangeObservedMS": {
+        "max": 679.9299583333323,
+        "median": 421.65397916664915,
+        "min": 296.4289999999892,
+        "samples": 18
+      },
+      "inputQueueWaitMS": {
+        "max": 24.54400000010537,
+        "median": 0.38774999995894177,
+        "min": 0.3059999999095453,
+        "samples": 18
+      },
+      "jobMS": {
+        "max": 2381.047791666788,
+        "median": 1468.6728749999247,
+        "min": 1058.8328333333266,
+        "samples": 18
+      },
+      "meanDirectoryNativeMS_NESTED": {
+        "max": 30.881511217942787,
+        "median": 17.307757152176194,
+        "min": 12.590717948691795,
+        "samples": 18
+      },
+      "openingDirectoryMS": {
+        "max": 594.6726249997027,
+        "median": 285.55743750007423,
+        "min": 206.21912499973405,
+        "samples": 18
+      },
+      "perRunCounts": {
+        "01-A-37efb713": {
+          "directories": 236,
+          "selections": 9,
+          "sharedOpenings": 0,
+          "witness": 117
+        },
+        "04-A-37efb713": {
+          "directories": 236,
+          "selections": 9,
+          "sharedOpenings": 0,
+          "witness": 117
+        }
+      },
+      "physicalReceiverReadCount": {
+        "max": 39,
+        "median": 39.0,
+        "min": 39,
+        "samples": 18
+      },
+      "sharedOpeningCount": {
+        "max": 0,
+        "median": 0.0,
+        "min": 0,
+        "samples": 18
+      },
+      "tailWitnessCount": {
+        "max": 3,
+        "median": 2.0,
+        "min": 2,
+        "samples": 18
+      },
+      "tailWitnessMS": {
+        "max": 379.8909999998159,
+        "median": 149.41612499978874,
+        "min": 67.65054166680784,
+        "samples": 18
+      },
+      "targetGroupUsableObservedMS": {
+        "max": 1866.3575833334107,
+        "median": 1187.8276249999544,
+        "min": 845.2151250000952,
+        "samples": 18
+      },
+      "totals": {
+        "directoriesBeyondWitnessBrackets": 4,
+        "directoryCount": 472,
+        "directoryNativeMS_NESTED": 9082.199041665717,
+        "directoryNativeMeanPerReadMS": 19.24194712217313,
+        "physicalReceiverReadCount": 702,
+        "sharedOpeningCount": 0,
+        "witnessCount": 234,
+        "workerCount": 198,
+        "workerMS": 5830.915708333578
+      },
+      "transactionWorkFinishedMS": {
+        "max": 2382.6013750001493,
+        "median": 1469.6147916665723,
+        "min": 1059.7470833333773,
+        "samples": 18
+      },
+      "witnessCount": {
+        "max": 13,
+        "median": 13.0,
+        "min": 13,
+        "samples": 18
+      },
+      "witnessMS": {
+        "max": 1566.0473749996981,
+        "median": 828.4368750000795,
+        "min": 617.2168333328045,
+        "samples": 18
+      },
+      "workerCount": {
+        "max": 11,
+        "median": 11.0,
+        "min": 11,
+        "samples": 18
+      },
+      "workerMS": {
+        "max": 410.3261249999832,
+        "median": 321.53781249962776,
+        "min": 207.82141666632015,
+        "samples": 18
+      },
+      "workerOperations": {
+        "2": 72,
+        "3": 18,
+        "4": 18,
+        "6": 90
+      }
+    },
+    "B": {
+      "acceptedModelMS": {
+        "max": 0.9212083334659837,
+        "median": 0.5691666666507444,
+        "min": 0.4215000001295266,
+        "samples": 18
+      },
+      "afterFinalVerificationBatchMS": {
+        "max": 20.461249999925712,
+        "median": 10.798020833249211,
+        "min": 8.893041666624413,
+        "samples": 18
+      },
+      "closingDirectoryMS": {
+        "max": 244.5824166663897,
+        "median": 195.8215416667599,
+        "min": 161.6617916663472,
+        "samples": 18
+      },
+      "completePhysicalConfirmationMS": {
+        "max": 1051.874833333386,
+        "median": 920.9272500000907,
+        "min": 702.776833333246,
+        "samples": 18
+      },
+      "directoryCount": {
+        "max": 22,
+        "median": 21.0,
+        "min": 21,
+        "samples": 18
+      },
+      "directoryNativeMS_NESTED": {
+        "max": 332.32075000000805,
+        "median": 260.1761458336114,
+        "min": 221.1385000005066,
+        "samples": 18
+      },
+      "externalConfirmedToJobEndMS": {
+        "max": 163.29874999996719,
+        "median": 104.29054166661444,
+        "min": 56.40850000008868,
+        "samples": 18
+      },
+      "feedbackPresentedMS": {
+        "max": null,
+        "median": null,
+        "min": null,
+        "samples": 0
+      },
+      "finalHealthMS": {
+        "max": 32.688291666772784,
+        "median": 21.065895833316972,
+        "min": 7.009500000094704,
+        "samples": 18
+      },
+      "firstWindowChangeObservedMS": {
+        "max": 380.1869166666165,
+        "median": 284.9682500000199,
+        "min": 233.73833333334915,
+        "samples": 18
+      },
+      "inputQueueWaitMS": {
+        "max": 9.76224999999431,
+        "median": 6.657874999973501,
+        "min": 5.408333333434712,
+        "samples": 18
+      },
+      "jobMS": {
+        "max": 1194.9899583332808,
+        "median": 1014.5454791665998,
+        "min": 786.9863333335161,
+        "samples": 18
+      },
+      "meanDirectoryNativeMS_NESTED": {
+        "max": 15.105488636364003,
+        "median": 12.13098412700306,
+        "min": 10.530404761928887,
+        "samples": 18
+      },
+      "openingDirectoryMS": {
+        "max": 178.18658333317217,
+        "median": 142.74077083325665,
+        "min": 127.30254166740451,
+        "samples": 18
+      },
+      "perRunCounts": {
+        "02-B-f6a0493e": {
+          "directories": 189,
+          "selections": 9,
+          "sharedOpenings": 27,
+          "witness": 108
+        },
+        "03-B-f6a0493e": {
+          "directories": 191,
+          "selections": 9,
+          "sharedOpenings": 27,
+          "witness": 108
+        }
+      },
+      "physicalReceiverReadCount": {
+        "max": 36,
+        "median": 36.0,
+        "min": 36,
+        "samples": 18
+      },
+      "sharedOpeningCount": {
+        "max": 3,
+        "median": 3.0,
+        "min": 3,
+        "samples": 18
+      },
+      "tailWitnessCount": {
+        "max": 3,
+        "median": 2.0,
+        "min": 1,
+        "samples": 18
+      },
+      "tailWitnessMS": {
+        "max": 112.12966666607826,
+        "median": 65.00558333334538,
+        "min": 34.75483333318152,
+        "samples": 18
+      },
+      "targetGroupUsableObservedMS": {
+        "max": 981.2885416665722,
+        "median": 840.7952708333823,
+        "min": 621.6323749999901,
+        "samples": 18
+      },
+      "totals": {
+        "directoriesBeyondWitnessBrackets": 2,
+        "directoryCount": 380,
+        "directoryNativeMS_NESTED": 4722.954333335792,
+        "directoryNativeMeanPerReadMS": 12.428827192988928,
+        "physicalReceiverReadCount": 648,
+        "sharedOpeningCount": 54,
+        "witnessCount": 216,
+        "workerCount": 198,
+        "workerMS": 5247.624958333972
+      },
+      "transactionWorkFinishedMS": {
+        "max": 1203.5461666666833,
+        "median": 1020.7693749999862,
+        "min": 794.2524166667226,
+        "samples": 18
+      },
+      "witnessCount": {
+        "max": 12,
+        "median": 12.0,
+        "min": 12,
+        "samples": 18
+      },
+      "witnessMS": {
+        "max": 643.5132499996143,
+        "median": 497.33779166626846,
+        "min": 435.7920833335811,
+        "samples": 18
+      },
+      "workerCount": {
+        "max": 11,
+        "median": 11.0,
+        "min": 11,
+        "samples": 18
+      },
+      "workerMS": {
+        "max": 385.26929166710033,
+        "median": 299.5007083331984,
+        "min": 234.9927499997193,
+        "samples": 18
+      },
+      "workerOperations": {
+        "2": 72,
+        "3": 18,
+        "4": 18,
+        "6": 90
+      }
+    }
+  }
+}

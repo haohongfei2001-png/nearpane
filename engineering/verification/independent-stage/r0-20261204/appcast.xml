@@ -1,0 +1,20 @@
+<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Nearpane</title>
+        <item>
+            <title>0.0.2</title>
+            <pubDate>Fri, 04 Dec 2026 03:57:04 +0800</pubDate>
+            <link>https://nearpane.com</link>
+            <sparkle:version>107</sparkle:version>
+            <sparkle:shortVersionString>0.0.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.2/Nearpane-0.0.2-107-arm64.zip" length="25034728" type="application/octet-stream" sparkle:edSignature="WSLpyNlULxNgryvjPzFGFxfIh4k0h1DWda8sUePBaKydC2byau01SCFXKKGLAvZIEDkTcrwdWRNvS118wlX7Ag=="></enclosure>
+        </item>
+    </channel>
+</rss><!-- sparkle-signatures:
+edSignature: hwubGypIxYVIpsiZCpprSjGv86KlSrzdM2mUOAjm9FRQwl+a5A8SXG1xos7UITwFFT/aiqH9TjFBB1GzEbFzAw==
+length: 1198
+-->

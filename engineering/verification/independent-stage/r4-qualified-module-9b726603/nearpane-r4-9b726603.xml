@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="55" failures="1" skipped="0" time="0.129999917">
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="downloadedArchiveSymlinkIsRefusedWithoutDeletingItsTarget()" time="0.115224708" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="explicitReinstallRestoresBundledMusicOfflineAndPersists()" time="0.090694709" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="newHostRefreshesPreviouslyInstalledBundledMusicOffline()" time="0.0934025" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="realZipListingRejectsPathsOutsideTheExpectedBundle(entry:)" time="0.094454459" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="realZipExtractorAcceptsARegularFileInTheExpectedBundle()" time="0.094405042" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="missingBundledMusicFallsBackToItsPinnedDownload()" time="0.086275167" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="alteredHashOrLengthIsRejectedBeforeExtraction(shorten:)" time="0.1045505" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="firstLaunchSeedsMusicOfflineAndLeavesRiftletUndownloaded()" time="0.073692292" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="optionalModuleUsesAnActualDownloadedArchiveAndRestoresItsReceipt()" time="0.109363834" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="successfulReinstallReplacesTheContainerAndCleansOldStaging()" time="0.09790125" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="r4UpgradeReplacesOnlyAnExistingVerified101Riftlet(previouslyInstalled:)" time="0.126092375" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="serverFailureAndSuccessfulSecureResponseStayDistinct()" time="0.094480667" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="changedInstalledReceiptIsRecheckedBeforeEveryStart()" time="0.052683916" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="legitimateFrameworkSymlinksStayInsideTheInstalledPackage()" time="0.070598084" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="firstLaunchWithMissingSeedRequestsACompleteAppWithoutDownloading()" time="0.026719083" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="missingPublishedPackageIsNotReportedAsTheUsersNetwork(status:)" time="0.082902125" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="malformedBundledModuleRequestsACompleteAppWithoutDownloading()" time="0.084172333" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="symlinkedInstallationDirectoriesNeverTouchTheirTargets(component:)" time="0.099727417" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="failedSignaturePreservesThePreviousValidInstallation()" time="0.111620541" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="spacesInstallationRejectsSignedButUnqualifiedMeasurementsAndCleansDownload()" time="0.083428459" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="damagedBundledMusicKeepsDeletionIntentAndCanBeRetried(shorten:)" time="0.119277167" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="failedOptionalRedownloadKeepsDeletionIntentAndRetryRestoresModule()" time="0.129655667" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="resourceSymlinkOutsideThePackageIsRefused()" time="0.087191917" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="extractedBundleItselfCannotBeAnExternalSymlink()" time="0.094440625" />
+    <testcase classname="NearpaneCoreTests.OfficialModulesTests" name="deletionSurvivesRestartAndKeepsPersonalFiles()" time="0.082101458" />
+    <testcase classname="NearpaneUITests.MainWindowNavigationTests" name="contentDestinationsRemainIndependentOfModuleDetailSelection()" time="0.102696875" />
+    <testcase classname="NearpaneUITests.MainWindowNavigationTests" name="visualControlsHaveOneOwnerAndExposeOnlyWidthAndBoundedTypography()" time="0.102566334" />
+    <testcase classname="NearpaneUITests.MainWindowNavigationTests" name="sidebarRecordDeepLinkSurvivesSectionSwitchesWithoutASecondWindowRoute()" time="0.10262125" />
+    <testcase classname="NearpaneUITests.MainWindowNavigationTests" name="allSpacesEntriesShareTheModuleParent()" time="0.102609416" />
+    <testcase classname="NearpaneUITests.MainWindowNavigationTests" name="firstOpenExplainsCompositionAndSectionSwitchesKeepTheirPlace()" time="0.102539208" />
+    <testcase classname="NearpaneUITests.MainWindowNavigationTests" name="noteAndTaskFiltersShareOneRepositoryRoute()" time="0.102765" />
+    <testcase classname="NearpaneUITests.MainWindowNavigationTests" name="lyricsDeepLinksKeepTheSameModuleAndInvalidPagesFallBackToSettings()" time="0.102672166" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="onlyAnIndependentJoinedNoticeCanCompleteAnUnreadableProbe(_:)" time="0.115135334" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="idleNoticeCapturesOnlyTheExactPreviouslyVisibleFocusedWholeSample()" time="0.102938917" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="revokedContextDoesNotIssueAProbeAndUnknownPhysicalStateDoesNotCreateACandidate()" time="0.099573542" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="anIndependentNegativeNoticeAlwaysRejectsTheCue(_:)" time="0.029785792" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="onlyTheOnceJoinedEventCanCompleteItsOwnCue()" time="0.030343209" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="confirmedNoticeWithoutVisibleBaselineCanRetireOnlyAtItsUnchangedTopology()" time="0.09962325" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="physicalDisplayChangesCannotBecomeUsableAreaRevalidation()" time="0.102872083" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="aScreenTurnInstallsOnePendingProbeBeforeTheSealedReadCanResume()" time="0.121467583" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="aLateGoodOriginalReadCannotRecreateTheCapturedContext(_:)" time="0.082506" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="onlyTheExactHiddenRetirementMayRequestAVisibilityClassificationResample(_:)" time="0.103044625" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="aRealNegativeProbeCannotBeOverriddenByAnEarlierPositiveNotice()" time="0.030286042" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="clearMinimizeMayOnlyReturnToItsExactOriginalUsableTopology()" time="0.102951208" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="aNoticeNeverRestartsTheFirstProbeDeadline()" time="0.031105333" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="aRejectedPrearmedStartCannotMintAnotherObservationBudget()" time="0.029722292" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="usableExpansionRetainsEveryPreviouslyUsablePoint()" time="0.094426667" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="invalidOrOutsideUsableGeometryIsRejectedOnEveryDisplay()" time="0.102876334" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="waitingForANoticeCannotOutliveItsOriginalContextOrBudget(_:)" time="0.121449917" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="aPrearmedReadCannotWaitBeyondItsCapturedContextOrStartAnotherProbe(_:)" time="0.122990625" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="aCompleteSecondPostMayOnlySupplyTheExactOriginalMinimizedCue()" time="0.102915042" />
+    <testcase classname="NearpaneWindowEngineTests.SpacesWorkerLifecycleTests" name="installedWorkerReceiptBelongsToItsOriginalProfileAndHost()" time="0.000579708" />
+    <testcase classname="NearpaneWindowEngineTests.SpacesWorkerLifecycleTests" name="currentWorkerCannotBeMistakenForAnExitedGeneration()" time="0.000629125" />
+    <testcase classname="NearpaneWindowEngineTests.SpacesWorkerLifecycleTests" name="differentBootRetiresOnlyTheMatchingPrivateOwnerAssociation()" time="0.003441333" >
+      <failure message="Expectation failed: Lifecycle.bootID() (error)" />
+    </testcase>
+    <testcase classname="NearpaneWindowEngineTests.SpacesWorkerLifecycleTests" name="aHomeWindowAndAnEmptyWALCannotSubstituteForTheExactWorkerTerminal()" time="0.001128958" />
+  </testsuite>
+</testsuites>

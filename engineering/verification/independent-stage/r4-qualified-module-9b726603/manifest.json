@@ -1,0 +1,19 @@
+{
+  "source": "9b7266033c61a6fb27d264a5ccec3a0bcf47655b",
+  "runs": [
+    {
+      "xunit": "nearpane-r4-9b726603.xml",
+      "sha256": "dd6064ac9517e1aa565aefd82d3134a614092f306e4364b1122cb8943ca83f94",
+      "tests": 55,
+      "failures": 1,
+      "execution": "sandboxed"
+    },
+    {
+      "xunit": "nearpane-r4-9b726603-recheck.xml",
+      "sha256": "9a38a7706d2fb2a520483ea39c822c18e7a4bc86bf1695b3e14b00667c1c474d",
+      "tests": 4,
+      "failures": 0,
+      "execution": "regular system permissions; same binary"
+    }
+  ]
+}

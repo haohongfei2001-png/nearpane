@@ -1,0 +1,239 @@
+{
+  "schema": 1,
+  "revision": "b7247b3dca880e2f04c7a18747a611d9cf01993a",
+  "run": 46283226319,
+  "attempt": 1,
+  "artifactID": 15319466197,
+  "qualificationGranted": false,
+  "controlledPerformanceComparison": false,
+  "sourceHostRawSHA256": "ff9f0980d1d71567ae4fe627984d1322af0b97a259950ebd7f18f6a15ba1c562",
+  "product": {
+    "actualR4Inputs": 15,
+    "groupMergeSplit": "PASS",
+    "yellowButtonRouting": "FAIL",
+    "status": "UNKNOWN",
+    "reason": "productionRestoreIncomplete",
+    "statusBeforeCleanup": "FAIL",
+    "reasonBeforeCleanup": "realExternalR4ButtonNotAccepted",
+    "cleanup": false,
+    "stageWindowShutdown": {
+      "end": 524.4076875000001,
+      "milliseconds": 83.22733333341148,
+      "released": false,
+      "start": 524.3244601666667
+    },
+    "shutdownReturnReadback": {
+      "confirmed": false,
+      "observations": []
+    },
+    "lastShutdownReturnReadback": {
+      "focus": {
+        "required": false
+      },
+      "readEnd": 528.289477875,
+      "readStart": 528.2842185416667,
+      "received": 528.2895185,
+      "uptime": 528.2895185,
+      "verified": false,
+      "windows": [
+        {
+          "failure": "physicalWindowUnavailableOrChanged",
+          "number": 53,
+          "pid": 10952
+        }
+      ]
+    }
+  },
+  "latency": {
+    "measurement": "R4 press to two matching physical readbacks",
+    "all": {
+      "samples": 15,
+      "medianMS": 1397.7927500000078,
+      "receiptNearestRankP50MS": 1397.7927500000078,
+      "maxMS": 1997.4013333333005
+    },
+    "singleton": {
+      "samples": 10,
+      "medianMS": 1417.5323125000148,
+      "receiptNearestRankP50MS": 1397.7927500000078,
+      "maxMS": 1997.4013333333005
+    },
+    "singletonWarm": {
+      "samples": 9,
+      "medianMS": 1397.7927500000078,
+      "receiptNearestRankP50MS": 1397.7927500000078,
+      "maxMS": 1657.8000833333704
+    },
+    "singletonCold": {
+      "step": "singletonCycle/0",
+      "pressToDoubleReadMS": 1997.4013333333005
+    },
+    "originalReceipt": {
+      "max": 1997.4013333333005,
+      "measurement": "R4 press to two matching physical readbacks",
+      "p50": 1397.7927500000078,
+      "p95": 1997.4013333333005,
+      "samples": 15
+    },
+    "perInput": [
+      {
+        "step": "singletonCycle/0",
+        "window": 53,
+        "pressToDoubleReadMS": 1997.4013333333005
+      },
+      {
+        "step": "singletonCycle/1",
+        "window": 55,
+        "pressToDoubleReadMS": 1172.193875000005
+      },
+      {
+        "step": "singletonCycle/2",
+        "window": 56,
+        "pressToDoubleReadMS": 1633.5250416667009
+      },
+      {
+        "step": "singletonCycle/3",
+        "window": 53,
+        "pressToDoubleReadMS": 1657.8000833333704
+      },
+      {
+        "step": "singletonCycle/4",
+        "window": 55,
+        "pressToDoubleReadMS": 1271.69466666669
+      },
+      {
+        "step": "singletonCycle/5",
+        "window": 56,
+        "pressToDoubleReadMS": 1053.4289166666326
+      },
+      {
+        "step": "singletonCycle/6",
+        "window": 53,
+        "pressToDoubleReadMS": 1437.2718750000217
+      },
+      {
+        "step": "singletonCycle/7",
+        "window": 55,
+        "pressToDoubleReadMS": 1350.8269166666764
+      },
+      {
+        "step": "singletonCycle/8",
+        "window": 56,
+        "pressToDoubleReadMS": 1397.7927500000078
+      },
+      {
+        "step": "singletonCycle/9",
+        "window": 53,
+        "pressToDoubleReadMS": 1540.1253333333784
+      },
+      {
+        "step": "leaveCombinedGroup",
+        "window": 55,
+        "pressToDoubleReadMS": 1413.3608333333427
+      },
+      {
+        "step": "restoreCombinedGroup",
+        "window": 53,
+        "pressToDoubleReadMS": 1427.374458333361
+      },
+      {
+        "step": "exactMemberWithinCombinedGroup",
+        "window": 56,
+        "pressToDoubleReadMS": 906.8597916666477
+      },
+      {
+        "step": "holdCombinedForSplit",
+        "window": 55,
+        "pressToDoubleReadMS": 1362.16379166666
+      },
+      {
+        "step": "returnAfterSplit",
+        "window": 53,
+        "pressToDoubleReadMS": 1025.4726250000203
+      }
+    ]
+  },
+  "wal": {
+    "ownerGeneration": "35FB16EA-5336-4C51-B261-760AD0FA03C8",
+    "activeScopes": [
+      {
+        "display": "2109FE05-700B-4D86-963C-08B091DE5E60",
+        "nativeSpace": "C485ACE3-E813-2D4A-C2A8-58B08B551653"
+      }
+    ],
+    "owned": [
+      {
+        "window": {
+          "pid": 10952,
+          "birth": 1795969396354452,
+          "number": 55
+        },
+        "hiddenSpaceID": 51
+      },
+      {
+        "window": {
+          "pid": 10954,
+          "birth": 1795969397218483,
+          "number": 56
+        },
+        "hiddenSpaceID": 52
+      }
+    ],
+    "pendingIntent": "0A83714C-08B7-42F0-985F-08D779293198",
+    "verifiedDirectoryCommit": false,
+    "entries": [
+      {
+        "action": {
+          "show": {}
+        },
+        "window": {
+          "pid": 10952,
+          "birth": 1795969396354452,
+          "number": 53
+        },
+        "beforeVisibility": "stageSpace",
+        "afterVisibility": "visible",
+        "afterSealed": true
+      },
+      {
+        "action": {
+          "focus": {}
+        },
+        "window": {
+          "pid": 10952,
+          "birth": 1795969396354452,
+          "number": 53
+        },
+        "beforeVisibility": "visible",
+        "afterVisibility": "visible",
+        "afterSealed": true
+      },
+      {
+        "action": {
+          "hide": {}
+        },
+        "window": {
+          "pid": 10954,
+          "birth": 1795969397218483,
+          "number": 56
+        },
+        "beforeVisibility": "visible",
+        "afterVisibility": "stageSpace",
+        "afterSealed": true
+      }
+    ]
+  },
+  "traceCounts": {
+    "guardianLifecycleEvents": 0,
+    "minimizeNoticePhases": {
+      "minimize-application-notice": 9
+    }
+  },
+  "evidenceLimits": [
+    "FAST diagnostic donor; no controlled cross-revision timing claim.",
+    "No contemporaneous before/after display geometry in this trace; a screen notification alone does not establish a topology change.",
+    "Spaces worker closed with zero native owned windows, but Host/WAL cleanup and visible return failed.",
+    "Guardian crash recovery was not run; bundled Guardian binary is not a recovery receipt.",
+    "Final fixture state is after harness quit and does not override the earlier failed return receipts."
+  ]
+}

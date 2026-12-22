@@ -1,0 +1,34 @@
+{
+  "productRevision": "ceefd385fa30a1970074264596efb62e2a038b42",
+  "externalHarnessRevision": "aee2488edd5759f831b7e662c55b8773a438f1fe",
+  "productSourceState": "clean",
+  "localEngineeringHost": {
+    "build": "PASS",
+    "signatureVerification": "PASS",
+    "signature": "adhoc",
+    "CDHash": "c8b9a5e001b97d835ff949c9d43574625543390a",
+    "bundleID": "com.holdsnow.nearpane.independent-stage-candidate",
+    "version": "0.0.1",
+    "buildNumber": "105",
+    "executableSHA256": "579b72f5595c99c3337515a4088d312e39c1e161a2d2fd807b7d6a3ab1ae61df"
+  },
+  "hostExecution": "NOT RUN",
+  "realDesktopVerification": "BLOCKED",
+  "reason": "Independent cancel run 47323173661 had one extra positively observed type-3 Space. No later desktop action or launch.",
+  "targetedSwiftTests": 11,
+  "targetedPythonTests": 12,
+  "externalFixturesCompileAndStrictSignature": "PASS",
+  "archiveSHA256": "d8b605e240474790c941859c193d532c26f0cedfbd7b864dd7a1dd059619ddae",
+  "filesSHA256": {
+    "build.log": "84038eb5ac9d699d2bdcf61375adc3b11222e36b8c540a68b13cd02361b2be02",
+    "package.log": "c72e16f056aa9f2b721c9cff08b72e76003bdd23fa1cc96d1c6661d78ee53a50",
+    "codesign-details.log": "6b3b8c9a33b20e60e61774988a511d9646a29e1d5539c83c6ef2fbae81932f34",
+    "external-tests.log": "414835e7c057f6fb46fc65813693c6fabc3b53501ac0991730922d29f95c3238",
+    "kit.log": "933c82a7227f66c2eccfffff0aaf7e0bca50e2e43cbca03572a4679bf79f6a95",
+    "source.sha": "6180842430663c87a757ab8af86ba2aab9a0789ea827dc444bafef3b410427db",
+    "sha256.txt": "7c24b9d9495f9cc6103dd2ca70e6a8de0d4bc75ecc53df871346e94f64562d74",
+    "swift-tests.log": "69b4bdc995db887df561f8fe2bd4786cec4f1ef189da13dbb0107796995a412f",
+    "swift-tests.xml": "5f8adfc36c62520baba3e7faac16af4c6bad88a069e853469314e6bc567025de",
+    "external-kit-build.json": "7145c4d70b1ff00434ffe02197548edee9269b916c12d8fbb4b4fcc1582c3b42"
+  }
+}

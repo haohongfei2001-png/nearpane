@@ -1,0 +1,29 @@
+{
+  "sourcePath": "/tmp/nearpane-pr16-measurement-baseline-ci.target.log",
+  "sourceBytes": 432050,
+  "sourceSHA256": "e13dad0b20e4236fc470892ce0110d420cb298423f07aa3a1e463fdf7e3fd884",
+  "sourceLines": 6125,
+  "oneBasedInclusive": true,
+  "segments": [
+    {
+      "startLine": 1,
+      "endLine": 8,
+      "text": "warning: multiple associated items are never used\n   --> src/corner/geometry.rs:62:18\n    |\n55  | impl Rect {\n    | --------- associated items in this implementation\n...\n62  |     pub const fn from_parts(origin: Point, size: Size) -> Self {\n    |                  ^^^^^^^^^^\n"
+    },
+    {
+      "startLine": 6075,
+      "endLine": 6077,
+      "text": "[232/233] Linking NearpanePackageTests\nBuild complete! (167.83s)\nwarning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.\n"
+    },
+    {
+      "startLine": 6093,
+      "endLine": 6095,
+      "text": "◇ Test probeOnlyAcceptsTheNonDispatchingListInspectionAndRelease() started.\n◇ Test switchingMeasurementIsExplicitAndCannotSelectCrashOrLifecyclePurposes() started.\n◇ Test inactiveOrdinaryRecordWithoutUUIDPreservesOrderButCannotBecomeTheFocusDesktop() started.\n"
+    },
+    {
+      "startLine": 6101,
+      "endLine": 6125,
+      "text": "◇ Test desktopRequiresPositiveNonWindowStructureAndACompleteOrdinaryWindowList() started.\n◇ Test ordinaryHelperRecognizesOnlyTheSealedCandidatesSingleModeAndExactExecutables() started.\n✔ Test listedDesktopMustReferToItselfExactlyOnceWithoutBecomingAnOrdinaryWindow() passed after 0.001 seconds.\n✔ Test probeOnlyAcceptsTheNonDispatchingListInspectionAndRelease() passed after 0.001 seconds.\n✔ Test desktopRequiresPositiveNonWindowStructureAndACompleteOrdinaryWindowList() passed after 0.001 seconds.\n✔ Test bothDirectionsAndTheOriginalAXAndSurfaceMustAgree() passed after 0.002 seconds.\n✔ Suite StageWindowFocusTests passed after 0.002 seconds.\n✔ Test archivedPairGeometryMissingPublicFlagsAndHardConflictsHaveDistinctReasons() passed after 0.002 seconds.\n✔ Test unchangedInventoryAndKnownChangesAreDistinctFromUnreadableEvidence() passed after 0.002 seconds.\n✔ Test onlyOneCurrentOrdinaryRecordCanBeEnrolledAndOnlyTheSelectedControlGetsTheRequest() passed after 0.003 seconds.\n✔ Test theFreshStepGrantIsBoundToUninterruptedInputAndPostGrantSystemEvidence() passed after 0.003 seconds.\n✔ Suite TargetedCurrentFocusTests passed after 0.004 seconds.\n✔ Test aStageLayoutOrFocusRequiresTheOriginalOwnerWindowLifetimeAndOrdinarySpace() passed after 0.014 seconds.\n✔ Test switchingMeasurementIsExplicitAndCannotSelectCrashOrLifecyclePurposes() passed after 0.014 seconds.\n✔ Test anAbsentProfileUnderTheSameRealDirectoryAcceptsAPathAlias() passed after 0.014 seconds.\n✔ Test aRealProfileOutsideTheOutputDoesNotPassBecauseItsAliasIsInside() passed after 0.015 seconds.\n✔ Test ordinaryHelperKeepsTheExistingAlphaParentRule() passed after 0.014 seconds.\n✔ Test hostNeedsTheCanonicalKernelExecutableAndTheApprovedSigningDigest() passed after 0.014 seconds.\n✔ Test inactiveOrdinaryRecordWithoutUUIDPreservesOrderButCannotBecomeTheFocusDesktop() passed after 0.015 seconds.\n✔ Test ordinaryHelperRecognizesOnlyTheSealedCandidatesSingleModeAndExactExecutables() passed after 0.014 seconds.\n✔ Suite IndependentStageConfigurationTests passed after 0.015 seconds.\n✔ Test legacyWorkerRejectsStageOperationsBeforeReadingAnOwnerOrPrompting() passed after 0.015 seconds.\n✔ Test physicalInputRevocationDeadlineAndPrimitiveLimitEachEndTheIntent() passed after 0.015 seconds.\n✔ Suite StageHostWindowAccessTests passed after 0.015 seconds.\n✔ Test run with 18 tests in 4 suites passed after 0.016 seconds.\n"
+    }
+  ]
+}

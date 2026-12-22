@@ -7,6 +7,40 @@ import Testing
         FileManager.default.temporaryDirectory.appendingPathComponent("notebook-incremental-" + UUID().uuidString)
     }
 
+    @Test func existingSchema5AndV2JournalAreRecoveredBeforeTheSessionFormatUpgrade() throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let instant = Date()
+        let item = SidebarNotebook.Record(body: "006 已存正文", createdAt: instant,
+            localDayKey: SidebarNotebook.localDayKey(for: instant), timeZoneIdentifier: TimeZone.current.identifier)
+        var contents = SidebarNotebook.Contents()
+        contents.records = [item]
+        var snapshot = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(contents)) as? [String: Any])
+        snapshot["schemaVersion"] = 5
+        let bytes = try JSONSerialization.data(withJSONObject: snapshot)
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        try bytes.write(to: primary)
+        try bytes.write(to: root.appendingPathComponent("sidebar-notebook.recovery.json"))
+        let entry = NotebookJournalEntry(blockID: item.id,
+            change: .init(range: NSRange(location: (item.body as NSString).length, length: 0), replacement: "增量"),
+            previousUpdatedAt: item.updatedAt, previousLength: (item.body as NSString).length,
+            updatedAt: instant.addingTimeInterval(1))
+        var journal = try JSONEncoder().encode(entry)
+        journal.append(0x0A)
+        try journal.write(to: root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl"))
+        let notebook = SidebarNotebook(directory: root, migrateOnLoad: false)
+        #expect(notebook.readable && notebook.continuousText == "006 已存正文增量")
+        #expect(try Data(contentsOf: primary) == bytes)
+        #expect(notebook.activate())
+        #expect(try Data(contentsOf: root.appendingPathComponent("sidebar-notebook.v5-backup.json")) == bytes)
+        #expect(notebook.updateContinuousText(notebook.continuousText + " Beta 继续"))
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.continuousText == "006 已存正文增量 Beta 继续")
+        #expect(reopened.notebookRecords.first?.id == item.id)
+        #expect(reopened.contents.writingSession != nil)
+    }
+
     @Test func longTextWritesOnlyReplacementBytesAndDrainsBeforeRelease() async throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -243,7 +277,7 @@ import Testing
     }
 
     @Test(arguments: [false, true])
-    func v1JournalUpgradeEstablishesV5BeforeDeltaAndReplaysInterruptedMirrorsOnce(blockRecovery: Bool) async throws {
+    func v1JournalUpgradeEstablishesCurrentSnapshotBeforeDeltaAndReplaysInterruptedMirrorsOnce(blockRecovery: Bool) async throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

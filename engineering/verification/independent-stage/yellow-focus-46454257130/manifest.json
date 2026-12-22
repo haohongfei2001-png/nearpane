@@ -1,0 +1,60 @@
+{
+  "run": 46454257130,
+  "head": "ee0cfc0397c8f82d845f6f4e1f7916ba86ca485c",
+  "files": [
+    {
+      "original": "summary.json",
+      "file": "summary.json.gz",
+      "bytes": 78662,
+      "sha256": "c89821da5604af52d43fe713f0108e333a60d2683f2a8113126a8556fec1e343"
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "file": "runtime-engine-result.json.gz",
+      "bytes": 68328,
+      "sha256": "571b18a029ac1374e9850ed5061714b9237b6090065b0f3d416a9b34c801f892"
+    },
+    {
+      "original": "runtime/engine.log",
+      "file": "runtime-engine.log.gz",
+      "bytes": 20554,
+      "sha256": "e93d4ab59c0b6b87d1208cc325bc4cbd841d7fdc929bf5b695ea6b140936d30f"
+    },
+    {
+      "original": "runtime/engine.stderr.log",
+      "file": "runtime-engine.stderr.log.gz",
+      "bytes": 238128,
+      "sha256": "fe8e6bff31637e10e80c3ef75ebb78d4e07cc6292d5fad47c8da8a02b064ed57"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "file": "runtime-ci-workspace-prepare-receipt.json",
+      "bytes": 591,
+      "sha256": "5a03224398a99f2fea0bc9245d22becc1bc8f806894ccfc3f14f3ec2192e0232"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "file": "runtime-ci-workspace-cleanup-receipt.json",
+      "bytes": 579,
+      "sha256": "9ed4ce70e083af353bc915084e9e406c2511d391f40394aee9db4fdbc37ca29e"
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "file": "runtime-fixture-cleanup.json",
+      "bytes": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "original": "runtime/FixtureA/state.json",
+      "file": "runtime-FixtureA-state.json",
+      "bytes": 918,
+      "sha256": "7dac7294679475e3137a4916faf8e6a5e625e9d5f9d4c361928f80b0290b18fd"
+    },
+    {
+      "original": "runtime/FixtureB/state.json",
+      "file": "runtime-FixtureB-state.json",
+      "bytes": 701,
+      "sha256": "8f9bcb0694d4ff1ab5dc89b25b37ad400e9f593a56cdf1d729ddbd0be4ec7c58"
+    }
+  ]
+}

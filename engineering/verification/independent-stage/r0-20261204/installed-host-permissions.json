@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "scope": "installedHostOwnReadOnlyPermissions",
+  "recordedUTC": "2026-12-04T08:49:30.202063+00:00",
+  "observerSource": "a5a81af04f60c77660980361f36a1420782a06e6",
+  "installed": {
+    "Identifier": "com.holdsnow.nearpane.alpha",
+    "CDHash": "c30144aa5481a838d98b7420b47d9dd4e37d2c19",
+    "TeamIdentifier": "ZB9D4T66QB",
+    "version": "0.0.3",
+    "build": "109",
+    "source": "a6f19bde38ef0bbf8550c7adad14d318a1726886",
+    "engineABI": null,
+    "hostSHA256": "cbb0c71cbc39386c96ef0833734a122f033aa33e3b576fb8dfeed6661f980245"
+  },
+  "macOS": "27.0",
+  "osBuild": "26A428",
+  "sip": "System Integrity Protection status: enabled.",
+  "targetHostCount": 1,
+  "permissionPrompts": 0,
+  "windowActions": 0,
+  "hostLaunched": false,
+  "status": "PASS",
+  "permissions": {
+    "screenCapture": true,
+    "accessibility": true,
+    "postEvent": true,
+    "listenEvent": true
+  },
+  "subject": {
+    "birth": 1796370830607937,
+    "cdhash": "c30144aa5481a838d98b7420b47d9dd4e37d2c19",
+    "nonce": "DAB04FD2-1B75-457A-A1DD-B3F560CECB04",
+    "pid": 54253
+  },
+  "hostLog": {
+    "timestamp": "2026-12-04 16:50:03.987549+0800",
+    "processID": 54253,
+    "subsystem": "com.holdsnow.nearpane.alpha",
+    "category": "PermissionCheck",
+    "eventMessage": "Permission check DAB04FD2-1B75-457A-A1DD-B3F560CECB04 screen=true accessibility=true postEvent=true listenEvent=true"
+  },
+  "reason": "signedLiveHostAnswered"
+}

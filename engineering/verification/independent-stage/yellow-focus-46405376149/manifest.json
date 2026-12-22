@@ -1,0 +1,60 @@
+{
+  "run": 46405376149,
+  "head": "be6ba9714efab52cff9f03b36f97c9bc1295fba9",
+  "files": [
+    {
+      "original": "summary.json",
+      "file": "summary.json",
+      "size": 9408,
+      "sha256": "8c319aa9d945b898708f57f5db093c54611d8b92600e86a20be2e18327ae304b"
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "file": "runtime-engine-result.json",
+      "size": 5675,
+      "sha256": "45312676717bb32d19eee695829db3ea966ab0d0422875cff6281eee690aeab8"
+    },
+    {
+      "original": "runtime/engine.log",
+      "file": "runtime-engine.log.gz",
+      "size": 17314,
+      "sha256": "d61fdc3c97a042fa123055d1cffe3dbe8321439ecf0f353daa487ee03c25a938"
+    },
+    {
+      "original": "runtime/engine.stderr.log",
+      "file": "runtime-engine.stderr.log.gz",
+      "size": 189184,
+      "sha256": "9703dbdc428b90e11eccf970edeafc5e02a5992f90a557a37337c1c217389f65"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "file": "runtime-ci-workspace-prepare-receipt.json",
+      "size": 591,
+      "sha256": "3d1d95effb2d03c74e146a59015f391913ef74f78a1dfd6c43b35ec3ebf591b3"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "file": "runtime-ci-workspace-cleanup-receipt.json",
+      "size": 579,
+      "sha256": "9aa92ca360d36a325eb27500b8b4ab87d52564a60ed3afa516fa16c9e5d1ce0b"
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "file": "runtime-fixture-cleanup.json",
+      "size": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "original": "runtime/FixtureA/state.json",
+      "file": "runtime-FixtureA-state.json",
+      "size": 860,
+      "sha256": "765ffa64eee91808e19e065ce142db5fa0bc552e4d46d7decb3e4c5fecfece71"
+    },
+    {
+      "original": "runtime/FixtureB/state.json",
+      "file": "runtime-FixtureB-state.json",
+      "size": 637,
+      "sha256": "88942e2c0888056882333828ea1ea01c19d1b814952141ed566d44f79091f31e"
+    }
+  ]
+}

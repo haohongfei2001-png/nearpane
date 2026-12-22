@@ -40,8 +40,16 @@ def sha(path):
         return digest.hexdigest()
 
 
-def adapt(name, raw, target_build=103, target_version="0.0.1"):
-    require((target_version, target_build) in TARGETS, "Unreviewed target version/build pair")
+def adapt(name, raw, target_build=103, target_version="0.0.1", *, r4_version=None):
+    if r4_version is None:
+        require((target_version, target_build) in TARGETS, "Unreviewed target version/build pair")
+    else:
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from r4_release_versions import reviewed_preset
+        require((r4_version, target_build) == reviewed_preset(Path(__file__).resolve().parents[2]), "Unreviewed R4 target")
+        require(target_version in ("0.0.1", r4_version), "Conflicting target versions")
+        target_version = r4_version
     require(hashlib.sha256(raw).hexdigest() == PINS[name], "Legacy helper differs: " + name)
     if name == "build100-update-baseline.py":
         return None  # The original enrolled, compiled predecessor stays unchanged.

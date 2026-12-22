@@ -1,0 +1,13 @@
+{
+  "sourceSHA256": {
+    "Sources/NearpaneUI/DisplayPanels.swift": "ffa78adcca41ae4c52c9775367c3e1c9a93afc2733132f85b42bf11892aeffed",
+    "Sources/NearpaneUI/MissionControlVisibility.swift": "4e7b3bf72835fa8fd6c7b3f501b4079e2492ac485c7d8bfe3bc494075d3a5e6d",
+    "Tests/NearpaneUITests/IndependentStageDockCompletionTests.swift": "8bfbe081005bf1dfa5f7747be0c0bb0d993e0b134f6e3cdeffccee4b4f405137",
+    "Tests/NearpaneUITests/StageHostOwnershipSchedulingTests.swift": "cec65f0926c36c135e9abdf51b0a980dd705a1b336ae531f6bf35bb669c3bfe5"
+  },
+  "xmlSHA256": "3cc48bc50d483c6103962e12c21b481dda54c07dfaa6cab9e992a27ac74d9421",
+  "baseRevision": "a4a2c4060f98ccb6bc7152e6a51a20ae5781e34c",
+  "targetKernelBuild": "26A428",
+  "testStatus": "PASS",
+  "qualificationGranted": false
+}

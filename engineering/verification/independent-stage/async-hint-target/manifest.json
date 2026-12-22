@@ -1,0 +1,70 @@
+{
+  "files": [
+    {
+      "path": "nearpane-pr16-fingerprint-before.log",
+      "sha256": "fab8252363503b40a7779b37502daea6cfa9db8bbff15a85a5d67ee74449779c",
+      "bytes": 284209
+    },
+    {
+      "path": "nearpane-pr16-fingerprint-before.xml",
+      "sha256": "25a2a39367f8675ce50dfd3991884b4ccbc505768fc065b1748f6885c224b301",
+      "bytes": 160191
+    },
+    {
+      "path": "nearpane-pr16-fingerprint-before-receipt.json",
+      "sha256": "94df643fb5245bfe843d527de8b3a5bdb1d71f07fcec7376ba966fb1c9d78e6d",
+      "bytes": 2849
+    },
+    {
+      "path": "nearpane-pr16-fingerprint-ci-before.log",
+      "sha256": "772fec705d1cff4742f8b86b44fb4613d0e41d3ba12505b5cf81b984d201493d",
+      "bytes": 156657
+    },
+    {
+      "path": "nearpane-pr16-fingerprint-ci-before.xml",
+      "sha256": "f515d2a967362b1caad07b44ca3d369865c230cd3dec2bfce095a869931f207a",
+      "bytes": 64653
+    },
+    {
+      "path": "nearpane-pr16-fingerprint-ci-before-receipt.json",
+      "sha256": "816b5b14aa95a1a30f0aa3e72f9f58a892db665540769974a148509188674d5c",
+      "bytes": 3321
+    },
+    {
+      "path": "nearpane-pr16-fingerprint-ci-after.log",
+      "sha256": "5b299eaba7be9b760351d9fa92ae1fba56e0a6b4869860a5966e059fab317734",
+      "bytes": 32139
+    },
+    {
+      "path": "nearpane-pr16-fingerprint-ci-after-receipt.json",
+      "sha256": "4fb68d8e4570e4b4b7b4d9451a779861ed6b9cb16a0e8cc160761e286859f478",
+      "bytes": 2456
+    },
+    {
+      "path": "nearpane-pr16-fingerprint-ci-after-v2.log",
+      "sha256": "600f13c9515f39ea6cacf9f82725421921e53130d6f90b12cc3007ea9a1c5170",
+      "bytes": 176744
+    },
+    {
+      "path": "nearpane-pr16-fingerprint-ci-after-v2.xml",
+      "sha256": "6676be2068bc36310231af5df79c3bff60e202f2b23c8c9fd201c3c3cb20d420",
+      "bytes": 64653
+    },
+    {
+      "path": "nearpane-pr16-fingerprint-ci-after-v2-receipt.json",
+      "sha256": "7ed54724ca8a03673a98767714ace1df507d7cca8e7049f7b505186730c6f89c",
+      "bytes": 3098
+    },
+    {
+      "path": "nearpane-pr16-async-hint-source.json",
+      "sha256": "e61af3674e9418c5b3cf82019cfb77fe77139a5a426c515d0a17a55f1465bc8a",
+      "bytes": 1639
+    },
+    {
+      "path": "nearpane-pr16-async-hint-v2-source.json",
+      "sha256": "edb46ee70f5f919ea7d6e2e09926f2f4677ac1a7dd1d11de15ad66b8aa4a2f4b",
+      "bytes": 2099
+    }
+  ],
+  "transportSHA256": "6253bb460ddc6a14fe76016ee91bd007c392b632c1fb1399355586443f6cafe8"
+}

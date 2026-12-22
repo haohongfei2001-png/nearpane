@@ -1,0 +1,201 @@
+{
+  "run": 46511337501,
+  "head": "e6fe64e4b5aee54b02f77b04d490e3b9970a7e10",
+  "conclusion": "failure",
+  "overall": "INCOMPLETE",
+  "qualificationGranted": false,
+  "overlapMS": [
+    142.99354166666944,
+    48.18925000006402
+  ],
+  "takeoverConfirmed": true,
+  "yielded": true,
+  "entryRejections": {
+    "physicalCGOnly": 1,
+    "physicalCGAndPanel": 1,
+    "panelVisibilityOnly": 49,
+    "accepted": 1
+  },
+  "panelOnCurrentReverseWhilePanelVisible": false,
+  "rawAfterReturn": {
+    "all": [
+      20,
+      12,
+      11,
+      10,
+      8,
+      7,
+      6,
+      5,
+      4,
+      1
+    ],
+    "current": 12,
+    "currentType": 0,
+    "end": 817.6581700833334,
+    "start": 817.657818625
+  },
+  "allThreeWindowsConfirmed": true,
+  "originalWorkerGone": true,
+  "globalInventoryUnchanged": false,
+  "unmatched": {
+    "closingOccupants": [
+      82,
+      81
+    ],
+    "enrolledOccupants": [],
+    "occupantCountRead": 2,
+    "openingOccupants": [
+      82,
+      81
+    ],
+    "owners": [
+      {
+        "appleAnchorResult": 0,
+        "classification": "unknown",
+        "closingBirth": 0,
+        "descriptionCount": 1,
+        "descriptionOnscreen": true,
+        "layer": 2147483630,
+        "number": 82,
+        "openingBirth": 0,
+        "pid": 167,
+        "signingID": "com.apple.WindowServer",
+        "signingInfoResult": 0
+      },
+      {
+        "appleAnchorResult": 0,
+        "classification": "unknown",
+        "closingBirth": 0,
+        "descriptionCount": 1,
+        "descriptionOnscreen": true,
+        "layer": 2147483630,
+        "number": 81,
+        "openingBirth": 0,
+        "pid": 167,
+        "signingID": "com.apple.WindowServer",
+        "signingInfoResult": 0
+      }
+    ],
+    "space": 20,
+    "type": 3,
+    "typeRead": 1
+  },
+  "unmatchedCreator": "UNKNOWN",
+  "files": [
+    {
+      "original": "runtime/FixtureB/state.json",
+      "file": "runtime-FixtureB-state.json",
+      "size": 448,
+      "sha256": "6bf3b347f97a23e531a77327b8deb3b7b179c1fe732ebf2320f2f687e914772a"
+    },
+    {
+      "original": "runtime/FixtureB/stderr.log",
+      "file": "runtime-FixtureB-stderr.log",
+      "size": 9257,
+      "sha256": "3a1e1ab3d07a768992c041208ff151667fdd93b42cfbed8f6b7e0cf6ba9354ac"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "file": "runtime-ci-workspace-cleanup-receipt.json",
+      "size": 579,
+      "sha256": "5aad1685674d9f1bbc515ad80f9bbc703b6eac7c97442e132062fb265e228821"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "file": "runtime-ci-workspace-prepare-receipt.json",
+      "size": 591,
+      "sha256": "9af4988a6a479dd35876fcdf11b35f65aaee0036a1052088a786de5c354b85f2"
+    },
+    {
+      "original": "runtime/ci-workspace-state.json",
+      "file": "runtime-ci-workspace-state.json",
+      "size": 5116,
+      "sha256": "260beff58e818d5682039c076dd1d5e26047c210d65aa8a7edd393ec3ee3d7d1"
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "file": "runtime-engine-result.json",
+      "size": 3505,
+      "sha256": "8715dcff5e819062dc194562bbc5dedfb28e2f711aca31ddf0e5efb1a7a452a2"
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "file": "runtime-fixture-cleanup.json",
+      "size": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "original": "runtime/product/product-result.json",
+      "file": "runtime-product-product-result.json.gz",
+      "size": 125109,
+      "sha256": "85d6a1be076a4c5a5f9d039146fc436de26c857d25b575447a709430319a1061"
+    },
+    {
+      "original": "runtime/product/profile/Nearpane/spaces-lifecycle-b6599f51-87b3-4edb-a0e2-d6b7de526fc9.json",
+      "file": "runtime-product-profile-Nearpane-spaces-lifecycle-b6599f51-87b3-4edb-a0e2-d6b7de526fc9.json",
+      "size": 1077,
+      "sha256": "b817ceed2cf3e17e31bd8df975fbd8f72b0ddef9a2a431e9c4db41fb4a474489"
+    },
+    {
+      "original": "runtime/product/profile/Nearpane/spaces-worker-339347dd-b9b2-4819-a90c-642362e44d27.jsonl",
+      "file": "runtime-product-profile-Nearpane-spaces-worker-339347dd-b9b2-4819-a90c-642362e44d27.jsonl.gz",
+      "size": 186173,
+      "sha256": "ae90687edaa7571cdaa6e7c113d7cfac3e897ccafcf8535a895212c186efa524"
+    },
+    {
+      "original": "runtime/product/profile/Nearpane/stage-groups-v2.json",
+      "file": "runtime-product-profile-Nearpane-stage-groups-v2.json",
+      "size": 1089,
+      "sha256": "97d7d916e313253845ca0a5baf5e768143626cd523ce5d1a5b2402a55933d946"
+    },
+    {
+      "original": "runtime/product/profile/Nearpane/stage-visibility-v1.json",
+      "file": "runtime-product-profile-Nearpane-stage-visibility-v1.json",
+      "size": 24,
+      "sha256": "7b9cb31f49ea69234d8619bdc05b9c6ee9b7b57c9fe33425699cf2257b86057c"
+    },
+    {
+      "original": "runtime/product/rapid-home-and-worker-exit-0-config.json",
+      "file": "runtime-product-rapid-home-and-worker-exit-0-config.json",
+      "size": 1525,
+      "sha256": "51521ef616edc246659c2d859d35324f8f61911bd9cb9992e7e88529de882f70"
+    },
+    {
+      "original": "runtime/product/rapid-home-and-worker-exit-0.json",
+      "file": "runtime-product-rapid-home-and-worker-exit-0.json",
+      "size": 3711,
+      "sha256": "09df5faeacc7f797c9243d4edee760ba392e9d82efce8be38dacc331eb9aea4c"
+    },
+    {
+      "original": "runtime/product/rapid-original-home-config.json",
+      "file": "runtime-product-rapid-original-home-config.json",
+      "size": 1313,
+      "sha256": "c686921b1209006101a54b24cd452a464af79a63f338d57fc61c56d0a806e6d6"
+    },
+    {
+      "original": "runtime/product/rapid-original-home.json",
+      "file": "runtime-product-rapid-original-home.json",
+      "size": 3468,
+      "sha256": "e280fedc806a149cf3b34523a25a4ec274c712a8cb37ad8f9c103e7951b417f0"
+    },
+    {
+      "original": "runtime/product/selection-timing.json",
+      "file": "runtime-product-selection-timing.json",
+      "size": 7089,
+      "sha256": "6f82362b37a881befcd663205abdcc490c772b44a78567dd62bd364c7efbbf51"
+    },
+    {
+      "original": "runtime/product.stderr.log",
+      "file": "runtime-product.stderr.log.gz",
+      "size": 508735,
+      "sha256": "3bb953a91ba4b4d318d46b907a084fd85d047734d2dfaae941ac0cedd4737c38"
+    },
+    {
+      "original": "summary.json",
+      "file": "summary.json.gz",
+      "size": 165767,
+      "sha256": "7a46353252d1eacf4511fdcd6e79d78b9317296644650fca8d94dc58c3daeb71"
+    }
+  ]
+}

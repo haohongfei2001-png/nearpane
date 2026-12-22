@@ -1,0 +1,199 @@
+{
+  "attempt" : "1",
+  "boot" : "43B1B413-E075-4CA1-A89A-6761AFF1EF2F",
+  "created" : {
+    "id" : 12,
+    "type" : 0,
+    "uuid" : "77CCEC21-256C-5201-1A9E-09177373DE42"
+  },
+  "events" : [
+    {
+      "operation" : "intent:launchFinder",
+      "uptime" : 821.7032108750001
+    },
+    {
+      "operation" : "issued:launchFinder",
+      "uptime" : 821.9278710416667
+    },
+    {
+      "operation" : "observed:missionControlAbsentBeforeFreshOpen",
+      "uptime" : 822.3136069583334
+    },
+    {
+      "operation" : "intent:openMissionControl",
+      "uptime" : 822.3669435
+    },
+    {
+      "operation" : "issued:openMissionControl",
+      "uptime" : 822.81831375
+    },
+    {
+      "operation" : "observed:missionControlStablyOpened",
+      "uptime" : 823.4395737916667
+    },
+    {
+      "operation" : "intent:closeMissionControl",
+      "uptime" : 823.9188099166668
+    },
+    {
+      "operation" : "issued:closeMissionControl",
+      "uptime" : 824.0591785416667
+    },
+    {
+      "operation" : "observed:missionControlStablyClosed",
+      "uptime" : 824.5315955000001
+    },
+    {
+      "operation" : "observed:missionControlAbsentBeforeFreshOpen",
+      "uptime" : 824.8939009583333
+    },
+    {
+      "operation" : "intent:openMissionControl",
+      "uptime" : 824.8987904583333
+    },
+    {
+      "operation" : "issued:openMissionControl",
+      "uptime" : 824.9752450833333
+    },
+    {
+      "operation" : "observed:missionControlStablyOpened",
+      "uptime" : 825.3488531666667
+    },
+    {
+      "operation" : "intent:add",
+      "uptime" : 825.6718648333334
+    },
+    {
+      "axError" : 0,
+      "operation" : "issued:add",
+      "uptime" : 825.6762674583334
+    },
+    {
+      "operation" : "observed:missionControlStablyOpenAtEntry",
+      "uptime" : 825.9248257916668
+    },
+    {
+      "operation" : "intent:select",
+      "uptime" : 826.1766075416667
+    },
+    {
+      "axError" : 0,
+      "operation" : "issued:select",
+      "uptime" : 826.1779069166668
+    },
+    {
+      "operation" : "observed:missionControlStablyClosedAtEntry",
+      "uptime" : 827.0095735833333
+    },
+    {
+      "operation" : "observed:missionControlStablyClosedAtEntry",
+      "uptime" : 827.1314069166667
+    },
+    {
+      "operation" : "observed:missionControlAbsentBeforeFreshOpen",
+      "uptime" : 887.1508671666667
+    },
+    {
+      "operation" : "intent:openMissionControl",
+      "uptime" : 887.1526995833334
+    },
+    {
+      "operation" : "issued:openMissionControl",
+      "uptime" : 887.6039152916667
+    },
+    {
+      "operation" : "observed:missionControlStablyOpened",
+      "uptime" : 887.9475244583334
+    },
+    {
+      "operation" : "intent:select",
+      "uptime" : 888.3376977500001
+    },
+    {
+      "axError" : 0,
+      "operation" : "issued:select",
+      "uptime" : 888.340622
+    },
+    {
+      "operation" : "observed:missionControlStablyClosedAtEntry",
+      "uptime" : 888.9265533333333
+    },
+    {
+      "operation" : "observed:missionControlStablyClosedAtEntry",
+      "uptime" : 889.1549738333334
+    },
+    {
+      "operation" : "observed:missionControlAbsentBeforeFreshOpen",
+      "uptime" : 889.4115410416667
+    },
+    {
+      "operation" : "intent:openMissionControl",
+      "uptime" : 889.4178248750001
+    },
+    {
+      "operation" : "issued:openMissionControl",
+      "uptime" : 889.5766980000001
+    },
+    {
+      "operation" : "observed:missionControlStablyOpened",
+      "uptime" : 889.8203090833334
+    },
+    {
+      "operation" : "intent:remove",
+      "uptime" : 890.41330975
+    },
+    {
+      "axError" : 0,
+      "operation" : "issued:remove",
+      "uptime" : 890.4214757083333
+    },
+    {
+      "operation" : "intent:closeMissionControl",
+      "uptime" : 890.7160629583334
+    },
+    {
+      "operation" : "issued:closeMissionControl",
+      "uptime" : 890.780110375
+    },
+    {
+      "operation" : "observed:missionControlStablyClosed",
+      "uptime" : 890.9304862083334
+    }
+  ],
+  "latest" : {
+    "current" : 1,
+    "display" : "2109FE05-700B-4D86-963C-08B091DE5E60",
+    "rawInventoryJSON" : "[{\"Current Space\":{\"id64\":1,\"ManagedSpaceID\":1,\"type\":0,\"uuid\":\"\"},\"Display Identifier\":\"2109FE05-700B-4D86-963C-08B091DE5E60\",\"Spaces\":[{\"id64\":1,\"ManagedSpaceID\":1,\"type\":0,\"uuid\":\"\"}]}]",
+    "records" : [
+      {
+        "id" : 1,
+        "type" : 0,
+        "uuid" : ""
+      }
+    ]
+  },
+  "original" : {
+    "current" : 1,
+    "display" : "2109FE05-700B-4D86-963C-08B091DE5E60",
+    "rawInventoryJSON" : "[{\"Current Space\":{\"id64\":1,\"ManagedSpaceID\":1,\"type\":0,\"uuid\":\"\"},\"Display Identifier\":\"2109FE05-700B-4D86-963C-08B091DE5E60\",\"Spaces\":[{\"id64\":1,\"ManagedSpaceID\":1,\"type\":0,\"uuid\":\"\"}]}]",
+    "records" : [
+      {
+        "id" : 1,
+        "type" : 0,
+        "uuid" : ""
+      }
+    ]
+  },
+  "originalBackdropOwners" : [
+    {
+      "appleIdentifier" : "com.apple.wallpaper.agent",
+      "birth" : 1796052359412162,
+      "pid" : 353
+    }
+  ],
+  "pendingAdd" : false,
+  "phase" : "cleaned",
+  "repository" : "haohongfei2001-png\/nearpane",
+  "runID" : "46450457277",
+  "schema" : 1
+}

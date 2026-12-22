@@ -162,8 +162,6 @@ import NearpaneCore
         let app = AXUIElementCreateApplication(pid)
         let read = ownerReads[pid] ?? AXWindowList.read(app, limit: 64, canRead: { bounded(app) })
         ownerReads[pid] = read
-        fact("listCountStatus", String(read.countStatus.rawValue))
-        fact("listReportedCount", read.reportedCount.map(String.init) ?? "unknown")
         fact("listArrayStatus", read.arrayStatus.map { String($0.rawValue) } ?? "not-read")
         fact("listActualCount", read.actualCount.map(String.init) ?? "unknown")
         if let hit = owners[pid] { return hit }

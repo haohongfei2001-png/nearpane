@@ -1,0 +1,30 @@
+{
+  "attributeTimeoutMS" : 250,
+  "axError" : -25200,
+  "directEngineInvocation" : false,
+  "discoveryBudgetMS" : 6000,
+  "issued" : false,
+  "nonce" : "05d75f41-8923-4279-84d8-9b59093c6e68",
+  "panelFrame" : [
+    784,
+    31,
+    240,
+    679
+  ],
+  "physicalPointerGesture" : false,
+  "prePressRediscoveries" : 0,
+  "qualificationGranted" : false,
+  "reason" : "accessibilityTreeIncomplete",
+  "schema" : 1,
+  "status" : "BLOCKED",
+  "tree" : {
+    "complete" : false,
+    "matchingButtons" : 0,
+    "nodes" : [
+
+    ],
+    "visited" : 0
+  },
+  "uptime" : 1038.0350555,
+  "windowListRead" : 0
+}

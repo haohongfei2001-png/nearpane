@@ -1,0 +1,60 @@
+{
+  "run": 46408827382,
+  "head": "049c6f7087046c6f385ae5c56992bc274d7f291d",
+  "files": [
+    {
+      "original": "summary.json",
+      "file": "summary.json.gz",
+      "size": 179886,
+      "sha256": "cb4c0ebf8c88275f36976b55d0bcefca3e6aa7f631b3cf08aae4f94ca7ce32d0"
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "file": "runtime-engine-result.json.gz",
+      "size": 160336,
+      "sha256": "6306ff350a832a4cab245158e85b9395995962a7376c1cff8789194174be80bd"
+    },
+    {
+      "original": "runtime/engine.log",
+      "file": "runtime-engine.log.gz",
+      "size": 19183,
+      "sha256": "312d00fccdd37409efe755a0e6ef16a8c1df96ced3ebc36c6b1c28de25c6717b"
+    },
+    {
+      "original": "runtime/engine.stderr.log",
+      "file": "runtime-engine.stderr.log.gz",
+      "size": 295068,
+      "sha256": "d8e2c756ac02cc57a52abe79b32702df9d39bce31df1cc01c16cdf4e8354744c"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "file": "runtime-ci-workspace-prepare-receipt.json",
+      "size": 591,
+      "sha256": "facf7dc2fb479f1af7fbc9ae277c4485c1bc4eb1d89e735b44b104ca8194b562"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "file": "runtime-ci-workspace-cleanup-receipt.json",
+      "size": 579,
+      "sha256": "8e577739d5a6679c010db230a62654670d830e019962cdd017aad890e60324d9"
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "file": "runtime-fixture-cleanup.json",
+      "size": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "original": "runtime/FixtureA/state.json",
+      "file": "runtime-FixtureA-state.json",
+      "size": 860,
+      "sha256": "5919beda0376f9332a474579226318e1ec8b18ec15856345e1682d0e7abc62e4"
+    },
+    {
+      "original": "runtime/FixtureB/state.json",
+      "file": "runtime-FixtureB-state.json",
+      "size": 643,
+      "sha256": "6725ef066877a6ccecaf43188e69b918ed85af9bc79d39024e2617b4a6505ece"
+    }
+  ]
+}

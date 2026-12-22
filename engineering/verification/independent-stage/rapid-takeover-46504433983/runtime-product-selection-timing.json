@@ -1,0 +1,189 @@
+{
+  "limits": [
+    "Actual sidebar presentation and first displayed pixels need native visual measurement; accepted-model time is only a lower bound.",
+    "Physical polls reuse existing reads after AX action acknowledgement; observation end is an upper bound, not the mutation instant.",
+    "First window change compares membership/visibility with a preceding verified read; focus-only changes have no such sample.",
+    "Usable means the existing complete identity/membership/visibility/frame/focus check passed once; confirmation still requires two reads.",
+    "Transaction time ends when this navigation job and its retained completion holds end; it does not prove global WAL/Guardian recovery.",
+    "Queue wait is this input's admission-to-dequeue interval, including scheduling; successive inputs expose blocking by preceding work.",
+    "Missing evidence remains null. This schema requires a new common-instrumentation baseline; old pressToDoubleReadMS retains its original meaning."
+  ],
+  "qualificationGranted": false,
+  "samples": [
+    {
+      "acceptedModel": {
+        "durationMS": 4.8452500000166765,
+        "endUptime": 750.7631674166668,
+        "meaning": "selection generation accepted; no presented feedback is claimed",
+        "startUptime": 750.7583221666667,
+        "status": "OBSERVED"
+      },
+      "inputUptime": 750.7583221666667,
+      "metrics": {
+        "completePhysicalConfirmation": {
+          "durationMS": null,
+          "reason": "correlationUnavailable",
+          "status": "UNAVAILABLE"
+        },
+        "feedbackPresented": {
+          "durationMS": null,
+          "reason": "noCompositorOrPresentedFrameObservation",
+          "status": "UNAVAILABLE"
+        },
+        "firstWindowChangeObserved": {
+          "durationMS": null,
+          "reason": "noWindowStateDifferenceObserved",
+          "status": "UNAVAILABLE"
+        },
+        "inputQueueWait": {
+          "durationMS": 4.498958333329028,
+          "endUptime": 750.7676663750001,
+          "inputToDequeueMS": 9.344208333345705,
+          "precedingJob": null,
+          "runningAtAdmission": false,
+          "startUptime": 750.7631674166668,
+          "status": "OBSERVED"
+        },
+        "targetGroupUsableObserved": {
+          "durationMS": null,
+          "reason": "correlationUnavailable",
+          "status": "UNAVAILABLE"
+        },
+        "transactionWorkFinished": {
+          "durationMS": 407.1799999999257,
+          "endUptime": 751.1655021666667,
+          "jobFinishedUptime": 751.1655021666667,
+          "retainedWorkFinishedUptime": 751.1653558333334,
+          "startUptime": 750.7583221666667,
+          "status": "OBSERVED",
+          "successful": false
+        }
+      },
+      "selection": "D3523E28-7DC8-41D9-AF18-D102946CDB11",
+      "step": "rapidSelection/0"
+    },
+    {
+      "acceptedModel": {
+        "durationMS": 1.245166666762998,
+        "endUptime": 751.0781289583334,
+        "meaning": "selection generation accepted; no presented feedback is claimed",
+        "startUptime": 751.0768837916667,
+        "status": "OBSERVED"
+      },
+      "inputUptime": 751.0768837916667,
+      "metrics": {
+        "completePhysicalConfirmation": {
+          "durationMS": null,
+          "reason": "correlationUnavailable",
+          "status": "UNAVAILABLE"
+        },
+        "feedbackPresented": {
+          "durationMS": null,
+          "reason": "noCompositorOrPresentedFrameObservation",
+          "status": "UNAVAILABLE"
+        },
+        "firstWindowChangeObserved": {
+          "durationMS": null,
+          "reason": "noWindowStateDifferenceObserved",
+          "status": "UNAVAILABLE"
+        },
+        "inputQueueWait": {
+          "durationMS": 87.47970833326235,
+          "endUptime": 751.1656086666667,
+          "inputToDequeueMS": 88.72487500002535,
+          "precedingJob": "D3523E28-7DC8-41D9-AF18-D102946CDB11",
+          "runningAtAdmission": true,
+          "startUptime": 751.0781289583334,
+          "status": "OBSERVED"
+        },
+        "targetGroupUsableObserved": {
+          "durationMS": null,
+          "reason": "correlationUnavailable",
+          "status": "UNAVAILABLE"
+        },
+        "transactionWorkFinished": {
+          "durationMS": 532.8528750000032,
+          "endUptime": 751.6097366666667,
+          "jobFinishedUptime": 751.6097366666667,
+          "retainedWorkFinishedUptime": 751.6093987083334,
+          "startUptime": 751.0768837916667,
+          "status": "OBSERVED",
+          "successful": false
+        }
+      },
+      "selection": "0A1AF2D7-633D-4427-9DB1-CDA1AE989633",
+      "step": "rapidSelection/1"
+    },
+    {
+      "acceptedModel": {
+        "durationMS": 1.1902500000360305,
+        "endUptime": 751.3134905000001,
+        "meaning": "selection generation accepted; no presented feedback is claimed",
+        "startUptime": 751.31230025,
+        "status": "OBSERVED"
+      },
+      "inputUptime": 751.31230025,
+      "metrics": {
+        "completePhysicalConfirmation": {
+          "durationMS": 2308.841958333346,
+          "endUptime": 753.6211422083334,
+          "physicalReadEndUptime": 753.6191406666667,
+          "source": "unchanged pressToDoubleReadMS",
+          "startUptime": 751.31230025,
+          "status": "OBSERVED"
+        },
+        "feedbackPresented": {
+          "durationMS": null,
+          "reason": "noCompositorOrPresentedFrameObservation",
+          "status": "UNAVAILABLE"
+        },
+        "firstWindowChangeObserved": {
+          "baselineUptime": 748.5306260000001,
+          "changedWindows": [
+            {
+              "number": 51,
+              "pid": 19477
+            }
+          ],
+          "durationMS": 1896.3505833334011,
+          "endUptime": 753.2086508333334,
+          "readStartUptime": 753.2050558750001,
+          "receivedUptime": 753.2086865,
+          "startUptime": 751.31230025,
+          "status": "OBSERVED"
+        },
+        "inputQueueWait": {
+          "durationMS": 296.55320833330734,
+          "endUptime": 751.6100437083334,
+          "inputToDequeueMS": 297.74345833334337,
+          "precedingJob": "0A1AF2D7-633D-4427-9DB1-CDA1AE989633",
+          "runningAtAdmission": true,
+          "startUptime": 751.3134905000001,
+          "status": "OBSERVED"
+        },
+        "targetGroupUsableObserved": {
+          "durationMS": 2215.832541666714,
+          "endUptime": 753.5281327916667,
+          "readStartUptime": 753.5255083333334,
+          "receivedUptime": 753.5281965833334,
+          "startUptime": 751.31230025,
+          "status": "OBSERVED"
+        },
+        "transactionWorkFinished": {
+          "durationMS": 2515.666416666704,
+          "endUptime": 753.8279666666667,
+          "jobFinishedUptime": 753.8279666666667,
+          "retainedWorkFinishedUptime": 753.827860125,
+          "startUptime": 751.31230025,
+          "status": "OBSERVED",
+          "successful": true
+        }
+      },
+      "selection": "C0C05600-97F4-4760-8DEC-FB0F609F0CB7",
+      "step": "rapidSelection/2"
+    }
+  ],
+  "schema": 1,
+  "sourceProductStatus": "FAIL",
+  "status": "OBSERVATIONS_ONLY"
+}

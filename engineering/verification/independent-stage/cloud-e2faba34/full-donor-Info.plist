@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Nearpane Independent Stage</string>
+	<key>CFBundleExecutable</key>
+	<string>NearpaneHost</string>
+	<key>CFBundleIconFile</key>
+	<string>Nearpane.icns</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.holdsnow.nearpane.independent-stage-candidate</string>
+	<key>CFBundleName</key>
+	<string>Nearpane Independent Stage</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.2.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>26.0</string>
+	<key>LSMultipleInstancesProhibited</key>
+	<true/>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>在你点击截图后，Riftlet 向已确认的浏览器草稿附加截图，不发送消息。</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>按下收音按钮后，Saytile 使用麦克风生成你的连续文字。</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>在你开启收音后，Saytile 使用本机语音识别生成并修订文字。</string>
+	<key>NearpaneAppIconSHA256</key>
+	<string>8c503980af7fd106c752b58d8b0bd21e885e1dfc654e0b3e3cee84880e636786</string>
+	<key>NearpaneAppIconSourceSHA256</key>
+	<string>0c45f018683689efe118a51812e949718fa8a2c3c3258fdfea1628ad778981b8</string>
+	<key>NearpaneCornerGuardianSHA256</key>
+	<string>1f7e56bdee952a28aeb4e3c5cd5285fdf57b7ea073aa8aafe687335f078d1c08</string>
+	<key>NearpaneDesktopReaderSHA256</key>
+	<string>66f06b1ac86e085bcf8153a723981af8c3aca4ab2019d7c05eb98a6ff11302bd</string>
+	<key>NearpaneDraftGuardSHA256</key>
+	<string>103df531b7cf576c31c9bce64b8e1deb2411c292c5d1606c9f432091b39161a3</string>
+	<key>NearpaneIndependentStageAcceptance</key>
+	<integer>1</integer>
+	<key>NearpaneNativeAcceptanceSchema</key>
+	<integer>2</integer>
+	<key>NearpaneOrdinaryWindowControllerSHA256</key>
+	<string>b220a2d5443b2eddc39a012a4749325be57a1bfa30a9e8d24964ca13a8c9c8be</string>
+	<key>NearpaneSourceRevision</key>
+	<string>e2faba34f41b2968602ae622706f3ea4f570121c</string>
+	<key>NearpaneSpaceActionSHA256</key>
+	<string>6d46b6086799f39dda9adc52d2a93e377959f26002bb0be38048a6a41e60c9f2</string>
+	<key>NearpaneSpacesEngineSHA256</key>
+	<string>7647a92433a66d1449b243a3cb7ad17ff22063f42a1ec03b199e6deb3050e1b0</string>
+	<key>NearpaneStageEngineABI</key>
+	<integer>1</integer>
+	<key>NearpaneStageEngineSourceRevision</key>
+	<string>e2faba34f41b2968602ae622706f3ea4f570121c</string>
+	<key>NearpaneStageEngineSourceState</key>
+	<string>clean</string>
+	<key>NearpaneVisualAssetRevision</key>
+	<string>2026-11-15-v2</string>
+	<key>SUAllowsAutomaticUpdates</key>
+	<false/>
+	<key>SUAutomaticallyUpdate</key>
+	<false/>
+	<key>SUEnableAutomaticChecks</key>
+	<false/>
+	<key>SUEnableJavaScript</key>
+	<false/>
+	<key>SUEnableSystemProfiling</key>
+	<false/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/haohongfei2001-png/nearpane/releases/latest/download/appcast.xml</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
+	<key>SUSignedFeedFailureExpirationInterval</key>
+	<integer>0</integer>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+</dict>
+</plist>

@@ -96,7 +96,7 @@ def verify_tools(tools, archive, channel):
 
 
 def validate_public_release(metadata, expected, source, tag_object):
-    require(metadata.get('draft') is False and metadata.get('prerelease') is False and
+    require(metadata.get('draft') is False and metadata.get('prerelease') is release.R4 and
             metadata.get('tag_name') == release.TAG and metadata.get('target_commitish') == source and
             metadata.get('published_at') and
             metadata.get('html_url') == 'https://github.com/' + REPOSITORY + '/releases/tag/' + release.TAG,
@@ -205,19 +205,25 @@ def validate_feed(path, expected=None):
 def prepare_feed(output, tools, tools_archive, *, candidate=None, acceptance=None):
     require(sys.platform == 'darwin', 'Feed signing requires the authorized macOS Keychain')
     require(not output.exists(), 'Output already exists; preserve the previous signed feed')
+    if release.R4:
+        require(candidate is not None, 'Beta requires an accepted release before advertising a Beta update')
     require((candidate is None) == (acceptance is None), 'Release feed needs both candidate and acceptance')
-    channel = runtime.load_channel_config()
+    channel = runtime.load_channel_config(beta=release.R4)
     report, public = None, None
     if candidate is not None:
         # This reruns the real gate, including all evidence hashes and the new
         # actual automatic-update cycle. Only website readback may remain NOT_RUN.
-        report = release.final_gate(candidate, acceptance, prepublish=True)
-        require(report['decision'] == 'READY_FOR_PUBLIC_READBACK', 'Candidate is not ready for public readback')
+        report = release.final_gate(candidate, acceptance, prepublish=not release.R4)
+        require(report['decision'] == ('GO' if release.R4 else 'READY_FOR_PUBLIC_READBACK'), 'Candidate is not ready for public readback')
         name = f'Nearpane-{release.VERSION}-{release.BUILD}-arm64.zip'
         expected = report['artifacts'].get(name)
         require(expected is not None, 'Final Host archive is absent')
         verify_host_archive(candidate / name, candidate / 'Nearpane.app')
-        public = public_host_asset(report, expected)
+        if release.R4:
+            # The full gate just read the independent Beta tag's DMG and ZIP.
+            public = report["publicHostRelease"]["assets"][name]
+        else:
+            public = public_host_asset(report, expected)
     verify_tools(tools, tools_archive, channel)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='nearpane-signed-feed-', dir=output.parent) as directory:
@@ -245,7 +251,7 @@ def prepare_feed(output, tools, tools_archive, *, candidate=None, acceptance=Non
         if report is not None:
             run_tool(tools, 'sign_update', '--account', account, '--verify', archive, signature)
         receipt = {'format': 1, 'scope': 'signed_feed_preparation_not_publication',
-                   'decision': 'HOLD' if report is None else 'READY_FOR_PUBLIC_READBACK',
+                   'decision': 'HOLD' if report is None else report['decision'],
                    'feedURL': channel['feedURL'], 'feedSHA256': sha(feed), 'feedByteCount': feed.stat().st_size,
                    'itemCount': 0 if report is None else 1, 'signatureVerification': 'PASS',
                    'publicKey': channel['ed25519PublicKey'], 'sparkleVersion': runtime.PIN['version'],
@@ -253,6 +259,11 @@ def prepare_feed(output, tools, tools_archive, *, candidate=None, acceptance=Non
                    'sourceRevision': None if report is None else report['sourceRevision'],
                    'acceptanceSHA256': None if report is None else report['acceptanceSHA256'],
                    'publicHostReadback': public}
+        if release.R4 and report is not None:
+            receipt['r4Qualification'] = report['r4Qualification']
+            receipt['publicModuleRelease'] = report['publicModuleRelease']
+            receipt['publicHostRelease'] = report['publicHostRelease']
+            receipt['publication'] = report['publication']
         output.mkdir(mode=0o700)
         shutil.copyfile(feed, output / 'appcast.xml')
         release.write_json(output / 'appcast-verification.json', receipt)
@@ -265,7 +276,7 @@ def main():
     parser.add_argument('--tools-archive', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--candidate', type=Path, help='Omit for a signed empty HOLD feed')
-    parser.add_argument('--acceptance', type=Path, help='Actual new-candidate 18-gate evidence receipt')
+    parser.add_argument('--acceptance', type=Path, help='Actual acceptance receipt for the selected public release preset')
     args = parser.parse_args()
     result = prepare_feed(args.output.absolute(), args.tools_dir.resolve(), args.tools_archive.absolute(),
                           candidate=args.candidate.resolve() if args.candidate else None,

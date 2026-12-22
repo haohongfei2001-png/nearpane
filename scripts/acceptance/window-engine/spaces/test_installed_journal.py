@@ -54,6 +54,31 @@ class InstalledJournalTests(unittest.TestCase):
         self.assertIsNone(first["fixtureCDHash"])
         self.assertIsNone(first["frame"])
 
+    def test_original_worker_alone_can_return_its_visibility_obligation(self):
+        self.assertEqual(self.issue("owner-visibility-clean"), 0)
+        self.assertEqual(self.issue("owner-visibility-crash"), 91)
+        self.assertEqual(self.issue("owner-visibility-cold"), 0)
+        sealed = str(uuid.uuid4())
+        self.assertEqual(self.issue("owner-visibility-sealed-crash", sealed), 92)
+        self.assertEqual(self.issue("owner-visibility-cold", sealed), 0)
+        records = [json.loads(line) for line in (self.root / f"spaces-owner-visibility-{sealed}.jsonl").read_text().splitlines()]
+        self.assertEqual([r["phase"] for r in records], ["prepared", "dispatchMayHaveOccurred"])
+        self.assertEqual(self.issue("owner-visibility-changed", str(uuid.uuid4())), 0)
+        self.assertEqual(self.issue("owner-visibility-replaced", str(uuid.uuid4())), 0)
+
+    def test_live_worker_distinguishes_sealing_from_the_native_hide_call(self):
+        self.assertEqual(self.issue("owner-visibility-live-unsent"), 0)
+        self.assertFalse((self.root / f"spaces-owner-visibility-{self.nonce}.jsonl").exists())
+        self.assertEqual(self.issue("owner-visibility-live-sent"), 0)
+        self.assertTrue((self.root / f"spaces-owner-visibility-{self.nonce}.jsonl").exists())
+        self.assertEqual(self.issue("owner-visibility-cold"), 0)
+
+    def test_release_hid_requires_a_prior_receiver_and_all_five_stable_inputs(self):
+        self.assertEqual(self.issue("owner-release-hid"), 0)
+
+    def test_owner_surface_census_requires_every_unfiltered_surface_and_matching_inventories(self):
+        self.assertEqual(self.issue("owner-census"), 0)
+
     def test_fullscreen_inventory_corroborates_each_repeated_id_and_preserves_both_entries(self):
         self.assertEqual(self.issue("inventory"), 0)
 

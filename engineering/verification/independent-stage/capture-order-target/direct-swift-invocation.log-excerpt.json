@@ -1,0 +1,34 @@
+{
+  "source": "/tmp/nearpane-pr16-combined-focused.log",
+  "sourceSHA256": "337cc36700e080fe40f0f6e186a10c3e226de2481aac7cfdad2e735871905a28",
+  "totalLines": 273,
+  "ranges": [
+    {
+      "start": 1,
+      "end": 5,
+      "lines": [
+        "Building for debugging...",
+        "[Computing dependencies]",
+        "[Pre-planning 1\u2009/\u2009736]",
+        "[Planning deferred tasks]",
+        "[Starting]"
+      ]
+    },
+    {
+      "start": 264,
+      "end": 273,
+      "lines": [
+        "[647\u2009/\u2009769] NearpaneWindowEngineTests-product",
+        "[652\u2009/\u2009769] NearpaneWindowEngineTests-product",
+        "[654\u2009/\u2009769] NearpaneUI",
+        "[654\u2009/\u2009769] NearpaneCoreTests-product",
+        "[657\u2009/\u2009769] NearpaneWindowEngineTests-product",
+        "/private/tmp/nearpane-pr16-20261129-e070/Package.swift: NearpaneWindowEngineTests-product: clang: error: no such file or directory: '/private/tmp/nearpane-pr16-20261129-e070/.build/window-engine/cargo-target/aarch64-apple-darwin/release/libnearpane_window_engine.a'",
+        "error: Ld /private/tmp/nearpane-pr16-20261129-e070/.build/out/Products/Debug/NearpaneWindowEngineTests.xctest/Contents/MacOS/NearpaneWindowEngineTests normal failed with a nonzero exit code. Command line:     cd /private/tmp/nearpane-pr16-20261129-e070",
+        "    /Library/Developer/CommandLineTools/usr/bin/swiftc -Xlinker -reproducible -target arm64-apple-macos14.0 -Xlinker -bundle -sdk /Library/Developer/CommandLineTools/SDKs/MacOSX27.0.sdk -Xlinker -no_warn_duplicate_libraries -L/private/tmp/nearpane-pr16-20261129-e070/.build/out/Intermediates.noindex/EagerLinkingTBDs/Debug -L/private/tmp/nearpane-pr16-20261129-e070/.build/out/Products/Debug -L/Library/Developer/CommandLineTools/Developer/usr/lib -F/private/tmp/nearpane-pr16-20261129-e070/.build/out/Intermediates.noindex/EagerLinkingTBDs/Debug -F/private/tmp/nearpane-pr16-20261129-e070/.build/out/Products/Debug/PackageFrameworks -F/private/tmp/nearpane-pr16-20261129-e070/.build/out/Products/Debug -Fsystem /Library/Developer/CommandLineTools/Library/Developer/Frameworks -Fsystem /Library/Developer/CommandLineTools/Developer/Library/Frameworks @/private/tmp/nearpane-pr16-20261129-e070/.build/out/Intermediates.noindex/Nearpane.build/Debug/NearpaneWindowEngineTests-p.build/Objects-normal/arm64/NearpaneWindowEngineTests.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path -Xlinker -rpath -Xlinker /private/tmp/nearpane-pr16-20261129-e070/.build/out/Products/Debug/PackageFrameworks -Xlinker -rpath -Xlinker @loader_path/../../.. -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -rpath -Xlinker @loader_path/../Frameworks -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/usr/lib/swift-6.2/macosx -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /private/tmp/nearpane-pr16-20261129-e070/.build/out/Intermediates.noindex/Nearpane.build/Debug/NearpaneWindowEngineTests-p.build/Objects-normal/arm64/NearpaneWindowEngineTests_lto.o -Xclang-linker -rdynamic -Xlinker -no_deduplicate -Xlinker -dependency_info -Xlinker /private/tmp/nearpane-pr16-20261129-e070/.build/out/Intermediates.noindex/Nearpane.build/Debug/NearpaneWindowEngineTests-p.build/Objects-normal/arm64/NearpaneWindowEngineTests_dependency_info.dat -link-objc-runtime -L/Library/Developer/CommandLineTools/usr/lib/swift/macosx -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /private/tmp/nearpane-pr16-20261129-e070/.build/out/Intermediates.noindex/Nearpane.build/Debug/NearpaneWindowEngineTests-p.build/Objects-normal/arm64/NearpaneWindowEngineTests.swiftmodule -framework Foundation -framework AppKit -framework QuartzCore -framework ApplicationServices -framework CoreGraphics -framework CoreFoundation -framework Carbon -framework ImageIO -framework ScreenCaptureKit -framework Security -lobjc /private/tmp/nearpane-pr16-20261129-e070/.build/window-engine/cargo-target/aarch64-apple-darwin/release/libnearpane_window_engine.a -Xlinker -no_adhoc_codesign -o /private/tmp/nearpane-pr16-20261129-e070/.build/out/Products/Debug/NearpaneWindowEngineTests.xctest/Contents/MacOS/NearpaneWindowEngineTests -no-stdlib-rpath",
+        "error: Build failed",
+        "error: fatalError"
+      ]
+    }
+  ]
+}

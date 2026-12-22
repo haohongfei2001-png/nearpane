@@ -1,0 +1,33 @@
+{
+  "activeDisplays": 1,
+  "attempt": "quiet-current-baseline",
+  "created": 0,
+  "currentFullscreen": 1,
+  "currentOrdinary": 0,
+  "dispatchRecheck": {
+    "action": "add",
+    "focusStable": true,
+    "hardwareStable": false,
+    "scopeStable": true
+  },
+  "finalStageManager": "1",
+  "initialStageManager": "1",
+  "outstanding": 0,
+  "privateRawSHA256": {
+    "actions.jsonl": "9a15ebcd111a6ea666cda5f9ba3b119a70e20190a8e5c854e14c2b213dea1016",
+    "context-after.json": "e13a5eef480a01fb0c494dbdcfef0c1c1d6d4bdf2e2039587fe68db136a6a06e",
+    "context-before.json": "1beb5339375049e3ebf03531d27c2c281e640296f8cd83c8310d9e0ffb3af260",
+    "execution.json": "686918504697a962d883245d0bbc1f9cea127dea8f6486f0c6365a59cc543346"
+  },
+  "quietOpening": {
+    "changes": 12,
+    "seconds": 6.7044550409773365
+  },
+  "reason": "physical input, focus or Space changed before system dispatch",
+  "removed": 0,
+  "sameCurrent": true,
+  "sameFocus": true,
+  "sameInventory": true,
+  "sameOrdinary": true,
+  "sameTopology": true
+}

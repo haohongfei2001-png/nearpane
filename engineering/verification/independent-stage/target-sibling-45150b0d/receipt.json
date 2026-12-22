@@ -1,0 +1,190 @@
+{
+  "source": "45150b0db0bc265fc2b48a6f926e82e2456ce51b",
+  "host": "Mac17,3",
+  "build": "26A428",
+  "sip": "enabled",
+  "candidateSHA256": "9cd7fc8e659eaea6fe73520b35fcc1a134849cad0d7874e999a9498cbafbfb9f",
+  "candidateCDHash": "a119d180d9a27c4951a2bc148c5ac1c7419ac96f",
+  "engineArchiveSHA256": "c669979155d65122aa5992f8c0851a106c5383303aef3b8fe452b0b8dabd700f",
+  "productPath": "NATURAL_SIBLING_APPLICATION_ICON_OBSERVED",
+  "standaloneTileRemoval": "NOT_OBSERVED",
+  "fixtureOwner": {
+    "pid": 85942,
+    "birth": 1796052172931228
+  },
+  "windows": [
+    129507,
+    129509
+  ],
+  "dockPresentation": "originalApplicationIcon",
+  "totalSamples": 116,
+  "observedNativeBeforeRetirement": 6,
+  "observedRemoved": 103,
+  "ticket": {
+    "confirmed": true,
+    "intent": "f9db4753-03b5-4b06-b373-4eb77c864cb6",
+    "epoch": 1,
+    "start": 1016716.2983432501,
+    "deadline": 1016719.2983432501,
+    "hideEnd": 1016717.0458082084,
+    "readbackEnd": 1016717.0493924167,
+    "postReadbacks": [
+      1016717.0827469167,
+      1016717.1321795001
+    ]
+  },
+  "twoCompleteConfirmationsFromInputMS": 1761.089,
+  "siblingInput": {
+    "after": {
+      "a0AXMin": false,
+      "a0HomeListed": false,
+      "a0Spaces": [
+        7449
+      ],
+      "a0Surface": {
+        "cgSurface": "originalCGFrame",
+        "confirmed": true,
+        "onscreen": false,
+        "originalAXFrame": true,
+        "reverseMatches": 1
+      },
+      "a1AXMin": false,
+      "a1Spaces": [
+        7442
+      ],
+      "a1Surface": {
+        "cgSurface": "originalCGFrame",
+        "confirmed": true,
+        "onscreen": true,
+        "originalAXFrame": true,
+        "reverseMatches": 1
+      },
+      "birth": 1796052172931228,
+      "dockApplicationMode": true,
+      "dockBirth": 1794786957587871,
+      "end": 1016722.8975973751,
+      "fixture": {
+        "a0Count": 0,
+        "a0Key": false,
+        "a0Main": false,
+        "a0Mini": false,
+        "a1Count": 1,
+        "a1Key": true,
+        "a1Main": true,
+        "a1Mini": false,
+        "active": true,
+        "appCount": 1,
+        "command": 2,
+        "marker": 5643010336129563382,
+        "unassignedCount": 0,
+        "uptime": 1016722.8675894167
+      },
+      "frontClose": 129509,
+      "frontOpen": 129509,
+      "homeCurrent": true,
+      "naturalNative": false,
+      "originalApplicationDockItems": 1,
+      "originalDockTileCount": 0,
+      "originalReceivers": true,
+      "pid": 85942,
+      "removedFromDock": true,
+      "siblingFocused": true,
+      "start": 1016722.8859132917
+    },
+    "before": {
+      "a0AXMin": false,
+      "a0HomeListed": false,
+      "a0Spaces": [
+        7449
+      ],
+      "a0Surface": {
+        "cgSurface": "originalCGFrame",
+        "confirmed": true,
+        "onscreen": false,
+        "originalAXFrame": true,
+        "reverseMatches": 1
+      },
+      "a1AXMin": false,
+      "a1Spaces": [
+        7442
+      ],
+      "a1Surface": {
+        "cgSurface": "originalCGFrame",
+        "confirmed": true,
+        "onscreen": true,
+        "originalAXFrame": true,
+        "reverseMatches": 1
+      },
+      "birth": 1796052172931228,
+      "dockApplicationMode": true,
+      "dockBirth": 1794786957587871,
+      "end": 1016722.4971308334,
+      "fixture": {
+        "a0Count": 0,
+        "a0Key": false,
+        "a0Main": false,
+        "a0Mini": false,
+        "a1Count": 0,
+        "a1Key": true,
+        "a1Main": true,
+        "a1Mini": false,
+        "active": true,
+        "appCount": 0,
+        "command": 2,
+        "marker": 5643010336129563382,
+        "unassignedCount": 0,
+        "uptime": 1016722.4683684584
+      },
+      "frontClose": 129509,
+      "frontOpen": 129509,
+      "homeCurrent": true,
+      "naturalNative": false,
+      "originalApplicationDockItems": 1,
+      "originalDockTileCount": 0,
+      "originalReceivers": true,
+      "pid": 85942,
+      "removedFromDock": true,
+      "siblingFocused": true,
+      "start": 1016722.4841307084
+    },
+    "bystanderUnaffected": true,
+    "confirmed": true,
+    "posted": 1016722.5056784584,
+    "sent": true
+  },
+  "restoreByHeldGroupButton": true,
+  "originalWorkerReturned": true,
+  "allReturnedWorkers": 2,
+  "fixtureExit": [
+    {
+      "exit": 0,
+      "command": "ownedWindowQuit"
+    },
+    {
+      "exit": 0,
+      "command": "ownedWindowQuit"
+    }
+  ],
+  "outerDesktopReturn": {
+    "stageRestoredBeforeDesktopReturn": true,
+    "desktopCleanup": {
+      "topologyRestored": true,
+      "focusRestored": false,
+      "originalCurrent": 4,
+      "cleanupCurrent": 4,
+      "originalOrderRestored": true,
+      "preservedLatestOrder": true,
+      "retainedUserSelectedSpace": false,
+      "created": 1,
+      "removed": 1,
+      "outstanding": [],
+      "errors": []
+    },
+    "inventoryRestored": true,
+    "ordinaryRestored": true,
+    "completeManagedDisplayRestored": true,
+    "currentRestored": true,
+    "originalAndFinalFocusEqual": false
+  },
+  "qualificationGranted": false
+}

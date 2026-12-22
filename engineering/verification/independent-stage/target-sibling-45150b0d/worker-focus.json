@@ -1,0 +1,87 @@
+[
+  {
+    "event": "spacesMinimizedSiblingFocus",
+    "pid": 85942,
+    "birth": 1796052172931228,
+    "original": 129507,
+    "sibling": 129509,
+    "frontPID": 85942,
+    "frontBirth": 1796052172931228,
+    "actualFocus": 129509,
+    "disposition": 1
+  },
+  {
+    "event": "spacesMinimizedSiblingFocus",
+    "pid": 85942,
+    "birth": 1796052172931228,
+    "original": 129507,
+    "sibling": 129509,
+    "frontPID": 85942,
+    "frontBirth": 1796052172931228,
+    "actualFocus": 129509,
+    "disposition": 1
+  },
+  {
+    "event": "spacesMinimizedSiblingFocus",
+    "pid": 85942,
+    "birth": 1796052172931228,
+    "original": 129507,
+    "sibling": 129509,
+    "frontPID": 85942,
+    "frontBirth": 1796052172931228,
+    "actualFocus": 129507,
+    "disposition": 2
+  },
+  {
+    "event": "spacesMinimizedSiblingFocus",
+    "pid": 85942,
+    "birth": 1796052172931228,
+    "original": 129507,
+    "sibling": 129509,
+    "frontPID": 85942,
+    "frontBirth": 1796052172931228,
+    "actualFocus": 129507,
+    "disposition": 2
+  },
+  {
+    "event": "spacesMinimizedSiblingFocus",
+    "pid": 85942,
+    "birth": 1796052172931228,
+    "original": 129507,
+    "sibling": 129509,
+    "frontPID": 85942,
+    "frontBirth": 1796052172931228,
+    "actualFocus": 129507,
+    "disposition": 2
+  },
+  {
+    "event": "spacesMinimizedSiblingRaise",
+    "pid": 85942,
+    "birth": 1796052172931228,
+    "original": 129507,
+    "sibling": 129509,
+    "axError": 0
+  },
+  {
+    "event": "spacesMinimizedSiblingFocus",
+    "pid": 85942,
+    "birth": 1796052172931228,
+    "original": 129507,
+    "sibling": 129509,
+    "frontPID": 85942,
+    "frontBirth": 1796052172931228,
+    "actualFocus": 129509,
+    "disposition": 1
+  },
+  {
+    "event": "spacesMinimizedSiblingFocus",
+    "pid": 85942,
+    "birth": 1796052172931228,
+    "original": 129507,
+    "sibling": 129509,
+    "frontPID": 85942,
+    "frontBirth": 1796052172931228,
+    "actualFocus": 129509,
+    "disposition": 1
+  }
+]

@@ -60,6 +60,9 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 |---|---|---|---|
 | P1（Beta） | **NP-WINDOW-PREVIEW-STREAM-001** | 八窗口原生场景曾通过，但此前出现 7/8 活动流和首帧缺失；仍需重复压力验收确认瞬态与资源清理修复。 | 保留八个真实窗口，逐窗核对实时帧、身份、尺寸、启动失败、首帧超时及后续变化。 |
 | P1（Beta） | **NP-R4-LYRIC-VIEWPORT-001** | 八工作组压力场景中音乐板进度控件缺失，精确 content bounds 与根因尚未确定。 | 在同一原生场景记录滚动前后内容边界、控件矩形和播放器状态；不得弱化断言或删除压力场景。 |
+| P1（Beta） | **NP-R4-RESTART-001** | [原生回放](https://github.com/haohongfei2001-png/nearpane/actions/runs/48873133379)在崩溃归还后未完成同资料重启切换。[019 合入首测](https://github.com/haohongfei2001-png/nearpane/actions/runs/51024102311)首个目标和焦点核实，待办已落盘但 AX 返回错误。 | [c0415761 复验](https://github.com/haohongfei2001-png/nearpane/actions/runs/51031057199/attempts/2)已通过待办单次变更、原资料重启、新窗、关闭、应用退出和冷预览。[02e46dbb](https://github.com/haohongfei2001-png/nearpane/actions/runs/51052918379) 全流程成功。[954f521d](https://github.com/haohongfei2001-png/nearpane/actions/runs/51060660718/attempts/1) 重启后首次 LAUNCH 返回 UNKNOWN/Readback (217)，未接管用户窗口，焦点仍在原窗口。补充仅探测窗的单次只读复核，保留原失败原因。尚未证实 217 的具体读取位置。[51da2c6e](https://github.com/haohongfei2001-png/nearpane/actions/runs/51074968232/attempts/4) 在崩溃注入前启动清理返回 UNKNOWN/Cleanup (225)，未杀进程，后续回收确认归零。探测窗关闭后双读单独限时 650 ms，实际 Space 写入限时不变。慢读和永不确认测试通过，225 确切来源和实机重启待复验。 |
+| P1（Beta） | **NP-R4-ORDER-001** | [d557fcd1](https://github.com/haohongfei2001-png/nearpane/actions/runs/51042927734/attempts/1) 拆组后位置、可见性与焦点吻合，目录读取进程在第 213 次请求校验时退出，触发接管和二次选择，原操作无法确认。 | 预览让行已预留的管理请求，迟到和重复请求在进程通信前拦截。[02e46dbb 复验](https://github.com/haohongfei2001-png/nearpane/actions/runs/51052918379)原生产品链通过，继续观察后台预览并发。 |
+| P1（Beta） | **NP-R4-SWITCH-001** | [c0415761](https://github.com/haohongfei2001-png/nearpane/actions/runs/51031057199/attempts/2) 全流程 22 次和混合 15 次，目标组可用中位 828/816 ms，P95 2101/2260 ms，未达目标。此为云端物理轮询上界，非画面呈帧。 | [02e46dbb](https://github.com/haohongfei2001-png/nearpane/actions/runs/51052918379) 和 [51da2c6e](https://github.com/haohongfei2001-png/nearpane/actions/runs/51074968232/attempts/4) 各完成 24+15 次，整组确认中位分别为 787/651 和 1216/883 ms，后者常规首次 7731 ms，跨机器和场景波动大，不能视作稳定提速。单独核对原生分屏归还、桌面手势和实际首帧。 |
 
 ## 3. 已验证范围与明确边界
 
@@ -80,6 +83,7 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 - **NP-010-NOTE-UNDO-001**　第 36 批按撤销时拼音尚未上屏。[后续已提交输入对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/48832817004/artifacts/16549192293)在 macOS 26.7.2 arm64、132 工程包 `1dc6528` 打开查找，仓库→侧栏→仓库三次撤销和重做均还原预期全文，双面 15 次读回一致，重开后 1,892 字符相同。拼音组合中跨窗切换仍需独立观察。第 70 批在正式签名/公证 Stable 0.0.13（133，源码 `405fd899283e47745b845076f3f5529ff9565a0b`，公开 ZIP SHA-256 `6ef1d07ac8f8dcbb2eea01c78b57ca2f07ed328d151c51b801366abbadf1a346`，macOS 26.7.3 arm64）补得[跨仓库/侧栏撤销分组证据](https://github.com/haohongfei2001-png/nearpane/actions/runs/49076617422/artifacts/16661275923)：用程序化 CGEvent 鼠标经系统命中与候选 PID 验证后分别聚焦侧栏 `quick-notes-editor` 与仓库 `notebook-editor-document` 并实际输入两段令牌后，从侧栏撤销使双面同时回到第一段、重做使双面同时恢复第二段；另在仓库双面同步、侧栏双面同步、仅仓库单面三种输入路径中均只需一次撤销便恢复各自基线。由此把“共享撤销历史、跨表面撤销/重做与单次输入分组”在正式包上的状态提升为已确认；输入法组合态进行中切换窗口仍为待验证边界，不据此整体关闭本项。
 - **NP-STAGE-MANAGER-AVOIDANCE-001：** 同侧系统缩略图实际点击与应用切换已有 10/10 证据；132 本轮台前调度开关未开启，不重开已验证范围，也不扩大为所有副屏和锚点均已覆盖。
 - **NP-FEEDBACK-001：** 所有者已明确暂缓全面迁移；现有离线协议检查不等于真实网络投递与接收端端到端通过。没有真实用户反馈记录被发送。
+- **R4 同步 0.0.19 的焦点观察**　12 月 22 日 Mac 全量回归中，普通及全屏工具面板各有一次新增待办已创建、键盘焦点未到新记录（TaskAdditionFocusTests.swift:482）。两轮定向复验与整套复验通过。保留这次间歇性失败，未据此认定丢失输入或已解决。
 - **第 36 批的待办新增观察：** 一次清空查询后点击新增，1.204 秒内未读到新 UUID；相邻轮次成功，但该轮缺少当时焦点和画面证据。作为待验证观察保留，不先创建新缺陷，也不推断数据丢失。
 
 ## 5. 当前候选、发行和巡检基线

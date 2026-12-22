@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "baseCommit": "8ce0cf24cffe4ad0d962b497f1aaf2849450eebb",
+  "qualificationGranted": false,
+  "files": [
+    {
+      "file": "target-tests.log.gz",
+      "kind": "original-target",
+      "rawBytes": 532685,
+      "rawSHA256": "41dab80f2b164c1b4c37a979f9ce4667a36c26e56785ee26fe1b40d516fccc02",
+      "storedBytes": 40912,
+      "storedSHA256": "cad51863b1a1f4abbe0578a94e786cda3bd2f15ec9bc9160d832720073ae4f66"
+    },
+    {
+      "file": "target-tests.xml",
+      "kind": "original-target",
+      "rawBytes": 65728,
+      "rawSHA256": "b2d089f900881939d8c21e4b54fa302a485f9a5cbe1e0ddcdb2476216bceb5d8",
+      "storedBytes": 65728,
+      "storedSHA256": "b2d089f900881939d8c21e4b54fa302a485f9a5cbe1e0ddcdb2476216bceb5d8"
+    },
+    {
+      "file": "target-receipt.json",
+      "kind": "original-target",
+      "rawBytes": 4208,
+      "rawSHA256": "666ab4694ed31b1b7f5ab5574f5824891c61bdfb2be912e4ce6258f0814e67cb",
+      "storedBytes": 4208,
+      "storedSHA256": "666ab4694ed31b1b7f5ab5574f5824891c61bdfb2be912e4ce6258f0814e67cb"
+    },
+    {
+      "file": "fixture-build.log",
+      "kind": "original-target",
+      "rawBytes": 0,
+      "rawSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "storedBytes": 0,
+      "storedSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "source-manifest.json",
+      "kind": "original-target",
+      "rawBytes": 1241,
+      "rawSHA256": "9a61ed7abff4cfd4a6cadf43f168640e0d433262fd9826d1547a4caf5364d68c",
+      "storedBytes": 1241,
+      "storedSHA256": "9a61ed7abff4cfd4a6cadf43f168640e0d433262fd9826d1547a4caf5364d68c"
+    },
+    {
+      "file": "README.md",
+      "kind": "derived",
+      "rawBytes": 5128,
+      "rawSHA256": "8c0d9aa494ff9a496da688bf686901c04d91f2d5f1e16e07de1ba9e7085271ea",
+      "storedBytes": 5128,
+      "storedSHA256": "8c0d9aa494ff9a496da688bf686901c04d91f2d5f1e16e07de1ba9e7085271ea"
+    },
+    {
+      "file": "commands.md",
+      "kind": "derived",
+      "rawBytes": 1671,
+      "rawSHA256": "2cf8e77df15ddbdda0d9a4f34fb4480e42fc47311f26af6394ba4907a1bc1698",
+      "storedBytes": 1671,
+      "storedSHA256": "2cf8e77df15ddbdda0d9a4f34fb4480e42fc47311f26af6394ba4907a1bc1698"
+    }
+  ],
+  "totalTests": 393,
+  "passed": 392,
+  "skipped": 1,
+  "failures": 0,
+  "errors": 0,
+  "fixtureCompiled": true,
+  "fixtureLaunched": false
+}

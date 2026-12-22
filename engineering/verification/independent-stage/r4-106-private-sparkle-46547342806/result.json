@@ -1,0 +1,23 @@
+{
+  "artifact": {
+    "id": 15439770875,
+    "sha256": "50db7bd2b069a45a205b37ebb222a3e85cbd6807a6d16b645b3b6b141150624b"
+  },
+  "harness": "0532ec0265802efde0ded018e09802d325b2c930",
+  "job": 142301467437,
+  "observation": "The newly signed lower Host and RSS digest in the original stopped profile match the exact renewal. The ready-stage timeout preceded RSS expiry by 189 seconds. No kernel-bound live/management window sample was emitted for the lower Host before timeout. No prepared-update or Sparkle replacement proof.",
+  "originalFixture": 815081155,
+  "privateDraft": 464108058,
+  "renewedFixture": 815113131,
+  "run": 46547342806,
+  "scope": "private Sparkle application update",
+  "signedRSS": 815075192,
+  "status": "HOLD",
+  "target": 815046772,
+  "timingUTC": {
+    "seedOriginalNormalExit": "00:43:32",
+    "signedBuild100Profile": "00:44:12",
+    "signedRSSExpires": "00:48:13",
+    "timeout": "00:45:04"
+  }
+}

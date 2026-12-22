@@ -1,0 +1,24 @@
+{
+  "sourcePath": "/tmp/nearpane-pr16-minimized-physical-ci.log",
+  "sourceSHA256": "af24aafdf3db2e81e5da6e4a52f99bcf3c534721a788a993ea2f48b57fc6da23",
+  "sourceBytes": 9803,
+  "sourceLines": 268,
+  "oneBasedInclusive": true,
+  "segments": [
+    {
+      "startLine": 1,
+      "endLine": 8,
+      "text": "warning: multiple associated items are never used\n   --> src/corner/geometry.rs:62:18\n    |\n55  | impl Rect {\n    | --------- associated items in this implementation\n...\n62  |     pub const fn from_parts(origin: Point, size: Size) -> Self {\n    |                  ^^^^^^^^^^\n"
+    },
+    {
+      "startLine": 238,
+      "endLine": 268,
+      "text": "448 |             finalInventoryMatches = finalInventory == inventory as NSArray\n449 |             guard finalInventoryMatches == true else {\n[6/12] Compiling NearpaneOrdinaryWindowRuntime StageHostWindow.swift\n[6/14] Write Objects.LinkFileList\n[7/15] Linking NearpaneOrdinaryWindowController\n[8/15] Applying NearpaneOrdinaryWindowController\n[10/19] Compiling NearpaneOrdinaryWindowControllerTests StageHostMinimizedPhysicalReadTests.swift\n/private/tmp/nearpane-pr16-20261129-e070/Tests/NearpaneOrdinaryWindowControllerTests/StageHostMinimizedPhysicalReadTests.swift:42:36: error: ambiguous use of 'infinity'\n40 |             { $0.pid = nil }, { $0.pid = 78 }, { $0.number = nil }, { $0.number = 102 },\n41 |             { $0.frame = nil }, { $0.frame = .init(x: 40, y: 60, width: 0, height: 300) },\n42 |             { $0.frame = .init(x: .infinity, y: 60, width: 500, height: 300) },\n   |                                    `- error: ambiguous use of 'infinity'\n43 |             { $0.minimized = nil }, { $0.minimized = false },\n44 |             { $0.descriptions = nil }, { $0.descriptions = [[:]] },\n\nCoreFoundation.CGFloat.infinity:2:19: note: found this candidate in module 'CoreFoundation'\n1 | struct CGFloat {\n2 | public static var infinity: CGFloat { get }}\n  |                   `- note: found this candidate in module 'CoreFoundation'\n3 | \n\nSwift.Double.infinity:2:30: note: found this candidate in module 'Swift'\n1 | struct Double {\n2 | @inlinable public static var infinity: Double { get }}\n  |                              `- note: found this candidate in module 'Swift'\n3 | \n[11/19] Emitting module NearpaneOrdinaryWindowControllerTests\n[12/19] Compiling NearpaneOrdinaryWindowControllerTests StageWindowInventoryDiagnosticTests.swift\n[13/19] Compiling NearpaneOrdinaryWindowControllerTests StageWindowReturnTests.swift\nwarning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.\nerror: fatalError\n"
+    },
+    {
+      "startLine": 242,
+      "endLine": 251,
+      "text": "[7/15] Linking NearpaneOrdinaryWindowController\n[8/15] Applying NearpaneOrdinaryWindowController\n[10/19] Compiling NearpaneOrdinaryWindowControllerTests StageHostMinimizedPhysicalReadTests.swift\n/private/tmp/nearpane-pr16-20261129-e070/Tests/NearpaneOrdinaryWindowControllerTests/StageHostMinimizedPhysicalReadTests.swift:42:36: error: ambiguous use of 'infinity'\n40 |             { $0.pid = nil }, { $0.pid = 78 }, { $0.number = nil }, { $0.number = 102 },\n41 |             { $0.frame = nil }, { $0.frame = .init(x: 40, y: 60, width: 0, height: 300) },\n42 |             { $0.frame = .init(x: .infinity, y: 60, width: 500, height: 300) },\n   |                                    `- error: ambiguous use of 'infinity'\n43 |             { $0.minimized = nil }, { $0.minimized = false },\n44 |             { $0.descriptions = nil }, { $0.descriptions = [[:]] },\n"
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+{
+  "status": "INCOMPLETE",
+  "sharedSteps": [],
+  "controlledImprovementClaim": false,
+  "allFourCleanupGatesConfirmed": true,
+  "fixtureOnlyFailures": 0,
+  "runs": [
+    {
+      "ordinal": 1,
+      "label": "A",
+      "revision": "bfbef9102d5edd5fe235aa8aff0b8afa49200240",
+      "directory": "01-A-bfbef910",
+      "productStatus": "FAIL",
+      "productReason": "incomplete",
+      "physicalSamples": 10,
+      "conventionalMedianMS": 2015.856499999927,
+      "nearestRankSummary": {
+        "max": 6243.90937499993,
+        "measurement": "R4 press to two matching physical readbacks",
+        "p50": 1990.5154166665397,
+        "p95": 6243.90937499993,
+        "samples": 10
+      },
+      "cleanupGate": {
+        "confirmed": true,
+        "failures": [],
+        "ledgers": [
+          {
+            "path": "product/profile/Nearpane/stage-visibility-v1.json",
+            "sha256": "7b9cb31f49ea69234d8619bdc05b9c6ee9b7b57c9fe33425699cf2257b86057c"
+          }
+        ]
+      },
+      "classification": "product-path failure; workspace preparation READY",
+      "firstMaterialFailure": "Ten double-confirmed singleton switches, then combined group stack rejection.",
+      "hostSourceLines": [
+        4101
+      ]
+    },
+    {
+      "ordinal": 2,
+      "label": "B",
+      "revision": "e2faba34f41b2968602ae622706f3ea4f570121c",
+      "directory": "02-B-e2faba34",
+      "productStatus": "FAIL",
+      "productReason": "incomplete",
+      "physicalSamples": 10,
+      "conventionalMedianMS": 3986.747249999894,
+      "nearestRankSummary": {
+        "max": 7871.891000000005,
+        "measurement": "R4 press to two matching physical readbacks",
+        "p50": 3970.577833333209,
+        "p95": 7871.891000000005,
+        "samples": 10
+      },
+      "cleanupGate": {
+        "confirmed": true,
+        "failures": [],
+        "ledgers": [
+          {
+            "path": "product/profile/Nearpane/stage-visibility-v1.json",
+            "sha256": "1849ad4d95f16317a2d717332e125b5a763e6bb5d554ae270d965198183b5acf"
+          }
+        ]
+      },
+      "classification": "product-path failure; workspace preparation READY",
+      "firstMaterialFailure": "Ten double-confirmed singleton switches, then combined group stack rejection.",
+      "hostSourceLines": [
+        4667
+      ]
+    },
+    {
+      "ordinal": 3,
+      "label": "B",
+      "revision": "e2faba34f41b2968602ae622706f3ea4f570121c",
+      "directory": "03-B-e2faba34",
+      "productStatus": "FAIL",
+      "productReason": "R4SwitchReadbackFailed",
+      "physicalSamples": 0,
+      "conventionalMedianMS": null,
+      "nearestRankSummary": null,
+      "cleanupGate": {
+        "confirmed": true,
+        "failures": [],
+        "ledgers": [
+          {
+            "path": "product/profile/Nearpane/stage-visibility-v1.json",
+            "sha256": "7b9cb31f49ea69234d8619bdc05b9c6ee9b7b57c9fe33425699cf2257b86057c"
+          }
+        ]
+      },
+      "classification": "product-path failure; workspace preparation READY",
+      "firstMaterialFailure": "8 second original physical deadline expired after first HIDE; window247 still visible at final external read. Closing-roster rejection occurred after shutdown began.",
+      "hostSourceLines": [
+        128,
+        132,
+        237,
+        425,
+        450,
+        457,
+        461
+      ]
+    },
+    {
+      "ordinal": 4,
+      "label": "A",
+      "revision": "bfbef9102d5edd5fe235aa8aff0b8afa49200240",
+      "directory": "04-A-bfbef910",
+      "productStatus": "FAIL",
+      "productReason": "incomplete",
+      "physicalSamples": 10,
+      "conventionalMedianMS": 3847.570625000003,
+      "nearestRankSummary": {
+        "max": 6182.5984166666785,
+        "measurement": "R4 press to two matching physical readbacks",
+        "p50": 3767.155541666625,
+        "p95": 6182.5984166666785,
+        "samples": 10
+      },
+      "cleanupGate": {
+        "confirmed": true,
+        "failures": [],
+        "ledgers": [
+          {
+            "path": "product/profile/Nearpane/stage-visibility-v1.json",
+            "sha256": "7b9cb31f49ea69234d8619bdc05b9c6ee9b7b57c9fe33425699cf2257b86057c"
+          }
+        ]
+      },
+      "classification": "product-path failure; workspace preparation READY",
+      "firstMaterialFailure": "Ten double-confirmed singleton switches, then combined group stack rejection.",
+      "hostSourceLines": [
+        4072
+      ]
+    }
+  ],
+  "interpretation": "ABBA completed its four attempts, not four complete successful product runs. Missing all third-run samples makes the shared controlled sample set empty. Do not select only a favorable pair or impute missing observations."
+}

@@ -1,0 +1,88 @@
+{
+  "run": 46509479323,
+  "head": "affcb1f373f9820173ab33890380b8b8d4310260",
+  "conclusion": "failure",
+  "scope": "hosted fixture only",
+  "qualificationGranted": false,
+  "nativeFullscreen": "NOT_RUN",
+  "reason": "original fixture fullscreen field serialized as JSON integer and strict CFBoolean reader declined",
+  "ownerFullscreenJSONValue": 0,
+  "entryRequests": 0,
+  "exitRequests": 0,
+  "engineCreated": false,
+  "originalHomeAndInventoryReturned": true,
+  "files": [
+    {
+      "original": "summary.json",
+      "file": "summary.json.gz",
+      "sha256": "07b362b54e8d0ce748628c1448cd8f27c367fe3dbe471b1f517abe2407fa895c",
+      "size": 7614
+    },
+    {
+      "original": "runtime/config.json",
+      "file": "runtime-config.json",
+      "sha256": "63f714306a1fe3a39c6d00c00d83a105951aad71e376f10cd5913ec9f59b0309",
+      "size": 2316
+    },
+    {
+      "original": "runtime/summary.json",
+      "file": "runtime-summary.json.gz",
+      "sha256": "353b6c449cc5fdbf49920b006d625d7fed998720f88603da8a3cdfd4a019229a",
+      "size": 6691
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "file": "runtime-engine-result.json",
+      "sha256": "c02e7e825536aec8ccd4b1c3214ddf8f746a5121346c7f93a1325ea974c0bf8b",
+      "size": 3881
+    },
+    {
+      "original": "runtime/engine.json",
+      "file": "runtime-engine.json",
+      "sha256": "345bdfb721d4c8417010ae41261ecd3527e5a3ad0e95cfb6d0a6b538cbd20b56",
+      "size": 92
+    },
+    {
+      "original": "runtime/engine.log",
+      "file": "runtime-engine.log.gz",
+      "sha256": "e3614ff437b0c8fee31cc8af6ddd745b26ff878e46d1fed646e8319f83164bcc",
+      "size": 6248
+    },
+    {
+      "original": "runtime/engine.stderr.log",
+      "file": "runtime-engine.stderr.log.gz",
+      "sha256": "68cedec78c502c5c300f12fc2befd8be1be7e2591b27dcc9521970fe372fb23f",
+      "size": 7380
+    },
+    {
+      "original": "runtime/FixtureA/state.json",
+      "file": "runtime-FixtureA-state.json",
+      "sha256": "7b8b2365e546d3cf79630717ae0317071388b4db379a4b8986175b860f06e00b",
+      "size": 861
+    },
+    {
+      "original": "runtime/FixtureB/state.json",
+      "file": "runtime-FixtureB-state.json",
+      "sha256": "48b9e48241cb9f9a5b3ef04a7d5e67b39a2d50819fd225b6187c155e9c907bbd",
+      "size": 643
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "file": "runtime-fixture-cleanup.json",
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198",
+      "size": 117
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "file": "runtime-ci-workspace-prepare-receipt.json",
+      "sha256": "90b60d08661c05dfe3a5bc4f0e38dfc5cce6cfb3ff8bfb63d395b4f79f52e1ae",
+      "size": 591
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "file": "runtime-ci-workspace-cleanup-receipt.json",
+      "sha256": "ad2f9191fb444b33927823b58704788fcccee0bef11f5633fc9883e3a0c56308",
+      "size": 579
+    }
+  ]
+}

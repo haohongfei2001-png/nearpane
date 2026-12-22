@@ -1,0 +1,335 @@
+{
+  "schema": 1,
+  "revision": "0c42d9ad2d2795b6e2992d136957c8ef0921e781",
+  "qualificationGranted": false,
+  "moves": [
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 136,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 79,
+        "pid": 60405,
+        "target": 32,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 4.038,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 68.548
+      }
+    },
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 218,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 79,
+        "pid": 60405,
+        "target": 12,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 68.574,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 145.357
+      }
+    },
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 385,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 56,
+        "pid": 59284,
+        "target": 33,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 32.161,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 82.309
+      }
+    },
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 469,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 57,
+        "pid": 59325,
+        "target": 34,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 16.173,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 39.211
+      }
+    },
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 621,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 56,
+        "pid": 59284,
+        "target": 12,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 22.281,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 69.734
+      }
+    },
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 716,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 54,
+        "pid": 59284,
+        "target": 35,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 7.976,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 55.775
+      }
+    },
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 878,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 57,
+        "pid": 59325,
+        "target": 12,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 35.995,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 48.015
+      }
+    },
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 993,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 56,
+        "pid": 59284,
+        "target": 36,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 12.232,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 62.104
+      }
+    },
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 1145,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 54,
+        "pid": 59284,
+        "target": 12,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 36.854,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 85.014
+      }
+    },
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 1250,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 57,
+        "pid": 59325,
+        "target": 37,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 9.263,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 32.645
+      }
+    },
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 1412,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 56,
+        "pid": 59284,
+        "target": 12,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 31.431,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 50.819
+      }
+    },
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 1507,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 54,
+        "pid": 59284,
+        "target": 38,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 10.494,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 55.353
+      }
+    },
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 1659,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 57,
+        "pid": 59325,
+        "target": 12,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 11.039,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 54.861
+      }
+    },
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 1754,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 56,
+        "pid": 59284,
+        "target": 39,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 37.206,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 74.209
+      }
+    },
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 1906,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 54,
+        "pid": 59284,
+        "target": 12,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 21.407,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 60.52
+      }
+    },
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 2001,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 57,
+        "pid": 59325,
+        "target": 40,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 32.972,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 48.238
+      }
+    },
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 2067,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 56,
+        "pid": 59284,
+        "target": 12,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 1.463,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 51.784
+      }
+    },
+    {
+      "worker": "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl",
+      "line": 2096,
+      "record": {
+        "event": "spacesMoveConfirmation",
+        "window": 57,
+        "pid": 59325,
+        "target": 12,
+        "completed": true,
+        "finalStage": "completed",
+        "acknowledgementMS": 25.846,
+        "acknowledgementBudgetMS": 120.0,
+        "confirmationBudgetMS": 650.0,
+        "fullViewAttempts": 2,
+        "positiveFullViews": 2,
+        "durationMS": 84.303
+      }
+    }
+  ],
+  "hostTraceFile": "full-product.stderr.log.gz",
+  "workerFiles": {
+    "spaces-worker-5fcc57ed-d4f1-4865-b781-e6fe33d32baf.jsonl": "full-worker-1.jsonl.gz"
+  }
+}

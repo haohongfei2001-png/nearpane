@@ -20,7 +20,8 @@ struct PanelSizeLayout {
           trayImageCount: Int = 0,
           favoriteButtonCount: Int = 0, enabledButtonCount: Int = 0,
           showsActiveOverflowButton: Bool = false,
-          buttonBoardExpanded: Bool = false, captureSessionActive: Bool = false, usesDualSurface: Bool = false) {
+          buttonBoardExpanded: Bool = false, captureSessionActive: Bool = false, usesDualSurface: Bool = false,
+          usage: SidebarUsageState = .init()) {
         guard let full = settings.panel(on: screen, fallbackEdge: edge) else { return nil }
         referenceHeight = full.height
         referenceWidth = full.width
@@ -29,7 +30,9 @@ struct PanelSizeLayout {
         let maximum = horizontal ? full.width : full.height
         if usesDualSurface {
             let composition = DualSurfaceLayout(width: full.width, height: full.height,
-                settings: settings, content: content, enabledModuleIDs: toolOrder,
+                // The enabled content list also contains ambient music. Only
+                // selector entries take space on the button board.
+                settings: settings, content: content, enabledModuleIDs: toolOrder.filter(DualSurfacePolicy.hasButton),
                 favoriteButtonCount: favoriteButtonCount, activeModuleID: activeModuleID,
                 overflowExpanded: buttonBoardExpanded, showsActiveOverflowButton: showsActiveOverflowButton,
                 captureSessionActive: captureSessionActive,
@@ -37,7 +40,10 @@ struct PanelSizeLayout {
                 trayFeedbackHeight: trayFeedbackHeight, fileRows: fileRows,
                 fileFeedbackHeight: fileFeedbackHeight, lyricsHeight: lyricsHeight,
                 notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight,
-                voiceMinimumHeight: voiceMinimumHeight, edge: selectedEdge, spaceCount: spaceCount,
+                voiceMinimumHeight: voiceMinimumHeight,
+                // 0.0.19 swaps the selector buttons in place. A second
+                // capture header would reserve a phantom 44 pt above the tray.
+                captureControlsHeight: 0, edge: selectedEdge, spaceCount: spaceCount,
                 displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height))
             guard composition.buttonBoard != nil else { return nil }
             let extent = horizontal ? composition.width : composition.height
@@ -90,7 +96,7 @@ struct PanelSizeLayout {
                 referenceHeight: full.height, voiceCompact: voiceCompact, trayRows: trayRows, trayFeedbackHeight: trayFeedbackHeight, fileRows: fileRows, fileFeedbackHeight: fileFeedbackHeight,
                 lyricsHeight: lyricsHeight, notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight, toolOrder: toolOrder,
                 edge: selectedEdge, spaceCount: spaceCount,
-                displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height))
+                displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height), usage: usage)
         let domainExtent = horizontal ? layout.contentWidth : layout.contentHeight
         let extent = min(maximum, max(PanelSizeMetrics.minimumSide, domainExtent))
         guard let rect = settings.panel(on: screen, fallbackEdge: edge,
@@ -103,6 +109,6 @@ struct PanelSizeLayout {
                 lyricsHeight: lyricsHeight, notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight,
                 toolOrder: toolOrder, pinnedCount: pinnedCount,
                 edge: selectedEdge, spaceCount: spaceCount,
-                displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height))
+                displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height), usage: usage)
     }
 }

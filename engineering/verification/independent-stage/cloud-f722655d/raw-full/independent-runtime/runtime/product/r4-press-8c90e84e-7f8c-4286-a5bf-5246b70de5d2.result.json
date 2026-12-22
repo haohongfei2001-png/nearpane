@@ -1,0 +1,176 @@
+{
+  "actionDurationMS" : 3.2155416665773373,
+  "actionReturnedUptime" : 1645.2252443750001,
+  "actionStartedUptime" : 1645.2220288333335,
+  "actionTimeoutMS" : 1000,
+  "actionTimeoutSetError" : 0,
+  "attributeTimeoutMS" : 250,
+  "axError" : 0,
+  "directEngineInvocation" : false,
+  "discoveryBudgetMS" : 6000,
+  "inputUptime" : 1645.2220288333335,
+  "issued" : true,
+  "nonce" : "6d8c4154-3e71-4bc9-8c4d-6e3d480afa4e",
+  "panelFrame" : [
+    768,
+    47,
+    240,
+    376
+  ],
+  "physicalPointerGesture" : false,
+  "prePress" : {
+    "actionRead" : "NOT_REPEATED",
+    "actionsPreviouslyConfirmed" : true,
+    "batchFieldCount" : 6,
+    "batchRead" : 0,
+    "enabled" : true,
+    "enabledRead" : 0,
+    "frame" : [
+      768,
+      239,
+      240,
+      184
+    ],
+    "frameRead" : 0,
+    "identifier" : "current-desktop-window:54326:56",
+    "identifierRead" : 0,
+    "insidePanel" : true,
+    "ownerMatches" : true,
+    "ownerRead" : 0,
+    "positionRead" : 0,
+    "role" : "AXButton",
+    "roleRead" : 0,
+    "sameOriginalElement" : true,
+    "sameRetainedPanel" : true,
+    "sizeRead" : 0,
+    "windowMatches" : true,
+    "windowRead" : 0
+  },
+  "prePressContext" : {
+    "configurationBytes" : true,
+    "onScreenCGPanel" : true,
+    "panelFrameChanged" : 0,
+    "parentSignatureAndIdentity" : true,
+    "retainedAXPanelIdentity" : true
+  },
+  "prePressIncompleteReads" : [
+    {
+      "attributes" : {
+        "actionRead" : "NOT_REPEATED",
+        "actionsPreviouslyConfirmed" : true,
+        "batchFieldCount" : 0,
+        "batchRead" : -25202,
+        "identifier" : "<redacted-or-absent>",
+        "identifierRead" : -25202,
+        "role" : "unknown",
+        "roleRead" : -25202,
+        "sameOriginalElement" : true
+      },
+      "identifier" : "current-desktop-window:54326:56",
+      "uptime" : 1640.4230731666667
+    }
+  ],
+  "prePressPanelFrame" : [
+    768,
+    47,
+    240,
+    376
+  ],
+  "prePressPanelIdentity" : {
+    "canonicalNumber" : 79,
+    "canonicalNumberRead" : 0,
+    "expectedNumber" : 79,
+    "ownerMatches" : true,
+    "ownerRead" : 0
+  },
+  "prePressRediscoveries" : 1,
+  "qualificationGranted" : false,
+  "reason" : "realAccessibilityPressIssued",
+  "schema" : 1,
+  "selectedIdentifier" : "current-desktop-window:54326:56",
+  "status" : "ISSUED",
+  "tree" : {
+    "complete" : true,
+    "matchingButtons" : 1,
+    "nodes" : [
+      {
+        "batchFieldCount" : 6,
+        "batchRead" : 0,
+        "identifier" : "<redacted-or-absent>",
+        "identifierRead" : -25212,
+        "role" : "AXWindow",
+        "roleRead" : 0
+      },
+      {
+        "batchFieldCount" : 6,
+        "batchRead" : 0,
+        "identifier" : "<redacted-or-absent>",
+        "identifierRead" : -25212,
+        "role" : "AXGroup",
+        "roleRead" : 0
+      },
+      {
+        "batchFieldCount" : 6,
+        "batchRead" : 0,
+        "identifier" : "<redacted-or-absent>",
+        "identifierRead" : 0,
+        "role" : "AXScrollArea",
+        "roleRead" : 0
+      },
+      {
+        "batchFieldCount" : 6,
+        "batchRead" : 0,
+        "identifier" : "<redacted-or-absent>",
+        "identifierRead" : 0,
+        "role" : "AXScrollArea",
+        "roleRead" : 0
+      },
+      {
+        "batchFieldCount" : 6,
+        "batchRead" : 0,
+        "identifier" : "<redacted-or-absent>",
+        "identifierRead" : -25212,
+        "role" : "AXGroup",
+        "roleRead" : 0
+      },
+      {
+        "actionRead" : 0,
+        "batchFieldCount" : 6,
+        "batchRead" : 0,
+        "enabled" : true,
+        "enabledRead" : 0,
+        "frame" : [
+          768,
+          239,
+          240,
+          184
+        ],
+        "frameRead" : 0,
+        "identifier" : "current-desktop-window:54326:56",
+        "identifierRead" : 0,
+        "insidePanel" : true,
+        "ownerMatches" : true,
+        "ownerRead" : 0,
+        "positionRead" : 0,
+        "pressSupported" : true,
+        "role" : "AXButton",
+        "roleRead" : 0,
+        "sameRetainedPanel" : true,
+        "sizeRead" : 0,
+        "windowMatches" : true,
+        "windowRead" : 0
+      },
+      {
+        "batchFieldCount" : 6,
+        "batchRead" : 0,
+        "identifier" : "current-desktop-window:54326:54",
+        "identifierRead" : 0,
+        "role" : "AXButton",
+        "roleRead" : 0
+      }
+    ],
+    "visited" : 7
+  },
+  "uptime" : 1645.2252666250001,
+  "windowListRead" : 0
+}

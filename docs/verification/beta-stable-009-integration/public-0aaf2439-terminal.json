@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "repository": "haohongfei2001-png/nearpane",
+  "source_commit": "0aaf2439d938ec12c64dca9c9a06b3781af46177",
+  "run": {
+    "id": 48350686257,
+    "event": "pull_request",
+    "status": "completed",
+    "conclusion": "failure",
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48350686257"
+  },
+  "job": {
+    "id": 148470072128,
+    "name": "candidate",
+    "status": "completed",
+    "conclusion": "failure",
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48350686257/job/148470072128"
+  },
+  "optimized_application_compilation": "PASS",
+  "integrated_source": {
+    "status": "FAIL",
+    "tests": 2240,
+    "suites": 296,
+    "duration_seconds": 133.1,
+    "issues": 4,
+    "xml_testcase_nodes": 2240,
+    "xml_skipped_nodes": 6,
+    "xml_failed_testcase_nodes": 1
+  },
+  "original_regression_suites": {
+    "DualSurfaceTests": "PASS",
+    "TrayWarehouseTests": "PASS",
+    "OrdinaryWindowManagerTests": "PASS",
+    "SidebarVisualV2RenderTests": "FAIL"
+  },
+  "other_regressions": {
+    "nativeTaskCompletionDoesNotStartPersistentEditingSession": "PASS",
+    "anOriginalGroupSelectionCanReachItsExactResolverWithoutDirectoryAXFields": {
+      "status": "PASS",
+      "parameter_cases": 6
+    }
+  },
+  "failed_assertions": [
+    {
+      "test": "ordinaryMinimizationKeepsTheActualWindowAndNotebook(edge:)",
+      "edge": ".top",
+      "file": "SidebarVisualV2RenderTests.swift",
+      "line": 199,
+      "column": 9,
+      "message": "Expectation failed: (panel.frame.width → 1428.0) == (originalSize.width → 253.0)"
+    },
+    {
+      "test": "ordinaryMinimizationKeepsTheActualWindowAndNotebook(edge:)",
+      "edge": ".top",
+      "file": "SidebarVisualV2RenderTests.swift",
+      "line": 200,
+      "column": 9,
+      "message": "Expectation failed: (abs(panel.frame.height - originalSize.height - CGFloat(FullscreenRailMetrics.thickness)) → 44.0) <= (1 → 1.0)"
+    },
+    {
+      "test": "ordinaryMinimizationKeepsTheActualWindowAndNotebook(edge:)",
+      "edge": ".bottom",
+      "file": "SidebarVisualV2RenderTests.swift",
+      "line": 199,
+      "column": 9,
+      "message": "Expectation failed: (panel.frame.width → 1428.0) == (originalSize.width → 253.0)"
+    },
+    {
+      "test": "ordinaryMinimizationKeepsTheActualWindowAndNotebook(edge:)",
+      "edge": ".bottom",
+      "file": "SidebarVisualV2RenderTests.swift",
+      "line": 200,
+      "column": 9,
+      "message": "Expectation failed: (abs(panel.frame.height - originalSize.height - CGFloat(FullscreenRailMetrics.thickness)) → 44.0) <= (1 → 1.0)"
+    }
+  ],
+  "cache": {
+    "restore": {
+      "status": "PASS",
+      "at": "2026-12-09T16:45:20.8671960Z",
+      "key": "public000-v1-macOS-ARM64-f78e119f6a8d7797-bcf20468f530f1edcf4770192cb6489428d33d234bbf363650d97099442a19e8-fcd2f3ca5db4f521cb99e7267292051d03a4e889"
+    },
+    "save": {
+      "status": "PASS",
+      "at": "2026-12-09T17:12:37.3020400Z",
+      "key": "public000-v1-macOS-ARM64-f78e119f6a8d7797-bcf20468f530f1edcf4770192cb6489428d33d234bbf363650d97099442a19e8-7ca447cf30435c698a4b4d77365c552fd9dae26d"
+    }
+  },
+  "packaging": {
+    "complete_native_application": "NOT_RUN",
+    "native_signing_input": "NOT_RUN",
+    "beta_measurement_kit": "NOT_RUN",
+    "modules_and_host_preset": "NOT_RUN",
+    "packaged_application_inspection": "NOT_RUN",
+    "github_steps_9_through_13": "skipped"
+  },
+  "artifact": {
+    "id": 16311757879,
+    "name": "Nearpane-0.1.0-130-engineering-only",
+    "size_in_bytes": 245232,
+    "digest": "sha256:3222a819b29e0a47f973720955ee3f48c4275fdf15f81b752e81a981e8ecb7b8",
+    "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/16311757879",
+    "kind": "evidence_only",
+    "contains_packaged_beta_application": false,
+    "source_evidence": [
+      "public-000-evidence/source-tests.log",
+      "public-000-evidence/source-tests.xml",
+      "public-000-evidence/optimized-application.log"
+    ]
+  }
+}

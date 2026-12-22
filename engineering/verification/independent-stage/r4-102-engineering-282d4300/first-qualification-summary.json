@@ -1,0 +1,21 @@
+{
+  "version": "0.1.0",
+  "build": "102",
+  "source": "282d4300298b8cfce715a08c9ef7fd98c738fbf3",
+  "arch": "arm64",
+  "hostCDHash": "bf99792d6cdbeee1ab7df90dbaea4de330a9d436",
+  "signing": "ADHOC_ENGINEERING_ONLY",
+  "notarization": "NOT_RUN",
+  "gatekeeper": "NOT_RUN",
+  "pinnedQualificationAuthority": false,
+  "workerSHA256": "0bb9fc6b926e66c52cb2a58db336eaef98f4fd995b9f845026e849d21800748b",
+  "installedArchiveFingerprintMatchesCatalog": true,
+  "hostAndPackageBindModuleWorkerSHA256": true,
+  "hostABILaunchExit": -6,
+  "dyldReportSHA256": "ba1c98d68e4d3af9f51ee1e71888834a18ca74a24bb3fa08c6934489f3efb8ff",
+  "formalStagingExit": 1,
+  "stagingError": "Public release: R4 evidence requires the same final signed, stapled and assessed candidate",
+  "newProfileCreated": false,
+  "qualificationGranted": false,
+  "installedDailyApplicationTouched": false
+}

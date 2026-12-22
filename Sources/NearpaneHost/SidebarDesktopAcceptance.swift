@@ -28,6 +28,11 @@ import SaytileKit
         guard ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_DESKTOP_VISUAL"] == session.directory.lastPathComponent else {
             throw Failure("Visual fixture identity mismatch.")
         }
+        if ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] == session.directory.lastPathComponent {
+            guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" else { throw Failure("CI desktop required.") }
+            try await prepareVoiceFixture(session)
+            return
+        }
         let documents = try JSONDecoder().decode(Documents.self,
             from: Data(contentsOf: session.directory.appendingPathComponent("visual-documents/windows.json")))
         let process = try OrdinaryProcessImage.read(documents.pid)
@@ -107,11 +112,6 @@ import SaytileKit
     static func run(session: NativeAcceptanceSession, host: HostSession,
                     modules: EmbeddedModules, window: NSWindow) async throws {
         let fullDesktop = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true"
-        let studyIdentity = ProcessInfo.processInfo.environment["NEARPANE_WORKSPACE_STUDY"]
-        guard studyIdentity == nil || studyIdentity == session.directory.lastPathComponent else {
-            throw Failure("Workspace study fixture identity mismatch.")
-        }
-        let workspaceStudy = studyIdentity != nil
         guard let screen = SystemScreens.geometry().first, !fullDesktop || NSScreen.screens.count == 1 else {
             throw Failure("Full-desktop CI evidence requires one isolated display.")
         }
@@ -120,30 +120,18 @@ import SaytileKit
         let voiceFixture = try JSONSerialization.jsonObject(with: Data(contentsOf: output.appendingPathComponent("voice-fixture.json")))
         let cohortDirectory = session.directory.appendingPathComponent("visual-documents")
         let native = try SidebarDesktopVerification(host: host, modules: modules, screen: screen,
-            cohort: cohortDirectory.appendingPathComponent("windows.json"), support: session.support.appendingPathComponent("Nearpane")) { identifier, panel in
-                if identifier == camera {
-                    // Only the explicit control gallery keeps a live selector.
-                    // The regular gallery photographs the idle image workspace
-                    // after entering it and exiting via the real cover.
-                    try await startAndExitCamera(in: panel, modules: modules, output: output)
-                    return true
-                }
-                return try await UnifiedWorkbenchAcceptance.press(identifier, in: panel, diagnostics: output)
-            }
+            cohort: cohortDirectory.appendingPathComponent("windows.json"), support: session.support.appendingPathComponent("Nearpane"))
         defer { native.stop() }
         window.orderOut(nil)
-        let noteBody = workspaceStudy
-            ? (1...24).map { "观察 \($0)：记录桌面上的想法，继续阅读和编辑同一份长笔记。" }.joined(separator: "\n")
-            : "让工作留一点呼吸的空间。"
-        guard native.seedNotes(body: noteBody) else { throw Failure("The isolated notebook fixture could not be saved.") }
-        if workspaceStudy {
-            // Preserve the same three imported images throughout this short
-            // measurement run; expiry is verified by its own acceptance tool.
-            modules.tray.setScreenshotDisplaySeconds(600)
-            guard modules.tray.screenshotDisplaySeconds == 600 else {
-                throw Failure("The isolated study screenshot lifetime was not saved.")
-            }
+        if ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] == session.directory.lastPathComponent {
+            #if NEARPANE_LEGACY_FILES
+            try await SidebarPressureAcceptance.run(native: native, session: session, host: host, modules: modules, output: output)
+            return
+            #else
+            throw Failure("The requested legacy file-board pressure scenario requires the retired file board.")
+            #endif
         }
+        guard native.seedNotes() else { throw Failure("The isolated notebook fixture could not be saved.") }
         var pictures: [[String: Any]] = []
         var currentScene = "setup"
         var failureDiagnostics: [String: Any] = [:]
@@ -159,34 +147,27 @@ import SaytileKit
             var groupMemberCounts: [Int]? = nil
             var checkCaptureMenu = false
             var checkGroupScroll = false
-            var selectedTool: String? = nil
-
-            var domain: String {
-                if let selectedTool { return selectedTool }
-                if count > 0 { return BuiltinCatalog.desktop }
-                if independentTasks { return BuiltinCatalog.tasks }
-                if edge.isHorizontal { return BuiltinCatalog.voice }
-                if lyrics != "playing" { return BuiltinCatalog.lyrics }
-                return BuiltinCatalog.screenshots
-            }
+            var horizontalHeight: Double? = nil
+            var lyricViewportHeight: CGFloat? = nil
+            var activeModuleID: String? = nil
         }
-        var scenes = [
+        let scenes = [
             Scene(name: "01-daily-three-spaces-light", count: 3, dark: false, edge: .right, modules: daily, lyrics: "playing"),
             Scene(name: "02-daily-three-spaces-dark", count: 3, dark: true, edge: .right, modules: daily, lyrics: "playing"),
             Scene(name: "03-lightweight-tools", count: 0, dark: false, edge: .right, modules: daily, lyrics: "playing"),
             Scene(name: "04-full-one-space", count: 1, dark: false, edge: .right, modules: full, lyrics: "playing"),
-            Scene(name: "04a-full-one-space-independent-tasks", count: 1, dark: false, edge: .right, modules: full, lyrics: "playing", independentTasks: true),
+            Scene(name: "04a-full-one-space-independent-tasks", count: 1, dark: false, edge: .right, modules: full, lyrics: "playing", independentTasks: true, activeModuleID: BuiltinCatalog.tasks),
             Scene(name: "05-full-three-spaces", count: 3, dark: false, edge: .right, modules: full, lyrics: "playing"),
             Scene(name: "06-full-five-spaces", count: 5, dark: false, edge: .right, modules: full, lyrics: "playing"),
             Scene(name: "07-full-eight-spaces", count: 8, dark: false, edge: .right, modules: full, lyrics: "playing"),
             Scene(name: "08-full-dark", count: 3, dark: true, edge: .right, modules: full, lyrics: "playing"),
-            Scene(name: "08a-full-dark-independent-tasks", count: 3, dark: true, edge: .right, modules: full, lyrics: "playing", independentTasks: true),
+            Scene(name: "08a-full-dark-independent-tasks", count: 3, dark: true, edge: .right, modules: full, lyrics: "playing", independentTasks: true, activeModuleID: BuiltinCatalog.tasks),
             Scene(name: "09-horizontal-tools", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
-            Scene(name: "09a-horizontal-paused-voice", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
-            Scene(name: "09b-horizontal-independent-tasks", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing", independentTasks: true),
+            Scene(name: "09a-horizontal-paused-voice", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing", activeModuleID: BuiltinCatalog.voice),
+            Scene(name: "09b-horizontal-independent-tasks", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing", independentTasks: true, activeModuleID: BuiltinCatalog.tasks),
             Scene(name: "10-horizontal-full", count: 3, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "11-horizontal-full-dark", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing"),
-            Scene(name: "11a-horizontal-full-dark-independent-tasks", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing", independentTasks: true),
+            Scene(name: "11a-horizontal-full-dark-independent-tasks", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing", independentTasks: true, activeModuleID: BuiltinCatalog.tasks),
             Scene(name: "12-lyrics-paused", count: 0, dark: false, edge: .right, modules: daily, lyrics: "paused"),
             Scene(name: "13-lyrics-no-lyrics", count: 0, dark: false, edge: .right, modules: daily, lyrics: "noLyrics"),
             Scene(name: "14-lyrics-no-song", count: 0, dark: false, edge: .right, modules: daily, lyrics: "exited"),
@@ -224,34 +205,18 @@ import SaytileKit
             Scene(name: "29-dynamic-tools-restored", count: 0, dark: false, edge: .right, modules: full, lyrics: "playing",
                   documentLayout: "group-focused", groupMemberCounts: []),
             Scene(name: "30-dynamic-three-returned", count: 3, dark: false, edge: .right, modules: full, lyrics: "playing",
-                  documentLayout: "group-halves", groupMemberCounts: [1, 2, 2])
+                  documentLayout: "group-halves", groupMemberCounts: [1, 2, 2]),
+            Scene(name: "31-horizontal-minimum-lyrics", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing",
+                  horizontalHeight: 160, lyricViewportHeight: 160)
         ]
-        if workspaceStudy {
-            scenes = []
-            for domain in [BuiltinCatalog.memo, BuiltinCatalog.screenshots] {
-                let order = [domain] + full.filter { $0 != domain && $0 != BuiltinCatalog.lyrics } + [BuiltinCatalog.tasks]
-                for count in [1, 3, 5] {
-                    for dark in [false, true] {
-                        let name = "study-\(domain)-\(count)-" + (dark ? "dark" : "light")
-                        scenes.append(Scene(name: name, count: 0, dark: dark, edge: .right,
-                            modules: Array(order.prefix(count)), lyrics: "playing", selectedTool: domain))
-                    }
-                }
-            }
-        }
         func writeReceipt(_ status: String, error: String? = nil) {
             var receipt: [String: Any] = ["schema": 2, "status": status, "screenshots": pictures,
-                "study": workspaceStudy ? "workspace-area" : "desktop-gallery",
-                "fixtureSession": session.directory.lastPathComponent,
                 "platform": ProcessInfo.processInfo.operatingSystemVersionString,
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
                 "display": ["width": screen.frame.width, "height": screen.frame.height, "scale": screen.backingScale],
-                "visibleDisplayFrame": ["x": screen.visibleFrame.x, "y": screen.visibleFrame.y,
-                    "width": screen.visibleFrame.width, "height": screen.visibleFrame.height],
                 "fullDesktopCaptured": fullDesktop,
                 "reducesTransparency": NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
                 "increasesContrast": NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast,
-                "reducesMotion": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
                 "pixels": "Raw WindowServer captures; no image retouching or cacheDisplay fallback",
                 "materials": "Production per-panel behind-window native material, real desktop backdrop, app-only appearance override",
                 "content": "Separately signed native AppKit document fixture; original sample text; actual captured window pixels",
@@ -284,11 +249,6 @@ import SaytileKit
                       records.contains(where: { $0.kind == "task" }) == scene.independentTasks else {
                     throw Failure("The visual fixture did not contain its declared separate notebook and task content.")
                 }
-                if workspaceStudy {
-                    guard records.filter({ $0.kind == "note" }).map(\.body) == [noteBody] else {
-                        throw Failure("The long-note fixture changed within the workspace study.")
-                    }
-                }
                 NSApp.appearance = NSAppearance(named: scene.dark ? .darkAqua : .aqua)
                 var settings: [String: Any] = ["edge": scene.edge.rawValue, "dark": scene.dark,
                     "count": scene.groupMemberCounts.map { max(1, $0.reduce(0, +)) } ?? scene.documentCount ?? max(3, scene.count),
@@ -302,16 +262,14 @@ import SaytileKit
                 for preference in host.registry.preferences where preference.enabled != enabled.contains(preference.id) {
                     await host.handle(.setEnabled(preference.id, enabled.contains(preference.id)))
                 }
-                guard host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.tasks && $0.enabled }) == enabled.contains(BuiltinCatalog.tasks) else {
+                guard host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.tasks && $0.enabled }) == scene.independentTasks else {
                     throw Failure("The independent task board did not follow the requested scene state.")
                 }
                 for module in full + [BuiltinCatalog.tasks, BuiltinCatalog.desktop] { _ = await host.moveModule(module, before: nil) }
                 await modules.voice.waitForTransition()
-                let activeVoice = !workspaceStudy && scene.name != "09a-horizontal-paused-voice"
-                if enabled.contains(BuiltinCatalog.voice) {
-                    guard await modules.setDesktopVisualVoice(active: activeVoice) else {
-                        throw Failure("The strictly scoped, non-microphone voice fixture was unavailable.")
-                    }
+                let activeVoice = scene.name != "09a-horizontal-paused-voice"
+                guard await modules.setDesktopVisualVoice(active: activeVoice) else {
+                    throw Failure("The strictly scoped, non-microphone voice fixture was unavailable.")
                 }
                 if scene.name == "26-dynamic-tools-before" {
                     // Compare the same tool content across the group sequence.
@@ -324,48 +282,74 @@ import SaytileKit
                     }
                 }
                 _ = modules.installLyricsVerificationState(scene.lyrics)
-                try await native.present(edge: scene.edge, spaceCount: scene.count, domain: scene.domain, dark: scene.dark,
-                                         documentLayout: scene.documentLayout, groupMemberCounts: scene.groupMemberCounts,
-                                         documentCount: scene.documentCount, commandUptime: commandUptime)
-                guard let panel = native.controller.window else { throw Failure("Native edge panel unavailable.") }
-                panel.contentView?.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
-                if scene.domain == BuiltinCatalog.lyrics {
-                    let playing = scene.lyrics == "playing" || scene.lyrics == "noLyrics"
-                    try await UnifiedWorkbenchAcceptance.waitForDomains(playing ? [BuiltinCatalog.lyrics] : [], in: panel)
-                    guard (modules.lyricsVerificationHeight > 0) == playing,
-                          UnifiedWorkbenchAcceptance.nativeControlFrame("nearpane-domain-" + BuiltinCatalog.lyrics, in: panel) == nil else {
-                        throw Failure("Music must follow playback and leave the button board unchanged.")
-                    }
+                let selectedModuleID = scene.activeModuleID ?? (scene.count > 0 ? BuiltinCatalog.desktop : BuiltinCatalog.lyrics)
+                let displayedSpaceCount = selectedModuleID == BuiltinCatalog.desktop ? scene.count : 0
+                let documentCount = scene.groupMemberCounts.map { max(1, $0.reduce(0, +)) }
+                    ?? scene.documentCount ?? max(3, scene.count)
+                // Only the selected workspace changes. The document command,
+                // original window identities and running modules stay intact.
+                func presentDomain(_ id: String, requestedAt: TimeInterval) async throws {
+                    let showsSpaces = id == BuiltinCatalog.desktop
+                    try await native.present(edge: scene.edge, spaceCount: showsSpaces ? scene.count : 0, dark: scene.dark,
+                        documentLayout: scene.documentLayout, groupMemberCounts: showsSpaces ? scene.groupMemberCounts : nil,
+                        documentCount: documentCount, commandUptime: requestedAt,
+                        horizontalHeight: scene.horizontalHeight, activeModuleID: id,
+                        documentGroupMemberCounts: showsSpaces ? nil : scene.groupMemberCounts)
                 }
+                try await presentDomain(selectedModuleID, requestedAt: commandUptime)
+                guard let panel = native.controller.window else { throw Failure("Native edge panel unavailable.") }
+                func restoreSelectedDomain(capture: [String: Any], layout: [String: Any], frame: NSRect) async throws -> [String: Any] {
+                    try await presentDomain(selectedModuleID, requestedAt: ProcessInfo.processInfo.systemUptime)
+                    let restoredCapture = try native.validateCaptureState()
+                    let restoredLayout = native.layoutMetrics
+                    guard native.controller.window === panel, panel.frame == frame,
+                          let originalWindows = capture["physicalWindows"] as? [[String: Any]],
+                          let restoredWindows = restoredCapture["physicalWindows"] as? [[String: Any]],
+                          try JSONSerialization.data(withJSONObject: originalWindows, options: .sortedKeys)
+                            == JSONSerialization.data(withJSONObject: restoredWindows, options: .sortedKeys),
+                          restoredLayout["panelFitPassed"] as? Bool == true,
+                          restoredLayout["groupCardSizePassed"] as? Bool == true else {
+                        throw Failure("Returning to the selected domain changed its native panel, original document identities or geometry.")
+                    }
+                    if selectedModuleID == BuiltinCatalog.desktop {
+                        guard let before = layout["nativeGroupCardFrames"] as? [String: [String: Double]],
+                              let after = restoredLayout["nativeGroupCardFrames"] as? [String: [String: Double]],
+                              before == after else {
+                            throw Failure("Returning to Spaces did not restore its native group-card geometry.")
+                        }
+                    }
+                    return ["passed": true, "selectedModuleID": selectedModuleID,
+                        "sameNativePanel": true, "originalWindowIdentitiesAndGeometryPreserved": true,
+                        "selectedDomainGeometryRestored": true,
+                        "captureBoundary": ["before": capture, "after": restoredCapture],
+                        "restoredGallery": native.metrics, "restoredLayout": restoredLayout]
+                }
+                panel.contentView?.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
                 var productionReaderOrder: [String: Any]?
                 if scene.name == "23-group-overlapping-windows" {
                     productionReaderOrder = try await native.verifyPackagedReaderOrder()
                 }
                 let beforeCapture = try native.validateCaptureState()
-                if workspaceStudy && scene.domain == BuiltinCatalog.screenshots {
-                    guard modules.tray.visibleIDs.count == 3 else {
-                        throw Failure("The study must retain the same three imported screenshot samples.")
-                    }
-                }
-                let beforeMeasurement = workspaceStudy
-                    ? try workspaceMeasurement(in: panel, domain: scene.domain, enabledModules: scene.modules)
-                    : nil
                 let panelURL = output.appendingPathComponent(scene.name + "-sidebar.png")
                 try capture(arguments: ["-x", "-o", "-l", String(panel.windowNumber), panelURL.path], target: panelURL)
                 var result = try imageReceipt(panelURL)
-                result["scene"] = scene.name; result["spaceCount"] = scene.count; result["edge"] = scene.edge.rawValue
+                result["scene"] = scene.name; result["spaceCount"] = displayedSpaceCount; result["edge"] = scene.edge.rawValue
+                result["selectedModuleID"] = selectedModuleID
+                result["fixtureGroupCount"] = scene.count
+                result["documentWindowCount"] = documentCount
                 result["documentLayout"] = scene.documentLayout
-                result["previewGrouping"] = scene.groupMemberCounts == nil
-                    ? "Standalone window previews; paired document geometry is not a verified multi-window Space group"
-                    : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification"
+                result["previewGrouping"] = displayedSpaceCount == 0
+                    ? "Selected tool domain; original native document cohort retained without visible window cards"
+                    : (scene.groupMemberCounts == nil
+                        ? "Standalone window previews; paired document geometry is not a verified multi-window Space group"
+                        : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification")
                 result.merge(native.layoutMetrics) { _, observed in observed }
                 result["appearance"] = panel.effectiveAppearance.name.rawValue
-                result["requestedAppearance"] = scene.dark ? "dark" : "light"
                 result["voiceCaptureSimulated"] = true
-                result["voiceFixtureState"] = enabled.contains(BuiltinCatalog.voice) ? (activeVoice ? "speaking" : "paused") : "disabled"
+                result["voiceFixtureState"] = activeVoice ? "speaking" : "paused"
                 result["independentTaskBoard"] = scene.independentTasks
                 result["trayVisibleIDs"] = modules.tray.visibleIDs.map(\.uuidString)
-                result["trayRows"] = modules.tray.imageRowCount
+                result["trayRows"] = modules.tray.rowCount
                 result["screenshotDisplaySeconds"] = modules.tray.screenshotDisplaySeconds.map { $0 as Any } ?? NSNull()
                 result["notesFixtureSetup"] = "Continuous prose and independent task data in the isolated profile; actual native editing and task controls verified separately in Quick Notes"
                 result["panelFrame"] = ["x": Double(panel.frame.minX), "y": Double(panel.frame.minY),
@@ -388,57 +372,45 @@ import SaytileKit
                 }
                 result["captureBoundary"] = ["passed": true, "before": beforeCapture,
                     "after": try native.validateCaptureState()]
-                if let beforeMeasurement {
-                    let after = try workspaceMeasurement(in: panel, domain: scene.domain, enabledModules: scene.modules)
-                    let beforeData = try JSONSerialization.data(withJSONObject: beforeMeasurement, options: .sortedKeys)
-                    let afterData = try JSONSerialization.data(withJSONObject: after, options: .sortedKeys)
-                    guard beforeData == afterData else {
-                        throw Failure("Native workspace geometry or accessibility settings changed during its screenshot.")
-                    }
-                    result["workspaceMeasurement"] = beforeMeasurement
-                    result["measurementStableAcrossCapture"] = true
-                    result["noteFixtureLineCount"] = noteBody.components(separatedBy: "\n").count
-                    result["noteFixtureSHA256"] = SHA256.hash(data: Data(noteBody.utf8)).map { String(format: "%02x", $0) }.joined()
-                }
-                if scene.count > 0 && (scene.independentTasks || scene.name == "04-full-one-space") {
-                    let board = scene.independentTasks ? BuiltinCatalog.tasks : BuiltinCatalog.memo
-                    result["writingBoard"] = try await native.visitTool(board, edge: scene.edge, spaceCount: scene.count) { tool in
-                        let kind = scene.independentTasks ? "task" : "note"
-                        guard let row = records.first(where: { $0.kind == kind }) else { throw Failure("Missing writing sample.") }
-                        let identifier = scene.independentTasks ? "task-board-editor-" + row.id.uuidString : "quick-notes-editor"
-                        guard UnifiedWorkbenchAcceptance.nativeTextEditor(identifier, in: tool)?.string == row.body else {
-                            throw Failure("The chosen writing board did not show its original content: " + board)
-                        }
-                        let url = output.appendingPathComponent(scene.name + "-writing-board.png")
-                        try capture(arguments: ["-x", "-o", "-l", String(tool.windowNumber), url.path], target: url)
-                        return ["screenshot": try imageReceipt(url)]
-                    }
+                if let viewportHeight = scene.lyricViewportHeight {
+                    let beforeLyrics = try native.validateCaptureState()
+                    var lyrics = try await SidebarLyricsViewportAcceptance.verify(in: panel, modules: modules,
+                        output: output, name: scene.name + "-lyrics-viewport", viewportHeight: viewportHeight)
+                    lyrics["captureBoundary"] = ["passed": true, "before": beforeLyrics,
+                        "after": try native.validateCaptureState()]
+                    result["lyricsViewport"] = lyrics
                 }
                 if scene.checkCaptureMenu {
-                    result["captureMenu"] = try await native.visitTool(BuiltinCatalog.screenshots,
-                        edge: scene.edge, spaceCount: scene.count) { tool in
-                        try await verifyCaptureMenu(in: tool, modules: modules,
-                            output: output, name: scene.name + "-capture-menu")
-                    }
+                    let originalCapture = try native.validateCaptureState()
+                    let originalLayout = native.layoutMetrics, originalFrame = panel.frame
+                    try await presentDomain(BuiltinCatalog.screenshots, requestedAt: ProcessInfo.processInfo.systemUptime)
+                    let beforeMenu = try native.validateCaptureState()
+                    var menu = try await verifyCaptureMenu(in: panel, modules: modules,
+                        output: output, name: scene.name + "-capture-menu")
+                    menu["captureBoundary"] = ["passed": true, "before": beforeMenu,
+                        "after": try native.validateCaptureState()]
+                    menu["selectedModuleID"] = BuiltinCatalog.screenshots
+                    menu["domainReturn"] = try await restoreSelectedDomain(capture: originalCapture,
+                        layout: originalLayout, frame: originalFrame)
+                    result["captureMenu"] = menu
                 }
                 if scene.checkGroupScroll {
-                    let beforeLyrics = native.layoutMetrics
-                    var lyrics = try await native.visitTool(BuiltinCatalog.lyrics,
-                        edge: scene.edge, spaceCount: scene.count) { tool in
-                        try await SidebarLyricsViewportAcceptance.verify(in: tool, modules: modules,
-                            output: output, name: scene.name + "-lyrics-viewport")
-                    }
-                    let afterLyrics = native.layoutMetrics
-                    guard let beforeCards = beforeLyrics["nativeGroupCardFrames"] as? [String: [String: Double]],
-                          let afterCards = afterLyrics["nativeGroupCardFrames"] as? [String: [String: Double]],
-                          beforeCards == afterCards,
-                          afterLyrics["panelFitPassed"] as? Bool == true,
-                          afterLyrics["groupCardSizePassed"] as? Bool == true else {
-                        throw Failure("The lyric viewport check changed the native group frames or panel extent.")
-                    }
-                    lyrics["groupFramesBefore"] = beforeCards
-                    lyrics["groupFramesAfter"] = afterCards
-                    lyrics["nativeGroupFramesUnchanged"] = true
+                    let originalCapture = try native.validateCaptureState()
+                    let originalLayout = native.layoutMetrics, originalFrame = panel.frame
+                    try await presentDomain(BuiltinCatalog.lyrics, requestedAt: ProcessInfo.processInfo.systemUptime)
+                    let beforeLyricsCapture = try native.validateCaptureState()
+                    var lyrics = try await SidebarLyricsViewportAcceptance.verify(in: panel, modules: modules,
+                        output: output, name: scene.name + "-lyrics-viewport")
+                    lyrics["captureBoundary"] = ["passed": true, "before": beforeLyricsCapture,
+                        "after": try native.validateCaptureState()]
+                    lyrics["selectedModuleID"] = BuiltinCatalog.lyrics
+                    // Compare the Spaces geometry before leaving and after
+                    // returning. Each domain keeps its own natural panel extent.
+                    lyrics["domainReturn"] = try await restoreSelectedDomain(capture: originalCapture,
+                        layout: originalLayout, frame: originalFrame)
+                    lyrics["groupFramesBefore"] = originalLayout["nativeGroupCardFrames"]
+                    lyrics["groupFramesAfter"] = native.layoutMetrics["nativeGroupCardFrames"]
+                    lyrics["nativeGroupFramesRestored"] = true
                     result["lyricsViewport"] = lyrics
                     result["groupScroll"] = try await native.exerciseGroupScroll()
                     let beforeScrollCapture = try native.validateCaptureState()
@@ -451,28 +423,49 @@ import SaytileKit
                 pictures.append(result)
                 writeReceipt("RUNNING")
             }
-            if workspaceStudy {
-                writeReceipt("PASS")
-                return
-            }
             guard let before = pictures.first(where: { $0["scene"] as? String == "26-dynamic-tools-before" }),
                   let restored = pictures.first(where: { $0["scene"] as? String == "29-dynamic-tools-restored" }),
                   let beforeFrame = before["panelFrame"] as? [String: Double],
                   let restoredFrame = restored["panelFrame"] as? [String: Double],
                   beforeFrame == restoredFrame else {
-                throw Failure("The 0 → 3 → 8 → 0 group sequence did not restore the native tool panel extent.")
+                throw Failure("Returning to the same lyric domain after the 0 → 3 → 8 → 0 group sequence did not restore its native panel extent.")
             }
-            let groupFrames = ["27-dynamic-three-groups", "28a-dynamic-three-after-scroll", "30-dynamic-three-returned"].compactMap { name in
-                pictures.first(where: { $0["scene"] as? String == name })?["nativeGroupCardFrames"] as? [String: [String: Double]]
+            let groupScenes = ["27-dynamic-three-groups", "28a-dynamic-three-after-scroll", "30-dynamic-three-returned"].compactMap { name in
+                pictures.first(where: { $0["scene"] as? String == name })
             }
-            guard groupFrames.count == 3, groupFrames.dropFirst().allSatisfy({ $0 == groupFrames[0] }) else {
-                throw Failure("Reducing or reintroducing groups left a stale native scroll offset or changed the group card frames.")
+            let groupFrames = groupScenes.compactMap { $0["nativeGroupCardFrames"] as? [String: [String: Double]] }
+            let groupScrolls = groupScenes.compactMap { $0["nativeGroupScroll"] as? [String: Any] }
+            let documentFrames = groupScrolls.compactMap { $0["cardFramesInDocument"] as? [String: [String: Double]] }
+            let documentBounds = groupScrolls.compactMap { $0["documentBounds"] as? [String: Double] }
+            let viewports = groupScrolls.compactMap { $0["viewportBounds"] as? [String: Double] }
+            let selectedGroups = groupScrolls.compactMap { $0["selectedGroups"] as? [String] }
+            guard groupScenes.count == 3, groupFrames.count == 3, groupScrolls.count == 3,
+                  documentFrames.count == 3, documentBounds.count == 3, viewports.count == 3, selectedGroups.count == 3,
+                  groupFrames[0] == groupFrames[2],
+                  documentFrames.dropFirst().allSatisfy({ $0 == documentFrames[0] }),
+                  documentBounds.dropFirst().allSatisfy({ $0 == documentBounds[0] }),
+                  viewports.dropFirst().allSatisfy({ $0["width"] == viewports[0]["width"] && $0["height"] == viewports[0]["height"] }),
+                  selectedGroups.dropFirst().allSatisfy({ $0 == selectedGroups[0] }),
+                  groupScrolls.allSatisfy({ $0["originInBounds"] as? Bool == true }) else {
+                throw Failure("Reducing or reintroducing groups changed content geometry, selection, valid scroll bounds or the rebuilt panel's card frames.")
+            }
+            guard let eight = pictures.first(where: { $0["scene"] as? String == "28-dynamic-eight-groups" }),
+                  let wheel = eight["groupScroll"] as? [String: Any], let afterWheel = wheel["nativeAfter"] as? [String: Any],
+                  let originalOrigin = afterWheel["origin"] as? [String: Double],
+                  let reducedOrigin = groupScrolls[1]["origin"] as? [String: Double],
+                  let range = groupScrolls[1]["originRange"] as? [String: Double],
+                  let x = originalOrigin["x"], let y = originalOrigin["y"],
+                  let minX = range["minX"], let maxX = range["maxX"], let minY = range["minY"], let maxY = range["maxY"],
+                  reducedOrigin == ["x": min(maxX, max(minX, x)), "y": min(maxY, max(minY, y))] else {
+                throw Failure("Shrinking the group list did not clamp the user's native scroll position to the new legal extent.")
             }
             try JSONSerialization.data(withJSONObject: ["passed": true, "sequence": [0, 3, 8, 3, 0, 3],
-                "threeGroupNativeFramesRestored": true, "restoredGroupFrames": groupFrames[0],
+                "threeGroupContentFramesPreserved": true, "rebuiltGroupNativeFramesRestored": true,
+                "reducedGroupScrollClamped": true, "userScrollPositionPreserved": true,
+                "threeGroupScrollStates": groupScrolls, "restoredGroupFrames": groupFrames[0],
                 "initialPanelFrame": beforeFrame, "restoredPanelFrame": restoredFrame,
                 "nativePanelFramesCompared": true, "modulePreviewWindowsCreated": false,
-                "scope": "Actual native frame/card-size/scroll observations; explicit visual workgroup fixture; no engine scheduling assertion"],
+                "scope": "Dual-surface selection with the original document cohort; matching-domain native geometry and legal scroll clamping; absolute frame restoration after removal/recreation; explicit visual groups, no engine scheduling assertion or forced scroll reset"],
                 options: [.sortedKeys, .prettyPrinted])
                 .write(to: output.appendingPathComponent("dynamic-group-layout.json"), options: .atomic)
             writeReceipt("PASS")
@@ -502,165 +495,49 @@ import SaytileKit
         }
     }
 
-    private static var camera: String { "nearpane-domain-" + BuiltinCatalog.screenshots }
-
-    /// Observe actual mounted native view/AX frames. No dimensions are taken
-    /// from WorkbenchComposition, and no view is moved to fit an expectation.
-    private static func workspaceMeasurement(in panel: NSWindow, domain: String,
-                                             enabledModules: [String]) throws -> [String: Any] {
-        func frame(_ rect: NSRect) -> [String: Double] {
-            ["x": Double(rect.minX), "y": Double(rect.minY),
-             "width": Double(rect.width), "height": Double(rect.height)]
-        }
-        func shown(_ rect: NSRect) -> Bool {
-            rect.minX.isFinite && rect.minY.isFinite && rect.width.isFinite && rect.height.isFinite
-                && rect.width > 1 && rect.height > 1 && panel.frame.insetBy(dx: -1, dy: -1).contains(rect)
-        }
-        guard panel.isVisible,
-              let workspace = UnifiedWorkbenchAcceptance.visibleDomainFrame(domain, in: panel),
-              shown(workspace), let root = panel.contentView else {
-            throw Failure("The study workspace has no independently observed native frame.")
-        }
-        let scroll: NSScrollView?
-        if domain == BuiltinCatalog.memo {
-            scroll = UnifiedWorkbenchAcceptance.nativeTextEditor("quick-notes-editor", in: panel)?.enclosingScrollView
-        } else {
-            var views = [root]
-            var found: NSScrollView?
-            while let view = views.popLast() {
-                guard !view.isHiddenOrHasHiddenAncestor, view.alphaValue > 0 else { continue }
-                views.append(contentsOf: view.subviews)
-                if let candidate = view as? NSScrollView,
-                   candidate.identifier?.rawValue == "nearpane-screenshot-scroll",
-                   candidate.documentView is NSCollectionView {
-                    found = candidate
-                    break
-                }
-            }
-            scroll = found
-        }
-        guard let scroll, scroll.window === panel, !scroll.isHiddenOrHasHiddenAncestor else {
-            throw Failure("The selected board has no visible native content viewport.")
-        }
-        let clip = scroll.contentView
-        let viewport = panel.convertToScreen(clip.convert(clip.visibleRect.intersection(clip.bounds), to: nil))
-        guard shown(viewport) else { throw Failure("The native content viewport is clipped or unavailable.") }
-        var entries: [[String: Any]] = []
-        var entryBounds: NSRect?
-        for module in enabledModules {
-            guard let button = UnifiedWorkbenchAcceptance.nativeControlFrame("nearpane-domain-" + module, in: panel),
-                  shown(button) else { throw Failure("The expected direct entry has no native control frame: " + module) }
-            entries.append(["module": module, "frame": frame(button)])
-            entryBounds = entryBounds.map { $0.union(button) } ?? button
-        }
-        guard let entryBounds else { throw Failure("The study has no observed direct entries.") }
-        let boards = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: panel).filter {
-            $0.identifier == "nearpane-domain-button-board"
-        }.compactMap { $0.frame }
-        let board = boards.first { candidate in
-            let overlap = candidate.intersection(workspace)
-            return shown(candidate) && candidate.insetBy(dx: -1, dy: -1).contains(entryBounds)
-                && (overlap.isNull || overlap.width <= 1 || overlap.height <= 1)
-        }
-        return ["schema": 1, "domain": domain, "enabledModules": enabledModules,
-            "contentKind": domain == BuiltinCatalog.memo ? "notebook" : "screenshots",
-            "enabledEntryCount": entries.count, "panelFrame": frame(panel.frame),
-            "workspaceFrame": frame(workspace), "contentViewportFrame": frame(viewport),
-            "buttonBoardFrame": board.map { frame($0) as Any } ?? NSNull(),
-            "buttonControlUnionFrame": frame(entryBounds), "entryFrames": entries,
-            "buttonBoardObservation": board == nil ? "AX container unavailable; only actual control bounds are retained" : "Native AX container",
-            "workspaceObservation": "Native AX workspace container, or existing mounted native viewport fallback",
-            "contentViewportObservation": "Mounted NSScrollView contentView visibleRect in screen coordinates",
-            "settings": "Default product dimensions and glass; right edge; automatic fit remains production behavior",
-            "reduceTransparency": NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
-            "increaseContrast": NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast,
-            "reduceMotion": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-            "scope": "Observed geometry and pixels only; no task completion, misclick, readability or compact-mode qualification"]
-    }
-
-    private static func startAndExitCamera(in panel: NSWindow, modules: EmbeddedModules, output: URL) async throws {
-        let original = panel.windowNumber
-        let saved = modules.tray.defaultCapture
-        guard !modules.tray.captureSessionActive else { throw Failure("Unexpected active camera before domain entry.") }
-        defer { modules.tray.endBoardCapture() }
-        guard try await UnifiedWorkbenchAcceptance.press(camera, in: panel, diagnostics: output),
-              try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls(["tray-capture-cancel"], in: panel,
-                  diagnostics: output, name: "camera-entry-exit"),
-              panel.windowNumber == original, modules.tray.captureSessionActive, modules.tray.captureSelection == saved,
-              try await UnifiedWorkbenchAcceptance.press("tray-capture-cancel", in: panel, diagnostics: output),
-              !modules.tray.captureSessionActive, modules.tray.captureSelection == nil,
-              panel.windowNumber == original else {
-            throw Failure("The native camera must start the saved mode and exit on its cover in the same panel.")
-        }
-        try await UnifiedWorkbenchAcceptance.waitForDomains([BuiltinCatalog.screenshots], in: panel)
-    }
-
     private static func verifyCaptureMenu(in panel: NSWindow, modules: EmbeddedModules,
                                           output: URL, name: String) async throws -> [String: Any] {
-        let modes = ["window", "region", "fullScreen"]
-        let defaultMode = modules.tray.defaultCapture
-        let original = panel.windowNumber
-        let idleFrame = panel.frame
-        let originals = modules.tray.visibleIDs
-        guard !modules.tray.captureSessionActive, modules.tray.captureSelection == nil,
-              try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls([camera],
-                  in: panel, diagnostics: output, name: name + "-idle-controls"),
-              let idleCameraFrame = UnifiedWorkbenchAcceptance.nativeControlFrame(camera, in: panel),
-              UnifiedWorkbenchAcceptance.nativeControlFrame("tray-camera-entry", in: panel) == nil,
-              modes.allSatisfy({ UnifiedWorkbenchAcceptance.nativeControlFrame("tray-capture-mode-" + $0, in: panel) == nil }) else {
-            throw Failure("The idle image workspace must have just the camera in the selector.")
+        // The 0.0.19 camera selector starts the session. Mode buttons
+        // exist only after that press replaces the ordinary button board.
+        let entry = "nearpane-domain-" + BuiltinCatalog.screenshots
+        let expected = modules.tray.defaultCapture
+        guard !modules.tray.captureSessionActive,
+              try await UnifiedWorkbenchAcceptance.press(entry, in: panel, diagnostics: output) else {
+            throw Failure("The idle camera selector did not receive the capture request.")
         }
         defer { modules.tray.endBoardCapture() }
-        guard try await UnifiedWorkbenchAcceptance.press(camera, in: panel, diagnostics: output) else {
-            throw Failure("The camera in the open screenshot workspace was not actionable.")
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while modules.tray.captureSelection == nil, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
         }
-        let active = String(describing: defaultMode)
-        let identifiers = modes.map {
+        guard let selection = modules.tray.captureSelection, selection == expected else {
+            throw Failure("The camera selector did not start its configured default session.")
+        }
+        let active = String(describing: selection)
+        let identifiers = ["window", "region", "fullScreen"].map {
             $0 == active ? "tray-capture-cancel" : "tray-capture-mode-" + $0
         }
         guard try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls(identifiers, in: panel,
-                  diagnostics: output, name: name + "-controls"),
-              modules.tray.captureSessionActive, modules.tray.captureSelection == defaultMode,
-              panel.windowNumber == original, panel.level == InteractiveScreenshotController.controlsWindowLevel,
-              UnifiedWorkbenchAcceptance.nativeControlFrame(camera, in: panel) == nil,
-              UnifiedWorkbenchAcceptance.nativeControlFrame("tray-capture-mode-" + active, in: panel) == nil else {
-            throw Failure("The camera did not become three operable controls above the real selection overlay.")
+                  diagnostics: output, name: name + "-controls") else {
+            throw Failure("The in-board capture choices are not all visible and operable.")
         }
-        try await UnifiedWorkbenchAcceptance.waitForDomains([BuiltinCatalog.screenshots], in: panel)
         let frames = identifiers.compactMap { UnifiedWorkbenchAcceptance.nativeControlFrame($0, in: panel) }
-        guard let slot = UnifiedWorkbenchAcceptance.captureSlotFrame(defaultMode, in: panel),
-              panel.frame == idleFrame, frames.count == identifiers.count,
-              abs(slot.minX - idleCameraFrame.minX) <= 1, abs(slot.minY - idleCameraFrame.minY) <= 1,
-              abs(slot.width - idleCameraFrame.width) <= 1, abs(slot.height - idleCameraFrame.height) <= 1,
-              frames.indices.allSatisfy({ first in
-                  frames.indices.filter { $0 > first }.allSatisfy { second in
-                      frames[first].insetBy(dx: 0.5, dy: 0.5).intersection(frames[second].insetBy(dx: 0.5, dy: 0.5)).isEmpty
-                  }
-              }) else {
-            throw Failure("Capture must cover the launch key with Cancel and replace neighboring keys with full-size mode controls.")
-        }
+        let valid = frames.count == identifiers.count && frames.allSatisfy { $0.width >= 24 && $0.height >= 26 }
+            && frames.indices.allSatisfy { first in
+                frames.indices.filter { $0 > first }.allSatisfy { second in
+                    frames[first].insetBy(dx: 0.5, dy: 0.5).intersection(frames[second].insetBy(dx: 0.5, dy: 0.5)).isEmpty
+                }
+            }
+        guard valid else { throw Failure("Capture choices overlap or fall below their usable in-board hit size.") }
         let url = output.appendingPathComponent(name + "-sidebar.png")
         try capture(arguments: ["-x", "-o", "-l", String(panel.windowNumber), url.path], target: url)
         let result: [String: Any] = ["passed": true, "controls": zip(identifiers, frames).map {
             ["identifier": $0.0, "frame": NSStringFromRect($0.1)]
         }, "screenshot": try imageReceipt(url), "captureInvoked": modules.tray.captureSelection != nil,
-            "windowNumber": original, "defaultMode": active,
-            "idleCameraSlot": NSStringFromRect(idleCameraFrame), "activeCameraSlot": NSStringFromRect(slot),
-            "scope": "Native camera action, three full-size targets and a replacement X at the camera position in the same panel"]
+            "scope": "Actual native AX button action and observed nonoverlapping control frames in the same board"]
         guard try await UnifiedWorkbenchAcceptance.press("tray-capture-cancel", in: panel, diagnostics: output),
-              modules.tray.captureSelection == nil, !modules.tray.captureSessionActive,
-              try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls([camera], in: panel,
-                  diagnostics: output, name: name + "-restored-camera") else {
-            throw Failure("The visible cancel control did not end the screenshot session.")
-        }
-        try await UnifiedWorkbenchAcceptance.waitForDomains([BuiltinCatalog.screenshots], in: panel)
-        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
-        while panel.frame != idleFrame && ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(40))
-        }
-        guard panel.frame == idleFrame, panel.windowNumber == original, modules.tray.visibleIDs == originals,
-              modules.tray.defaultCapture == defaultMode else {
-            throw Failure("Camera cancellation changed the native workspace, original images or saved mode.")
+              !modules.tray.captureSessionActive && modules.tray.captureSelection == nil else {
+            throw Failure("The camera cancellation control did not end its own session.")
         }
         return result
     }

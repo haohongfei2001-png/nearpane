@@ -1,0 +1,152 @@
+{
+  "source": "45150b0db0bc265fc2b48a6f926e82e2456ce51b",
+  "run": 46447937201,
+  "status": "INCOMPLETE",
+  "productStatus": "FAIL",
+  "reason": "naturalSiblingNativeHandoffOrRetirementUnconfirmed",
+  "sourceWindow": 52,
+  "nativeReceiver": 54,
+  "nativeSamples": 9,
+  "retiredSamples": 34,
+  "fixtureKeyboard": "NOT_RUN",
+  "originalInventory": [
+    1,
+    4,
+    5,
+    6,
+    7,
+    8,
+    10,
+    11,
+    12
+  ],
+  "finalInventory": [
+    1,
+    4,
+    5,
+    6,
+    7,
+    8,
+    10,
+    11,
+    12,
+    21
+  ],
+  "extra": [
+    21
+  ],
+  "missing": [],
+  "originalTicket": {
+    "confirmed": false,
+    "deadline": 857.2676207500001,
+    "epoch": 1,
+    "hideEnd": 855.18111475,
+    "intent": "16b6a926-d6ac-4fea-81ec-26f92182b3bc",
+    "readbackEnd": 855.2255360833334,
+    "start": 854.2676207500001
+  },
+  "workerTerminalsConfirmed": true,
+  "fixtureExit": [
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    },
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    }
+  ],
+  "createdOrdinaryReturned": true,
+  "files": {
+    "summary.json": {
+      "archive": "summary.json.gz",
+      "bytes": 209790,
+      "sha256": "75e9f3ef877f0bd60afb07fecac07e9a828d7a2518da96136691d5fb074b7249",
+      "compressedSHA256": "d2e770093e2a0e295280e50c2db8c9123ddba8c066aeb8fddbc74d35f48f01f1"
+    },
+    "runtime/summary.json": {
+      "archive": "runtime--summary.json.gz",
+      "bytes": 196007,
+      "sha256": "f332f3f025328dca776dc406e066604e8e7d28f3af4f10fff891201a38af6cb3",
+      "compressedSHA256": "1ea720e6e8f2693800db796d6fb92d7cb4f103418d2d1b165060d9797ddb74a8"
+    },
+    "runtime/engine-result.json": {
+      "archive": "runtime--engine-result.json.gz",
+      "bytes": 3505,
+      "sha256": "d14004afcab68735eebd725379abf9d4b669d41630127d0df8fca0c004cfe913",
+      "compressedSHA256": "d011c8422543ae87359a35aa9d50ca9276c4317f43ab809d9d79a34a7701c8f1"
+    },
+    "runtime/product.stderr.log": {
+      "archive": "runtime--product.stderr.log.gz",
+      "bytes": 832483,
+      "sha256": "08ac879a7dc19b4f91061121f38340dac5b41f4b958b3f6ea50d1069d9c96fed",
+      "compressedSHA256": "3430ef8e152e66a54f7e4e90c337525fd38977bcc2ca7104ca23a97c949c415c"
+    },
+    "runtime/product/product-result.json": {
+      "archive": "runtime--product--product-result.json.gz",
+      "bytes": 173545,
+      "sha256": "cf598ecb2fcc5e3d599cce403e9b0bd66caf9b8a179ea862ed9e05d16e56a60c",
+      "compressedSHA256": "6f06534d2849c6585f90bd1e5286f4fa59c3033fa6ce1e3a8bad30651b9ee47e"
+    },
+    "runtime/product/sibling-original-home.json": {
+      "archive": "runtime--product--sibling-original-home.json.gz",
+      "bytes": 1935,
+      "sha256": "8166f093dc456c2b4a6c6c2625104423698941dc38f570fb30acaca9ff6d450c",
+      "compressedSHA256": "c44593687666a3d1b59ab42b98cb3c745597943a4a67f6551b016f74e0377c84"
+    },
+    "runtime/product/sibling-original-home-config.json": {
+      "archive": "runtime--product--sibling-original-home-config.json.gz",
+      "bytes": 1279,
+      "sha256": "9a03a7ec4526815a6eb6cb15d3668ceba84e9bbb7976d379b0a7fa7202b3ce3c",
+      "compressedSHA256": "2446e5c7bad8208ba70ce028ce138a286c9c089be1ab15d7c041228befcfff49"
+    },
+    "runtime/ci-workspace-cleanup.json": {
+      "archive": "runtime--ci-workspace-cleanup.json.gz",
+      "bytes": 120,
+      "sha256": "afae4b604b5e75376d0e72f7db1fcf5996868dfd81d12950f9a491e704338b07",
+      "compressedSHA256": "01461bdd4cf166dac56860f24ef2f67e6ddcf9d82fe834996b87eb697d8979fd"
+    },
+    "runtime/fixture-cleanup.json": {
+      "archive": "runtime--fixture-cleanup.json.gz",
+      "bytes": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198",
+      "compressedSHA256": "809e18de95fdca30f5cb7df7b8dae42406f94dc1ed90067f9681792535dbd067"
+    },
+    "runtime/product/profile/Nearpane/spaces-worker-c2190460-a35c-4f1a-88bb-4cc014913c5b.jsonl": {
+      "archive": "runtime--product--profile--Nearpane--spaces-worker-c2190460-a35c-4f1a-88bb-4cc014913c5b.jsonl.gz",
+      "bytes": 235351,
+      "sha256": "a24ef3cf2d9176d46810d12de9b6a1b967346f4aa31143778af5f741a4278d74",
+      "compressedSHA256": "da02edad60709f20b45548cd7c19bc5e9aab3b121671c940ee15d837f48588b7"
+    },
+    "runtime/product/profile/Nearpane/spaces-worker-7f1bca04-16be-4001-8c3f-e35becdd320b.jsonl": {
+      "archive": "runtime--product--profile--Nearpane--spaces-worker-7f1bca04-16be-4001-8c3f-e35becdd320b.jsonl.gz",
+      "bytes": 179654,
+      "sha256": "973259c838f44806dd7a57ec763f70f30764aa792f83a892cfd35aef9c4da856",
+      "compressedSHA256": "7ff4f8d024bd8fb09fc2ff3071ea58963b117ed4e16697b22dff6853287fc024"
+    },
+    "runtime/product/profile/Nearpane/spaces-worker-d053b212-a649-48ea-9735-0a372bfd1c8d.jsonl": {
+      "archive": "runtime--product--profile--Nearpane--spaces-worker-d053b212-a649-48ea-9735-0a372bfd1c8d.jsonl.gz",
+      "bytes": 160820,
+      "sha256": "2edea86edc83e899571db7ab6d99b77c102ad9ef79f5064ea5152d6a48fa19ba",
+      "compressedSHA256": "25bba4f6ac395944f62056cf2f2099e8a8920483e301bdac882eea21e0c6321e"
+    },
+    "runtime/product/profile/Nearpane/spaces-lifecycle-0784ece2-64a8-4e0d-bda6-6fb3388d1883.json": {
+      "archive": "runtime--product--profile--Nearpane--spaces-lifecycle-0784ece2-64a8-4e0d-bda6-6fb3388d1883.json.gz",
+      "bytes": 1077,
+      "sha256": "e5616ceb102f3ecdd428a8c7bde2466841b29204fb849e1272923ea9766238c3",
+      "compressedSHA256": "bd9cabbe8a7852f75d6ce77f58f091d95ab861e1e7bf7d2c8faba4b6b37f543e"
+    },
+    "runtime/product/profile/Nearpane/spaces-lifecycle-fa808763-cb85-477a-90f9-e35519ced2b6.json": {
+      "archive": "runtime--product--profile--Nearpane--spaces-lifecycle-fa808763-cb85-477a-90f9-e35519ced2b6.json.gz",
+      "bytes": 1077,
+      "sha256": "9936d791fc7c4ba20631cdd516a8eb9e3e1d464d593bec9322df534523c0085e",
+      "compressedSHA256": "5402d0d887d1edc1b22ec8ac8bd26a434544ec4d95751db61f91afa15fe780e2"
+    },
+    "runtime/product/profile/Nearpane/spaces-lifecycle-0d65e4aa-f022-46e6-a4d6-1169cd0de9cd.json": {
+      "archive": "runtime--product--profile--Nearpane--spaces-lifecycle-0d65e4aa-f022-46e6-a4d6-1169cd0de9cd.json.gz",
+      "bytes": 1077,
+      "sha256": "54ee1522247f902d8ffa979735eef4f8514b554aa3fcde61699ada8d98aac79d",
+      "compressedSHA256": "2d886bbd3bdfbde647d0512779a34932abd4da13e740a3400dec53cdf854a64d"
+    }
+  }
+}

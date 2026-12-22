@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="45" failures="0" skipped="0" time="0.18011025">
+    <testcase classname="NearpaneCoreTests.WorkbenchLayoutTests" name="shortNotebookPanelKeepsTheEditorAndScrollsWhenExpandedTasksNeedRoom()" time="0.001306666" />
+    <testcase classname="NearpaneCoreTests.WorkbenchLayoutTests" name="pressureDoesNotChangeSavedMetricsOrDuplicateRepeatedTools()" time="0.001182125" />
+    <testcase classname="NearpaneCoreTests.WorkbenchLayoutTests" name="spacesAndClockFollowEveryPositionWithoutOverlapOrMissingModules()" time="0.004838625" />
+    <testcase classname="NearpaneCoreTests.WorkbenchLayoutTests" name="toolSurfaceRetainsTheSameOrderWhileExcludingSpacesAndIdleLyrics()" time="0.001213042" />
+    <testcase classname="NearpaneCoreTests.WorkbenchLayoutTests" name="notesAndClockCombinationsCanOwnPrimaryWithoutVoiceOrSpaces()" time="0.001485333" />
+    <testcase classname="NearpaneCoreTests.WorkbenchLayoutTests" name="allToolsKeepReadableLyricsAndNormalWindowCardOnLaptopHeight()" time="0.001327667" />
+    <testcase classname="NearpaneCoreTests.WorkbenchLayoutTests" name="everyAvailableToolCombinationFitsWithoutGhostRegions()" time="0.001825417" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="waitingForANoticeCannotOutliveItsOriginalContextOrBudget(_:)" time="0.179646375" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="aNoticeNeverRestartsTheFirstProbeDeadline()" time="0.001084209" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="anIndependentNegativeNoticeAlwaysRejectsTheCue(_:)" time="0.001199875" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="invalidOrOutsideUsableGeometryIsRejectedOnEveryDisplay()" time="0.170506791" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="physicalDisplayChangesCannotBecomeUsableAreaRevalidation()" time="0.170492583" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="onlyTheOnceJoinedEventCanCompleteItsOwnCue()" time="0.001120375" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="onlyAnIndependentJoinedNoticeCanCompleteAnUnreadableProbe(_:)" time="0.179541125" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="revokedContextDoesNotIssueAProbeAndUnknownPhysicalStateDoesNotCreateACandidate()" time="0.171072209" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="aRejectedPrearmedStartCannotMintAnotherObservationBudget()" time="0.001128958" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="onlyTheExactHiddenRetirementMayRequestAVisibilityClassificationResample(_:)" time="0.179227792" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="aLateGoodOriginalReadCannotRecreateTheCapturedContext(_:)" time="0.013024042" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="clearMinimizeMayOnlyReturnToItsExactOriginalUsableTopology()" time="0.170487667" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="aCompleteSecondPostMayOnlySupplyTheExactOriginalMinimizedCue()" time="0.17038375" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="aRealNegativeProbeCannotBeOverriddenByAnEarlierPositiveNotice()" time="0.001081" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="aPrearmedReadCannotWaitBeyondItsCapturedContextOrStartAnotherProbe(_:)" time="0.179598084" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="usableExpansionRetainsEveryPreviouslyUsablePoint()" time="0.17035125" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="idleNoticeCapturesOnlyTheExactPreviouslyVisibleFocusedWholeSample()" time="0.170498584" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="aScreenTurnInstallsOnePendingProbeBeforeTheSealedReadCanResume()" time="0.17959375" />
+    <testcase classname="NearpaneUITests.StageWindowMinimizationTransitionTests" name="confirmedNoticeWithoutVisibleBaselineCanRetireOnlyAtItsUnchangedTopology()" time="0.170818833" />
+    <testcase classname="NearpaneUITests.IndependentStageConfigurationTests" name="switchingMeasurementIsExplicitAndCannotSelectCrashOrLifecyclePurposes()" time="0.013313875" />
+    <testcase classname="NearpaneUITests.IndependentStageConfigurationTests" name="anAbsentProfileUnderTheSameRealDirectoryAcceptsAPathAlias()" time="0.013274291" />
+    <testcase classname="NearpaneUITests.IndependentStageConfigurationTests" name="exactMemberRequestSurvivesPresentationLagWithoutAcceptingAGroupButton()" time="0.013240292" />
+    <testcase classname="NearpaneUITests.IndependentStageConfigurationTests" name="aRealProfileOutsideTheOutputDoesNotPassBecauseItsAliasIsInside()" time="0.170349583" />
+    <testcase classname="NearpaneUITests.IndependentStageConfigurationTests" name="crashAndRestartMustReturnToTheOriginalPopulatedProfile()" time="0.01327375" />
+    <testcase classname="NearpaneUITests.StageGroupHistoryPictureTests" name="exactHistoricalSelectionAcceptsOnlyTheOriginalWindowInAnIndependentHiddenSpace()" time="0.179152792" />
+    <testcase classname="NearpaneUITests.StageGroupHistoryPictureTests" name="independentGeometryAndFrontOrderMustAgreeBeforeSaving()" time="0.170946833" />
+    <testcase classname="NearpaneUITests.StageGroupHistoryPictureTests" name="coveredDisplayRetainsBothGroupMembersWhileOnlyTheirHomeDesktopCanDrawThem()" time="0.179044541" />
+    <testcase classname="NearpaneUITests.StageGroupHistoryPictureTests" name="historicalWorksetContainsOnlyIndependentlyVisibleMembers()" time="0.179028542" />
+    <testcase classname="NearpaneUITests.StageGroupHistoryPictureTests" name="productionGroupPictureRendersTheTwoStoredMembersInTheirActualOverlappingSlots()" time="0.179034333" />
+    <testcase classname="NearpaneUITests.StageGroupHistoryPictureTests" name="cardGlassMarginSelectsGroupWithoutStealingHistoricalMemberHits()" time="0.179077667" />
+    <testcase classname="NearpaneUITests.StageGroupHistoryPictureTests" name="historicalClicksUseWindowStackingAndNeverFallThroughAMissingFrontImage()" time="0.179026041" />
+    <testcase classname="NearpaneUITests.StageGroupHistoryPictureTests" name="historicalPixelsConsumeVerifiedHiddenStateAndRejectReturnOrChangedOwnership()" time="0.179081375" />
+    <testcase classname="NearpaneUITests.StageGroupHistoryPictureTests" name="firstCompositorFrameAfterDepartureBecomesHistoryWithoutAnEarlierDraw()" time="0.178967166" />
+    <testcase classname="NearpaneUITests.StageGroupHistoryPictureTests" name="fullDisplayHistoryCanvasKeepsReservedBlankAreaOutsideWindowHitTargets()" time="0.179140042" />
+    <testcase classname="NearpaneUITests.StageGroupHistoryPictureTests" name="pendingFirstFrameRejectsChangedLifetimeStreamAndRevokedOriginal()" time="0.178996291" />
+    <testcase classname="NearpaneUITests.StageGroupHistoryPictureTests" name="alreadyDisplayedOrdinaryGroupCanKeepPixelsWithoutAnyWindowEngineOrNewCapture()" time="0.170966459" />
+    <testcase classname="NearpaneUITests.StageGroupHistoryPictureTests" name="heldPixelsOutliveTheCaptureButRejectReusedIdentityWrongSpaceAndLostPermission()" time="0.179066625" />
+    <testcase classname="NearpaneUITests.StageGroupHistoryPictureTests" name="selectedHistoricalWindowMustStillBeTheSameParkedIncarnationOnTheSameDesktop()" time="0.179163084" />
+  </testsuite>
+</testsuites>

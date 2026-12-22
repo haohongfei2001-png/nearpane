@@ -1,0 +1,19 @@
+{
+  "sourcePath": "/tmp/nearpane-pr16-session-batch-ci.target.log",
+  "sourceSHA256": "eb5a036aafed91da7e869419fa4fe9679ab8508d7c6508a83d86d58fb1e4937e",
+  "sourceBytes": 423555,
+  "sourceLines": 5992,
+  "oneBasedInclusive": true,
+  "segments": [
+    {
+      "startLine": 1,
+      "endLine": 12,
+      "text": "warning: multiple associated items are never used\n   --> src/corner/geometry.rs:62:18\n    |\n55  | impl Rect {\n    | --------- associated items in this implementation\n...\n62  |     pub const fn from_parts(origin: Point, size: Size) -> Self {\n    |                  ^^^^^^^^^^\n...\n67  |     pub const fn origin(&self) -> Point {\n    |                  ^^^^^^\n...\n"
+    },
+    {
+      "startLine": 5962,
+      "endLine": 5992,
+      "text": "\u2714 Test aRejectedPrefixDoesNotStartAnySessionQuery() passed after 0.001 seconds.\n\u25c7 Test recoveryAlwaysMakesItsOwnFreshSessionQuery(_:) started.\n\u25c7 Test case passing 1 argument restoreSession \u2192 false to recoveryAlwaysMakesItsOwnFreshSessionQuery(_:) started.\n\u2714 Test failureOrCancellationDrainsNativeReadsBeforeReturningAndStopsTheQueue(_:) with 2 test cases passed after 0.008 seconds.\n\u2714 Test independentReadsOverlapWithinTheBoundAndReturnEveryFreshObservation() passed after 0.008 seconds.\n\u25c7 Test case passing 1 argument restoreSession \u2192 true to recoveryAlwaysMakesItsOwnFreshSessionQuery(_:) started.\n\u2714 Test recoveryAlwaysMakesItsOwnFreshSessionQuery(_:) with 2 test cases passed after 0.002 seconds.\n\u25c7 Test aRevokedReadContextCannotConsumeTheDelayedSessionResult() started.\n\u2714 Test aRevokedReadContextCannotConsumeTheDelayedSessionResult() passed after 0.001 seconds.\n\u25c7 Test ordinaryAndRestoringAvailabilityAreReadAgainAfterTheNativeWait(_:) started.\n\u25c7 Test case passing 1 argument restoring \u2192 false to ordinaryAndRestoringAvailabilityAreReadAgainAfterTheNativeWait(_:) started.\n\u2714 Test retainedWindowsMayOutnumberTheVisibleDirectoryWithoutANewCapacityLimit() passed after 0.011 seconds.\n\u2714 Suite StagePhysicalReadBatchTests passed after 0.011 seconds.\n\u25c7 Test case passing 1 argument restoring \u2192 true to ordinaryAndRestoringAvailabilityAreReadAgainAfterTheNativeWait(_:) started.\n\u2714 Test ordinaryAndRestoringAvailabilityAreReadAgainAfterTheNativeWait(_:) with 2 test cases passed after 0.001 seconds.\n\u25c7 Test cancelledPhysicalBatchesDrainEveryAlreadyEnqueuedRequest() started.\n\u2714 Test cancelledPhysicalBatchesDrainEveryAlreadyEnqueuedRequest() passed after 0.001 seconds.\n\u25c7 Test concurrentReceiversKeepTheirOwnRejectionFacts() started.\n\u2714 Test concurrentReceiversKeepTheirOwnRejectionFacts() passed after 0.001 seconds.\n\u25c7 Test onlyRequestsAlreadyWaitingShareTheNextFreshQuery() started.\n\u2714 Test onlyRequestsAlreadyWaitingShareTheNextFreshQuery() passed after 0.001 seconds.\n\u25c7 Test aRunningQueryClosesItsBatchBeforeLaterCallersArrive() started.\n\u2714 Test aRunningQueryClosesItsBatchBeforeLaterCallersArrive() passed after 0.001 seconds.\n\u25c7 Test sharedNativeEvidenceNeverSharesCallerAuthorityOrCancellation() started.\n\u2714 Test sharedNativeEvidenceNeverSharesCallerAuthorityOrCancellation() passed after 0.001 seconds.\n\u25c7 Test physicalBeforeAfterAndCollectionEachRequireALaterNativeBatch() started.\n\u2714 Test physicalBeforeAfterAndCollectionEachRequireALaterNativeBatch() passed after 0.001 seconds.\n\u25c7 Test coalescedOrdinaryFailuresStillNeedAFreshRestoringBatch() started.\n\u2714 Test coalescedOrdinaryFailuresStillNeedAFreshRestoringBatch() passed after 0.001 seconds.\n\u2714 Suite StageHostSessionSchedulingTests passed after 0.016 seconds.\n\u2714 Test run with 16 tests in 2 suites passed after 0.016 seconds.\n"
+    }
+  ]
+}

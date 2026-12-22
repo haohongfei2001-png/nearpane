@@ -1,0 +1,54 @@
+{
+  "base": "c900ad0a4916e56d198fbde3ba9d8f5fb6d0bf7d",
+  "sourceFiles": [
+    "Sources/NearpaneDesktopReader/CurrentSpaceWindows.swift",
+    "Sources/NearpaneUI/IndependentStageMinimizeObserver.swift",
+    "Sources/NearpaneUI/StageWindowEngineHost.swift",
+    "Tests/NearpaneUITests/StageWindowMinimizationTransitionTests.swift"
+  ],
+  "nativeRuntimeAcceptance": false,
+  "files": [
+    {
+      "file": "nearpane-pr16-joined-notice-ci.full.log.gz",
+      "rawBytes": 191355,
+      "rawSHA256": "c02dbb6a6c69b04c16bf58a15735699be7ed0259b89e8dc5e50dcf32bfab61b9",
+      "storedBytes": 36872,
+      "storedSHA256": "50acae3a737934db0d53fa61488e6291a37ef8b3536d9c1350b743ab07514582"
+    },
+    {
+      "file": "nearpane-pr16-joined-notice-ci.full.xml.gz",
+      "rawBytes": 79794,
+      "rawSHA256": "7260b495e8dc21767ecbd22e25eff31472d3e3f2ca13314776c7b3635c56918b",
+      "storedBytes": 17677,
+      "storedSHA256": "71b92af53f27fb61142b489fc13152d061abf2a4fa9f942a526f4a68eda1b451"
+    },
+    {
+      "file": "nearpane-pr16-joined-notice-ci.json",
+      "rawBytes": 10968,
+      "rawSHA256": "252a63d4151c31e2f1da80d9baf04b0fb546cb107ef785919939104b32da58d2",
+      "storedBytes": 10968,
+      "storedSHA256": "252a63d4151c31e2f1da80d9baf04b0fb546cb107ef785919939104b32da58d2"
+    },
+    {
+      "file": "nearpane-pr16-joined-notice-ci.target.log.gz",
+      "rawBytes": 73952,
+      "rawSHA256": "58aed0f9d3d92c677b9bc24ef6ff87e3e212d322bffcf9e046395a2050be5135",
+      "storedBytes": 11476,
+      "storedSHA256": "7ed717ccc2d287cff5c9e8e0fd3ad23ea13b0e63cf8a68bb8d72e1e57cb1ceca"
+    },
+    {
+      "file": "nearpane-pr16-joined-notice-ci.target.xml.gz",
+      "rawBytes": 18425,
+      "rawSHA256": "80b2f66a85b7d1902993facb0097f5465514ebc8583db56dd3e6ad3238637b2c",
+      "storedBytes": 4409,
+      "storedSHA256": "821c5568f1f6e189a1d3bd45ccac217a495ef03c4dd4bb5e00895e11f8776cd1"
+    },
+    {
+      "file": "nearpane-pr16-joined-notice-source-manifest.json",
+      "rawBytes": 6012,
+      "rawSHA256": "cfcec8db761e2b375af5be96c61a38fe406c3184393797c1e965dd4a634ba71f",
+      "storedBytes": 6012,
+      "storedSHA256": "cfcec8db761e2b375af5be96c61a38fe406c3184393797c1e965dd4a634ba71f"
+    }
+  ]
+}

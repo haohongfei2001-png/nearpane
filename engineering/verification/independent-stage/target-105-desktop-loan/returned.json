@@ -1,0 +1,98 @@
+{
+  "originals": 22,
+  "archiveSHA256": "73a38bcf82cdf16ba2c5e240d1dc00d54b5e12bb1c776b4166bf5db45db50f64",
+  "originalSpaceIDs": [
+    4,
+    9,
+    10,
+    11,
+    12,
+    14,
+    17,
+    18,
+    19,
+    31,
+    38,
+    654,
+    7104,
+    7105,
+    7378,
+    8016,
+    8017
+  ],
+  "finalSpaceIDs": [
+    4,
+    9,
+    10,
+    11,
+    12,
+    14,
+    17,
+    18,
+    19,
+    31,
+    38,
+    654,
+    7104,
+    7105,
+    7378,
+    8016,
+    8017
+  ],
+  "openingAndFinalFocusAgree": true,
+  "closing": {
+    "created": 2,
+    "removed": 2,
+    "allSpaceIDsExact": true,
+    "desktopAndStageTwice": true,
+    "stageSettingWrites": 0,
+    "fixtureLaunches": 0,
+    "originalOpeningFocus": [
+      30208,
+      130813
+    ],
+    "activeFocusBeforeCleanup": [
+      28626,
+      88010
+    ],
+    "activeFocusAfterCleanup": [
+      30208,
+      130813
+    ],
+    "gestures": "NOT_RUN",
+    "confirmedUptimes": [
+      1050785.9986046667,
+      1050786.2602400833
+    ]
+  },
+  "intermediateExit": {
+    "topologyRestored": false,
+    "focusRestored": false,
+    "originalCurrent": 4,
+    "cleanupCurrent": 4,
+    "originalOrderRestored": false,
+    "preservedLatestOrder": false,
+    "retainedUserSelectedSpace": false,
+    "created": 2,
+    "removed": 1,
+    "outstanding": [
+      8019
+    ],
+    "errors": [
+      "protected desktop changed outside an observed system operation"
+    ]
+  },
+  "inactiveReturn": {
+    "topologyRestored": true,
+    "focusRestored": false,
+    "originalCurrent": 4,
+    "cleanupCurrent": 4,
+    "originalOrderRestored": true,
+    "preservedLatestOrder": true,
+    "retainedUserSelectedSpace": false,
+    "created": 2,
+    "removed": 2,
+    "outstanding": [],
+    "errors": []
+  }
+}

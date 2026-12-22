@@ -1,0 +1,1512 @@
+{
+  "metricSummaryOrder": [
+    "observed",
+    "medianMS",
+    "nearestRankP95MS",
+    "maxMS"
+  ],
+  "lanes": {
+    "full": {
+      "source": "646e9114b230d7f98ae834d0cadeb1940baf88e9",
+      "inputSHA256": {
+        "47108391074/full/independent-runtime/runtime/product/product-result.json": "6e262e64f8ce5dd2567616e866e7645af26a50a9a870dee28047317134331a2b",
+        "47108391074/full/independent-runtime/runtime/product.stderr.log": "10b0aeff3bf39aa6ae9df70b26003a467d515bcd40c8a5914e74354cc2d78679"
+      },
+      "inputs": [
+        {
+          "step": "singletonCycle/0",
+          "request": "AF1B2FAB-CA25-45E6-BBFE-4385796C91E2",
+          "inputUptime": 1452.170536625,
+          "window": 52,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 1810.521708,
+            "targetGroupUsableObserved": 2023.875458,
+            "visibleFocusFirstConfirmed": 1600.931875,
+            "visibleFocusTwiceConfirmed": 1675.063792,
+            "completePhysicalConfirmation": 2092.79925,
+            "transactionTaskFinished": 2256.018708,
+            "retainedActivityFinished": 2255.900833,
+            "inputQueueWait": 4.252875
+          }
+        },
+        {
+          "step": "singletonCycle/1",
+          "request": "A3C31DD8-4DBA-47DA-B898-D3DDBDF0E393",
+          "inputUptime": 1454.5915083333334,
+          "window": 54,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 399.121125,
+            "targetGroupUsableObserved": 1009.921333,
+            "visibleFocusFirstConfirmed": 796.2055,
+            "visibleFocusTwiceConfirmed": 873.931833,
+            "completePhysicalConfirmation": 1082.667542,
+            "transactionTaskFinished": 1355.523458,
+            "retainedActivityFinished": 1355.403417,
+            "inputQueueWait": 9.273292
+          }
+        },
+        {
+          "step": "singletonCycle/2",
+          "request": "214FAA60-E62B-41B0-A7B0-D32C5B43CCCB",
+          "inputUptime": 1456.403585,
+          "window": 55,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 421.14725,
+            "targetGroupUsableObserved": 1124.775583,
+            "visibleFocusFirstConfirmed": 847.078042,
+            "visibleFocusTwiceConfirmed": 917.868208,
+            "completePhysicalConfirmation": 1190.10925,
+            "transactionTaskFinished": 1296.420458,
+            "retainedActivityFinished": 1296.299708,
+            "inputQueueWait": 21.180458
+          }
+        },
+        {
+          "step": "singletonCycle/3",
+          "request": "0D25D4E0-4730-433B-801B-172BEFC9AA1B",
+          "inputUptime": 1457.9570079166667,
+          "window": 52,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 322.254333,
+            "targetGroupUsableObserved": 871.26775,
+            "visibleFocusFirstConfirmed": 646.669375,
+            "visibleFocusTwiceConfirmed": 716.053875,
+            "completePhysicalConfirmation": 939.308417,
+            "transactionTaskFinished": 1055.608042,
+            "retainedActivityFinished": 1055.457167,
+            "inputQueueWait": 7.511208
+          }
+        },
+        {
+          "step": "singletonCycle/4",
+          "request": "30238B47-6F9F-44E3-9080-33DE7C47BC9C",
+          "inputUptime": 1459.2192564583333,
+          "window": 54,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 438.479375,
+            "targetGroupUsableObserved": 917.601042,
+            "visibleFocusFirstConfirmed": 711.844875,
+            "visibleFocusTwiceConfirmed": 776.468375,
+            "completePhysicalConfirmation": 995.74,
+            "transactionTaskFinished": 1072.944083,
+            "retainedActivityFinished": 1072.837167,
+            "inputQueueWait": 7.587042
+          }
+        },
+        {
+          "step": "singletonCycle/5",
+          "request": "3449C37B-7E0E-41B6-934E-FC9025D90250",
+          "inputUptime": 1460.5302273333334,
+          "window": 55,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 404.764458,
+            "targetGroupUsableObserved": 952.468625,
+            "visibleFocusFirstConfirmed": 730.27225,
+            "visibleFocusTwiceConfirmed": 817.896167,
+            "completePhysicalConfirmation": 1032.3065,
+            "transactionTaskFinished": 1099.734292,
+            "retainedActivityFinished": 1099.620583,
+            "inputQueueWait": 7.99925
+          }
+        },
+        {
+          "step": "singletonCycle/6",
+          "request": "F57ED3FC-E5BF-499E-94AA-29BE05451AAA",
+          "inputUptime": 1461.8686222916667,
+          "window": 52,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 359.593542,
+            "targetGroupUsableObserved": 989.582167,
+            "visibleFocusFirstConfirmed": 825.328583,
+            "visibleFocusTwiceConfirmed": 905.398417,
+            "completePhysicalConfirmation": 1075.507042,
+            "transactionTaskFinished": 1138.603167,
+            "retainedActivityFinished": 1138.499667,
+            "inputQueueWait": 11.811625
+          }
+        },
+        {
+          "step": "singletonCycle/7",
+          "request": "729C899F-126B-4ECC-840B-C4A76433BB25",
+          "inputUptime": 1463.3003929583335,
+          "window": 54,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 306.987458,
+            "targetGroupUsableObserved": 970.415708,
+            "visibleFocusFirstConfirmed": 768.076667,
+            "visibleFocusTwiceConfirmed": 838.950958,
+            "completePhysicalConfirmation": 1048.299708,
+            "transactionTaskFinished": 1218.9025,
+            "retainedActivityFinished": 1218.775333,
+            "inputQueueWait": 6.536875
+          }
+        },
+        {
+          "step": "singletonCycle/8",
+          "request": "A9E7DF87-D8A7-4E83-AC4B-831C0E46411F",
+          "inputUptime": 1464.7495088333335,
+          "window": 55,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 505.508917,
+            "targetGroupUsableObserved": 1337.559708,
+            "visibleFocusFirstConfirmed": 961.404958,
+            "visibleFocusTwiceConfirmed": 1048.817375,
+            "completePhysicalConfirmation": 1440.4185,
+            "transactionTaskFinished": 1634.534667,
+            "retainedActivityFinished": 1634.405375,
+            "inputQueueWait": 11.150708
+          }
+        },
+        {
+          "step": "singletonCycle/9",
+          "request": "0EFA1E82-4040-4C1A-A773-51E3C0F45E0D",
+          "inputUptime": 1466.5290957500001,
+          "window": 52,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 390.996333,
+            "targetGroupUsableObserved": 1041.90725,
+            "visibleFocusFirstConfirmed": 800.812708,
+            "visibleFocusTwiceConfirmed": 888.607292,
+            "completePhysicalConfirmation": 1106.6545,
+            "transactionTaskFinished": 1311.2445,
+            "retainedActivityFinished": 1311.119625,
+            "inputQueueWait": 11.801708
+          }
+        },
+        {
+          "step": "leaveCombinedGroup",
+          "request": "1D77453D-0216-4034-B9E8-5D89DA5BDBE2",
+          "inputUptime": 1470.1817375,
+          "window": 54,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 62.473958,
+            "targetGroupUsableObserved": 1744.891292,
+            "visibleFocusFirstConfirmed": 987.708292,
+            "visibleFocusTwiceConfirmed": 1066.958083,
+            "completePhysicalConfirmation": 1819.244292,
+            "transactionTaskFinished": 2066.751958,
+            "retainedActivityFinished": 2066.631667,
+            "inputQueueWait": 8.811667
+          }
+        },
+        {
+          "step": "restoreCombinedGroup",
+          "request": "B7F9C2E3-E4BF-4B45-8B5F-F6D4CE43912A",
+          "inputUptime": 1472.4613497916669,
+          "window": 52,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 459.081208,
+            "targetGroupUsableObserved": 1508.628833,
+            "visibleFocusFirstConfirmed": 1220.937125,
+            "visibleFocusTwiceConfirmed": 1294.4535,
+            "completePhysicalConfirmation": 1588.333417,
+            "transactionTaskFinished": 1802.443708,
+            "retainedActivityFinished": 1802.073583,
+            "inputQueueWait": 8.406625
+          }
+        },
+        {
+          "step": "exactMemberWithinCombinedGroup",
+          "request": "D5FD7055-3F8D-423E-A135-D1304AD5C546",
+          "inputUptime": 1474.4922510833335,
+          "window": 55,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": null,
+            "targetGroupUsableObserved": 746.130542,
+            "visibleFocusFirstConfirmed": 747.370708,
+            "visibleFocusTwiceConfirmed": 834.332333,
+            "completePhysicalConfirmation": 834.343333,
+            "transactionTaskFinished": 1180.85525,
+            "retainedActivityFinished": 1180.386833,
+            "inputQueueWait": 9.048542
+          }
+        },
+        {
+          "step": "holdCombinedForSplit",
+          "request": "27AABF2F-5A66-4411-88C0-05E07B2717F3",
+          "inputUptime": 1476.4402972916669,
+          "window": 54,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 432.989125,
+            "targetGroupUsableObserved": 1384.625583,
+            "visibleFocusFirstConfirmed": 912.745833,
+            "visibleFocusTwiceConfirmed": 983.623667,
+            "completePhysicalConfirmation": 1512.417417,
+            "transactionTaskFinished": 1808.173333,
+            "retainedActivityFinished": 1808.051083,
+            "inputQueueWait": 10.946042
+          }
+        },
+        {
+          "step": "returnAfterSplit",
+          "request": "66F6E63B-0A4A-4E45-B006-F9839C902B0E",
+          "inputUptime": 1480.60734675,
+          "window": 52,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 97.780917,
+            "targetGroupUsableObserved": 1064.789417,
+            "visibleFocusFirstConfirmed": 845.598833,
+            "visibleFocusTwiceConfirmed": 914.355208,
+            "completePhysicalConfirmation": 1159.111708,
+            "transactionTaskFinished": 1265.724292,
+            "retainedActivityFinished": 1265.628583,
+            "inputQueueWait": 11.356958
+          }
+        },
+        {
+          "step": "yellowButtonRestore",
+          "request": "41DCB6F8-19EE-40F7-AF8F-8D4C490B90AF",
+          "inputUptime": 1484.8407912500002,
+          "window": 52,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 21.42225,
+            "targetGroupUsableObserved": 848.499792,
+            "visibleFocusFirstConfirmed": 848.705792,
+            "visibleFocusTwiceConfirmed": 921.099,
+            "completePhysicalConfirmation": 921.104083,
+            "transactionTaskFinished": 1079.986583,
+            "retainedActivityFinished": 1079.823167,
+            "inputQueueWait": 8.526917
+          }
+        },
+        {
+          "step": "beforeDesktopReveal",
+          "request": "8419BC02-EA1D-42C2-AA7F-787DC27C8443",
+          "inputUptime": 1486.161143625,
+          "window": 52,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": null,
+            "targetGroupUsableObserved": 69.564,
+            "visibleFocusFirstConfirmed": 70.171208,
+            "visibleFocusTwiceConfirmed": 144.86975,
+            "completePhysicalConfirmation": 144.874708,
+            "transactionTaskFinished": 319.672,
+            "retainedActivityFinished": 319.573208,
+            "inputQueueWait": 7.272958
+          }
+        },
+        {
+          "step": "afterDesktopRevealHeldCard",
+          "request": "27F99950-0733-4CD7-A84A-0CB4AEE20A81",
+          "inputUptime": 1490.89928675,
+          "window": 54,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 293.152083,
+            "targetGroupUsableObserved": 870.804542,
+            "visibleFocusFirstConfirmed": 655.000542,
+            "visibleFocusTwiceConfirmed": 735.702292,
+            "completePhysicalConfirmation": 939.888708,
+            "transactionTaskFinished": 1007.922333,
+            "retainedActivityFinished": 1007.78975,
+            "inputQueueWait": 7.846292
+          }
+        },
+        {
+          "step": "returnAfterDesktopReveal",
+          "request": "AA375D9A-6373-402C-8BBF-E91748964CC6",
+          "inputUptime": 1492.1223972083335,
+          "window": 52,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 258.323708,
+            "targetGroupUsableObserved": 704.493,
+            "visibleFocusFirstConfirmed": 490.361125,
+            "visibleFocusTwiceConfirmed": 568.838792,
+            "completePhysicalConfirmation": 776.558583,
+            "transactionTaskFinished": 846.516708,
+            "retainedActivityFinished": 846.398375,
+            "inputQueueWait": 5.6555
+          }
+        },
+        {
+          "step": "beforeMissionControl",
+          "request": "3B3609BB-0294-422B-A52C-8F66740A2A20",
+          "inputUptime": 1493.2030977083334,
+          "window": 52,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": null,
+            "targetGroupUsableObserved": 49.402083,
+            "visibleFocusFirstConfirmed": 49.597583,
+            "visibleFocusTwiceConfirmed": 119.439667,
+            "completePhysicalConfirmation": 119.4445,
+            "transactionTaskFinished": 519.400458,
+            "retainedActivityFinished": 730.257583,
+            "inputQueueWait": 5.646
+          }
+        },
+        {
+          "step": "beforeFullScreen",
+          "request": "6E0F1A3F-C001-49DF-A1FB-8E1FC956EF7E",
+          "inputUptime": 1495.846035875,
+          "window": 52,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 37.143917,
+            "targetGroupUsableObserved": 37.143917,
+            "visibleFocusFirstConfirmed": 47.178917,
+            "visibleFocusTwiceConfirmed": 111.219792,
+            "completePhysicalConfirmation": 111.223583,
+            "transactionTaskFinished": 1281.99725,
+            "retainedActivityFinished": 1462.005417,
+            "inputQueueWait": 7.942458
+          }
+        },
+        {
+          "step": "beforeNativeSplitView",
+          "request": "4C23EE1F-189B-40E8-8E34-62B2662AAF8C",
+          "inputUptime": 1500.2735635000001,
+          "window": 52,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 21.746875,
+            "targetGroupUsableObserved": 21.746875,
+            "visibleFocusFirstConfirmed": 22.076917,
+            "visibleFocusTwiceConfirmed": 89.832917,
+            "completePhysicalConfirmation": 89.843458,
+            "transactionTaskFinished": 826.264167,
+            "retainedActivityFinished": 826.150583,
+            "inputQueueWait": 8.453333
+          }
+        }
+      ],
+      "groups": {
+        "all": {
+          "inputs": 22,
+          "feedbackPresented": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "firstWindowChangeObserved": [
+            19,
+            359.594,
+            1810.522,
+            1810.522
+          ],
+          "targetGroupUsableObserved": [
+            22,
+            961.442,
+            1744.891,
+            2023.875
+          ],
+          "visibleFocusFirstConfirmed": [
+            22,
+            782.141,
+            1220.937,
+            1600.932
+          ],
+          "visibleFocusTwiceConfirmed": [
+            22,
+            856.441,
+            1294.453,
+            1675.064
+          ],
+          "completePhysicalConfirmation": [
+            22,
+            1040.303,
+            1819.244,
+            2092.799
+          ],
+          "transactionTaskFinished": [
+            22,
+            1199.879,
+            2066.752,
+            2256.019
+          ],
+          "retainedActivityFinished": [
+            22,
+            1199.581,
+            2066.632,
+            2255.901
+          ],
+          "inputQueueWait": [
+            22,
+            8.43,
+            11.812,
+            21.18
+          ]
+        },
+        "coldFirstSingleton": {
+          "inputs": 1,
+          "feedbackPresented": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "firstWindowChangeObserved": [
+            1,
+            1810.522,
+            1810.522,
+            1810.522
+          ],
+          "targetGroupUsableObserved": [
+            1,
+            2023.875,
+            2023.875,
+            2023.875
+          ],
+          "visibleFocusFirstConfirmed": [
+            1,
+            1600.932,
+            1600.932,
+            1600.932
+          ],
+          "visibleFocusTwiceConfirmed": [
+            1,
+            1675.064,
+            1675.064,
+            1675.064
+          ],
+          "completePhysicalConfirmation": [
+            1,
+            2092.799,
+            2092.799,
+            2092.799
+          ],
+          "transactionTaskFinished": [
+            1,
+            2256.019,
+            2256.019,
+            2256.019
+          ],
+          "retainedActivityFinished": [
+            1,
+            2255.901,
+            2255.901,
+            2255.901
+          ],
+          "inputQueueWait": [
+            1,
+            4.253,
+            4.253,
+            4.253
+          ]
+        },
+        "warmSingleton": {
+          "inputs": 9,
+          "feedbackPresented": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "firstWindowChangeObserved": [
+            9,
+            399.121,
+            505.509,
+            505.509
+          ],
+          "targetGroupUsableObserved": [
+            9,
+            989.582,
+            1337.56,
+            1337.56
+          ],
+          "visibleFocusFirstConfirmed": [
+            9,
+            796.206,
+            961.405,
+            961.405
+          ],
+          "visibleFocusTwiceConfirmed": [
+            9,
+            873.932,
+            1048.817,
+            1048.817
+          ],
+          "completePhysicalConfirmation": [
+            9,
+            1075.507,
+            1440.418,
+            1440.418
+          ],
+          "transactionTaskFinished": [
+            9,
+            1218.902,
+            1634.535,
+            1634.535
+          ],
+          "retainedActivityFinished": [
+            9,
+            1218.775,
+            1634.405,
+            1634.405
+          ],
+          "inputQueueWait": [
+            9,
+            9.273,
+            21.18,
+            21.18
+          ]
+        },
+        "otherSingletonsAfterSetup": {
+          "inputs": 10,
+          "feedbackPresented": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "firstWindowChangeObserved": [
+            8,
+            80.127,
+            432.989,
+            432.989
+          ],
+          "targetGroupUsableObserved": [
+            10,
+            776.496,
+            1744.891,
+            1744.891
+          ],
+          "visibleFocusFirstConfirmed": [
+            10,
+            572.681,
+            987.708,
+            987.708
+          ],
+          "visibleFocusTwiceConfirmed": [
+            10,
+            652.271,
+            1066.958,
+            1066.958
+          ],
+          "completePhysicalConfirmation": [
+            10,
+            848.831,
+            1819.244,
+            1819.244
+          ],
+          "transactionTaskFinished": [
+            10,
+            1043.954,
+            2066.752,
+            2066.752
+          ],
+          "retainedActivityFinished": [
+            10,
+            1043.806,
+            2066.632,
+            2066.632
+          ],
+          "inputQueueWait": [
+            10,
+            8.198,
+            11.357,
+            11.357
+          ]
+        },
+        "restorePair": {
+          "inputs": 1,
+          "feedbackPresented": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "firstWindowChangeObserved": [
+            1,
+            459.081,
+            459.081,
+            459.081
+          ],
+          "targetGroupUsableObserved": [
+            1,
+            1508.629,
+            1508.629,
+            1508.629
+          ],
+          "visibleFocusFirstConfirmed": [
+            1,
+            1220.937,
+            1220.937,
+            1220.937
+          ],
+          "visibleFocusTwiceConfirmed": [
+            1,
+            1294.453,
+            1294.453,
+            1294.453
+          ],
+          "completePhysicalConfirmation": [
+            1,
+            1588.333,
+            1588.333,
+            1588.333
+          ],
+          "transactionTaskFinished": [
+            1,
+            1802.444,
+            1802.444,
+            1802.444
+          ],
+          "retainedActivityFinished": [
+            1,
+            1802.074,
+            1802.074,
+            1802.074
+          ],
+          "inputQueueWait": [
+            1,
+            8.407,
+            8.407,
+            8.407
+          ]
+        },
+        "chooseMemberOfPair": {
+          "inputs": 1,
+          "feedbackPresented": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "firstWindowChangeObserved": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "targetGroupUsableObserved": [
+            1,
+            746.131,
+            746.131,
+            746.131
+          ],
+          "visibleFocusFirstConfirmed": [
+            1,
+            747.371,
+            747.371,
+            747.371
+          ],
+          "visibleFocusTwiceConfirmed": [
+            1,
+            834.332,
+            834.332,
+            834.332
+          ],
+          "completePhysicalConfirmation": [
+            1,
+            834.343,
+            834.343,
+            834.343
+          ],
+          "transactionTaskFinished": [
+            1,
+            1180.855,
+            1180.855,
+            1180.855
+          ],
+          "retainedActivityFinished": [
+            1,
+            1180.387,
+            1180.387,
+            1180.387
+          ],
+          "inputQueueWait": [
+            1,
+            9.049,
+            9.049,
+            9.049
+          ]
+        }
+      },
+      "runCleanup": {
+        "hostShutdown": {
+          "end": 1510.644789375,
+          "milliseconds": 35.62104166667268,
+          "released": true,
+          "start": 1510.6091683333334
+        },
+        "productCleanup": false,
+        "originalHomeConfirmed": false,
+        "physicalReturnReadEnds": []
+      }
+    },
+    "mixed": {
+      "source": "01e69783eea5d805578f3fd35c4d9812cfa5ea99",
+      "inputSHA256": {
+        "runtime/product/product-result.json": "eda80a3aa868aa432bfbbd5255b2bff0af87cf88a6db34ce80158e29480e7103",
+        "runtime/product.stderr.log": "7ef9d2bb464a95d075648e105b45bf722d321c6a555d6ec2fee0361f7f789e5f",
+        "runtime/product/selection-timing.json": "8ee7e9adc7d0afae9f6d4187a21086c85e5fe89a4e642a39cc647fd00db2014b",
+        "summary.json": "b4f8d9c1b8cd80bf64a20fa8c6161cb2878393a4b4def94a478dc9014dd71e3f"
+      },
+      "inputs": [
+        {
+          "step": "mixedSelection/0/singleton",
+          "request": "A83057F7-CA12-49D5-814E-6D96BCA6A531",
+          "inputUptime": 964.8287276666667,
+          "window": 56,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 462.008333,
+            "targetGroupUsableObserved": 1708.429375,
+            "visibleFocusFirstConfirmed": 897.14425,
+            "visibleFocusTwiceConfirmed": 972.334917,
+            "completePhysicalConfirmation": 1780.003167,
+            "transactionTaskFinished": 2162.294958,
+            "retainedActivityFinished": 2162.171833,
+            "inputQueueWait": 13.853
+          }
+        },
+        {
+          "step": "mixedSelection/0/pair",
+          "request": "FC94DCFF-3F92-4198-B2BD-CC8B00A255F8",
+          "inputUptime": 967.489524125,
+          "window": 54,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 507.982292,
+            "targetGroupUsableObserved": 1518.786292,
+            "visibleFocusFirstConfirmed": 1309.080792,
+            "visibleFocusTwiceConfirmed": 1380.922708,
+            "completePhysicalConfirmation": 1596.623792,
+            "transactionTaskFinished": 1755.989208,
+            "retainedActivityFinished": 1755.879125,
+            "inputQueueWait": 12.438792
+          }
+        },
+        {
+          "step": "mixedSelection/0/otherMember",
+          "request": "DE3C5EEE-25AA-4796-96F0-A891BB927DAF",
+          "inputUptime": 969.4745812083333,
+          "window": 57,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": null,
+            "targetGroupUsableObserved": 467.793542,
+            "visibleFocusFirstConfirmed": 468.00425,
+            "visibleFocusTwiceConfirmed": 564.810417,
+            "completePhysicalConfirmation": 564.8215,
+            "transactionTaskFinished": 695.03925,
+            "retainedActivityFinished": 694.769,
+            "inputQueueWait": 6.8145
+          }
+        },
+        {
+          "step": "mixedSelection/0/firstMember",
+          "request": "17B135F9-D9DC-4B24-93AD-BB24424D3394",
+          "inputUptime": 970.4207669166667,
+          "window": 54,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": null,
+            "targetGroupUsableObserved": 592.305167,
+            "visibleFocusFirstConfirmed": 596.497208,
+            "visibleFocusTwiceConfirmed": 673.307417,
+            "completePhysicalConfirmation": 673.315917,
+            "transactionTaskFinished": 792.814167,
+            "retainedActivityFinished": 792.707792,
+            "inputQueueWait": 4.66925
+          }
+        },
+        {
+          "step": "mixedSelection/1/singleton",
+          "request": "0130BFD9-9C34-42C2-83BB-C59D357C78A0",
+          "inputUptime": 971.4554473333334,
+          "window": 56,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 415.801,
+            "targetGroupUsableObserved": 1643.887333,
+            "visibleFocusFirstConfirmed": 960.937,
+            "visibleFocusTwiceConfirmed": 1041.831083,
+            "completePhysicalConfirmation": 1709.5055,
+            "transactionTaskFinished": 1969.8085,
+            "retainedActivityFinished": 1969.695292,
+            "inputQueueWait": 11.628083
+          }
+        },
+        {
+          "step": "mixedSelection/1/pair",
+          "request": "C6EB1B0C-C7F5-4B52-BA68-56B118752545",
+          "inputUptime": 973.65063625,
+          "window": 54,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 305.281375,
+            "targetGroupUsableObserved": 1258.890083,
+            "visibleFocusFirstConfirmed": 1086.933083,
+            "visibleFocusTwiceConfirmed": 1181.844042,
+            "completePhysicalConfirmation": 1339.161333,
+            "transactionTaskFinished": 1470.527667,
+            "retainedActivityFinished": 1470.4255,
+            "inputQueueWait": 8.318708
+          }
+        },
+        {
+          "step": "mixedSelection/1/otherMember",
+          "request": "6DAC5D56-8BF1-435B-B0EA-61E83C398CC8",
+          "inputUptime": 975.383002,
+          "window": 57,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": null,
+            "targetGroupUsableObserved": 424.248375,
+            "visibleFocusFirstConfirmed": 424.538125,
+            "visibleFocusTwiceConfirmed": 525.463583,
+            "completePhysicalConfirmation": 525.467667,
+            "transactionTaskFinished": 608.402708,
+            "retainedActivityFinished": 608.308042,
+            "inputQueueWait": 6.300625
+          }
+        },
+        {
+          "step": "mixedSelection/1/firstMember",
+          "request": "6AE2E9B5-57A4-4463-9581-5EBFC02CFCA9",
+          "inputUptime": 976.2398847916668,
+          "window": 54,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": null,
+            "targetGroupUsableObserved": 738.136167,
+            "visibleFocusFirstConfirmed": 743.889583,
+            "visibleFocusTwiceConfirmed": 811.667708,
+            "completePhysicalConfirmation": 811.672167,
+            "transactionTaskFinished": 836.057792,
+            "retainedActivityFinished": 835.955625,
+            "inputQueueWait": 6.670292
+          }
+        },
+        {
+          "step": "mixedSelection/2/singleton",
+          "request": "2313874F-FBD7-4D6C-8DD3-CB7BE505F00F",
+          "inputUptime": 977.4979497083334,
+          "window": 56,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 379.732333,
+            "targetGroupUsableObserved": 1319.972167,
+            "visibleFocusFirstConfirmed": 789.368083,
+            "visibleFocusTwiceConfirmed": 856.743792,
+            "completePhysicalConfirmation": 1384.805792,
+            "transactionTaskFinished": 1576.521167,
+            "retainedActivityFinished": 1576.385667,
+            "inputQueueWait": 6.024042
+          }
+        },
+        {
+          "step": "mixedSelection/2/pair",
+          "request": "AFCC5C54-C833-4F68-8AA4-6D9F1CB48898",
+          "inputUptime": 979.3381304583334,
+          "window": 54,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 367.035125,
+            "targetGroupUsableObserved": 1131.515667,
+            "visibleFocusFirstConfirmed": 1003.381125,
+            "visibleFocusTwiceConfirmed": 1067.284667,
+            "completePhysicalConfirmation": 1195.005917,
+            "transactionTaskFinished": 1361.093125,
+            "retainedActivityFinished": 1360.992417,
+            "inputQueueWait": 11.448458
+          }
+        },
+        {
+          "step": "mixedSelection/2/otherMember",
+          "request": "280BC26B-AFFA-45AB-BB2D-DAEFA3C1F364",
+          "inputUptime": 980.916739375,
+          "window": 57,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": null,
+            "targetGroupUsableObserved": 466.789083,
+            "visibleFocusFirstConfirmed": 467.281208,
+            "visibleFocusTwiceConfirmed": 558.289833,
+            "completePhysicalConfirmation": 558.303667,
+            "transactionTaskFinished": 737.4945,
+            "retainedActivityFinished": 737.392917,
+            "inputQueueWait": 5.802292
+          }
+        },
+        {
+          "step": "mixedSelection/2/firstMember",
+          "request": "EE4B5198-A929-4855-89A1-84B1E1543DEB",
+          "inputUptime": 981.9190866250001,
+          "window": 54,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": null,
+            "targetGroupUsableObserved": 568.927917,
+            "visibleFocusFirstConfirmed": 569.182333,
+            "visibleFocusTwiceConfirmed": 645.176125,
+            "completePhysicalConfirmation": 645.181792,
+            "transactionTaskFinished": 770.544667,
+            "retainedActivityFinished": 770.390792,
+            "inputQueueWait": 10.953042
+          }
+        }
+      ],
+      "groups": {
+        "singleton": {
+          "inputs": 3,
+          "feedbackPresented": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "firstWindowChangeObserved": [
+            3,
+            415.801,
+            462.008,
+            462.008
+          ],
+          "targetGroupUsableObserved": [
+            3,
+            1643.887,
+            1708.429,
+            1708.429
+          ],
+          "visibleFocusFirstConfirmed": [
+            3,
+            897.144,
+            960.937,
+            960.937
+          ],
+          "visibleFocusTwiceConfirmed": [
+            3,
+            972.335,
+            1041.831,
+            1041.831
+          ],
+          "completePhysicalConfirmation": [
+            3,
+            1709.505,
+            1780.003,
+            1780.003
+          ],
+          "transactionTaskFinished": [
+            3,
+            1969.808,
+            2162.295,
+            2162.295
+          ],
+          "retainedActivityFinished": [
+            3,
+            1969.695,
+            2162.172,
+            2162.172
+          ],
+          "inputQueueWait": [
+            3,
+            11.628,
+            13.853,
+            13.853
+          ]
+        },
+        "pair": {
+          "inputs": 3,
+          "feedbackPresented": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "firstWindowChangeObserved": [
+            3,
+            367.035,
+            507.982,
+            507.982
+          ],
+          "targetGroupUsableObserved": [
+            3,
+            1258.89,
+            1518.786,
+            1518.786
+          ],
+          "visibleFocusFirstConfirmed": [
+            3,
+            1086.933,
+            1309.081,
+            1309.081
+          ],
+          "visibleFocusTwiceConfirmed": [
+            3,
+            1181.844,
+            1380.923,
+            1380.923
+          ],
+          "completePhysicalConfirmation": [
+            3,
+            1339.161,
+            1596.624,
+            1596.624
+          ],
+          "transactionTaskFinished": [
+            3,
+            1470.528,
+            1755.989,
+            1755.989
+          ],
+          "retainedActivityFinished": [
+            3,
+            1470.426,
+            1755.879,
+            1755.879
+          ],
+          "inputQueueWait": [
+            3,
+            11.448,
+            12.439,
+            12.439
+          ]
+        },
+        "memberOfPair": {
+          "inputs": 6,
+          "feedbackPresented": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "firstWindowChangeObserved": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "targetGroupUsableObserved": [
+            6,
+            518.361,
+            738.136,
+            738.136
+          ],
+          "visibleFocusFirstConfirmed": [
+            6,
+            518.593,
+            743.89,
+            743.89
+          ],
+          "visibleFocusTwiceConfirmed": [
+            6,
+            604.993,
+            811.668,
+            811.668
+          ],
+          "completePhysicalConfirmation": [
+            6,
+            605.002,
+            811.672,
+            811.672
+          ],
+          "transactionTaskFinished": [
+            6,
+            754.02,
+            836.058,
+            836.058
+          ],
+          "retainedActivityFinished": [
+            6,
+            753.892,
+            835.956,
+            835.956
+          ],
+          "inputQueueWait": [
+            6,
+            6.485,
+            10.953,
+            10.953
+          ]
+        }
+      },
+      "runCleanup": {
+        "hostShutdown": {
+          "end": 989.0491350833333,
+          "milliseconds": 330.39529166660486,
+          "released": true,
+          "start": 988.7187397916667
+        },
+        "productCleanup": true,
+        "originalHomeConfirmed": true,
+        "physicalReturnReadEnds": [
+          989.082054125,
+          989.1603497083333
+        ]
+      }
+    },
+    "rapid": {
+      "source": "048bbd4078f9d9ad917988f6c91f22dea228bec0",
+      "inputSHA256": {
+        "runtime/product/product-result.json": "a395e55a6efcf733ee81a1056bed8c714e238966a83af5a23982b4f68d5629b0",
+        "runtime/product.stderr.log": "07797b99bd2dd50997fc004071b156cabf473eb398259d4fda8010f7105c4e4a",
+        "runtime/product/selection-timing.json": "f2a702088b186b6804a1cefa9f8ade621586136c3c582523f10d7a92b9de4214",
+        "summary.json": "9275ff7324cd82c941eb07e6f761373c1f027eacd9066449ae29ca6a87be411b"
+      },
+      "inputs": [
+        {
+          "step": "rapidSelection/0",
+          "request": "BD02707C-F82F-463D-8FEC-D447F54D4A1B",
+          "inputUptime": 863.7530837083334,
+          "window": 52,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": null,
+            "targetGroupUsableObserved": null,
+            "visibleFocusFirstConfirmed": null,
+            "visibleFocusTwiceConfirmed": null,
+            "completePhysicalConfirmation": null,
+            "transactionTaskFinished": 623.806667,
+            "retainedActivityFinished": 623.660958,
+            "inputQueueWait": 8.261708
+          }
+        },
+        {
+          "step": "rapidSelection/1",
+          "request": "E69151AD-7C13-45BA-BD7E-9B4CC48B8CE8",
+          "inputUptime": 864.0927077916667,
+          "window": 54,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": null,
+            "targetGroupUsableObserved": null,
+            "visibleFocusFirstConfirmed": null,
+            "visibleFocusTwiceConfirmed": null,
+            "completePhysicalConfirmation": null,
+            "transactionTaskFinished": 510.602333,
+            "retainedActivityFinished": 510.340875,
+            "inputQueueWait": 282.887708
+          }
+        },
+        {
+          "step": "rapidSelection/2",
+          "request": "9BAACD76-E993-4B63-8F4E-75EE2AC68286",
+          "inputUptime": 864.4570365833334,
+          "window": 55,
+          "ms": {
+            "feedbackPresented": null,
+            "firstWindowChangeObserved": 1674.482167,
+            "targetGroupUsableObserved": 1967.467833,
+            "visibleFocusFirstConfirmed": 1273.010833,
+            "visibleFocusTwiceConfirmed": 1349.803,
+            "completePhysicalConfirmation": 2050.853792,
+            "transactionTaskFinished": 2287.436917,
+            "retainedActivityFinished": 2287.34,
+            "inputQueueWait": 143.343708
+          }
+        }
+      ],
+      "groups": {
+        "burst": {
+          "inputs": 3,
+          "feedbackPresented": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "firstWindowChangeObserved": [
+            1,
+            1674.482,
+            1674.482,
+            1674.482
+          ],
+          "targetGroupUsableObserved": [
+            1,
+            1967.468,
+            1967.468,
+            1967.468
+          ],
+          "visibleFocusFirstConfirmed": [
+            1,
+            1273.011,
+            1273.011,
+            1273.011
+          ],
+          "visibleFocusTwiceConfirmed": [
+            1,
+            1349.803,
+            1349.803,
+            1349.803
+          ],
+          "completePhysicalConfirmation": [
+            1,
+            2050.854,
+            2050.854,
+            2050.854
+          ],
+          "transactionTaskFinished": [
+            3,
+            623.807,
+            2287.437,
+            2287.437
+          ],
+          "retainedActivityFinished": [
+            3,
+            623.661,
+            2287.34,
+            2287.34
+          ],
+          "inputQueueWait": [
+            3,
+            143.344,
+            282.888,
+            282.888
+          ]
+        },
+        "rapidSelection/0": {
+          "inputs": 1,
+          "feedbackPresented": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "firstWindowChangeObserved": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "targetGroupUsableObserved": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "visibleFocusFirstConfirmed": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "visibleFocusTwiceConfirmed": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "completePhysicalConfirmation": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "transactionTaskFinished": [
+            1,
+            623.807,
+            623.807,
+            623.807
+          ],
+          "retainedActivityFinished": [
+            1,
+            623.661,
+            623.661,
+            623.661
+          ],
+          "inputQueueWait": [
+            1,
+            8.262,
+            8.262,
+            8.262
+          ]
+        },
+        "rapidSelection/1": {
+          "inputs": 1,
+          "feedbackPresented": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "firstWindowChangeObserved": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "targetGroupUsableObserved": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "visibleFocusFirstConfirmed": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "visibleFocusTwiceConfirmed": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "completePhysicalConfirmation": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "transactionTaskFinished": [
+            1,
+            510.602,
+            510.602,
+            510.602
+          ],
+          "retainedActivityFinished": [
+            1,
+            510.341,
+            510.341,
+            510.341
+          ],
+          "inputQueueWait": [
+            1,
+            282.888,
+            282.888,
+            282.888
+          ]
+        },
+        "rapidSelection/2": {
+          "inputs": 1,
+          "feedbackPresented": [
+            0,
+            null,
+            null,
+            null
+          ],
+          "firstWindowChangeObserved": [
+            1,
+            1674.482,
+            1674.482,
+            1674.482
+          ],
+          "targetGroupUsableObserved": [
+            1,
+            1967.468,
+            1967.468,
+            1967.468
+          ],
+          "visibleFocusFirstConfirmed": [
+            1,
+            1273.011,
+            1273.011,
+            1273.011
+          ],
+          "visibleFocusTwiceConfirmed": [
+            1,
+            1349.803,
+            1349.803,
+            1349.803
+          ],
+          "completePhysicalConfirmation": [
+            1,
+            2050.854,
+            2050.854,
+            2050.854
+          ],
+          "transactionTaskFinished": [
+            1,
+            2287.437,
+            2287.437,
+            2287.437
+          ],
+          "retainedActivityFinished": [
+            1,
+            2287.34,
+            2287.34,
+            2287.34
+          ],
+          "inputQueueWait": [
+            1,
+            143.344,
+            143.344,
+            143.344
+          ]
+        }
+      },
+      "runCleanup": {
+        "hostShutdown": {
+          "end": 869.1106733333334,
+          "milliseconds": 14.93433333325811,
+          "released": true,
+          "start": 869.0957390000001
+        },
+        "productCleanup": true,
+        "originalHomeConfirmed": true,
+        "physicalReturnReadEnds": [
+          869.1480981666667,
+          869.2363152083334
+        ]
+      },
+      "rapidChoices": [
+        {
+          "accepted": 863.7580114166667,
+          "activityEnded": 864.3765458333334,
+          "dequeued": 863.7663678333333,
+          "discardedFromQueue": false,
+          "epoch": "FA8BBB6F-F51D-4429-90C3-3FDE2A65DDF5",
+          "feedbackBegan": 863.7575324166667,
+          "feedbackFinished": true,
+          "finished": 864.3768089583334,
+          "group": "C1513D31-26AA-43C1-98A5-FBEA6E716DDE",
+          "inputUptime": 863.7530837083334,
+          "job": "BD02707C-F82F-463D-8FEC-D447F54D4A1B",
+          "pendingAfterCompletion": "CD46A5E4-D8B7-48C8-A212-F1AD375671AA",
+          "pendingBeforeCompletion": "CD46A5E4-D8B7-48C8-A212-F1AD375671AA",
+          "precedingJob": null,
+          "request": "CFE0D007-A889-4E9C-8685-9A3143C1D75A",
+          "successful": false
+        },
+        {
+          "accepted": 864.0940331666667,
+          "activityEnded": 864.6028632083334,
+          "dequeued": 864.3769285833334,
+          "discardedFromQueue": false,
+          "epoch": "FA8BBB6F-F51D-4429-90C3-3FDE2A65DDF5",
+          "feedbackBegan": 864.0939032083334,
+          "feedbackFinished": true,
+          "finished": 864.6031293333334,
+          "group": "6F5C4892-0DA3-4BC2-85BE-DF798A1CB8F7",
+          "inputUptime": 864.0927077916667,
+          "job": "E69151AD-7C13-45BA-BD7E-9B4CC48B8CE8",
+          "pendingAfterCompletion": "0848A950-505A-4D8F-95C6-9239F6E36BCD",
+          "pendingBeforeCompletion": "0848A950-505A-4D8F-95C6-9239F6E36BCD",
+          "precedingJob": "BD02707C-F82F-463D-8FEC-D447F54D4A1B",
+          "request": "CD46A5E4-D8B7-48C8-A212-F1AD375671AA",
+          "successful": false
+        },
+        {
+          "accepted": 864.4597798750001,
+          "activityEnded": 866.744303625,
+          "dequeued": 864.603398875,
+          "discardedFromQueue": false,
+          "epoch": "FA8BBB6F-F51D-4429-90C3-3FDE2A65DDF5",
+          "feedbackBegan": 864.4594027916668,
+          "feedbackFinished": true,
+          "finished": 866.7444115000001,
+          "group": "C02D0A24-022A-47F6-8BA7-5807293B94B1",
+          "inputUptime": 864.4570365833334,
+          "job": "9BAACD76-E993-4B63-8F4E-75EE2AC68286",
+          "pendingAfterCompletion": null,
+          "pendingBeforeCompletion": "0848A950-505A-4D8F-95C6-9239F6E36BCD",
+          "precedingJob": "E69151AD-7C13-45BA-BD7E-9B4CC48B8CE8",
+          "request": "0848A950-505A-4D8F-95C6-9239F6E36BCD",
+          "successful": true
+        }
+      ]
+    }
+  }
+}

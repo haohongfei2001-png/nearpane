@@ -1,0 +1,12 @@
+{
+  "activeDisplays": 1,
+  "attempt": "historical-baseline",
+  "currentFullscreen": 1,
+  "currentOrdinary": 0,
+  "initialStageManager": "ON",
+  "preferenceLoan": false,
+  "privateRawSHA256": {
+    "context-before.json": "c5dbf50ce0c6a2682d428c24e9aa85389785accdfddb72ef03caeb3323124559"
+  },
+  "reason": "historicalTopologyNoLongerCurrent"
+}

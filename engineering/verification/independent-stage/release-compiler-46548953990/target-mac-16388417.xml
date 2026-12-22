@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="9" failures="0" skipped="0" time="0.552451125">
+    <testcase classname="NearpaneCoreTests.PublicReleasePresetTests" name="olderProfileWithoutMusicDoesNotAcquireAnEnabledModuleOnUpgrade()" time="0.003631584" />
+    <testcase classname="NearpaneCoreTests.PublicReleasePresetTests" name="freshProfileStartsOnlyPreinstalledMusicAndPersistsItsChoice()" time="0.003880416" />
+    <testcase classname="NearpaneCoreTests.PublicReleasePresetTests" name="upgradeKeepsRetiredAndFutureModulePreferencesWithoutStartingThem()" time="0.003797542" />
+    <testcase classname="NearpaneCoreTests.PublicReleasePresetTests" name="predecessorKeepsItsExactChoicesAndAppendsTheNewDisabledSpacesModuleOnce()" time="0.551751167" />
+    <testcase classname="NearpaneCoreTests.PublicReleasePresetTests" name="installedGateIsCheckedBeforeAnyRuntimeIsConstructed()" time="0.0039115" />
+    <testcase classname="NearpaneCoreTests.StageR4CohortAdmissionTests" name="exactSignedCohortIsSeparateFromProductionAndCannotOpenTestHost()" time="0.551754042" />
+    <testcase classname="NearpaneCoreTests.StageR4CohortAdmissionTests" name="newHostMustKeepTheOriginalCohortAndProfile()" time="0.551637208" />
+    <testcase classname="NearpaneCoreTests.StageR4CohortAdmissionTests" name="arrivalComesFromTheSameKernelPeerAndLiveCommand()" time="0.551678125" />
+    <testcase classname="NearpaneCoreTests.StageR4CohortAdmissionTests" name="signedStructuralChangesCannotExtendGrant()" time="0.551770875" />
+  </testsuite>
+</testsuites>

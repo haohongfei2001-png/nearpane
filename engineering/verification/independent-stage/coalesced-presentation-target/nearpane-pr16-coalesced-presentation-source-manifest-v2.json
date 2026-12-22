@@ -1,0 +1,149 @@
+{
+  "base": "d9031822c6917081fd38daa5edf19cff8a5cc936",
+  "files": [
+    {
+      "path": "Engine/nearpane-window-engine/build.rs",
+      "sha256": "3722e15e0f2f42968520b4173da3a0a3c1e6ee632c6bbfe1a5d8eadf25bb9982"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/minimized-surface.h",
+      "sha256": "caac18294454d0460b7c8ad8e7505201b713a5a3ac3c2ad683f828e4d4e4d51d"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/mod.rs",
+      "sha256": "c84a210ab7c1c135e500524b8af182ecb80e67e704193fdffff6bdd9cc80ea40"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/platform.h",
+      "sha256": "d936efca66e36a40f76b0a0caf3a146a2f3199ccc74bba7fa9b5c6185ef06424"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/platform.m",
+      "sha256": "a5d3ea9ebfcc7bee48569b0aba45f8c56798cccac866fe03687a9373751c83be"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/system.rs",
+      "sha256": "4c3d2ad3bcb02ab1863ca840d91b43e365ddcbbd53fa5f9df5e8e2e215ab3a41"
+    },
+    {
+      "path": "Engine/nearpane-window-engine/src/spaces/tests.rs",
+      "sha256": "36dadd8867099d7332fbd7fc3c97d66aea0dc4f10458959e7a0af2298e896f0a"
+    },
+    {
+      "path": "Sources/NearpaneCore/StageGroupCoordinator.swift",
+      "sha256": "067545377e24283e2deecb11787cc3d37ac6d473a50b7fe1c2f8b40085b377b7"
+    },
+    {
+      "path": "Sources/NearpaneCore/StageWindowEngine.swift",
+      "sha256": "ed7cc82f21634d7ac9e90f71751f142e94cc990ba56d2eeb45978da13c69bb96"
+    },
+    {
+      "path": "Sources/NearpaneDesktopReader/CurrentSpaceWindows.swift",
+      "sha256": "49e599acc7420eca6695d64a011c8471f7162be9dd86d9c0413b68858e5bc31f"
+    },
+    {
+      "path": "Sources/NearpaneDesktopReader/OverviewReaderService.swift",
+      "sha256": "aca2fb45765143755f0335b58db1ef6a12942a4330778c65992e40c80a3f5a51"
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/FocusCurrentWindow.swift",
+      "sha256": "a86946e3de44c2aff60739dd2245e8a1dec9dc0350fb774dfbd746165c21298f"
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/StageHostWindow.swift",
+      "sha256": "f0bcb274f2210b845602b360f2d5a7a4ef82b59c42c5bd10e131271626e94a1b"
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/StageWindowPhysicalReader.swift",
+      "sha256": "0bcb4cc923bbf5361c876a2b073f19bbe3337863225d41064eaf7889eb5824c8"
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/SystemEvidence.swift",
+      "sha256": "b719c8e4fc1b6d95e0cc452c4a9ceb9237df58a8a228bca85eacda9b9ffe3662"
+    },
+    {
+      "path": "Sources/NearpaneUI/CurrentDesktopWindows.swift",
+      "sha256": "e4519d14ee49885b68a6b7f3c157dd6eac78ae75d3d0dda5134a642f0eeff208"
+    },
+    {
+      "path": "Sources/NearpaneUI/IndependentStageAcceptance.swift",
+      "sha256": "5c95c411dfca07961c41bc3f0e733ff05465b9dd482fbe5c112b048939c03823"
+    },
+    {
+      "path": "Sources/NearpaneUI/IndependentStageMinimizeObserver.swift",
+      "sha256": "7aa156b94ef816967de28a278fbdceb2aefbe3c765575f93505302a849d95628"
+    },
+    {
+      "path": "Sources/NearpaneUI/StageHostSessionReader.swift",
+      "sha256": "6aac743bea89df4b02884c430d9e901770b7f33c0788374a1d4021bcbe0a535e"
+    },
+    {
+      "path": "Sources/NearpaneUI/StageWindowEngineHost.swift",
+      "sha256": "93f59e5f6bdcfe20b09ab4a951bb3874d286390bab097ba6f87f9646fd59c6f2"
+    },
+    {
+      "path": "Sources/NearpaneUI/StageWindowEngineWitness.swift",
+      "sha256": "3cf60690494021a352d93fa609a8c352aa79b4d3dde834f4ee8b5def3899bab7"
+    },
+    {
+      "path": "Tests/NearpaneCoreTests/StageWindowEngineTests.swift",
+      "sha256": "f888aa2678fdfbe31e088b2a7d7658910d3efa88fc9823a1e7e77244eb317296"
+    },
+    {
+      "path": "Tests/NearpaneDesktopReaderTests/OverviewRoleSchedulingTests.swift",
+      "sha256": "1cccd5d7e972bcde1d096a43fbf957a4c6a5496475c87b5dee604af61c62cc13"
+    },
+    {
+      "path": "Tests/NearpaneOrdinaryWindowControllerTests/StageHostMinimizedPhysicalReadTests.swift",
+      "sha256": "73a5d37d45cadde6e11093303d686c6c9193eeda77b1c93ec45fbb0f21bbf46b"
+    },
+    {
+      "path": "Tests/NearpaneUITests/IndependentStageConfigurationTests.swift",
+      "sha256": "24ad3ef24b325f0d1e8c064d98eb6c1b0c3e7890019a71f890089e4038d95b2f"
+    },
+    {
+      "path": "Tests/NearpaneUITests/IndependentStageMinimizeObserverTests.swift",
+      "sha256": "14c74aa76b09d2919ab0a71a8724a0887917714963e75b6764e699d18f29f92e"
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageHostForegroundPublicationTests.swift",
+      "sha256": "d85b7d86a5587ccbab9a60d2d0c96b29dcd684a147a1cd69ba887cc989029a87"
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageHostSessionSchedulingTests.swift",
+      "sha256": "69cc78f3078a3bda649860d9241e7cbd9326382bb0eeee12f95a09a92d07f00c"
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageWindowEngineWitnessTests.swift",
+      "sha256": "b051c5515e60da3de7f7fe576455c15b437f9377c93aa11357affd58baf57bbd"
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageWindowMinimizationTransitionTests.swift",
+      "sha256": "a81adbb964abed4f87d897754f928df21c503c714637d9805b6907775834ac97"
+    },
+    {
+      "path": "scripts/acceptance/independent-stage/compare.py",
+      "sha256": "dabf7470059420e1550234fe87d1f30aa0aa8c34a08177714d93bee47467c5ee"
+    },
+    {
+      "path": "scripts/acceptance/independent-stage/minimized-surface-selftest.c",
+      "sha256": "3e3b7c5e804192142aa8c53f90f5bdda01cab70f8bdc745c5ac170cfd74f2ef2"
+    },
+    {
+      "path": "scripts/acceptance/independent-stage/run.py",
+      "sha256": "c3d68dfd0185f0d3d87bbf4b192993686dfec696c46ddcca9e96ee6ebe6ace80"
+    },
+    {
+      "path": "scripts/acceptance/independent-stage/test_compare.py",
+      "sha256": "c52eeab8e987be8b5815e69b0f3a647289dae7b90c3f3184462ff896958551c4"
+    },
+    {
+      "path": "scripts/acceptance/independent-stage/test_lifecycle_runner.py",
+      "sha256": "6da0efca1b4b9379b51ae2bf64d0869024b03c5fed8cc736ac3d1bb1cfa092c8"
+    },
+    {
+      "path": "Sources/NearpaneUI/NativeSidebarNavigation.swift",
+      "sha256": "44028a835c17bf6b43b8413e2c78168e342d99b01047eb89fe11d9b9f61cd9f3"
+    }
+  ]
+}

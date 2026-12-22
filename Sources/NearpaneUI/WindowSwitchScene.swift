@@ -105,6 +105,9 @@ struct WindowSwitchScene {
     /// One display-local crop of one explicitly identified window. No desktop,
     /// sibling, pointer or audio is included, including on secondary displays.
     @MainActor func capture(window: SCWindow, on display: SCDisplay) async throws -> CGImage? {
+        let gate = StagePreviewCaptureGate.shared
+        guard let ticket = gate.begin() else { return nil }
+        defer { gate.finish(ticket) }
         let donor = patch.donor
         guard display.displayID == displayID, display.frame == displayBounds,
               window.windowID == donor.number, window.owningApplication?.processID == donor.pid,
@@ -121,6 +124,7 @@ struct WindowSwitchScene {
         cfg.showsCursor = false; cfg.capturesAudio = false; cfg.ignoreShadowsDisplay = true
         if #available(macOS 14.2, *) { cfg.includeChildWindows = false }
         let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg)
+        guard gate.current(ticket) else { return nil }
         return image.width == cfg.width && image.height == cfg.height ? image : nil
     }
 }

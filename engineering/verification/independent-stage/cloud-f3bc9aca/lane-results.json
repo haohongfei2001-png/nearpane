@@ -1,0 +1,163 @@
+{
+  "schema": 1,
+  "revision": "f3bc9acaa0a6eb45b0784f0de1510b9335d58d0f",
+  "run": 46283778041,
+  "attempt": 1,
+  "lanes": {
+    "fast": {
+      "product": {
+        "actualR4Inputs": 15,
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "FAIL",
+        "status": "UNKNOWN",
+        "reason": "productionRestoreIncomplete",
+        "statusBeforeCleanup": "FAIL",
+        "reasonBeforeCleanup": "realExternalR4ButtonNotAccepted",
+        "cleanup": false,
+        "stageWindowShutdown": {
+          "end": 496.3691780416667,
+          "milliseconds": 429.7467916666733,
+          "released": false,
+          "start": 495.93943125000004
+        },
+        "shutdownReturnReadback": {
+          "confirmed": false,
+          "observations": []
+        },
+        "lastShutdownReturnReadback": {
+          "focus": {
+            "required": false
+          },
+          "readEnd": 500.327963875,
+          "readStart": 500.31162787500006,
+          "received": 500.34719870833334,
+          "uptime": 500.34719870833334,
+          "verified": false,
+          "windows": [
+            {
+              "failure": "physicalWindowUnavailableOrChanged",
+              "number": 51,
+              "pid": 9641
+            }
+          ]
+        }
+      },
+      "latency": {
+        "all": {
+          "samples": 15,
+          "medianMS": 2307.4746666666783,
+          "receiptNearestRankP50MS": 2307.4746666666783,
+          "maxMS": 2954.6471249999513
+        },
+        "singleton": {
+          "samples": 10,
+          "medianMS": 2281.655916666665,
+          "receiptNearestRankP50MS": 2255.8371666666517,
+          "maxMS": 2954.6471249999513
+        },
+        "coldMS": 2954.6471249999513,
+        "warm": {
+          "samples": 9,
+          "medianMS": 2255.8371666666517,
+          "receiptNearestRankP50MS": 2255.8371666666517,
+          "maxMS": 2903.0819583333027
+        },
+        "originalReceipt": {
+          "max": 2954.6471249999513,
+          "measurement": "R4 press to two matching physical readbacks",
+          "p50": 2307.4746666666783,
+          "p95": 2954.6471249999513,
+          "samples": 15
+        }
+      }
+    },
+    "full": {
+      "product": {
+        "actualR4Inputs": 15,
+        "groupMergeSplit": "PASS",
+        "yellowButtonRouting": "FAIL",
+        "status": "UNKNOWN",
+        "reason": "productionRestoreIncomplete",
+        "statusBeforeCleanup": "FAIL",
+        "reasonBeforeCleanup": "realExternalR4ButtonNotAccepted",
+        "cleanup": false,
+        "stageWindowShutdown": {
+          "end": 1134.9156767916668,
+          "milliseconds": 2.92458333342438,
+          "released": true,
+          "start": 1134.9127522083334
+        },
+        "shutdownReturnReadback": {
+          "confirmed": false,
+          "observations": []
+        },
+        "lastShutdownReturnReadback": {
+          "focus": {
+            "required": false
+          },
+          "readEnd": 1138.8439658333334,
+          "readStart": 1138.8376683333333,
+          "received": 1138.8439873333334,
+          "uptime": 1138.8439873333334,
+          "verified": false,
+          "windows": [
+            {
+              "failure": "physicalWindowUnavailableOrChanged",
+              "number": 53,
+              "pid": 37941
+            }
+          ]
+        }
+      },
+      "latency": {
+        "all": {
+          "samples": 15,
+          "medianMS": 1568.8758750000034,
+          "receiptNearestRankP50MS": 1568.8758750000034,
+          "maxMS": 2202.6025833333733
+        },
+        "singleton": {
+          "samples": 10,
+          "medianMS": 1531.3272083332095,
+          "receiptNearestRankP50MS": 1452.9303333331427,
+          "maxMS": 2202.6025833333733
+        },
+        "coldMS": 2202.6025833333733,
+        "warm": {
+          "samples": 9,
+          "medianMS": 1452.9303333331427,
+          "receiptNearestRankP50MS": 1452.9303333331427,
+          "maxMS": 1753.310291666594
+        },
+        "originalReceipt": {
+          "max": 2202.6025833333733,
+          "measurement": "R4 press to two matching physical readbacks",
+          "p50": 1568.8758750000034,
+          "p95": 2202.6025833333733,
+          "samples": 15
+        }
+      },
+      "source": {
+        "status": "PASS",
+        "rustPassed": 188,
+        "swiftTestcases": 422,
+        "swiftPassed": 421,
+        "swiftFailures": 0,
+        "swiftSkipped": 1,
+        "suiteAttributes": [
+          {
+            "name": "TestResults",
+            "errors": "0",
+            "tests": "421",
+            "failures": "0",
+            "skipped": "1",
+            "time": "8.794755624999999"
+          }
+        ]
+      }
+    }
+  },
+  "qualificationGranted": false,
+  "controlledPerformanceComparison": false,
+  "fullReturnScope": "Host independently confirmed owned windows 55 and 56 only; external three-target return still failed on window 53."
+}

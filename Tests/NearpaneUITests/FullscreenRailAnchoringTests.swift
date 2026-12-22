@@ -40,13 +40,17 @@ import NearpaneCore
                         container.needsLayout = true
                         container.layoutSubtreeIfNeeded()
                         let actual = content.frame
-                        #expect(abs(x + actual.minX - rail.x) < 0.01)
-                        #expect(abs(y + actual.minY - rail.y) < 0.01)
+                        // Auto Layout aligns a trailing edge to backing pixels. An
+                        // intermediate width can land halfway between them; that
+                        // rounding must not turn into a whole-pixel corner shift.
+                        let pixelScale = container.convertToBacking(NSRect(x: 0, y: 0, width: 1, height: 1)).size
+                        #expect(abs(x + Double(actual.minX) - rail.x) * Double(pixelScale.width) <= 0.500001)
+                        #expect(abs(y + Double(actual.minY) - rail.y) * Double(pixelScale.height) <= 0.500001)
                         #expect(actual.width == rail.width && actual.height == rail.height)
                     }
                     if count == 40 {
                         let availableLength = screen.visibleFrame.height - 2 * FullscreenRailMetrics.edgeInset
-                        #expect(rail.height == availableLength)
+                        #expect(rail.height == availableLength && rail.width == 44)
                         #expect(FullscreenRailMetrics.naturalLength(count: count) > availableLength)
                     }
                 }

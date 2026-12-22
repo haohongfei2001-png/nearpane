@@ -25,7 +25,7 @@ extension Reader {
       }
       var seen = Set<UInt32>()
       for item in raw {
-        guard let integer = SpaceInventory.integer(item), let number = UInt32(integer.stringValue),
+        guard let number = SpaceInventory.windowNumber(item),
           number > 0, seen.insert(number).inserted
         else {
           complete = false

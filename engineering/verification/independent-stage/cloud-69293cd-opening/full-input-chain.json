@@ -1,0 +1,17 @@
+{
+  "qualificationGranted": false,
+  "hostTrace": "full-product.stderr.log.gz",
+  "productReceipt": "full-product-result.json.gz",
+  "inputChains": [],
+  "explicitNonordinary": {
+    "rosterMetricRecords": 0,
+    "recordsExcludingExplicitNonordinary": 0,
+    "exclusionCountAcrossRosterCalls": 0,
+    "maxExcludedPerRoster": 0,
+    "roleReadsAcrossRosterCalls": 0,
+    "note": "Counts are repeated per roster call, not unique surfaces; opening and closing are distinct reads."
+  },
+  "rosterMetrics": [],
+  "hostTraceFile": "full-product.stderr.log.gz",
+  "revision": "69293cd39f8c6713def4cfaca04d9b12256a0d54"
+}

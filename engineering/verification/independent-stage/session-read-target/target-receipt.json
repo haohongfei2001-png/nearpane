@@ -1,0 +1,128 @@
+{
+  "started": "2026-11-29T12:53:15.218285+00:00",
+  "elapsedSeconds": 221.42831110954285,
+  "exitCode": 0,
+  "command": [
+    "/bin/bash",
+    "scripts/test.sh",
+    "--jobs",
+    "4",
+    "--filter",
+    "IndependentStage|StageGroup|StageWindow|StageHost|EngineABI|NativeMinimize|AppleStageMinimize|OrdinaryDesktopMembership|StageCreationFocus|StagePhysicalReadBatch|SpaceInventoryTests|SpacesWorkerLifecycleTests|NativeSidebarNavigationTests|DesktopPreviewContinuityTests|DesktopReaderFrameTests|DesktopOverviewReaderTests|MissionControlReaderSchedulingTests|SystemWindowDispatchTests",
+    "--xunit-output",
+    "/tmp/nearpane-pr16-session-ci.xml"
+  ],
+  "actualTestedHead": "8ce0cf24cffe4ad0d962b497f1aaf2849450eebb",
+  "workingTreeClean": false,
+  "files": [
+    {
+      "path": "Sources/NearpaneUI/StageWindowEngineWitness.swift",
+      "bytes": 121236,
+      "sha256": "d324e241ddd0fca55a448babf15d671e573d87e9cfa263837057b2f4243d4826"
+    },
+    {
+      "path": "Sources/NearpaneUI/StageHostSessionReader.swift",
+      "bytes": 3431,
+      "sha256": "94fc837cdaba631b028e9de6222f3ba08415ba094d934d00411887ab4ccaa575"
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageHostSessionSchedulingTests.swift",
+      "bytes": 10889,
+      "sha256": "583e8e62a2634f7af3c80752dc94618f4d7e9e87f3558bb6a4ea209b5c260956"
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/StageHostWindow.swift",
+      "bytes": 33952,
+      "sha256": "77d239aee41611e34b5a2c2a94847e7166db39853786e2baaf9dffcc97aef3bb"
+    },
+    {
+      "path": "scripts/acceptance/independent-stage/fixture.m",
+      "bytes": 11406,
+      "sha256": "ea7f055dddf7afb870d5a5e4616fd07561385a3fce58c4064d74c87f9085ad43"
+    }
+  ],
+  "sourceAfter": [
+    {
+      "path": "Sources/NearpaneUI/StageWindowEngineWitness.swift",
+      "sha256": "d324e241ddd0fca55a448babf15d671e573d87e9cfa263837057b2f4243d4826",
+      "matches": true
+    },
+    {
+      "path": "Sources/NearpaneUI/StageHostSessionReader.swift",
+      "sha256": "94fc837cdaba631b028e9de6222f3ba08415ba094d934d00411887ab4ccaa575",
+      "matches": true
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageHostSessionSchedulingTests.swift",
+      "sha256": "583e8e62a2634f7af3c80752dc94618f4d7e9e87f3558bb6a4ea209b5c260956",
+      "matches": true
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/StageHostWindow.swift",
+      "sha256": "77d239aee41611e34b5a2c2a94847e7166db39853786e2baaf9dffcc97aef3bb",
+      "matches": true
+    },
+    {
+      "path": "scripts/acceptance/independent-stage/fixture.m",
+      "sha256": "ea7f055dddf7afb870d5a5e4616fd07561385a3fce58c4064d74c87f9085ad43",
+      "matches": true
+    }
+  ],
+  "unchangedOriginalResponseTests": {
+    "path": "Tests/NearpaneUITests/StageHostObservationSchedulingTests.swift",
+    "sha256": "669f59b0f87b2fdad31a0b0c50bff799be7d180dcc49f2f5c8a70273baf2e515"
+  },
+  "fixtureCompile": {
+    "command": [
+      "xcrun",
+      "clang",
+      "-fobjc-arc",
+      "-O1",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-I",
+      "/tmp/nearpane-pr16-20261129-e070/Engine/nearpane-window-engine/include",
+      "-I",
+      "/tmp/nearpane-pr16-20261129-e070/Engine/nearpane-window-engine/src/spaces",
+      "/tmp/nearpane-pr16-20261129-e070/scripts/acceptance/independent-stage/fixture.m",
+      "-framework",
+      "AppKit",
+      "-framework",
+      "Foundation",
+      "-framework",
+      "CoreGraphics",
+      "-framework",
+      "ApplicationServices",
+      "-framework",
+      "Security",
+      "-framework",
+      "QuartzCore",
+      "-framework",
+      "CoreFoundation",
+      "-framework",
+      "Carbon",
+      "-framework",
+      "ImageIO",
+      "-framework",
+      "ScreenCaptureKit",
+      "-framework",
+      "ColorSync",
+      "-lc++",
+      "-o",
+      "/tmp/nearpane-pr16-session-fixture"
+    ],
+    "exitCode": 0,
+    "log": "/tmp/nearpane-pr16-session-fixture-build.log",
+    "launched": false
+  },
+  "log": "/tmp/nearpane-pr16-session-ci.log",
+  "xml": "/tmp/nearpane-pr16-session-ci.xml",
+  "xmlSHA256": "b2d089f900881939d8c21e4b54fa302a485f9a5cbe1e0ddcdb2476216bceb5d8",
+  "tests": {
+    "total": 393,
+    "failures": [],
+    "errors": 0,
+    "skipped": 1
+  }
+}

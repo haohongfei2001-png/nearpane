@@ -102,7 +102,7 @@ struct AppleNativeStageCard: View {
 
     private func layout(_ measured: [DesktopWindowKey: Measurement]) -> some View {
         GeometryReader { proxy in
-            let projection = SpacePreviewGeometry(displayFrame: screen.frame, size: proxy.size)
+            let projection = SpacePreviewGeometry(contentFrames: measured.values.map(\.frame), size: proxy.size)
             ZStack(alignment: .topLeading) {
                 Button { choose(nil) } label: { Color.clear.contentShape(Rectangle()) }
                     .buttonStyle(.plain).disabled(!interactive)

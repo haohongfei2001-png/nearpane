@@ -498,6 +498,79 @@ class Bench(unittest.TestCase):
         with self.assertRaisesRegex(EvidenceError, "ThirtyMinute"):
             resource_stats(self.root, run, self.s.env("apple"))
 
+    def test_spaces_safety_uses_actual_counts_and_supported_abi_family(self):
+        run = self.s.run("nearpane", 910, 3)
+        env = artifact(self.root, run["environment"])
+        run["environment"] = self.s.write(dict(env, build="26B200", osVersion="27.1"))
+        qualification = dict(kind="installed-stagegroup-safety", provider="spaces", status="PASS",
+                             candidateSHA256=CANDIDATE, phases={"observedTransitions": run})
+        self.assertEqual(prerequisites(self.root, qualification, CANDIDATE, set(), spaces_qualification=True),
+                         {"observedTransitions": 3})
+        run["environment"] = self.s.write(dict(env, build="27A1", osVersion="28.0"))
+        with self.assertRaisesRegex(EvidenceError, "TargetBuild"):
+            prerequisites(self.root, qualification, CANDIDATE, set(), spaces_qualification=True)
+
+    def test_short_unpaired_capture_preserves_slow_measurements_without_claiming_performance_pass(self):
+        sample = transition(*self.s.sample(911, 1, 100_000_000), 2)
+        slow = dict(sample, interactiveMS=450)
+        report = paired_direction(None, [slow] * 8, 60, spaces_qualification=True)
+        self.assertEqual(report["nearpane"]["samples"], 8)
+        self.assertEqual(report["nearpane"]["interactiveMS"]["p95"], 450)
+        self.assertEqual(report["status"], "FAIL")
+        self.assertEqual(report["checks"]["appleReference"], "NOT_COMPARABLE")
+        self.assertEqual(report["checks"]["historicalSampleCount"], "NOT_RUN")
+
+    def test_spaces_resources_preserve_budgets_as_measurements_and_reject_leak(self):
+        run = self.s.run("nearpane", 912, 4, paired=True)
+        rows = artifact(self.root, run["resources"], lines=True)
+        cycle = []
+        for row in rows[1:]:
+            duration = row["endNS"] - row["startNS"]
+            row["engine"]["cpuEndNS"] = int(duration * .35)
+            row["engine"]["residentBytes"] = 200000000
+            if row["mode"] == "cycle":
+                cycle.append(row)
+        for i, row in enumerate(cycle):
+            row["startNS"], row["endNS"] = 1 + i * 5000000000, 1 + (i + 1) * 5000000000
+            for component in ("engine", "WindowServer", "replayd"):
+                row[component]["cpuEndNS"] = 10000000
+        run["resources"] = self.s.write(rows, lines=True)
+        report = resource_stats(self.root, run, self.s.env("nearpane"), spaces_qualification=True)
+        self.assertEqual(report["qualificationStatus"], "PASS")
+        self.assertEqual(report["status"], "FAIL")
+        self.assertEqual(report["steadyMemoryMaximumBytes"], 180000000)
+        self.assertEqual(report["cycleSeconds"], 15)
+        self.assertEqual(report["idleMeanPercent"], 35)
+        cycle[-1]["engine"]["residentBytes"] += 10000000
+        run["resources"] = self.s.write(rows, lines=True)
+        self.assertEqual(resource_stats(self.root, run, self.s.env("nearpane"), spaces_qualification=True)["qualificationStatus"], "FAIL")
+
+    def test_spaces_review_keeps_real_scene_signature_and_recovery_requirements(self):
+        q = self.s.write(dict(kind="installed-stagegroup-safety", provider="spaces", status="PASS", candidateSHA256=CANDIDATE,
+                             phases={"observed": self.s.run("nearpane", 913, 1, hz=120)}))
+        run = self.s.run("nearpane", 914, 4, hz=120, paired=True)
+        manifest = dict(schema=1, candidateSHA256=CANDIDATE, qualification=q,
+                        cases=[dict(id="actual", directions=[[G,H],[H,G]], nearpane=run)])
+        report = assess(self.root, manifest, spaces_qualification=True)
+        self.assertEqual(report["cases"][0]["qualificationStatus"], "PASS", report)
+        self.assertEqual(report["qualificationCounts"], {"observed": 1})
+        self.assertNotIn("refreshModes", report["missingQualificationCoverage"])
+        self.assertEqual(report["missingQualificationCoverage"]["topology"], [])
+        self.assertIn("fiveWindowLoad", report["missingQualificationCoverage"]["workloads"])
+        self.assertEqual(report["qualificationStatus"], "NOT_RUN")
+        rows = artifact(self.root, run["lifecycle"], lines=True)
+        rows[1]["restoredIdentitySHA256"] = fingerprint("another-window")
+        run["lifecycle"] = self.s.write(rows, lines=True)
+        report = assess(self.root, manifest, spaces_qualification=True)
+        self.assertEqual(report["qualificationStatus"], "FAIL", report)
+        self.assertIn("wrongRecoveredIdentity", str(report["qualificationIssues"]))
+        env = artifact(self.root, run["environment"])
+        env["systemUnderTest"]["signatureVerified"] = False
+        run["environment"] = self.s.write(env)
+        report = assess(self.root, manifest, spaces_qualification=True)
+        self.assertNotEqual(report["cases"][0]["qualificationStatus"], "PASS")
+        self.assertIn("signedInstalledCandidateUnavailable", str(report["qualificationIssues"]))
+
 
 if __name__ == "__main__":
     unittest.main()

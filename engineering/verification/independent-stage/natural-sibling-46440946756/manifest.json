@@ -1,0 +1,120 @@
+{
+  "source": "95f6db4644e8cb3c7fd61f6b5ba5862557f389b7",
+  "run": "46440946756",
+  "files": {
+    "summary.json": {
+      "archive": "summary.json.gz",
+      "sha256": "9196288848fbaa9eded46632b119cdee4a4d27f5aa71be421fb0d2c1fe013063",
+      "bytes": 203910,
+      "compressedSHA256": "0fa1a06f484c8b49d1161a6cea7586c8f1bc1a3dcc2518657079fc93a2f6a5c0"
+    },
+    "runtime/summary.json": {
+      "archive": "runtime--summary.json.gz",
+      "sha256": "9ccd366b78d90acc7b6cd1723cb5bdcc2c0db70c48b5c301147437efe7b462dc",
+      "bytes": 190267,
+      "compressedSHA256": "48d8639e30554c192b4dc77b337e23112091392bf1c063ed256e432ff8d469c8"
+    },
+    "runtime/engine-result.json": {
+      "archive": "runtime--engine-result.json.gz",
+      "sha256": "75ac2c04a9cbf675a9390d4a56f02142408bac7fea18e8e2b8a5b2877d083b99",
+      "bytes": 3505,
+      "compressedSHA256": "dc900fcaf13da13d521b034c96d359769872a1ec9255f62fcbc259bf9c73e54d"
+    },
+    "runtime/product/product-result.json": {
+      "archive": "runtime--product--product-result.json.gz",
+      "sha256": "37ea425f16ae359b7a6fb2f2c2a87453f9d241bc51245178d6a988e37e869782",
+      "bytes": 169103,
+      "compressedSHA256": "950c8cc34411e89bd6491b6c808b85121dc70682d71be28e72791dcd84cfbb8c"
+    },
+    "runtime/product/selection-timing.json": {
+      "archive": "runtime--product--selection-timing.json.gz",
+      "sha256": "899dd1155940df4b299cb9382e6e9020371c98906e81dbc488c1b31e7457be90",
+      "bytes": 3531,
+      "compressedSHA256": "cdb9147a7cc4132482a03e00de63c1a63030249cfaefe4626052704da5bab25d"
+    },
+    "runtime/product/sibling-original-home.json": {
+      "archive": "runtime--product--sibling-original-home.json.gz",
+      "sha256": "63176db74d733cce432f2fd5353d1edf55f3ee938a26c3493510af4179243a0a",
+      "bytes": 1777,
+      "compressedSHA256": "0235909fc44190ec08c062b65191ce13f4a6803900bf179db96a25ca5a88d9a6"
+    },
+    "runtime/product/sibling-original-home-config.json": {
+      "archive": "runtime--product--sibling-original-home-config.json.gz",
+      "sha256": "73acccf5b0b3160cb91ac620070896784d7bd1b4b357ff2ee53998939d6da1de",
+      "bytes": 1279,
+      "compressedSHA256": "9f37a65847c6298ddedfe821ec84c8f097def1cd0e3ca3d2474f0c71d4643f1e"
+    },
+    "runtime/product.stderr.log": {
+      "archive": "runtime--product.stderr.log.gz",
+      "sha256": "4da8d51476bdfac0cdd857406cba30a4d77ced2d478d8dc9f095f5bc84e2a730",
+      "bytes": 706176,
+      "compressedSHA256": "7de69bf23463b37acfb8c8d3aba0fa7f06002a1f41df5a4be7101c587bbe75c0"
+    },
+    "runtime/fixture-cleanup.json": {
+      "archive": "runtime--fixture-cleanup.json.gz",
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198",
+      "bytes": 117,
+      "compressedSHA256": "809e18de95fdca30f5cb7df7b8dae42406f94dc1ed90067f9681792535dbd067"
+    },
+    "runtime/ci-workspace-prepare-receipt.json": {
+      "archive": "runtime--ci-workspace-prepare-receipt.json.gz",
+      "sha256": "811bf3e18fe064f7bea7bcdd0982fbf62cf92c602de9da14efce13ef6b9514d6",
+      "bytes": 591,
+      "compressedSHA256": "a02ae67c3aed230d401c51de15bbf89cb77c69b9f54630499d4f69cc36eb0043"
+    },
+    "runtime/ci-workspace-cleanup-receipt.json": {
+      "archive": "runtime--ci-workspace-cleanup-receipt.json.gz",
+      "sha256": "f2b296c70a1387ae78db020705f68e3baf70c212bced2e5ab83f44fa75b90394",
+      "bytes": 579,
+      "compressedSHA256": "e5278feb4594b5fd99f270f5371d0c3f2e81b94093c50e934ac2a8fffef14ead"
+    },
+    "runtime/FixtureA/state.json": {
+      "archive": "runtime--FixtureA--state.json.gz",
+      "sha256": "2653c1148f88f7c3d8273b153cd3ec4172ab1b1164d078d28975a0cc48f08a51",
+      "bytes": 861,
+      "compressedSHA256": "9f0081bbd88328833dead3b13a3cc4cef348ff40446c11bb461c7ba36531d28a"
+    },
+    "runtime/FixtureB/state.json": {
+      "archive": "runtime--FixtureB--state.json.gz",
+      "sha256": "d55091ee506521893c3d7b49051d84904075df238268f55052210c9f351a8e6d",
+      "bytes": 644,
+      "compressedSHA256": "6aee7b035b9662eee789182bbe4b57509e088500e8c59cc0985d82ae56280a4b"
+    },
+    "runtime/product/profile/Nearpane/spaces-lifecycle-286179a9-4c41-4bd1-a218-998d2b500860.json": {
+      "archive": "runtime--product--profile--Nearpane--spaces-lifecycle-286179a9-4c41-4bd1-a218-998d2b500860.json.gz",
+      "sha256": "302cbe8346500df7894e4a8b9447dc7032acc3c6b11ac0ba03673d95d4dbc8e4",
+      "bytes": 1077,
+      "compressedSHA256": "a0b159c6eabcf4d48fa10674365cdca1e73b111d0ad3c3ce09eff70855dccec5"
+    },
+    "runtime/product/profile/Nearpane/spaces-lifecycle-74d783a3-f802-48de-b317-ba1bcf52f536.json": {
+      "archive": "runtime--product--profile--Nearpane--spaces-lifecycle-74d783a3-f802-48de-b317-ba1bcf52f536.json.gz",
+      "sha256": "49a215c48d580b9e137163317985f155c9ef093c6a48bc02a35f607baaba0542",
+      "bytes": 1077,
+      "compressedSHA256": "d091fc14a311c0518d19faf0aa29deffd9d456fdbae652ed5a3e07c70a0c3da5"
+    },
+    "runtime/product/profile/Nearpane/spaces-worker-a3210d72-4b4e-46db-bdb8-ca0111c64265.jsonl": {
+      "archive": "runtime--product--profile--Nearpane--spaces-worker-a3210d72-4b4e-46db-bdb8-ca0111c64265.jsonl.gz",
+      "sha256": "f220163893e2c3adef23cd776e031c30dcdfb6a00d00adef186f32f9943b7628",
+      "bytes": 165783,
+      "compressedSHA256": "b7222dc537bdf5ddeb544086a28773c225f89839c5a6457ee909f56b62dce17b"
+    },
+    "runtime/product/profile/Nearpane/spaces-worker-b636d622-55cf-4e65-821d-e558f4e58eb5.jsonl": {
+      "archive": "runtime--product--profile--Nearpane--spaces-worker-b636d622-55cf-4e65-821d-e558f4e58eb5.jsonl.gz",
+      "sha256": "d38d09c734dece67e66e51a8f8f633b940e002def4319c879aba37de469299e9",
+      "bytes": 179647,
+      "compressedSHA256": "b49bc9131c0f29f94f17117f1dce827a7fbb0e4b843af67aa14d99b36eadac52"
+    },
+    "runtime/product/profile/Nearpane/stage-groups-v2.json": {
+      "archive": "runtime--product--profile--Nearpane--stage-groups-v2.json.gz",
+      "sha256": "e578aaa8e5fdd0f0dac4028b1ae18427dd7f3ae274749dc4174b16da60ad76ae",
+      "bytes": 1036,
+      "compressedSHA256": "fa7962ea12f2e04d013df228ecc93bef9848690031cda6c958be706e013621c9"
+    },
+    "runtime/product/profile/Nearpane/stage-visibility-v1.json": {
+      "archive": "runtime--product--profile--Nearpane--stage-visibility-v1.json.gz",
+      "sha256": "1849ad4d95f16317a2d717332e125b5a763e6bb5d554ae270d965198183b5acf",
+      "bytes": 24,
+      "compressedSHA256": "8affafb29108af52cae3250fa80e62911832b40891092b75b0a2149025cce940"
+    }
+  }
+}

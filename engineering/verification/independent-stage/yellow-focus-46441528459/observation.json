@@ -1,0 +1,61 @@
+{
+  "run": 46441528459,
+  "sha": "b39a0a8e1ff2fbe4be1e29c8a030a7b00c400703",
+  "kernelBuild": "26A434",
+  "exactTarget": false,
+  "sipEnabled": false,
+  "observed": "owner process visibility and naturally selected front process only",
+  "nativeR4Qualification": false,
+  "source": {
+    "pid": 2167,
+    "window": 55,
+    "home": 12,
+    "frame": [
+      680,
+      386,
+      250,
+      202
+    ],
+    "distinctBoundAXWindows": 1,
+    "otherInteractiveOwnerWindows": 0,
+    "nativeMinimized": true,
+    "supportedFocusNoValue": true,
+    "dockTiles": 1
+  },
+  "externalHide": {
+    "calls": 1,
+    "boolResult": false,
+    "twoOriginalOwnerAndWorkspaceHiddenReads": true,
+    "originalOwnerActive": false,
+    "naturallySelectedPID": 364,
+    "newFrontAXFocusObject": true,
+    "newFrontWindowNumberRead": -25201,
+    "newFrontIdentity": "unclassified",
+    "keyEvents": 0
+  },
+  "ownerUnhideWithoutActivation": {
+    "calls": 1,
+    "ownerAcknowledged": true,
+    "twoOriginalOwnerAndWorkspaceUnhiddenReads": true,
+    "originalOwnerActive": false,
+    "naturallySelectedPID": 364,
+    "originalAXNumberAndFrameRetained": true,
+    "homeMembershipBothDirections": true,
+    "originalHomeRemainedCurrent": true,
+    "dockTiles": 1,
+    "nativeMinimized": true
+  },
+  "originalWindowReturn": true,
+  "allThreeWindowAndSpaceInventoryDualReturn": true,
+  "fixtureExits": [
+    0,
+    0
+  ],
+  "hostedDesktopRemoved": 12,
+  "originalDesktopRestored": 1,
+  "limits": [
+    "Raw hide request result was false although the observed owner became hidden. No independent conversion request was issued.",
+    "Original epoch was not sampled after the foreground changed because the original visibility reader short-circuited before its epoch call.",
+    "No natural recipient identity, independent key routing, or retirement qualification was established."
+  ]
+}

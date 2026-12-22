@@ -1,0 +1,52 @@
+{
+  "base": "926f7a5b1fe8c5fa00d48bc18b0d82016dcf71bc",
+  "sourceFiles": [
+    "Sources/NearpaneDesktopReader/CurrentSpaceWindows.swift",
+    "Tests/NearpaneDesktopReaderTests/OverviewRoleSchedulingTests.swift"
+  ],
+  "nativeRuntimeAcceptance": false,
+  "files": [
+    {
+      "file": "nearpane-pr16-ordinary-owner-ci.full.log.gz",
+      "rawBytes": 189040,
+      "rawSHA256": "9791afec3b896c9142fdc1e8c18c1249011f191f995492729003b44fc82ec24a",
+      "storedBytes": 36194,
+      "storedSHA256": "aa969eec6364f574a3a1b1628675d608f0a73808a70474502136171e775d6076"
+    },
+    {
+      "file": "nearpane-pr16-ordinary-owner-ci.full.xml.gz",
+      "rawBytes": 78775,
+      "rawSHA256": "49455e5631773d36abb15978578158a32e932993905d650fe4832901f36668df",
+      "storedBytes": 17494,
+      "storedSHA256": "c493da791cf43924b69312bc4e8b248fe5e8a8c9385483b528064633679aee68"
+    },
+    {
+      "file": "nearpane-pr16-ordinary-owner-ci.json",
+      "rawBytes": 10899,
+      "rawSHA256": "687e31816d923b2262e2a8d3f42491e90f6f3314bba923e7737933aa1f9642f5",
+      "storedBytes": 10899,
+      "storedSHA256": "687e31816d923b2262e2a8d3f42491e90f6f3314bba923e7737933aa1f9642f5"
+    },
+    {
+      "file": "nearpane-pr16-ordinary-owner-ci.target.log.gz",
+      "rawBytes": 14584,
+      "rawSHA256": "2531b8ee55a6cda1b4201dcffce93b814e04c1eb81d9c6d177b142892ea0a89d",
+      "storedBytes": 3215,
+      "storedSHA256": "ac84a0a044e262555cb90873b3920204b6657a6cb0c324787a6b2ba373eeba54"
+    },
+    {
+      "file": "nearpane-pr16-ordinary-owner-ci.target.xml.gz",
+      "rawBytes": 2195,
+      "rawSHA256": "19357f69d4cc8bc667849d3431d309dba8c94f232cfbc006c6f3805498518c62",
+      "storedBytes": 725,
+      "storedSHA256": "547cd855c963da1814803eb2a38230e2a6cdf3fe1774ec33cdb5b89c88d074bd"
+    },
+    {
+      "file": "nearpane-pr16-ordinary-owner-source-manifest.json",
+      "rawBytes": 6012,
+      "rawSHA256": "76f2a9ef9d837c0bd126f950fe2e758bc05e1e3da8c311954b3f1b3c7c7f2d1a",
+      "storedBytes": 6012,
+      "storedSHA256": "76f2a9ef9d837c0bd126f950fe2e758bc05e1e3da8c311954b3f1b3c7c7f2d1a"
+    }
+  ]
+}

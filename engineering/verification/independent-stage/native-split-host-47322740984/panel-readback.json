@@ -1,0 +1,38 @@
+{
+  "source": "be4454f8b95bda79964a84f3440c9ddfa4753a26",
+  "fullArtifactSHA256": "e8ae8beac8757398615dcd6fd36c392b14ccbc24c31b20470e7c967afe4831b0",
+  "nonce": "16494ea1-9789-4824-94d6-ee3c9fe911ba",
+  "hostPID": 2313,
+  "hostBirth": 1796382694840887,
+  "screen": [
+    0,
+    0,
+    1024,
+    768
+  ],
+  "originalPanel": 67,
+  "ordinaryPanelIntersection": [
+    778,
+    35,
+    240,
+    568
+  ],
+  "firstSampleWithOriginalNativeSpace": 115.84934,
+  "lastSampleIntersectingDisplay": 116.20953,
+  "pickerPresentationInProductTrace": 116.266913,
+  "firstClearAfterPickerConfirmation": 116.305174,
+  "cancelInput": 118.82016625000001,
+  "throughInputSampleCounts": {
+    "clear": 26,
+    "intersectsDisplay": 0,
+    "UNKNOWN": 0
+  },
+  "maximumIntervalBetweenReadbacksMS": 143.242,
+  "incompleteDesktopCatalogPublicationTimes": [
+    116.041311,
+    118.917626,
+    120.371599
+  ],
+  "incompletePublicationsDuringMeasuredClearPeriod": [],
+  "scope": "WindowServer sampled geometry and onscreen list. Missing catalog publication outside the measured clear period cannot prove retention during a missing read."
+}

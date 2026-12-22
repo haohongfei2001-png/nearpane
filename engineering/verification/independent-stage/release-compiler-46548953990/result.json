@@ -1,0 +1,12 @@
+{
+  "run": 46548953990,
+  "workflowSource": "4a3a35b571f06645599f1d25ead18518ed7050fb",
+  "targetedCloudReleaseTests": "NOT_RUN",
+  "originalUncompressedFailedStepSHA256": "66950a5104e5609e7d8ecfaa1a14daac66eb5fa9f68265f49007d8cd74268c24",
+  "diagnostic": "StageSignedWorkerTrial.swift:74:54: sending 'bound' risks causing data races",
+  "earlierCohortDiagnosticRepeated": false,
+  "physicalMacLocalXunit": {
+    "revision": "16388417",
+    "sha256": "d47252eac3172f7defd831ac7947fb7f10006314121d82b31d9c9b6a3d4e93c5"
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "repository": "haohongfei2001-png/nearpane",
+  "source_commit": "d6e1463f52085f6711ce849685aedc5a203f5501",
+  "classification": "INFRA",
+  "execution": "NOT_RUN",
+  "reason": "Neither candidate acquired a hosted macOS arm64 runner.",
+  "not_run_scope": [
+    "optimized_application_compilation",
+    "integrated_source_suite",
+    "four_edge_expansion_regression",
+    "complete_native_application",
+    "beta_measurement_kit",
+    "modules_and_host_packaging",
+    "packaged_application_inspection"
+  ],
+  "queue_duration_basis": "Job completed_at minus created_at; runner_id remained 0 and steps remained empty.",
+  "agent_actions": {
+    "manual_rerun_requested": false,
+    "manual_cancellation_requested": false
+  },
+  "runs": [
+    {
+      "run": {
+        "id": 48360989931,
+        "event": "pull_request",
+        "attempt": 1,
+        "status": "completed",
+        "conclusion": "failure",
+        "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48360989931"
+      },
+      "job": {
+        "id": 148507162674,
+        "name": "candidate",
+        "status": "completed",
+        "conclusion": "cancelled",
+        "labels": [
+          "macos-26"
+        ],
+        "runner_id": 0,
+        "runner_name": "",
+        "steps": [],
+        "created_at": "2026-12-09T17:23:16Z",
+        "completed_at": "2026-12-09T17:38:17Z",
+        "queue_duration_seconds": 901,
+        "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48360989931/job/148507162674"
+      },
+      "annotations_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/check-runs/148507162674/annotations",
+      "annotations": [
+        {
+          "annotation_level": "failure",
+          "message": "The job was not acquired by Runner of type hosted even after multiple attempts"
+        },
+        {
+          "annotation_level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "run": {
+        "id": 48360973457,
+        "event": "push",
+        "attempt": 1,
+        "status": "completed",
+        "conclusion": "failure",
+        "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48360973457"
+      },
+      "job": {
+        "id": 148507100112,
+        "name": "candidate",
+        "status": "completed",
+        "conclusion": "cancelled",
+        "labels": [
+          "macos-26"
+        ],
+        "runner_id": 0,
+        "runner_name": "",
+        "steps": [],
+        "created_at": "2026-12-09T17:23:10Z",
+        "completed_at": "2026-12-09T17:38:11Z",
+        "queue_duration_seconds": 901,
+        "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/48360973457/job/148507100112"
+      },
+      "annotations_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/check-runs/148507100112/annotations",
+      "annotations": [
+        {
+          "annotation_level": "failure",
+          "message": "The job was not acquired by Runner of type hosted even after multiple attempts"
+        },
+        {
+          "annotation_level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    }
+  ]
+}

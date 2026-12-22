@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "qualificationGranted": false,
+  "sourceTrace": "fast-product.stderr.log.gz",
+  "coordinatedStagingEvents": [],
+  "coordinatedRetryEvents": [],
+  "retryFollowups": [],
+  "unknownDockPollEvents": [],
+  "dispatchRevocations": [
+    {
+      "line": 236,
+      "record": {
+        "disposition": "system",
+        "eligible": false,
+        "event": "independentStageProduct",
+        "evidence": "signedDockAXListWithoutMC",
+        "missionControl": "ordinary",
+        "phase": "system-window-ownership",
+        "previousEligible": true,
+        "readEnd": 544.1432533333334,
+        "readStart": 544.1421176666666,
+        "stopped": true,
+        "suspended": false,
+        "systemManagesWindows": false,
+        "uptime": 544.3609971666667,
+        "wallpaperAwaitingOrdinary": false,
+        "wallpaperHeld": false
+      }
+    }
+  ],
+  "otherDirectoryRetryEvents": [],
+  "limits": [
+    "Only direct observations in this trace are reported.",
+    "No hit means the new recovery path was not observed here, not that it is proven correct or unnecessary.",
+    "A staged/retried read must still be followed through current scope, complete physical witness and the requested native operation."
+  ],
+  "hostTraceFile": "fast-product.stderr.log.gz",
+  "revision": "69293cd39f8c6713def4cfaca04d9b12256a0d54"
+}

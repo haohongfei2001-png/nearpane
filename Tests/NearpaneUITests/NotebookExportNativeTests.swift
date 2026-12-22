@@ -8,7 +8,18 @@ import Testing
 @MainActor @Suite(.serialized)
 struct NotebookExportNativeTests {
     @Test func productionExportPresentsACancellableSheetAndSavesTheExistingBodyAndDates() async throws {
-        _ = NSApplication.shared
+        let app = NSApplication.shared
+        // A prohibited CLI helper can display an XPC save sheet while AX
+        // cannot enumerate its owner. Only the disposable hosted test process
+        // registers as an accessory. Never change the user's app policy.
+        let previousPolicy = app.activationPolicy()
+        let register = ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted"
+            && previousPolicy == .prohibited && !app.isRunning
+        if register {
+            try #require(app.setActivationPolicy(.accessory))
+            app.activate()
+        }
+        defer { if register { _ = app.setActivationPolicy(previousPolicy) } }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-native-export-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let notebook = SidebarNotebook(directory: directory)
@@ -148,10 +159,11 @@ struct NotebookExportNativeTests {
     private func confirmNativeSavePanel(_ panel: NSSavePanel, ownerTitle: String) async throws -> (driver: String, pressReturned: Bool?) {
         let pid = ProcessInfo.processInfo.processIdentifier
         let title = panel.title, prompt = panel.prompt
+        let originalURL = panel.url
         // The save panel's children live in a system process. Its in-process
         // NSAccessibilityRemoteUIElement is an opaque bridge; use the public AX
         // client API off the main thread so this application's AX server can reply.
-        let result = try await Task.detached { () throws -> Int32 in
+        let result = try await Task.detached { () throws -> Int32? in
             let application = AXUIElementCreateApplication(pid)
             AXUIElementSetMessagingTimeout(application, 0.4)
             func value(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
@@ -160,6 +172,7 @@ struct NotebookExportNativeTests {
             }
             let deadline = Date().addingTimeInterval(8)
             var observed: [String] = []
+            var ownerWasExposed = false
             while Date() < deadline {
                 // Do not walk the whole test process, in particular stale
                 // SwiftUI trees and other sheets during AppKit transitions.
@@ -169,6 +182,7 @@ struct NotebookExportNativeTests {
                     usleep(20_000)
                     continue
                 }
+                ownerWasExposed = true
                 var pending = [(owner, false)], seen: [AXUIElement] = []
                 observed = []
                 while let (node, inSheet) = pending.popLast(), seen.count < 500, Date() < deadline {
@@ -212,9 +226,32 @@ struct NotebookExportNativeTests {
                 usleep(20_000)
             }
             print("NOTEBOOK_EXPORT_SYSTEM_AX trusted=\(AXIsProcessTrusted()) nodes=\(observed.joined(separator: " | "))")
+            if !ownerWasExposed { return nil }
             throw NSError(domain: "NotebookExportNativeTests", code: 1,
                 userInfo: [NSLocalizedDescriptionKey: "The real system save button did not become accessible."])
         }.value
+        guard let result else {
+            // The SwiftPM CLI can run AppKit without registering its windows
+            // with AX. Only when no press was attempted, send Return only
+            // to the original live sheet. Still require real file bytes.
+            let destination = try #require(originalURL)
+            try #require(!NSApp.isRunning && panel.isKeyWindow && panel.isVisible)
+            let owner = try #require(panel.sheetParent)
+            try #require(owner.title == ownerTitle && owner.attachedSheet === panel)
+            try #require(panel.url == destination && !FileManager.default.fileExists(atPath: destination.path))
+            // The system's remote panel does not implement NSSavePanel.ok.
+            // Send neither global input nor a second press after AX delivery.
+            try #require(NSApp.keyWindow === panel && panel.windowNumber > 0)
+            for kind in [NSEvent.EventType.keyDown, .keyUp] {
+                guard owner.attachedSheet === panel, panel.isKeyWindow else { break }
+                let event = try #require(NSEvent.keyEvent(with: kind, location: .zero,
+                    modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: panel.windowNumber, context: nil, characters: "\r",
+                    charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+                panel.sendEvent(event)
+            }
+            return ("Return sent to owned CLI sheet; AX owner unavailable", nil)
+        }
         try #require(result == AXError.success.rawValue, "The system export button must accept its native AXPress.")
         return ("public system AX press on the owned export sheet", true)
     }

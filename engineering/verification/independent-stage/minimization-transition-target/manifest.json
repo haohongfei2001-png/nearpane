@@ -1,0 +1,79 @@
+{
+  "base": "d092dabfe0bb3bfcac5dad0423c6091273c7b46a",
+  "sourceFiles": [
+    "Sources/NearpaneCore/StageGroupCoordinator.swift",
+    "Sources/NearpaneCore/StageWindowEngine.swift",
+    "Sources/NearpaneUI/IndependentStageMinimizeObserver.swift",
+    "Sources/NearpaneUI/StageWindowEngineHost.swift",
+    "Sources/NearpaneUI/StageWindowEngineWitness.swift",
+    "Tests/NearpaneCoreTests/StageWindowEngineTests.swift",
+    "Tests/NearpaneUITests/IndependentStageMinimizeObserverTests.swift",
+    "Tests/NearpaneUITests/StageWindowMinimizationTransitionTests.swift"
+  ],
+  "nativeRuntimeAcceptance": false,
+  "files": [
+    {
+      "file": "nearpane-pr16-minimization-final-ci-v2.full.log.gz",
+      "rawBytes": 188655,
+      "rawSHA256": "2991b0420669f67c1feb5ce36cd1273471c2b254e8c276ac793e007920aaedd4",
+      "storedBytes": 36307,
+      "storedSHA256": "8c1328f652d85f808a8d6f452835aa6b0e545f8faed4c417f3b4da6b7a59e8d2"
+    },
+    {
+      "file": "nearpane-pr16-minimization-final-ci-v2.full.xml.gz",
+      "rawBytes": 78836,
+      "rawSHA256": "7060e123fb71bbf7f9f211b6530271c24f30787a21faf1bb8c34a406f129b837",
+      "storedBytes": 17511,
+      "storedSHA256": "20430648cb7c6f02c4dd0a8c00e93444aaa477edda6e1ae96465a374be47fcfe"
+    },
+    {
+      "file": "nearpane-pr16-minimization-final-ci-v2.json",
+      "rawBytes": 11150,
+      "rawSHA256": "ce8e6d8ba7526b221a83dd55e07bcf5cfaaacc1e134d71f47b79586b7636e5f2",
+      "storedBytes": 11150,
+      "storedSHA256": "ce8e6d8ba7526b221a83dd55e07bcf5cfaaacc1e134d71f47b79586b7636e5f2"
+    },
+    {
+      "file": "nearpane-pr16-minimization-final-ci-v3.full.log.gz",
+      "rawBytes": 188233,
+      "rawSHA256": "3cd6e581921c665e4b804ccb97f1bde7b8be91fa2ef55d85623203a84262bc5a",
+      "storedBytes": 36242,
+      "storedSHA256": "aac858d2a0d46ffa58a007e25b1227d0983d0e577f87555bd4caaddbc994e047"
+    },
+    {
+      "file": "nearpane-pr16-minimization-final-ci-v3.full.xml.gz",
+      "rawBytes": 78536,
+      "rawSHA256": "fb30f5d7ebf7ba07a4dc5af095d398da7d51fec0dccd9d214d4829e152cd65c9",
+      "storedBytes": 17395,
+      "storedSHA256": "1f2a10d4c7400c17ed977e8c08f705aec7d402d063c28998d0b78e85f0a8c079"
+    },
+    {
+      "file": "nearpane-pr16-minimization-final-ci-v3.json",
+      "rawBytes": 11178,
+      "rawSHA256": "ea78f5d9dc0d003f71cc0ca4dbd387c2421d5c93b5026cf15ea30a7ff810453b",
+      "storedBytes": 11178,
+      "storedSHA256": "ea78f5d9dc0d003f71cc0ca4dbd387c2421d5c93b5026cf15ea30a7ff810453b"
+    },
+    {
+      "file": "nearpane-pr16-minimization-final-ci-v3.target.log.gz",
+      "rawBytes": 61728,
+      "rawSHA256": "4213342cee81d858ec8a2dd61ab2da68750297e24e3d61246db3f533ea4caa27",
+      "storedBytes": 10553,
+      "storedSHA256": "741236edfa26206b2131ee612db94a97a4f97a00f8d7cad30c8e70eff7acd437"
+    },
+    {
+      "file": "nearpane-pr16-minimization-final-ci-v3.target.xml.gz",
+      "rawBytes": 22280,
+      "rawSHA256": "4f140fc40350c67d44fab90673e903629f740a568f6e3cf36f60bce3c7de34a1",
+      "storedBytes": 5368,
+      "storedSHA256": "e2e618cb150b8283561a51d0e81f3b665954aa71f474dc946edf49f1d6e33c6e"
+    },
+    {
+      "file": "nearpane-pr16-minimization-final-source-manifest-v3.json",
+      "rawBytes": 6012,
+      "rawSHA256": "316308a860a838637c34afe6f76a12eedaa4128d0a08798090d1fa6419f616e6",
+      "storedBytes": 6012,
+      "storedSHA256": "316308a860a838637c34afe6f76a12eedaa4128d0a08798090d1fa6419f616e6"
+    }
+  ]
+}

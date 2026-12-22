@@ -1,0 +1,19 @@
+{
+  "sourcePath": "/tmp/nearpane-pr16-minimized-physical-ci2.log",
+  "sourceSHA256": "d38fd688f78efeecdcb6e1960fab310fc4e2a6ecbc2ff1fa0eb94ea405250f8a",
+  "sourceBytes": 13358,
+  "sourceLines": 308,
+  "oneBasedInclusive": true,
+  "segments": [
+    {
+      "startLine": 1,
+      "endLine": 8,
+      "text": "warning: multiple associated items are never used\n   --> src/corner/geometry.rs:62:18\n    |\n55  | impl Rect {\n    | --------- associated items in this implementation\n...\n62  |     pub const fn from_parts(origin: Point, size: Size) -> Self {\n    |                  ^^^^^^^^^^\n"
+    },
+    {
+      "startLine": 278,
+      "endLine": 308,
+      "text": "\u25c7 Test aStageLayoutOrFocusRequiresTheOriginalOwnerWindowLifetimeAndOrdinarySpace() started.\n\u25c7 Test onlyAnExistingBindingCanRequestASecondIndependentMinimizedSample() started.\n\u25c7 Test aRealReturnedDescriptionOrAnOnscreenNumberCannotBeReclassifiedAsAbsence() started.\n\u2714 Test successfulBatchUsesOneIPCAndKeepsExactGeometry() passed after 0.001 seconds.\n\u2714 Test listedDesktopMustReferToItselfExactlyOnceWithoutBecomingAnOrdinaryWindow() passed after 0.001 seconds.\n\u2714 Test aMissingManagedRowIsNotEvidenceThatAHiddenSpaceWasDestroyed() passed after 0.001 seconds.\n\u2714 Test incompleteRolesOrWrongGeometryRemainIneligible() passed after 0.001 seconds.\n\u2714 Test missingOrPositiveMinimizedStateNeverBecomesFalse() passed after 0.001 seconds.\n\u2714 Test systemHandoffUsesExactAXLayoutAndBidirectionalHomeMembershipWithoutFocusOrCGTransforms() passed after 0.001 seconds.\n\u2714 Test desktopRequiresPositiveNonWindowStructureAndACompleteOrdinaryWindowList() passed after 0.001 seconds.\n\u2714 Suite StageWindowFocusTests passed after 0.002 seconds.\n\u2714 Test eitherSampleMustPositivelyProveTheOriginalMinimizedWindowAndAbsence() passed after 0.001 seconds.\n\u2714 Test unsupportedBatchReadsAllOriginalFieldsAndAXErrorsRetryOnlyTheirAttribute() passed after 0.001 seconds.\n\u2714 Test onlyAnIncompleteYellowButtonTransactionMayRemainNativelyMinimized() passed after 0.001 seconds.\n\u2714 Test homeIdentityLayoutAndInventoryCannotChangeBetweenTheTwoSamples() passed after 0.001 seconds.\n\u2714 Suite StageWindowReturnTests passed after 0.002 seconds.\n\u2714 Test aRealReturnedDescriptionOrAnOnscreenNumberCannotBeReclassifiedAsAbsence() passed after 0.001 seconds.\n\u2714 Test onlyAnExistingBindingCanRequestASecondIndependentMinimizedSample() passed after 0.001 seconds.\n\u2714 Suite StageHostMinimizedPhysicalReadTests passed after 0.002 seconds.\n\u2714 Test focusTraceCanBeReadByAnOlderOrUninstrumentedRequester() passed after 0.002 seconds.\n\u2714 Suite OrdinaryFocusAttributesTests passed after 0.002 seconds.\n\u2714 Test legacyWorkerRejectsStageOperationsBeforeReadingAnOwnerOrPrompting() passed after 0.005 seconds.\n\u2714 Test aStageLayoutOrFocusRequiresTheOriginalOwnerWindowLifetimeAndOrdinarySpace() passed after 0.005 seconds.\n\u2714 Test inactiveOrdinaryRecordWithoutUUIDPreservesOrdewarning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.\nrButCannotBecomeTheFocusDesktop() passed after 0.005 seconds.\n\u2714 Test physicalInputRevocationDeadlineAndPrimitiveLimitEachEndTheIntent() passed after 0.005 seconds.\n\u2714 Test ordinaryHelperRecognizesOnlyTheSealedCandidatesSingleModeAndExactExecutables() passed after 0.005 seconds.\n\u2714 Test ordinaryHelperKeepsTheExistingAlphaParentRule() passed after 0.005 seconds.\n\u2714 Test hostNeedsTheCanonicalKernelExecutableAndTheApprovedSigningDigest() passed after 0.005 seconds.\n\u2714 Suite StageHostWindowAccessTests passed after 0.005 seconds.\n\u2714 Test run with 21 tests in 5 suites passed after 0.006 seconds.\n"
+    }
+  ]
+}

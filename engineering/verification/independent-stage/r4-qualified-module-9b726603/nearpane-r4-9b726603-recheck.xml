@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="4" failures="0" skipped="0" time="0.003957333">
+    <testcase classname="NearpaneWindowEngineTests.SpacesWorkerLifecycleTests" name="currentWorkerCannotBeMistakenForAnExitedGeneration()" time="0.00093275" />
+    <testcase classname="NearpaneWindowEngineTests.SpacesWorkerLifecycleTests" name="installedWorkerReceiptBelongsToItsOriginalProfileAndHost()" time="0.001149917" />
+    <testcase classname="NearpaneWindowEngineTests.SpacesWorkerLifecycleTests" name="aHomeWindowAndAnEmptyWALCannotSubstituteForTheExactWorkerTerminal()" time="0.002410291" />
+    <testcase classname="NearpaneWindowEngineTests.SpacesWorkerLifecycleTests" name="differentBootRetiresOnlyTheMatchingPrivateOwnerAssociation()" time="0.003606125" />
+  </testsuite>
+</testsuites>

@@ -1,0 +1,17 @@
+{
+  "head": "f722655d08c3a3710e122a76267f0a4a1bbdd3a4",
+  "command": [
+    "/opt/homebrew/bin/gh",
+    "workflow",
+    "run",
+    "independent-stage.yml",
+    "--repo",
+    "haohongfei2001-png/nearpane",
+    "--ref",
+    "pro/independent-stage-engine-20261126",
+    "-f",
+    "native_lane=full"
+  ],
+  "exitCode": 0,
+  "output": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46395982999\n"
+}

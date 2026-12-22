@@ -1,0 +1,16 @@
+{
+  "actions": {
+    "main-nav-settings": {
+      "actionUptime": 252.91973620833335,
+      "axError": 0,
+      "window": 35
+    },
+    "settings-nav-app": {
+      "actionUptime": 254.0381685416667,
+      "axError": 0,
+      "window": 35
+    }
+  },
+  "cdhash": "97276b9d4c89dc21a6b4a9c815980809c486e6e6",
+  "pid": 3637
+}

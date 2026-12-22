@@ -24,6 +24,9 @@ public struct StageGroupDirectory: Codable, Equatable, Sendable {
         public var needsReorganization: Bool?
         public var verifiedActive: Bool?
         public var name: String?
+        /// New groups and member changes request one layout. Nil in legacy records
+        /// preserves their last real geometry instead of retiling on upgrade.
+        public var needsAutomaticLayout: Bool?
 
         public func focusMember(requested: UUID? = nil, including eligible: (Member) -> Bool = { _ in true }) -> Member? {
             if let requested { return members.first { $0.id == requested && eligible($0) } }
@@ -88,7 +91,7 @@ public enum StageGroupError: LocalizedError {
         switch self {
         case .invalidDirectory: "调度组资料格式无效，已保留原文件。"
         case .changedFile: "调度组资料已改变，请重新读取。"
-        case .staleBinding: "窗口身份已变化，请重新关联。"
+        case .staleBinding: "窗口已发生变化，请重新选择。"
         case .wrongDisplay: "窗口和调度组的显示器不一致。"
         }
     }
@@ -192,20 +195,54 @@ public struct StageGroupWindow: Equatable, Sendable {
     }
 
     /// Discover previously unseen ordinary windows. Disappearance and a matching numeric hint never remove or rebind a slot.
-    public func observe(_ windows: [StageGroupWindow], preserving ownedDisplay: UUID? = nil) throws {
+    public func observe(_ windows: [StageGroupWindow], preserving ownedDisplay: UUID? = nil,
+                        completeCatalog: Bool = false) throws {
         var next = directory
         var known = Set(next.displays.flatMap { $0.groups.flatMap { $0.members.map(\.windowHint) } })
         var additions = [NativeSpaceWindow: UUID]()
         let occurrences = Dictionary(grouping: windows, by: \.identity)
         for window in windows where window.display != ownedDisplay && occurrences[window.identity]?.count == 1 && known.insert(window.identity).inserted {
             let member = StageGroupDirectory.Member(id: UUID(), windowHint: window.identity, layout: window.layout)
-            let group = StageGroupDirectory.Group(id: UUID(), members: [member], nativeSpace: window.nativeSpace)
+            let group = StageGroupDirectory.Group(id: UUID(), members: [member], nativeSpace: window.nativeSpace, needsAutomaticLayout: true)
             if let index = next.displays.firstIndex(where: { $0.id == window.display }) {
                 next.displays[index].groups.append(group)
             } else {
                 next.displays.append(.init(id: window.display, groups: [group]))
             }
             additions[window.identity] = window.lifetime
+        }
+        // A user's native move carries an already bound single-window group
+        // with it. Missing rows never establish a move, and an active owner's
+        // display remains untouched until its originals have been returned.
+        if completeCatalog {
+            var moves = [(from: UUID, to: UUID, group: StageGroupDirectory.Group)]()
+            for display in next.displays where display.id != ownedDisplay {
+                for group in display.groups {
+                    guard group.members.count == 1, let member = group.members.first,
+                          let oldHome = group.nativeSpace, let matches = occurrences[member.windowHint], matches.count == 1,
+                          let window = matches.first, window.display != ownedDisplay,
+                          bindings[window.identity] == window.lifetime,
+                          let home = window.nativeSpace, let layout = window.layout, StageGroupWindow.validFrame(layout),
+                          window.display != display.id || home != oldHome else { continue }
+                    var moved = group
+                    moved.members[0].layout = layout
+                    moved.nativeSpace = home
+                    moved.needsReorganization = nil
+                    moved.verifiedActive = nil
+                    moved.needsAutomaticLayout = nil
+                    moves.append((display.id, window.display, moved))
+                }
+            }
+            for move in moves {
+                guard let source = next.displays.firstIndex(where: { $0.id == move.from }) else { continue }
+                next.displays[source].groups.removeAll { $0.id == move.group.id }
+                if next.displays[source].activeGroup == move.group.id { next.displays[source].activeGroup = nil }
+                if let target = next.displays.firstIndex(where: { $0.id == move.to }) {
+                    next.displays[target].groups.append(move.group)
+                } else {
+                    next.displays.append(.init(id: move.to, groups: [move.group]))
+                }
+            }
         }
         for d in next.displays.indices where next.displays[d].id != ownedDisplay {
             for g in next.displays[d].groups.indices {
@@ -255,6 +292,22 @@ public struct StageGroupWindow: Equatable, Sendable {
         groups(in: scope).first { $0.verifiedActive == true }?.id
     }
 
+    /// The original ordinary writer has confirmed an explicit focus inside the
+    /// already active group. Remember that choice only; this supplies no new
+    /// group, visibility or layout proof and never rewrites observed geometry.
+    package func rememberFocusedMember(_ member: UUID, lifetime: UUID,
+                                       in expected: StageGroupDirectory.Group, scope: StageGroupScope) throws {
+        guard expected.verifiedActive == true, expected.needsReorganization != true,
+              expected.needsAutomaticLayout != true,
+              let selected = expected.members.first(where: { $0.id == member }), isBound(selected, to: lifetime),
+              let d = directory.displays.firstIndex(where: { $0.id == scope.display }),
+              let g = directory.displays[d].groups.firstIndex(where: { $0 == expected && $0.nativeSpace == scope.nativeSpace })
+        else { throw StageGroupError.staleBinding }
+        var next = directory
+        next.displays[d].groups[g].selectedMember = member
+        try commit(next)
+    }
+
     /// A group enters a switch as a whole. Excluded, absent and unbound members remain in the directory.
     public func participatingGroups(in scope: StageGroupScope, lifetime: (NativeSpaceWindow) -> UUID?) -> [StageGroupDirectory.Group] {
         groups(in: scope).filter { group in
@@ -265,26 +318,45 @@ public struct StageGroupWindow: Equatable, Sendable {
         }
     }
 
-    /// A baseline belongs to one active group and its genuinely focused, live member. A remembered
-    /// directory entry after restart cannot establish it.
+    /// A baseline belongs to one live, bound active group. The focused-source
+    /// subscription and an original application creation notice keep distinct
+    /// focus requirements; remembered directory entries alone establish neither.
     public struct ArrivalBaseline {
         public let group: UUID, source: NativeSpaceWindow, sample: StageWindowSample
         public let directory: StageGroupDirectory
+        package let requiresCreatedFocus: Bool
     }
 
     public func arrivalBaseline(_ sample: StageWindowSample) -> ArrivalBaseline? {
-        guard loadIssue == nil, (sample.nativeID ?? 0) > 0, let focus = sample.focus,
-              let focused = sample.windows[focus], focused.visibility == .visible,
-              let group = groups(in: sample.scope).first(where: { $0.verifiedActive == true && $0.needsReorganization != true }),
-              let member = group.members.first(where: { $0.windowHint == focus }), isBound(member, to: focused.lifetime)
-        else { return nil }
-        return .init(group: group.id, source: focus, sample: sample, directory: directory)
+        guard let focus = sample.focus else { return nil }
+        return arrivalBaseline(sample, source: focus, requiresCreatedFocus: false)
     }
 
-    /// Called only for an original AXWindowCreated event. All earlier windows, the physical partition,
-    /// and the focused origin must survive its two independent samples. This only writes the directory.
+    /// An original application AXCreated notice can outlive a direct click between
+    /// visible members. Its source is an enrolled member of that application's
+    /// active group, not an invented pre-creation focus. Both later physical reads
+    /// must instead confirm that the new receiver really has the focus.
+    package func observedCreationBaseline(_ sample: StageWindowSample, source: NativeSpaceWindow) -> ArrivalBaseline? {
+        arrivalBaseline(sample, source: source, requiresCreatedFocus: true)
+    }
+
+    private func arrivalBaseline(_ sample: StageWindowSample, source: NativeSpaceWindow,
+                                 requiresCreatedFocus: Bool) -> ArrivalBaseline? {
+        guard loadIssue == nil, (sample.nativeID ?? 0) > 0,
+              let visible = sample.windows[source], visible.visibility == .visible, visible.hiddenSpaceID == nil,
+              let group = groups(in: sample.scope).first(where: { $0.verifiedActive == true && $0.needsReorganization != true }),
+              let member = group.members.first(where: { $0.windowHint == source }), isBound(member, to: visible.lifetime)
+        else { return nil }
+        return .init(group: group.id, source: source, sample: sample, directory: directory,
+                     requiresCreatedFocus: requiresCreatedFocus)
+    }
+
+    /// Called only for an original AXWindowCreated event. All earlier windows,
+    /// the physical partition and the applicable focus proof must survive two
+    /// independent samples. This only writes the directory.
     public func recordCreatedWindow(_ key: NativeSpaceWindow, since baseline: ArrivalBaseline,
-                                    first: StageWindowSample, second: StageWindowSample) throws {
+                                    first: StageWindowSample, second: StageWindowSample,
+                                    placement: NewWindowPlacement = .newWorkspace) throws {
         let before = baseline.sample, source = baseline.source
         let scope = before.scope
         guard directory.hasSameWindowGroups(as: baseline.directory, in: scope), activeGroup(in: scope) == baseline.group,
@@ -299,31 +371,50 @@ public struct StageGroupWindow: Equatable, Sendable {
               before.windows.allSatisfy({ first.windows[$0.key] == $0.value }),
               let new = first.windows[key], new.window == key, new.visibility == .visible,
               !before.windows.values.contains(where: { $0.lifetime == new.lifetime }),
-              first.focus == second.focus, first.focus == source || first.focus == key,
+              first.focus == second.focus,
+              (baseline.requiresCreatedFocus ? first.focus == key : (first.focus == source || first.focus == key)),
               let layout = StageGroupWindow.relativeFrame(new.frame, in: second.workArea),
               let d = directory.displays.firstIndex(where: { $0.id == scope.display }),
               let g = directory.displays[d].groups.firstIndex(where: { $0.id == baseline.group })
         else { throw StageGroupError.staleBinding }
         var next = directory
         let member = StageGroupDirectory.Member(id: UUID(), windowHint: key, layout: layout)
-        next.displays[d].groups.append(.init(id: UUID(), members: [member], nativeSpace: scope.nativeSpace))
-        if second.focus == key { next.displays[d].groups[g].verifiedActive = nil }
+        if placement == .joinExisting {
+            next.displays[d].groups[g].members.append(member)
+            next.displays[d].groups[g].needsAutomaticLayout = true
+            if second.focus == key { next.displays[d].groups[g].selectedMember = member.id }
+        } else {
+            next.displays[d].groups.append(.init(id: UUID(), members: [member], nativeSpace: scope.nativeSpace, needsAutomaticLayout: true))
+        }
+        // The next selection must enroll the new original receiver before this
+        // changed roster can be published as a verified active group.
+        if placement == .joinExisting || second.focus == key { next.displays[d].groups[g].verifiedActive = nil }
         try commit(next)
         bindings[key] = new.lifetime
     }
 
     /// Called only by the coordinator once a whole-transaction independent readback is complete.
     func commitActivity(_ group: UUID, preferred: UUID, in scope: StageGroupScope,
-                        expected: StageGroupDirectory, verifiedLayouts: [UUID: SurfaceRect] = [:]) throws {
-        try saveObservedActivity((group, preferred), in: scope, expected: expected, verifiedLayouts: verifiedLayouts)
+                        expected: StageGroupDirectory, verifiedLayouts: [UUID: SurfaceRect] = [:], automaticLayoutApplied: Bool = false,
+                        departingFocus: (group: UUID, member: UUID)? = nil) throws {
+        try saveObservedActivity((group, preferred), in: scope, expected: expected, verifiedLayouts: verifiedLayouts,
+                                 completedLayout: automaticLayoutApplied ? group : nil, departingFocus: departingFocus)
     }
 
     /// A verified partial switch may preserve departing frames without publishing an active group.
     func saveObservedActivity(_ active: (group: UUID, member: UUID)?, in scope: StageGroupScope,
-                              expected: StageGroupDirectory, verifiedLayouts: [UUID: SurfaceRect]) throws {
+                              expected: StageGroupDirectory, verifiedLayouts: [UUID: SurfaceRect], completedLayout: UUID? = nil,
+                              departingFocus: (group: UUID, member: UUID)? = nil) throws {
         guard directory.hasSameWindowGroups(as: expected, in: scope) else { throw StageGroupError.changedFile }
         var next = directory
         guard let d = next.displays.firstIndex(where: { $0.id == scope.display }) else { throw StageGroupError.staleBinding }
+        if let departingFocus {
+            guard let g = next.displays[d].groups.firstIndex(where: { $0.id == departingFocus.group && $0.nativeSpace == scope.nativeSpace }),
+                  next.displays[d].groups[g].needsReorganization != true,
+                  next.displays[d].groups[g].members.contains(where: { $0.id == departingFocus.member })
+            else { throw StageGroupError.staleBinding }
+            next.displays[d].groups[g].selectedMember = departingFocus.member
+        }
         if let active {
             guard let g = next.displays[d].groups.firstIndex(where: { $0.id == active.group && $0.nativeSpace == scope.nativeSpace }),
                   next.displays[d].groups[g].needsReorganization != true,
@@ -335,6 +426,7 @@ public struct StageGroupWindow: Equatable, Sendable {
               verifiedLayouts.values.allSatisfy(StageGroupWindow.validFrame) else { throw StageGroupError.staleBinding }
         for index in next.displays[d].groups.indices where next.displays[d].groups[index].nativeSpace == scope.nativeSpace {
             next.displays[d].groups[index].verifiedActive = next.displays[d].groups[index].id == active?.group ? true : nil
+            if next.displays[d].groups[index].id == completedLayout { next.displays[d].groups[index].needsAutomaticLayout = nil }
             for member in next.displays[d].groups[index].members.indices {
                 let id = next.displays[d].groups[index].members[member].id
                 if let layout = verifiedLayouts[id] { next.displays[d].groups[index].members[member].layout = layout }
@@ -360,6 +452,32 @@ public struct StageGroupWindow: Equatable, Sendable {
 
     public func boundWindows(of pid: Int32) -> [NativeSpaceWindow: UUID] { bindings.filter { $0.key.pid == pid } }
 
+    /// An explicit application rule removes scheduling membership only after the
+    /// caller has returned every owned original. Remaining members keep their real
+    /// layout; changing an exclusion must not retile a user's arranged workgroup.
+    @discardableResult package func exclude(_ windows: Set<NativeSpaceWindow>,
+                                           unowned: (NativeSpaceWindow) -> Bool) throws -> Set<NativeSpaceWindow> {
+        let present = Set(directory.displays.flatMap { $0.groups.flatMap { $0.members.map(\.windowHint) } })
+        let removed = Set(windows.intersection(present).filter(unowned))
+        guard !removed.isEmpty else { return [] }
+        var next = directory
+        for d in next.displays.indices {
+            for g in next.displays[d].groups.indices {
+                var group = next.displays[d].groups[g]
+                guard group.members.contains(where: { removed.contains($0.windowHint) }) else { continue }
+                group.members.removeAll { removed.contains($0.windowHint) }
+                if !group.members.contains(where: { $0.id == group.selectedMember }) { group.selectedMember = nil }
+                group.verifiedActive = nil
+                group.needsAutomaticLayout = false
+                next.displays[d].groups[g] = group
+            }
+            next.displays[d].groups.removeAll { $0.members.isEmpty }
+        }
+        try commit(next)
+        for window in removed { bindings.removeValue(forKey: window) }
+        return removed
+    }
+
     /// A disappearing preview, a missing display or an app PID alone cannot remove a directory member.
     @discardableResult public func retire(_ departed: [StageWindowDeparture],
                                           unowned: (NativeSpaceWindow) -> Bool) throws -> Set<NativeSpaceWindow> {
@@ -375,6 +493,7 @@ public struct StageGroupWindow: Equatable, Sendable {
                 var group = next.displays[d].groups[g]
                 guard group.members.contains(where: { ids.contains($0.windowHint) }) else { continue }
                 group.members.removeAll { ids.contains($0.windowHint) }
+                group.needsAutomaticLayout = true
                 if !group.members.contains(where: { $0.id == group.selectedMember }) { group.selectedMember = nil }
                 group.verifiedActive = nil
                 next.displays[d].groups[g] = group
@@ -494,6 +613,8 @@ public struct StageGroupWindow: Equatable, Sendable {
         if source.group != destination.group {
             display.groups[source.group].verifiedActive = nil
             display.groups[destination.group].verifiedActive = nil
+            display.groups[source.group].needsAutomaticLayout = true
+            display.groups[destination.group].needsAutomaticLayout = true
             let member = display.groups[source.group].members.remove(at: source.member)
             display.groups[destination.group].members.append(member)
             if display.groups[source.group].selectedMember == member.id { display.groups[source.group].selectedMember = nil }
@@ -506,7 +627,7 @@ public struct StageGroupWindow: Equatable, Sendable {
         try commit(next)
     }
 
-    public func detach(_ window: StageGroupWindow, from expectedGroup: UUID? = nil) throws {
+    public func detach(_ window: StageGroupWindow, from expectedGroup: UUID? = nil, keepingLayout: Bool = false) throws {
         guard bindings[window.identity] == window.lifetime else { throw StageGroupError.staleBinding }
         var next = directory
         guard let d = next.displays.firstIndex(where: { $0.id == window.display }),
@@ -520,9 +641,13 @@ public struct StageGroupWindow: Equatable, Sendable {
         var member = next.displays[d].groups[g].members.remove(at: m)
         if let measured = window.layout { member.layout = measured }
         next.displays[d].groups[g].verifiedActive = nil
+        // A native yellow action changes visibility, not the user's geometry.
+        // Explicit group editing keeps its normal first-layout behavior.
+        next.displays[d].groups[g].needsAutomaticLayout = !keepingLayout
         if next.displays[d].groups[g].selectedMember == member.id { next.displays[d].groups[g].selectedMember = nil }
         if next.displays[d].activeGroup == next.displays[d].groups[g].id { next.displays[d].activeGroup = nil }
-        next.displays[d].groups.insert(.init(id: UUID(), members: [member], nativeSpace: window.nativeSpace), at: g + 1)
+        next.displays[d].groups.insert(.init(id: UUID(), members: [member], nativeSpace: window.nativeSpace,
+                                            needsAutomaticLayout: !keepingLayout), at: g + 1)
         try commit(next)
     }
 
@@ -533,7 +658,8 @@ public struct StageGroupWindow: Equatable, Sendable {
               let g = next.displays[d].groups.firstIndex(where: { $0.id == id }) else { throw StageGroupError.wrongDisplay }
         let old = next.displays[d].groups[g]
         guard old.members.count > 1 else { return }
-        let singles = old.members.map { StageGroupDirectory.Group(id: UUID(), members: [$0], nativeSpace: old.nativeSpace, needsReorganization: old.needsReorganization) }
+        let singles = old.members.map { StageGroupDirectory.Group(id: UUID(), members: [$0], nativeSpace: old.nativeSpace,
+            needsReorganization: old.needsReorganization, needsAutomaticLayout: true) }
         next.displays[d].groups.replaceSubrange(g...g, with: singles)
         if next.displays[d].activeGroup == id { next.displays[d].activeGroup = nil }
         try commit(next)

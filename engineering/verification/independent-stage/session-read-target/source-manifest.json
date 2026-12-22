@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "baseCommit": "8ce0cf24cffe4ad0d962b497f1aaf2849450eebb",
+  "files": [
+    {
+      "path": "Sources/NearpaneUI/StageWindowEngineWitness.swift",
+      "bytes": 121236,
+      "sha256": "d324e241ddd0fca55a448babf15d671e573d87e9cfa263837057b2f4243d4826"
+    },
+    {
+      "path": "Sources/NearpaneUI/StageHostSessionReader.swift",
+      "bytes": 3431,
+      "sha256": "94fc837cdaba631b028e9de6222f3ba08415ba094d934d00411887ab4ccaa575"
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageHostSessionSchedulingTests.swift",
+      "bytes": 10889,
+      "sha256": "583e8e62a2634f7af3c80752dc94618f4d7e9e87f3558bb6a4ea209b5c260956"
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/StageHostWindow.swift",
+      "bytes": 33952,
+      "sha256": "77d239aee41611e34b5a2c2a94847e7166db39853786e2baaf9dffcc97aef3bb"
+    },
+    {
+      "path": "scripts/acceptance/independent-stage/fixture.m",
+      "bytes": 11406,
+      "sha256": "ea7f055dddf7afb870d5a5e4616fd07561385a3fce58c4064d74c87f9085ad43"
+    }
+  ],
+  "unchangedOriginalResponseTests": {
+    "path": "Tests/NearpaneUITests/StageHostObservationSchedulingTests.swift",
+    "sha256": "669f59b0f87b2fdad31a0b0c50bff799be7d180dcc49f2f5c8a70273baf2e515"
+  }
+}

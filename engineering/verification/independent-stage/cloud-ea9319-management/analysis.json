@@ -1,0 +1,605 @@
+{
+  "revision": "ea9319e8e684196d360a3ce590517f1313adc80f",
+  "tree": "3a05930df25b2a77ac5c15cba42cbde22aaaa808",
+  "run": 46245543905,
+  "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46245543905",
+  "qualificationGranted": false,
+  "schema": 1,
+  "controlledPerformanceComparison": false,
+  "source": {
+    "checks": {
+      "bindingAttributes": {
+        "exit": 0,
+        "log": "binding-attributes.log",
+        "status": "PASS",
+        "stderr": "binding-attributes.stderr.log"
+      },
+      "bindingAttributesBuild": {
+        "exit": 0,
+        "log": "binding-attributes-build.log",
+        "status": "PASS",
+        "stderr": "binding-attributes-build.stderr.log"
+      },
+      "departureIdentity": {
+        "exit": 0,
+        "log": "departure-identity.log",
+        "status": "PASS",
+        "stderr": "departure-identity.stderr.log"
+      },
+      "departureIdentityBuild": {
+        "exit": 0,
+        "log": "departure-identity-build.log",
+        "status": "PASS",
+        "stderr": "departure-identity-build.stderr.log"
+      },
+      "evidence": {
+        "exit": 0,
+        "log": "evidence.log",
+        "status": "PASS",
+        "stderr": "evidence.stderr.log"
+      },
+      "nativeDiagnostic": {
+        "exit": 0,
+        "log": "native-diagnostic.log",
+        "status": "PASS",
+        "stderr": "native-diagnostic.stderr.log"
+      },
+      "r4FileIdentity": {
+        "exit": 0,
+        "log": "r4-file-identity.log",
+        "status": "PASS",
+        "stderr": "r4-file-identity.stderr.log"
+      },
+      "r4FileIdentityBuild": {
+        "exit": 0,
+        "log": "r4-file-identity-build.log",
+        "status": "PASS",
+        "stderr": "r4-file-identity-build.stderr.log"
+      },
+      "readOnlyContext": {
+        "exit": 0,
+        "log": "read-only-context.log",
+        "status": "PASS",
+        "stderr": "read-only-context.stderr.log"
+      },
+      "rust": {
+        "exit": 0,
+        "log": "rust.log",
+        "passed": 188,
+        "status": "PASS",
+        "stderr": "rust.stderr.log"
+      },
+      "spacesWorkerBuild": {
+        "exit": 0,
+        "log": "build-spaces-worker.log",
+        "status": "PASS",
+        "stderr": "build-spaces-worker.stderr.log"
+      },
+      "spacesWorkerProtocol": {
+        "exit": 0,
+        "log": "spaces-worker-protocol.log",
+        "status": "PASS",
+        "stderr": "spaces-worker-protocol.stderr.log"
+      },
+      "swift": {
+        "exit": 0,
+        "log": "swift.log",
+        "passed": 330,
+        "skipped": 1,
+        "status": "PASS",
+        "stderr": "swift.stderr.log"
+      }
+    },
+    "foreignWindowDispatch": "NOT_RUN",
+    "productR4": "NOT_RUN",
+    "schema": 1,
+    "status": "PASS",
+    "windowServer": "READ_ONLY_CONTEXT"
+  },
+  "candidate": {
+    "schema": 1,
+    "revision": "ea9319e8e684196d360a3ce590517f1313adc80f",
+    "sourceChecks": "PASS",
+    "fullBuild": "PASS",
+    "bundleSignature": "PASS",
+    "qualificationGranted": false
+  },
+  "lanes": {
+    "fast": {
+      "status": "FAIL",
+      "reason": "R4SwitchReadbackFailed",
+      "inputs": 2,
+      "physicalConfirmations": 1,
+      "originalSwitchLatencyMS": {
+        "max": 1589.2249166666943,
+        "measurement": "R4 press to two matching physical readbacks",
+        "p50": 1589.2249166666943,
+        "p95": 1589.2249166666943,
+        "samples": 1
+      },
+      "cleanup": true,
+      "shutdown": {
+        "end": 629.529970875,
+        "milliseconds": 324.8193333332665,
+        "released": true,
+        "start": 629.2051515416667
+      },
+      "workerTerminal": [
+        {
+          "event": "spacesWorker",
+          "phase": "closed",
+          "pid": 16372,
+          "parentPID": 15951,
+          "birth": 1795943304249910,
+          "parentBirth": 1795943292228147,
+          "lifecycleNonce": "15180b53-a2c9-456f-8923-8711c25ab2e5",
+          "engineDestroyed": true,
+          "pendingDrained": true,
+          "transport": 0,
+          "status": 0,
+          "detail": 0,
+          "flags": 0,
+          "owned": 0
+        },
+        {
+          "event": "spacesWorker",
+          "phase": "closed",
+          "pid": 15960,
+          "parentPID": 15951,
+          "birth": 1795943293722408,
+          "parentBirth": 1795943292228147,
+          "lifecycleNonce": "ecbf9635-ea9b-42de-817c-3114589e6874",
+          "engineDestroyed": true,
+          "pendingDrained": true,
+          "transport": 0,
+          "status": 0,
+          "detail": 0,
+          "flags": 0,
+          "owned": 0
+        },
+        {
+          "event": "spacesWorker",
+          "phase": "closed",
+          "pid": 15974,
+          "parentPID": 15951,
+          "birth": 1795943297499306,
+          "parentBirth": 1795943292228147,
+          "lifecycleNonce": "38763b21-3045-4229-9c66-d5783f71ddb9",
+          "engineDestroyed": true,
+          "pendingDrained": true,
+          "transport": 0,
+          "status": 0,
+          "detail": 0,
+          "flags": 0,
+          "owned": 0
+        }
+      ],
+      "explicitNonordinary": {
+        "rosterMetricRecords": 47,
+        "recordsExcludingExplicitNonordinary": 18,
+        "exclusionCountAcrossRosterCalls": 50,
+        "maxExcludedPerRoster": 3,
+        "roleReadsAcrossRosterCalls": 9,
+        "note": "Counts are repeated per roster call, not unique surfaces; opening and closing are distinct reads."
+      },
+      "dockCounts": {
+        "created": 38,
+        "completed": 38,
+        "consumed": 38,
+        "expired": 0
+      },
+      "dockTimings": {
+        "requestToReadStartMS": {
+          "count": 38,
+          "median": 0.47475,
+          "max": 1.405208
+        },
+        "nativeReadMS": {
+          "count": 38,
+          "median": 1.2053335,
+          "max": 9.847833
+        },
+        "readEndToCompletionMS": {
+          "count": 38,
+          "median": 4.747375,
+          "max": 274.499042
+        },
+        "readEndToConsumptionMS": {
+          "count": 38,
+          "median": 4.9010625,
+          "max": 274.725042
+        },
+        "readStartToConsumptionMS": {
+          "count": 38,
+          "median": 7.333875,
+          "max": 277.19425
+        }
+      },
+      "nonordinaryDockObservations": [],
+      "windowRead": {
+        "records": 169,
+        "summary": {
+          "durationMS": {
+            "count": 169,
+            "computedMedian": 0.441,
+            "max": 60.25
+          },
+          "descriptionMS": {
+            "count": 169,
+            "computedMedian": 0.227,
+            "max": 30.777
+          },
+          "birthBeforeMS": {
+            "count": 169,
+            "computedMedian": 0.002,
+            "max": 0.031
+          },
+          "onscreenIDsMS": {
+            "count": 169,
+            "computedMedian": 0.152,
+            "max": 29.434
+          },
+          "birthAfterMS": {
+            "count": 169,
+            "computedMedian": 0.002,
+            "max": 0.06
+          },
+          "otherMS": {
+            "count": 169,
+            "computedMedian": 0.005,
+            "max": 0.202
+          }
+        },
+        "nestedInCaller": true
+      },
+      "departureTimings": {
+        "count": 75,
+        "totalMS": 72.765,
+        "computedMedianMS": 0.222,
+        "maxMS": 14.285,
+        "slowest": [
+          {
+            "event": "spacesDepartureTiming",
+            "window": 54,
+            "pid": 14837,
+            "state": 0,
+            "phase": "original",
+            "beganUptime": 623.677991,
+            "endedUptime": 623.692275542,
+            "durationMS": 14.285,
+            "descriptionMS": 14.272,
+            "birthMS": 0.007
+          },
+          {
+            "event": "spacesDepartureTiming",
+            "window": 54,
+            "pid": 14837,
+            "state": 0,
+            "phase": "original",
+            "beganUptime": 625.667233125,
+            "endedUptime": 625.677427958,
+            "durationMS": 10.195,
+            "descriptionMS": 10.179,
+            "birthMS": 0.01
+          },
+          {
+            "event": "spacesDepartureTiming",
+            "window": 54,
+            "pid": 14837,
+            "state": 0,
+            "phase": "original",
+            "beganUptime": 624.767749083,
+            "endedUptime": 624.776526042,
+            "durationMS": 8.777,
+            "descriptionMS": 8.764,
+            "birthMS": 0.006
+          },
+          {
+            "event": "spacesDepartureTiming",
+            "window": 56,
+            "pid": 14837,
+            "state": 0,
+            "phase": "original",
+            "beganUptime": 623.817334667,
+            "endedUptime": 623.824973958,
+            "durationMS": 7.639,
+            "descriptionMS": 7.63,
+            "birthMS": 0.005
+          },
+          {
+            "event": "spacesDepartureTiming",
+            "window": 56,
+            "pid": 14837,
+            "state": 0,
+            "phase": "original",
+            "beganUptime": 623.7839565,
+            "endedUptime": 623.791543875,
+            "durationMS": 7.587,
+            "descriptionMS": 7.577,
+            "birthMS": 0.005
+          }
+        ]
+      },
+      "independentControllerEngine": "PASS",
+      "firstFailureFile": "fast-first-failure.json"
+    },
+    "full": {
+      "status": "FAIL",
+      "reason": "R4SwitchReadbackFailed",
+      "inputs": 4,
+      "physicalConfirmations": 3,
+      "originalSwitchLatencyMS": {
+        "max": 1604.1445833334365,
+        "measurement": "R4 press to two matching physical readbacks",
+        "p50": 1294.6914583333182,
+        "p95": 1604.1445833334365,
+        "samples": 3
+      },
+      "cleanup": true,
+      "shutdown": {
+        "end": 1388.1104809583335,
+        "milliseconds": 167.00816666661922,
+        "released": true,
+        "start": 1387.9434727916669
+      },
+      "workerTerminal": [
+        {
+          "event": "spacesWorker",
+          "phase": "closed",
+          "pid": 47470,
+          "parentPID": 46759,
+          "birth": 1795944076742367,
+          "parentBirth": 1795944066967672,
+          "lifecycleNonce": "95600685-5c85-4c67-8331-13e71c73c4af",
+          "engineDestroyed": true,
+          "pendingDrained": true,
+          "transport": 0,
+          "status": 0,
+          "detail": 0,
+          "flags": 0,
+          "owned": 0
+        },
+        {
+          "event": "spacesWorker",
+          "phase": "closed",
+          "pid": 46771,
+          "parentPID": 46759,
+          "birth": 1795944068493560,
+          "parentBirth": 1795944066967672,
+          "lifecycleNonce": "a29f35b0-cd32-4aee-a336-a699c62ca61a",
+          "engineDestroyed": true,
+          "pendingDrained": true,
+          "transport": 0,
+          "status": 0,
+          "detail": 0,
+          "flags": 0,
+          "owned": 0
+        },
+        {
+          "event": "spacesWorker",
+          "phase": "closed",
+          "pid": 47401,
+          "parentPID": 46759,
+          "birth": 1795944075411435,
+          "parentBirth": 1795944066967672,
+          "lifecycleNonce": "3db25628-7a29-4347-9015-4711491c790f",
+          "engineDestroyed": true,
+          "pendingDrained": true,
+          "transport": 0,
+          "status": 0,
+          "detail": 0,
+          "flags": 0,
+          "owned": 0
+        }
+      ],
+      "explicitNonordinary": {
+        "rosterMetricRecords": 114,
+        "recordsExcludingExplicitNonordinary": 26,
+        "exclusionCountAcrossRosterCalls": 44,
+        "maxExcludedPerRoster": 3,
+        "roleReadsAcrossRosterCalls": 9,
+        "note": "Counts are repeated per roster call, not unique surfaces; opening and closing are distinct reads."
+      },
+      "dockCounts": {
+        "created": 47,
+        "completed": 46,
+        "consumed": 46,
+        "expired": 0
+      },
+      "dockTimings": {
+        "requestToReadStartMS": {
+          "count": 46,
+          "median": 0.24406250000000002,
+          "max": 9.033292
+        },
+        "nativeReadMS": {
+          "count": 46,
+          "median": 0.875771,
+          "max": 243.647
+        },
+        "readEndToCompletionMS": {
+          "count": 46,
+          "median": 0.3787915,
+          "max": 240.904
+        },
+        "readEndToConsumptionMS": {
+          "count": 46,
+          "median": 0.654479,
+          "max": 241.012917
+        },
+        "readStartToConsumptionMS": {
+          "count": 46,
+          "median": 1.8345415,
+          "max": 243.987375
+        }
+      },
+      "nonordinaryDockObservations": [
+        {
+          "line": 1043,
+          "record": {
+            "current": true,
+            "event": "independentStageProduct",
+            "evidence": "missingOrUnboundedDockChildren",
+            "generation": "774C805C-0288-4C5C-96A0-6D1796564911",
+            "phase": "dispatch-dock-poll-consumed",
+            "readEnd": 1378.3272680833334,
+            "readStart": 1378.0836210833334,
+            "requestID": "86EA1469-D8C9-4913-8D84-831B62BB1147",
+            "uptime": 1378.3276084583333,
+            "visibility": "unknown"
+          }
+        }
+      ],
+      "windowRead": {
+        "records": 312,
+        "summary": {
+          "durationMS": {
+            "count": 312,
+            "computedMedian": 0.367,
+            "max": 25.84
+          },
+          "descriptionMS": {
+            "count": 312,
+            "computedMedian": 0.21,
+            "max": 9.656
+          },
+          "birthBeforeMS": {
+            "count": 312,
+            "computedMedian": 0.002,
+            "max": 0.009
+          },
+          "onscreenIDsMS": {
+            "count": 312,
+            "computedMedian": 0.142,
+            "max": 16.164
+          },
+          "birthAfterMS": {
+            "count": 312,
+            "computedMedian": 0.002,
+            "max": 0.019
+          },
+          "otherMS": {
+            "count": 312,
+            "computedMedian": 0.005,
+            "max": 0.035
+          }
+        },
+        "nestedInCaller": true
+      },
+      "departureTimings": {
+        "count": 165,
+        "totalMS": 781.2330000000001,
+        "computedMedianMS": 0.239,
+        "maxMS": 687.734,
+        "slowest": [
+          {
+            "event": "spacesDepartureTiming",
+            "window": 57,
+            "pid": 45764,
+            "state": 0,
+            "phase": "original",
+            "beganUptime": 1377.957756958,
+            "endedUptime": 1378.645491333,
+            "durationMS": 687.734,
+            "descriptionMS": 687.719,
+            "birthMS": 0.01
+          },
+          {
+            "event": "spacesDepartureTiming",
+            "window": 55,
+            "pid": 45764,
+            "state": 0,
+            "phase": "original",
+            "beganUptime": 1382.85077975,
+            "endedUptime": 1382.860083833,
+            "durationMS": 9.304,
+            "descriptionMS": 9.286,
+            "birthMS": 0.013
+          },
+          {
+            "event": "spacesDepartureTiming",
+            "window": 55,
+            "pid": 45764,
+            "state": 0,
+            "phase": "original",
+            "beganUptime": 1378.867086958,
+            "endedUptime": 1378.875962125,
+            "durationMS": 8.875,
+            "descriptionMS": 8.866,
+            "birthMS": 0.005
+          },
+          {
+            "event": "spacesDepartureTiming",
+            "window": 55,
+            "pid": 45764,
+            "state": 0,
+            "phase": "original",
+            "beganUptime": 1387.9669115,
+            "endedUptime": 1387.973674708,
+            "durationMS": 6.763,
+            "descriptionMS": 6.75,
+            "birthMS": 0.009
+          },
+          {
+            "event": "spacesDepartureTiming",
+            "window": 55,
+            "pid": 45764,
+            "state": 0,
+            "phase": "original",
+            "beganUptime": 1383.685788208,
+            "endedUptime": 1383.692196,
+            "durationMS": 6.408,
+            "descriptionMS": 6.381,
+            "birthMS": 0.009
+          }
+        ]
+      },
+      "independentControllerEngine": "PASS",
+      "firstFailureFile": "full-first-failure.json"
+    },
+    "diag": {
+      "status": "FOREIGN_ENGINE_PASS",
+      "reason": "verified",
+      "R4ProductPath": "NOT_RUN",
+      "cleanup": true,
+      "windowWrites": 26,
+      "windowWritesScope": "engine hide/restore request attempts, including rejected or unverified requests",
+      "windowRead": {
+        "records": 504,
+        "summary": {
+          "durationMS": {
+            "count": 504,
+            "computedMedian": 0.579,
+            "max": 42.114
+          },
+          "descriptionMS": {
+            "count": 504,
+            "computedMedian": 0.3715,
+            "max": 3.533
+          },
+          "birthBeforeMS": {
+            "count": 504,
+            "computedMedian": 0.003,
+            "max": 0.095
+          },
+          "onscreenIDsMS": {
+            "count": 504,
+            "computedMedian": 0.18,
+            "max": 41.413
+          },
+          "birthAfterMS": {
+            "count": 504,
+            "computedMedian": 0.002,
+            "max": 0.111
+          },
+          "otherMS": {
+            "count": 504,
+            "computedMedian": 0.006,
+            "max": 0.161
+          }
+        }
+      },
+      "limit": "Original engine result passes despite recorded transient AX -25204 / minimized-read and health-ax-unavailable observations. No R4 input is executed in this lane."
+    }
+  }
+}

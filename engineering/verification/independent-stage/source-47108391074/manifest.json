@@ -1,0 +1,28 @@
+{
+  "name": "nearpane-independent-stage-646e9114b230d7f98ae834d0cadeb1940baf88e9-full",
+  "id": 15722606675,
+  "digest": "sha256:d65161a1ab9e06c937263e86f435eafa47612b87281b09aa4d07453fbbd76465",
+  "size_in_bytes": 69527376,
+  "workflow_run": {
+    "id": 47108391074,
+    "repository_id": 1450283942,
+    "head_repository_id": 1450283942,
+    "head_branch": "pro/independent-stage-engine-20261126",
+    "head_sha": "646e9114b230d7f98ae834d0cadeb1940baf88e9"
+  },
+  "previousSwiftLog": {
+    "run": 47107457354,
+    "source": "f7339561eeea284e547fae42f68c0a9363bdefa3",
+    "artifactID": 15721936939,
+    "member": "independent-source/source/swift.log",
+    "verification": "GitHub authenticated archive entry, ZIP CRC checked"
+  },
+  "filesSHA256": {
+    "rust.log": "4e4561810b40f474cd32de2fa9f67c0a0ac1b2e6d5103bfe263987db4afcff1d",
+    "swift.log": "07602e8c46e6627a6997dd2bc67d0a63f934b0857d21511185406b33e8d0ae5f",
+    "swift.stderr.log": "7653aa31c889c280cd3c5cfdf9f9923577cf7e8531bb3a0a5c5369908d0fd751",
+    "summary.json": "592eca05ad4666c2cfe9cd5b0ba5a0ee8ef8bb81e96316acdaa72ed5e45e7f62",
+    "previous-47107457354-swift.log": "177c4b96d3dfd10498c8a43c6aa594513dedd2abdb89254300425e84e117cfb9",
+    "local-directed-tests.log": "07003010fe0fd0cfd8d2e36fcb1a2e1322a74033a36b1d9a9f9ab3cecf573054"
+  }
+}

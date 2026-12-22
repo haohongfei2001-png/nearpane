@@ -1,0 +1,132 @@
+{
+  "run": 46880278556,
+  "job": 143457187794,
+  "artifact": 15602534420,
+  "sha256": "80e23d794ca915a50a8466f6e4847d6abdb57ddd2bd63bb7fd135fbfb42a4eea",
+  "revision": "49d460500820e9bb9f3ea339107c6b4fe693d7a6",
+  "nativeSplitControl": "INCOMPLETE",
+  "r4ProductPath": "NOT_RUN",
+  "productQualificationGranted": false,
+  "originalWindowCleanup": false,
+  "windowWrites": 0,
+  "fixtureFocusCommands": 1,
+  "tile": {
+    "axError": 0,
+    "issued": true,
+    "menuMatches": 1,
+    "operation": "tile",
+    "originalSourceCGFrame": [
+      120,
+      386,
+      250,
+      202
+    ],
+    "physicalGestureClaimed": false,
+    "qualificationGranted": false,
+    "route": "systemFullscreenLeftMenuAXPress",
+    "schema": 1,
+    "status": "ISSUED"
+  },
+  "pair": null,
+  "ciWorkspaceCleanup": {
+    "cleanup": false,
+    "created": {
+      "id": 12,
+      "type": 0,
+      "uuid": "68639050-5AD0-FF10-7950-CF75E2257201"
+    },
+    "current": 12,
+    "currentHasSystemUUID": true,
+    "directWindowOperations": 0,
+    "lastRecordedStep": "issued:openMissionControl",
+    "originalCurrent": 1,
+    "phase": "readyCreated",
+    "physicalGestureClaimed": false,
+    "process": {
+      "exit": 0,
+      "log": "ci-workspace-cleanup.log",
+      "status": "PASS",
+      "stderr": "ci-workspace-cleanup.stderr.log"
+    },
+    "qualificationGranted": false,
+    "readOnlyDiagnostics": {
+      "AXTrusted": true,
+      "boundedNodes": 23,
+      "current": 12,
+      "identifierCounts": {
+        "other": 23
+      },
+      "records": [
+        {
+          "id": 1,
+          "type": 0,
+          "uuid": ""
+        },
+        {
+          "id": 12,
+          "type": 0,
+          "uuid": "68639050-5AD0-FF10-7950-CF75E2257201"
+        }
+      ],
+      "roleCounts": {
+        "AXDockItem": 22,
+        "AXList": 1
+      },
+      "rootChildCount": 1,
+      "rootChildrenAXError": 0,
+      "screens": 1,
+      "signedDockBirth": 1796214023071581,
+      "signedDockPID": 362
+    },
+    "reason": "systemObservationTimedOut",
+    "schema": 1,
+    "status": "FAIL",
+    "systemInputs": 7
+  },
+  "fixtureCleanup": [
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    },
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    }
+  ],
+  "files": {
+    "build-engine.json": "fcd2dd9d5a8ee718e93e1c550110d84fe1480bd726a5d07699222ae36a232d84",
+    "build-engine.log": "6fd3a7ed043741f601ad6e8ff2b8b183fa069ca9f28b8626f743e7da837d89f1",
+    "build-engine.stderr.log": "27991eda7d3b6ed3ed768d5b945c50a378dfe9b16ef19742d7f4376c427b6c50",
+    "runtime/FixtureA/command.json": "a5a76ec6948e25bd3a16ff7aaf02d502d8ccec84009c750cc074d00134b14046",
+    "runtime/FixtureA/state.json": "e2c789250d062f8a2cad41cdee713d239a0b2c52611b01366682974634ce6e41",
+    "runtime/FixtureA/stderr.log": "661ee66216ee0371e0105fc28a7dc34b1a58040aa009167790d5fe9d290ab2ae",
+    "runtime/FixtureA/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/FixtureB/command.json": "59f4105d0a8aae74cff78c860ef57377fadfb3e94470c74ea9182c5a48c4d56e",
+    "runtime/FixtureB/state.json": "4f4b33ac3bdf0d404c8a1a79b0f32b9ff2e60c12e26ceecc86ffbef96188929a",
+    "runtime/FixtureB/stderr.log": "02a2d9e4a29d4b470cbcd91c18159ec2dc18377260bc7311c60160d9f1e584ae",
+    "runtime/FixtureB/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/ci-workspace-cleanup-receipt.json": "15b2a05ad98ebf0d8673a4dc1553d158a2688258dca8baed9b80fbb79841a454",
+    "runtime/ci-workspace-cleanup.json": "afae4b604b5e75376d0e72f7db1fcf5996868dfd81d12950f9a491e704338b07",
+    "runtime/ci-workspace-cleanup.log": "ed1b3e1427fd6f85f74ee76841e3c1929f3bf1dbe4a2c5a2d25f655a175eb9dd",
+    "runtime/ci-workspace-cleanup.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/ci-workspace-prepare-receipt.json": "4479d7a42710db6d84d7eab7b83c8979441e87067d7588993611eb30853d8395",
+    "runtime/ci-workspace-prepare.json": "bed5ac5c5929166d4cf45515db708347fdd754492af3ed3a3df4bf496e6a828b",
+    "runtime/ci-workspace-prepare.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/ci-workspace-state.json": "d80aa6f6f40a1f25c76fa89781678a45c9a3de266e322a1707d9775744653698",
+    "runtime/ci-workspace-prepare.log": "8f31d686ee9ef5f4959da67a74b6cc2c74d8e0265fbd5f105bef5626035279b1",
+    "runtime/config.json": "73fa9db66c69d0302e3b9ca9502fa0a3e40fe9d7c3e375e06c8fd21282cca1b1",
+    "runtime/engine-result.json": "26207414d6e6abe49a9f59e9ccb11cd7b85c31294068292560681065cfa36fe9",
+    "runtime/engine.json": "67580aaef7d093b880b8dfd0fed2c8570e0458bfee83ff285583378f6f2e7f89",
+    "runtime/engine.log": "b85b04360e2f03271b522cd7126bb8038658a3b60261d278533a88ab2d8754c7",
+    "runtime/engine.stderr.log": "66764919f014abaafe7c8a7363b0366730dd65fc69c19250edc5e8f5ee66f4c7",
+    "runtime/fixture-cleanup.json": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198",
+    "runtime/kit/build.json": "2623286dd32daec5494cb437a7543384368b31c80e579ee04dc1729b51911924",
+    "runtime/kit-build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/kit-build.stderr.log": "e6a2969bc67fe102687a8e689f6efd97cbec551b426cf5624f4a4083c77f2526",
+    "runtime/native-split-tile.request.json": "5a7b5b20e18df6f67efe34b6e41d3c0d2acac6ea3e62f46fef9d12d9e327542b",
+    "runtime/native-split-tile.result.json": "52e8361d83972b2a54cd7af74178aefb61486fac1c8c587f404166a34bc86f02",
+    "runtime/native-split-tile.stderr.log": "1d8b2381eeb7d479920861d28f07bb38418d3affd632ec63859093059a6f7096",
+    "runtime/summary.json": "3efc4d6850bb0511ffb72788e501f8e99bde0cf2be15363c4a8bc20578987ca1",
+    "summary.json": "8cc7057f056fe1656928399cd199239ed4c382f6d223c5490c78b3bcfd9d93d2"
+  }
+}

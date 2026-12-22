@@ -1,0 +1,6 @@
+{
+  "exit": 0,
+  "log": "swift.log",
+  "status": "PASS",
+  "stderr": "swift.stderr.log"
+}

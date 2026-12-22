@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "revision": "b7247b3dca880e2f04c7a18747a611d9cf01993a",
+  "run": 46283226319,
+  "attempt": 1,
+  "artifactID": 15320020840,
+  "qualificationGranted": false,
+  "controlledPerformanceComparison": false,
+  "source": {
+    "status": "PASS",
+    "rustPassed": 188,
+    "swiftActualTestcases": 417,
+    "swiftFailures": 0,
+    "swiftSkipped": 1,
+    "swiftSuiteAttributes": [
+      {
+        "name": "TestResults",
+        "errors": "0",
+        "tests": "416",
+        "failures": "0",
+        "skipped": "1",
+        "time": "8.005677916"
+      }
+    ]
+  },
+  "product": {
+    "actualR4Inputs": 15,
+    "groupMergeSplit": "PASS",
+    "yellowButtonRouting": "FAIL",
+    "status": "UNKNOWN",
+    "reason": "productionRestoreIncomplete",
+    "statusBeforeCleanup": "FAIL",
+    "reasonBeforeCleanup": "realExternalR4ButtonNotAccepted",
+    "cleanup": false,
+    "stageWindowShutdown": {
+      "end": 1191.9292619166667,
+      "milliseconds": 18.149375000120926,
+      "released": false,
+      "start": 1191.9111125416666
+    },
+    "shutdownReturnReadback": {
+      "confirmed": false,
+      "observations": []
+    },
+    "lastShutdownReturnReadback": {
+      "focus": {
+        "required": false
+      },
+      "readEnd": 1195.8943162916667,
+      "readStart": 1195.8874675000002,
+      "received": 1195.894350625,
+      "uptime": 1195.894350625,
+      "verified": false,
+      "windows": [
+        {
+          "failure": "physicalWindowUnavailableOrChanged",
+          "number": 53,
+          "pid": 40101
+        }
+      ]
+    }
+  },
+  "latency": {
+    "all": {
+      "samples": 15,
+      "medianMS": 1138.6659583333767,
+      "receiptNearestRankP50MS": 1138.6659583333767,
+      "maxMS": 1626.2644583334804
+    },
+    "singleton": {
+      "samples": 10,
+      "medianMS": 1122.6756458333966,
+      "receiptNearestRankP50MS": 1106.6853333334166,
+      "maxMS": 1626.2644583334804
+    },
+    "singletonCold": 1626.2644583334804,
+    "singletonWarm": {
+      "samples": 9,
+      "medianMS": 1106.6853333334166,
+      "receiptNearestRankP50MS": 1106.6853333334166,
+      "maxMS": 1338.2224583333482
+    },
+    "originalReceipt": {
+      "max": 1626.2644583334804,
+      "measurement": "R4 press to two matching physical readbacks",
+      "p50": 1138.6659583333767,
+      "p95": 1626.2644583334804,
+      "samples": 15
+    }
+  },
+  "wal": {
+    "ownerGeneration": "A622C1D1-E043-4CF2-86B2-23E4F9F7F55C",
+    "ownedCount": 2,
+    "pendingEntries": 3,
+    "allPendingAfterImagesSealed": true,
+    "verifiedDirectoryCommit": false
+  },
+  "evidenceLimits": [
+    "Release FULL and FAST are not a controlled performance comparison.",
+    "Source tests passed; native product cleanup and visible restoration did not.",
+    "No Guardian crash recovery receipt; strict return was not relaxed."
+  ]
+}

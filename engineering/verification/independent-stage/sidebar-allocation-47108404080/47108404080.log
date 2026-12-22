@@ -1,0 +1,5 @@
+candidate	Test integrated source	2026-12-03T13:06:58.5221900Z ◇ Test allocationNeverReordersUserModulesOrChangesTheirSharedThickness() started.
+candidate	Test integrated source	2026-12-03T13:06:58.5223360Z ✘ Test allocationNeverReordersUserModulesOrChangesTheirSharedThickness() recorded an issue at SidebarUsageAllocationTests.swift:80:13: Expectation failed: frames.allSatisfy { edge.isHorizontal ? $0.height == 192 : $0.width == 240 }
+candidate	Test integrated source	2026-12-03T13:06:58.5226460Z ✘ Test allocationNeverReordersUserModulesOrChangesTheirSharedThickness() recorded an issue at SidebarUsageAllocationTests.swift:80:13: Expectation failed: frames.allSatisfy { edge.isHorizontal ? $0.height == 192 : $0.width == 240 }
+candidate	Test integrated source	2026-12-03T13:06:58.5227750Z ✘ Test allocationNeverReordersUserModulesOrChangesTheirSharedThickness() failed after 0.001 seconds with 2 issues.
+candidate	Test integrated source	2026-12-03T13:08:09.4718500Z ✘ Test run with 1521 tests in 227 suites failed after 73.528 seconds with 2 issues.

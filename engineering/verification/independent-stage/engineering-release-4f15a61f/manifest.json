@@ -1,0 +1,19 @@
+{
+  "source": "4f15a61f9185e44abfb6b55739264f832af73715",
+  "rawSHA256": {
+    "build.log": "15902b10db8cae84ba1344c7fe73abc06f2dc6297d4bbe3f800d5b50da37ae33",
+    "prepare.log": "2aa3f15d6e958d13854d0b3be10e5f4fdc2082c082b41a0da5b44bdd45c5c90b",
+    "domains.log": "2b195d3d7448d8e3f317f9fd3a1c1c7fc4cd9e4a5043333bb970206c52515bd4",
+    "sparkle.log": "2a7eac480ce81401c57a33e65b92907c2c6d6562161d8611b290fea914d0ae2b",
+    "native-static.log": "70b1e1adf281e357722176cebb0b7e33cfab1897d4c7a8df73145fcd32c1f064",
+    "nativeInput-abi.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "nativeInput-abi.stdout.log": "90cd2b9b01a621e6737bf82ba507e9a9a4642c660c07c6145e7bab5e836c7a26",
+    "packagedHost-abi.stderr.log": "4439ad761a35963bc869f4553dd17bec603821e80b23942788ebbc0ba6ca9d88",
+    "packagedHost-abi.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "package-verification.json": "5f217fa434d00df039ebcb03f293378df8dc05c4f92d1e929eb27cd41c9e0b2f",
+    "OfficialModules.json": "c85f94c239cce3fc5fcb4b8ad606fb0ab8eb8c8efafb0ee34db3558159629d87",
+    "SHA256SUMS": "f6e688f42bb73fd3af0557c531d72c93e3e3a81781a899e324b6328f0c10b745",
+    "resolve.log": "38ba4c016701d0a4b467449d57ca00799eea14a6c3ad3215bd52c0ed0133500a"
+  },
+  "readbackSHA256": "b95f08576f1b0fa7eeb0388a9c56f7b5db0eb2686634bfa51b65779a8e3fa529"
+}

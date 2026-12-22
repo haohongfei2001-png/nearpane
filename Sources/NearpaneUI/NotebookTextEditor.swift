@@ -158,6 +158,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     var focusRequest: Int = 0
     var startsAtEnd = false
     var onFocusChanged: (Bool) -> Void = { _ in }
+    var onEditorActivity: (Bool, NSTextView) -> Void = { _, _ in }
     var onEndTaskEditing: (() -> Void)? = nil
     var contextMenuActions: [ContextMenuAction] = []
     var revision: UInt64? = nil
@@ -297,6 +298,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         guard let editor = scroll.documentView as? NSTextView else { return }
         // Resigning the responder can synchronously finish a task even before
         // detachCoordinator. Neither path may write into a graph being destroyed.
+        coordinator.parent.onEditorActivity(false, editor)
         (editor as? TextView)?.isDismantling = true
         // Only the focused or composing editor may finish native input. A
         // dormant view must not overwrite a newer edit from another surface.
@@ -870,8 +872,12 @@ struct NotebookTextEditor: NSViewRepresentable {
             if window != nil { schedulePendingFocus() }
             let center = NotificationCenter.default
             center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: observedKeyWindow)
+            center.removeObserver(self, name: NSWindow.didResignKeyNotification, object: observedKeyWindow)
+            if observedKeyWindow !== window { (delegate as? Coordinator)?.parent.onEditorActivity(false, self) }
             observedKeyWindow = window
             if let window {
+                center.addObserver(self, selector: #selector(windowResignedKey(_:)),
+                    name: NSWindow.didResignKeyNotification, object: window)
                 center.addObserver(self, selector: #selector(windowBecameKey(_:)),
                     name: NSWindow.didBecomeKeyNotification, object: window)
             }
@@ -930,6 +936,7 @@ struct NotebookTextEditor: NSViewRepresentable {
                 owner.synchronizeCommittedText(in: self)
             }
             if accepted {
+                owner?.parent.onEditorActivity(false, self)
                 blankCursor?.displayMode = .hidden
                 taskBeforeEditing = nil
                 documentHistory?.endTyping(in: undoSource)
@@ -939,6 +946,10 @@ struct NotebookTextEditor: NSViewRepresentable {
                 }
             }
             return accepted
+        }
+
+        @objc private func windowResignedKey(_ notification: Notification) {
+            (delegate as? Coordinator)?.parent.onEditorActivity(false, self)
         }
 
         @objc private func windowBecameKey(_ notification: Notification) {
@@ -1245,6 +1256,7 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         func textDidChange(_ notification: Notification) {
             guard let editor = notification.object as? NSTextView else { return }
+            parent.onEditorActivity(true, editor)
             guard !editor.hasMarkedText() else {
                 pendingNativeRange = nil
                 ambiguousNativeEdit = false
@@ -1375,7 +1387,10 @@ struct NotebookTextEditor: NSViewRepresentable {
             parent.onFocusChanged(true)
         }
         func textDidEndEditing(_ notification: Notification) {
-            if let editor = notification.object as? NSTextView { applyTypographyIfNeeded(to: editor) }
+            if let editor = notification.object as? NSTextView {
+                parent.onEditorActivity(false, editor)
+                applyTypographyIfNeeded(to: editor)
+            }
             // Task rows publish loss of focus once, after the native responder
             // and any live composition have actually finished.
             if parent.onEndTaskEditing == nil { parent.onFocusChanged(false) }

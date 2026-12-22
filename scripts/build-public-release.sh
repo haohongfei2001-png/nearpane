@@ -6,6 +6,10 @@ source scripts/build-paths.sh
 # Keep the public package in an isolated output. This never overwrites /Applications.
 version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)"
 build="$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' Resources/Info.plist)"
+if [[ "${NEARPANE_PUBLIC_PRESET:-}" == spaces-r4 ]]; then
+  candidate="$(python3 scripts/r4_release_versions.py)"
+  read -r version build <<<"$candidate"
+fi
 output="${1:-$product_root/public-$version-$build}"
 if (( $# )); then shift; fi
 [[ ! -e "$output" ]] || { echo 'Public candidate output already exists. Choose a fresh output path.' >&2; exit 2; }

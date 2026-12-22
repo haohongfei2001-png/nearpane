@@ -1,0 +1,42 @@
+{
+  "execution.json": {
+    "sha256": "d7ecb7545783181110485320bc6288fd8f6e83b07da3bb117c0bec5b7198bc1c",
+    "bytes": 2577
+  },
+  "runner-return.json": {
+    "sha256": "7dbb7893181065ce91baa578e98aa851edafa4ef7650737e5ecd9863a8baa6e7",
+    "bytes": 314315
+  },
+  "runtime/engine-result.json": {
+    "sha256": "2be12e55a44e0fd3b2320bd19ed390022eeef8c6ee9f8e7998518718652a0246",
+    "bytes": 3706
+  },
+  "runtime/product.stderr.log": {
+    "sha256": "728e30b457f372184ccbe98d10cff4a3b99c13488a89913d06618a5be7c3c2cd",
+    "bytes": 918484
+  },
+  "runtime/product/product-result.json": {
+    "sha256": "c470f764fdf2b49557c9ef033114dd8e2933d8b1adecac9b619201c594309518",
+    "bytes": 283371
+  },
+  "runtime/product/sibling-original-home.json": {
+    "sha256": "8a99bd5949dfe575198ed601554783a74690ede6aee21a8387a457617bd5ec40",
+    "bytes": 3883
+  },
+  "runtime/product/profile/Nearpane/spaces-worker-ffd8b755-ff81-431a-9234-c7bc9e47d074.jsonl": {
+    "sha256": "3f8a18ee6a90e0696e4464aac04b3d732eea0c2949d9977cacc56f9a01daf8f4",
+    "bytes": 379212
+  },
+  "desktop/actions.jsonl": {
+    "sha256": "815bcfeae0ea4111d3b666a45995afd3ddab12994c0cb90a9d55bbff37753953",
+    "bytes": 3946
+  },
+  "runtime/product/profile/Nearpane/spaces-lifecycle-3d8005bf-1d6a-4f24-b4a8-ec4d026dd842.json": {
+    "sha256": "5ebbc73ffe11e96e5f592463682d1c4944ca031e431c46439adf94ac76e6076e",
+    "bytes": 1110
+  },
+  "runtime/product/profile/Nearpane/spaces-lifecycle-28d7df5a-58e9-4cf1-8bb0-7a9f8ce6fa32.json": {
+    "sha256": "416ea27977eff743bd67dedba8f1855e6c4e46f18cd7bab2b00258bff4d1162d",
+    "bytes": 1110
+  }
+}

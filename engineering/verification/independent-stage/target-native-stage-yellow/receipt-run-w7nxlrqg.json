@@ -1,0 +1,185 @@
+{
+  "system": "Mac17,3 / macOS 27.0 26A428",
+  "scope": "Only nonce-bound fixtures. NSWindow standard yellow button performClick. WindowManager AX strip exact originals and original native mouse-down receiver. No keyboard probe and no physical gesture claim.",
+  "globalPreferences": {
+    "AppWindowGroupingBehavior": "0",
+    "AutoHide": "0",
+    "GloballyEnabled": "1",
+    "autohide": "1",
+    "mineffect": "",
+    "minimize-to-application": "1"
+  },
+  "cleanup": {
+    "originalWindowsReturned": true,
+    "ownedFixtureQuit": {
+      "a": {
+        "command": "ownedWindowQuit",
+        "exit": 0
+      }
+    },
+    "created": 1,
+    "removed": 1,
+    "outstanding": 0,
+    "errors": [],
+    "originalFocusRestored": true,
+    "completeSpaceInventoryRestored": true,
+    "topologyAndCurrentRestored": true,
+    "settingsRestored": true,
+    "movedOriginalFrameReturnedAndFocused": true
+  },
+  "location": "leased single-display ordinary desktop",
+  "sourceSHA256": "3c90b02d179111b0884e5fe6f72812c0e76f022e7c7bff653eeae58f9d76e7ee",
+  "gzipSHA256": "28a912ee32d07af01e7795ee1134f3f74172f98feff5021d1c63905828a19772",
+  "cases": {
+    "trueNormalSibling": {
+      "target": "A0",
+      "pre": {
+        "front": {
+          "owner": "A",
+          "matchesBirth": true,
+          "rawFocusCode": 0,
+          "focusedOriginal": "A0",
+          "focusValue": "document"
+        },
+        "sameOwnerNormal": [
+          "A0",
+          "A2"
+        ],
+        "targetAppKit": {
+          "key": true,
+          "main": true,
+          "miniaturized": false,
+          "firstResponderClass": "NSTextView"
+        },
+        "targetAXMin": false,
+        "fixtureActive": true,
+        "fixtureDockMinis": [],
+        "completeDock": true,
+        "nativeStrip": [
+          "A1"
+        ],
+        "unownedNativeStripItems": 0
+      },
+      "post": [
+        {
+          "front": {
+            "owner": "A",
+            "matchesBirth": true,
+            "rawFocusCode": 0,
+            "focusedOriginal": "A2",
+            "focusValue": "document"
+          },
+          "sameOwnerNormal": [
+            "A2"
+          ],
+          "targetAppKit": {
+            "key": false,
+            "main": false,
+            "miniaturized": false,
+            "firstResponderClass": "NSTextView"
+          },
+          "targetAXMin": false,
+          "fixtureActive": true,
+          "fixtureDockMinis": [],
+          "completeDock": true,
+          "nativeStrip": [
+            "A0",
+            "A1"
+          ],
+          "unownedNativeStripItems": 0
+        },
+        {
+          "front": {
+            "owner": "A",
+            "matchesBirth": true,
+            "rawFocusCode": 0,
+            "focusedOriginal": "A2",
+            "focusValue": "document"
+          },
+          "sameOwnerNormal": [
+            "A2"
+          ],
+          "targetAppKit": {
+            "key": false,
+            "main": false,
+            "miniaturized": false,
+            "firstResponderClass": "NSTextView"
+          },
+          "targetAXMin": false,
+          "fixtureActive": true,
+          "fixtureDockMinis": [],
+          "completeDock": true,
+          "nativeStrip": [
+            "A0",
+            "A1"
+          ],
+          "unownedNativeStripItems": 0
+        },
+        {
+          "front": {
+            "owner": "A",
+            "matchesBirth": true,
+            "rawFocusCode": 0,
+            "focusedOriginal": "A2",
+            "focusValue": "document"
+          },
+          "sameOwnerNormal": [
+            "A2"
+          ],
+          "targetAppKit": {
+            "key": false,
+            "main": false,
+            "miniaturized": false,
+            "firstResponderClass": "NSTextView"
+          },
+          "targetAXMin": false,
+          "fixtureActive": true,
+          "fixtureDockMinis": [],
+          "completeDock": true,
+          "nativeStrip": [
+            "A0",
+            "A1"
+          ],
+          "unownedNativeStripItems": 0
+        }
+      ],
+      "acceptedAXOrPostedMouse": [
+        {
+          "stripPressCode": 0
+        },
+        {
+          "topCGOriginalMember": false,
+          "topCGMatchesManager": 0,
+          "topCGLayer": 24,
+          "appKitMouseRouteOriginal": false,
+          "appKitMouseRouteManager": true,
+          "appKitMouseRouteDock": 0,
+          "appKitMouseRouteCGDescribed": true,
+          "appKitMouseLayer": 0,
+          "hitMatchesOriginal": true,
+          "postedToNativeStrip": true
+        }
+      ],
+      "selectedBackTwice": true,
+      "selectionVsOpeningExactCGFrame": [
+        false,
+        true
+      ],
+      "distinctOriginalGeometriesBeforeYellow": [
+        {
+          "X": 505,
+          "Height": 202,
+          "Y": 454,
+          "Width": 250
+        },
+        {
+          "X": 835,
+          "Height": 202,
+          "Y": 454,
+          "Width": 250
+        }
+      ],
+      "framesDisjoint": true
+    }
+  }
+}

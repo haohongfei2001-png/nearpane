@@ -1,0 +1,412 @@
+{
+  "schema": 1,
+  "qualificationGranted": false,
+  "interpretation": "These native subphases are nested within see.cg-window and view. Do not add them to parent durations. Wall durations do not separate native execution from scheduling within each measured interval.",
+  "recordCount": 169,
+  "allExplicitlyNestedInCaller": true,
+  "resultCounts": {
+    "0": 4,
+    "1": 165
+  },
+  "summary": {
+    "durationMS": {
+      "count": 169,
+      "computedMedian": 0.441,
+      "max": 60.25
+    },
+    "descriptionMS": {
+      "count": 169,
+      "computedMedian": 0.227,
+      "max": 30.777
+    },
+    "birthBeforeMS": {
+      "count": 169,
+      "computedMedian": 0.002,
+      "max": 0.031
+    },
+    "onscreenIDsMS": {
+      "count": 169,
+      "computedMedian": 0.152,
+      "max": 29.434
+    },
+    "birthAfterMS": {
+      "count": 169,
+      "computedMedian": 0.002,
+      "max": 0.06
+    },
+    "otherMS": {
+      "count": 169,
+      "computedMedian": 0.005,
+      "max": 0.202
+    }
+  },
+  "perWorker": {
+    "spaces-worker-38763b21-3045-4229-9c66-d5783f71ddb9.jsonl": {
+      "records": 70,
+      "summary": {
+        "durationMS": {
+          "count": 70,
+          "computedMedian": 0.633,
+          "max": 60.25
+        },
+        "descriptionMS": {
+          "count": 70,
+          "computedMedian": 0.3805,
+          "max": 30.777
+        },
+        "birthBeforeMS": {
+          "count": 70,
+          "computedMedian": 0.003,
+          "max": 0.031
+        },
+        "onscreenIDsMS": {
+          "count": 70,
+          "computedMedian": 0.2195,
+          "max": 29.434
+        },
+        "birthAfterMS": {
+          "count": 70,
+          "computedMedian": 0.002,
+          "max": 0.06
+        },
+        "otherMS": {
+          "count": 70,
+          "computedMedian": 0.006,
+          "max": 0.202
+        }
+      }
+    },
+    "spaces-worker-ecbf9635-ea9b-42de-817c-3114589e6874.jsonl": {
+      "records": 99,
+      "summary": {
+        "durationMS": {
+          "count": 99,
+          "computedMedian": 0.343,
+          "max": 41.144
+        },
+        "descriptionMS": {
+          "count": 99,
+          "computedMedian": 0.193,
+          "max": 15.79
+        },
+        "birthBeforeMS": {
+          "count": 99,
+          "computedMedian": 0.002,
+          "max": 0.008
+        },
+        "onscreenIDsMS": {
+          "count": 99,
+          "computedMedian": 0.141,
+          "max": 25.32
+        },
+        "birthAfterMS": {
+          "count": 99,
+          "computedMedian": 0.002,
+          "max": 0.027
+        },
+        "otherMS": {
+          "count": 99,
+          "computedMedian": 0.005,
+          "max": 0.032
+        }
+      }
+    }
+  },
+  "slowest": [
+    {
+      "worker": "spaces-worker-38763b21-3045-4229-9c66-d5783f71ddb9.jsonl",
+      "originalLine": 107,
+      "event": "spacesWindowReadTiming",
+      "nestedInCallerRead": true,
+      "window": 95,
+      "pid": 15974,
+      "result": 1,
+      "beganUptime": 622.0183075,
+      "endedUptime": 622.0785575,
+      "durationMS": 60.25,
+      "activePhase": 0,
+      "otherMS": 0.017,
+      "descriptionMS": 30.777,
+      "birthBeforeMS": 0.015,
+      "onscreenIDsMS": 29.434,
+      "birthAfterMS": 0.007,
+      "descriptionCalled": true,
+      "descriptionReturned": true,
+      "birthBeforeCalled": true,
+      "birthBefore": 1795943297499306,
+      "onscreenCalled": true,
+      "onscreenResult": 0,
+      "birthAfterCalled": true,
+      "birthAfter": 1795943297499306
+    },
+    {
+      "worker": "spaces-worker-ecbf9635-ea9b-42de-817c-3114589e6874.jsonl",
+      "originalLine": 551,
+      "event": "spacesWindowReadTiming",
+      "nestedInCallerRead": true,
+      "window": 56,
+      "pid": 14837,
+      "result": 1,
+      "beganUptime": 620.2039645,
+      "endedUptime": 620.245108208,
+      "durationMS": 41.144,
+      "activePhase": 0,
+      "otherMS": 0.012,
+      "descriptionMS": 15.79,
+      "birthBeforeMS": 0.007,
+      "onscreenIDsMS": 25.32,
+      "birthAfterMS": 0.015,
+      "descriptionCalled": true,
+      "descriptionReturned": true,
+      "birthBeforeCalled": true,
+      "birthBefore": 1795943265365366,
+      "onscreenCalled": true,
+      "onscreenResult": 1,
+      "birthAfterCalled": true,
+      "birthAfter": 1795943265365366
+    },
+    {
+      "worker": "spaces-worker-38763b21-3045-4229-9c66-d5783f71ddb9.jsonl",
+      "originalLine": 127,
+      "event": "spacesWindowReadTiming",
+      "nestedInCallerRead": true,
+      "window": 95,
+      "pid": 15974,
+      "result": 1,
+      "beganUptime": 622.306474625,
+      "endedUptime": 622.344105833,
+      "durationMS": 37.631,
+      "activePhase": 0,
+      "otherMS": 0.009,
+      "descriptionMS": 27.112,
+      "birthBeforeMS": 0.004,
+      "onscreenIDsMS": 10.502,
+      "birthAfterMS": 0.004,
+      "descriptionCalled": true,
+      "descriptionReturned": true,
+      "birthBeforeCalled": true,
+      "birthBefore": 1795943297499306,
+      "onscreenCalled": true,
+      "onscreenResult": 0,
+      "birthAfterCalled": true,
+      "birthAfter": 1795943297499306
+    },
+    {
+      "worker": "spaces-worker-38763b21-3045-4229-9c66-d5783f71ddb9.jsonl",
+      "originalLine": 335,
+      "event": "spacesWindowReadTiming",
+      "nestedInCallerRead": true,
+      "window": 54,
+      "pid": 14837,
+      "result": 1,
+      "beganUptime": 625.083581417,
+      "endedUptime": 625.120688708,
+      "durationMS": 37.107,
+      "activePhase": 0,
+      "otherMS": 0.012,
+      "descriptionMS": 24.044,
+      "birthBeforeMS": 0.01,
+      "onscreenIDsMS": 13.026,
+      "birthAfterMS": 0.015,
+      "descriptionCalled": true,
+      "descriptionReturned": true,
+      "birthBeforeCalled": true,
+      "birthBefore": 1795943265365366,
+      "onscreenCalled": true,
+      "onscreenResult": 0,
+      "birthAfterCalled": true,
+      "birthAfter": 1795943265365366
+    },
+    {
+      "worker": "spaces-worker-38763b21-3045-4229-9c66-d5783f71ddb9.jsonl",
+      "originalLine": 397,
+      "event": "spacesWindowReadTiming",
+      "nestedInCallerRead": true,
+      "window": 54,
+      "pid": 14837,
+      "result": 1,
+      "beganUptime": 626.097142792,
+      "endedUptime": 626.132751792,
+      "durationMS": 35.609,
+      "activePhase": 0,
+      "otherMS": 0.011,
+      "descriptionMS": 20.701,
+      "birthBeforeMS": 0.007,
+      "onscreenIDsMS": 14.885,
+      "birthAfterMS": 0.006,
+      "descriptionCalled": true,
+      "descriptionReturned": true,
+      "birthBeforeCalled": true,
+      "birthBefore": 1795943265365366,
+      "onscreenCalled": true,
+      "onscreenResult": 0,
+      "birthAfterCalled": true,
+      "birthAfter": 1795943265365366
+    },
+    {
+      "worker": "spaces-worker-38763b21-3045-4229-9c66-d5783f71ddb9.jsonl",
+      "originalLine": 121,
+      "event": "spacesWindowReadTiming",
+      "nestedInCallerRead": true,
+      "window": 95,
+      "pid": 15974,
+      "result": 1,
+      "beganUptime": 622.209013167,
+      "endedUptime": 622.234778167,
+      "durationMS": 25.765,
+      "activePhase": 0,
+      "otherMS": 0.011,
+      "descriptionMS": 11.206,
+      "birthBeforeMS": 0.006,
+      "onscreenIDsMS": 14.538,
+      "birthAfterMS": 0.004,
+      "descriptionCalled": true,
+      "descriptionReturned": true,
+      "birthBeforeCalled": true,
+      "birthBefore": 1795943297499306,
+      "onscreenCalled": true,
+      "onscreenResult": 0,
+      "birthAfterCalled": true,
+      "birthAfter": 1795943297499306
+    },
+    {
+      "worker": "spaces-worker-ecbf9635-ea9b-42de-817c-3114589e6874.jsonl",
+      "originalLine": 502,
+      "event": "spacesWindowReadTiming",
+      "nestedInCallerRead": true,
+      "window": 56,
+      "pid": 14837,
+      "result": 1,
+      "beganUptime": 619.5720075,
+      "endedUptime": 619.596260958,
+      "durationMS": 24.253,
+      "activePhase": 0,
+      "otherMS": 0.009,
+      "descriptionMS": 13.093,
+      "birthBeforeMS": 0.006,
+      "onscreenIDsMS": 11.144,
+      "birthAfterMS": 0.002,
+      "descriptionCalled": true,
+      "descriptionReturned": true,
+      "birthBeforeCalled": true,
+      "birthBefore": 1795943265365366,
+      "onscreenCalled": true,
+      "onscreenResult": 0,
+      "birthAfterCalled": true,
+      "birthAfter": 1795943265365366
+    },
+    {
+      "worker": "spaces-worker-38763b21-3045-4229-9c66-d5783f71ddb9.jsonl",
+      "originalLine": 422,
+      "event": "spacesWindowReadTiming",
+      "nestedInCallerRead": true,
+      "window": 54,
+      "pid": 14837,
+      "result": 1,
+      "beganUptime": 626.374516292,
+      "endedUptime": 626.397776417,
+      "durationMS": 23.26,
+      "activePhase": 0,
+      "otherMS": 0.01,
+      "descriptionMS": 8.426,
+      "birthBeforeMS": 0.007,
+      "onscreenIDsMS": 14.813,
+      "birthAfterMS": 0.004,
+      "descriptionCalled": true,
+      "descriptionReturned": true,
+      "birthBeforeCalled": true,
+      "birthBefore": 1795943265365366,
+      "onscreenCalled": true,
+      "onscreenResult": 1,
+      "birthAfterCalled": true,
+      "birthAfter": 1795943265365366
+    },
+    {
+      "worker": "spaces-worker-38763b21-3045-4229-9c66-d5783f71ddb9.jsonl",
+      "originalLine": 113,
+      "event": "spacesWindowReadTiming",
+      "nestedInCallerRead": true,
+      "window": 95,
+      "pid": 15974,
+      "result": 1,
+      "beganUptime": 622.140418083,
+      "endedUptime": 622.162484583,
+      "durationMS": 22.067,
+      "activePhase": 0,
+      "otherMS": 0.012,
+      "descriptionMS": 1.515,
+      "birthBeforeMS": 0.005,
+      "onscreenIDsMS": 20.522,
+      "birthAfterMS": 0.013,
+      "descriptionCalled": true,
+      "descriptionReturned": true,
+      "birthBeforeCalled": true,
+      "birthBefore": 1795943297499306,
+      "onscreenCalled": true,
+      "onscreenResult": 0,
+      "birthAfterCalled": true,
+      "birthAfter": 1795943297499306
+    },
+    {
+      "worker": "spaces-worker-38763b21-3045-4229-9c66-d5783f71ddb9.jsonl",
+      "originalLine": 425,
+      "event": "spacesWindowReadTiming",
+      "nestedInCallerRead": true,
+      "window": 54,
+      "pid": 14837,
+      "result": 1,
+      "beganUptime": 626.458135667,
+      "endedUptime": 626.479170125,
+      "durationMS": 21.034,
+      "activePhase": 0,
+      "otherMS": 0.017,
+      "descriptionMS": 10.111,
+      "birthBeforeMS": 0.031,
+      "onscreenIDsMS": 10.868,
+      "birthAfterMS": 0.007,
+      "descriptionCalled": true,
+      "descriptionReturned": true,
+      "birthBeforeCalled": true,
+      "birthBefore": 1795943265365366,
+      "onscreenCalled": true,
+      "onscreenResult": 1,
+      "birthAfterCalled": true,
+      "birthAfter": 1795943265365366
+    }
+  ],
+  "over50MS": [
+    {
+      "worker": "spaces-worker-38763b21-3045-4229-9c66-d5783f71ddb9.jsonl",
+      "originalLine": 107,
+      "event": "spacesWindowReadTiming",
+      "nestedInCallerRead": true,
+      "window": 95,
+      "pid": 15974,
+      "result": 1,
+      "beganUptime": 622.0183075,
+      "endedUptime": 622.0785575,
+      "durationMS": 60.25,
+      "activePhase": 0,
+      "otherMS": 0.017,
+      "descriptionMS": 30.777,
+      "birthBeforeMS": 0.015,
+      "onscreenIDsMS": 29.434,
+      "birthAfterMS": 0.007,
+      "descriptionCalled": true,
+      "descriptionReturned": true,
+      "birthBeforeCalled": true,
+      "birthBefore": 1795943297499306,
+      "onscreenCalled": true,
+      "onscreenResult": 0,
+      "birthAfterCalled": true,
+      "birthAfter": 1795943297499306
+    }
+  ],
+  "hostTraceFile": "fast-product.stderr.log.gz",
+  "revision": "ea9319e8e684196d360a3ce590517f1313adc80f",
+  "workerFiles": {
+    "spaces-worker-15180b53-a2c9-456f-8923-8711c25ab2e5.jsonl": "fast-worker-1.jsonl.gz",
+    "spaces-worker-38763b21-3045-4229-9c66-d5783f71ddb9.jsonl": "fast-worker-2.jsonl.gz",
+    "spaces-worker-ecbf9635-ea9b-42de-817c-3114589e6874.jsonl": "fast-worker-3.jsonl.gz"
+  }
+}

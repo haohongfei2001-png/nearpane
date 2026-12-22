@@ -1,0 +1,26 @@
+{
+  "host": {
+    "permissions": {
+      "request": "01FF2592-294B-46E5-A956-CD3C71507966",
+      "screenCapture": true,
+      "accessibility": true
+    },
+    "source": "b21224e1aa7dc2c03b145e5440f5a45778a0a2d5",
+    "candidateSHA256": "b4ce55bc242847d85df8ad33483652f60bdfcd628041da399154f17a00739203"
+  },
+  "hostPreflightExit": 0,
+  "workspacePreflight": "BLOCKED",
+  "installedHostCount": 0,
+  "installedObserverAX": true,
+  "createdDesktops": 0,
+  "stagePreferenceBefore": "1",
+  "stagePreferenceAfter": "1",
+  "executedGestures": 0,
+  "qualificationGranted": false,
+  "localHashes": {
+    "execution.json": "419258a4ff49979068e1e6bb9d33f35f161b9ecca75603f811450dce835f4886",
+    "desktop/original.json": "28e7bdb35708348dba73fedb445c2fe5d7f69a8aed9f70149a305cded7a7bc9e",
+    "context-before.json": "4045f6523fda1d92b1b5e39571f9acfd09cf7fccd4f20274b0bff936a0a9e846",
+    "context-after.json": "c780e8369ab00995e20cac32fe4c792b8ee90b1ad3fe755930f2cc402b3e1371"
+  }
+}

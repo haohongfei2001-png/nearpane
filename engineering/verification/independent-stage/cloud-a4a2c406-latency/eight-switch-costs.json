@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "qualificationGranted": false,
+  "controlledComparison": false,
+  "scope": "Each lane window starts at first R4 input and ends at eighth double physical confirmation. Different runner instances and loads.",
+  "interpretation": "Physical receiver intervals overlap in a4a2. Native read cost and MainActor resumption also differ; these observations do not isolate the effect of concurrency.",
+  "observations": {
+    "e070": {
+      "windowSeconds": [
+        920.7182431666668,
+        933.4369231666667
+      ],
+      "witness": {
+        "durationMS": {
+          "n": 126,
+          "total": 7938.204,
+          "median": 59.199,
+          "max": 141.255
+        },
+        "physicalWindowsMS": {
+          "n": 126,
+          "total": 2701.254,
+          "median": 20.124,
+          "max": 54.531
+        },
+        "openingDirectoryMS": {
+          "n": 126,
+          "total": 2720.793,
+          "median": 18.042,
+          "max": 85.499
+        },
+        "closingDirectoryMS": {
+          "n": 126,
+          "total": 2299.227,
+          "median": 16.892,
+          "max": 42.578
+        },
+        "bindingMS": {
+          "n": 126,
+          "total": 218.206,
+          "median": 0.88,
+          "max": 72.769
+        }
+      },
+      "owner": {
+        "durationMS": {
+          "n": 378,
+          "total": 2343.899,
+          "median": 5.759,
+          "max": 18.537
+        },
+        "nativeReadMS": {
+          "n": 378,
+          "total": 1016.232,
+          "median": 2.435,
+          "max": 10.165
+        },
+        "actorQueueMS": {
+          "n": 378,
+          "total": 18.185,
+          "median": 0.038,
+          "max": 0.604
+        },
+        "actorToMainActorMS": {
+          "n": 378,
+          "total": 28.355,
+          "median": 0.02,
+          "max": 6.594
+        }
+      },
+      "permitNested": {
+        "n": 126,
+        "total": 544.743,
+        "median": 3.724,
+        "max": 19.344
+      },
+      "sumOwnerWallOverPhysicalWall": {
+        "n": 126,
+        "total": 109.653,
+        "median": 0.873,
+        "max": 0.919
+      }
+    },
+    "a4a2": {
+      "windowSeconds": [
+        726.661679,
+        744.2378492083334
+      ],
+      "witness": {
+        "durationMS": {
+          "n": 125,
+          "total": 11246.099,
+          "median": 85.744,
+          "max": 268.404
+        },
+        "physicalWindowsMS": {
+          "n": 125,
+          "total": 3142.93,
+          "median": 24.103,
+          "max": 51.996
+        },
+        "openingDirectoryMS": {
+          "n": 125,
+          "total": 4031.585,
+          "median": 29.239,
+          "max": 87.428
+        },
+        "closingDirectoryMS": {
+          "n": 125,
+          "total": 3687.3,
+          "median": 27.726,
+          "max": 58.501
+        },
+        "bindingMS": {
+          "n": 125,
+          "total": 386.454,
+          "median": 1.473,
+          "max": 152.602
+        }
+      },
+      "owner": {
+        "durationMS": {
+          "n": 375,
+          "total": 5524.813,
+          "median": 13.705,
+          "max": 36.585
+        },
+        "nativeReadMS": {
+          "n": 375,
+          "total": 1983.565,
+          "median": 4.34,
+          "max": 24.819
+        },
+        "actorQueueMS": {
+          "n": 375,
+          "total": 39.129,
+          "median": 0.064,
+          "max": 1.411
+        },
+        "actorToMainActorMS": {
+          "n": 375,
+          "total": 1265.211,
+          "median": 3.056,
+          "max": 16.223
+        }
+      },
+      "permitNested": {
+        "n": 125,
+        "total": 1039.304,
+        "median": 7.682,
+        "max": 25.536
+      },
+      "sumOwnerWallOverPhysicalWall": {
+        "n": 125,
+        "total": 219.475,
+        "median": 1.746,
+        "max": 2.113
+      }
+    }
+  }
+}

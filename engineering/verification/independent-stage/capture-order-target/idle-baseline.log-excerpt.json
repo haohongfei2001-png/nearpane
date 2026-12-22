@@ -1,0 +1,47 @@
+{
+  "source": "/tmp/nearpane-pr16-idle-baseline.log",
+  "sourceSHA256": "bcc0f6b3d6e0ecca4b618a08dcb3f2c5f4671df1f92d4040c074927bf20a73dd",
+  "totalLines": 270,
+  "ranges": [
+    {
+      "start": 1,
+      "end": 5,
+      "lines": [
+        "warning: multiple associated items are never used",
+        "   --> src/corner/geometry.rs:62:18",
+        "    |",
+        "55  | impl Rect {",
+        "    | --------- associated items in this implementation"
+      ]
+    },
+    {
+      "start": 244,
+      "end": 250,
+      "lines": [
+        "\u25c7 Test case passing 1 argument freshAvailable \u2192 true to aSelectionStartingDuringTheIdleFollowupRequiresItsOwnFreshReadWithoutOldOwnerRevocation(_:) started.",
+        "\u25c7 Test case passing 1 argument freshAvailable \u2192 false to aSelectionStartingDuringTheIdleFollowupRequiresItsOwnFreshReadWithoutOldOwnerRevocation(_:) started.",
+        "\u2718 Test aSelectionStartingDuringTheIdleFollowupRequiresItsOwnFreshReadWithoutOldOwnerRevocation(_:) recorded an issue with 1 argument freshAvailable \u2192 false at StageHostIdleObserverRaceTests.swift:255:9: Expectation failed: race.revocations == 0 && race.accepted.isEmpty",
+        "\u21b3 // The observer drains its original publication, but cannot revoke the",
+        "\u21b3 // new job or supply that job's required post-input native evidence.",
+        "\u21b3 race.revocations == 0 && race.accepted.isEmpty \u2192 false",
+        "\u21b3   race.revocations == 0 \u2192 false"
+      ]
+    },
+    {
+      "start": 261,
+      "end": 270,
+      "lines": [
+        "\u21b3   race.revocations == 0 \u2192 false",
+        "\u2718 Test aSelectionStartingDuringTheIdleFollowupRequiresItsOwnFreshReadWithoutOldOwnerRevocation(_:) recorded an issue with 1 argument freshAvailable \u2192 true at StageHostIdleObserverRaceTests.swift:261:9: Expectation failed: proceeded == freshAvailable && race.revocations == 0",
+        "\u21b3 proceeded == freshAvailable && race.revocations == 0 \u2192 false",
+        "\u21b3   proceeded == freshAvailable \u2192 true",
+        "\u21b3   race.revocations == 0 \u2192 false",
+        "\u2718 Test aSelectionStartingDuringTheIdleFollowupRequiresItsOwnFreshReadWithoutOldOwnerRevocation(_:) with 2 test cases failed after 0.100 seconds with 4 issues.",
+        "\u2718 Suite StageHostIdleObserverRaceTests failed after 0.101 seconds with 4 issues.",
+        "\u2718 Test run with 1 test in 1 suite failed after 0.102 seconds with 4 issues.",
+        "Note: Some test targets reported failures:",
+        "  - NearpanePackageTests (Swift Testing)"
+      ]
+    }
+  ]
+}

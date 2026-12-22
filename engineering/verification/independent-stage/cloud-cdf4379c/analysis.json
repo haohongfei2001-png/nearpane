@@ -1,0 +1,869 @@
+{
+  "schema": 1,
+  "revision": "cdf4379c312a00f5598481100b859e7a33b3486d",
+  "run": 46290871067,
+  "attempt": 1,
+  "qualificationGranted": false,
+  "controlledPerformanceComparison": false,
+  "lanes": {
+    "fast": {
+      "product": {
+        "status": "FAIL",
+        "reason": "R4SwitchReadbackFailed",
+        "statusBeforeCleanup": "FAIL",
+        "reasonBeforeCleanup": "R4SwitchReadbackFailed",
+        "actualR4Inputs": 7,
+        "groupMergeSplit": "NOT_RUN",
+        "yellowButtonRouting": "NOT_RUN",
+        "cleanup": true,
+        "stageWindowShutdown": {
+          "end": 546.7685820833334,
+          "milliseconds": 3.0871666666598685,
+          "released": true,
+          "start": 546.7654949166667
+        },
+        "shutdownReturnReadback": {
+          "confirmed": true,
+          "observations": [
+            {
+              "readEnd": 546.8824416250001,
+              "readStart": 546.7718335416668,
+              "received": 546.89334375,
+              "uptime": 546.89334375,
+              "windows": [
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 53,
+                  "onScreen": true,
+                  "pid": 11942,
+                  "space": 12,
+                  "visibilityMatched": true
+                },
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 55,
+                  "onScreen": true,
+                  "pid": 11942,
+                  "space": 12,
+                  "visibilityMatched": true
+                },
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 56,
+                  "onScreen": true,
+                  "pid": 11945,
+                  "space": 12,
+                  "visibilityMatched": true
+                }
+              ]
+            },
+            {
+              "readEnd": 546.9810236666667,
+              "readStart": 546.9776007916666,
+              "received": 547.016457125,
+              "uptime": 547.016457125,
+              "windows": [
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 53,
+                  "onScreen": true,
+                  "pid": 11942,
+                  "space": 12,
+                  "visibilityMatched": true
+                },
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 55,
+                  "onScreen": true,
+                  "pid": 11942,
+                  "space": 12,
+                  "visibilityMatched": true
+                },
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 56,
+                  "onScreen": true,
+                  "pid": 11945,
+                  "space": 12,
+                  "visibilityMatched": true
+                }
+              ]
+            }
+          ]
+        },
+        "lastShutdownReturnReadback": {
+          "focus": {
+            "required": false
+          },
+          "readEnd": 546.9810236666667,
+          "readStart": 546.9776007916666,
+          "received": 547.016457125,
+          "uptime": 547.016457125,
+          "verified": true,
+          "windows": [
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 53,
+              "onScreen": true,
+              "pid": 11942,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 55,
+              "onScreen": true,
+              "pid": 11942,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 56,
+              "onScreen": true,
+              "pid": 11945,
+              "space": 12,
+              "visibilityMatched": true
+            }
+          ]
+        },
+        "lastR4SwitchReadback": {
+          "focus": {
+            "expectedPID": 11942,
+            "expectedWindow": 53,
+            "focusedElementTypeConfirmed": true,
+            "focusedTimeoutSetError": 0,
+            "focusedWindow": 53,
+            "focusedWindowRead": 0,
+            "frontPID": 11942,
+            "frontPIDBefore": 11942,
+            "frontUnchanged": true,
+            "required": true,
+            "rootTimeoutSetError": 0,
+            "verified": true
+          },
+          "readEnd": 545.93250275,
+          "readStart": 545.8453432083334,
+          "received": 546.18442225,
+          "uptime": 546.18442225,
+          "verified": false,
+          "windows": [
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 53,
+              "onScreen": true,
+              "pid": 11942,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": false,
+              "number": 55,
+              "onScreen": true,
+              "pid": 11942,
+              "space": 12,
+              "visibilityMatched": false
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": false,
+              "number": 56,
+              "onScreen": true,
+              "pid": 11945,
+              "space": 12,
+              "visibilityMatched": false
+            }
+          ]
+        }
+      },
+      "qualification": {
+        "overall": "INCOMPLETE",
+        "qualificationGranted": false,
+        "R4ProductPath": "FAIL",
+        "applicationExitLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "hostCrashRecovery": "NOT_RUN",
+        "fixtureCleanup": [
+          {
+            "command": "ownedWindowQuit",
+            "exit": 0
+          },
+          {
+            "command": "ownedWindowQuit",
+            "exit": 0
+          }
+        ]
+      },
+      "latency": {
+        "definition": "R4 press to two matching physical readbacks; successful prefix only, not complete transaction duration",
+        "successfulPrefix": {
+          "samples": 6,
+          "medianMS": 1888.129666666714,
+          "receiptNearestRankP50MS": 1872.7523333334375,
+          "maxMS": 2434.3360416665973
+        },
+        "coldMS": 2434.3360416665973,
+        "warm": {
+          "samples": 5,
+          "medianMS": 1872.7523333334375,
+          "receiptNearestRankP50MS": 1872.7523333334375,
+          "maxMS": 2280.3754166666295
+        },
+        "originalReceipt": {
+          "max": 2434.3360416665973,
+          "measurement": "R4 press to two matching physical readbacks",
+          "p50": 1872.7523333334375,
+          "p95": 2434.3360416665973,
+          "samples": 6
+        },
+        "individual": [
+          {
+            "step": "singletonCycle/0",
+            "window": 53,
+            "ms": 2434.3360416665973
+          },
+          {
+            "step": "singletonCycle/1",
+            "window": 55,
+            "ms": 1673.7063750000516
+          },
+          {
+            "step": "singletonCycle/2",
+            "window": 56,
+            "ms": 1872.7523333334375
+          },
+          {
+            "step": "singletonCycle/3",
+            "window": 53,
+            "ms": 2280.3754166666295
+          },
+          {
+            "step": "singletonCycle/4",
+            "window": 55,
+            "ms": 1570.4404166666563
+          },
+          {
+            "step": "singletonCycle/5",
+            "window": 56,
+            "ms": 1903.5069999999905
+          }
+        ]
+      },
+      "hostTrace": {
+        "sourceArtifactPath": "independent-runtime/runtime/product.stderr.log",
+        "sourceRawBytes": 1574861,
+        "sourceRawSHA256": "8d2d811e7d0b9a2122d8580a3703dbd5d454d431d1e45a64d797ad7e129b1e1a",
+        "completedNativeOperations": {
+          "8": 1,
+          "6": 35,
+          "2": 31,
+          "3": 7,
+          "4": 6,
+          "13": 1
+        },
+        "phaseCounts": {
+          "screen-parameters-observed": 0,
+          "minimize-window-notice": 0,
+          "minimize-notice-pending": 0,
+          "minimize-notice-confirmed": 0,
+          "minimize-notice-read": 0
+        },
+        "swiftCG0SuccessfulFullReadTraceCount": 0,
+        "focusRaises": [
+          {
+            "sourceLine": 260,
+            "attempted": true,
+            "axError": 0,
+            "birth": 1795974357740423,
+            "event": "stageHostFocusRaise",
+            "generation": "B93F8148-5B70-4E27-989B-E35DCF5E106B",
+            "intent": "3BC4A8D5-3D1D-48CB-A019-F14AA9FA3BA9",
+            "phase": "returned",
+            "pid": 11942,
+            "primitiveOrdinal": 2,
+            "uptime": 525.1026622083334,
+            "window": 53
+          },
+          {
+            "sourceLine": 691,
+            "attempted": true,
+            "axError": 0,
+            "birth": 1795974357740423,
+            "event": "stageHostFocusRaise",
+            "generation": "B93F8148-5B70-4E27-989B-E35DCF5E106B",
+            "intent": "C031C503-7ED3-486E-A779-39798AA81B8B",
+            "phase": "returned",
+            "pid": 11942,
+            "primitiveOrdinal": 1,
+            "uptime": 527.796019125,
+            "window": 55
+          },
+          {
+            "sourceLine": 1047,
+            "attempted": true,
+            "axError": 0,
+            "birth": 1795974358509411,
+            "event": "stageHostFocusRaise",
+            "generation": "B93F8148-5B70-4E27-989B-E35DCF5E106B",
+            "intent": "227B6AEC-CFAB-49E4-AD5F-E1E9B0C73778",
+            "phase": "returned",
+            "pid": 11945,
+            "primitiveOrdinal": 2,
+            "uptime": 530.0656797500001,
+            "window": 56
+          },
+          {
+            "sourceLine": 1412,
+            "attempted": true,
+            "axError": 0,
+            "birth": 1795974357740423,
+            "event": "stageHostFocusRaise",
+            "generation": "B93F8148-5B70-4E27-989B-E35DCF5E106B",
+            "intent": "CF9E5E75-3944-42CA-AC13-FAFA9A49D084",
+            "phase": "returned",
+            "pid": 11942,
+            "primitiveOrdinal": 3,
+            "uptime": 532.7290716666668,
+            "window": 53
+          },
+          {
+            "sourceLine": 1768,
+            "attempted": true,
+            "axError": 0,
+            "birth": 1795974357740423,
+            "event": "stageHostFocusRaise",
+            "generation": "B93F8148-5B70-4E27-989B-E35DCF5E106B",
+            "intent": "F3DBE497-2F4E-4A16-9C5B-AD3C3C60AA84",
+            "phase": "returned",
+            "pid": 11942,
+            "primitiveOrdinal": 1,
+            "uptime": 534.7408315,
+            "window": 55
+          },
+          {
+            "sourceLine": 2136,
+            "attempted": true,
+            "axError": 0,
+            "birth": 1795974358509411,
+            "event": "stageHostFocusRaise",
+            "generation": "B93F8148-5B70-4E27-989B-E35DCF5E106B",
+            "intent": "9341FEDB-060F-42C8-BA8F-9BD6ACDABE70",
+            "phase": "returned",
+            "pid": 11945,
+            "primitiveOrdinal": 2,
+            "uptime": 537.1089197083334,
+            "window": 56
+          }
+        ]
+      },
+      "workers": [
+        {
+          "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-be59fc5a-0209-4cc3-9442-e56e35fc461a.jsonl",
+          "sourceRawBytes": 681054,
+          "sourceRawSHA256": "c0b5dac78ecb6f8ccafdfc670332e5fd6b018a28a87d3aef8cbe15e2c76e3683",
+          "generation": "B93F8148-5B70-4E27-989B-E35DCF5E106B",
+          "worker": {
+            "pid": 12662,
+            "executable": "/Users/runner/work/_temp/independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/Helpers/NearpaneSpacesEngine",
+            "birth": 1795974385047022
+          },
+          "closedSourceLine": 2006,
+          "closed": {
+            "event": "spacesWorker",
+            "phase": "closed",
+            "pid": 12662,
+            "parentPID": 12649,
+            "birth": 1795974385047022,
+            "parentBirth": 1795974383408077,
+            "lifecycleNonce": "be59fc5a-0209-4cc3-9442-e56e35fc461a",
+            "engineDestroyed": true,
+            "pendingDrained": true,
+            "transport": 0,
+            "status": 0,
+            "detail": 0,
+            "flags": 0,
+            "owned": 0
+          },
+          "nativeMinimizedEntryCount": 0,
+          "nativePairedCG0SurfaceCount": 0,
+          "miniCompletionCount": 0
+        }
+      ],
+      "controller": {
+        "scope": "Independent ABI controller; R4ProductPath NOT_RUN",
+        "sourceArtifactPath": "independent-runtime/runtime/engine.stderr.log",
+        "sourceRawBytes": 628827,
+        "sourceRawSHA256": "ca0a5d81c5e5993591c242992dda1341387e076523f10126ec2d570905254d5d",
+        "miniCompletionCount": 12,
+        "positiveCGRecordCount": 11,
+        "missingCGRecordCount": 1,
+        "nativePairedCG0SurfaceCount": 0
+      }
+    },
+    "full": {
+      "product": {
+        "status": "FAIL",
+        "reason": "R4SwitchReadbackFailed",
+        "statusBeforeCleanup": "FAIL",
+        "reasonBeforeCleanup": "R4SwitchReadbackFailed",
+        "actualR4Inputs": 3,
+        "groupMergeSplit": "NOT_RUN",
+        "yellowButtonRouting": "NOT_RUN",
+        "cleanup": true,
+        "stageWindowShutdown": {
+          "end": 1238.1932528333334,
+          "milliseconds": 214.68058333334739,
+          "released": true,
+          "start": 1237.97857225
+        },
+        "shutdownReturnReadback": {
+          "confirmed": true,
+          "observations": [
+            {
+              "readEnd": 1238.1985407916668,
+              "readStart": 1238.1951236250002,
+              "received": 1238.1986202083333,
+              "uptime": 1238.1986202083333,
+              "windows": [
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 53,
+                  "onScreen": true,
+                  "pid": 42893,
+                  "space": 12,
+                  "visibilityMatched": true
+                },
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 55,
+                  "onScreen": true,
+                  "pid": 42893,
+                  "space": 12,
+                  "visibilityMatched": true
+                },
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 56,
+                  "onScreen": true,
+                  "pid": 42896,
+                  "space": 12,
+                  "visibilityMatched": true
+                }
+              ]
+            },
+            {
+              "readEnd": 1238.3074820416668,
+              "readStart": 1238.2979436666667,
+              "received": 1238.3075156666666,
+              "uptime": 1238.3075156666666,
+              "windows": [
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 53,
+                  "onScreen": true,
+                  "pid": 42893,
+                  "space": 12,
+                  "visibilityMatched": true
+                },
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 55,
+                  "onScreen": true,
+                  "pid": 42893,
+                  "space": 12,
+                  "visibilityMatched": true
+                },
+                {
+                  "framePreserved": true,
+                  "frameRequired": true,
+                  "home": 12,
+                  "homeRequired": true,
+                  "number": 56,
+                  "onScreen": true,
+                  "pid": 42896,
+                  "space": 12,
+                  "visibilityMatched": true
+                }
+              ]
+            }
+          ]
+        },
+        "lastShutdownReturnReadback": {
+          "focus": {
+            "required": false
+          },
+          "readEnd": 1238.3074820416668,
+          "readStart": 1238.2979436666667,
+          "received": 1238.3075156666666,
+          "uptime": 1238.3075156666666,
+          "verified": true,
+          "windows": [
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 53,
+              "onScreen": true,
+              "pid": 42893,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 55,
+              "onScreen": true,
+              "pid": 42893,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 56,
+              "onScreen": true,
+              "pid": 42896,
+              "space": 12,
+              "visibilityMatched": true
+            }
+          ]
+        },
+        "lastR4SwitchReadback": {
+          "focus": {
+            "expectedPID": 42896,
+            "expectedWindow": 56,
+            "focusedElementTypeConfirmed": true,
+            "focusedTimeoutSetError": 0,
+            "focusedWindow": 56,
+            "focusedWindowRead": 0,
+            "frontPID": 42893,
+            "frontPIDBefore": 42893,
+            "frontUnchanged": true,
+            "required": true,
+            "rootTimeoutSetError": 0,
+            "verified": false
+          },
+          "readEnd": 1237.8988912083335,
+          "readStart": 1237.8934297916667,
+          "received": 1237.89894525,
+          "uptime": 1237.89894525,
+          "verified": false,
+          "windows": [
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": false,
+              "number": 53,
+              "onScreen": true,
+              "pid": 42893,
+              "space": 12,
+              "visibilityMatched": false
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": false,
+              "number": 55,
+              "onScreen": true,
+              "pid": 42893,
+              "space": 12,
+              "visibilityMatched": false
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 56,
+              "onScreen": true,
+              "pid": 42896,
+              "space": 12,
+              "visibilityMatched": true
+            }
+          ]
+        }
+      },
+      "qualification": {
+        "overall": "INCOMPLETE",
+        "qualificationGranted": false,
+        "R4ProductPath": "FAIL",
+        "applicationExitLifecycle": "NOT_RUN",
+        "windowCloseLifecycle": "NOT_RUN",
+        "hostCrashRecovery": "NOT_RUN",
+        "fixtureCleanup": [
+          {
+            "command": "ownedWindowQuit",
+            "exit": 0
+          },
+          {
+            "command": "ownedWindowQuit",
+            "exit": 0
+          }
+        ]
+      },
+      "latency": {
+        "definition": "R4 press to two matching physical readbacks; successful prefix only, not complete transaction duration",
+        "successfulPrefix": {
+          "samples": 2,
+          "medianMS": 1920.3945208332698,
+          "receiptNearestRankP50MS": 1309.9309166666444,
+          "maxMS": 2530.858124999895
+        },
+        "coldMS": 2530.858124999895,
+        "warm": {
+          "samples": 1,
+          "medianMS": 1309.9309166666444,
+          "receiptNearestRankP50MS": 1309.9309166666444,
+          "maxMS": 1309.9309166666444
+        },
+        "originalReceipt": {
+          "max": 2530.858124999895,
+          "measurement": "R4 press to two matching physical readbacks",
+          "p50": 1309.9309166666444,
+          "p95": 2530.858124999895,
+          "samples": 2
+        },
+        "individual": [
+          {
+            "step": "singletonCycle/0",
+            "window": 53,
+            "ms": 2530.858124999895
+          },
+          {
+            "step": "singletonCycle/1",
+            "window": 55,
+            "ms": 1309.9309166666444
+          }
+        ]
+      },
+      "hostTrace": {
+        "sourceArtifactPath": "independent-runtime/runtime/product.stderr.log",
+        "sourceRawBytes": 903421,
+        "sourceRawSHA256": "591c87e6f7c2e7971a35085eb531881d944a49ab71e4b10ecfe5759e77920aea",
+        "completedNativeOperations": {
+          "8": 3,
+          "6": 17,
+          "2": 26,
+          "3": 6,
+          "4": 1,
+          "13": 3
+        },
+        "phaseCounts": {
+          "screen-parameters-observed": 0,
+          "minimize-window-notice": 0,
+          "minimize-notice-pending": 0,
+          "minimize-notice-confirmed": 0,
+          "minimize-notice-read": 0
+        },
+        "swiftCG0SuccessfulFullReadTraceCount": 0,
+        "focusRaises": [
+          {
+            "sourceLine": 266,
+            "attempted": true,
+            "axError": 0,
+            "birth": 1795974990091318,
+            "event": "stageHostFocusRaise",
+            "generation": "7E980A64-6014-4A21-AFB5-DD02E1E32D73",
+            "intent": "563DE64B-B061-4475-B616-CBEF197970C4",
+            "phase": "returned",
+            "pid": 42893,
+            "primitiveOrdinal": 2,
+            "uptime": 1227.167035375,
+            "window": 53
+          },
+          {
+            "sourceLine": 695,
+            "attempted": true,
+            "axError": 0,
+            "birth": 1795974990091318,
+            "event": "stageHostFocusRaise",
+            "generation": "7E980A64-6014-4A21-AFB5-DD02E1E32D73",
+            "intent": "CA23004D-BEFC-429F-90C5-4E78A3D0F796",
+            "phase": "returned",
+            "pid": 42893,
+            "primitiveOrdinal": 1,
+            "uptime": 1229.1334103333334,
+            "window": 55
+          }
+        ]
+      },
+      "workers": [
+        {
+          "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-b18992e4-907d-4a3f-92a1-233d2508bcf0.jsonl",
+          "sourceRawBytes": 193297,
+          "sourceRawSHA256": "4f10a4a5e7e1c6f0e40a298feb216e780bb3efb4f412f900f36629abadc66d7c",
+          "generation": "24B4A462-6DB1-4A45-8D55-DC50C27FAB0F",
+          "worker": {
+            "birth": 1795975023836165,
+            "executable": "/Users/runner/work/_temp/independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/Helpers/NearpaneSpacesEngine",
+            "pid": 43786
+          },
+          "closedSourceLine": 614,
+          "closed": {
+            "event": "spacesWorker",
+            "phase": "closed",
+            "pid": 43786,
+            "parentPID": 43703,
+            "birth": 1795975023836165,
+            "parentBirth": 1795975016493824,
+            "lifecycleNonce": "b18992e4-907d-4a3f-92a1-233d2508bcf0",
+            "engineDestroyed": true,
+            "pendingDrained": true,
+            "transport": 0,
+            "status": 0,
+            "detail": 0,
+            "flags": 0,
+            "owned": 0
+          },
+          "nativeMinimizedEntryCount": 0,
+          "nativePairedCG0SurfaceCount": 0,
+          "miniCompletionCount": 0
+        },
+        {
+          "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-98463365-4344-4a8f-b9ae-36d6025a700e.jsonl",
+          "sourceRawBytes": 108741,
+          "sourceRawSHA256": "5e2e35744a4278c6ead8e070b1fe08f2437cef0f5654e2f9ad9dfb3156a51246",
+          "generation": "5B027329-3F1E-4D45-800D-EB6514168EEE",
+          "worker": {
+            "pid": 44132,
+            "birth": 1795975029906485,
+            "executable": "/Users/runner/work/_temp/independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/Helpers/NearpaneSpacesEngine"
+          },
+          "closedSourceLine": 375,
+          "closed": {
+            "event": "spacesWorker",
+            "phase": "closed",
+            "pid": 44132,
+            "parentPID": 43703,
+            "birth": 1795975029906485,
+            "parentBirth": 1795975016493824,
+            "lifecycleNonce": "98463365-4344-4a8f-b9ae-36d6025a700e",
+            "engineDestroyed": true,
+            "pendingDrained": true,
+            "transport": 0,
+            "status": 0,
+            "detail": 0,
+            "flags": 0,
+            "owned": 0
+          },
+          "nativeMinimizedEntryCount": 0,
+          "nativePairedCG0SurfaceCount": 0,
+          "miniCompletionCount": 0
+        },
+        {
+          "sourceArtifactPath": "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-91c314bb-925c-4cf4-9c55-da3f3ef84cbf.jsonl",
+          "sourceRawBytes": 263455,
+          "sourceRawSHA256": "5fc2ad8340094f12aff83847280d62abb234e97afb217e629f057cf99e8dfba3",
+          "generation": "7E980A64-6014-4A21-AFB5-DD02E1E32D73",
+          "worker": {
+            "pid": 43718,
+            "executable": "/Users/runner/work/_temp/independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/Helpers/NearpaneSpacesEngine",
+            "birth": 1795975018725941
+          },
+          "closedSourceLine": 801,
+          "closed": {
+            "event": "spacesWorker",
+            "phase": "closed",
+            "pid": 43718,
+            "parentPID": 43703,
+            "birth": 1795975018725941,
+            "parentBirth": 1795975016493824,
+            "lifecycleNonce": "91c314bb-925c-4cf4-9c55-da3f3ef84cbf",
+            "engineDestroyed": true,
+            "pendingDrained": true,
+            "transport": 0,
+            "status": 0,
+            "detail": 0,
+            "flags": 0,
+            "owned": 0
+          },
+          "nativeMinimizedEntryCount": 0,
+          "nativePairedCG0SurfaceCount": 0,
+          "miniCompletionCount": 0
+        }
+      ],
+      "controller": {
+        "scope": "Independent ABI controller; R4ProductPath NOT_RUN",
+        "sourceArtifactPath": "independent-runtime/runtime/engine.stderr.log",
+        "sourceRawBytes": 629919,
+        "sourceRawSHA256": "9c8026a18723b1c3d3a2b666d976034e7a78306a135de34e83cd20fcf7d8f2c7",
+        "miniCompletionCount": 11,
+        "positiveCGRecordCount": 11,
+        "missingCGRecordCount": 0,
+        "nativePairedCG0SurfaceCount": 0
+      }
+    }
+  },
+  "fullSource": {
+    "status": "PASS",
+    "swiftTestcases": 429,
+    "swiftPassed": 428,
+    "swiftSkipped": 1,
+    "swiftFailures": 0,
+    "rustPassed": 191
+  },
+  "limits": [
+    "FAST stopped at the verified-front-PID wait before the seventh AXRaise; per-attempt focus reads were not logged.",
+    "FULL published an actually incomplete background catalog at the third click; no identity/roster failure is suppressed.",
+    "Both formal lanes stopped before group/yellow cases and recorded zero screen-topology notices; no new topology delta exists.",
+    "Successful-prefix latency samples cannot establish controlled performance gain or full-cycle reliability.",
+    "No Guardian/crash, window-close, application-exit lifecycle, native paired-CG0 or formal minimization qualification is granted."
+  ]
+}

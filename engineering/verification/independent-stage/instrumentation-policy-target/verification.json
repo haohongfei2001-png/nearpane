@@ -1,0 +1,40 @@
+{
+  "scope": "Local Python harness verification only; no native run or product speedup claimed",
+  "baseline": {
+    "tests": 35,
+    "status": "PASS",
+    "durationSeconds": 6.06
+  },
+  "updated": {
+    "tests": 40,
+    "status": "PASS",
+    "durationSeconds": 6.159
+  },
+  "command": "python3 -B -m unittest test_compare test_lifecycle_runner test_evaluate",
+  "gitDiffCheck": "PASS",
+  "pyCompile": "PASS",
+  "instrumentationOrder": "ABBA only; independently checked at invocation and report evaluation",
+  "traceEnvironmentMeaning": "The actual two-variable environment passed by the parent to runtime children; not a separate Host acknowledgment",
+  "files": [
+    {
+      "name": "scripts/acceptance/independent-stage/run.py",
+      "bytes": 48581,
+      "sha256": "c3d68dfd0185f0d3d87bbf4b192993686dfec696c46ddcca9e96ee6ebe6ace80"
+    },
+    {
+      "name": "scripts/acceptance/independent-stage/compare.py",
+      "bytes": 23516,
+      "sha256": "dabf7470059420e1550234fe87d1f30aa0aa8c34a08177714d93bee47467c5ee"
+    },
+    {
+      "name": "scripts/acceptance/independent-stage/test_compare.py",
+      "bytes": 21377,
+      "sha256": "c52eeab8e987be8b5815e69b0f3a647289dae7b90c3f3184462ff896958551c4"
+    },
+    {
+      "name": "scripts/acceptance/independent-stage/test_lifecycle_runner.py",
+      "bytes": 36762,
+      "sha256": "6da0efca1b4b9379b51ae2bf64d0869024b03c5fed8cc736ac3d1bb1cfa092c8"
+    }
+  ]
+}

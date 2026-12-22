@@ -1,0 +1,462 @@
+{
+  "schema": 1,
+  "qualificationGranted": false,
+  "sourceTrace": "full-product.stderr.log.gz",
+  "productReceipt": "full-product-result.json.gz",
+  "product": {
+    "status": "FAIL",
+    "reason": "R4SwitchReadbackFailed",
+    "statusBeforeCleanup": "FAIL",
+    "reasonBeforeCleanup": "R4SwitchReadbackFailed",
+    "actualR4Inputs": 1,
+    "cleanup": true,
+    "stageWindowShutdown": {
+      "end": 1079.36275325,
+      "milliseconds": 1.7579999998815765,
+      "released": true,
+      "start": 1079.36099525
+    },
+    "shutdownReturnReadback": {
+      "confirmed": true,
+      "observations": [
+        {
+          "readEnd": 1079.3662967500002,
+          "readStart": 1079.3639240416667,
+          "received": 1079.3947827083334,
+          "uptime": 1079.3947827083334,
+          "windows": [
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 52,
+              "onScreen": true,
+              "pid": 38463,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 54,
+              "onScreen": true,
+              "pid": 38463,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 55,
+              "onScreen": true,
+              "pid": 38523,
+              "space": 12,
+              "visibilityMatched": true
+            }
+          ]
+        },
+        {
+          "readEnd": 1079.480954875,
+          "readStart": 1079.4684557083333,
+          "received": 1079.5473683333335,
+          "uptime": 1079.5473683333335,
+          "windows": [
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 52,
+              "onScreen": true,
+              "pid": 38463,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 54,
+              "onScreen": true,
+              "pid": 38463,
+              "space": 12,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 12,
+              "homeRequired": true,
+              "number": 55,
+              "onScreen": true,
+              "pid": 38523,
+              "space": 12,
+              "visibilityMatched": true
+            }
+          ]
+        }
+      ]
+    },
+    "lastShutdownReturnReadback": {
+      "focus": {
+        "required": false
+      },
+      "readEnd": 1079.480954875,
+      "readStart": 1079.4684557083333,
+      "received": 1079.5473683333335,
+      "uptime": 1079.5473683333335,
+      "verified": true,
+      "windows": [
+        {
+          "framePreserved": true,
+          "frameRequired": true,
+          "home": 12,
+          "homeRequired": true,
+          "number": 52,
+          "onScreen": true,
+          "pid": 38463,
+          "space": 12,
+          "visibilityMatched": true
+        },
+        {
+          "framePreserved": true,
+          "frameRequired": true,
+          "home": 12,
+          "homeRequired": true,
+          "number": 54,
+          "onScreen": true,
+          "pid": 38463,
+          "space": 12,
+          "visibilityMatched": true
+        },
+        {
+          "framePreserved": true,
+          "frameRequired": true,
+          "home": 12,
+          "homeRequired": true,
+          "number": 55,
+          "onScreen": true,
+          "pid": 38523,
+          "space": 12,
+          "visibilityMatched": true
+        }
+      ]
+    }
+  },
+  "physicalDoubleConfirmations": 0,
+  "explicitSettledCheckpoints": 0,
+  "phaseCountsByNamespace": {
+    "independentStageProduct/minimize-observer-stopped": 5,
+    "independentStageProduct/host-system-takeover": 1,
+    "independentStageProduct/host-freeze": 3,
+    "independentStageProduct/minimize-pending-cleared": 3
+  },
+  "firstWitnessRejection": null,
+  "lifecycleEvents": [
+    {
+      "originalLine": 226,
+      "record": {
+        "desired": {
+          "count": 0,
+          "truncated": false,
+          "values": []
+        },
+        "event": "independentStageProduct",
+        "phase": "minimize-observer-stopped",
+        "preparingCount": 0,
+        "registered": {
+          "count": 0,
+          "truncated": false,
+          "values": []
+        },
+        "samplingCount": 0,
+        "source": {
+          "file": "NearpaneUI/StageWindowEngineHost.swift",
+          "function": "stopWatching()",
+          "line": 385
+        },
+        "uptime": 1079.3625649583335
+      }
+    },
+    {
+      "originalLine": 230,
+      "record": {
+        "event": "independentStageProduct",
+        "generation": null,
+        "hostRevision": 0,
+        "minimizeTaskActive": false,
+        "pendingMinimized": [],
+        "pendingMinimizedCount": 0,
+        "pendingMinimizedTruncated": false,
+        "phase": "host-system-takeover",
+        "recoveryRequested": false,
+        "releasing": false,
+        "source": {
+          "file": "NearpaneUI/DisplayPanels.swift",
+          "function": "publishOwnership(previous:)",
+          "line": 371
+        },
+        "terminationOwnsLane": true,
+        "uptime": 1079.5577985416667,
+        "wallpaperState": "ordinary"
+      }
+    },
+    {
+      "originalLine": 231,
+      "record": {
+        "event": "independentStageProduct",
+        "generation": null,
+        "hostRevision": 0,
+        "minimizeTaskActive": false,
+        "pendingMinimized": [],
+        "pendingMinimizedCount": 0,
+        "pendingMinimizedTruncated": false,
+        "phase": "host-freeze",
+        "recoveryRequested": false,
+        "releasing": false,
+        "source": {
+          "file": "NearpaneUI/DisplayPanels.swift",
+          "function": "publishOwnership(previous:)",
+          "line": 371
+        },
+        "terminationOwnsLane": true,
+        "uptime": 1079.5581782083334,
+        "wallpaperState": "ordinary"
+      }
+    },
+    {
+      "originalLine": 232,
+      "record": {
+        "desired": {
+          "count": 0,
+          "truncated": false,
+          "values": []
+        },
+        "event": "independentStageProduct",
+        "phase": "minimize-observer-stopped",
+        "preparingCount": 0,
+        "registered": {
+          "count": 0,
+          "truncated": false,
+          "values": []
+        },
+        "samplingCount": 0,
+        "source": {
+          "file": "NearpaneUI/StageWindowEngineHost.swift",
+          "function": "freeze(source:file:line:)",
+          "line": 548
+        },
+        "uptime": 1079.5585565416668
+      }
+    },
+    {
+      "originalLine": 233,
+      "record": {
+        "event": "independentStageProduct",
+        "generation": null,
+        "hostRevision": 0,
+        "minimizeTaskActive": false,
+        "pendingMinimized": [],
+        "pendingMinimizedCount": 0,
+        "pendingMinimizedTruncated": false,
+        "phase": "minimize-pending-cleared",
+        "reason": "freeze",
+        "recoveryRequested": false,
+        "releasing": false,
+        "source": {
+          "file": "NearpaneUI/DisplayPanels.swift",
+          "function": "publishOwnership(previous:)",
+          "line": 371
+        },
+        "terminationOwnsLane": true,
+        "uptime": 1079.5606362916667,
+        "wallpaperState": "ordinary"
+      }
+    },
+    {
+      "originalLine": 234,
+      "record": {
+        "event": "independentStageProduct",
+        "generation": null,
+        "hostRevision": 0,
+        "minimizeTaskActive": false,
+        "pendingMinimized": [],
+        "pendingMinimizedCount": 0,
+        "pendingMinimizedTruncated": false,
+        "phase": "host-freeze",
+        "recoveryRequested": false,
+        "releasing": false,
+        "source": {
+          "file": "NearpaneUI/CurrentDesktopWindows.swift",
+          "function": "invalidate(preservingOriginalWindows:reason:)",
+          "line": 1007
+        },
+        "terminationOwnsLane": true,
+        "uptime": 1079.56244725,
+        "wallpaperState": "ordinary"
+      }
+    },
+    {
+      "originalLine": 235,
+      "record": {
+        "desired": {
+          "count": 0,
+          "truncated": false,
+          "values": []
+        },
+        "event": "independentStageProduct",
+        "phase": "minimize-observer-stopped",
+        "preparingCount": 0,
+        "registered": {
+          "count": 0,
+          "truncated": false,
+          "values": []
+        },
+        "samplingCount": 0,
+        "source": {
+          "file": "NearpaneUI/StageWindowEngineHost.swift",
+          "function": "freeze(source:file:line:)",
+          "line": 548
+        },
+        "uptime": 1079.5628923333334
+      }
+    },
+    {
+      "originalLine": 236,
+      "record": {
+        "event": "independentStageProduct",
+        "generation": null,
+        "hostRevision": 0,
+        "minimizeTaskActive": false,
+        "pendingMinimized": [],
+        "pendingMinimizedCount": 0,
+        "pendingMinimizedTruncated": false,
+        "phase": "minimize-pending-cleared",
+        "reason": "freeze",
+        "recoveryRequested": false,
+        "releasing": false,
+        "source": {
+          "file": "NearpaneUI/CurrentDesktopWindows.swift",
+          "function": "invalidate(preservingOriginalWindows:reason:)",
+          "line": 1007
+        },
+        "terminationOwnsLane": true,
+        "uptime": 1079.5631555,
+        "wallpaperState": "ordinary"
+      }
+    },
+    {
+      "originalLine": 237,
+      "record": {
+        "desired": {
+          "count": 0,
+          "truncated": false,
+          "values": []
+        },
+        "event": "independentStageProduct",
+        "phase": "minimize-observer-stopped",
+        "preparingCount": 0,
+        "registered": {
+          "count": 0,
+          "truncated": false,
+          "values": []
+        },
+        "samplingCount": 0,
+        "source": {
+          "file": "NearpaneUI/StageWindowEngineHost.swift",
+          "function": "stopWatching()",
+          "line": 385
+        },
+        "uptime": 1079.5680654166667
+      }
+    },
+    {
+      "originalLine": 238,
+      "record": {
+        "event": "independentStageProduct",
+        "generation": null,
+        "hostRevision": 0,
+        "minimizeTaskActive": false,
+        "pendingMinimized": [],
+        "pendingMinimizedCount": 0,
+        "pendingMinimizedTruncated": false,
+        "phase": "host-freeze",
+        "recoveryRequested": false,
+        "releasing": false,
+        "source": {
+          "file": "NearpaneUI/CurrentDesktopWindows.swift",
+          "function": "invalidate(preservingOriginalWindows:reason:)",
+          "line": 1007
+        },
+        "terminationOwnsLane": true,
+        "uptime": 1079.5686759166667,
+        "wallpaperState": "ordinary"
+      }
+    },
+    {
+      "originalLine": 239,
+      "record": {
+        "desired": {
+          "count": 0,
+          "truncated": false,
+          "values": []
+        },
+        "event": "independentStageProduct",
+        "phase": "minimize-observer-stopped",
+        "preparingCount": 0,
+        "registered": {
+          "count": 0,
+          "truncated": false,
+          "values": []
+        },
+        "samplingCount": 0,
+        "source": {
+          "file": "NearpaneUI/StageWindowEngineHost.swift",
+          "function": "freeze(source:file:line:)",
+          "line": 548
+        },
+        "uptime": 1079.5688306250001
+      }
+    },
+    {
+      "originalLine": 240,
+      "record": {
+        "event": "independentStageProduct",
+        "generation": null,
+        "hostRevision": 0,
+        "minimizeTaskActive": false,
+        "pendingMinimized": [],
+        "pendingMinimizedCount": 0,
+        "pendingMinimizedTruncated": false,
+        "phase": "minimize-pending-cleared",
+        "reason": "freeze",
+        "recoveryRequested": false,
+        "releasing": false,
+        "source": {
+          "file": "NearpaneUI/CurrentDesktopWindows.swift",
+          "function": "invalidate(preservingOriginalWindows:reason:)",
+          "line": 1007
+        },
+        "terminationOwnsLane": true,
+        "uptime": 1079.56898925,
+        "wallpaperState": "ordinary"
+      }
+    }
+  ],
+  "limits": [
+    "Inputs, external double confirmations and settled checkpoints are counted only from the original product receipt.",
+    "Lifecycle prefixes can describe the same operation at several layers; counts are not new input or write counts.",
+    "A first lifecycle event is not automatically a failure; normal edit/release paths also freeze and return.",
+    "Diagnostic fields observe state and do not grant authority. Unknown causes remain unknown until ordered source and raw evidence identify them.",
+    "Synchronous trace output may perturb timing; no controlled speed comparison is implied."
+  ],
+  "contextReference": "See the original line anchors in first-failure and the complete original host stderr.",
+  "hostTraceFile": "full-product.stderr.log.gz",
+  "revision": "8ce0cf24cffe4ad0d962b497f1aaf2849450eebb"
+}

@@ -1,29 +1,35 @@
 import ApplicationServices
 import Foundation
 
-/// All seven properties belong to the same retained AX element. A client that cannot
-/// supply the batch can still provide the original individual attributes.
+/// Focus needs seven properties. Placement can request two more from the same
+/// retained AX element without changing what an ordinary focus read asks for.
 package struct OrdinaryFocusAttributes {
     static let keys = [kAXRoleAttribute, kAXSubroleAttribute, kAXModalAttribute, kAXMinimizedAttribute,
                        "AXFullScreen", kAXPositionAttribute, kAXSizeAttribute]
+    static let placementKeys = keys + ["AXSheets", "AXMinSize"]
     package let frame: CGRect
     package let minimized: Bool?
+    package let hasSheets: Bool?
+    package let minimumSize: CGSize?
 
-    package init?(_ element: AXUIElement, retainedStandardWindow: Bool = false) {
+    package init?(_ element: AXUIElement, retainedStandardWindow: Bool = false, includingPlacement: Bool = false) {
         self.init(batch: {
             var items: CFArray?
-            guard AXUIElementCopyMultipleAttributeValues(element, Self.keys as CFArray, [], &items) == .success else { return nil }
+            let requested = includingPlacement ? Self.placementKeys : Self.keys
+            guard AXUIElementCopyMultipleAttributeValues(element, requested as CFArray, [], &items) == .success else { return nil }
             return items as? [AnyObject]
         }, individual: { key in
             var value: CFTypeRef?
             return AXUIElementCopyAttributeValue(element, key as CFString, &value) == .success ? value : nil
-        }, retainedStandardWindow: retainedStandardWindow)
+        }, retainedStandardWindow: retainedStandardWindow, includingPlacement: includingPlacement)
     }
 
-    init?(batch: () -> [AnyObject]?, individual: (String) -> AnyObject?, retainedStandardWindow: Bool = false) {
+    init?(batch: () -> [AnyObject]?, individual: (String) -> AnyObject?,
+          retainedStandardWindow: Bool = false, includingPlacement: Bool = false) {
         let values = batch()
+        let expectedCount = includingPlacement ? Self.placementKeys.count : Self.keys.count
         func field(_ i: Int) -> AnyObject? {
-            if let values, values.count == Self.keys.count {
+            if let values, values.count == expectedCount {
                 let item = values[i]
                 if !(item is NSNull) && !(CFGetTypeID(item) == AXValueGetTypeID() && AXValueGetType(item as! AXValue) == .axError) {
                     return item
@@ -47,5 +53,22 @@ package struct OrdinaryFocusAttributes {
               p.x.isFinite, p.y.isFinite, s.width.isFinite, s.height.isFinite, s.width > 0, s.height > 0 else { return nil }
         frame = CGRect(origin: p, size: s)
         minimized = mini
+        // Nil leaves the original scalar read at its own admission check.
+        // In particular, an unsupported AXSheets is never proof of an empty list.
+        guard includingPlacement, let values, values.count == expectedCount else {
+            hasSheets = nil
+            minimumSize = nil
+            return
+        }
+        if CFGetTypeID(values[7]) == CFArrayGetTypeID(), let sheets = values[7] as? [AnyObject],
+           sheets.allSatisfy({ CFGetTypeID($0) == AXUIElementGetTypeID() }) {
+            hasSheets = !sheets.isEmpty
+        } else { hasSheets = nil }
+        var minimum = CGSize.zero
+        if CFGetTypeID(values[8]) == AXValueGetTypeID(), AXValueGetType(values[8] as! AXValue) == .cgSize,
+           AXValueGetValue(values[8] as! AXValue, .cgSize, &minimum),
+           minimum.width.isFinite, minimum.height.isFinite, minimum.width > 0, minimum.height > 0 {
+            minimumSize = minimum
+        } else { minimumSize = nil }
     }
 }

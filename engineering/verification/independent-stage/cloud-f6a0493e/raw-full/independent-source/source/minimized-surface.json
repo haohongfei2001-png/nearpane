@@ -1,0 +1,6 @@
+{
+  "exit": 0,
+  "log": "minimized-surface.log",
+  "status": "PASS",
+  "stderr": "minimized-surface.stderr.log"
+}

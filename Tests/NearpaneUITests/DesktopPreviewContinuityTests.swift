@@ -6,6 +6,51 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct DesktopPreviewContinuityTests {
+    @Test func navigationReusesOnlyTheSameAlreadyShownCardWithoutNativeReadsOrRebinding() throws {
+        let fixture = DesktopGalleryTargetTests(), row = fixture.window()
+        let target = try #require(DesktopWindowTarget(row, in: fixture.sample([row])))
+        let otherWindow = fixture.window(number: 23, id: "other")
+        let otherProcess = fixture.window(pid: 42, birth: 101)
+        let otherSession = DesktopGalleryTargetTests()
+        let mismatches = try [
+            #require(DesktopWindowTarget(otherWindow, in: fixture.sample([otherWindow]))),
+            #require(DesktopWindowTarget(otherProcess, in: fixture.sample([otherProcess]))),
+            #require(DesktopWindowTarget(row, in: otherSession.sample([row]))),
+            #require(DesktopWindowTarget(row, in: fixture.sample([row], scope: "other")))
+        ]
+        let canvas = try #require(CGContext(data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 32,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        canvas.setFillColor(NSColor.green.cgColor); canvas.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        let shown = try #require(canvas.makeImage())
+        canvas.setFillColor(NSColor.blue.cgColor); canvas.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        let unseen = try #require(canvas.makeImage()), appearance = UUID()
+        let cache = PreviewPixelCache<DesktopWindowGallery.StillSlot, DesktopWindowGallery.Still>()
+        let still = DesktopWindowGallery.Still(target: target, lifetime: appearance,
+            capture: .init(image: shown, logicalSize: CGSize(width: 320, height: 240)), time: 10)
+        cache.store(still, for: .current(target.key), cost: try #require(PreviewPixelBudget.charge(shown)))
+        var nativeReads = 0, rebindings = 0
+        func read(_ candidate: DesktopWindowTarget, appearance: UUID?, shown: CGImage?, navigating: Bool = true) -> CGImage? {
+            DesktopWindowGallery.lastCardPixels(candidate, in: cache, appearance: appearance, now: 11,
+                navigating: navigating, shown: shown,
+                allows: { _ in nativeReads += 1; return true },
+                originalMatches: { _, _ in rebindings += 1; return true })
+        }
+        #expect(read(target, appearance: appearance, shown: shown) === shown)
+        #expect(read(target, appearance: appearance, shown: nil) == nil)
+        #expect(read(target, appearance: appearance, shown: unseen) == nil)
+        #expect(read(target, appearance: nil, shown: shown) == nil)
+        #expect(read(target, appearance: UUID(), shown: shown) == nil)
+        for candidate in mismatches { #expect(read(candidate, appearance: appearance, shown: shown) == nil) }
+        #expect(nativeReads == 0 && rebindings == 0)
+        #expect(cache.peek(.current(target.key))?.time == 10)
+        // Once idle, the existing complete authority path still performs both
+        // native admission and any required original-window rebinding.
+        #expect(read(target, appearance: UUID(), shown: nil, navigating: false) === shown)
+        #expect(nativeReads == 1 && rebindings == 1)
+        cache.removeAll()
+        #expect(read(target, appearance: appearance, shown: shown) == nil)
+    }
+
     @Test(arguments: [false, true])
     func cappedInventoryKeepsTheReadOnlyCardOnlyOnItsVerifiedDesktop(changedHome: Bool) async throws {
         let fixture = StageHostGroupProjectionTests()

@@ -1,0 +1,88 @@
+{
+  "fast": {
+    "cleanupGate": {
+      "confirmed": true,
+      "failures": [],
+      "ledgers": [
+        {
+          "path": "product/profile/Nearpane/stage-visibility-v1.json",
+          "sha256": "7b9cb31f49ea69234d8619bdc05b9c6ee9b7b57c9fe33425699cf2257b86057c"
+        }
+      ],
+      "workers": [
+        {
+          "birth": 1795974385047022,
+          "diagnostic": "product/profile/Nearpane/spaces-worker-be59fc5a-0209-4cc3-9442-e56e35fc461a.jsonl",
+          "diagnosticSHA256": "c0b5dac78ecb6f8ccafdfc670332e5fd6b018a28a87d3aef8cbe15e2c76e3683",
+          "nonce": "be59fc5a-0209-4cc3-9442-e56e35fc461a",
+          "path": "product/profile/Nearpane/spaces-lifecycle-b93f8148-5b70-4e27-989b-e35dcf5e106b.json",
+          "pid": 12662,
+          "sha256": "d2ac3e779d0a398fa947408a51116a7f53401e2699b6ec1cdcb2ef3f032b821a"
+        }
+      ]
+    },
+    "missingOrInvalidSteps": [
+      "singletonCycle/6",
+      "singletonCycle/7",
+      "singletonCycle/8",
+      "singletonCycle/9"
+    ],
+    "originalProductStatus": "FAIL",
+    "runtimeDirectory": "/workspace/scratch/0b127ec8278c/ci-evidence/cdf4379c-fast/independent-runtime/runtime",
+    "singletonSamples": 6
+  },
+  "full": {
+    "cleanupGate": {
+      "confirmed": true,
+      "failures": [],
+      "ledgers": [
+        {
+          "path": "product/profile/Nearpane/stage-visibility-v1.json",
+          "sha256": "7b9cb31f49ea69234d8619bdc05b9c6ee9b7b57c9fe33425699cf2257b86057c"
+        }
+      ],
+      "workers": [
+        {
+          "birth": 1795975018725941,
+          "diagnostic": "product/profile/Nearpane/spaces-worker-91c314bb-925c-4cf4-9c55-da3f3ef84cbf.jsonl",
+          "diagnosticSHA256": "5fc2ad8340094f12aff83847280d62abb234e97afb217e629f057cf99e8dfba3",
+          "nonce": "91c314bb-925c-4cf4-9c55-da3f3ef84cbf",
+          "path": "product/profile/Nearpane/spaces-lifecycle-7e980a64-6014-4a21-afb5-dd02e1e32d73.json",
+          "pid": 43718,
+          "sha256": "cca8cc7dbd80373767ac622c86604918e205815675d22ff0b872573f14533f19"
+        },
+        {
+          "birth": 1795975023836165,
+          "diagnostic": "product/profile/Nearpane/spaces-worker-b18992e4-907d-4a3f-92a1-233d2508bcf0.jsonl",
+          "diagnosticSHA256": "4f10a4a5e7e1c6f0e40a298feb216e780bb3efb4f412f900f36629abadc66d7c",
+          "nonce": "b18992e4-907d-4a3f-92a1-233d2508bcf0",
+          "path": "product/profile/Nearpane/spaces-lifecycle-24b4a462-6db1-4a45-8d55-dc50c27fab0f.json",
+          "pid": 43786,
+          "sha256": "fb7829babe9e2eacc6cf95ef697e5d240cd14da922b7dc27e9c5d1cded857546"
+        },
+        {
+          "birth": 1795975029906485,
+          "diagnostic": "product/profile/Nearpane/spaces-worker-98463365-4344-4a8f-b9ae-36d6025a700e.jsonl",
+          "diagnosticSHA256": "5e2e35744a4278c6ead8e070b1fe08f2437cef0f5654e2f9ad9dfb3156a51246",
+          "nonce": "98463365-4344-4a8f-b9ae-36d6025a700e",
+          "path": "product/profile/Nearpane/spaces-lifecycle-5b027329-3f1e-4d45-800d-eb6514168eee.json",
+          "pid": 44132,
+          "sha256": "6ce84bb4c469e0c515b7551023593d34dd0d1d4d73a001498d068b36f532ee47"
+        }
+      ]
+    },
+    "missingOrInvalidSteps": [
+      "singletonCycle/2",
+      "singletonCycle/3",
+      "singletonCycle/4",
+      "singletonCycle/5",
+      "singletonCycle/6",
+      "singletonCycle/7",
+      "singletonCycle/8",
+      "singletonCycle/9"
+    ],
+    "originalProductStatus": "FAIL",
+    "runtimeDirectory": "/workspace/scratch/0b127ec8278c/ci-evidence/cdf4379c-full/independent-runtime/runtime",
+    "singletonSamples": 2
+  }
+}

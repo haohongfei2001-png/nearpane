@@ -1,0 +1,2735 @@
+{
+  "run": 47083748236,
+  "job": 144174197407,
+  "runner": 1000062971,
+  "source": "95b43b1646ea5219f646796f1ed41d9bca09f466",
+  "archive": {
+    "name": "nearpane-native-split-control-95b43b1646ea5219f646796f1ed41d9bca09f466",
+    "id": 15707928126,
+    "digest": "sha256:7e980149ddedbed0132adc4cc812f7ebb313fdc3c49791e792e51fda5fdda13d",
+    "size_in_bytes": 158544,
+    "workflow_run": {
+      "id": 47083748236,
+      "repository_id": 1450283942,
+      "head_repository_id": 1450283942,
+      "head_branch": "pro/independent-stage-engine-20261126",
+      "head_sha": "95b43b1646ea5219f646796f1ed41d9bca09f466"
+    }
+  },
+  "files": {
+    "build-engine.log": "f2389a639196be225cd52644b288817bb42a5ecdd07815711a31ff8889e310c2",
+    "build-engine.json": "fcd2dd9d5a8ee718e93e1c550110d84fe1480bd726a5d07699222ae36a232d84",
+    "build-engine.stderr.log": "c4fd7d8156298c1ae5f76644cc1249bd18919f86790c8db14c75afcf5130c503",
+    "runtime/cohort-1/FixtureA/command.json": "79038224b9c0ab52ad01dc9a010a02f62e64fad2cc2c660b674318c1d3844924",
+    "runtime/cohort-1/FixtureA/state.json": "33978325f9defa905d3671d2a7187cfdf2218c066e9c651d0529fc85eb07f5e7",
+    "runtime/cohort-1/FixtureA/stderr.log": "a72b2e5dd41ba7cf22aabc0d41d5631c604d04b2636e2d64291dab5a3e86a966",
+    "runtime/cohort-1/FixtureA/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-1/FixtureB/command.json": "05f4f16e75ff03621b15085614cc7e88d26621773cbc66e687fe6fce22060304",
+    "runtime/cohort-1/FixtureB/state.json": "4e596b1859791d0e1d15a1598385d3e885881591f17d1147ddfe2fd47e6a469f",
+    "runtime/cohort-1/FixtureB/stderr.log": "93a496262fa6621e5f4e4b6bd92bc00340ebc3854524545faa449c1e4ca1e29c",
+    "runtime/cohort-1/FixtureB/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-1/ci-workspace-cleanup-receipt.json": "0e7f09cfa029b24c64137e60c9dcc7c1fed8bde2e980f72912b48ed258e70907",
+    "runtime/cohort-1/ci-workspace-cleanup.json": "afae4b604b5e75376d0e72f7db1fcf5996868dfd81d12950f9a491e704338b07",
+    "runtime/cohort-1/ci-workspace-cleanup.log": "b07ea04543119785e2f33512ed7be8e77eb05dd1f215c9feff297c45f3728956",
+    "runtime/cohort-1/ci-workspace-cleanup.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-1/ci-workspace-prepare-receipt.json": "e1673970bc26bcd9bb86381017bd20d4e281277e7349317dc2f4ca673884695c",
+    "runtime/cohort-1/ci-workspace-prepare.json": "bed5ac5c5929166d4cf45515db708347fdd754492af3ed3a3df4bf496e6a828b",
+    "runtime/cohort-1/ci-workspace-prepare.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-1/ci-workspace-state.json": "e06982a50b03018fe36e8e134e797a20d63f4b5a1f3e4d7dc0b3d278da73bde0",
+    "runtime/cohort-1/ci-workspace-prepare.log": "74d2e3e499693b9a5fe7395f2456851aa5c48220ed0a3ce3ea526b366cae1485",
+    "runtime/cohort-1/config.json": "87d3e6530750b836e9bcc5afb407e749d1e385d3f100d554b5d69f14e35a752d",
+    "runtime/cohort-1/engine-result.json": "8093615490fd59e03eb010105f2ac28bdb30ef9e91c16d4439396b1bb70b567f",
+    "runtime/cohort-1/engine.json": "5a2f1fb2f8673ce64de917c563087b857865589284893bbe29116d13b57266f3",
+    "runtime/cohort-1/engine.log": "4e54c9be933617bf59d882e8933d37a59b85c9608c500d9e817a0144f25ceb11",
+    "runtime/cohort-1/engine.stderr.log": "4eb6cb3509c5b5147529d7ae288d74b01d0ca7c79e470f14794b505a568209e9",
+    "runtime/cohort-1/fixture-cleanup.json": "df268b804e4a2c7f0dfce81a2bde2265413c865298a30bb8e1eb346c34cc3372",
+    "runtime/cohort-1/pair-1/native-split-pair.request.json": "fbb099032ed250fe95f9ef57e952a5f26c50fed0926801943195821788730ca7",
+    "runtime/cohort-1/pair-1/native-split-pair.result.json": "7b24fad73465375accbc95b6cb182a7152c9a2f6dcb5216c92bb7c57237b765b",
+    "runtime/cohort-1/pair-1/native-split-pair.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-1/pair-1/native-split-tile.request.json": "2236bf9f5302602b6a4a197ed56ad3f85e6d1bcaa49471b46a1fbf3cfff6a86a",
+    "runtime/cohort-1/pair-1/native-split-tile.result.json": "52e8361d83972b2a54cd7af74178aefb61486fac1c8c587f404166a34bc86f02",
+    "runtime/cohort-1/pair-1/native-split-tile.stderr.log": "2b43da6410254e396e5b672b3b0f4a1e8cc8dee08760d83e4266261fc1de761e",
+    "runtime/cohort-1/pair-1/native-split-visitOriginalSplitSibling.request.json": "2debd841715752ab04e975127d1b6ec94f860f10d13177d59e6bea9b58ac5db1",
+    "runtime/cohort-1/pair-1/native-split-visitOriginalSplitSibling.result.json": "4ad8a6d3522ef0ea6ecd5de11e0356b8eb2b88c083068e73b0f8dc25c5386ffd",
+    "runtime/cohort-1/pair-1/native-split-visitOriginalSplitSibling.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-1/split-series.json": "c226c39c6d433a5eff2c00cf9b1e7a5636310e5b05e598dcaa6b251f63729b05",
+    "runtime/cohort-1/summary.json": "d180f021dc681a2cb51e24031e42c221962736485d86ccf9edae886e2c07d71c",
+    "runtime/cohort-2/FixtureA/command.json": "503289ca39628a1bc65911e2445a6f5ed9f404e81f43a06b6a40b4f46e0bf32c",
+    "runtime/cohort-2/FixtureA/state.json": "68a0333db812beda2e6383297834f808506be1eb26ed3249e8f2b35d5241eb97",
+    "runtime/cohort-2/FixtureA/stderr.log": "a89c65dd3a8582eb924cb09bd5d070ded6c72c3727c94a8c7de76d8302ea252a",
+    "runtime/cohort-2/FixtureA/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-2/FixtureB/command.json": "575b3c810a3dd906b9f13b4cc81bcafadfc97ee4203831ceeae1b06427ce5f48",
+    "runtime/cohort-2/FixtureB/state.json": "fcaa061bfd89e875dbad05bcf274b8d7ba6c6e56adef8dd6793745e8e4ae78a9",
+    "runtime/cohort-2/FixtureB/stderr.log": "f869c9daaffc93774b9a9faa3a0ae1a5c5e7bd059a2e1d467f7c78452b6332f8",
+    "runtime/cohort-2/FixtureB/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-2/ci-workspace-cleanup-receipt.json": "d39147f4ee0ab3045485e139d993e797b43abdaefc81b5e830a72d1d61950b23",
+    "runtime/cohort-2/ci-workspace-cleanup.json": "afae4b604b5e75376d0e72f7db1fcf5996868dfd81d12950f9a491e704338b07",
+    "runtime/cohort-2/ci-workspace-cleanup.log": "a05ee40624febd8b65782096a20dbdb140545b6eaa4943ae3614fa17847eca02",
+    "runtime/cohort-2/ci-workspace-cleanup.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-2/ci-workspace-prepare-receipt.json": "77589f0936491c155f853f192e09952cb2c9af28d8f61c1b0b97058d97d78741",
+    "runtime/cohort-2/ci-workspace-prepare.json": "bed5ac5c5929166d4cf45515db708347fdd754492af3ed3a3df4bf496e6a828b",
+    "runtime/cohort-2/ci-workspace-prepare.log": "687541a1d3e04a66e4d1018091914dabc4ffad108349111aaaeb43de37339000",
+    "runtime/cohort-2/ci-workspace-prepare.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-2/ci-workspace-state.json": "1557499c43d5c17bb5e4e1c0073b5b1ed9a1283b54acab4ac0d49868953d58e0",
+    "runtime/cohort-2/config.json": "73f3b4d15da8cab9fedd8eb9d556a45053fa72d96791448540939fc6de5d3ff7",
+    "runtime/cohort-2/engine-result.json": "7aaad9613d663955556ed515cbd5795898eea9f20dbeb5df613a24e2ee2f5855",
+    "runtime/cohort-2/engine.json": "5a2f1fb2f8673ce64de917c563087b857865589284893bbe29116d13b57266f3",
+    "runtime/cohort-2/engine.log": "62a30ea70c325a8173f62680ed1b1d9a147e6db88721def1fe5cc1af60580c74",
+    "runtime/cohort-2/engine.stderr.log": "307bab72ff5a1cecc28c1c30ac6e72f08213ac2f25aefa8a763adbbd44b861ea",
+    "runtime/cohort-2/fixture-cleanup.json": "73d363687b57b4e1a51d1ecf1be33f73e97a957c855c65c385c58210ba852e39",
+    "runtime/cohort-2/pair-1/native-split-pair.request.json": "dd8512fca6a7c5523e3fc0bd5138a68ac452197cec6b92e856d74fd6f5d62ddf",
+    "runtime/cohort-2/pair-1/native-split-pair.result.json": "7b24fad73465375accbc95b6cb182a7152c9a2f6dcb5216c92bb7c57237b765b",
+    "runtime/cohort-2/pair-1/native-split-pair.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-2/pair-1/native-split-tile.request.json": "dcc3d119da601a34d16088a58c6abdf2815afbd4558429ad957fc77c85039f3f",
+    "runtime/cohort-2/pair-1/native-split-tile.result.json": "52e8361d83972b2a54cd7af74178aefb61486fac1c8c587f404166a34bc86f02",
+    "runtime/cohort-2/pair-1/native-split-tile.stderr.log": "58a8a339e2b08f64abbc4b159b2e2d06890124cf4c76f2681cea20a5054175d8",
+    "runtime/cohort-2/pair-1/native-split-visitOriginalSplitSibling.request.json": "eff6bd28c0fee6bf35ff0217eb51eb4231dad1e46d54acadf8fe6f38c5540914",
+    "runtime/cohort-2/pair-1/native-split-visitOriginalSplitSibling.result.json": "2cb608390cb6b8e6557a2064197d502c2470e366df3dc0e1ebf537a13dd14ff5",
+    "runtime/cohort-2/split-series.json": "0020ef2d892513d68eb159ea0ae4c34907215a542c775173d8f475172a6ca630",
+    "runtime/cohort-2/pair-1/native-split-visitOriginalSplitSibling.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-2/summary.json": "c051225e212a607a232625ed4f791bc42940f20e68ff54b50b4b5fab75bdae8b",
+    "runtime/cohort-3/FixtureA/command.json": "4a8946842d15214e06a0e3699ddd8ed5ed1e76d22f8f6179419cbef9ca31b7c3",
+    "runtime/cohort-3/FixtureA/stderr.log": "73137c935047b380de1a0eeb8a82c2e16ea972b686da4b64622c695586954505",
+    "runtime/cohort-3/FixtureA/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-3/FixtureA/state.json": "ef9e02aa80ce614a520588f67cff2ff47438f3c8120b5b0db7092379c1726fc5",
+    "runtime/cohort-3/FixtureB/command.json": "c752b5d2f756637016cd89aae8c1ad1eb98adc9806999ebf9eb108ab9d83948f",
+    "runtime/cohort-3/FixtureB/state.json": "51bb87f225bc26847b342e556d2e26c505bae31fcf1c40e6a14fc7b8a3c03184",
+    "runtime/cohort-3/FixtureB/stderr.log": "d89a9f3f59d1a9356c5e337ce2e3ce3d57ff895fa261d138969be37a425ac092",
+    "runtime/cohort-3/FixtureB/stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-3/ci-workspace-cleanup-receipt.json": "96a80e7c2e58f66b57a0b170db3e9b9388bbab4f0cd9d66f8a43c4f8bbbc50f0",
+    "runtime/cohort-3/ci-workspace-cleanup.json": "afae4b604b5e75376d0e72f7db1fcf5996868dfd81d12950f9a491e704338b07",
+    "runtime/cohort-3/ci-workspace-cleanup.log": "31aa6bb84a38bfa84899dff55a4f9d404e5f00fafda7fdb5a13fd4b4fe8e84a2",
+    "runtime/cohort-3/ci-workspace-cleanup.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-3/ci-workspace-prepare.json": "bed5ac5c5929166d4cf45515db708347fdd754492af3ed3a3df4bf496e6a828b",
+    "runtime/cohort-3/ci-workspace-prepare-receipt.json": "2b0cd1e8e6099365274f16aeb09d0021ba5102d247c7a0dbc30654834892b550",
+    "runtime/cohort-3/ci-workspace-prepare.log": "dce9417353bac9f2106e764dc15b1706f14e2731722435e253ebc8e412dc575d",
+    "runtime/cohort-3/ci-workspace-prepare.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-3/ci-workspace-state.json": "3920af38077489a0a66fce82cab699c905e1bc7e78f82125355588086cfc3676",
+    "runtime/cohort-3/config.json": "1e72f609696629ce01e3b2a34b4c4b92fd138db381defde602b1d25b77c22d64",
+    "runtime/cohort-3/engine-result.json": "10b220d93406f1e5af1826d2b490af962c83728fc43caa885ab3515c6ae98de9",
+    "runtime/cohort-3/engine.json": "5a2f1fb2f8673ce64de917c563087b857865589284893bbe29116d13b57266f3",
+    "runtime/cohort-3/engine.log": "9e8b17d959412062e707dd0b3d601cfbc8151e73cca6ec61526ba0c857acb878",
+    "runtime/cohort-3/engine.stderr.log": "a7be51ca72716bc3c8109630552a195424a513ebf02be1b1b1110184d6be1f5f",
+    "runtime/cohort-3/fixture-cleanup.json": "30e0b7e89ab0d9fb51513b4083fcafd856ddda76d5c9f0d58b2811629c88b0f3",
+    "runtime/cohort-3/pair-1/native-split-pair.request.json": "254f8806e1ff3d1c15047d4cccb50270440c300c66e2887d7dd0094c38c67a35",
+    "runtime/cohort-3/pair-1/native-split-pair.result.json": "7b24fad73465375accbc95b6cb182a7152c9a2f6dcb5216c92bb7c57237b765b",
+    "runtime/cohort-3/pair-1/native-split-pair.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-3/pair-1/native-split-tile.request.json": "c8848ce12bacc0e76ad98f6bf40629b4bcd61adc0eeab963a045d927c2b45463",
+    "runtime/cohort-3/pair-1/native-split-tile.result.json": "52e8361d83972b2a54cd7af74178aefb61486fac1c8c587f404166a34bc86f02",
+    "runtime/cohort-3/pair-1/native-split-tile.stderr.log": "715a0414ee1a71be6b0bb05524c0960ac9dd3e766a7f27d5bf67e91370bb2a2c",
+    "runtime/cohort-3/pair-1/native-split-visitOriginalSplitSibling.request.json": "c311e67ebd26875f894a5bc9fcda30732697a243ad9ddaf6a6cd40eb09070dd9",
+    "runtime/cohort-3/pair-1/native-split-visitOriginalSplitSibling.result.json": "5ec58971491cf88b1cd9b50f181f6d2308dc87b06185e1baaf408dc91e2d2d79",
+    "runtime/cohort-3/pair-1/native-split-visitOriginalSplitSibling.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-3/pair-2/native-split-pair.request.json": "254f8806e1ff3d1c15047d4cccb50270440c300c66e2887d7dd0094c38c67a35",
+    "runtime/cohort-3/pair-2/native-split-pair.result.json": "7b24fad73465375accbc95b6cb182a7152c9a2f6dcb5216c92bb7c57237b765b",
+    "runtime/cohort-3/pair-2/native-split-pair.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-3/pair-2/native-split-tile.result.json": "52e8361d83972b2a54cd7af74178aefb61486fac1c8c587f404166a34bc86f02",
+    "runtime/cohort-3/pair-2/native-split-tile.stderr.log": "fa67d25dcb80d89d160c2434dd3cabf729df5a54ab8cb2341ac6d7f83c7a919a",
+    "runtime/cohort-3/pair-2/native-split-visitOriginalSplitSibling.request.json": "5c1a1ac801a64135814e44110a953f47477d5cba159bd10ca7939dcededf55aa",
+    "runtime/cohort-3/pair-2/native-split-tile.request.json": "c8848ce12bacc0e76ad98f6bf40629b4bcd61adc0eeab963a045d927c2b45463",
+    "runtime/cohort-3/pair-2/native-split-visitOriginalSplitSibling.result.json": "493fe688e124fc965808382d683bfcc1fb5fda78abaec3c58b52ee889aedbbaf",
+    "runtime/cohort-3/split-series.json": "c6b07d292b57aa392495088e554f9943a2454cb489807ebbe41a2f94b0098670",
+    "runtime/cohort-3/pair-2/native-split-visitOriginalSplitSibling.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/cohort-3/summary.json": "95dd6d7044da3b945cdfe7ea2ae67524da275e78b87e94ed294109d9cd5c5bc6",
+    "runtime/kit-build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runtime/kit-build.stderr.log": "e6a2969bc67fe102687a8e689f6efd97cbec551b426cf5624f4a4083c77f2526",
+    "runtime/kit/build.json": "ec4607a1814dcbd8be27d320348eb3668b23c335b7f393432df7654eedc84915",
+    "runtime/summary.json": "02c39bdab6fe5f54bec7a7be8bba7e0a538dea7b129cf11e04b1e6149a283100",
+    "summary.json": "df6f9a8a5e4627d030aebb577ed0aa017fa7b5b1846d7e79e139cf4046b6d9d8"
+  },
+  "nativeSplitSeries": "OBSERVED",
+  "reason": null,
+  "R4ProductPath": "NOT_RUN",
+  "rounds": [
+    {
+      "ordinal": 1,
+      "requestedPairs": 1,
+      "status": "OBSERVED",
+      "pairs": [
+        {
+          "ordinal": 1,
+          "status": "OBSERVED",
+          "home": 12,
+          "native": 13,
+          "reason": "nativePairObserved",
+          "pairReads": [
+            {
+              "current": 13,
+              "currentCount": 1,
+              "frames": [
+                [
+                  0,
+                  0,
+                  510,
+                  768
+                ],
+                [
+                  522,
+                  0,
+                  502,
+                  768
+                ]
+              ],
+              "numbers": [
+                53,
+                55
+              ],
+              "same": true,
+              "screen": [
+                0,
+                0,
+                1024,
+                768
+              ],
+              "space": 13,
+              "uptime": 271.61328441666666,
+              "verified": true
+            },
+            {
+              "current": 13,
+              "currentCount": 1,
+              "frames": [
+                [
+                  0,
+                  0,
+                  510,
+                  768
+                ],
+                [
+                  522,
+                  0,
+                  502,
+                  768
+                ]
+              ],
+              "numbers": [
+                53,
+                55
+              ],
+              "same": true,
+              "screen": [
+                0,
+                0,
+                1024,
+                768
+              ],
+              "space": 13,
+              "uptime": 271.7757495416667,
+              "verified": true
+            }
+          ],
+          "sourceOriginalBeforeTile": true,
+          "siblingOriginalBeforeTile": true,
+          "visit": "systemMissionControlOriginalFullscreenTileAXPress",
+          "visitArrived": true,
+          "systemVisitReads": 2,
+          "controllerVisitReads": 2,
+          "exitRequests": [
+            {
+              "number": 53,
+              "acknowledged": true,
+              "returned": true,
+              "returnedReads": 2
+            },
+            {
+              "number": 55,
+              "acknowledged": true,
+              "returned": true,
+              "returnedReads": 2
+            }
+          ],
+          "boundary": {
+            "opening": [
+              {
+                "start": 260.0305768333333,
+                "end": 260.043798625,
+                "current": 12,
+                "inventoryBefore": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  12
+                ],
+                "inventoryAfter": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  12
+                ],
+                "verified": true,
+                "windows": [
+                  {
+                    "number": 53,
+                    "pid": 4301,
+                    "birth": 1796292870326574,
+                    "sameOriginalAX": true,
+                    "windowSpace": 12,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 55,
+                    "pid": 4301,
+                    "birth": 1796292870326574,
+                    "sameOriginalAX": true,
+                    "windowSpace": 12,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 56,
+                    "pid": 4314,
+                    "birth": 1796292872258050,
+                    "sameOriginalAX": true,
+                    "windowSpace": 12,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  }
+                ]
+              },
+              {
+                "start": 260.1696625833334,
+                "end": 260.1744535416667,
+                "current": 12,
+                "inventoryBefore": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  12
+                ],
+                "inventoryAfter": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  12
+                ],
+                "verified": true,
+                "windows": [
+                  {
+                    "number": 53,
+                    "pid": 4301,
+                    "birth": 1796292870326574,
+                    "sameOriginalAX": true,
+                    "windowSpace": 12,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 55,
+                    "pid": 4301,
+                    "birth": 1796292870326574,
+                    "sameOriginalAX": true,
+                    "windowSpace": 12,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 56,
+                    "pid": 4314,
+                    "birth": 1796292872258050,
+                    "sameOriginalAX": true,
+                    "windowSpace": 12,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  }
+                ]
+              }
+            ],
+            "closing": [
+              {
+                "start": 276.888683875,
+                "end": 276.89785466666666,
+                "current": 12,
+                "inventoryBefore": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  12
+                ],
+                "inventoryAfter": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  12
+                ],
+                "verified": true,
+                "windows": [
+                  {
+                    "number": 53,
+                    "pid": 4301,
+                    "birth": 1796292870326574,
+                    "sameOriginalAX": true,
+                    "windowSpace": 12,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 55,
+                    "pid": 4301,
+                    "birth": 1796292870326574,
+                    "sameOriginalAX": true,
+                    "windowSpace": 12,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 56,
+                    "pid": 4314,
+                    "birth": 1796292872258050,
+                    "sameOriginalAX": true,
+                    "windowSpace": 12,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  }
+                ]
+              },
+              {
+                "start": 277.02422070833336,
+                "end": 277.037284875,
+                "current": 12,
+                "inventoryBefore": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  12
+                ],
+                "inventoryAfter": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  12
+                ],
+                "verified": true,
+                "windows": [
+                  {
+                    "number": 53,
+                    "pid": 4301,
+                    "birth": 1796292870326574,
+                    "sameOriginalAX": true,
+                    "windowSpace": 12,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 55,
+                    "pid": 4301,
+                    "birth": 1796292870326574,
+                    "sameOriginalAX": true,
+                    "windowSpace": 12,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 56,
+                    "pid": 4314,
+                    "birth": 1796292872258050,
+                    "sameOriginalAX": true,
+                    "windowSpace": 12,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "cohortResult": "OBSERVED",
+      "ciWorkspacePreparation": {
+        "cleanup": false,
+        "created": {
+          "id": 12,
+          "type": 0,
+          "uuid": "009A88E1-0139-4E3C-E2D2-0C0A526FF9B9"
+        },
+        "current": 12,
+        "currentHasSystemUUID": true,
+        "directWindowOperations": 0,
+        "lastRecordedStep": "observed:missionControlStablyClosedAtEntry",
+        "originalCurrent": 1,
+        "phase": "readyCreated",
+        "physicalGestureClaimed": false,
+        "process": {
+          "exit": 0,
+          "log": "ci-workspace-prepare.log",
+          "status": "PASS",
+          "stderr": "ci-workspace-prepare.stderr.log"
+        },
+        "qualificationGranted": false,
+        "schema": 1,
+        "status": "READY",
+        "systemInputs": 6
+      },
+      "ciWorkspaceCleanup": {
+        "cleanup": true,
+        "created": {
+          "id": 12,
+          "type": 0,
+          "uuid": "009A88E1-0139-4E3C-E2D2-0C0A526FF9B9"
+        },
+        "current": 1,
+        "currentHasSystemUUID": false,
+        "directWindowOperations": 0,
+        "lastRecordedStep": "observed:missionControlStablyClosed",
+        "originalCurrent": 1,
+        "phase": "cleaned",
+        "physicalGestureClaimed": false,
+        "process": {
+          "exit": 0,
+          "log": "ci-workspace-cleanup.log",
+          "status": "PASS",
+          "stderr": "ci-workspace-cleanup.stderr.log"
+        },
+        "qualificationGranted": false,
+        "schema": 1,
+        "status": "READY",
+        "systemInputs": 11
+      },
+      "fixtureCleanup": [
+        {
+          "birth": 1796292872258050,
+          "command": "ownedWindowQuit",
+          "directory": "/Users/runner/work/_temp/native-split-control/runtime/cohort-1/FixtureB",
+          "exit": 0,
+          "pid": 4314
+        },
+        {
+          "birth": 1796292870326574,
+          "command": "ownedWindowQuit",
+          "directory": "/Users/runner/work/_temp/native-split-control/runtime/cohort-1/FixtureA",
+          "exit": 0,
+          "pid": 4301
+        }
+      ],
+      "reason": "nativePairAndOriginalReturnObserved",
+      "environment": {
+        "exactTarget": false,
+        "kernelBuild": "26A434",
+        "sipEnabled": false
+      },
+      "engineCreated": false,
+      "finalObservationCount": 2,
+      "originalInventory": [
+        1,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12
+      ],
+      "originalWindows": [
+        {
+          "attempted": false,
+          "birth": 1796292870326574,
+          "directory": "/Users/runner/work/_temp/native-split-control/runtime/cohort-1/FixtureA",
+          "executable": "/Users/runner/work/_temp/native-split-control/runtime/kit/FixtureA.app/Contents/MacOS/FixtureA",
+          "frame": [
+            120,
+            386,
+            250,
+            202
+          ],
+          "group": "12B509CC-B51E-44AD-BC2D-9608D4C59878",
+          "hidden": false,
+          "index": 0,
+          "lifetime": "31DBA7D6-2F09-4ED7-BE93-3C988049C355",
+          "member": "F41D9821-9959-4E25-9729-49AA7C6A4995",
+          "number": 53,
+          "pid": 4301
+        },
+        {
+          "attempted": false,
+          "birth": 1796292870326574,
+          "directory": "/Users/runner/work/_temp/native-split-control/runtime/cohort-1/FixtureA",
+          "executable": "/Users/runner/work/_temp/native-split-control/runtime/kit/FixtureA.app/Contents/MacOS/FixtureA",
+          "frame": [
+            400,
+            386,
+            250,
+            202
+          ],
+          "group": "847CC165-DF73-4E57-806A-8F29D5F80907",
+          "hidden": false,
+          "index": 1,
+          "lifetime": "EACAC5A2-8294-43B3-9342-595EB20D42E6",
+          "member": "5A4EC1DF-883E-475E-A7C9-29AD6BDC4339",
+          "number": 55,
+          "pid": 4301
+        },
+        {
+          "attempted": false,
+          "birth": 1796292872258050,
+          "directory": "/Users/runner/work/_temp/native-split-control/runtime/cohort-1/FixtureB",
+          "executable": "/Users/runner/work/_temp/native-split-control/runtime/kit/FixtureB.app/Contents/MacOS/FixtureB",
+          "frame": [
+            680,
+            386,
+            250,
+            202
+          ],
+          "group": "1B7DD7D0-1E7C-4981-8A10-03CCA14B374A",
+          "hidden": false,
+          "index": 0,
+          "lifetime": "70F7B4D5-A294-44F0-8613-261FC3031DAA",
+          "member": "7AB0DEA8-5A58-4176-9284-9929AA8C56C6",
+          "number": 56,
+          "pid": 4314
+        }
+      ],
+      "seriesReason": "allPairsAndOriginalsObserved",
+      "replay": {
+        "nonce": "2cc00a94-0cd9-4f83-b8c9-ab37c4b9384c",
+        "owners": [
+          [
+            4301,
+            1796292870326574
+          ],
+          [
+            4314,
+            1796292872258050
+          ]
+        ],
+        "nativeWorkerCreated": false,
+        "loanUUID": "009a88e1-0139-4e3c-e2d2-0c0a526ff9b9",
+        "originalCurrent": 1,
+        "pairs": 1,
+        "returned": true
+      }
+    },
+    {
+      "ordinal": 2,
+      "requestedPairs": 1,
+      "status": "OBSERVED",
+      "pairs": [
+        {
+          "ordinal": 1,
+          "status": "OBSERVED",
+          "home": 20,
+          "native": 21,
+          "reason": "nativePairObserved",
+          "pairReads": [
+            {
+              "current": 21,
+              "currentCount": 1,
+              "frames": [
+                [
+                  0,
+                  0,
+                  510,
+                  768
+                ],
+                [
+                  522,
+                  13,
+                  496,
+                  754
+                ]
+              ],
+              "numbers": [
+                137,
+                139
+              ],
+              "same": true,
+              "screen": [
+                0,
+                0,
+                1024,
+                768
+              ],
+              "space": 21,
+              "uptime": 299.94368275,
+              "verified": true
+            },
+            {
+              "current": 21,
+              "currentCount": 1,
+              "frames": [
+                [
+                  0,
+                  0,
+                  510,
+                  768
+                ],
+                [
+                  522,
+                  0,
+                  502,
+                  768
+                ]
+              ],
+              "numbers": [
+                137,
+                139
+              ],
+              "same": true,
+              "screen": [
+                0,
+                0,
+                1024,
+                768
+              ],
+              "space": 21,
+              "uptime": 300.080087375,
+              "verified": true
+            }
+          ],
+          "sourceOriginalBeforeTile": true,
+          "siblingOriginalBeforeTile": true,
+          "visit": "systemMissionControlOriginalFullscreenTileAXPress",
+          "visitArrived": true,
+          "systemVisitReads": 2,
+          "controllerVisitReads": 2,
+          "exitRequests": [
+            {
+              "number": 137,
+              "acknowledged": true,
+              "returned": true,
+              "returnedReads": 2
+            },
+            {
+              "number": 139,
+              "acknowledged": true,
+              "returned": true,
+              "returnedReads": 2
+            }
+          ],
+          "boundary": {
+            "opening": [
+              {
+                "start": 288.57778558333337,
+                "end": 288.58098033333334,
+                "current": 20,
+                "inventoryBefore": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  20
+                ],
+                "inventoryAfter": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  20
+                ],
+                "verified": true,
+                "windows": [
+                  {
+                    "number": 137,
+                    "pid": 4931,
+                    "birth": 1796292900109111,
+                    "sameOriginalAX": true,
+                    "windowSpace": 20,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 139,
+                    "pid": 4931,
+                    "birth": 1796292900109111,
+                    "sameOriginalAX": true,
+                    "windowSpace": 20,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 142,
+                    "pid": 4996,
+                    "birth": 1796292900942084,
+                    "sameOriginalAX": true,
+                    "windowSpace": 20,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  }
+                ]
+              },
+              {
+                "start": 288.64618808333336,
+                "end": 288.65181025000004,
+                "current": 20,
+                "inventoryBefore": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  20
+                ],
+                "inventoryAfter": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  20
+                ],
+                "verified": true,
+                "windows": [
+                  {
+                    "number": 137,
+                    "pid": 4931,
+                    "birth": 1796292900109111,
+                    "sameOriginalAX": true,
+                    "windowSpace": 20,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 139,
+                    "pid": 4931,
+                    "birth": 1796292900109111,
+                    "sameOriginalAX": true,
+                    "windowSpace": 20,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 142,
+                    "pid": 4996,
+                    "birth": 1796292900942084,
+                    "sameOriginalAX": true,
+                    "windowSpace": 20,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  }
+                ]
+              }
+            ],
+            "closing": [
+              {
+                "start": 303.64549708333334,
+                "end": 303.65164404166666,
+                "current": 20,
+                "inventoryBefore": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  20
+                ],
+                "inventoryAfter": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  20
+                ],
+                "verified": true,
+                "windows": [
+                  {
+                    "number": 137,
+                    "pid": 4931,
+                    "birth": 1796292900109111,
+                    "sameOriginalAX": true,
+                    "windowSpace": 20,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 139,
+                    "pid": 4931,
+                    "birth": 1796292900109111,
+                    "sameOriginalAX": true,
+                    "windowSpace": 20,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 142,
+                    "pid": 4996,
+                    "birth": 1796292900942084,
+                    "sameOriginalAX": true,
+                    "windowSpace": 20,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  }
+                ]
+              },
+              {
+                "start": 303.772033625,
+                "end": 303.77844045833336,
+                "current": 20,
+                "inventoryBefore": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  20
+                ],
+                "inventoryAfter": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  20
+                ],
+                "verified": true,
+                "windows": [
+                  {
+                    "number": 137,
+                    "pid": 4931,
+                    "birth": 1796292900109111,
+                    "sameOriginalAX": true,
+                    "windowSpace": 20,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 139,
+                    "pid": 4931,
+                    "birth": 1796292900109111,
+                    "sameOriginalAX": true,
+                    "windowSpace": 20,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 142,
+                    "pid": 4996,
+                    "birth": 1796292900942084,
+                    "sameOriginalAX": true,
+                    "windowSpace": 20,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "cohortResult": "OBSERVED",
+      "ciWorkspacePreparation": {
+        "cleanup": false,
+        "created": {
+          "id": 20,
+          "type": 0,
+          "uuid": "3B890190-8186-94E8-596B-566EE8479908"
+        },
+        "current": 20,
+        "currentHasSystemUUID": true,
+        "directWindowOperations": 0,
+        "lastRecordedStep": "observed:missionControlStablyClosedAtEntry",
+        "originalCurrent": 1,
+        "phase": "readyCreated",
+        "physicalGestureClaimed": false,
+        "process": {
+          "exit": 0,
+          "log": "ci-workspace-prepare.log",
+          "status": "PASS",
+          "stderr": "ci-workspace-prepare.stderr.log"
+        },
+        "qualificationGranted": false,
+        "schema": 1,
+        "status": "READY",
+        "systemInputs": 6
+      },
+      "ciWorkspaceCleanup": {
+        "cleanup": true,
+        "created": {
+          "id": 20,
+          "type": 0,
+          "uuid": "3B890190-8186-94E8-596B-566EE8479908"
+        },
+        "current": 1,
+        "currentHasSystemUUID": false,
+        "directWindowOperations": 0,
+        "lastRecordedStep": "observed:missionControlStablyClosed",
+        "originalCurrent": 1,
+        "phase": "cleaned",
+        "physicalGestureClaimed": false,
+        "process": {
+          "exit": 0,
+          "log": "ci-workspace-cleanup.log",
+          "status": "PASS",
+          "stderr": "ci-workspace-cleanup.stderr.log"
+        },
+        "qualificationGranted": false,
+        "schema": 1,
+        "status": "READY",
+        "systemInputs": 11
+      },
+      "fixtureCleanup": [
+        {
+          "birth": 1796292900942084,
+          "command": "ownedWindowQuit",
+          "directory": "/Users/runner/work/_temp/native-split-control/runtime/cohort-2/FixtureB",
+          "exit": 0,
+          "pid": 4996
+        },
+        {
+          "birth": 1796292900109111,
+          "command": "ownedWindowQuit",
+          "directory": "/Users/runner/work/_temp/native-split-control/runtime/cohort-2/FixtureA",
+          "exit": 0,
+          "pid": 4931
+        }
+      ],
+      "reason": "nativePairAndOriginalReturnObserved",
+      "environment": {
+        "exactTarget": false,
+        "kernelBuild": "26A434",
+        "sipEnabled": false
+      },
+      "engineCreated": false,
+      "finalObservationCount": 2,
+      "originalInventory": [
+        1,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        20
+      ],
+      "originalWindows": [
+        {
+          "attempted": false,
+          "birth": 1796292900109111,
+          "directory": "/Users/runner/work/_temp/native-split-control/runtime/cohort-2/FixtureA",
+          "executable": "/Users/runner/work/_temp/native-split-control/runtime/kit/FixtureA.app/Contents/MacOS/FixtureA",
+          "frame": [
+            120,
+            386,
+            250,
+            202
+          ],
+          "group": "592B59E7-259D-4096-8029-CE4EB65A7F98",
+          "hidden": false,
+          "index": 0,
+          "lifetime": "6F72AA07-00D5-423B-B25E-329FB6AB14CF",
+          "member": "4B029D03-5A0F-461A-9222-2D526C36F95C",
+          "number": 137,
+          "pid": 4931
+        },
+        {
+          "attempted": false,
+          "birth": 1796292900109111,
+          "directory": "/Users/runner/work/_temp/native-split-control/runtime/cohort-2/FixtureA",
+          "executable": "/Users/runner/work/_temp/native-split-control/runtime/kit/FixtureA.app/Contents/MacOS/FixtureA",
+          "frame": [
+            400,
+            386,
+            250,
+            202
+          ],
+          "group": "9DB1654B-1065-4B15-8CC5-F32F44571F87",
+          "hidden": false,
+          "index": 1,
+          "lifetime": "081B1D80-2F8B-4FC0-BA6C-F33E7F40E7F0",
+          "member": "A09ACA14-2698-4FE3-97F0-61E6A7E694D2",
+          "number": 139,
+          "pid": 4931
+        },
+        {
+          "attempted": false,
+          "birth": 1796292900942084,
+          "directory": "/Users/runner/work/_temp/native-split-control/runtime/cohort-2/FixtureB",
+          "executable": "/Users/runner/work/_temp/native-split-control/runtime/kit/FixtureB.app/Contents/MacOS/FixtureB",
+          "frame": [
+            680,
+            386,
+            250,
+            202
+          ],
+          "group": "B7BC3A6E-F181-4277-9978-B9DFABA5E8C4",
+          "hidden": false,
+          "index": 0,
+          "lifetime": "47548BD3-1B8D-4B48-B7E3-C66B759A75EA",
+          "member": "61CAEBDB-C38E-4EC2-AB3B-00F740714DA3",
+          "number": 142,
+          "pid": 4996
+        }
+      ],
+      "seriesReason": "allPairsAndOriginalsObserved",
+      "replay": {
+        "nonce": "1101ac25-a288-4aae-a8b3-b8c93192ec6b",
+        "owners": [
+          [
+            4931,
+            1796292900109111
+          ],
+          [
+            4996,
+            1796292900942084
+          ]
+        ],
+        "nativeWorkerCreated": false,
+        "loanUUID": "3b890190-8186-94e8-596b-566ee8479908",
+        "originalCurrent": 1,
+        "pairs": 1,
+        "returned": true
+      }
+    },
+    {
+      "ordinal": 3,
+      "requestedPairs": 2,
+      "status": "OBSERVED",
+      "pairs": [
+        {
+          "ordinal": 1,
+          "status": "OBSERVED",
+          "home": 28,
+          "native": 29,
+          "reason": "nativePairObserved",
+          "pairReads": [
+            {
+              "current": 29,
+              "currentCount": 1,
+              "frames": [
+                [
+                  0,
+                  0,
+                  510,
+                  768
+                ],
+                [
+                  522,
+                  0,
+                  502,
+                  768
+                ]
+              ],
+              "numbers": [
+                221,
+                223
+              ],
+              "same": true,
+              "screen": [
+                0,
+                0,
+                1024,
+                768
+              ],
+              "space": 29,
+              "uptime": 326.69010429166667,
+              "verified": true
+            },
+            {
+              "current": 29,
+              "currentCount": 1,
+              "frames": [
+                [
+                  0,
+                  0,
+                  510,
+                  768
+                ],
+                [
+                  522,
+                  0,
+                  502,
+                  768
+                ]
+              ],
+              "numbers": [
+                221,
+                223
+              ],
+              "same": true,
+              "screen": [
+                0,
+                0,
+                1024,
+                768
+              ],
+              "space": 29,
+              "uptime": 326.94719929166666,
+              "verified": true
+            }
+          ],
+          "sourceOriginalBeforeTile": true,
+          "siblingOriginalBeforeTile": true,
+          "visit": "systemMissionControlOriginalFullscreenTileAXPress",
+          "visitArrived": true,
+          "systemVisitReads": 2,
+          "controllerVisitReads": 2,
+          "exitRequests": [
+            {
+              "number": 221,
+              "acknowledged": true,
+              "returned": true,
+              "returnedReads": 2
+            },
+            {
+              "number": 223,
+              "acknowledged": true,
+              "returned": true,
+              "returnedReads": 2
+            }
+          ],
+          "boundary": {
+            "opening": [
+              {
+                "start": 314.09046758333335,
+                "end": 314.097886125,
+                "current": 28,
+                "inventoryBefore": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  28
+                ],
+                "inventoryAfter": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  28
+                ],
+                "verified": true,
+                "windows": [
+                  {
+                    "number": 221,
+                    "pid": 5545,
+                    "birth": 1796292926275702,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 223,
+                    "pid": 5545,
+                    "birth": 1796292926275702,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 226,
+                    "pid": 5602,
+                    "birth": 1796292926889473,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  }
+                ]
+              },
+              {
+                "start": 314.21209650000003,
+                "end": 314.21789029166666,
+                "current": 28,
+                "inventoryBefore": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  28
+                ],
+                "inventoryAfter": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  28
+                ],
+                "verified": true,
+                "windows": [
+                  {
+                    "number": 221,
+                    "pid": 5545,
+                    "birth": 1796292926275702,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 223,
+                    "pid": 5545,
+                    "birth": 1796292926275702,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 226,
+                    "pid": 5602,
+                    "birth": 1796292926889473,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  }
+                ]
+              }
+            ],
+            "closing": [
+              {
+                "start": 333.8143170416667,
+                "end": 333.82871400000005,
+                "current": 28,
+                "inventoryBefore": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  28
+                ],
+                "inventoryAfter": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  28
+                ],
+                "verified": true,
+                "windows": [
+                  {
+                    "number": 221,
+                    "pid": 5545,
+                    "birth": 1796292926275702,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 223,
+                    "pid": 5545,
+                    "birth": 1796292926275702,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 226,
+                    "pid": 5602,
+                    "birth": 1796292926889473,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  }
+                ]
+              },
+              {
+                "start": 333.92861500000004,
+                "end": 333.9378781666667,
+                "current": 28,
+                "inventoryBefore": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  28
+                ],
+                "inventoryAfter": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  28
+                ],
+                "verified": true,
+                "windows": [
+                  {
+                    "number": 221,
+                    "pid": 5545,
+                    "birth": 1796292926275702,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 223,
+                    "pid": 5545,
+                    "birth": 1796292926275702,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 226,
+                    "pid": 5602,
+                    "birth": 1796292926889473,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "ordinal": 2,
+          "status": "OBSERVED",
+          "home": 28,
+          "native": 36,
+          "reason": "nativePairObserved",
+          "pairReads": [
+            {
+              "current": 36,
+              "currentCount": 1,
+              "frames": [
+                [
+                  0,
+                  0,
+                  510,
+                  768
+                ],
+                [
+                  522,
+                  0,
+                  502,
+                  768
+                ]
+              ],
+              "numbers": [
+                221,
+                223
+              ],
+              "same": true,
+              "screen": [
+                0,
+                0,
+                1024,
+                768
+              ],
+              "space": 36,
+              "uptime": 338.89400904166666,
+              "verified": true
+            },
+            {
+              "current": 36,
+              "currentCount": 1,
+              "frames": [
+                [
+                  0,
+                  0,
+                  510,
+                  768
+                ],
+                [
+                  522,
+                  0,
+                  502,
+                  768
+                ]
+              ],
+              "numbers": [
+                221,
+                223
+              ],
+              "same": true,
+              "screen": [
+                0,
+                0,
+                1024,
+                768
+              ],
+              "space": 36,
+              "uptime": 339.00900070833336,
+              "verified": true
+            }
+          ],
+          "sourceOriginalBeforeTile": true,
+          "siblingOriginalBeforeTile": true,
+          "visit": "systemMissionControlOriginalFullscreenTileAXPress",
+          "visitArrived": true,
+          "systemVisitReads": 2,
+          "controllerVisitReads": 2,
+          "exitRequests": [
+            {
+              "number": 221,
+              "acknowledged": true,
+              "returned": true,
+              "returnedReads": 2
+            },
+            {
+              "number": 223,
+              "acknowledged": true,
+              "returned": true,
+              "returnedReads": 2
+            }
+          ],
+          "boundary": {
+            "opening": [
+              {
+                "start": 333.943106,
+                "end": 333.95062329166666,
+                "current": 28,
+                "inventoryBefore": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  28
+                ],
+                "inventoryAfter": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  28
+                ],
+                "verified": true,
+                "windows": [
+                  {
+                    "number": 221,
+                    "pid": 5545,
+                    "birth": 1796292926275702,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 223,
+                    "pid": 5545,
+                    "birth": 1796292926275702,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 226,
+                    "pid": 5602,
+                    "birth": 1796292926889473,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  }
+                ]
+              },
+              {
+                "start": 334.0272267916667,
+                "end": 334.0396086666667,
+                "current": 28,
+                "inventoryBefore": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  28
+                ],
+                "inventoryAfter": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  28
+                ],
+                "verified": true,
+                "windows": [
+                  {
+                    "number": 221,
+                    "pid": 5545,
+                    "birth": 1796292926275702,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 223,
+                    "pid": 5545,
+                    "birth": 1796292926275702,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 226,
+                    "pid": 5602,
+                    "birth": 1796292926889473,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  }
+                ]
+              }
+            ],
+            "closing": [
+              {
+                "start": 342.79300216666667,
+                "end": 342.8042677916667,
+                "current": 28,
+                "inventoryBefore": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  28
+                ],
+                "inventoryAfter": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  28
+                ],
+                "verified": true,
+                "windows": [
+                  {
+                    "number": 221,
+                    "pid": 5545,
+                    "birth": 1796292926275702,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 223,
+                    "pid": 5545,
+                    "birth": 1796292926275702,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 226,
+                    "pid": 5602,
+                    "birth": 1796292926889473,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  }
+                ]
+              },
+              {
+                "start": 342.88093258333333,
+                "end": 342.88860704166666,
+                "current": 28,
+                "inventoryBefore": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  28
+                ],
+                "inventoryAfter": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7,
+                  9,
+                  10,
+                  11,
+                  28
+                ],
+                "verified": true,
+                "windows": [
+                  {
+                    "number": 221,
+                    "pid": 5545,
+                    "birth": 1796292926275702,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      120,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 223,
+                    "pid": 5545,
+                    "birth": 1796292926275702,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      400,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  },
+                  {
+                    "number": 226,
+                    "pid": 5602,
+                    "birth": 1796292926889473,
+                    "sameOriginalAX": true,
+                    "windowSpace": 28,
+                    "spaceContainsWindow": true,
+                    "windowSpaceCount": 1,
+                    "onScreen": 1,
+                    "axMinimized": false,
+                    "axFullscreen": false,
+                    "observedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "expectedFrame": [
+                      680,
+                      386,
+                      250,
+                      202
+                    ],
+                    "verified": true
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "cohortResult": "OBSERVED",
+      "ciWorkspacePreparation": {
+        "cleanup": false,
+        "created": {
+          "id": 28,
+          "type": 0,
+          "uuid": "B58E578F-A3F1-CA41-7CF8-7256807389F4"
+        },
+        "current": 28,
+        "currentHasSystemUUID": true,
+        "directWindowOperations": 0,
+        "lastRecordedStep": "observed:missionControlStablyClosedAtEntry",
+        "originalCurrent": 1,
+        "phase": "readyCreated",
+        "physicalGestureClaimed": false,
+        "process": {
+          "exit": 0,
+          "log": "ci-workspace-prepare.log",
+          "status": "PASS",
+          "stderr": "ci-workspace-prepare.stderr.log"
+        },
+        "qualificationGranted": false,
+        "schema": 1,
+        "status": "READY",
+        "systemInputs": 6
+      },
+      "ciWorkspaceCleanup": {
+        "cleanup": true,
+        "created": {
+          "id": 28,
+          "type": 0,
+          "uuid": "B58E578F-A3F1-CA41-7CF8-7256807389F4"
+        },
+        "current": 1,
+        "currentHasSystemUUID": false,
+        "directWindowOperations": 0,
+        "lastRecordedStep": "observed:missionControlStablyClosed",
+        "originalCurrent": 1,
+        "phase": "cleaned",
+        "physicalGestureClaimed": false,
+        "process": {
+          "exit": 0,
+          "log": "ci-workspace-cleanup.log",
+          "status": "PASS",
+          "stderr": "ci-workspace-cleanup.stderr.log"
+        },
+        "qualificationGranted": false,
+        "schema": 1,
+        "status": "READY",
+        "systemInputs": 11
+      },
+      "fixtureCleanup": [
+        {
+          "birth": 1796292926889473,
+          "command": "ownedWindowQuit",
+          "directory": "/Users/runner/work/_temp/native-split-control/runtime/cohort-3/FixtureB",
+          "exit": 0,
+          "pid": 5602
+        },
+        {
+          "birth": 1796292926275702,
+          "command": "ownedWindowQuit",
+          "directory": "/Users/runner/work/_temp/native-split-control/runtime/cohort-3/FixtureA",
+          "exit": 0,
+          "pid": 5545
+        }
+      ],
+      "reason": "nativePairAndOriginalReturnObserved",
+      "environment": {
+        "exactTarget": false,
+        "kernelBuild": "26A434",
+        "sipEnabled": false
+      },
+      "engineCreated": false,
+      "finalObservationCount": 2,
+      "originalInventory": [
+        1,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        28
+      ],
+      "originalWindows": [
+        {
+          "attempted": false,
+          "birth": 1796292926275702,
+          "directory": "/Users/runner/work/_temp/native-split-control/runtime/cohort-3/FixtureA",
+          "executable": "/Users/runner/work/_temp/native-split-control/runtime/kit/FixtureA.app/Contents/MacOS/FixtureA",
+          "frame": [
+            120,
+            386,
+            250,
+            202
+          ],
+          "group": "D284ACF2-B66C-4978-A205-1071D769192A",
+          "hidden": false,
+          "index": 0,
+          "lifetime": "33EEBD1B-932C-45EA-80BB-441F3573D714",
+          "member": "96428CAB-E478-476C-A3C7-8E5FCCE28A4B",
+          "number": 221,
+          "pid": 5545
+        },
+        {
+          "attempted": false,
+          "birth": 1796292926275702,
+          "directory": "/Users/runner/work/_temp/native-split-control/runtime/cohort-3/FixtureA",
+          "executable": "/Users/runner/work/_temp/native-split-control/runtime/kit/FixtureA.app/Contents/MacOS/FixtureA",
+          "frame": [
+            400,
+            386,
+            250,
+            202
+          ],
+          "group": "3C90BAC8-9C6D-4FF7-9640-70C55C2A9DDE",
+          "hidden": false,
+          "index": 1,
+          "lifetime": "C5999637-0CC5-409A-8885-5ABAD78D1C38",
+          "member": "DA53D7BF-A734-4ADF-AEA7-D24182C1C021",
+          "number": 223,
+          "pid": 5545
+        },
+        {
+          "attempted": false,
+          "birth": 1796292926889473,
+          "directory": "/Users/runner/work/_temp/native-split-control/runtime/cohort-3/FixtureB",
+          "executable": "/Users/runner/work/_temp/native-split-control/runtime/kit/FixtureB.app/Contents/MacOS/FixtureB",
+          "frame": [
+            680,
+            386,
+            250,
+            202
+          ],
+          "group": "4B514E69-2D16-413B-A204-FED735917BC1",
+          "hidden": false,
+          "index": 0,
+          "lifetime": "26E27208-CAEE-4797-A9D1-25EA4579FEB0",
+          "member": "BBC0482E-3AC2-4329-9816-2AFBD9F40B4F",
+          "number": 226,
+          "pid": 5602
+        }
+      ],
+      "seriesReason": "allPairsAndOriginalsObserved",
+      "replay": {
+        "nonce": "039abc2b-0088-4951-8fa6-d83db3f2a901",
+        "owners": [
+          [
+            5545,
+            1796292926275702
+          ],
+          [
+            5602,
+            1796292926889473
+          ]
+        ],
+        "nativeWorkerCreated": false,
+        "loanUUID": "b58e578f-a3f1-ca41-7cf8-7256807389f4",
+        "originalCurrent": 1,
+        "pairs": 2,
+        "returned": true
+      }
+    }
+  ],
+  "replayedCohorts": 3
+}

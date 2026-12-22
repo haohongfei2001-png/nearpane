@@ -1,0 +1,9 @@
+{
+  "source": "https://nearpane.com/updates/nearpane/appcast.xml",
+  "originalSHA256": "99445c89e852e7d2768b9eb5472724d8391a3883e7820ebc1eb837f522f0b05e",
+  "signedByteCount": 1198,
+  "signedSHA256": "7cffc5a1e336bc8e5a06c5af8becae1d1b23e36c920876e3ef2db147b7bb2f88",
+  "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+  "ed25519VerifyExit": 0,
+  "verifier": "scripts/acceptance/r4-install-readback.swift --verify-ed25519"
+}

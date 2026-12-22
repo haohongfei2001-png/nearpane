@@ -1,0 +1,55 @@
+{
+  "base": "bfbef9102d5edd5fe235aa8aff0b8afa49200240",
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--jobs",
+    "4",
+    "--filter",
+    "SpaceInventory|DesktopOverviewReader",
+    "--xunit-output",
+    "/tmp/nearpane-pr16-perf-ci.xml"
+  ],
+  "exitCode": 0,
+  "elapsedSeconds": 130.20169591903687,
+  "files": [
+    {
+      "path": "Sources/CReadOnlySpaces/ReadOnlySpaces.c",
+      "sha256": "ab4db43cf3fd8006f6e51890a0ae9e74b0a88b33fcb912bae731d3153b72bc77",
+      "matchesAfter": true
+    },
+    {
+      "path": "Sources/CReadOnlySpaces/include/ReadOnlySpaces.h",
+      "sha256": "4699ef6e5ae8addea93f71e1c74233215447e0c1f9609f30b065a0de156ee3ad",
+      "matchesAfter": true
+    },
+    {
+      "path": "Sources/NearpaneDesktopReader/Reader.swift",
+      "sha256": "68dccee9bae3bd5b7d89b05eb2361263c32e7ff7d0d24a823e5a52e4b7a3085c",
+      "matchesAfter": true
+    },
+    {
+      "path": "Sources/NearpaneDesktopReader/OverviewReaderService.swift",
+      "sha256": "fa138ada8b10a204e96ae92acbe3e6cd770c8bc64cc3b4ba886b5f50e04d102c",
+      "matchesAfter": true
+    },
+    {
+      "path": "Tests/NearpaneDesktopReaderTests/SpaceInventoryOnscreenNumbersTests.swift",
+      "sha256": "d5ab5f0278e50874a1030b33f7dcf279f694a4f365039f80cb5ac1d5b979c4b9",
+      "matchesAfter": true
+    },
+    {
+      "path": "scripts/acceptance/independent-stage/ci-workspace.swift",
+      "sha256": "cf1a9e44c169857c07cb53fd360d9728c5fad1874481a2ed0b271d29d2057fbc",
+      "matchesAfter": true
+    }
+  ],
+  "counts": {
+    "tests": 25,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "xmlSHA256": "816e73a5913d9d52fe5e49f0e1a477d73d12f6811aaba16b7db8c139b6fb1625",
+  "logSHA256": "11aaafb3b7077ce71c512d4e2a8a140ffc7063a380aaef911cf5cc48aac53b21"
+}

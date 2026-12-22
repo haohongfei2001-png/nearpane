@@ -1,0 +1,43 @@
+{
+  "suiteRuns": [
+    {
+      "check": "minimized-host",
+      "sourceCommit": "661b6476417b4186cf109b2f25d2d7ba6fdc609a",
+      "tests": 28,
+      "status": "PASS",
+      "originalSHA256": "3b78071a54b3e2a783619da34686199bdfef39aa0f004ffbf55bdbef736e6bd3"
+    },
+    {
+      "check": "native",
+      "sourceCommit": "066f0df177622e202d12ec91b6701d3922f3bf56",
+      "tests": 85,
+      "status": "PASS",
+      "originalSHA256": "09aceedc2177e40eb31e1d613dd5a971322ef5f0eae7b35a877ce6eda986dbea"
+    },
+    {
+      "check": "integration",
+      "sourceCommit": "066f0df177622e202d12ec91b6701d3922f3bf56",
+      "tests": 54,
+      "status": "PASS",
+      "originalSHA256": "d791c75283cee25ff94c8f47f1eb60c03a353f4197bafbb090b33c06e78b4cc0",
+      "file": "integration.xml.gz"
+    },
+    {
+      "check": "module-worker",
+      "sourceCommit": "678409db7dcfcfb6536b294da6e0b9c3a318d3a7",
+      "tests": 43,
+      "status": "PASS",
+      "originalSHA256": "47107b03f20e7358c714c6cbb7d6547bba1029e5e3671354ea67812b840e3b00",
+      "file": "module-worker.xml.gz"
+    },
+    {
+      "check": "module-navigation",
+      "sourceCommit": "678409db7dcfcfb6536b294da6e0b9c3a318d3a7",
+      "tests": 8,
+      "status": "PASS",
+      "originalSHA256": "fa2176f070730af2bc021397a8837f2b1d3834691ec4e86e27a96b26b11f1047",
+      "file": "module-navigation.xml.gz"
+    }
+  ],
+  "qualificationGranted": false
+}

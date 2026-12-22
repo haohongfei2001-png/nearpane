@@ -9,7 +9,7 @@ import NearpaneCore
 @MainActor
 @Suite(.serialized)
 struct HiddenWindowTests {
-    @Test func noUsableDisplayOrRestoredHideNeverOrdersFront() async {
+    @Test func noUsableDisplayOrRuntimeWithdrawalNeverOrdersFrontAndSavedCollapseRemainsPlaceable() async {
         _ = NSApplication.shared
         let store = MemoryConfigurationStore()
         let host = HostSession(store: store)
@@ -25,11 +25,22 @@ struct HiddenWindowTests {
         await host.setSurfaceHidden(true)
         host.stop()
         await host.start()
-        #expect(host.configuration.surfaceHidden)
+        #expect(host.configuration.surfaceHidden && !host.configuration.surfaceMinimized)
         controller.place(screens: [removed, screen])
         #expect(controller.hasPlacement)
         controller.presentIfNeeded()
         #expect(controller.window?.frame.width == 240)
+        #expect(controller.window?.isVisible == false)
+        await host.setSurfaceHidden(false)
+        await host.setSurfaceMinimized(true)
+        host.stop()
+        await host.start()
+        #expect(host.configuration.surfaceMinimized && !host.configuration.surfaceHidden)
+        controller.place(screens: [screen])
+        // Placement alone stays hidden. A saved collapse uses the current
+        // selector column, including its real hit areas and edge insets.
+        #expect(controller.hasPlacement)
+        #expect(controller.window?.frame.width == CGFloat(WorkbenchViewport.columnWidth))
         #expect(controller.window?.isVisible == false)
         controller.close()
         host.stop()

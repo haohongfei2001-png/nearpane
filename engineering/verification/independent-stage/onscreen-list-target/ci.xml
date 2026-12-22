@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="25" failures="0" skipped="0" time="2.390868">
+    <testcase classname="NearpaneDesktopReaderTests.SpaceInventoryTests" name="stableStageStripCGDoesNotReplaceTheLogicalWindowFrame()" time="0.003940416" />
+    <testcase classname="NearpaneDesktopReaderTests.SpaceInventoryTests" name="ordinaryCandidatesPreserveDisplayAndUnfilteredRecordOrder()" time="0.004795375" />
+    <testcase classname="NearpaneDesktopReaderTests.SpaceInventoryTests" name="unknownDisplayMalformedCurrentAndReusedIDsRejectInventory()" time="0.004426833" />
+    <testcase classname="NearpaneDesktopReaderTests.SpaceInventoryTests" name="rosterRequiresOrderingIndependentlyOfSpaceMembership()" time="0.004347417" />
+    <testcase classname="NearpaneDesktopReaderTests.SpaceInventoryTests" name="orderingEvidenceNeverConvertsMissingMalformedOrDuplicateNumbersToAbsence()" time="0.004476041" />
+    <testcase classname="NearpaneDesktopReaderTests.SpaceInventoryTests" name="hiddenCatalogueExclusionCannotHideVisibleChangingOrUnmeasuredRows()" time="0.004717375" />
+    <testcase classname="NearpaneDesktopReaderTests.SpaceInventoryTests" name="membershipKeepsMultipleIDsAndEmptyOrInvalidIsUnknown()" time="0.004769583" />
+    <testcase classname="NearpaneDesktopReaderTests.SpaceInventoryTests" name="windowDisplayNeedsStableOwnershipAcrossSamplesAndUnambiguousTies()" time="0.004706875" />
+    <testcase classname="NearpaneDesktopReaderTests.SpaceInventoryTests" name="currentSpaceNeedsAnIndependentWitnessAndExactOrderedMembership()" time="0.004895333" />
+    <testcase classname="NearpaneDesktopReaderTests.SpaceInventoryTests" name="hiddenCatalogueExclusionNeedsBothDirectionsOutsideEveryManagedSpace()" time="0.004977625" />
+    <testcase classname="NearpaneDesktopReaderTests.SpaceInventoryTests" name="unplacedSurfaceNeedsTwoEmptyInclusiveReadsAndCompleteNegativeOrdering()" time="0.00434525" />
+    <testcase classname="NearpaneDesktopReaderTests.SpaceInventoryTests" name="onlyValidatedOrdinaryUUIDsCanIdentifyARecordAcrossVisits()" time="0.004466417" />
+    <testcase classname="NearpaneDesktopReaderTests.SpaceInventoryTests" name="absentAppKitNumberNeedsBothSpaceDirectionsAndExactSurfaceOwner()" time="0.005312709" />
+    <testcase classname="NearpaneDesktopReaderTests.SpaceInventoryOnscreenNumbersTests" name="partialAndMalformedListsNeverBecomeEmptyOrPartialEvidence()" time="0.015276833" />
+    <testcase classname="NearpaneDesktopReaderTests.SpaceInventoryOnscreenNumbersTests" name="completeFreshListIsRequiredBeforeNegativeVisibilityEvidence()" time="0.004194458" />
+    <testcase classname="NearpaneCoreTests.DesktopFullscreenObservationTests" name="independentAXFlagDistinguishesFillFromFullscreenEvenWithoutTitlesOrSpaceInventory()" time="0.005168416" />
+    <testcase classname="NearpaneUITests.DesktopOverviewReaderTests" name="changedExecutableCannotStartANewReader()" time="0.300943333" />
+    <testcase classname="NearpaneUITests.DesktopOverviewReaderTests" name="timeoutReapsChildAndDoesNotReturnAnyLateResponse()" time="1.64204875" />
+    <testcase classname="NearpaneUITests.DesktopOverviewReaderTests" name="malformedFrameCannotBeConsumedByTheNextRequest(_:)" time="1.601990334" />
+    <testcase classname="NearpaneUITests.DesktopOverviewReaderTests" name="invalidSnapshotInvalidatesTheChannelEvenWhenFramingIsCorrect()" time="2.084039917" />
+    <testcase classname="NearpaneUITests.DesktopOverviewReaderTests" name="cancellationDoesNotBlockTheMainActorAndReapsItsExactChild()" time="1.601418042" />
+    <testcase classname="NearpaneUITests.DesktopOverviewReaderTests" name="unusedFeedReleasesItsChildAndTheNextReadStartsCleanly()" time="2.092732833" />
+    <testcase classname="NearpaneUITests.DesktopOverviewReaderTests" name="cancelledQueuedReadCannotRetireTheSuccessfulPredecessorsChild()" time="2.389055333" />
+    <testcase classname="NearpaneUITests.DesktopOverviewReaderTests" name="anotherFeedUsesANewChildAndRetiresThePreviousOne()" time="1.925254541" />
+    <testcase classname="NearpaneUITests.DesktopOverviewReaderTests" name="repeatedRequestsReuseOneChildAndPreserveDistinctFragmentedReplies()" time="2.23630975" />
+  </testsuite>
+</testsuites>

@@ -1,0 +1,414 @@
+{
+  "source": "646e9114b230d7f98ae834d0cadeb1940baf88e9",
+  "run": 47108391074,
+  "job": 144260217721,
+  "artifact": 15722606675,
+  "scope": "Single existing full engineering Host run. No controlled version comparison. No signed build 108 or physical Mac qualification.",
+  "inputFiles": {
+    "47108391074/full/independent-runtime/runtime/product/product-result.json": "6e262e64f8ce5dd2567616e866e7645af26a50a9a870dee28047317134331a2b",
+    "47108391074/full/independent-runtime/runtime/product.stderr.log": "10b0aeff3bf39aa6ae9df70b26003a467d515bcd40c8a5914e74354cc2d78679"
+  },
+  "all22": {
+    "feedbackPresented": {
+      "observed": 0,
+      "total": 22,
+      "medianMS": null
+    },
+    "firstWindowChangeObserved": {
+      "observed": 19,
+      "total": 22,
+      "medianMS": 359.594
+    },
+    "targetGroupUsableObserved": {
+      "observed": 22,
+      "total": 22,
+      "medianMS": 961.442
+    },
+    "completePhysicalConfirmation": {
+      "observed": 22,
+      "total": 22,
+      "medianMS": 1040.303
+    },
+    "transactionTaskFinished": {
+      "observed": 22,
+      "total": 22,
+      "medianMS": 1199.879
+    },
+    "retainedActivityFinished": {
+      "observed": 22,
+      "total": 22,
+      "medianMS": 1199.581
+    },
+    "transactionWorkFinished": {
+      "observed": 22,
+      "total": 22,
+      "medianMS": 1199.879
+    },
+    "inputQueueWait": {
+      "observed": 22,
+      "total": 22,
+      "medianMS": 8.43
+    }
+  },
+  "warmSingletonCycles1Through9": {
+    "feedbackPresented": {
+      "observed": 0,
+      "total": 9,
+      "medianMS": null
+    },
+    "firstWindowChangeObserved": {
+      "observed": 9,
+      "total": 9,
+      "medianMS": 399.121
+    },
+    "targetGroupUsableObserved": {
+      "observed": 9,
+      "total": 9,
+      "medianMS": 989.582
+    },
+    "completePhysicalConfirmation": {
+      "observed": 9,
+      "total": 9,
+      "medianMS": 1075.507
+    },
+    "transactionTaskFinished": {
+      "observed": 9,
+      "total": 9,
+      "medianMS": 1218.902
+    },
+    "retainedActivityFinished": {
+      "observed": 9,
+      "total": 9,
+      "medianMS": 1218.775
+    },
+    "transactionWorkFinished": {
+      "observed": 9,
+      "total": 9,
+      "medianMS": 1218.902
+    },
+    "inputQueueWait": {
+      "observed": 9,
+      "total": 9,
+      "medianMS": 9.273
+    }
+  },
+  "byInput": [
+    {
+      "step": "singletonCycle/0",
+      "selection": "AF1B2FAB-CA25-45E6-BBFE-4385796C91E2",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 1810.522,
+        "targetGroupUsableObserved": 2023.875,
+        "completePhysicalConfirmation": 2092.799,
+        "transactionTaskFinished": 2256.019,
+        "retainedActivityFinished": 2255.901,
+        "transactionWorkFinished": 2256.019,
+        "inputQueueWait": 4.253
+      }
+    },
+    {
+      "step": "singletonCycle/1",
+      "selection": "A3C31DD8-4DBA-47DA-B898-D3DDBDF0E393",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 399.121,
+        "targetGroupUsableObserved": 1009.921,
+        "completePhysicalConfirmation": 1082.668,
+        "transactionTaskFinished": 1355.523,
+        "retainedActivityFinished": 1355.403,
+        "transactionWorkFinished": 1355.523,
+        "inputQueueWait": 9.273
+      }
+    },
+    {
+      "step": "singletonCycle/2",
+      "selection": "214FAA60-E62B-41B0-A7B0-D32C5B43CCCB",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 421.147,
+        "targetGroupUsableObserved": 1124.776,
+        "completePhysicalConfirmation": 1190.109,
+        "transactionTaskFinished": 1296.42,
+        "retainedActivityFinished": 1296.3,
+        "transactionWorkFinished": 1296.42,
+        "inputQueueWait": 21.18
+      }
+    },
+    {
+      "step": "singletonCycle/3",
+      "selection": "0D25D4E0-4730-433B-801B-172BEFC9AA1B",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 322.254,
+        "targetGroupUsableObserved": 871.268,
+        "completePhysicalConfirmation": 939.308,
+        "transactionTaskFinished": 1055.608,
+        "retainedActivityFinished": 1055.457,
+        "transactionWorkFinished": 1055.608,
+        "inputQueueWait": 7.511
+      }
+    },
+    {
+      "step": "singletonCycle/4",
+      "selection": "30238B47-6F9F-44E3-9080-33DE7C47BC9C",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 438.479,
+        "targetGroupUsableObserved": 917.601,
+        "completePhysicalConfirmation": 995.74,
+        "transactionTaskFinished": 1072.944,
+        "retainedActivityFinished": 1072.837,
+        "transactionWorkFinished": 1072.944,
+        "inputQueueWait": 7.587
+      }
+    },
+    {
+      "step": "singletonCycle/5",
+      "selection": "3449C37B-7E0E-41B6-934E-FC9025D90250",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 404.764,
+        "targetGroupUsableObserved": 952.469,
+        "completePhysicalConfirmation": 1032.307,
+        "transactionTaskFinished": 1099.734,
+        "retainedActivityFinished": 1099.621,
+        "transactionWorkFinished": 1099.734,
+        "inputQueueWait": 7.999
+      }
+    },
+    {
+      "step": "singletonCycle/6",
+      "selection": "F57ED3FC-E5BF-499E-94AA-29BE05451AAA",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 359.594,
+        "targetGroupUsableObserved": 989.582,
+        "completePhysicalConfirmation": 1075.507,
+        "transactionTaskFinished": 1138.603,
+        "retainedActivityFinished": 1138.5,
+        "transactionWorkFinished": 1138.603,
+        "inputQueueWait": 11.812
+      }
+    },
+    {
+      "step": "singletonCycle/7",
+      "selection": "729C899F-126B-4ECC-840B-C4A76433BB25",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 306.987,
+        "targetGroupUsableObserved": 970.416,
+        "completePhysicalConfirmation": 1048.3,
+        "transactionTaskFinished": 1218.902,
+        "retainedActivityFinished": 1218.775,
+        "transactionWorkFinished": 1218.902,
+        "inputQueueWait": 6.537
+      }
+    },
+    {
+      "step": "singletonCycle/8",
+      "selection": "A9E7DF87-D8A7-4E83-AC4B-831C0E46411F",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 505.509,
+        "targetGroupUsableObserved": 1337.56,
+        "completePhysicalConfirmation": 1440.418,
+        "transactionTaskFinished": 1634.535,
+        "retainedActivityFinished": 1634.405,
+        "transactionWorkFinished": 1634.535,
+        "inputQueueWait": 11.151
+      }
+    },
+    {
+      "step": "singletonCycle/9",
+      "selection": "0EFA1E82-4040-4C1A-A773-51E3C0F45E0D",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 390.996,
+        "targetGroupUsableObserved": 1041.907,
+        "completePhysicalConfirmation": 1106.654,
+        "transactionTaskFinished": 1311.244,
+        "retainedActivityFinished": 1311.12,
+        "transactionWorkFinished": 1311.244,
+        "inputQueueWait": 11.802
+      }
+    },
+    {
+      "step": "leaveCombinedGroup",
+      "selection": "1D77453D-0216-4034-B9E8-5D89DA5BDBE2",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 62.474,
+        "targetGroupUsableObserved": 1744.891,
+        "completePhysicalConfirmation": 1819.244,
+        "transactionTaskFinished": 2066.752,
+        "retainedActivityFinished": 2066.632,
+        "transactionWorkFinished": 2066.752,
+        "inputQueueWait": 8.812
+      }
+    },
+    {
+      "step": "restoreCombinedGroup",
+      "selection": "B7F9C2E3-E4BF-4B45-8B5F-F6D4CE43912A",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 459.081,
+        "targetGroupUsableObserved": 1508.629,
+        "completePhysicalConfirmation": 1588.333,
+        "transactionTaskFinished": 1802.444,
+        "retainedActivityFinished": 1802.074,
+        "transactionWorkFinished": 1802.444,
+        "inputQueueWait": 8.407
+      }
+    },
+    {
+      "step": "exactMemberWithinCombinedGroup",
+      "selection": "D5FD7055-3F8D-423E-A135-D1304AD5C546",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": null,
+        "targetGroupUsableObserved": 746.131,
+        "completePhysicalConfirmation": 834.343,
+        "transactionTaskFinished": 1180.855,
+        "retainedActivityFinished": 1180.387,
+        "transactionWorkFinished": 1180.855,
+        "inputQueueWait": 9.049
+      }
+    },
+    {
+      "step": "holdCombinedForSplit",
+      "selection": "27AABF2F-5A66-4411-88C0-05E07B2717F3",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 432.989,
+        "targetGroupUsableObserved": 1384.626,
+        "completePhysicalConfirmation": 1512.417,
+        "transactionTaskFinished": 1808.173,
+        "retainedActivityFinished": 1808.051,
+        "transactionWorkFinished": 1808.173,
+        "inputQueueWait": 10.946
+      }
+    },
+    {
+      "step": "returnAfterSplit",
+      "selection": "66F6E63B-0A4A-4E45-B006-F9839C902B0E",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 97.781,
+        "targetGroupUsableObserved": 1064.789,
+        "completePhysicalConfirmation": 1159.112,
+        "transactionTaskFinished": 1265.724,
+        "retainedActivityFinished": 1265.629,
+        "transactionWorkFinished": 1265.724,
+        "inputQueueWait": 11.357
+      }
+    },
+    {
+      "step": "yellowButtonRestore",
+      "selection": "41DCB6F8-19EE-40F7-AF8F-8D4C490B90AF",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 21.422,
+        "targetGroupUsableObserved": 848.5,
+        "completePhysicalConfirmation": 921.104,
+        "transactionTaskFinished": 1079.987,
+        "retainedActivityFinished": 1079.823,
+        "transactionWorkFinished": 1079.987,
+        "inputQueueWait": 8.527
+      }
+    },
+    {
+      "step": "beforeDesktopReveal",
+      "selection": "8419BC02-EA1D-42C2-AA7F-787DC27C8443",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": null,
+        "targetGroupUsableObserved": 69.564,
+        "completePhysicalConfirmation": 144.875,
+        "transactionTaskFinished": 319.672,
+        "retainedActivityFinished": 319.573,
+        "transactionWorkFinished": 319.672,
+        "inputQueueWait": 7.273
+      }
+    },
+    {
+      "step": "afterDesktopRevealHeldCard",
+      "selection": "27F99950-0733-4CD7-A84A-0CB4AEE20A81",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 293.152,
+        "targetGroupUsableObserved": 870.805,
+        "completePhysicalConfirmation": 939.889,
+        "transactionTaskFinished": 1007.922,
+        "retainedActivityFinished": 1007.79,
+        "transactionWorkFinished": 1007.922,
+        "inputQueueWait": 7.846
+      }
+    },
+    {
+      "step": "returnAfterDesktopReveal",
+      "selection": "AA375D9A-6373-402C-8BBF-E91748964CC6",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 258.324,
+        "targetGroupUsableObserved": 704.493,
+        "completePhysicalConfirmation": 776.559,
+        "transactionTaskFinished": 846.517,
+        "retainedActivityFinished": 846.398,
+        "transactionWorkFinished": 846.517,
+        "inputQueueWait": 5.656
+      }
+    },
+    {
+      "step": "beforeMissionControl",
+      "selection": "3B3609BB-0294-422B-A52C-8F66740A2A20",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": null,
+        "targetGroupUsableObserved": 49.402,
+        "completePhysicalConfirmation": 119.445,
+        "transactionTaskFinished": 519.4,
+        "retainedActivityFinished": 730.258,
+        "transactionWorkFinished": 730.258,
+        "inputQueueWait": 5.646
+      }
+    },
+    {
+      "step": "beforeFullScreen",
+      "selection": "6E0F1A3F-C001-49DF-A1FB-8E1FC956EF7E",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 37.144,
+        "targetGroupUsableObserved": 37.144,
+        "completePhysicalConfirmation": 111.224,
+        "transactionTaskFinished": 1281.997,
+        "retainedActivityFinished": 1462.005,
+        "transactionWorkFinished": 1462.005,
+        "inputQueueWait": 7.942
+      }
+    },
+    {
+      "step": "beforeNativeSplitView",
+      "selection": "4C23EE1F-189B-40E8-8E34-62B2662AAF8C",
+      "durationMS": {
+        "feedbackPresented": null,
+        "firstWindowChangeObserved": 21.747,
+        "targetGroupUsableObserved": 21.747,
+        "completePhysicalConfirmation": 89.843,
+        "transactionTaskFinished": 826.264,
+        "retainedActivityFinished": 826.151,
+        "transactionWorkFinished": 826.264,
+        "inputQueueWait": 8.453
+      }
+    }
+  ],
+  "meaning": {
+    "feedbackPresented": "Composited feedback frame correlated to this selection. No capture for this run.",
+    "firstWindowChangeObserved": "First changed entry relative to an earlier valid physical sample. Observation time is an upper bound.",
+    "targetGroupUsableObserved": "First complete positive visibility, membership and focus observation.",
+    "completePhysicalConfirmation": "Two full independent positive physical observations.",
+    "transactionTaskFinished": "End of the correlated navigation task.",
+    "retainedActivityFinished": "End of the retained user activity for the same request.",
+    "inputQueueWait": "Admission to actual dequeue for that input. This selected sequence has no rapid-input latency guarantee."
+  }
+}

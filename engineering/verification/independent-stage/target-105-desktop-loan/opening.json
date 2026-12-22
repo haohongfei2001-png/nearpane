@@ -1,0 +1,94 @@
+{
+  "originalDesktop": 4,
+  "stageManagerAtOpening": true,
+  "operations": {
+    "first": {
+      "created": [
+        8018
+      ],
+      "select": [],
+      "restore": {
+        "created": 1,
+        "removed": 1,
+        "allSpaceIDsExact": true,
+        "desktopAndStageTwice": true,
+        "stageSettingWrites": 0,
+        "fixtureLaunches": 0,
+        "originalOpeningFocus": [
+          30208,
+          130813
+        ],
+        "activeFocusBeforeCleanup": [
+          28626,
+          88010
+        ],
+        "activeFocusAfterCleanup": [
+          30208,
+          130813
+        ],
+        "selectionQualification": "NOT_RUN",
+        "confirmedUptimes": [
+          1048898.6734282083,
+          1048898.9399292918
+        ]
+      }
+    },
+    "second": {
+      "created": [
+        8019,
+        8020
+      ],
+      "select": [
+        {
+          "kind": "system-fixture-result",
+          "uptime": 1049005.891533916,
+          "operation": "select",
+          "target": 8020,
+          "reason": "no independently hit-tested system desktop tile point",
+          "overviewCloseAction": "native launcher",
+          "issued": false,
+          "acknowledged": false,
+          "compactOrExpandedStripHeightBeforeHover": 40,
+          "overviewDock": {
+            "executable": "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock",
+            "pid": 697,
+            "appleSignature": true,
+            "birth": 1794786957587871
+          },
+          "overviewDismissed": true,
+          "overviewControlsIdentity": {
+            "dockPID": 697,
+            "ownerPID": 647,
+            "dockBirth": 1794786957587871,
+            "ownerBirth": 1794786957077193,
+            "ownerID": "com.apple.WindowManager"
+          }
+        }
+      ]
+    }
+  },
+  "fixtureWindowsOpened": 0,
+  "physicalThreeFingerMeasurement": "NOT_RUN",
+  "archiveSHA256": "40ed77aeeed3cdbd6842891d3bae61b36200a0f2e9c3aaf87c3e9f9415e76631",
+  "files": {
+    "first/native-before.json": "313ae512094fbd6ca632be8d3b6022b828b073a6f5cdf5d77f0bc7e306e14871",
+    "first/native-final.json": "abfee389ad44b1eb9cdaef9fe49a088a50391d4991737d94e31a389c81666de4",
+    "first/auto-restored.json": "7343897273fe44e1e14076246cb18e7ebc6ce2bc82070ba9f91ff03032e028c9",
+    "first/inactive-return.json": "6767568fa8dbcc93b4bbf0b580f5b5399086c34bcf2034df12bc1ce0306f5392",
+    "first/contract-opening.json": "7e6e468cccb72d77b0f73150c5443baf63b2eb84fb125ca25ac9244239a8995c",
+    "first/rollback-events.jsonl": "787047c916d8b4fa97305ec0cbba61c7662bd053bbcc51baf1aa17049561caee",
+    "first/contract/events.jsonl": "284f104e1893bfdfee1b7f5220ff8b7dd743b7b398dea0b3128f2aaf425a5df9",
+    "first/contract/creation-evidence/8018/remove-reply-265aee5a-f19b-47eb-b9c5-efe6c4a590c2.json": "fe0084e1179da966d8411f3cde5acb8e7b19b15bdba6ce686b02675d9580ca13",
+    "first/contract/creation-evidence/8018/created.json": "8740e8a78d8423bebe29485b95c82c20f59217ca8eb51f6903ab7f40f37f307e",
+    "first/contract/creation-evidence/8018/remove-intent-265aee5a-f19b-47eb-b9c5-efe6c4a590c2.json": "52115a5990e96cc5cf278357f7226be99af24d16c6c6e439965c9df9cc6024d4",
+    "first/contract/creation-evidence/8018/create-intent.json": "9e2cc64dcfa5f0218e7ca5d205f5dd203a7a1c0aaefc25356d19aac8d58a901b",
+    "first/contract/creation-evidence/8018/removed.json": "d1108b3f4ab38697a27e19d4bd2abd70b5352934d286e47c536b7ccd627fd672",
+    "second/native-before.json": "04ed482ad69e902b73d23d68da4a8d2988480b53dae96392d5922eed46ea5143",
+    "second/contract-opening.json": "7e6e468cccb72d77b0f73150c5443baf63b2eb84fb125ca25ac9244239a8995c",
+    "second/contract/events.jsonl": "cac70dc2ab014139490110263f9c6148d2f5c78682835981452f4feb748e2c3a",
+    "second/contract/creation-evidence/8019/created.json": "61f6a0a670041cc25280a5b26e2de61db54fd1454fb2a83d3bdb645bef947a3f",
+    "second/contract/creation-evidence/8019/create-intent.json": "a14b98766ffa7bb639aeeb85b8115128051d2074df71e886a2aebfde82570ae3",
+    "second/contract/creation-evidence/8020/created.json": "b99d3ee67f10ba924df09458f33abca153b40aa2c0eb69ca09a084de41576727",
+    "second/contract/creation-evidence/8020/create-intent.json": "71baeaec5dc6a45e86cdc81cc9dbf8fccd12cf2ff22d8af2543ae4d77f5abbdc"
+  }
+}

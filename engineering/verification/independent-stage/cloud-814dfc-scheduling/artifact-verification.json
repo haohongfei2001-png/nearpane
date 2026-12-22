@@ -1,0 +1,42 @@
+[
+  {
+    "lane": "full",
+    "artifactID": 15312665644,
+    "bytes": 55556592,
+    "sha256": "45dec7125f5ca4b1a9532906dfad465f66f02c2c8d3e7819a0844181eb85f76c",
+    "entries": 489,
+    "headAndRunMatch": true,
+    "officialDigestMatch": true,
+    "zipCRCValid": true
+  },
+  {
+    "lane": "context-full",
+    "artifactID": 15312106865,
+    "bytes": 48057,
+    "sha256": "6c23e946914605c215c642b1755b1a9816f657a2a4c82d4063cda38102261253",
+    "entries": 10,
+    "headAndRunMatch": true,
+    "officialDigestMatch": true,
+    "zipCRCValid": true
+  },
+  {
+    "lane": "fast",
+    "artifactID": 15312077313,
+    "bytes": 26433001,
+    "sha256": "338b7dd5cdc5ffc4a9aae1f7124bae0d91b2f41bd8b3ee207104b929d000f3ad",
+    "entries": 82,
+    "headAndRunMatch": true,
+    "officialDigestMatch": true,
+    "zipCRCValid": true
+  },
+  {
+    "lane": "diag",
+    "artifactID": 15311409524,
+    "bytes": 1521981,
+    "sha256": "4a7635c6439580ac66fefcd535ed51c0482be084f068498e2462038c6ecbd5d0",
+    "entries": 44,
+    "headAndRunMatch": true,
+    "officialDigestMatch": true,
+    "zipCRCValid": true
+  }
+]

@@ -50,6 +50,10 @@ import WindowGeometryCore
     static func packagedReader(overview: Bool = false) -> Read? {
         guard Bundle.main.bundleURL.pathExtension == "app", let expected = Bundle.main.object(forInfoDictionaryKey: "NearpaneDesktopReaderSHA256") as? String,
               expected.count == 64, let executable = readerURL(in: Bundle.main.bundleURL) else { return nil }
+        if overview {
+            let reader = DesktopOverviewReader(executable: executable, expectedHash: expected)
+            return { request in try await reader.read(request) }
+        }
         let integrity = DesktopReaderIntegrity(executable: executable, expectedSHA256: expected)
         return { request in
             try await integrity.verify()

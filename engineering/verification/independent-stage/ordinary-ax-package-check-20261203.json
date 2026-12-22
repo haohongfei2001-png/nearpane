@@ -1,0 +1,28 @@
+{
+  "ciRun": 47108404056,
+  "ciJob": 144260504867,
+  "ciCheckout": "3d1a2f0fdcc1c21429a4b227184a396afdbdc155",
+  "ciResult": "Package verification: AX action outside the verified window focus path",
+  "localTest": "Arm64 Mach-O static disassembly and exact source-action check on two existing engineering helpers. No process launch.",
+  "localHelpers": [
+    {
+      "configuration": "debug",
+      "helperSHA256": "8fbdd012f150f74bcc8c46cb9d4218d07e2f7427409809c26ea2408cb5a9fa3c",
+      "previous": "AX action outside the verified window focus path",
+      "revised": "PASS",
+      "sites": [
+        "closure #7 () -> __C.AXError in NearpaneOrdinaryWindowRuntime.focusCurrentWindow(id: NearpaneCore.ManagedWindowID, element: __C.AXUIElementRef, owner: NearpaneCore.OrdinaryOwnerIdentity, bundle: Swift.String, frame: NearpaneCore.SurfaceRect, display: Swift.String, deadline: Swift.Double, space: Swift.String?, scope: NearpaneCore.OrdinaryFocusScope?, timing: NearpaneCore.WindowFocusTiming?, windowlessHelper: Swift.Bool, requireRaise: Swift.Bool, raiseResult: ((__C.AXError) -> ())?, permit: () throws -> ()) throws -> ()"
+      ]
+    },
+    {
+      "configuration": "release",
+      "helperSHA256": "0f6495f956fb3f39789f5ac9dbebe2d6b21f95b1e6ff3c65849586c3abae67cf",
+      "previous": "AX action outside the verified window focus path",
+      "revised": "PASS",
+      "sites": [
+        "function signature specialization <Arg[1] = [Closure Propagated : $s29NearpaneOrdinaryWindowRuntime012focusCurrentC02id7element5owner6bundle5frame7display8deadline5space5scope6timing16windowlessHelper12requireRaise11raiseResult6permity0A4Core07ManagedC2IDV_So14AXUIElementRefaAQ0B13OwnerIdentityCSSAQ11SurfaceRectVSSSdSSSgAQ0B10FocusScopeVSgAQ0C11FocusTimingVSgS2bySo7AXErrorVcSgyyKXEtKFA6_yXEfU5_, Argument Types : [__C.AXUIElementRef]> of function signature specialization <Arg[3] = Stack Promoted from Box> of observedWrite #1 (NearpaneCore.WindowFocusTiming.Write, () -> __C.AXError) -> __C.AXError in NearpaneOrdinaryWindowRuntime.focusCurrentWindow(id: NearpaneCore.ManagedWindowID, element: __C.AXUIElementRef, owner: NearpaneCore.OrdinaryOwnerIdentity, bundle: Swift.String, frame: NearpaneCore.SurfaceRect, display: Swift.String, deadline: Swift.Double, space: Swift.String?, scope: NearpaneCore.OrdinaryFocusScope?, timing: NearpaneCore.WindowFocusTiming?, windowlessHelper: Swift.Bool, requireRaise: Swift.Bool, raiseResult: ((__C.AXError) -> ())?, permit: () throws -> ()) throws -> ()",
+        "function signature specialization <Arg[1] = [Closure Propagated : $s29NearpaneOrdinaryWindowRuntime012focusCurrentC02id7element5owner6bundle5frame7display8deadline5space5scope6timing16windowlessHelper12requireRaise11raiseResult6permity0A4Core07ManagedC2IDV_So14AXUIElementRefaAQ0B13OwnerIdentityCSSAQ11SurfaceRectVSSSdSSSgAQ0B10FocusScopeVSgAQ0C11FocusTimingVSgS2bySo7AXErrorVcSgyyKXEtKFA6_yXEfU5_, Argument Types : [__C.AXUIElementRef]> of function signature specialization <Arg[3] = Stack Promoted from Box> of observedWrite #1 (NearpaneCore.WindowFocusTiming.Write, () -> __C.AXError) -> __C.AXError in NearpaneOrdinaryWindowRuntime.focusCurrentWindow(id: NearpaneCore.ManagedWindowID, element: __C.AXUIElementRef, owner: NearpaneCore.OrdinaryOwnerIdentity, bundle: Swift.String, frame: NearpaneCore.SurfaceRect, display: Swift.String, deadline: Swift.Double, space: Swift.String?, scope: NearpaneCore.OrdinaryFocusScope?, timing: NearpaneCore.WindowFocusTiming?, windowlessHelper: Swift.Bool, requireRaise: Swift.Bool, raiseResult: ((__C.AXError) -> ())?, permit: () throws -> ()) throws -> ()"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,351 @@
+{
+  "retrievedAt": {
+    "current_time": "2026-11-29 11:33:03 UTC"
+  },
+  "runID": 46256406288,
+  "expectedHead": "78bf65d7a958cbcde63122bc2111c18464eb0262",
+  "jobs": [
+    {
+      "id": 141325898119,
+      "name": "Independent Stage (full)",
+      "status": "completed",
+      "conclusion": "failure",
+      "run_id": 46256406288,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Identify the actual host",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Rust, FFI, group lifecycle and R4 integration source tests",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 4
+        },
+        {
+          "name": "Publish read-only console context immediately",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5
+        },
+        {
+          "name": "Build complete candidate with embedded tools",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6
+        },
+        {
+          "name": "Build the same R4 Host for earlier native feedback",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 7
+        },
+        {
+          "name": "Foreign-window Spaces and production R4 receipts",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 8
+        },
+        {
+          "name": "Compile native rendering-decoupling diagnostic",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 9
+        },
+        {
+          "name": "Observe native rendering and edge invocation after Spaces cleanup",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 10
+        },
+        {
+          "name": "Preserve every terminal result and candidate",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11
+        },
+        {
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 22
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 23
+        }
+      ]
+    },
+    {
+      "id": 141325898290,
+      "name": "Independent Stage (diagnostics)",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 46256406288,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Identify the actual host",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Rust, FFI, group lifecycle and R4 integration source tests",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 4
+        },
+        {
+          "name": "Publish read-only console context immediately",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 5
+        },
+        {
+          "name": "Build complete candidate with embedded tools",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 6
+        },
+        {
+          "name": "Build the same R4 Host for earlier native feedback",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 7
+        },
+        {
+          "name": "Foreign-window Spaces and production R4 receipts",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8
+        },
+        {
+          "name": "Compile native rendering-decoupling diagnostic",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9
+        },
+        {
+          "name": "Observe native rendering and edge invocation after Spaces cleanup",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 10
+        },
+        {
+          "name": "Preserve every terminal result and candidate",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11
+        },
+        {
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 22
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 23
+        }
+      ]
+    },
+    {
+      "id": 141325898321,
+      "name": "Independent Stage (r4-fast)",
+      "status": "completed",
+      "conclusion": "failure",
+      "run_id": 46256406288,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Identify the actual host",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Rust, FFI, group lifecycle and R4 integration source tests",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 4
+        },
+        {
+          "name": "Publish read-only console context immediately",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 5
+        },
+        {
+          "name": "Build complete candidate with embedded tools",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 6
+        },
+        {
+          "name": "Build the same R4 Host for earlier native feedback",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7
+        },
+        {
+          "name": "Foreign-window Spaces and production R4 receipts",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 8
+        },
+        {
+          "name": "Compile native rendering-decoupling diagnostic",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 9
+        },
+        {
+          "name": "Observe native rendering and edge invocation after Spaces cleanup",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 10
+        },
+        {
+          "name": "Preserve every terminal result and candidate",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11
+        },
+        {
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 22
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 23
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "id": 15308530410,
+      "name": "nearpane-independent-context-78bf65d7a958cbcde63122bc2111c18464eb0262-full",
+      "size_in_bytes": 47709,
+      "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15308530410",
+      "archive_download_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15308530410/zip",
+      "expired": false,
+      "created_at": "2026-11-29T11:23:29Z",
+      "expires_at": "2026-12-29T11:23:27Z",
+      "updated_at": "2026-11-29T11:23:29Z",
+      "digest": "sha256:69dea75b6f502eea3c54dc58d273555e786a87315fadd56f7f1910afdbeeb6eb",
+      "workflow_run": {
+        "id": 46256406288,
+        "repository_id": 1450283942,
+        "head_repository_id": 1450283942,
+        "head_branch": "pro/independent-stage-engine-20261126",
+        "head_sha": "78bf65d7a958cbcde63122bc2111c18464eb0262"
+      }
+    },
+    {
+      "id": 15308480879,
+      "name": "nearpane-independent-stage-78bf65d7a958cbcde63122bc2111c18464eb0262-r4-fast",
+      "size_in_bytes": 26458896,
+      "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15308480879",
+      "archive_download_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15308480879/zip",
+      "expired": false,
+      "created_at": "2026-11-29T11:21:12Z",
+      "expires_at": "2026-12-29T11:21:08Z",
+      "updated_at": "2026-11-29T11:21:12Z",
+      "digest": "sha256:cefedae7226c0655faafdfe52af87cba986596d0cc4df4b369f2caa609a3b989",
+      "workflow_run": {
+        "id": 46256406288,
+        "repository_id": 1450283942,
+        "head_repository_id": 1450283942,
+        "head_branch": "pro/independent-stage-engine-20261126",
+        "head_sha": "78bf65d7a958cbcde63122bc2111c18464eb0262"
+      }
+    },
+    {
+      "id": 15308447889,
+      "name": "nearpane-independent-stage-78bf65d7a958cbcde63122bc2111c18464eb0262-full",
+      "size_in_bytes": 55719387,
+      "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15308447889",
+      "archive_download_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15308447889/zip",
+      "expired": false,
+      "created_at": "2026-11-29T11:32:02Z",
+      "expires_at": "2026-12-29T11:31:58Z",
+      "updated_at": "2026-11-29T11:32:02Z",
+      "digest": "sha256:e8bce47229bf084927d279984ddad48d5579f925fcda4b633275bde1a5e9642e",
+      "workflow_run": {
+        "id": 46256406288,
+        "repository_id": 1450283942,
+        "head_repository_id": 1450283942,
+        "head_branch": "pro/independent-stage-engine-20261126",
+        "head_sha": "78bf65d7a958cbcde63122bc2111c18464eb0262"
+      }
+    },
+    {
+      "id": 15307934432,
+      "name": "nearpane-independent-stage-78bf65d7a958cbcde63122bc2111c18464eb0262-diagnostics",
+      "size_in_bytes": 1518117,
+      "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15307934432",
+      "archive_download_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15307934432/zip",
+      "expired": false,
+      "created_at": "2026-11-29T11:18:03Z",
+      "expires_at": "2026-12-29T11:18:01Z",
+      "updated_at": "2026-11-29T11:18:03Z",
+      "digest": "sha256:e7e2464501885a55675f80a4c541e9e133e9afc60f650085ff6240f6fe69ae3c",
+      "workflow_run": {
+        "id": 46256406288,
+        "repository_id": 1450283942,
+        "head_repository_id": 1450283942,
+        "head_branch": "pro/independent-stage-engine-20261126",
+        "head_sha": "78bf65d7a958cbcde63122bc2111c18464eb0262"
+      }
+    }
+  ]
+}

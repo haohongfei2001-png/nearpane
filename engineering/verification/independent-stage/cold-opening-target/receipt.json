@@ -1,0 +1,56 @@
+{
+  "started": "2026-11-29T10:41:26.627573+00:00",
+  "elapsedSeconds": 74.86144471168518,
+  "exitCode": 0,
+  "command": [
+    "/bin/bash",
+    "scripts/test.sh",
+    "--jobs",
+    "4",
+    "--filter",
+    "StageHost|StagePhysicalReadBatch|IndependentStageDockCompletion|MissionControlReaderScheduling|StageWindowEngine|StageGroupCoordinator",
+    "--xunit-output",
+    "/tmp/nearpane-pr16-cold-opening.xml"
+  ],
+  "base": "0c42d9ad2d2795b6e2992d136957c8ef0921e781",
+  "files": [
+    {
+      "path": "Sources/NearpaneCore/StageGroupCoordinator.swift",
+      "sha256": "fd3f5b64d81eaf1f726c56f4cc78dca496236b575cb8d92ef7534ebc7863d733",
+      "bytes": 90657
+    },
+    {
+      "path": "Sources/NearpaneCore/StageWindowEngine.swift",
+      "sha256": "a4a777999c46ed926d74a87775f53f36a43056194eeae439efc5b71e0e863346",
+      "bytes": 46518
+    },
+    {
+      "path": "Sources/NearpaneUI/CurrentDesktopWindows.swift",
+      "sha256": "ab98f7f75abd998765cd4ec3864c5ee8486575cd016a8dda292f169b3973de4b",
+      "bytes": 99788
+    },
+    {
+      "path": "Sources/NearpaneUI/StageWindowEngineHost.swift",
+      "sha256": "9b0b49bb0e7a4706a1cf86ad1d0fa30971858d654f55517f6d8320d29ebb1b2a",
+      "bytes": 74158
+    },
+    {
+      "path": "Sources/NearpaneUI/StageWindowEngineWitness.swift",
+      "sha256": "339ca54f119a6b5c44b7a0b864fe486a5571e0aec09dbcd0bc0a82a3fb5d884f",
+      "bytes": 112735
+    },
+    {
+      "path": "Tests/NearpaneCoreTests/StageWindowEngineTests.swift",
+      "sha256": "b6fcde2726db1ca52d05ef6ca662722735628a936abf31839fb5283ddbae538f",
+      "bytes": 122569
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageHostColdOpeningReadTests.swift",
+      "sha256": "72b9a4848e01575c51628544d2e35a178254cb35d98133cf241bd15778051619",
+      "bytes": 22744
+    }
+  ],
+  "log": "/tmp/nearpane-pr16-cold-opening.log",
+  "xml": "/tmp/nearpane-pr16-cold-opening.xml",
+  "xmlSHA256": "266dd4c1efab2ec7377343576f61df1a42539521fec2dc49992780a32d5b7bdc"
+}

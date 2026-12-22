@@ -1,0 +1,55 @@
+{
+  "artifactHash": "41fd8cb9fa80d92f469a0053da13eeb5d885884068613389547d0386c8c50f4f",
+  "artifactID": 15590188379,
+  "candidatePIDs": [
+    5977,
+    6006
+  ],
+  "compositedVisibility": "NOT_MEASURED",
+  "directUpgrade": {
+    "prior": 105,
+    "run": "c677b9fd-5c28-454c-853d-800640a0ba3e",
+    "scope": "direct DMG install, same profile and two normal exits",
+    "source": "4bc373e6052ab02d16082102aa01bf3c4ed9138b",
+    "status": "PASS_PUBLIC_PREDECESSOR_UPGRADE"
+  },
+  "exactControlHitsBehindSingleDockRectangle": 700,
+  "kernelWaitStatuses": [
+    0,
+    0
+  ],
+  "ordinary": {
+    "management": {
+      "observed": false,
+      "reason": "Independent public management observer did not complete"
+    },
+    "resources": {
+      "facts": {
+        "cpuSeconds": 0.18996775,
+        "elapsedSeconds": 13.695190416999992,
+        "onlyOriginalHostObserved": true,
+        "residentRangeBytes": [
+          93470720,
+          98304000
+        ],
+        "samples": 6,
+        "scope": "Snapshot of Host descendants and executables under canonical application/profile roots during this interval",
+        "unclassifiedSameUIDMax": 1
+      },
+      "observed": true
+    }
+  },
+  "ordinarySamples": 175,
+  "originalHostPID": 6006,
+  "source": "4bc373e6052ab02d16082102aa01bf3c4ed9138b",
+  "top": {
+    "alpha": 1,
+    "bundle": "com.apple.dock",
+    "layer": 20,
+    "pid": 329,
+    "window": 6
+  },
+  "window": 39,
+  "workflow": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46852601159",
+  "workflowRevision": "163f7b3a549c31845431a8cae9dcbcfe7c726c43"
+}

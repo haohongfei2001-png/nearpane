@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "version": "0.1.0",
+  "build": 105,
+  "highestOtherBuild": 104,
+  "sources": [
+    {
+      "source": "publicWebsite",
+      "ref": "refs/heads/main",
+      "revision": "eea0653a2c955b4ad1434a0f43492bd1f70a90e8",
+      "path": "website/release.json",
+      "sha256": "c2fe7de8513fe54ca7c7b1c8f537ebb3b230edd66d2fa29e5146b78b7f198548",
+      "version": "0.0.0",
+      "build": 101,
+      "releaseSourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e"
+    },
+    {
+      "source": "publicFeed",
+      "ref": "refs/heads/main",
+      "revision": "eea0653a2c955b4ad1434a0f43492bd1f70a90e8",
+      "path": "website/updates/nearpane/appcast.xml",
+      "sha256": "6c76bec7b822c5d242b9095fa270bcde1eae2f2da2205634651a8c132a1818d8",
+      "version": "0.0.0",
+      "build": 101
+    },
+    {
+      "source": "mainHost",
+      "ref": "refs/heads/main",
+      "revision": "eea0653a2c955b4ad1434a0f43492bd1f70a90e8",
+      "path": "Resources/Info.plist",
+      "sha256": "14f7847799c0d58a7cab529e16060c4b731bfef5ea27aa754d03d676bd2fa7f2",
+      "version": "0.0.0",
+      "build": 101
+    },
+    {
+      "source": "pendingHost",
+      "ref": "refs/pull/35/head",
+      "revision": "a44ef12f6ccc404814a0082df68f9135f1e64d34",
+      "path": "Resources/Info.plist",
+      "sha256": "a3b76de0b96b555130e354d98dc627051fb8268722403fa1a7bb4e826243aa4b",
+      "version": "0.0.1",
+      "build": 104
+    }
+  ]
+}

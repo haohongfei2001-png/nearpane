@@ -1,0 +1,17 @@
+{
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--jobs",
+    "4",
+    "--filter",
+    "aSelectionStartingDuringTheIdleFollowupRequiresItsOwnFreshReadWithoutOldOwnerRevocation",
+    "--xunit-output",
+    "/tmp/nearpane-pr16-idle-baseline.xml"
+  ],
+  "exitCode": 1,
+  "elapsedSeconds": 37.43364930152893,
+  "baselineProductionSHA256": "36d3e456eb0574dd8f15bd9ff1ca3531727fecdca4a63013e420e52782111a19",
+  "restoredProductionSHA256": "60331cdbb5707b2007d0dacf001ca51956e43e36cc82f70437c146e7a3eae23e",
+  "restoredMatches": true
+}

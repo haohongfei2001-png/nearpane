@@ -1,0 +1,312 @@
+{
+  "source": "f722655d08c3a3710e122a76267f0a4a1bbdd3a4",
+  "instrumentation": "4174ae45acf8312ffed8a3562122a4478c2d5975",
+  "hardware": "Mac17,3",
+  "kernel": {
+    "exactTarget": true,
+    "kernelBuild": "26A428",
+    "sipEnabled": true
+  },
+  "engine": "FOREIGN_ENGINE_PASS",
+  "engineChecks": {
+    "cleanup": {
+      "scope": "all enrolled foreign windows on their original desktop; no owned Space remains",
+      "status": "PASS"
+    },
+    "crossAppGroup": {
+      "scope": "two foreign apps visible, same-app sibling hidden; engine calls, not R4 input",
+      "status": "PASS"
+    },
+    "focusRestore": {
+      "scope": "fixture-owned focus witness after exact window restoration",
+      "status": "PASS"
+    },
+    "foreignRoundTrip": {
+      "scope": "foreign window, same-app sibling and other-app bystander",
+      "status": "PASS"
+    },
+    "initialVisibleBindings": {
+      "scope": "two existing NP_READBACK receipts per initial visible foreign window; retained standard AX identity, original home and frame; no Space write",
+      "status": "PASS"
+    },
+    "initialYellowButton": {
+      "scope": "first yellow minimize before any ordinary HIDE/SHOW, using the initially retained standard AX window; independent bystanders and return",
+      "status": "PASS"
+    },
+    "launchCanary": {
+      "scope": "controller-owned panel only",
+      "status": "PASS"
+    },
+    "repeatedSwitch": {
+      "scope": "A→B→C→A through candidate ABI with independent readback",
+      "status": "PASS"
+    },
+    "sameAppIndependent": {
+      "scope": "only one of two windows from the same foreign app left the ordinary desktop",
+      "status": "PASS"
+    },
+    "yellowButton": {
+      "scope": "real title-bar action after repeated switching → candidate hidden Space → AX deminiaturized while hidden → restored; R4 observer tested separately",
+      "status": "PASS"
+    }
+  },
+  "product": {
+    "status": "MEASUREMENT_COMPLETE",
+    "actualR4Inputs": 10,
+    "productScenario": "switching",
+    "cleanup": true,
+    "shutdownReturnReadback": {
+      "confirmed": true,
+      "observations": [
+        {
+          "readEnd": 1002159.5685277501,
+          "readStart": 1002159.5667378751,
+          "received": 1002159.56853725,
+          "uptime": 1002159.56853725,
+          "windows": [
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 7328,
+              "homeRequired": true,
+              "number": 127383,
+              "onScreen": true,
+              "pid": 96738,
+              "space": 7328,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 7328,
+              "homeRequired": true,
+              "number": 127385,
+              "onScreen": true,
+              "pid": 96738,
+              "space": 7328,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 7328,
+              "homeRequired": true,
+              "number": 127388,
+              "onScreen": true,
+              "pid": 96747,
+              "space": 7328,
+              "visibilityMatched": true
+            }
+          ]
+        },
+        {
+          "readEnd": 1002159.6498113751,
+          "readStart": 1002159.6437058334,
+          "received": 1002159.724565375,
+          "uptime": 1002159.724565375,
+          "windows": [
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 7328,
+              "homeRequired": true,
+              "number": 127383,
+              "onScreen": true,
+              "pid": 96738,
+              "space": 7328,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 7328,
+              "homeRequired": true,
+              "number": 127385,
+              "onScreen": true,
+              "pid": 96738,
+              "space": 7328,
+              "visibilityMatched": true
+            },
+            {
+              "framePreserved": true,
+              "frameRequired": true,
+              "home": 7328,
+              "homeRequired": true,
+              "number": 127388,
+              "onScreen": true,
+              "pid": 96747,
+              "space": 7328,
+              "visibilityMatched": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "warm": {
+    "completePhysicalConfirmation": {
+      "count": 9,
+      "missing": 0,
+      "medianMS": 713.5707916459069,
+      "p95MS": 767.9840832715854,
+      "maxMS": 767.9840832715854
+    },
+    "feedbackPresented": {
+      "count": 5,
+      "missing": 4,
+      "medianMS": 31.879041576758027,
+      "p95MS": 37.6505833119154,
+      "maxMS": 37.6505833119154
+    },
+    "firstWindowChangeObserved": {
+      "count": 9,
+      "missing": 0,
+      "medianMS": 247.29820829816163,
+      "p95MS": 295.84625002462417,
+      "maxMS": 295.84625002462417
+    },
+    "inputQueueWait": {
+      "count": 9,
+      "missing": 0,
+      "medianMS": 15.135416644625366,
+      "p95MS": 21.751999971456826,
+      "maxMS": 21.751999971456826
+    },
+    "targetGroupUsableObserved": {
+      "count": 9,
+      "missing": 0,
+      "medianMS": 651.6564165940508,
+      "p95MS": 704.9339166842401,
+      "maxMS": 704.9339166842401
+    },
+    "transactionWorkFinished": {
+      "count": 9,
+      "missing": 0,
+      "medianMS": 768.4199166251346,
+      "p95MS": 830.9975416632369,
+      "maxMS": 830.9975416632369
+    },
+    "retainedActivityEnded": {
+      "count": 9,
+      "missing": 0,
+      "medianMS": 768.3805832639337,
+      "p95MS": 830.9562916401774,
+      "maxMS": 830.9562916401774
+    }
+  },
+  "all": {
+    "completePhysicalConfirmation": {
+      "count": 10,
+      "missing": 0,
+      "medianMS": 719.4970208220184,
+      "p95MS": 1137.5237500760704,
+      "maxMS": 1137.5237500760704
+    },
+    "feedbackPresented": {
+      "count": 5,
+      "missing": 5,
+      "medianMS": 31.879041576758027,
+      "p95MS": 37.6505833119154,
+      "maxMS": 37.6505833119154
+    },
+    "firstWindowChangeObserved": {
+      "count": 10,
+      "missing": 0,
+      "medianMS": 249.89395827287808,
+      "p95MS": 947.1580417593941,
+      "maxMS": 947.1580417593941
+    },
+    "inputQueueWait": {
+      "count": 10,
+      "missing": 0,
+      "medianMS": 14.996020821854472,
+      "p95MS": 21.751999971456826,
+      "maxMS": 21.751999971456826
+    },
+    "targetGroupUsableObserved": {
+      "count": 10,
+      "missing": 0,
+      "medianMS": 656.0202083201148,
+      "p95MS": 1076.1772083351389,
+      "maxMS": 1076.1772083351389
+    },
+    "transactionWorkFinished": {
+      "count": 10,
+      "missing": 0,
+      "medianMS": 773.6876041162759,
+      "p95MS": 1236.7718333844095,
+      "maxMS": 1236.7718333844095
+    },
+    "retainedActivityEnded": {
+      "count": 10,
+      "missing": 0,
+      "medianMS": 773.6479166196659,
+      "p95MS": 1236.7283750791103,
+      "maxMS": 1236.7283750791103
+    }
+  },
+  "sourceSHA256": {
+    "execution.json": "a5bb96a0ba0a3f5e43526ef8a71ca0587692071a66c06205d9a1673c411005ed",
+    "context-before.json": "f7e7c97a5698e49c6f7b6dc056ea1bce107ce9abf4b065208842da730de75ee5",
+    "context-after.json": "573aeacb2f308fec4947d909f08d14be652969ca7ddf5e3c6dc601ff62dcda67",
+    "runtime/engine-result.json": "4d93220928a4c856f95369a79971f67318dcc881fd6fe04616019ea0fff381aa",
+    "runtime/product/product-result.json": "5faf16c74fb886c60a7e4927dda59fd8530a6dc35ffdad2971a45a075f55abed",
+    "runtime/product/selection-timing.json": "9994335e5d0f0f39250159bc972cc2224e9798e25d4120deaddba334e72325a9",
+    "runtime/product/feedback-frames.jsonl": "4a57e71f5aa503cd1c36c2422d33aaea35334c6b8bdfd2e8f0325639df743836",
+    "runtime/product.stderr.log": "f9ece2f9e1ac0d0172a9ebce6811cb08f4f8088b38cb1d0c3b008d9f8731d745",
+    "runtime/fixture-cleanup.json": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+  },
+  "qualificationGranted": false,
+  "cold": {
+    "completePhysicalConfirmation": {
+      "count": 1,
+      "missing": 0,
+      "medianMS": 1137.5237500760704,
+      "p95MS": 1137.5237500760704,
+      "maxMS": 1137.5237500760704
+    },
+    "feedbackPresented": {
+      "count": 0,
+      "missing": 1,
+      "medianMS": null,
+      "p95MS": null,
+      "maxMS": null
+    },
+    "firstWindowChangeObserved": {
+      "count": 1,
+      "missing": 0,
+      "medianMS": 947.1580417593941,
+      "p95MS": 947.1580417593941,
+      "maxMS": 947.1580417593941
+    },
+    "inputQueueWait": {
+      "count": 1,
+      "missing": 0,
+      "medianMS": 1.8940416630357504,
+      "p95MS": 1.8940416630357504,
+      "maxMS": 1.8940416630357504
+    },
+    "targetGroupUsableObserved": {
+      "count": 1,
+      "missing": 0,
+      "medianMS": 1076.1772083351389,
+      "p95MS": 1076.1772083351389,
+      "maxMS": 1076.1772083351389
+    },
+    "transactionWorkFinished": {
+      "count": 1,
+      "missing": 0,
+      "medianMS": 1236.7718333844095,
+      "p95MS": 1236.7718333844095,
+      "maxMS": 1236.7718333844095
+    },
+    "retainedActivityEnded": {
+      "count": 1,
+      "missing": 0,
+      "medianMS": 1236.7283750791103,
+      "p95MS": 1236.7283750791103,
+      "maxMS": 1236.7283750791103
+    }
+  },
+  "statistic": "Cold is singletonCycle/0. Other nine are warm singletons. Nearest-rank p95 on available observations. No two-window or multi-window product timing samples in this run."
+}

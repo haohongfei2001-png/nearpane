@@ -1,3 +1,4 @@
+#include "nearpane_interactive_fixture_pins.h"
 #ifndef NEARPANE_SPACES_INSTALLED_FIXTURE_H
 #define NEARPANE_SPACES_INSTALLED_FIXTURE_H
 #include <stdint.h>

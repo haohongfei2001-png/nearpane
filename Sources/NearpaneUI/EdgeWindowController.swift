@@ -10,6 +10,11 @@ public final class EdgePanel: NSPanel {
     public override var canBecomeMain: Bool { false }
 
     let cardPointer = SidebarPanelPointer()
+    #if DEBUG
+    /// Installed only by the hosted wheel acceptance. Observe the actual
+    /// receiving window after the application has routed the event to it.
+    public var observeVerificationWheel: ((NSEvent) -> Void)?
+    #endif
     let boardDrag = BoardDragGesture()
     var floatBounds: NSRect? { didSet { if floatBounds != oldValue { floatDrag = nil } } }
     var floatMoved: ((NSPoint) -> Void)?
@@ -56,6 +61,9 @@ public final class EdgePanel: NSPanel {
             makeKey()
             makeFirstResponder(text)
         }
+        #if DEBUG
+        if event.type == .scrollWheel { observeVerificationWheel?(event) }
+        #endif
         super.sendEvent(event)
     }
 }
@@ -70,6 +78,19 @@ public final class EdgeWindowController: NSWindowController {
     private let host: HostSession
     private let modules: EmbeddedModules?
     private let display = SurfaceDisplay()
+    #if DEBUG
+    /// Forward the production SwiftUI layout after it reaches the native panel.
+    /// The acceptance reader cannot set geometry or supply a group count here.
+    func observeRenderedLayout(_ read: @escaping (SurfaceLayout) -> Void) {
+        let original = display.updateMaterial
+        display.updateMaterial = { layout, notesHeight in
+            original?(layout, notesHeight)
+            read(layout)
+        }
+    }
+
+    var renderedGroupCount: Int? { display.spaceCountResolved ? display.spaceCount : nil }
+    #endif
     private let independentSelection: DualSurfaceSelection
     var domainSelection: DualSurfaceSelection { display.domainSelection }
     private var presentationAllowed = true

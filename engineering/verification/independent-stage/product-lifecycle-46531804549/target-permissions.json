@@ -1,0 +1,22 @@
+{
+  "revision": "50d5f28f9be2c656565451747c6885eb51011c2c",
+  "hostSHA256": "864843bf4ff783f6b54b155ac86525741fc357cc707ad4134d7ad17cc96a9edc",
+  "workerSHA256": "7ecd358f06d1a051d2dce48c34a7f3c20d0ee475044488d4cb1b676a1710ae71",
+  "markers": {
+    "session.json": "931939fc8d1f72c5f087bf69105bff49b6e42c424574bc2297f42c193d7e611a",
+    "desktop-tiling-readiness.json": "94c2686e315253686185ea29c8d51583e4aa2a06cbbfe323c1f4af860a3ac25e",
+    "preview-readiness.json": "6c7ac772c1b7dccb75a9b57a91931017cec6dd71624dda34a886fb0236d3a9da"
+  },
+  "ax": {
+    "hostAccessibility": true,
+    "currentOrdinarySpace": true,
+    "readerAccessibility": true,
+    "oneDisplay": true
+  },
+  "capture": {
+    "capture": true,
+    "single": true
+  },
+  "uiInteractions": 0,
+  "spaceWrites": 0
+}

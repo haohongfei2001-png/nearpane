@@ -1,0 +1,32 @@
+{
+  "identity": {
+    "build": 101,
+    "cdhash": "129c071964a6c3f9e5f78d0f841c47c497b71b05",
+    "feed": "https://nearpane.com/updates/nearpane/appcast.xml",
+    "host": "7da7acd9b94dfe71e9a069e063fe98ce62d23b114792db0ec29ee4670634654b",
+    "id": "com.holdsnow.nearpane.alpha",
+    "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+    "source": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+    "team": "ZB9D4T66QB",
+    "tree": "706c2c15f737eae0de5073751014ee5aa672c4c47ead509c4cc9de1a8472c036",
+    "version": "0.0.0"
+  },
+  "live": {
+    "birthMicros": 304633,
+    "birthSeconds": 1796085593,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/Applications/Nearpane.app",
+    "executablePath": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "129c071964a6c3f9e5f78d0f841c47c497b71b05",
+    "liveSignatureValid": true,
+    "pid": 2587,
+    "uid": 501
+  },
+  "normalExit": {
+    "birthMicros": 304633,
+    "birthSeconds": 1796085593,
+    "kernelWaitStatus": 0,
+    "normalRequestAccepted": true,
+    "pid": 2587
+  }
+}

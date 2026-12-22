@@ -1,0 +1,54 @@
+{
+  "observation": {
+    "accessibility": true,
+    "birth": 1796381783722797,
+    "build": "105",
+    "bundleID": "com.holdsnow.nearpane.independent-stage-candidate",
+    "cdhash": "da0a3d8676eda4e05f1b01291aec646a548cde3f",
+    "executable": "/Users/runner/work/_temp/independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/MacOS/NearpaneHost",
+    "listenEvent": true,
+    "pid": 2372,
+    "postEvent": true,
+    "screenCapture": true,
+    "sourceRevision": "be4454f8b95bda79964a84f3440c9ddfa4753a26",
+    "uptime": 158.83499866666668,
+    "version": "0.0.1"
+  },
+  "productHostPID": 2372,
+  "productHostBirth": 1796381783722797,
+  "nonce": "84e1eeae-51c4-48b5-a8da-7127b45ce5c1",
+  "status": "PASS",
+  "actualRuntimeBundle": {
+    "archiveBinaryMember": "independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/MacOS/NearpaneHost",
+    "executableSHA256": "8f9ae261a28816cbf949384d35a6bfc0b8922c09090482efd8d70131da7947c5",
+    "textSectionSHA256": "664124687e2d26acb1a55a4ce179f1be8480abf1c874a9f6215ef54455ca1d13",
+    "info": {
+      "CFBundleIdentifier": "com.holdsnow.nearpane.independent-stage-candidate",
+      "CFBundleVersion": "105",
+      "CFBundleShortVersionString": "0.0.1",
+      "CFBundleExecutable": "NearpaneHost",
+      "NearpaneSourceRevision": "be4454f8b95bda79964a84f3440c9ddfa4753a26",
+      "NearpaneStageEngineSourceRevision": "be4454f8b95bda79964a84f3440c9ddfa4753a26"
+    },
+    "codesignDisplay": [
+      "Identifier=com.holdsnow.nearpane.independent-stage-candidate",
+      "CodeDirectory v=20400 size=107146 flags=0x2(adhoc) hashes=3337+7 location=embedded",
+      "CDHash=da0a3d8676eda4e05f1b01291aec646a548cde3f",
+      "Signature=adhoc",
+      "TeamIdentifier=not set"
+    ]
+  },
+  "donorComparison": {
+    "run": 47318812747,
+    "workspaceCandidateZIP_SHA256": "ab6063ea509ccf84c33564ceb44eae4b2a4b94fd1abc55bcc47bd3e46553e118",
+    "workspaceHostSHA256": "1888e2800bc83ffc0e039200e9541aab2ae5e8b189f13bad6dc3b4bd3b43ae8b",
+    "workspaceTextSectionSHA256": "664124687e2d26acb1a55a4ce179f1be8480abf1c874a9f6215ef54455ca1d13",
+    "runtimeTextSectionMatches": true
+  },
+  "launchOwnerWaitedForExit": {
+    "exit": 1,
+    "log": "product.log",
+    "status": "FAIL",
+    "stderr": "product.stderr.log"
+  }
+}

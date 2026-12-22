@@ -1,0 +1,468 @@
+{
+  "schema": 1,
+  "revision": "8ce0cf24cffe4ad0d962b497f1aaf2849450eebb",
+  "tree": "fda06ebe25c47356c19cd627de559acb26ac3401",
+  "run": 46261008234,
+  "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46261008234",
+  "qualificationGranted": false,
+  "controlledPerformanceComparison": false,
+  "lanes": {
+    "fast": {
+      "engine": {
+        "status": "FOREIGN_ENGINE_PASS",
+        "reason": "verified",
+        "cleanup": true,
+        "windowWrites": 26,
+        "windowWritesScope": "engine hide/restore request attempts, including rejected or unverified requests"
+      },
+      "R4ProductPath": "FAIL",
+      "runtimeFile": "fast-runtime-summary.json.gz",
+      "product": {
+        "status": "FAIL",
+        "reason": "R4SwitchReadbackFailed",
+        "statusBeforeCleanup": "FAIL",
+        "reasonBeforeCleanup": "R4SwitchReadbackFailed",
+        "actualR4Inputs": 1,
+        "cleanup": true,
+        "qualificationGranted": false,
+        "stageWindowShutdown": {
+          "end": 595.2858032500001,
+          "milliseconds": 2.5674583333739065,
+          "released": true,
+          "start": 595.2832357916667
+        },
+        "switchLatencyMS": null,
+        "groupMergeSplit": "NOT_RUN",
+        "yellowButtonRouting": "NOT_RUN"
+      },
+      "physicalConfirmationCount": 0,
+      "explicitSettledCheckpointCount": 0,
+      "externalReturnConfirmation": true,
+      "externalReturnObservationCount": 2,
+      "lastShutdownReturnReadback": {
+        "focus": {
+          "required": false
+        },
+        "readEnd": 595.6828747916667,
+        "readStart": 595.6194456666667,
+        "received": 595.7673365416667,
+        "uptime": 595.7673365416667,
+        "verified": true,
+        "windows": [
+          {
+            "framePreserved": true,
+            "frameRequired": true,
+            "home": 12,
+            "homeRequired": true,
+            "number": 54,
+            "onScreen": true,
+            "pid": 13966,
+            "space": 12,
+            "visibilityMatched": true
+          },
+          {
+            "framePreserved": true,
+            "frameRequired": true,
+            "home": 12,
+            "homeRequired": true,
+            "number": 56,
+            "onScreen": true,
+            "pid": 13966,
+            "space": 12,
+            "visibilityMatched": true
+          },
+          {
+            "framePreserved": true,
+            "frameRequired": true,
+            "home": 12,
+            "homeRequired": true,
+            "number": 57,
+            "onScreen": true,
+            "pid": 13972,
+            "space": 12,
+            "visibilityMatched": true
+          }
+        ]
+      },
+      "firstFailureFile": "fast-first-failure.json",
+      "workerTerminal": [
+        {
+          "event": "spacesWorker",
+          "phase": "closed",
+          "pid": 14825,
+          "parentPID": 14770,
+          "birth": 1795954664460412,
+          "parentBirth": 1795954661039571,
+          "lifecycleNonce": "fbcdcea2-f2ca-4af9-bf20-1247b8de7c5a",
+          "engineDestroyed": true,
+          "pendingDrained": true,
+          "transport": 0,
+          "status": 0,
+          "detail": 0,
+          "flags": 0,
+          "owned": 0
+        }
+      ],
+      "productWorkerFileCount": 1,
+      "journalPresence": {
+        "stage-visibility-v1.json": true,
+        "stage-groups-v2.json": true
+      },
+      "externalPressAttemptCount": 1,
+      "externalPressIssuedCount": 1,
+      "externalPressMap": [
+        {
+          "originalResult": "r4-press-b03d6186-da2d-4482-b73e-70c266cf45a2.result.json",
+          "file": "fast-external-press-1-result.json.gz",
+          "issued": true,
+          "status": "ISSUED",
+          "reason": "realAccessibilityPressIssued"
+        }
+      ],
+      "mainThreadSampling": [
+        {
+          "file": "fast-host-main-thread-sample.json",
+          "diagnosticOnly": true,
+          "reason": "diagnosticsDisabled",
+          "status": "NOT_RUN"
+        },
+        {
+          "file": "fast-host-read-queue-main-thread-sample.json",
+          "diagnosticOnly": true,
+          "reason": "diagnosticsDisabled",
+          "status": "NOT_RUN"
+        },
+        {
+          "file": "fast-host-selection-preparation-main-thread-sample.json",
+          "diagnosticOnly": true,
+          "reason": "diagnosticsDisabled",
+          "status": "NOT_RUN"
+        },
+        {
+          "file": "fast-host-startup-main-thread-sample.json",
+          "diagnosticOnly": true,
+          "reason": "diagnosticsDisabled",
+          "status": "NOT_RUN"
+        }
+      ],
+      "workerRequestOperations": [
+        13
+      ],
+      "failedWorkerRequestEvents": 0,
+      "navigationSupersededCount": 0,
+      "diagnosticBoundaryCounts": {
+        "minimize-observer-arm-requested": 0,
+        "minimize-window-notice": 0,
+        "minimize-event-queued": 0,
+        "minimize-drain-started": 0,
+        "system-return-witness": 0
+      },
+      "dockPolls": {
+        "created": 28,
+        "completed": 27,
+        "consumed": 27,
+        "expired": 0
+      },
+      "scheduling": {
+        "phaseCounts": {
+          "observer-navigation-wait-enter": 1,
+          "cold-opening-directory-staged": 1,
+          "desktop-foreground-published": 2,
+          "navigation-initial-observation-complete": 1,
+          "observer-navigation-wait-exit": 1
+        },
+        "initialCompletionsWithObserverAdmissionBlockedTrue": 1,
+        "foregroundSnapshotKinds": {
+          "complete": 2
+        },
+        "protectedR4IntervalCount": 1,
+        "observerProducersInsideProtectedR4Intervals": 0
+      }
+    },
+    "full": {
+      "engine": {
+        "status": "FOREIGN_ENGINE_PASS",
+        "reason": "verified",
+        "cleanup": true,
+        "windowWrites": 26,
+        "windowWritesScope": "engine hide/restore request attempts, including rejected or unverified requests"
+      },
+      "R4ProductPath": "FAIL",
+      "runtimeFile": "full-runtime-summary.json.gz",
+      "product": {
+        "status": "FAIL",
+        "reason": "R4SwitchReadbackFailed",
+        "statusBeforeCleanup": "FAIL",
+        "reasonBeforeCleanup": "R4SwitchReadbackFailed",
+        "actualR4Inputs": 1,
+        "cleanup": true,
+        "qualificationGranted": false,
+        "stageWindowShutdown": {
+          "end": 1079.36275325,
+          "milliseconds": 1.7579999998815765,
+          "released": true,
+          "start": 1079.36099525
+        },
+        "switchLatencyMS": null,
+        "groupMergeSplit": "NOT_RUN",
+        "yellowButtonRouting": "NOT_RUN"
+      },
+      "physicalConfirmationCount": 0,
+      "explicitSettledCheckpointCount": 0,
+      "externalReturnConfirmation": true,
+      "externalReturnObservationCount": 2,
+      "lastShutdownReturnReadback": {
+        "focus": {
+          "required": false
+        },
+        "readEnd": 1079.480954875,
+        "readStart": 1079.4684557083333,
+        "received": 1079.5473683333335,
+        "uptime": 1079.5473683333335,
+        "verified": true,
+        "windows": [
+          {
+            "framePreserved": true,
+            "frameRequired": true,
+            "home": 12,
+            "homeRequired": true,
+            "number": 52,
+            "onScreen": true,
+            "pid": 38463,
+            "space": 12,
+            "visibilityMatched": true
+          },
+          {
+            "framePreserved": true,
+            "frameRequired": true,
+            "home": 12,
+            "homeRequired": true,
+            "number": 54,
+            "onScreen": true,
+            "pid": 38463,
+            "space": 12,
+            "visibilityMatched": true
+          },
+          {
+            "framePreserved": true,
+            "frameRequired": true,
+            "home": 12,
+            "homeRequired": true,
+            "number": 55,
+            "onScreen": true,
+            "pid": 38523,
+            "space": 12,
+            "visibilityMatched": true
+          }
+        ]
+      },
+      "firstFailureFile": "full-first-failure.json",
+      "workerTerminal": [],
+      "productWorkerFileCount": 0,
+      "journalPresence": {
+        "stage-visibility-v1.json": false,
+        "stage-groups-v2.json": true
+      },
+      "externalPressAttemptCount": 1,
+      "externalPressIssuedCount": 1,
+      "externalPressMap": [
+        {
+          "originalResult": "r4-press-a719d458-43db-4672-9cd8-0d25efdae517.result.json",
+          "file": "full-external-press-1-result.json.gz",
+          "issued": true,
+          "status": "ISSUED",
+          "reason": "realAccessibilityPressIssued"
+        }
+      ],
+      "mainThreadSampling": [
+        {
+          "file": "full-host-main-thread-sample.json",
+          "diagnosticOnly": true,
+          "reason": "diagnosticsDisabled",
+          "status": "NOT_RUN"
+        },
+        {
+          "file": "full-host-read-queue-main-thread-sample.json",
+          "diagnosticOnly": true,
+          "reason": "diagnosticsDisabled",
+          "status": "NOT_RUN"
+        },
+        {
+          "file": "full-host-selection-preparation-main-thread-sample.json",
+          "diagnosticOnly": true,
+          "reason": "diagnosticsDisabled",
+          "status": "NOT_RUN"
+        },
+        {
+          "file": "full-host-startup-main-thread-sample.json",
+          "diagnosticOnly": true,
+          "reason": "diagnosticsDisabled",
+          "status": "NOT_RUN"
+        }
+      ],
+      "workerRequestOperations": [],
+      "failedWorkerRequestEvents": 0,
+      "navigationSupersededCount": 0,
+      "diagnosticBoundaryCounts": {
+        "minimize-observer-arm-requested": 0,
+        "minimize-window-notice": 0,
+        "minimize-event-queued": 0,
+        "minimize-drain-started": 0,
+        "system-return-witness": 0
+      },
+      "dockPolls": {
+        "created": 26,
+        "completed": 26,
+        "consumed": 26,
+        "expired": 0
+      },
+      "scheduling": {
+        "phaseCounts": {
+          "observer-navigation-wait-enter": 1,
+          "cold-opening-directory-staged": 1,
+          "desktop-foreground-published": 1,
+          "observer-navigation-wait-exit": 1
+        },
+        "initialCompletionsWithObserverAdmissionBlockedTrue": 0,
+        "foregroundSnapshotKinds": {
+          "incomplete-or-unknown": 1
+        },
+        "protectedR4IntervalCount": 0,
+        "observerProducersInsideProtectedR4Intervals": 0
+      }
+    },
+    "diag": {
+      "engine": {
+        "status": "FOREIGN_ENGINE_PASS",
+        "reason": "verified",
+        "cleanup": true,
+        "windowWrites": 26,
+        "windowWritesScope": "engine hide/restore request attempts, including rejected or unverified requests"
+      },
+      "R4ProductPath": "NOT_RUN",
+      "runtimeFile": "diagnostics-runtime-summary.json.gz"
+    }
+  },
+  "source": {
+    "checks": {
+      "bindingAttributes": {
+        "exit": 0,
+        "log": "binding-attributes.log",
+        "status": "PASS",
+        "stderr": "binding-attributes.stderr.log"
+      },
+      "bindingAttributesBuild": {
+        "exit": 0,
+        "log": "binding-attributes-build.log",
+        "status": "PASS",
+        "stderr": "binding-attributes-build.stderr.log"
+      },
+      "departureIdentity": {
+        "exit": 0,
+        "log": "departure-identity.log",
+        "status": "PASS",
+        "stderr": "departure-identity.stderr.log"
+      },
+      "departureIdentityBuild": {
+        "exit": 0,
+        "log": "departure-identity-build.log",
+        "status": "PASS",
+        "stderr": "departure-identity-build.stderr.log"
+      },
+      "evidence": {
+        "exit": 0,
+        "log": "evidence.log",
+        "status": "PASS",
+        "stderr": "evidence.stderr.log"
+      },
+      "nativeDiagnostic": {
+        "exit": 0,
+        "log": "native-diagnostic.log",
+        "status": "PASS",
+        "stderr": "native-diagnostic.stderr.log"
+      },
+      "r4FileIdentity": {
+        "exit": 0,
+        "log": "r4-file-identity.log",
+        "status": "PASS",
+        "stderr": "r4-file-identity.stderr.log"
+      },
+      "r4FileIdentityBuild": {
+        "exit": 0,
+        "log": "r4-file-identity-build.log",
+        "status": "PASS",
+        "stderr": "r4-file-identity-build.stderr.log"
+      },
+      "readOnlyContext": {
+        "exit": 0,
+        "log": "read-only-context.log",
+        "status": "PASS",
+        "stderr": "read-only-context.stderr.log"
+      },
+      "rust": {
+        "exit": 0,
+        "log": "rust.log",
+        "passed": 188,
+        "status": "PASS",
+        "stderr": "rust.stderr.log"
+      },
+      "spacesWorkerBuild": {
+        "exit": 0,
+        "log": "build-spaces-worker.log",
+        "status": "PASS",
+        "stderr": "build-spaces-worker.stderr.log"
+      },
+      "spacesWorkerProtocol": {
+        "exit": 0,
+        "log": "spaces-worker-protocol.log",
+        "status": "PASS",
+        "stderr": "spaces-worker-protocol.stderr.log"
+      },
+      "swift": {
+        "exit": 0,
+        "log": "swift.log",
+        "passed": 385,
+        "skipped": 1,
+        "status": "PASS",
+        "stderr": "swift.stderr.log"
+      }
+    },
+    "foreignWindowDispatch": "NOT_RUN",
+    "productR4": "NOT_RUN",
+    "schema": 1,
+    "status": "PASS",
+    "windowServer": "READ_ONLY_CONTEXT"
+  },
+  "candidate": {
+    "schema": 1,
+    "revision": "8ce0cf24cffe4ad0d962b497f1aaf2849450eebb",
+    "sourceChecks": "PASS",
+    "fullBuild": "PASS",
+    "bundleSignature": "PASS",
+    "qualificationGranted": false
+  },
+  "sourceXMLCounts": {
+    "cases": 386,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1,
+    "passed": 385
+  },
+  "visualInspection": {
+    "files": [
+      "fast-r4-readback-failed.png",
+      "full-r4-readback-failed.png"
+    ],
+    "observed": "R4 panel crops show three fixture thumbnails and the incomplete-window-group status text.",
+    "limits": "Not full-desktop captures. No CG identity mapping, physical visibility/membership conclusion, or role/tooltip classification from these screenshots."
+  },
+  "limits": [
+    "Both original formal product results remain FAIL despite source/candidate/controller passes and positive cleanup.",
+    "FAST C replacement completes, then first Witness rejects unknown candidate85; FULL C replacement remains incomplete before any Witness or worker.",
+    "C first extra79 and later FAST85 are not a proved identical surface; geometry alone classifies none of these rows.",
+    "FULL has no original visibility journal; the archive records absence and creates no substitute.",
+    "No system-return-witness or minimize transaction is exercised, so this run does not resolve the late78bf owned-return failure.",
+    "Lifecycle trace layers can repeat one operation; original product receipts alone define input/double/settled counts.",
+    "All main-thread samples are disabled; no uniquely established scheduler cause or controlled cross-run speed comparison."
+  ]
+}

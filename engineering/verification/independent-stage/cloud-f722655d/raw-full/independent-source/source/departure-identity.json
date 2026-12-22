@@ -1,0 +1,6 @@
+{
+  "exit": 0,
+  "log": "departure-identity.log",
+  "status": "PASS",
+  "stderr": "departure-identity.stderr.log"
+}

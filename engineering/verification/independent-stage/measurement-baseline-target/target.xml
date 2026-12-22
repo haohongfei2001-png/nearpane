@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="18" failures="0" skipped="0" time="0.016070125">
+    <testcase classname="NearpaneUITests.IndependentStageConfigurationTests" name="switchingMeasurementIsExplicitAndCannotSelectCrashOrLifecyclePurposes()" time="0.014962416" />
+    <testcase classname="NearpaneUITests.IndependentStageConfigurationTests" name="aRealProfileOutsideTheOutputDoesNotPassBecauseItsAliasIsInside()" time="0.015008833" />
+    <testcase classname="NearpaneUITests.IndependentStageConfigurationTests" name="anAbsentProfileUnderTheSameRealDirectoryAcceptsAPathAlias()" time="0.014971833" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostWindowAccessTests" name="hostNeedsTheCanonicalKernelExecutableAndTheApprovedSigningDigest()" time="0.014943334" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostWindowAccessTests" name="legacyWorkerRejectsStageOperationsBeforeReadingAnOwnerOrPrompting()" time="0.01516025" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostWindowAccessTests" name="inactiveOrdinaryRecordWithoutUUIDPreservesOrderButCannotBecomeTheFocusDesktop()" time="0.015023834" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostWindowAccessTests" name="ordinaryHelperKeepsTheExistingAlphaParentRule()" time="0.014949042" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostWindowAccessTests" name="physicalInputRevocationDeadlineAndPrimitiveLimitEachEndTheIntent()" time="0.015227875" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostWindowAccessTests" name="aStageLayoutOrFocusRequiresTheOriginalOwnerWindowLifetimeAndOrdinarySpace()" time="0.01486425" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageHostWindowAccessTests" name="ordinaryHelperRecognizesOnlyTheSealedCandidatesSingleModeAndExactExecutables()" time="0.014971584" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageWindowFocusTests" name="listedDesktopMustReferToItselfExactlyOnceWithoutBecomingAnOrdinaryWindow()" time="0.001389708" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.StageWindowFocusTests" name="desktopRequiresPositiveNonWindowStructureAndACompleteOrdinaryWindowList()" time="0.001981542" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.TargetedCurrentFocusTests" name="bothDirectionsAndTheOriginalAXAndSurfaceMustAgree()" time="0.002144708" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.TargetedCurrentFocusTests" name="unchangedInventoryAndKnownChangesAreDistinctFromUnreadableEvidence()" time="0.002657708" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.TargetedCurrentFocusTests" name="onlyOneCurrentOrdinaryRecordCanBeEnrolledAndOnlyTheSelectedControlGetsTheRequest()" time="0.003366792" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.TargetedCurrentFocusTests" name="theFreshStepGrantIsBoundToUninterruptedInputAndPostGrantSystemEvidence()" time="0.003775083" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.TargetedCurrentFocusTests" name="probeOnlyAcceptsTheNonDispatchingListInspectionAndRelease()" time="0.001759958" />
+    <testcase classname="NearpaneOrdinaryWindowControllerTests.TargetedCurrentFocusTests" name="archivedPairGeometryMissingPublicFlagsAndHardConflictsHaveDistinctReasons()" time="0.002587708" />
+  </testsuite>
+</testsuites>

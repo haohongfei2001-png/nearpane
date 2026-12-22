@@ -1,0 +1,265 @@
+{
+  "schema": 1,
+  "revision": "69293cd39f8c6713def4cfaca04d9b12256a0d54",
+  "tree": "8d10be6faad78a003615c71f894a9aa45f3f0c35",
+  "run": 46249142024,
+  "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46249142024",
+  "qualificationGranted": false,
+  "controlledPerformanceComparison": false,
+  "coordinatedOpeningRuntimeExercised": false,
+  "lanes": {
+    "fast": {
+      "engine": {
+        "status": "FOREIGN_ENGINE_PASS",
+        "reason": "verified",
+        "cleanup": true,
+        "windowWrites": 26,
+        "windowWritesScope": "engine hide/restore request attempts, including rejected or unverified requests",
+        "qualificationGranted": false
+      },
+      "R4ProductPath": "FAIL",
+      "runtimeFile": "fast-runtime-summary.json.gz",
+      "product": {
+        "status": "FAIL",
+        "reason": "R4SwitchReadbackFailed",
+        "actualR4Inputs": 1,
+        "cleanup": true,
+        "qualificationGranted": false,
+        "stageWindowShutdown": {
+          "end": 544.190616125,
+          "milliseconds": 2.894708333315066,
+          "released": true,
+          "start": 544.1877214166667
+        }
+      },
+      "physicalConfirmationCount": 0,
+      "externalReturnConfirmation": true,
+      "externalReturnObservationCount": 2,
+      "firstFailureFile": "fast-first-failure.json",
+      "productWorkerFileCount": 0,
+      "externalPressAttemptCount": 1,
+      "externalPressIssuedCount": 1,
+      "mainThreadSampling": [
+        {
+          "file": "fast-host-main-thread-sample.json",
+          "diagnosticOnly": true,
+          "reason": "diagnosticsDisabled",
+          "status": "NOT_RUN"
+        },
+        {
+          "file": "fast-host-read-queue-main-thread-sample.json",
+          "diagnosticOnly": true,
+          "reason": "diagnosticsDisabled",
+          "status": "NOT_RUN"
+        },
+        {
+          "file": "fast-host-selection-preparation-main-thread-sample.json",
+          "diagnosticOnly": true,
+          "reason": "diagnosticsDisabled",
+          "status": "NOT_RUN"
+        },
+        {
+          "file": "fast-host-startup-main-thread-sample.json",
+          "diagnosticOnly": true,
+          "reason": "diagnosticsDisabled",
+          "status": "NOT_RUN"
+        }
+      ],
+      "unknownDockObservations": 0,
+      "workerRequestEvents": 0,
+      "coordinatedStagingCount": 0,
+      "coordinatedRetryCount": 0,
+      "dockPolls": {
+        "created": 23,
+        "completed": 23,
+        "consumed": 23,
+        "expired": 0
+      }
+    },
+    "full": {
+      "engine": {
+        "status": "FOREIGN_ENGINE_PASS",
+        "reason": "verified",
+        "cleanup": true,
+        "windowWrites": 26,
+        "windowWritesScope": "engine hide/restore request attempts, including rejected or unverified requests",
+        "qualificationGranted": false
+      },
+      "R4ProductPath": "BLOCKED",
+      "runtimeFile": "full-runtime-summary.json.gz",
+      "product": {
+        "status": "BLOCKED",
+        "reason": "realExternalR4ButtonNotAccepted",
+        "actualR4Inputs": 0,
+        "cleanup": true,
+        "qualificationGranted": false,
+        "stageWindowShutdown": {
+          "end": 1612.315295375,
+          "milliseconds": 1.7138749999503489,
+          "released": true,
+          "start": 1612.3135815
+        }
+      },
+      "physicalConfirmationCount": 0,
+      "externalReturnConfirmation": true,
+      "externalReturnObservationCount": 2,
+      "firstFailureFile": "full-first-failure.json",
+      "productWorkerFileCount": 0,
+      "externalPressAttemptCount": 1,
+      "externalPressIssuedCount": 0,
+      "mainThreadSampling": [
+        {
+          "file": "full-host-main-thread-sample.json",
+          "diagnosticOnly": true,
+          "reason": "diagnosticsDisabled",
+          "status": "NOT_RUN"
+        },
+        {
+          "file": "full-host-read-queue-main-thread-sample.json",
+          "diagnosticOnly": true,
+          "reason": "diagnosticsDisabled",
+          "status": "NOT_RUN"
+        },
+        {
+          "file": "full-host-selection-preparation-main-thread-sample.json",
+          "diagnosticOnly": true,
+          "reason": "diagnosticsDisabled",
+          "status": "NOT_RUN"
+        },
+        {
+          "file": "full-host-startup-main-thread-sample.json",
+          "diagnosticOnly": true,
+          "reason": "diagnosticsDisabled",
+          "status": "NOT_RUN"
+        }
+      ],
+      "unknownDockObservations": 0,
+      "workerRequestEvents": 0,
+      "coordinatedStagingCount": 0,
+      "coordinatedRetryCount": 0,
+      "dockPolls": {
+        "created": 15,
+        "completed": 14,
+        "consumed": 14,
+        "expired": 0
+      }
+    },
+    "diag": {
+      "engine": {
+        "status": "FOREIGN_ENGINE_PASS",
+        "reason": "verified",
+        "cleanup": true,
+        "windowWrites": 26,
+        "windowWritesScope": "engine hide/restore request attempts, including rejected or unverified requests",
+        "qualificationGranted": false
+      },
+      "R4ProductPath": "NOT_RUN",
+      "runtimeFile": "diagnostics-runtime-summary.json.gz"
+    }
+  },
+  "source": {
+    "checks": {
+      "bindingAttributes": {
+        "exit": 0,
+        "log": "binding-attributes.log",
+        "status": "PASS",
+        "stderr": "binding-attributes.stderr.log"
+      },
+      "bindingAttributesBuild": {
+        "exit": 0,
+        "log": "binding-attributes-build.log",
+        "status": "PASS",
+        "stderr": "binding-attributes-build.stderr.log"
+      },
+      "departureIdentity": {
+        "exit": 0,
+        "log": "departure-identity.log",
+        "status": "PASS",
+        "stderr": "departure-identity.stderr.log"
+      },
+      "departureIdentityBuild": {
+        "exit": 0,
+        "log": "departure-identity-build.log",
+        "status": "PASS",
+        "stderr": "departure-identity-build.stderr.log"
+      },
+      "evidence": {
+        "exit": 0,
+        "log": "evidence.log",
+        "status": "PASS",
+        "stderr": "evidence.stderr.log"
+      },
+      "nativeDiagnostic": {
+        "exit": 0,
+        "log": "native-diagnostic.log",
+        "status": "PASS",
+        "stderr": "native-diagnostic.stderr.log"
+      },
+      "r4FileIdentity": {
+        "exit": 0,
+        "log": "r4-file-identity.log",
+        "status": "PASS",
+        "stderr": "r4-file-identity.stderr.log"
+      },
+      "r4FileIdentityBuild": {
+        "exit": 0,
+        "log": "r4-file-identity-build.log",
+        "status": "PASS",
+        "stderr": "r4-file-identity-build.stderr.log"
+      },
+      "readOnlyContext": {
+        "exit": 0,
+        "log": "read-only-context.log",
+        "status": "PASS",
+        "stderr": "read-only-context.stderr.log"
+      },
+      "rust": {
+        "exit": 0,
+        "log": "rust.log",
+        "passed": 188,
+        "status": "PASS",
+        "stderr": "rust.stderr.log"
+      },
+      "spacesWorkerBuild": {
+        "exit": 0,
+        "log": "build-spaces-worker.log",
+        "status": "PASS",
+        "stderr": "build-spaces-worker.stderr.log"
+      },
+      "spacesWorkerProtocol": {
+        "exit": 0,
+        "log": "spaces-worker-protocol.log",
+        "status": "PASS",
+        "stderr": "spaces-worker-protocol.stderr.log"
+      },
+      "swift": {
+        "exit": 0,
+        "log": "swift.log",
+        "passed": 345,
+        "skipped": 1,
+        "status": "PASS",
+        "stderr": "swift.stderr.log"
+      }
+    },
+    "foreignWindowDispatch": "NOT_RUN",
+    "productR4": "NOT_RUN",
+    "schema": 1,
+    "status": "PASS",
+    "windowServer": "READ_ONLY_CONTEXT"
+  },
+  "candidate": {
+    "schema": 1,
+    "revision": "69293cd39f8c6713def4cfaca04d9b12256a0d54",
+    "sourceChecks": "PASS",
+    "fullBuild": "PASS",
+    "bundleSignature": "PASS",
+    "qualificationGranted": false
+  },
+  "limits": [
+    "Neither formal product lane reaches coordinated opening B.",
+    "FAST cold preparation and FULL unissued external input are separate boundaries.",
+    "All main-thread sampling receipts are NOT_RUN; the AX identity failure does not exclude production main-thread delay.",
+    "Independent controller PASS does not qualify the formal R4 chain.",
+    "No controlled cross-run performance comparison or release qualification."
+  ]
+}

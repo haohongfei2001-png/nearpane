@@ -428,7 +428,7 @@ private func compatibleFrames(_ direct:CGRect?,_ split:CGRect?,inside bounds:CGR
     && rect.width > 0 && rect.height > 0 && bounds.contains(rect)
 }
 
-private func provisionDisplay(_ uuid: UUID, currentDisplay: Bool) -> CGDirectDisplayID? {
+private func provisionDisplay(_ uuid: UUID, currentDisplay: Bool, protectedDisplay: CGDirectDisplayID? = nil) -> CGDirectDisplayID? {
   let ids = NSScreen.screens.compactMap {
     ($0.deviceDescription[.init("NSScreenNumber")] as? NSNumber)?.uint32Value
   }
@@ -436,7 +436,15 @@ private func provisionDisplay(_ uuid: UUID, currentDisplay: Bool) -> CGDirectDis
   guard ids.count == NSScreen.screens.count, Set(ids).count == ids.count,
         ids.contains(main), ids.allSatisfy({ CGDisplayIsInMirrorSet($0) == 0 }) else { return nil }
   let target: CGDirectDisplayID
-  if currentDisplay {
+  if let protectedDisplay {
+    let matches = ids.filter { id in
+      guard let raw = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return false }
+      return UUID(uuidString: CFUUIDCreateString(nil, raw) as String) == uuid
+    }
+    guard currentDisplay, matches == [protectedDisplay],
+          ids.filter({ $0 != protectedDisplay }).allSatisfy({ !CGDisplayBounds($0).intersects(CGDisplayBounds(protectedDisplay)) }) else { return nil }
+    target = protectedDisplay
+  } else if currentDisplay {
     guard ids == [main] else { return nil }
     target = main
   } else {
@@ -484,12 +492,13 @@ private func newlyAddedDesktop(before: [String], after: [String], source: String
   return target
 }
 
-func secondarySpacesBar(_ displayUUID: UUID, currentDisplay: Bool = false, enrolledDock:OverviewProcess? = nil) throws -> SecondarySpacesBar? {
+func secondarySpacesBar(_ displayUUID: UUID, currentDisplay: Bool = false, enrolledDock:OverviewProcess? = nil,
+                        protectedDisplay: CGDirectDisplayID? = nil) throws -> SecondarySpacesBar? {
   guard AXIsProcessTrusted(), let state = CGSessionCopyCurrentDictionary() as? [String: Any],
     state["kCGSSessionOnConsoleKey"] as? Bool == true,
     state["CGSSessionScreenIsLocked"] as? Bool != true
   else { throw Refusal("unlocked console and existing AX permission required") }
-  guard let side = provisionDisplay(displayUUID, currentDisplay: currentDisplay) else {
+  guard let side = provisionDisplay(displayUUID, currentDisplay: currentDisplay, protectedDisplay: protectedDisplay) else {
     throw Refusal("authorized display identity or topology changed")
   }
   let dock=try enrolledDock ?? SystemDock.identity()
@@ -515,7 +524,16 @@ func secondarySpacesBar(_ displayUUID: UUID, currentDisplay: Bool = false, enrol
   for (owner,scope) in roots {
     let containers=try children(scope,named:"mc.display")
     for c in containers where !displayContainers.contains(where:{ CFEqual($0,c) }) { displayContainers.append(c) }
-    guard displayContainers.count <= (currentDisplay ? 1 : 2) else { throw Refusal("conflicting overview display containers") }
+    let physicalIDs = NSScreen.screens.compactMap { ($0.deviceDescription[.init("NSScreenNumber")] as? NSNumber)?.uint32Value }
+    guard displayContainers.count <= (protectedDisplay == nil ? (currentDisplay ? 1 : 2) : physicalIDs.count) else {
+      throw Refusal("conflicting overview display containers")
+    }
+    if protectedDisplay != nil {
+      let ids = displayContainers.compactMap { (attr($0,"AXDisplayID") as? NSNumber)?.uint32Value }
+      guard ids.count == displayContainers.count, Set(ids).count == ids.count, Set(ids).isSubset(of: Set(physicalIDs)) else {
+        throw Refusal("overview display identities changed")
+      }
+    }
     for container in containers where owner.owns(container) && (attr(container,"AXDisplayID") as? NSNumber)?.uint32Value==side {
       let spaces=try only(children(container,named:"mc.spaces"),"secondary spaces bar")
       let add=try only(children(spaces,named:"mc.spaces.add"),"secondary add button")
@@ -540,7 +558,8 @@ func secondarySpacesBar(_ displayUUID: UUID, currentDisplay: Bool = false, enrol
         let frames = reportedFrames(add)
         let primary: PrimaryControls?
         if currentDisplay {
-          guard displayContainers.count == 1 else { throw Refusal("Add is not bound to a unique display") }
+          guard displayContainers.filter({ (attr($0,"AXDisplayID") as? NSNumber)?.uint32Value == side }).count == 1,
+                protectedDisplay != nil || displayContainers.count == 1 else { throw Refusal("Add is not bound to a unique display") }
           primary = nil
         } else {
           primary = try primaryControls(containers,scope:scope,side:side,sideContainer:container,
