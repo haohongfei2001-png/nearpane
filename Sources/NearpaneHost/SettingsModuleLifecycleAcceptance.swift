@@ -483,24 +483,59 @@ enum SettingsModuleLifecycleAcceptance {
         return values
     }
 
-    private static func revealControl(_ id: String, in window: NSWindow) async throws {
+    static func revealControl(_ id: String, in window: NSWindow) async throws {
         let roles: Set<String> = ["AXButton", "AXCheckBox", "AXSwitch", "AXPopUpButton", "AXMenuButton"]
-        _ = await waitUntil { UnifiedWorkbenchAcceptance.nativeControlFrame(id, in: window, roles: roles) != nil }
-        guard let target = UnifiedWorkbenchAcceptance.nativeControlFrame(id, in: window, roles: roles),
-              let content = window.contentView else { throw Failure("Missing native module control: " + id) }
+        guard let content = window.contentView else { throw Failure("Missing module window content") }
+        func locate() -> NSRect? {
+            content.layoutSubtreeIfNeeded()
+            return UnifiedWorkbenchAcceptance.nativeControlFrame(id, in: window, roles: roles)
+        }
         var pending = [content]
         var candidates: [NSScrollView] = []
+        content.layoutSubtreeIfNeeded()
         while let view = pending.popLast() {
             if let scroll = view as? NSScrollView, scroll.bounds.width > content.bounds.width / 2,
-               !scroll.isHiddenOrHasHiddenAncestor { candidates.append(scroll) }
+               !scroll.isHiddenOrHasHiddenAncestor, scroll.alphaValue > 0,
+               content.bounds.intersects(scroll.convert(scroll.visibleRect, to: content)) {
+                candidates.append(scroll)
+            }
             pending.append(contentsOf: view.subviews)
         }
         guard candidates.count == 1, let document = candidates[0].documentView else {
-            if window.frame.contains(target) { return }
-            throw Failure("The module control has no unique native content scroll area: " + id)
+            guard await waitUntil({ locate().map { window.frame.contains($0) } == true }) else {
+                throw Failure("The module control has no unique native content scroll area: " + id)
+            }
+            return
         }
+        let scroll = candidates[0]
+        var target = locate()
+        // LazyVGrid may not create a button until its row enters the viewport.
+        // Scroll only the module document. Never press a substitute control.
+        if target == nil, document.bounds.height > scroll.documentVisibleRect.height {
+            let step = max(1, scroll.documentVisibleRect.height * 0.75)
+            var offset: CGFloat = 0
+            for _ in 0..<16 {
+                let end = max(0, document.bounds.height - scroll.documentVisibleRect.height)
+                let y = min(offset, end)
+                scroll.contentView.scroll(to: NSPoint(x: scroll.documentVisibleRect.minX, y: y))
+                scroll.reflectScrolledClipView(scroll.contentView)
+                try await Task.sleep(for: .milliseconds(100))
+                target = locate()
+                if target != nil || y >= end { break }
+                offset += step
+            }
+        }
+        if target == nil { _ = await waitUntil { target = locate(); return target != nil } }
+        guard let target else { throw Failure("Missing native module control: " + id) }
         document.scrollToVisible(document.convert(window.convertFromScreen(target), from: nil))
         try await Task.sleep(for: .milliseconds(100))
+        let visible = await waitUntil {
+            guard let actual = locate(), window.frame.contains(actual) else { return false }
+            return scroll.documentVisibleRect.contains(document.convert(window.convertFromScreen(actual), from: nil))
+        }
+        guard visible else {
+            throw Failure("Native module control not visible after scrolling: " + id)
+        }
     }
 
     @MainActor private struct ModuleRow {

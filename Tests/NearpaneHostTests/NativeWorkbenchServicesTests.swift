@@ -6,6 +6,61 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct NativeWorkbenchServicesTests {
+    #if DEBUG && canImport(SaytileKit) && canImport(RiftletCore)
+    @Test(arguments: [true, false])
+    func disabledHistoryIsReachableBeyondTheVisibleModuleRows(compact: Bool) async throws {
+        _ = NSApplication.shared
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: base) }
+        let root = base.appendingPathComponent("Nearpane")
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        let modules = EmbeddedModules(support: root, testSession: base)
+        var config = HostConfiguration()
+        let id = BuiltinCatalog.memo
+        config.modules = [BuiltinCatalog.tasks, BuiltinCatalog.screenshots, BuiltinCatalog.clock, BuiltinCatalog.voice, id]
+            .map { .init(id: $0, enabled: $0 != id) }
+        let host = modules.makeHost(store: MemoryConfigurationStore(config))
+        await host.start()
+        defer { if host.isRunning { host.stop() } }
+        let notebook = modules.notebook
+        try #require(notebook.activate())
+        let record = try #require(notebook.appendTextBlock())
+        try #require(notebook.updateRecord(record, body: "Retained memo"))
+        try #require(await modules.finishNotebookSaving())
+        let retained = await RetainedModuleHistory.available(in: modules, disabled: [id])
+        try #require(retained.contains(id))
+        let size = compact ? CGSize(width: 740, height: 520) : CGSize(width: 920, height: 660)
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
+        let panel = NSPanel(contentRect: CGRect(origin: origin, size: size),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        defer { panel.orderOut(nil); panel.close() }
+        let nav = SettingsNavigation()
+        nav.showModules()
+        let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
+            previewExposure: SettingsPreviewExposure(), navigation: nav, domains: modules, placementChanged: {})
+        let view = NSHostingView(rootView: settings.frame(width: size.width, height: size.height)
+            .environment(\.accessibilityEnabled, true))
+        view.sizingOptions = []
+        panel.contentView = view
+        panel.orderFront(nil)
+        view.layoutSubtreeIfNeeded()
+        let key = "module-history-" + id
+        for target in [key, "module-open-" + BuiltinCatalog.tasks, "module-enabled-" + id, key] {
+            try await SettingsModuleLifecycleAcceptance.revealControl(target, in: panel)
+            let frame = try #require(UnifiedWorkbenchAcceptance.nativeControlFrame(target, in: panel))
+            #expect(panel.frame.contains(frame))
+        }
+        #expect(host.registry.states[id] == .disabled)
+        #expect(notebook.continuousText.contains("Retained memo"))
+        host.stop()
+        await modules.finishStopping(restoreWindows: false)
+    }
+    #endif
+
     @Test func retainedDataAndAbout() async throws {
         _ = NSApplication.shared
         let fm = FileManager.default
