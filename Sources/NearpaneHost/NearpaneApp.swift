@@ -2026,27 +2026,23 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                           userInfo: [NSLocalizedDescriptionKey: "请先完成或取消应用更新，再切换资料。"])
         }
         guard profileSwitch == nil, let root = profileLease?.root, let host, let modules else { throw CancellationError() }
-        guard await modules.finishNotebookSaving() else {
-            settingsNavigation.showNotebookLibrary()
-            showSettings()
-            throw NSError(domain: "com.holdsnow.nearpane.profile", code: 2,
-                          userInfo: [NSLocalizedDescriptionKey: "随手记还有未保存的内容。请在仓库中重试保存后，再切换资料。"])
-        }
+        // Own the switch before the first suspension, including the save phase.
         let operation = Task { @MainActor () throws -> ProfileReply in
-            // Validate the notebook before entering terminal window restoration.
-            // A failed save must leave the current profile fully usable.
-            guard await modules.finishNotebookSaving() else {
+            @MainActor func pendingWriting() -> NSError {
                 profileSwitch = nil
                 settingsNavigation.showNotebookLibrary()
                 showSettings()
-                throw NSError(domain: "com.holdsnow.nearpane.profile", code: 2,
-                              userInfo: [NSLocalizedDescriptionKey: "随手记还有未保存的内容。请在仓库中重试保存后，再切换资料。"])
+                return NSError(domain: "com.holdsnow.nearpane.profile", code: 2,
+                               userInfo: [NSLocalizedDescriptionKey: "随手记或文字副本尚未保存。请完成保存后再切换资料。"])
             }
+            guard await modules.finishNotebookSaving() else { throw pendingWriting() }
             guard await modules.finishVoiceDraftSaving() else {
                 profileSwitch = nil
                 throw NSError(domain: "com.holdsnow.nearpane.profile", code: 4,
                               userInfo: [NSLocalizedDescriptionKey: "语音草稿尚未保存，请恢复写入后再切换资料。"])
             }
+            // Don't release edits accepted while voice storage was draining.
+            guard modules.prepareNotebookShutdown() else { throw pendingWriting() }
             settingsPreview.withdraw()
             replaceProfileContent(ProgressView("正在保存资料并停止模块…").padding())
             panels?.withdrawForTermination()

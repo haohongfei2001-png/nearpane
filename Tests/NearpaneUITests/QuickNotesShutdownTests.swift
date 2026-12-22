@@ -10,6 +10,40 @@ import SaytileKit
 
 @MainActor struct QuickNotesShutdownTests {
     #if canImport(NearpaneVoice)
+    @Test func updateCannotIgnoreLateNotebookFailureDuringVoiceDrain() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root, testSession: root)
+        let voice = modules.voice
+        try voice.start()
+        await voice.waitForTransition()
+        let id = try #require(modules.notebook.beginNote())
+        #expect(modules.notebook.updateRecord(id, body: "第一版"))
+        #expect(await modules.finishNotebookSaving())
+        let paths = ["sidebar-notebook.json", "sidebar-notebook.journal-v2.jsonl"].map {
+            root.appendingPathComponent($0)
+        }
+        let lateEdit = try #require(voice.queueEdit(failure: nil) { _ in
+            // Hold the voice writer open across the first healthy notebook flush.
+            try await Task.sleep(for: .milliseconds(100))
+            for url in paths {
+                if fm.fileExists(atPath: url.path) { try fm.removeItem(at: url) }
+                try fm.createDirectory(at: url, withIntermediateDirectories: false)
+            }
+            #expect(!modules.notebook.updateRecord(id, body: "等待期间的新输入"))
+        })
+        let block = await modules.updateRelaunchBlock()
+        #expect(await lateEdit.value)
+        #expect(block?.contains("随手记") == true)
+        #expect(modules.hasPendingWriting)
+        for url in paths { try fm.removeItem(at: url) }
+        #expect(await modules.updateRelaunchBlock() == nil)
+        #expect(SidebarNotebook(directory: root).record(id)?.body == "等待期间的新输入")
+        voice.stop()
+        await modules.finishStopping()
+    }
+
     @Test func failedVoiceDraftSurvivesLaterSuccessRetirementAndUpdateRetry() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

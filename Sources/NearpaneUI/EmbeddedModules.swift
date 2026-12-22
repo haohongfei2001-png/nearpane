@@ -314,6 +314,11 @@ public final class EmbeddedModules {
             return "请先暂停收音，并等待语音处理或播放结束，再继续安装。"
         }
         #endif
+        // A notebook edit or copy can start while the other writers drain.
+        // Recheck without yielding between this barrier and the final decision.
+        guard prepareNotebookShutdown() else {
+            return "随手记或待办仍在保存，或文字副本尚未写完。请稍后重试。"
+        }
         // Embedded capture and voice both participate above. Ordinary avoidance
         // has no restoration step. Only experimental window sessions continue.
         guard installation == nil, !PublicReleasePreset.isActive else { return nil }
