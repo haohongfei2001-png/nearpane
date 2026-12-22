@@ -5,6 +5,40 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct AsyncConfigurationSavingTests {
+    @Test func runtimeToggleIsNotProofOfDurabilityWhileTheWriterIsBusy() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let id = BuiltinCatalog.tasks
+        let control = ConfigurationWriteControl()
+        let store = FileConfigurationStore(url: directory.appendingPathComponent("configuration.json"),
+                                           beforeWrite: { try control.beforeWrite() })
+        var initial = HostConfiguration()
+        initial.modules = [.init(id: id, enabled: true)]
+        try await store.save(initial)
+        let host = HostSession(store: store, publicRelease: true)
+        await host.start()
+        defer { host.stop() }
+        for enabled in [false, true] {
+            let next = control.writeCount + 1
+            control.holdNext()
+            let change = Task { await host.handle(.setEnabled(id, enabled)) }
+            let entered = await control.waitForWrites(next)
+            let runtime = host.registry.preferences.first { $0.id == id }?.enabled
+            let acknowledged = host.hasSavedModuleState(id, enabled: enabled)
+            let before = try? Data(contentsOf: store.url)
+            control.release()
+            try #require(entered)
+            #expect(runtime == enabled)
+            #expect(!acknowledged)
+            let previous = try JSONDecoder().decode(HostConfiguration.self, from: #require(before))
+            #expect(previous.modules.first { $0.id == id }?.enabled == !enabled)
+            #expect(await change.value == .accepted)
+            #expect(host.hasSavedModuleState(id, enabled: enabled))
+            let reloaded = try await FileConfigurationStore(url: store.url).load()
+            #expect(reloaded.modules.first { $0.id == id }?.enabled == enabled)
+        }
+    }
+
     @Test func rejectedSettingsDoNotForceWritesOnQuitButLiveModuleChangesDo() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

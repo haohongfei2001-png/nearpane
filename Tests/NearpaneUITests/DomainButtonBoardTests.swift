@@ -470,6 +470,49 @@ struct DomainButtonBoardTests {
 
     #if canImport(NearpaneVoice)
     @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"] != nil))
+    func protectedConfigurationCannotAuthorizeRemovingAnInstalledModule() async throws {
+        let path = try #require(ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"])
+        let app = try #require(Bundle(path: path))
+        // A /var alias is intentionally rejected by the signed installer.
+        let directory = try #require(realpath(FileManager.default.temporaryDirectory.path, nil))
+        defer { free(directory) }
+        let root = URL(fileURLWithPath: String(cString: directory), isDirectory: true)
+            .appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let support = root.appendingPathComponent("Nearpane")
+        let installation = OfficialModuleStore(root: support.appendingPathComponent("Modules"), bundle: app)
+        let camera = BuiltinCatalog.screenshots
+        await installation.prepare()
+        try #require(installation.hasBundledArchive(camera) && !installation.isInstalled(camera))
+        let modules = EmbeddedModules(support: support, testSession: root, installation: installation)
+
+        try await installation.install(camera)
+        try #require(installation.isInstalled(camera))
+        var future = HostConfiguration()
+        future.version += 1
+        let file = support.appendingPathComponent("host-configuration.json")
+        let bytes = try JSONEncoder().encode(future)
+        try bytes.write(to: file)
+        let host = modules.makeHost(store: FileConfigurationStore(url: file, activeProfile: true))
+        await host.start()
+        defer { host.stop() }
+        try #require(host.configurationProtected)
+        let switches = modules.moduleSwitches
+        switches.remove(camera, host: host, modules: modules)
+        let limit = ContinuousClock.now.advanced(by: .seconds(10))
+        while switches.changing.contains(camera), ContinuousClock.now < limit {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(!switches.changing.contains(camera))
+        #expect(switches.visibleIssue(camera, host: host) != nil)
+        #expect(installation.isInstalled(camera))
+        #expect(try Data(contentsOf: file) == bytes)
+        host.stop()
+        await modules.finishStopping()
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"] != nil))
     func firstSwitchAfterOfflineRecoveryAcceptsOnePressAndKeepsTheRestoredModule() async throws {
         let path = try #require(ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"])
         let app = try #require(Bundle(path: path))

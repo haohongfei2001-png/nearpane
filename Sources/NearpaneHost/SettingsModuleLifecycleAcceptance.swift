@@ -270,7 +270,11 @@ enum SettingsModuleLifecycleAcceptance {
                 try require("builtin-has-no-delete-" + id, row?.menus.isEmpty == true
                     && !has("module-uninstall-" + id), row?.diagnostic ?? ["moduleRowFound": false])
             }
-            try await action("module-enabled-" + id, "native-disable-" + id) { !enabled(id) }
+            // Observe completion in the original single-action deadline, then
+            // re-open the file independently. Never flush, retry or replay here.
+            try await action("module-enabled-" + id, "native-disable-" + id) {
+                !enabled(id) && host.hasSavedModuleState(id, enabled: false)
+            }
             let disabled = try await FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json")).load()
             try require("disabled-state-persisted-" + id, disabled.modules.contains { $0.id == id && !$0.enabled })
             let remaining = page == "memoArchive" ? "tasksArchive" : "memoArchive"
@@ -299,8 +303,10 @@ enum SettingsModuleLifecycleAcceptance {
                 ["accepted": closed, "sheetDismissed": dismissed, "moduleEnabled": enabled(id)])
             try require("history-browsing-did-not-write-" + id, try userPayloads(in: session.support, files: files) == payloads)
             try await action("module-enabled-" + id, "native-reenable-" + id) {
-                enabled(id) && host.registry.states[id] == .resident
+                enabled(id) && host.registry.states[id] == .resident && host.hasSavedModuleState(id, enabled: true)
             }
+            let restored = try await FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json")).load()
+            try require("reenabled-state-persisted-" + id, restored.modules.contains { $0.id == id && $0.enabled })
             try await openArchive(page)
             if id == BuiltinCatalog.memo {
                 let samples = try await UnifiedWorkbenchAcceptance.observeUnforcedFrames(window, name: "saved-search", to: output)

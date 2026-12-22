@@ -634,6 +634,15 @@ public final class HostSession {
         catch { configurationSaveFailed = true; diagnostics.record(.configurationWriteFailed) }
     }
 
+    /// Runtime changes precede the asynchronous write. A protected profile can
+    /// even stop a module for this session without changing its saved settings.
+    public func hasSavedModuleState(_ id: String, enabled: Bool) -> Bool {
+        guard isRunning, !configurationProtected, !configurationSaveFailed,
+              pendingModulePreferences == nil, registry.states[id] != .enabling else { return false }
+        return registry.preferences.first { $0.id == id }?.enabled == enabled
+            && configuration.modules.first { $0.id == id }?.enabled == enabled
+    }
+
     private func persistModulePreferences() async -> Bool {
         pendingModulePreferences = registry.preferences
         return await persistSettings(updatePresentation: false, change: { _ in })
