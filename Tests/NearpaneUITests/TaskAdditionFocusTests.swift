@@ -479,6 +479,10 @@ struct TaskAdditionFocusTests {
             application.keyWindow === panel &&
                 (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == identifier
         }
+        if !focused {
+            let row = editor(in: host, id: identifier)
+            Issue.record("Task handoff failed. Row mounted \(row != nil), attached \(row?.window === panel), key panel \(application.keyWindow === panel), previous key \(application.keyWindow === other), row responder \(row != nil && panel.firstResponder === row), draft retained \(notebook.taskDrafts.contains { $0.id == id }).")
+        }
         try #require(focused, "Adding a task must transfer actual keyboard ownership to its panel.")
         let receiver = try #require(application.keyWindow?.firstResponder as? NSTextView)
         receiver.insertText("first input for the new task", replacementRange: NSRange(location: NSNotFound, length: 0))

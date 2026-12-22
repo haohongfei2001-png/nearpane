@@ -133,11 +133,13 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     @ObservationIgnored weak var workWindow: NSWindow?
     @ObservationIgnored private weak var editor: NSView?
     @ObservationIgnored private var selection: NSRange?
+    @ObservationIgnored private var focusRevision: UInt64 = 0
     var workspacePage: SettingsPage { origin?.page ?? (section == .settings ? lastLibrary.page : page) }
     var returnLabel: String { workspacePage.navigationLabel }
     public var hasSettingsOrigin: Bool { origin != nil }
 
     private func crossing(to next: Destination) {
+        focusRevision &+= 1
         if next.page.section == .settings, section != .settings {
             origin = destination
             originHistory = history
@@ -156,8 +158,15 @@ enum SettingsPage: String, CaseIterable, Identifiable {
             editor = nil
             selection = nil
             guard restore, let target else { return }
-            DispatchQueue.main.async { [weak self, weak target] in
-                guard let self, self.destination == next, let target, let window = self.workWindow,
+            // Layout may reattach the editor on the next turn. A newer navigation
+            // or explicit focus (even a fresh click in the same editor) wins.
+            let revision = focusRevision
+            let exitingResponder = workWindow?.firstResponder
+            DispatchQueue.main.async { [weak self, weak target, weak exitingResponder] in
+                guard let self, self.focusRevision == revision, self.destination == next,
+                      let target, let window = self.workWindow,
+                      window.firstResponder == nil || window.firstResponder === window ||
+                          window.firstResponder === exitingResponder,
                       target.window === window, !target.isHiddenOrHasHiddenAncestor,
                       window.attachedSheet == nil, window.makeFirstResponder(target),
                       let range, let text = window.firstResponder as? NSTextView,
