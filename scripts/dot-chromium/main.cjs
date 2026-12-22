@@ -124,10 +124,13 @@ function setPlaybackMuted(mute) {
 }
 // Persist only what the website marks as durable in its existing partition.
 // Never export, extend or recreate session cookies.
-function checkpoint() {
-  if (!store || !store.isPersistent()) return Promise.resolve()
-  store.flushStorageData()
-  return store.cookies.flushStore().catch(() => {})
+async function checkpoint() {
+  if (!store) return
+  try {
+    if (!store.isPersistent()) return
+    store.flushStorageData()
+  } catch { /* A retiring partition may already be closed. */ }
+  try { await store.cookies.flushStore() } catch { /* Best effort before normal Electron shutdown. */ }
 }
 function concealed() {
   setPlaybackMuted(true)
@@ -146,7 +149,18 @@ function finish() {
   if (quitting) return
   quitting = true
   releaseControls()
-  checkpoint().finally(() => {
+  // Device release cannot depend on disk I/O. A muted document can still
+  // record, so end an authorized capture before waiting for the partition.
+  if (revokeVoice() && root && !root.webContents.isDestroyed()) {
+    root.webContents.close({ waitForBeforeUnload: false })
+  }
+  if (panel && !panel.isDestroyed()) panel.hide()
+  // Only bound our supplemental checkpoint. Never force-exit Chromium or
+  // replace the persistent partition if its cookie service stops responding.
+  let timer
+  const deadline = new Promise(resolve => { timer = setTimeout(resolve, 2500) })
+  Promise.race([checkpoint(), deadline]).finally(() => {
+    clearTimeout(timer)
     for (const page of [popup, root]) {
       if (page?.webContents && !page.webContents.isDestroyed()) page.webContents.close()
     }
@@ -576,7 +590,7 @@ app.whenReady().then(() => {
   screen.on('display-removed', refit)
   screen.on('display-metrics-changed', refit)
   panel.on('focus', focusPage)
-  panel.on('hide', () => { concealed(); checkpoint() })
+  panel.on('hide', () => { if (!quitting) { concealed(); checkpoint() } })
   panel.on('show', () => { if (panel.isVisible()) setPlaybackMuted(false) })
   panel.on('resize', layout)
   panel.on('will-resize', () => { sized = true; beforeLogin = undefined })

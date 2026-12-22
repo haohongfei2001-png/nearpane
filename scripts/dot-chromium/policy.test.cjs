@@ -96,3 +96,70 @@ test('board scales to compact controls without enlarging the login window', () =
   assert.equal(boardZoom(480, 224, false), 0.75)
   assert.equal(boardZoom(480, 480, false), 1)
 })
+
+// Exercise the actual quit entry point with a controlled Electron boundary.
+// No window, device, network, keychain or user profile is opened.
+function quitFixture(flushStore, voice = false) {
+  const vm = require('node:vm')
+  const script = require('node:fs').readFileSync(require.resolve('./main.cjs'), 'utf8')
+  const calls = [], timers = new Map()
+  const app = {
+    enableSandbox() {}, setName() {}, requestSingleInstanceLock: () => true,
+    on() {}, whenReady: () => new Promise(() => {}), quit: () => calls.push('quit')
+  }
+  const context = vm.createContext({
+    __dirname, process: { argv: [] },
+    require: id => id === 'electron' ? { app } : id === './package.json' ? {} : require(id),
+    setTimeout(fn, ms) { timers.set(fn, ms); return fn },
+    clearTimeout(fn) { timers.delete(fn) },
+    sessionStub: {
+      isPersistent: () => true, flushStorageData: () => calls.push('storage'),
+      cookies: { flushStore() { calls.push('cookies'); return flushStore() } }
+    },
+    panelStub: { isDestroyed: () => false, destroy: () => calls.push('destroy'),
+      hide() {}, contentView: { removeChildView() {} } },
+    pageStub: { clearDelay() {}, webContents: {
+      isAudioMuted: () => false, setAudioMuted() {},
+      isDestroyed: () => calls.includes('closed'), close: () => calls.push('closed')
+    } }, voice
+  })
+  vm.runInContext(script + '\nstore=sessionStub; root=pageStub; panel=panelStub; micAllowed=voice;', context)
+  return { calls, timers, finish: () => vm.runInContext('finish(); finish(); void 0', context) }
+}
+const turn = () => new Promise(resolve => setImmediate(resolve))
+
+test('quit waits for durable session flush and tears down once', async () => {
+  let complete
+  const fixture = quitFixture(() => new Promise(resolve => { complete = resolve }))
+  fixture.finish()
+  await turn()
+  assert.deepEqual(fixture.calls, ['storage', 'cookies'])
+  complete()
+  await turn()
+  assert.deepEqual(fixture.calls, ['storage', 'cookies', 'closed', 'destroy', 'quit'])
+  assert.equal(fixture.timers.size, 0)
+})
+test('a stuck cookie flush cannot keep recording or hold the helper open', async () => {
+  let complete
+  const fixture = quitFixture(() => new Promise(resolve => { complete = resolve }), true)
+  fixture.finish()
+  await turn()
+  assert.ok(fixture.calls.includes('closed'), 'capture document still open')
+  assert.equal(fixture.timers.size, 1)
+  for (const [expire, ms] of fixture.timers) {
+    assert.ok(ms > 0 && ms <= 3000)
+    expire()
+  }
+  await turn()
+  assert.equal(fixture.calls.at(-1), 'quit')
+  complete()
+  await turn()
+  assert.equal(fixture.calls.filter(x => x === 'quit').length, 1)
+})
+test('a closing partition that throws synchronously still allows normal quit', async () => {
+  const fixture = quitFixture(() => { throw new Error('closing') })
+  fixture.finish()
+  await turn()
+  assert.equal(fixture.calls.at(-1), 'quit')
+  assert.equal(fixture.timers.size, 0)
+})
