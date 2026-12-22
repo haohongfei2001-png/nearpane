@@ -5,6 +5,23 @@ import Testing
 
 @MainActor @Suite(.serialized)
 struct SidebarNaturalExtentTests {
+    @Test func horizontalPlaybackReservesFourButtonsAndOneMusicWorkspace() throws {
+        let frame = SurfaceRect(width: 1920, height: 1080)
+        let screen = ScreenGeometry(id: "playback", frame: frame, visibleFrame: frame)
+        let order = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics,
+                     BuiltinCatalog.memo, BuiltinCatalog.clock]
+        var settings = DisplaySettings()
+        settings.edge = .bottom
+        settings.measures[.panelHeight] = .init(192, .points)
+        let layout = try #require(PanelSizeLayout(settings: settings, screen: screen, edge: .bottom,
+            content: .full, voice: false, tray: false, floating: false, toolOrder: order,
+            lyricsHeight: 192, spaceCount: 0, activeModuleID: BuiltinCatalog.lyrics,
+            favoriteButtonCount: 4, enabledButtonCount: order.count, usesDualSurface: true))
+        // Two columns of controls, the board gap and the independent lyric view.
+        #expect(layout.frame.width == 128 + 8 + 224)
+        #expect(layout.frame.height == 192)
+    }
+
     @Test func horizontalNativePanelRefitsOnlyTheSelectedDomainWhenSpacesChange() async throws {
         _ = NSApplication.shared
         let order = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.clock, BuiltinCatalog.desktop]

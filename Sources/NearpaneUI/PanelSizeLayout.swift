@@ -30,7 +30,9 @@ struct PanelSizeLayout {
         let maximum = horizontal ? full.width : full.height
         if usesDualSurface {
             let composition = DualSurfaceLayout(width: full.width, height: full.height,
-                settings: settings, content: content, enabledModuleIDs: toolOrder,
+                // The enabled content list also contains ambient music. Only
+                // selector entries take space on the button board.
+                settings: settings, content: content, enabledModuleIDs: toolOrder.filter(DualSurfacePolicy.hasButton),
                 favoriteButtonCount: favoriteButtonCount, activeModuleID: activeModuleID,
                 overflowExpanded: buttonBoardExpanded, showsActiveOverflowButton: showsActiveOverflowButton,
                 captureSessionActive: captureSessionActive,

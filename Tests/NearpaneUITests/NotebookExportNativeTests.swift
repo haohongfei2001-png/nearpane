@@ -221,15 +221,25 @@ struct NotebookExportNativeTests {
         }.value
         guard let result else {
             // The SwiftPM CLI can run AppKit without registering its windows
-            // with AX. Only when no press was attempted, use the public OK
-            // action on the original live sheet. Still require real file bytes.
+            // with AX. Only when no press was attempted, send Return only
+            // to the original live sheet. Still require real file bytes.
             let destination = try #require(originalURL)
             try #require(!NSApp.isRunning && panel.isKeyWindow && panel.isVisible)
             let owner = try #require(panel.sheetParent)
             try #require(owner.title == ownerTitle && owner.attachedSheet === panel)
             try #require(panel.url == destination && !FileManager.default.fileExists(atPath: destination.path))
-            panel.ok(nil)
-            return ("NSSavePanel.ok on owned CLI sheet; AX owner unavailable", nil)
+            // The system's remote panel does not implement NSSavePanel.ok.
+            // Send neither global input nor a second press after AX delivery.
+            try #require(NSApp.keyWindow === panel && panel.windowNumber > 0)
+            for kind in [NSEvent.EventType.keyDown, .keyUp] {
+                guard owner.attachedSheet === panel, panel.isKeyWindow else { break }
+                let event = try #require(NSEvent.keyEvent(with: kind, location: .zero,
+                    modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: panel.windowNumber, context: nil, characters: "\r",
+                    charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+                panel.sendEvent(event)
+            }
+            return ("Return sent to owned CLI sheet; AX owner unavailable", nil)
         }
         try #require(result == AXError.success.rawValue, "The system export button must accept its native AXPress.")
         return ("public system AX press on the owned export sheet", true)
