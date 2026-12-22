@@ -298,15 +298,55 @@ struct PersonalArchive: Sendable {
     private static func hashText(_ bytes: Data) -> String {
         SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
     }
+    private func matchesSnapshot(_ file: URL) throws -> Bool {
+        let fd = open(file.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+        guard fd >= 0 else { return false }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_uid == getuid(), info.st_nlink == 1,
+              info.st_size > 0, info.st_size <= 16 * 1024 * 1024,
+              let bytes = try handle.read(upToCount: Int(info.st_size) + 1),
+              bytes.count == info.st_size,
+              file.lastPathComponent.hasSuffix(Self.hashText(bytes) + ".txt"),
+              let current = try Self.metadata(file) else { return false }
+        return current.st_ino == info.st_ino && current.st_dev == info.st_dev
+            && current.st_size == info.st_size && current.st_nlink == 1
+            && current.st_mtimespec.tv_sec == info.st_mtimespec.tv_sec
+            && current.st_mtimespec.tv_nsec == info.st_mtimespec.tv_nsec
+    }
     private func deleteSnapshot(_ file: URL) throws {
-        guard let s = try Self.metadata(file), s.st_mode & S_IFMT == S_IFREG,
-              s.st_size <= 16 * 1024 * 1024, s.st_nlink == 1,
-              file.lastPathComponent.hasSuffix(Self.hashText(try Data(contentsOf: file)) + ".txt")
-        else { return }
+        guard try matchesSnapshot(file) else { return }
         if unlink(file.path) != 0 { throw CocoaError(.fileWriteNoPermission) }
+    }
+
+    // A permission change pauses snapshots, but must not hide the opt-out.
+    // Only inspect or remove our empty marker. Never enumerate an exposed folder.
+    func pausedHistory(removeMarker: Bool = false) throws -> Bool {
+        guard try folder(.notes) != nil, let dir = try Self.metadata(history) else { return false }
+        let fd = open(history.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        defer { close(fd) }
+        var current = stat(), flag = stat()
+        guard fstat(fd, &current) == 0, current.st_uid == getuid(),
+              current.st_dev == dir.st_dev, current.st_ino == dir.st_ino else { throw Failure.unsafe }
+        let name = marker.lastPathComponent
+        if fstatat(fd, name, &flag, AT_SYMLINK_NOFOLLOW) != 0 {
+            if errno == ENOENT { return false }
+            throw CocoaError(.fileReadNoPermission)
+        }
+        guard flag.st_mode & S_IFMT == S_IFREG, flag.st_uid == getuid(),
+              flag.st_size == 0, flag.st_nlink == 1 else { throw Failure.unsafe }
+        if removeMarker && unlinkat(fd, name, 0) != 0 { throw CocoaError(.fileWriteNoPermission) }
+        return true
     }
     func setHistory(_ enabled: Bool) throws {
         guard try folder(.notes) != nil else { throw Failure.unsafe }
+        if !enabled && !historyEnabled {
+            _ = try pausedHistory(removeMarker: true)
+            return
+        }
         if enabled {
             if try Self.metadata(history) == nil {
                 try fm.createDirectory(at: history, withIntermediateDirectories: false,
@@ -325,11 +365,16 @@ struct PersonalArchive: Sendable {
         guard historyEnabled else { return }
         let day = String(now.ISO8601Format().prefix(10))
         let oldest = String(now.addingTimeInterval(-6 * 86400).ISO8601Format().prefix(10))
-        let existing = try snapshots()
-        for file in existing where file.lastPathComponent < "Nearpane-" + oldest {
-            try deleteSnapshot(file)
+        var retained = [URL]()
+        for file in try snapshots() {
+            try Task.checkCancellation()
+            if file.lastPathComponent < "Nearpane-" + oldest {
+                try deleteSnapshot(file)
+            } else if try matchesSnapshot(file) {
+                retained.append(file)
+            }
         }
-        if existing.contains(where: { $0.lastPathComponent.hasPrefix("Nearpane-" + day + "-") }) { return }
+        if retained.contains(where: { $0.lastPathComponent.hasPrefix("Nearpane-" + day + "-") }) { return }
         guard try Self.metadata(root.appendingPathComponent("sidebar-notebook.json")) != nil else { return }
         for name in ["sidebar-notebook.json", "sidebar-notebook.v1-backup.json",
                      "sidebar-notebook.journal-v1.jsonl", "sidebar-notebook.journal-v2.jsonl"] {
@@ -340,10 +385,10 @@ struct PersonalArchive: Sendable {
         guard !data.isEmpty else { return }
         guard data.count <= 16 * 1024 * 1024 else { throw CocoaError(.fileWriteOutOfSpace) }
         let hash = Self.hashText(data)
-        let retained = try snapshots()
         guard retained.last?.lastPathComponent.hasSuffix(hash + ".txt") != true else { return }
         try Self.checkSpace(required: Int64(data.count), available: Self.available(history))
         let url = history.appendingPathComponent("Nearpane-" + day + "-" + hash + ".txt")
+        guard try Self.metadata(url) == nil else { throw CocoaError(.fileWriteFileExists) }
         guard historyEnabled else { return }
         try Task.checkCancellation()
         let temp = history.appendingPathComponent(".partial-" + UUID().uuidString)

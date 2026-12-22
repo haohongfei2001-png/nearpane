@@ -19,6 +19,68 @@ struct PersonalArchiveTests {
         try Data(string.utf8).write(to: url)
     }
 
+    @Test func pausedHistoryCanBeDisabledWithoutTouchingExposedFiles() throws {
+        try fixture { _, archive in
+            try put("persisted", "sidebar-notebook.json", in: archive.root)
+            try archive.setHistory(true)
+            try archive.checkpoint { _ in "原件" }
+            let fm = FileManager.default
+            let path = archive.history.path
+            try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)
+            #expect(!archive.historyEnabled)
+            #expect(try archive.pausedHistory())
+            try archive.setHistory(false)
+            #expect(try !archive.pausedHistory())
+            #expect(try fm.attributesOfItem(atPath: path)[.posixPermissions] as? Int == 0o755)
+            try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path)
+            let reopened = PersonalArchive(root: archive.root)
+            #expect(!reopened.historyEnabled)
+            try reopened.checkpoint(now: Date().addingTimeInterval(86400)) { _ in
+                Issue.record("Disabled history read the notebook"); return "后续"
+            }
+            #expect(try fm.contentsOfDirectory(atPath: path).count == 1)
+        }
+    }
+
+    @Test func editedHistoryDoesNotReplaceOrSuppressVerifiedCopy() throws {
+        try fixture { _, archive in
+            try put("persisted", "sidebar-notebook.json", in: archive.root)
+            try archive.setHistory(true)
+            let now = Date(timeIntervalSince1970: 1_767_225_600)
+            try archive.checkpoint(now: now) { _ in "原文" }
+            func files() throws -> [URL] {
+                try FileManager.default.contentsOfDirectory(at: archive.history,
+                    includingPropertiesForKeys: nil).filter { $0.pathExtension == "txt" }
+            }
+            let edited = try #require(files().first)
+            try Data("手改".utf8).write(to: edited)
+            #expect(throws: CocoaError.self) { try archive.checkpoint(now: now) { _ in "原文" } }
+            for day in [1, 7, 8, 10] {
+                let reopened = PersonalArchive(root: archive.root)
+                try reopened.checkpoint(now: now.addingTimeInterval(Double(day) * 86400)) { _ in "原文" }
+                let texts = try files().map { try String(contentsOf: $0, encoding: .utf8) }
+                #expect(texts.sorted() == ["原文", "手改"].sorted())
+                #expect(try Data(contentsOf: edited) == Data("手改".utf8))
+            }
+        }
+    }
+
+    @Test func historyUsesUTCDaysAcrossLocalMidnightAndTimeZones() throws {
+        try fixture { _, archive in
+            try put("persisted", "sidebar-notebook.json", in: archive.root)
+            try archive.setHistory(true)
+            for (time, count) in [("2026-12-22T07:55:00+08:00", 1), ("2026-12-22T08:05:00+08:00", 2),
+                                  ("2026-12-23T00:15:00+08:00", 2), ("2026-12-22T09:15:00-08:00", 2)] {
+                try archive.checkpoint(now: Date(time, strategy: .iso8601)) { _ in time }
+                let names = try FileManager.default.contentsOfDirectory(atPath: archive.history.path)
+                    .filter { $0.hasSuffix(".txt") }.sorted()
+                #expect(names.count == count)
+                #expect(names.first?.hasPrefix("Nearpane-2026-12-21-") == true)
+                if count == 2 { #expect(names.last?.hasPrefix("Nearpane-2026-12-22-") == true) }
+            }
+        }
+    }
+
     @Test func copyAllOwnedFilesWithoutIncludingAccountsOrOverwritingLiveNotes() throws {
         try fixture { base, archive in
             let support = base.appendingPathComponent("support")

@@ -50,7 +50,13 @@ final class NearpaneDataPanel: NSObject, NSWindowDelegate, ObservableObject {
         historyWarning = false
         guard let archive else { return }
         keepHistory = archive.historyEnabled
-        guard keepHistory else { return }
+        guard keepHistory else {
+            do {
+                keepHistory = try archive.pausedHistory()
+                historyWarning = keepHistory
+            } catch { historyWarning = true }
+            return
+        }
         scheduler = Task {
             while !Task.isCancelled {
                 do {
@@ -282,7 +288,7 @@ private struct DataStorageView: View {
                 }.padding(10)
             }
             HStack {
-                Text("本机文字历史").fontWeight(.medium)
+                Text("本机文字历史（按 UTC 分日）").fontWeight(.medium)
                 Spacer()
                 if model.keepHistory {
                     Button("查看副本") { model.revealHistory() }
@@ -294,7 +300,7 @@ private struct DataStorageView: View {
             Text("每日最多保留一份已保存的记事本和待办纯文本，最多三份。可能包含后来删除的文字。运行期间自动清理超过七天的副本。")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if model.historyWarning {
-                Text("本机文字历史未能更新，请检查可用空间和资料权限。").foregroundStyle(.red)
+                Text("文字历史暂不可用，请检查空间和资料权限。权限异常时关闭只停用保存，保留已有副本。").foregroundStyle(.red)
             }
             Text("备份包含上方列出的本机资料。取回时会创建独立文件夹，保留原有目录结构，不会覆盖或自动导入正在使用的数据。")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
