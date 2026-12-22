@@ -344,9 +344,141 @@ struct NotebookSearchFocusTests {
         #expect(notebook.continuousText == "红 红 红 蓝 蓝")
     }
 
+    @Test func anExplicitEndJumpSurvivesPendingResultsAndTheNextQueryCanNavigateAgain() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let notebook = SidebarNotebook(directory: directory)
+        let original = "清晨的风，傍晚的灯"
+        try #require(notebook.updateContinuousText(original))
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes)
+            .environment(\.accessibilityEnabled, true))
+        let window = makeWindow()
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close(); try? FileManager.default.removeItem(at: directory) }
+        try await settle(host) { nativeEditor(in: host) != nil }
+        let paper = try #require(nativeEditor(in: host))
+        let open = try #require(accessibilityNode(host, identifier: "notebook-show-search"))
+        _ = performPress(open)
+        if !window.isKeyWindow { window.makeKey() }
+        try await settle(host) { nativeSearch(in: host)?.currentEditor() != nil }
+        let receiver = try #require(window.firstResponder as? NSTextView)
+        try #require(receiver === nativeSearch(in: host)?.currentEditor())
+        let latest = try #require(accessibilityNode(host, identifier: "notebook-jump-today"))
+        paper.setSelectedRange(NSRange(location: 1, length: 0))
+        receiver.insertText("清晨", replacementRange: NSRange(location: NSNotFound, length: 0))
+        // Issue the command in the same turn, before the asynchronous search
+        // can deliver its first result. Wait for both independent effects.
+        _ = performPress(latest)
+        try await settle(host) { accessibilityNode(host, identifier: "notebook-search-count") != nil }
+        await nextMainTurn()
+        host.layoutSubtreeIfNeeded()
+        await nextMainTurn()
+        #expect(paper.selectedRange() == NSRange(location: original.utf16.count, length: 0))
+        let field = try #require(nativeSearch(in: host))
+        if field.currentEditor() == nil { try #require(window.makeFirstResponder(field)) }
+        let input = try #require(field.currentEditor() as? NSTextView)
+        input.insertText("傍晚", replacementRange: NSRange(location: 0, length: input.string.utf16.count))
+        try await settle(host) { paper.selectedRange() == (original as NSString).range(of: "傍晚") }
+        #expect(notebook.continuousText == original)
+    }
+
+    @Test func unconfirmedSearchCompositionCannotNavigateOrSubmitTheDocument() async throws {
+        _ = NSApplication.shared
+        var query = ""
+        var submissions = 0
+        let host = NSHostingView(rootView: NativeSearchField(
+            text: Binding(get: { query }, set: { query = $0 }),
+            prompt: "搜索", identifier: "search-pinyin", focusWhenAttached: true,
+            onSubmit: { submissions += 1 }))
+        let window = makeWindow()
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await settle(host) { nativeSearch(in: host)?.currentEditor() != nil }
+        let field = try #require(nativeSearch(in: host))
+        let receiver = try #require(field.currentEditor() as? NSTextView)
+        let delegate = try #require(field.delegate as? NativeSearchField.Coordinator)
+        receiver.insertText("原", replacementRange: .init(location: 0, length: 0))
+        try #require(query == "原")
+        receiver.setMarkedText("wen", selectedRange: .init(location: 3, length: 0),
+                               replacementRange: .init(location: 1, length: 0))
+        try #require(receiver.hasMarkedText())
+        // Field editors can report a change before the candidate is committed.
+        delegate.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+        await nextMainTurn()
+        #expect(query == "原")
+        #expect(!delegate.control(field, textView: receiver, doCommandBy: Selector(("insertNewline:"))))
+        #expect(submissions == 0)
+        #expect(receiver.hasMarkedText() && window.firstResponder === receiver)
+        receiver.insertText("文", replacementRange: receiver.markedRange())
+        #expect(query == "原文")
+        #expect(delegate.control(field, textView: receiver, doCommandBy: Selector(("insertNewline:"))))
+        #expect(submissions == 1)
+    }
+
+    @Test func rapidReopenKeepsFirstSearchKeystrokesSeparateFromLateDocumentComposition() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let notebook = SidebarNotebook(directory: directory)
+        let original = "原始正文"
+        try #require(notebook.updateContinuousText(original))
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes)
+            .environment(\.accessibilityEnabled, true))
+        let window = makeWindow()
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close(); try? FileManager.default.removeItem(at: directory) }
+        try await settle(host) { nativeEditor(in: host) != nil }
+        let paper = try #require(nativeEditor(in: host))
+        var expected = original
+        for term in ["原", "始", "文"] {
+            try await settle(host) { button("notebook-show-search", in: host) != nil }
+            let open = try #require(button("notebook-show-search", in: host))
+            if !window.isKeyWindow { window.makeKey() }
+            try #require(window.makeFirstResponder(paper))
+            let insertion = NSRange(location: expected.utf16.count, length: 0)
+            paper.setSelectedRange(insertion)
+            paper.setMarkedText("ni hao", selectedRange: .init(location: 6, length: 0), replacementRange: insertion)
+            try #require(paper.hasMarkedText())
+            try #require(open.accessibilityPerformPress())
+            try await settle(host) { nativeSearch(in: host)?.window === window }
+            if !window.isKeyWindow { window.makeKey() }
+            let field = try #require(nativeSearch(in: host))
+            let receiver = try #require(window.firstResponder as? NSTextView)
+            try #require(receiver === field.currentEditor() && field.stringValue.isEmpty)
+            receiver.insertText(term, replacementRange: .init(location: NSNotFound, length: 0))
+            #expect(field.stringValue == term && notebook.continuousText == expected)
+            try #require(paper.hasMarkedText())
+            paper.insertText("你好", replacementRange: paper.markedRange())
+            expected += "你好"
+            #expect(window.firstResponder === receiver && field.stringValue == term)
+            #expect(notebook.continuousText == expected)
+            let close = try #require(button("notebook-close-search", in: host))
+            try #require(close.accessibilityPerformPress())
+            try await settle(host) { nativeSearch(in: host) == nil }
+        }
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).continuousText == expected)
+    }
+
     @Test(arguments: [0, 1, 2])
     func openingSearchProtectsTheDocumentAndRoutesTheFirstKeys(selection: Int) async throws {
         _ = NSApplication.shared
+        try await exerciseSearch(selection: selection, window: makeWindow())
+    }
+
+    @Test(arguments: [0, 1, 2])
+    func unorderedSearchHandoffKeepsTheOriginalPaper(selection: Int) async throws {
+        _ = NSApplication.shared
+        let panel = SearchHandoffPanel(contentRect: .init(x: 0, y: 0, width: 740, height: 420),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        try await exerciseSearch(selection: selection, window: panel)
+        #expect(!panel.isVisible)
+    }
+
+    private func exerciseSearch(selection: Int, window: NSPanel) async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("notebook-search-focus-" + UUID().uuidString)
         let notebook = SidebarNotebook(directory: directory)
         let original = "freshbaseanchor"
@@ -354,9 +486,9 @@ struct NotebookSearchFocusTests {
         let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .notes)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .environment(\.accessibilityEnabled, true))
-        let window = makeWindow()
         window.contentView = host
-        window.makeKeyAndOrderFront(nil)
+        if let simulation = window as? SearchHandoffPanel { simulation.activateForTest() }
+        else { window.makeKeyAndOrderFront(nil) }
         defer { window.close(); try? FileManager.default.removeItem(at: directory) }
         try await settle(host) { nativeEditor(in: host) != nil }
         let paper = try #require(nativeEditor(in: host))
@@ -409,10 +541,18 @@ struct NotebookSearchFocusTests {
         try checkInputWindow()
         let receiver = try #require(window.firstResponder as? NSTextView, "\(focusState())")
         #expect(receiver === nativeSearch(in: host)?.currentEditor(), "\(focusState())")
+        #expect(receiver.string.isEmpty, "Closing search must clear the shared field editor.")
         receiver.insertText("again", replacementRange: NSRange(location: NSNotFound, length: 0))
+        let edited = receiver.string
         let reopened = try #require(accessibilityNode(host, identifier: "notebook-search"))
-        #expect((objectValue(reopened, "accessibilityValue") as? String ?? legacyValue(reopened, "AXValue") as? String) == "again")
-        #expect(notebook.continuousText == original)
+        let observed = objectValue(reopened, "accessibilityValue") as? String ?? legacyValue(reopened, "AXValue") as? String
+        let field = nativeSearch(in: host)?.stringValue
+        #expect(edited == "again", "\(focusState())")
+        #expect(field == "again", "\(focusState())")
+        #expect(observed == "again", "editor=\(edited.debugDescription) field=\(String(describing: field)) \(focusState())")
+        #expect(paper.string == original && notebook.continuousText == original)
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).continuousText == original)
     }
 
     @Test func returningToResultsWaitsForAnExplicitClickBeforeInstallingTheSearchEditor() async throws {
@@ -551,6 +691,42 @@ struct NotebookSearchFocusTests {
             try await settle(host) { nativeSearch(in: host) == nil }
         }
         #expect(notebook.continuousText == "保留正文")
+    }
+
+    @Test func reentrantSearchAttachmentPreservesTheFirstEditAcrossAStaleViewUpdate() async throws {
+        _ = NSApplication.shared
+        // Deliberately unordered. The panel simulates key transitions without
+        // receiving any hardware input or taking over the active application.
+        let panel = SearchHandoffPanel(contentRect: .init(x: 0, y: 0, width: 260, height: 80),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        var query = ""
+        func content(_ snapshot: String) -> NativeSearchField {
+            NativeSearchField(text: Binding(get: { snapshot }, set: { query = $0 }),
+                prompt: "Search", identifier: "search-transfer", focusWhenAttached: true)
+        }
+        let host = NSHostingView(rootView: content(""))
+        panel.contentView = host
+        host.layoutSubtreeIfNeeded()
+        let field = try #require(nativeSearch(in: host))
+        panel.activateForTest()
+        try #require(panel.fieldRequests == 1)
+        let editor = try #require(field.currentEditor() as? NSTextView)
+        try #require(panel.firstResponder === editor && !panel.isVisible)
+        editor.insertText("first", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(query == "first")
+        host.rootView = content("stale")
+        host.layoutSubtreeIfNeeded()
+        await nextMainTurn()
+        #expect(editor.string == "first")
+        #expect(field.stringValue == "first" && field.accessibilityValue() == "first")
+        #expect(panel.firstResponder === editor && panel.fieldRequests == 1)
+        try #require(panel.makeFirstResponder(nil))
+        host.rootView = content("external")
+        host.layoutSubtreeIfNeeded()
+        try await settle(host) { field.stringValue == "external" }
+        #expect(panel.firstResponder !== editor)
     }
 
     @Test func aFulfilledSearchRequestDoesNotRecaptureFocusOnUpdatesOrReattachment() async throws {
@@ -758,4 +934,22 @@ struct NotebookSearchFocusTests {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
+
+@MainActor private final class SearchHandoffPanel: NSPanel {
+    private var simulatedKey = false
+    private(set) var fieldRequests = 0
+    override var isKeyWindow: Bool { simulatedKey }
+    override var canBecomeKey: Bool { false }
+    func activateForTest() {
+        simulatedKey = true
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: self)
+    }
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        if responder is NativeSearchField.Field {
+            fieldRequests += 1
+            if fieldRequests == 1 { activateForTest() }
+        }
+        return super.makeFirstResponder(responder)
+    }
 }

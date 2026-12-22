@@ -98,8 +98,7 @@ struct SurfaceCardGeometry {
     static func radius(settings: DisplaySettings, width: Double, moduleID: String? = nil) -> Double {
         switch moduleID {
         case BuiltinCatalog.voice: 20
-        case BuiltinCatalog.lyrics: 18
-        case BuiltinCatalog.memo, BuiltinCatalog.tasks: 14
+        case BuiltinCatalog.lyrics, BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.screenshots: 24
         case BuiltinCatalog.clock: 12
         default: 16
         }
@@ -157,7 +156,20 @@ struct SurfaceShell: View {
     }
 }
 
-enum SurfaceGlassRole: Equatable { case tool, space }
+enum SurfaceGlassRole: Equatable {
+    case tool, space, controls, reading
+
+    // NSVisualEffectView already diffuses and lightens the desktop. Applying
+    // web alpha stops a second time would produce a nearly solid white slab.
+    func stops(dark: Bool) -> [Double] {
+        switch self {
+        case .controls: return dark ? [0.62, 0.37, 0.46] : [0.54, 0.24, 0.36]
+        case .reading: return dark ? [0.51, 0.72, 0.74, 0.55] : [0.49, 0.71, 0.78, 0.52]
+        case .space: return [dark ? 0.24 : 0.18]
+        case .tool: return [0.58]
+        }
+    }
+}
 
 /// Neutral fill and native blur share the user's one transparency control.
 /// The Space backing is intentionally lighter; it never contains a desktop image.
@@ -165,19 +177,21 @@ struct SurfaceGlassAppearance {
     let tint: Color
     let opacity: Double
     let materialOpacity: Double
+    let washes: [Double]
 
     init(settings: PanelGlassSettings, role: SurfaceGlassRole, dark: Bool, opaque: Bool) {
         tint = dark ? Color(white: 36.0 / 255) : .white
         if opaque {
             opacity = 1
+            washes = [1]
             materialOpacity = 0
         } else {
             let transparency = min(100, max(0, settings.overallTransparency ?? 24))
             let strength = (100 - transparency) / 76
             // The native under-window material supplies the diffusion. A lighter
             // neutral veil avoids stacking an opaque painted card over that blur.
-            let base = role == .space ? (dark ? 0.24 : 0.18) : 0.58
-            opacity = min(1, base * strength)
+            washes = role.stops(dark: dark).map { min(1, $0 * strength) }
+            opacity = washes[0]
             materialOpacity = min(1, strength)
         }
     }
@@ -185,12 +199,13 @@ struct SurfaceGlassAppearance {
 
 /// One native material per panel leaves the gaps genuinely transparent. It is a
 /// background sibling only: opacity never attenuates text, images or controls.
-private struct SurfaceCardMaterial: NSViewRepresentable {
+struct SurfaceCardMaterial: NSViewRepresentable {
     let radius: Double
     let opacity: Double
+    var material: NSVisualEffectView.Material = .underWindowBackground
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
-        view.material = .underWindowBackground
+        view.material = material
         view.blendingMode = .behindWindow
         view.state = .active
         view.wantsLayer = true
@@ -200,6 +215,7 @@ private struct SurfaceCardMaterial: NSViewRepresentable {
         return view
     }
     func updateNSView(_ view: NSVisualEffectView, context: Context) {
+        if view.material != material { view.material = material }
         view.layer?.cornerRadius = radius
         view.alphaValue = opacity
     }
@@ -214,9 +230,12 @@ struct SurfaceGlass: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var opaque
 
+    @Environment(\.paneAppearance) private var appearance
+
     var body: some View {
         SurfaceGlassRendering(radius: radius, settings: settings, role: role, dark: scheme == .dark,
-                              increasedContrast: contrast == .increased, reduceTransparency: opaque)
+                              increasedContrast: contrast == .increased || appearance.highContrast,
+                              reduceTransparency: opaque || appearance.opaque)
     }
 }
 
@@ -234,19 +253,26 @@ struct SurfaceGlassRendering: View {
 
     var body: some View {
         let appearance = SurfaceGlassAppearance(settings: settings, role: role, dark: dark, opaque: reduceTransparency)
+        let refined = role == .controls || role == .reading
         let edgeStrength = reduceTransparency ? 1 : appearance.materialOpacity
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         let rimStrength = edgeStrength * (role == .space ? 0.8 : 1)
         let rim = LinearGradient(colors: [
-            Color.white.opacity((dark ? 0.22 : 0.50) * rimStrength),
-            Color.white.opacity((dark ? 0.07 : 0.18) * rimStrength),
-            Color.black.opacity((dark ? 0.20 : 0.12) * rimStrength)
+            Color.white.opacity((dark ? 0.29 : 0.81) * rimStrength),
+            Color.white.opacity((dark ? 0.10 : 0.32) * rimStrength),
+            Color.black.opacity((dark ? 0.24 : 0.10) * rimStrength)
         ], startPoint: .topLeading, endPoint: .bottomTrailing)
         ZStack {
             if appearance.materialOpacity > 0 {
-                SurfaceCardMaterial(radius: radius, opacity: appearance.materialOpacity)
+                SurfaceCardMaterial(radius: radius, opacity: appearance.materialOpacity,
+                                    material: refined ? .sidebar : .underWindowBackground)
             }
-            shape.fill(appearance.tint.opacity(appearance.opacity))
+            if appearance.washes.count > 1 {
+                shape.fill(LinearGradient(colors: appearance.washes.map { appearance.tint.opacity($0) },
+                                          startPoint: .topLeading, endPoint: .bottomTrailing))
+            } else {
+                shape.fill(appearance.tint.opacity(appearance.opacity))
+            }
         }
             .clipShape(shape)
             .overlay {
@@ -255,7 +281,7 @@ struct SurfaceGlassRendering: View {
                 } else {
                     // One directional, neutral rim replaces the two uniform
                     // stacked outlines; its lower edge recedes into the desk.
-                    shape.strokeBorder(rim, lineWidth: 1 / max(1, displayScale))
+                    shape.strokeBorder(rim, lineWidth: max(refined ? 0.75 : 0, 1 / max(1, displayScale)))
                 }
             }
             .shadow(color: .black.opacity((dark ? 0.12 : 0.065) * edgeStrength), radius: 5, y: 2)
@@ -267,7 +293,10 @@ struct SurfaceGlassRendering: View {
 extension View {
     func surfaceCard(width: Double, settings: DisplaySettings, moduleID: String? = nil) -> some View {
         self.background {
-            SurfaceGlass(radius: SurfaceCardGeometry.radius(settings: settings, width: width, moduleID: moduleID), settings: settings.glass)
+            let reading = moduleID == BuiltinCatalog.memo || moduleID == BuiltinCatalog.tasks
+                || moduleID == BuiltinCatalog.lyrics || moduleID == BuiltinCatalog.screenshots
+            SurfaceGlass(radius: SurfaceCardGeometry.radius(settings: settings, width: width, moduleID: moduleID),
+                         settings: settings.glass, role: reading ? .reading : .tool)
         }
     }
 }

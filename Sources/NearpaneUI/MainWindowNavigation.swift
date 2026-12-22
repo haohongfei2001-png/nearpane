@@ -25,14 +25,14 @@ enum MainWindowSection: String, CaseIterable, Identifiable {
 }
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case modules, module, voice, tray, files, lyrics, windowManagement, windowRules, desktop
-    case voiceArchive, screenshotArchive, fileArchive, memoArchive, tasksArchive, wordArchive, lyricReader
+    case modules, module, voice, tray, lyrics, windowManagement, windowRules, desktop
+    case voiceArchive, screenshotArchive, memoArchive, tasksArchive, wordArchive, lyricReader
     case general, dimensions, displays, permissions, data, app, diagnostics
     var id: Self { self }
     var section: MainWindowSection {
         switch self {
         case .modules, .windowManagement, .windowRules, .desktop: .modules
-        case .voiceArchive, .screenshotArchive, .fileArchive, .memoArchive, .tasksArchive, .wordArchive, .lyricReader: .library
+        case .voiceArchive, .screenshotArchive, .memoArchive, .tasksArchive, .wordArchive, .lyricReader: .library
         default: .settings
         }
     }
@@ -42,7 +42,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .module: "模块详情"
         case .voice: "语音"
         case .tray: "截图"
-        case .files, .fileArchive: "文件"
         case .lyrics: "音乐板"
         case .lyricReader: "完整歌词"
         case .windowManagement, .windowRules, .desktop: "空间调度"
@@ -71,11 +70,10 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .windowRules: "list.bullet"
         case .memoArchive: "note.text"
         case .tasksArchive: "checklist"
-        case .files, .fileArchive: "doc.on.doc"
         case .wordArchive: "character.book.closed"
         case .general: "gearshape"
         case .dimensions: "slider.horizontal.3"
-        case .displays: "display"
+        case .displays: "sidebar.right"
         case .permissions: "hand.raised"
         case .data: "externaldrive"
         case .app: "info.circle"
@@ -119,7 +117,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     @ObservationIgnored let taskBoardSession = TaskBoardSession()
     #if canImport(NearpaneTray)
     let screenshotArchive = ScreenshotArchiveNavigationState()
-    let fileArchive = FileArchiveNavigationState()
     #endif
     private var lastLibrary: Destination
     private var lastSettings = Destination(page: .general)
@@ -149,7 +146,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         switch page {
         case .voice: BuiltinCatalog.voice
         case .tray: BuiltinCatalog.screenshots
-        case .files: BuiltinCatalog.files
         case .lyrics, .lyricReader: BuiltinCatalog.lyrics
         case .windowManagement, .windowRules, .desktop: BuiltinCatalog.desktop
         case .module: destination.moduleID
@@ -180,7 +176,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         guard !availablePages.contains(destination.page) else { return }
         let fallback: SettingsPage?
         if destination.page.section == .library || destination.page == .data {
-            fallback = [.screenshotArchive, .memoArchive, .tasksArchive, .fileArchive, .voiceArchive, .wordArchive, .lyricReader]
+            fallback = [.screenshotArchive, .memoArchive, .tasksArchive, .voiceArchive, .wordArchive, .lyricReader]
                 .first(where: availablePages.contains)
             // Keep the user's last content destination as a bookmark. With
             // zero available libraries the library still owns its empty state.
@@ -262,7 +258,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     public func showDisplays(on displayID: String) { navigate(Destination(page: .displays, displayID: displayID)) }
     public func showVoiceArchive() { navigate(Destination(page: .voiceArchive)) }
     public func showScreenshotArchive() { navigate(Destination(page: .screenshotArchive)) }
-    public func showFileArchive() { navigate(Destination(page: .fileArchive)) }
     public func showGeneral() { navigate(Destination(page: .general)) }
     public func showPermissions() { navigate(Destination(page: .permissions)) }
     public func showData() { navigate(Destination(page: .data)) }
@@ -301,7 +296,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         switch id {
         case BuiltinCatalog.voice: .voiceArchive
         case BuiltinCatalog.screenshots: .screenshotArchive
-        case BuiltinCatalog.files: .fileArchive
         case BuiltinCatalog.memo: .memoArchive
         case BuiltinCatalog.tasks: .tasksArchive
         case BuiltinCatalog.lyrics: .lyricReader
@@ -325,7 +319,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         switch id {
         case BuiltinCatalog.voice: navigate(Destination(page: .voice))
         case BuiltinCatalog.screenshots: navigate(Destination(page: .tray))
-        case BuiltinCatalog.files: navigate(Destination(page: .files))
         case BuiltinCatalog.memo, BuiltinCatalog.tasks: showModuleContent(id)
         case BuiltinCatalog.lyrics: showLyrics()
         case BuiltinCatalog.desktop: showWindowManagement()
@@ -356,7 +349,6 @@ enum ModulePresentation {
         switch manifest.id {
         case BuiltinCatalog.voice: "语音"
         case BuiltinCatalog.screenshots: "截图板"
-        case BuiltinCatalog.files: "文件板"
         case BuiltinCatalog.lyrics: "音乐板"
         case BuiltinCatalog.desktop: "空间调度"
         default: manifest.name

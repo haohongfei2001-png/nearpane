@@ -15,12 +15,23 @@ struct FullscreenToolPreferencesView: View {
     }
 
     var body: some View {
-        Section("全屏时") {
-            Toggle("显示纵向按钮板", isOn: enabled)
+        VStack(alignment: .leading, spacing: 6) {
+            PlacementSwitch("全屏时显示纵向按钮板", isOn: enabled)
+                .frame(minHeight: 55)
+                .help("从按钮之间或周围的留白上下拖动，位置按显示器保留。")
                 .toggleStyle(.switch).accessibilityIdentifier("np.fullscreen.enabled")
+            if enabled.wrappedValue {
+                if host.configuration.displays[display]?.fullscreenTools.verticalFraction != nil {
+                    Button("恢复自动选位") {
+                        let id = display
+                        Task { await host.updateDisplaySettings(id: id) { $0.fullscreenTools.verticalFraction = nil } }
+                    }
+                    .accessibilityIdentifier("np.fullscreen.restore-position")
+                }
+            }
             if enabled.wrappedValue && permissions?.state(for: .accessibility).needsAuthorization == true {
                 HStack {
-                    Text("尚未允许辅助功能。只能尝试在当前焦点屏幕显示按钮板，允许后可逐屏识别全屏窗口。").foregroundStyle(.secondary)
+                    Text("尚未允许辅助功能。按钮板会预留顶部和底部空间，允许后可尝试识别全屏应用的按钮并避开。").foregroundStyle(.secondary)
                         .accessibilityIdentifier("np.fullscreen.permission-needed")
                     Spacer()
                     if let openPermissions {

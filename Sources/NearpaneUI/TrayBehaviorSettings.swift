@@ -87,6 +87,7 @@ struct TrayBehaviorSettings: View {
     }
 }
 
+#if NEARPANE_LEGACY_FILES
 private typealias FileSettingsState<Value> = State<Value>
 
 struct FileBehaviorSettings: View {
@@ -152,4 +153,5 @@ struct FileBehaviorSettings: View {
         .onChange(of: module.downloadsPermissionRequired) { _, _ in settingsOpenFailed = false }
     }
 }
+#endif
 #endif

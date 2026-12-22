@@ -12,6 +12,7 @@ enum NotebookLibraryKind { case notes, tasks, vocabulary }
 struct NotebookLibraryView: View {
     let notebook: SidebarNotebook
     let kind: NotebookLibraryKind
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var navigation: SettingsNavigation?
     @ViewState private var query = ""
     @ViewState private var selectedDate: Date?
@@ -22,6 +23,9 @@ struct NotebookLibraryView: View {
     @ViewState private var showsSearch = false
     // Restoring a query restores its results, not a new request to start typing.
     @ViewState private var openingSearch = false
+    // A result count can arrive after a date jump. Only a new edit of the
+    // query grants permission to reposition the paper automatically.
+    @ViewState private var pendingFindTerm: String?
     @ViewState private var showsDateNavigation = false
     @ViewState private var matchingRanges: [NSRange] = []
     @ViewState private var searchedQuery = ""
@@ -64,6 +68,15 @@ struct NotebookLibraryView: View {
 
     private var searchIsCurrent: Bool {
         searchedQuery == searchRequest.query && searchedRevision == searchRequest.revision
+    }
+
+    private var editableQuery: Binding<String> {
+        Binding(get: { query }, set: { value in
+            guard openingSearch else { return }
+            let term = NotebookTextSearch.normalizedQuery(value)
+            if term != searchRequest.query { pendingFindTerm = term.isEmpty ? nil : term }
+            query = value
+        })
     }
 
     var body: some View {
@@ -112,7 +125,7 @@ struct NotebookLibraryView: View {
                     HStack(spacing: 8) {
                         LibrarySearchGlyph()
                         if openingSearch {
-                            NativeSearchField(text: $query, prompt: "搜索记事本",
+                            NativeSearchField(text: editableQuery, prompt: "搜索记事本",
                                 identifier: "notebook-search", focusWhenAttached: true) {
                                 _ = selectSearchMatch(step: 1)
                             }
@@ -133,6 +146,7 @@ struct NotebookLibraryView: View {
                         NativeActionButton(symbol: "xmark.circle.fill", label: "关闭搜索",
                                            identifier: "notebook-close-search", symbolSize: 13) {
                             editorSession.clearSearchSelection()
+                            pendingFindTerm = nil
                             query = ""
                             selectedMatchIndex = 0
                             searchedQuery = ""
@@ -166,6 +180,7 @@ struct NotebookLibraryView: View {
                             get: { selectedDate ?? Date() },
                             set: { date in
                                 editorSession.finishDocumentComposition()
+                                pendingFindTerm = nil
                                 selectedDate = date
                                 targetBlockID = nil
                                 searchNavigation = .inactive
@@ -176,6 +191,7 @@ struct NotebookLibraryView: View {
                     }
                 Button("最新") {
                     editorSession.finishDocumentComposition()
+                    pendingFindTerm = nil
                     selectedDate = nil
                     targetBlockID = nil
                     searchNavigation = .inactive
@@ -306,11 +322,13 @@ struct NotebookLibraryView: View {
         // A user can already be typing in the document by the time the
         // asynchronous search finishes. Publish the count but never select
         // a match over a newer insertion point or marked range.
+        let shouldNavigate = openingSearch && pendingFindTerm == request.query
+        pendingFindTerm = nil
         if editorSession.editingDocument {
             searchNavigation = .inactive
         } else if result.isEmpty {
             editorSession.clearSearchSelection()
-        } else if openingSearch, queryChanged {
+        } else if shouldNavigate, queryChanged {
             selectedDate = nil; targetBlockID = nil
             searchNavigation = .automatic
             focusRevision &+= 1
@@ -337,8 +355,12 @@ struct NotebookLibraryView: View {
         return true
     }
 
-    private func matchesTaskFilter(_ task: SidebarNotebook.Record) -> Bool {
-        taskFilter.includes(task) && (query.isEmpty || task.body.localizedStandardContains(query))
+    private var matchesTaskFilter: (SidebarNotebook.Record) -> Bool {
+        // Keep the field and its bookmark verbatim. A pasted trailing space
+        // or a whitespace-only query must not hide the user's tasks.
+        let term = NotebookTextSearch.normalizedQuery(query)
+        let filter = taskFilter
+        return { filter.includes($0) && (term.isEmpty || $0.body.localizedStandardContains(term)) }
     }
 
     private func finishTask(_ id: UUID) {
@@ -414,8 +436,9 @@ struct NotebookLibraryView: View {
             GeometryReader { geometry in
                 ScrollViewReader { proxy in
                     ScrollView {
+                        let matches = matchesTaskFilter
                         let visible = (notebook.currentTasks + notebook.completedTasks).filter {
-                            editingTaskID == $0.id || addedTaskID == $0.id || matchesTaskFilter($0)
+                            editingTaskID == $0.id || addedTaskID == $0.id || matches($0)
                         }
                         LazyVStack(alignment: .leading, spacing: 14) {
                             ForEach(visible) { task in
@@ -447,7 +470,7 @@ struct NotebookLibraryView: View {
                         }
                     }
                     .onChange(of: focusRevision) { _, _ in
-                        withAnimation(.easeOut(duration: 0.18)) { scrollToSelection(proxy) }
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { scrollToSelection(proxy) }
                     }
                 }
             }
@@ -537,6 +560,7 @@ struct NotebookLibraryView: View {
 
     private func rememberNavigation() {
         openingSearch = false
+        pendingFindTerm = nil
         guard kind != .vocabulary else { return }
         navigation?.rememberNotebookBookmark(.init(query: query, selectedDate: selectedDate,
             targetBlockID: targetBlockID, handledLinkRevision: handledLinkRevision,
@@ -553,6 +577,9 @@ struct NotebookLibraryView: View {
             taskScrollID = nil
         }
         guard let id = navigation.selectedNotebookRecordID, let record = notebook.record(id) else { return }
+        pendingFindTerm = nil
+        openingSearch = false
+        showsSearch = false
         query = ""
         targetBlockID = id
         selectedDate = record.localDayKey.flatMap { Self.date(from: $0) }

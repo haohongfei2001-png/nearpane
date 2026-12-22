@@ -1,0 +1,360 @@
+"""Only compiled into the distinct offline QA bundle. Local test data only."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import argparse
+import os
+import subprocess
+import tempfile
+import threading
+import time
+import uuid
+
+def prepare(code):
+    policy = code/'policy.cjs'
+    policy.write_text(policy.read_text() + """
+const port = Number(process.argv.at(-1))
+const loginInfo = exports.loginInfo
+const download = exports.canDownload
+exports.canDownload = (page, origin, gesture, chain) => {
+  if (origin !== exports.base || new URL(page).origin !== exports.base ||
+      !chain.every(u => new URL(u).origin === exports.base)) return false
+  const mock = 'https://chatgpt.com'
+  return download(mock + '/dots', mock, gesture, chain.map(u => u.replace(exports.base, mock)))
+}
+exports.loginInfo = u => u.pathname === '/auth/choice' ? { hint: 'Local provider' } : loginInfo(u)
+exports.base = 'http://localhost:' + port
+exports.trusted = url => { try { return new URL(url).origin === exports.base } catch { return false } }
+""")
+    file = code/'main.cjs'
+    text = file.read_text().replace("'https://chatgpt.com/dots'", "require('./policy.cjs').base + '/'")
+    assert 'https://chatgpt.com' not in text
+    # Compare the actual Electron capability switch in a separate process.
+    # A positive availability check is NOT permission to sign in to any RP.
+    marker = "  app.dock?.hide()"
+    assert text.count(marker) == 1
+    text = text.replace(marker, marker + """
+  if (process.env.DOT_FIXTURE === 'platform') {
+    const probe = async () => {
+      const isolated = session.fromPartition('platform-check')
+      if (isolated.isPersistent()) throw Error('expected volatile session')
+      const win = new BrowserWindow({show: false, webPreferences: {...preferences, session: isolated}})
+      const wc = win.webContents
+      const url = require('./policy.cjs').base + '/capability'
+      wc.setWindowOpenHandler(() => ({action: 'deny'}))
+      wc.on('will-navigate', e => e.preventDefault())
+      wc.on('will-redirect', e => e.preventDefault())
+      await wc.loadURL(url)
+      if (wc.getURL() !== url) throw Error('expected local page')
+      const available = () => wc.executeJavaScript('PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()')
+      const before = await available()
+      const touchID = require('electron').systemPreferences.canPromptTouchID()
+      console.log('platform baseline', JSON.stringify({version:process.versions.electron,touchID,before}))
+      if (before) throw Error('expected default platform authenticator to be disabled')
+      let associationError = false
+      wc.on('console-message', e => {
+        if (e.message?.includes('ASAuthorizationError 1004')) associationError = true
+      })
+      app.configureWebAuthn({platformPasskeys:true})
+      try {
+        const advertised = await available()
+        // Only allow a fresh random ID scoped to this loopback server. No
+        // real account, enrollment, credential enumeration or external URL.
+        const result = await wc.executeJavaScript(`(async () => {
+          if (location.hostname !== 'localhost' || !document.featurePolicy.allowsFeature('publickey-credentials-get'))
+            throw Error('expected unrestricted loopback test')
+          const random = () => crypto.getRandomValues(new Uint8Array(32))
+          const start = performance.now()
+          try {
+            await navigator.credentials.get({publicKey:{rpId:'localhost', challenge:random(), userVerification:'required',
+              allowCredentials:[{type:'public-key', id:random(), transports:['internal']}]}, signal:AbortSignal.timeout(3000)})
+            throw Error('unexpected assertion')
+          } catch (e) {
+            return {status:e.name,focusError:/focus/i.test(e.message),ms:Math.round(performance.now()-start)}
+          }
+        })()`)
+        console.log('platform loopback', JSON.stringify({advertised,associationError,...result}))
+        if (!advertised || !associationError || result.status !== 'NotAllowedError' || result.focusError) {
+          throw Error('inconclusive platform check')
+        }
+      } finally {
+        app.configureWebAuthn({platformPasskeys:false})
+      }
+      if (await available()) throw Error('unexpected platform configuration')
+      console.log('PASS capability alone does not authorize localhost')
+      app.exit(0)
+    }
+    probe().catch(e => {console.error(e.message);app.exit(2)})
+    return
+  }
+""")
+    # The fixture is a separate signed bundle and can only reach loopback.
+    # Confirm the packaged feedback strip actually paints, then test its exit.
+    test = """
+    process.on('uncaughtException', err => { console.error(err.stack);app.exit(3) })
+    const time = Date.now()
+    const qa = async () => {
+      if (!ready) await require('node:events').once(panel.webContents, 'did-finish-load')
+      const ui = script => panel.webContents.executeJavaScript(script)
+      if (!await ui("document.getElementById('note').textContent.length > 0")) throw Error('no controls')
+      console.log('controls ready (ms)', Date.now() - time)
+      if (process.env.DOT_FIXTURE !== 'return') return
+      const check = async (fn, why, ms = 2200) => {
+        const deadline = Date.now() + ms
+        while (!(await fn())) {
+          if (Date.now() > deadline) throw Error(why)
+          await new Promise(r => setTimeout(r, 30))
+        }
+      }
+      const onset = Date.now()
+      await check(() => {
+        if (popup?.painted && popup.webContents.getURL() === 'about:blank') throw Error('blank popup presented')
+        return popup?.painted && popup.login
+      }, 'no login page')
+      console.log('PASS blank handoff to login (ms)', Date.now() - onset)
+      if (!root.webContents.getBackgroundThrottling()) throw Error('opener remained unthrottled')
+      if (BrowserWindow.getAllWindows().length !== 1 || popup.webContents.session !== store) throw Error('child')
+      if (popup.getBounds().y !== 40) throw Error('overlay')
+      if (!popup.login || !beforeLogin) throw Error('login did not expand')
+      if (panel.getSize()[0] !== Math.min(800,screen.getDisplayMatching(panel.getBounds()).workArea.width)) throw Error('layout')
+      // Exercise the request itself. Hiding the constructor alone leaves
+      // navigator.credentials.get pending, even with no usable authenticator.
+      for (const v of [root, popup]) {
+        const result = await v.webContents.executeJavaScript(`(async () => {
+          if (location.hostname !== 'localhost' || typeof PublicKeyCredential !== 'undefined' ||
+              document.featurePolicy.allowsFeature('publickey-credentials-get') ||
+              document.featurePolicy.allowsFeature('publickey-credentials-create') ||
+              document.featurePolicy.allowsFeature('camera')) throw Error('wrong document policy')
+          const start = performance.now()
+          try {
+            await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32))},
+              signal:AbortSignal.timeout(1200)})
+            throw Error('unexpected completion')
+          } catch (e) {
+            return [e.name, Math.round(performance.now()-start)]
+          }
+        })()`)
+        if (result[0] !== 'NotAllowedError' || result[1] > 500) throw Error('passkey wait: '+result)
+        console.log('PASS localhost unsupported request', ...result)
+      }
+      const area = screen.getDisplayMatching(panel.getBounds()).workArea
+      const oldX = beforeLogin.x
+      beforeLogin.x = area.x - 10000
+      screen.emit('display-removed')
+      if (beforeLogin.x !== area.x || panel.getBounds().x !== area.x) throw Error('stale screen')
+      beforeLogin.x = oldX
+      screen.emit('display-metrics-changed')
+      console.log('PASS stale login anchor constrained to the remaining display')
+      const prior = beforeLogin
+      panel.setSize(350, 500)
+      layout()
+      if (popup.getBounds().width !== panel.getContentSize()[0]) throw Error('resize')
+      if (!await ui("!document.getElementById('return').hidden")) throw Error('not shown')
+      const done = require('node:events').once(popup.webContents, 'destroyed')
+      await ui("document.getElementById('return').click()")
+      await done
+      if (popup || root.getBounds().y !== 0 || panel.getBounds().width !== prior.width) throw Error('parent not restored')
+      console.log('PASS single-window child, narrow width, return and opener')
+      const base = require('./policy.cjs').base
+      const wc = root.webContents
+      const localAction = () => ui("document.getElementById('return').textContent")
+      panel.emit('will-move')
+      let revealedAtDOM
+      wc.once('dom-ready', () => { revealedAtDOM = root.painted })
+      await wc.loadURL(base + '/auth/choice')
+      const earlyWidth = await wc.executeJavaScript("window.firstWidth")
+      if (earlyWidth === 0 && revealedAtDOM) throw Error('incomplete artwork shown at DOM ready')
+      await check(() => root.painted, 'not presented')
+      // Only rasterize the fixture's synthetic green square, never a live site.
+      if (wc.getURL() !== base + '/auth/choice') throw Error('not the local artwork test')
+      const box = {x: 12, y: 12, width: 8, height: 8}
+      panel.setAlwaysOnTop(false)
+      panel.setIgnoreMouseEvents(true)
+      panel.showInactive()
+      await wc.executeJavaScript('new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => ok(true))))')
+      const bitmap = (await wc.capturePage(box)).toBitmap()
+      panel.hide()
+      if (!bitmap.length || bitmap[1] < 170 || bitmap[0] > 100 || bitmap[2] > 100) throw Error('icon not painted')
+      console.log('PASS local icon rendered, width at DOM ready', earlyWidth)
+      if (!beforeLogin || panel.getSize()[0] < Math.min(800, screen.getDisplayMatching(panel.getBounds()).workArea.width)) throw Error('drag prevented login layout')
+      if (!await wc.executeJavaScript("document.images[0].naturalWidth === 32 && document.images[1].complete && !document.images[1].naturalWidth")) throw Error('image loading')
+      if (!await wc.executeJavaScript("document.querySelectorAll('button').length === 1 && !window.waiting")) throw Error('unexpected confirmation')
+      await wc.executeJavaScript("document.querySelector('button').click()")
+      await check(async () => await localAction() === '重新开始', 'missing exit for pending action')
+      wc.emit('unresponsive')
+      await check(() => ui("document.getElementById('note').textContent.includes('没有响应')"), 'stalled')
+      wc.emit('responsive')
+      const back = require('node:events').once(wc, 'did-finish-load')
+      await ui("document.getElementById('return').click()")
+      await back
+      if (wc.getURL() !== home || root.getBounds().y !== 0) throw Error('failed to recover')
+      console.log('PASS image success and 404, one choice, pending action and host return')
+      const delayedImage = wc.loadURL(base + '/auth/delayed')
+      await require('node:events').once(wc, 'dom-ready')
+      await check(() => root.painted && wc.isLoading(), 'slow image blocked form', 650)
+      if (root.getBounds().y !== 0 || await localAction()) throw Error('extra host prompt over provider')
+      await delayedImage
+      console.log('PASS usable before slow image completes')
+      const slow = wc.loadURL(base + '/slow')
+      await check(() => ui("document.getElementById('note').textContent.includes('较慢')"), 'no slow feedback', 5500)
+      await slow
+      await check(async () => root.getBounds().y === 0 && !await localAction(), 'stale status after load')
+      console.log('PASS slow page warning and automatic recovery')
+      // Check an actual download event without saving a file or opening a sheet.
+      panel.showInactive()
+      const policy = require('./policy.cjs')
+      let result
+      store.once('will-download', (event, item, owner) => {
+        try {
+          result = { owner: owner === wc, gesture: item.hasUserGesture(),
+            origin: item.getInitiatorOrigin(), chain: item.getURLChain(),
+            sheet: item.getSaveDialogOptions()?.title, automatic: item.getSavePath() }
+        } finally { event.preventDefault() }
+      })
+      await wc.executeJavaScript(`(() => {
+        const a = document.createElement('a')
+        a.download = 'fixture.txt'
+        a.href = URL.createObjectURL(new Blob(['local fixture']))
+        a.click()
+      })()`, true)
+      await check(() => result, 'no attachment event')
+      panel.hide()
+      if (!result.owner || !result.gesture || result.origin !== policy.base || result.automatic ||
+          result.sheet !== '保存 dot 附件' || !result.chain[0]?.startsWith('blob:' + policy.base + '/'))
+        throw Error('attachment: ' + JSON.stringify(result))
+      console.log('PASS interactive blob selected Save As without setting a path')
+      finish()
+    }
+    qa().catch(e => {console.error(e.message);app.exit(2)})
+    """
+    marker = '  createPage()\n  loadHome()'
+    assert marker in text
+    text = text.replace(marker, test+marker)
+    # Keep the QA name and paths independent of either shipping profile.
+    start = text.index("app.setName('Nearpane Dot')")
+    end = text.index("// DotChromiumPanel understands", start)
+    text = text[:start] + """
+app.setName('Nearpane Dot QA')
+const scratch = process.env.DOT_TEST_SCRATCH
+if (!scratch || !path.isAbsolute(scratch)) throw Error('Missing isolated QA folder')
+app.setPath('userData', scratch)
+app.setPath('sessionData', scratch)
+""" + text[end:]
+    file.write_text(text)
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--platform', action='store_true', help='Check macOS WebAuthn capability and expected localhost denial only')
+    args = parser.parse_args()
+    tag = 'fixture' + uuid.uuid4().hex
+    outcome = threading.Event()
+    results = []
+    class Page(BaseHTTPRequestHandler):
+        def log_message(self, *args): pass
+        def do_GET(self):
+            if self.path == '/capability':
+                body = '<title>Local availability check</title>'
+            elif self.path == '/':
+                # Returning to home inside one running helper retains the
+                # temporary test marker. A process restart must drop it.
+                temporary = tag+'session=temp' in self.headers.get('Cookie','').split('; ')
+                assert temporary == (return_test and bool(results))
+                results.append(tag+'=test' in self.headers.get('Cookie','').split('; '))
+                body = """<script>
+                if (!localStorage.getItem('MARKER')) {
+                    localStorage.setItem('MARKER','test')
+                    window.onmessage = e => {
+                        if (e.origin === location.origin && e.data === 'ok') fetch('/opener')
+                    }
+                    LAUNCH
+                } else {
+                    localStorage.removeItem('MARKER')
+                    fetch('/stored')
+                }
+                </script>""".replace('MARKER',tag).replace('LAUNCH',
+                    "const w=window.open('about:blank');setTimeout(()=>w.location.replace('/jump'), 140)" if return_test else "window.open('/jump')")
+            elif self.path == '/auth/choice':
+                body = """<script>document.addEventListener('DOMContentLoaded',()=>window.firstWidth=document.images[0].naturalWidth)</script>
+                    <img src="/icon.svg"><img src="/absent.svg">
+                    <button onclick="window.waiting=true;this.disabled=true">Continue</button>"""
+            elif self.path == '/auth/delayed':
+                body = '<button>Choice</button><img src="/late.svg">'
+            elif self.path in ('/icon.svg', '/late.svg'):
+                time.sleep(0.085 if self.path == '/icon.svg' else 1.1)
+                body = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#12dd28"/></svg>'
+            elif self.path == '/slow':
+                time.sleep(5)
+                body = '<p>Ready</p>'
+            elif self.path == '/jump':
+                self.send_response(302)
+                self.send_header('Location', '/auth/popup')
+                self.end_headers()
+                return
+            elif self.path == '/auth/popup' and return_test:
+                body = '<title>Offline sign-in</title><p>Waiting for cancel</p>'
+            elif self.path == '/auth/popup':
+                body = """<script>if (window.opener) {
+                    window.opener.postMessage('ok',location.origin); window.close()
+                }</script>"""
+            elif self.path in ['/opener','/stored']:
+                results.append(self.path)
+                outcome.set()
+                body = 'ok'
+            else:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header('Content-Type','image/svg+xml' if self.path.endswith('.svg') else 'text/html')
+            self.send_header('Cache-Control','no-store')
+            self.send_header('Permissions-Policy','camera=(), publickey-credentials-get=(self)')
+            if self.path == '/':
+                self.send_header('Set-Cookie', f'{tag}session=temp; Path=/; HttpOnly; SameSite=Lax')
+                age = 0 if results[-1] else 180
+                self.send_header('Set-Cookie', f'{tag}=test; Max-Age={age}; Path=/; HttpOnly; SameSite=Lax')
+            self.end_headers()
+            self.wfile.write(body.encode())
+    server = ThreadingHTTPServer(('127.0.0.1',0),Page)
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    exe = Path(__file__).resolve().parents[2] / '.build/dot/qa/Nearpane Dot QA.app/Contents/MacOS/Electron'
+    scratch = tempfile.TemporaryDirectory(prefix='nearpane-dot-qa-')
+    os.environ['DOT_TEST_SCRATCH'] = scratch.name
+    return_test = False
+    if args.platform:
+        try:
+            proc = subprocess.run([exe, str(server.server_port)], check=True, timeout=12,
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True,
+                                  env=dict(os.environ, DOT_FIXTURE='platform'))
+            print(proc.stdout, end='')
+            if 'PASS capability alone does not authorize localhost' not in proc.stdout.splitlines():
+                raise SystemExit('Missing platform result. Rebuild with --fixture.')
+        finally:
+            server.shutdown()
+        raise SystemExit(0)
+    for attempt in range(2):
+        outcome.clear()
+        with subprocess.Popen([exe, str(server.server_port)], stdin=subprocess.PIPE) as child:
+            try:
+                if not outcome.wait(10):
+                    raise RuntimeError((child.poll(),results))
+                if not attempt:
+                    # A second host must not open the same profile while the
+                    # first instance owns it. Swift can retry only this exit.
+                    denied = subprocess.run([exe, str(server.server_port)], stdin=subprocess.DEVNULL, timeout=5)
+                    assert denied.returncode == 73, denied.returncode
+                    print('PASS busy helper signals the native host')
+                child.stdin.write(b'quit\n')
+                child.stdin.flush()
+                assert child.wait(timeout=8) == 0
+            finally:
+                if child.poll() is None: child.kill()
+    assert results == [False,'/opener',True,'/stored'], results
+    tag = "fixture"+uuid.uuid4().hex
+    results.clear()
+    return_test = True
+    with subprocess.Popen([exe, str(server.server_port)], stdin=subprocess.PIPE,
+                          env=dict(os.environ, DOT_FIXTURE='return')) as proc:
+        try:
+            assert proc.wait(timeout=20) == 0
+        finally:
+            if proc.poll() is None: proc.kill()
+    server.shutdown()
+    print('PASS offline opener, persistent HttpOnly marker and localStorage across launches')

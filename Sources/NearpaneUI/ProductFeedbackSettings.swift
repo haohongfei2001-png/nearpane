@@ -129,7 +129,14 @@ public final class ProductFeedbackController: ObservableObject {
     }
 
     public func sendPreview() async {
-        guard ready, networkAllowed, !busy, !stopping, let engine, let preview else { return }
+        guard let preview else { return }
+        await sendPreview(confirming: preview)
+    }
+
+    // The button is confirmed synchronously, before its MainActor task runs.
+    // Never transfer that click to a different preview prepared in the interim.
+    func sendPreview(confirming preview: ProductFeedbackPreview) async {
+        guard ready, networkAllowed, !busy, !stopping, let engine, self.preview == preview else { return }
         do {
             guard preview == (try content.preview(appVersion: appVersion, systemVersion: systemVersion, revision: revision)) else {
                 throw ProductFeedbackError.stalePreview
@@ -400,7 +407,7 @@ public struct ProductFeedbackSettings: View {
                     editingDraft = true
                 }
                 FeedbackAction(title: controller.busy ? "正在处理…" : "确认发送反馈", identifier: "np.feedback.send") {
-                    Task { await controller.sendPreview() }
+                    Task { await controller.sendPreview(confirming: preview) }
                 }.disabled(!controller.networkAllowed)
             }
             draftWarning

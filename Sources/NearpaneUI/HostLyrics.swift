@@ -24,15 +24,12 @@ final class HostLyrics: HostModule {
     @ObservationIgnored var requestManagementPage: ((String) -> Void)?
     private let verificationOnly: Bool
     @ObservationIgnored var heightDidChange: (() -> Void)?
-    /// The first valid media presentation is observable before any card mounts.
-    @ObservationIgnored var presentationBegan: (() -> Void)?
     @ObservationIgnored private var worker: Task<Void, Never>?
     @ObservationIgnored private var subscriptions = Set<AnyCancellable>()
     @ObservationIgnored private var pendingRefresh = false
     @ObservationIgnored private var mountedSurfaces = Set<UUID>()
     private var mounted: Bool { !mountedSurfaces.isEmpty }
     @ObservationIgnored private var hostHidden = true
-    @ObservationIgnored private var policy = LyricPanelVisibilityPolicy()
 
     init(directory: URL, verificationOnly: Bool = false, helperDirectory: URL? = nil) {
         #if DEBUG
@@ -84,7 +81,6 @@ final class HostLyrics: HostModule {
                     return
                 }
                 _ = await module.deactivate()
-                policy = LyricPanelVisibilityPolicy()
                 refresh()
                 if !requested { return }
             }
@@ -108,6 +104,9 @@ final class HostLyrics: HostModule {
         scheduleRefresh()
     }
     private func clearPanelInteraction() {
+        // A disappearing SwiftUI slider need not send an editing-ended event.
+        // Retire the preview and the seek's track identity together.
+        module.model.cancelSeek()
         if module.model.panelInteractionActive { module.model.panelInteractionActive = false }
         module.model.setControlsVisible(false)
     }
@@ -125,23 +124,25 @@ final class HostLyrics: HostModule {
         let interacting = !hostHidden && mounted &&
             (model.panelInteractionActive || model.songMenuIsOpen || model.seekPreviewMS != nil)
         let sessionReady = requested && module.isPresented && (model.ownsSession || verificationOnly)
-        let hasTrack = sessionReady && model.snapshot.selection != nil
+        let hasTrack = sessionReady && model.snapshot.player != nil && model.snapshot.selection != nil
         if hasRenderableTrack != hasTrack { hasRenderableTrack = hasTrack }
-        let visible = sessionReady &&
-            policy.shouldPresent(model.snapshot, wasVisible: height > 0 && mounted && !hostHidden, isInteracting: interacting)
-        let next = visible ? Double(model.panelContent == .lyrics ? LyricPanelLayout.lyricsHeight : LyricPanelLayout.compactHeight) : 0
-        let beganPresentation = height == 0 && next > 0
+        // The player session survives pause. The sidebar only yields its
+        // otherwise unoccupied workspace to actual, current playback.
+        let visible = hasTrack && model.snapshot.state == .playing
+        let natural = Double(model.panelContent == .lyrics ? LyricPanelLayout.lyricsHeight : LyricPanelLayout.compactHeight)
+        // During an active menu, hover or seek, settle the new track's data
+        // immediately but don't move transport controls under the pointer.
+        let next = visible ? (interacting && height > 0 ? height : natural) : 0
         let changed = height != next
         if changed { height = next }
         let nextStatus: String
         if !requested { nextStatus = "已停用" }
         else if !module.isPresented { nextStatus = model.ownershipMessage ?? "等待歌词会话" }
         else if model.snapshot.requiresAuthorization { nextStatus = "需要允许播放器自动化权限" }
-        else if model.snapshot.state == .paused && visible { nextStatus = "已暂停 · 可在侧栏继续播放" }
+        else if model.snapshot.state == .paused && hasTrack { nextStatus = "已暂停 · 恢复播放后自动显示" }
         else { nextStatus = model.snapshot.statusMessage ?? (visible ? "正在跟随播放器" : "播放音乐时自动显示") }
         if status != nextStatus { status = nextStatus }
         updateVisibility()
-        if beganPresentation { presentationBegan?() }
         if changed { heightDidChange?() }
         if requested && !module.isPresented && worker == nil && !verificationOnly {
             // Another client explicitly took the shared session. Do not ping-pong.
@@ -171,7 +172,11 @@ final class HostLyrics: HostModule {
 
     private func updateVisibility() {
         let visible = requested && height > 0 && mounted && !hostHidden && module.isPresented
-        if module.model.isVisible != visible { module.model.isVisible = visible }
+        guard module.model.isVisible != visible else { return }
+        // A pause or stop can withdraw a visible card before SwiftUI unmounts
+        // it. A rapid resume must not revive its interrupted gesture.
+        if !visible { clearPanelInteraction() }
+        module.model.isVisible = visible
     }
 }
 
@@ -182,10 +187,9 @@ struct HostLyricsCard: View {
     @ViewState private var surfaceID = UUID()
     var body: some View {
         GeometryReader { geometry in
-            // Preserve the mature lyric/control geometry at small horizontal
-            // thicknesses or under vertical Space pressure. All interaction
-            // remains on this board; scroll the excess within it instead of
-            // replacing it with a preview button.
+            // Size controls to the visible board first. Only exceptionally
+            // short workspaces need the outer scroller as a fallback.
+            let minimumHeight = min(LyricPanelLayout.minimumReadingHeight, CGFloat(lyrics.height))
             ScrollView(.vertical) {
                 Group {
                     if lyrics.hasRenderableTrack {
@@ -197,14 +201,14 @@ struct HostLyricsCard: View {
                         HostLyricsIdleCard(lyrics: lyrics, model: lyrics.module.model, onContentUse: onContentUse)
                     }
                 }
-                    .frame(height: max(geometry.size.height, CGFloat(lyrics.height)))
+                    .frame(height: max(geometry.size.height, minimumHeight))
                     .background {
                         HostLyricsScrollSemantics()
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
             }
-            .scrollDisabled(geometry.size.height >= CGFloat(lyrics.height))
+            .scrollDisabled(geometry.size.height >= minimumHeight)
             .scrollIndicators(.never)
         }
             .onAppear { lyrics.setMounted(presented, surface: surfaceID) }

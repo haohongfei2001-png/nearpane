@@ -5,7 +5,6 @@ import RiftletCore
 import RiftletAdapters
 import RiftletCapture
 import RiftletUI
-import UniformTypeIdentifiers
 
 @MainActor
 struct TrayPress {
@@ -79,6 +78,7 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var epoch = UUID()
     @ObservationIgnored private var interaction = UUID()
     @ObservationIgnored private var revision = 0
+    let localDraft = LocalScreenshotDraft()
     private(set) var archiveRevision: UInt64 = 0
     var archiveSession: UUID? { connected ? epoch : (archiveOwner == nil ? nil : archiveEpoch) }
     private var archiveOwner: TrayOwner?
@@ -95,7 +95,7 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var dragOriginalWaiters: [UUID: [UUID: CheckedContinuation<Void, Never>]] = [:]
     @ObservationIgnored private var archiveDeletions: [UUID: ArchiveDeletion] = [:]
     @ObservationIgnored private var acceptedRows: [UUID: Int64] = [:]
-    @ObservationIgnored private var settle: Task<Void, Never>?
+    @ObservationIgnored private var settling: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var observe: Task<Void, Never>?
     @ObservationIgnored private var pressTask: Task<TargetLease, Error>?
     @ObservationIgnored private var resolvingPresses: [UUID: Task<TargetLease, Error>] = [:]
@@ -103,15 +103,26 @@ public final class TrayModule: HostModule {
     // A drag awaiting its original outlives the attachment selection, but
     // cannot outlive the physical press. Never retain a recycled thumbnail.
     @ObservationIgnored weak var pressedThumbnail: ThumbnailHit.HitView?
-    @ObservationIgnored private var fileStore: (any TrayFileStorage)?
-    @ObservationIgnored private var fileGeneration: UInt64 = 0
-    @ObservationIgnored private var fileReadRevision: UInt64 = 0
-    @ObservationIgnored private var importWaiters: [CheckedContinuation<Void, Never>] = []
-    @ObservationIgnored private var expiry: Task<Void, Never>?
+    @ObservationIgnored private var activationGeneration: UInt64 = 0
     @ObservationIgnored private var browserActivation: NSObjectProtocol?
     @ObservationIgnored private let activationNotifications: NotificationCenter
     /// The warehouse reads the original store; current/history are not separate stores or modes.
-    private(set) var warehouseRows: [AssetRecord] = []
+    private struct WarehouseSnapshot {
+        let rows: [AssetRecord]
+        private let indices: [UUID: Int]
+
+        init(_ rows: [AssetRecord]) {
+            self.rows = rows
+            indices = Dictionary(uniqueKeysWithValues: rows.indices.lazy.map { (rows[$0].id, $0) })
+        }
+
+        subscript(id: UUID) -> AssetRecord? { indices[id].map { rows[$0] } }
+    }
+    // Publish rows and their lookup as one snapshot. A visible cell must not
+    // linearly rescan all history on every native scroll or resize callback.
+    private var warehouse = WarehouseSnapshot([])
+    var warehouseRows: [AssetRecord] { warehouse.rows }
+    func displayedRow(_ id: UUID) -> AssetRecord? { warehouse[id] }
     @ObservationIgnored private var exitingRows: [AssetRecord] = []
     @ObservationIgnored private var screenshotExpiry: Task<Void, Never>?
     @ObservationIgnored private var lifecycleObservers: [(NotificationCenter, NSObjectProtocol)] = []
@@ -119,13 +130,11 @@ public final class TrayModule: HostModule {
     private var displayPreferences = TrayDisplayPreferences()
     private var capturePreferencesIssue: String?
     private var displayPreferencesIssue: String?
-    private var filePreferencesIssue: String?
     public var preferencesIssue: String? {
-        let issues = [capturePreferencesIssue, displayPreferencesIssue, filePreferencesIssue].compactMap { $0 }
+        let issues = [capturePreferencesIssue, displayPreferencesIssue].compactMap { $0 }
         return issues.isEmpty ? nil : issues.joined(separator: "\n")
     }
     public var screenshotDisplaySeconds: TimeInterval? { displayPreferences.screenshotSeconds }
-    public var fileDisplaySeconds: TimeInterval? { displayPreferences.fileSeconds }
     @ObservationIgnored private(set) var historyScrollOffset: CGFloat = 0
     // One presentation anchor follows this same module through a full-screen
     // collapse, view remount or display rotation. It is not a second queue.
@@ -134,12 +143,11 @@ public final class TrayModule: HostModule {
     public private(set) var captureSessionActive = false
     /// Presentation-only query; automatic board changes cannot cancel a capture or drag.
     public var blocksAutomaticBoardPresentation: Bool {
-        captureSessionActive || pendingBoardCapture != nil || pointer.isHolding || !dragOriginalUses.isEmpty
+        captureSessionActive || pendingBoardCapture != nil || pointer.isHolding ||
+            pressedThumbnail?.isPreparingHeldDrag == true || !dragOriginalUses.isEmpty
     }
     @ObservationIgnored private var pendingBoardCapture: Task<Void, Never>?
     private var reattachmentIntents: [UUID: (revision: Int64, operationID: UUID)] = [:]
-    private(set) var files: [SavedTrayFile] = []
-    private(set) var fileImports = 0
     private var sequence = TraySequence()
     var latestSlots: [TrayContentSlot] {
         sequence.defaultIDs.map(TrayContentSlot.shot) + ((!connected || captureEntry) ? [.camera] : [])
@@ -155,8 +163,7 @@ public final class TrayModule: HostModule {
     var latestImageSlots: [TrayContentSlot] { latestSlots.filter { if case .shot = $0 { true } else { false } } }
     var imageSlots: [TrayContentSlot] { slots.filter { if case .shot = $0 { true } else { false } } }
     var hasCompactLatestRow: Bool { sequence.defaultIDs.isEmpty }
-    var hasScrollableOverflow: Bool { slots.count > latestSlots.count }
-    var displayedRows: [AssetRecord] { warehouseRows }
+    var hasScrollableOverflow: Bool { warehouseRows.count > sequence.defaultIDs.count }
     public var hasRecentHistory: Bool { hasScrollableOverflow }
     // Scrolling opens the same sequence once; changes to individual records
     // cannot repeatedly change the outer height while a gesture is in progress.
@@ -182,91 +189,6 @@ public final class TrayModule: HostModule {
     func retainAfterFailedAttachment(_ id: UUID) {
         let eligible = Set(warehouseRows.filter { displayPreferences.isCurrent($0, at: visibilityNow()) }.map(\.id))
         sequence.retainAfterFailure(id, chronology: warehouseRows.reversed().map(\.id), eligible: eligible)
-    }
-
-    public var savedFilesDirectory: URL? { fileStore?.root }
-
-    func importFiles(_ urls: [URL]) async {
-        guard active, let fileStore else { return }
-        let generation = fileGeneration
-        fileImports += 1
-        defer { finishFileImport() }
-        let batch = await DroppedFileURLs.snapshots(urls)
-        await saveFiles(batch, to: fileStore, generation: generation)
-    }
-
-    /// Accept the complete drop before its providers resolve. A slow Finder
-    /// provider must not let an update or module stop discard later files from
-    /// an already accepted drop, nor report success while nothing was saved.
-    @discardableResult public func importDroppedFiles(_ providers: [NSItemProvider]) -> Bool {
-        guard active, let fileStore else { return false }
-        let candidates = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
-        guard !candidates.isEmpty else { return false }
-        let generation = fileGeneration
-        fileImports += 1
-        let drop = DroppedFileURLs(candidates)
-        Task {
-            defer { finishFileImport() }
-            var replies = [DroppedFileURLs.Reply?](repeating: nil, count: candidates.count)
-            await drop.receiveIndexed { index, reply in replies[index] = reply }
-            await saveFiles(replies.compactMap { $0 }, to: fileStore, generation: generation)
-        }
-        return true
-    }
-
-    private func finishFileImport() {
-        fileImports -= 1
-        if fileImports == 0 {
-            let waiters = importWaiters
-            importWaiters.removeAll()
-            for waiter in waiters { waiter.resume() }
-        }
-    }
-
-    private func saveFiles(_ batch: [DroppedFileURLs.Reply], to fileStore: any TrayFileStorage, generation: UInt64) async {
-        for reply in batch {
-            switch reply.delivery {
-            case .file(let url):
-                do { _ = try await fileStore.saveDroppedCopy(url, matching: reply.fingerprint) }
-                catch {
-                    if active, generation == fileGeneration {
-                        generalIssue = FileTrayModule.importMessage(error, name: url.lastPathComponent)
-                    }
-                }
-            case .failed(let message):
-                if active, generation == fileGeneration { generalIssue = message }
-            }
-        }
-        if active, generation == fileGeneration { await refreshFiles() }
-    }
-
-    private func refreshFiles() async {
-        guard active, let fileStore else { return }
-        let generation = fileGeneration
-        fileReadRevision &+= 1
-        let request = fileReadRevision
-        do {
-            let recent = try await fileStore.recent(now: visibilityNow())
-            guard active, generation == fileGeneration, request == fileReadRevision else { return }
-            // Re-read wall time after I/O: a wake or slow folder scan must not
-            // extend each file's original deadline by the time spent awaiting it.
-            let now = visibilityNow()
-            files = recent.filter { file in
-                displayPreferences.fileSeconds.map { file.savedAt.addingTimeInterval($0) > now } ?? true
-            }
-            expiry?.cancel()
-            if let duration = displayPreferences.fileSeconds, let oldest = files.last {
-                let delay = max(0.02, min(60, oldest.savedAt.addingTimeInterval(duration).timeIntervalSince(now)))
-                expiry = Task {
-                    do { try await Task.sleep(for: .seconds(delay)) } catch { return }
-                    await refreshFiles()
-                }
-            }
-        } catch {
-            if active, generation == fileGeneration, request == fileReadRevision {
-                generalIssue = "无法读取暂存文件：" + error.localizedDescription
-            }
-        }
     }
 
     private(set) var rows: [AssetRecord] = []
@@ -310,7 +232,7 @@ public final class TrayModule: HostModule {
         }
         if warehouseReadIssue != nil { return .reloadWarehouse }
         guard let id = presentedFeedbackAsset,
-              warehouseRows.first(where: { $0.id == id })?.status == .failed else { return nil }
+              warehouse[id]?.status == .failed else { return nil }
         return .retryAttachment(id)
     }
     func recoverFromBoardFeedback(_ recovery: TrayFeedbackRecovery) async {
@@ -322,7 +244,7 @@ public final class TrayModule: HostModule {
         case .attachmentPermission: attachmentPermissionRequired?()
         case .reloadWarehouse: await refresh()
         case .retryAttachment(let id):
-            guard let row = warehouseRows.first(where: { $0.id == id }), let press = beginPress(row) else { return }
+            guard let row = warehouse[id], let press = beginPress(row) else { return }
             await finishPress(press)
         }
     }
@@ -370,6 +292,8 @@ public final class TrayModule: HostModule {
     public private(set) var captureEntry = false
     public private(set) var captureSelection: TrayCapture?
     public private(set) var defaultCapture: TrayCapture = .window
+    // A preference edit must not rearrange the active modes under the pointer.
+    private(set) var boardCaptureDefault: TrayCapture = .window
     private var storedGeneralIssue: String?
     private var generalIssueRequiresAttachmentPermission = false
     @ObservationIgnored private var generalIssueIsCollection = false
@@ -433,7 +357,7 @@ public final class TrayModule: HostModule {
     /// Query the original coordinator; a durable UNKNOWN is not an active upload.
     public func updateRequiresTrayToFinish() async -> Bool {
         func busy() -> Bool {
-            fileImports > 0 || connecting || drainingOwners > 0 || pointer.isHolding || pressTask != nil ||
+            connecting || drainingOwners > 0 || pointer.isHolding || pressTask != nil ||
                 !resolvingPresses.isEmpty || pressedThumbnail?.isPreparingHeldDrag == true ||
                 !dragOriginalUses.isEmpty || owner?.hasInteractiveWork == true
         }
@@ -552,13 +476,7 @@ public final class TrayModule: HostModule {
         await connectionTask?.value
         await collectionDrain?.value
         await ownerDrain?.value
-        await waitForFileImports()
     }
-
-    private func waitForFileImports() async {
-        if fileImports != 0 { await withCheckedContinuation { importWaiters.append($0) } }
-    }
-
 
     public convenience init(existingRoot: URL, testSession: URL? = nil, localOnly: Bool = false, productAttachments: Bool = false,
                             moduleResources: URL? = nil) {
@@ -573,14 +491,11 @@ public final class TrayModule: HostModule {
                                          productAttachments: product, moduleResources: moduleResources, notify: change, report: error)
         }
         self.localOnly = localOnly
-        fileStore = TrayFileStore(root: product ? existingRoot.appendingPathComponent("files", isDirectory: true)
-            : existingRoot.deletingLastPathComponent().appendingPathComponent("Nearpane/Tray Files", isDirectory: true))
     }
-    init(productAttachments: Bool = false, fileStore: (any TrayFileStorage)? = nil, preferencesRoot: URL? = nil, archiveOpen: Open? = nil,
+    init(productAttachments: Bool = false, preferencesRoot: URL? = nil, archiveOpen: Open? = nil,
          activationNotifications: NotificationCenter? = nil, open: @escaping Open) {
         self.productAttachments = productAttachments
         self.activationNotifications = activationNotifications ?? NSWorkspace.shared.notificationCenter
-        self.fileStore = fileStore
         self.preferencesRoot = preferencesRoot
         self.open = open
         self.openReadOnlyArchive = archiveOpen ?? open
@@ -592,18 +507,16 @@ public final class TrayModule: HostModule {
     public func start() throws {
         guard !active else { return }
         active = true
-        let generation = fileGeneration
+        let generation = activationGeneration
         Task {
-            await waitForFileImports()
-            guard active, generation == fileGeneration else { return }
             // An official module may be installed and enabled after Host startup.
             // Its first connection belongs to this enabled lifetime, not to the
             // old candidate reconnect preference or a read-only archive view.
-            guard active, generation == fileGeneration, productAttachments else { return }
+            guard active, generation == activationGeneration, productAttachments else { return }
             await connect()
         }
     }
-    public func stop() { active = false; fileGeneration &+= 1; expiry?.cancel(); files = []; disconnect() }
+    public func stop() { active = false; activationGeneration &+= 1; disconnect() }
     public func suspend() { stop() }
     public func resume() throws { try start() }
     public func perform(_ action: ModuleAction) throws {}
@@ -715,6 +628,8 @@ public final class TrayModule: HostModule {
         } catch { if epoch == entry { generalIssue = (error as? LibraryError)?.localizedDescription ?? "无法连接此资料库。原文件已保留。" } }
     }
     public func disconnect() {
+        localDraft.hide()
+        localDraft.invalidate(Set(localDraft.items.keys))
         pendingBoardCapture?.cancel()
         pendingBoardCapture = nil
         pressedThumbnail?.abort()
@@ -745,11 +660,12 @@ public final class TrayModule: HostModule {
         automationPermissionState = .unavailable; checkedAttachmentBrowser = nil
         browserJavaScriptDenied = false
         exposureChanged?(false)
-        settle?.cancel(); settle = nil
+        for task in settling.values { task.cancel() }
+        settling.removeAll()
         screenshotExpiry?.cancel(); screenshotExpiry = nil
         for (center, token) in lifecycleObservers { center.removeObserver(token) }
         lifecycleObservers = []
-        rows = []; warehouseRows = []; exitingRows = []; sequence.reset(); historyScrollOffset = 0; browsingWarehouse = false
+        rows = []; warehouse = WarehouseSnapshot([]); exitingRows = []; sequence.reset(); historyScrollOffset = 0; browsingWarehouse = false
         warehouseScrollAnchor = nil
         reattachmentIntents = [:]
         acceptedRows = [:]; swallowing = []; expanded = false
@@ -926,7 +842,16 @@ public final class TrayModule: HostModule {
 
     public func surfaceHidden(_ value: Bool) {
         hidden = value
-        if value { pressedThumbnail?.abort(); cancelInteraction(); cancelArrival() }
+        if value {
+            // An opening library can outlive its source board. Never present a
+            // delayed selector after the last surface has gone away. An active
+            // exposure temporarily hides its own panel and must still finish.
+            pendingBoardCapture?.cancel()
+            pendingBoardCapture = nil
+            pressedThumbnail?.abort()
+            cancelInteraction()
+            cancelArrival()
+        }
         prepareAttachments(invalidate: value)
     }
     @discardableResult func prepareAttachments(invalidate: Bool = false) -> Task<Void, Never>? {
@@ -954,8 +879,7 @@ public final class TrayModule: HostModule {
 
     public func setScreenshotDisplaySeconds(_ seconds: TimeInterval?) {
         do {
-            // File and screenshot preferences share a compatibility document,
-            // never a cached write that overwrites the other board's choice.
+            // Preserve dormant pre-0.0.19 preference values for rollback.
             try editPreferences { root in
                 var next = try TrayDisplayPreferences.load(in: root)
                 next.screenshotSeconds = seconds
@@ -971,23 +895,6 @@ public final class TrayModule: HostModule {
         } catch {
             displayPreferencesIssue = "未能保存截图显示时间，原设置保持不变。"
             generalIssue = displayPreferencesIssue
-        }
-    }
-
-    public func setFileDisplaySeconds(_ seconds: TimeInterval?) {
-        do {
-            try editPreferences { root in
-                var next = try TrayDisplayPreferences.load(in: root)
-                next.fileSeconds = seconds
-                try next.save(in: root)
-                displayPreferences = next
-            }
-            if generalIssue == filePreferencesIssue { generalIssue = nil }
-            filePreferencesIssue = nil
-            if active { Task { await refreshFiles() } }
-        } catch {
-            filePreferencesIssue = "未能保存文件显示时间，原设置保持不变。"
-            generalIssue = filePreferencesIssue
         }
     }
 
@@ -1125,7 +1032,7 @@ public final class TrayModule: HostModule {
     /// Only a physical camera press starts capture. Mounting the image board,
     /// restoring the window or receiving a new image must never take a shot.
     public func startBoardCapture() {
-        guard active, !captureSessionActive, pendingBoardCapture == nil else { return }
+        guard active, !hidden, !captureSessionActive, pendingBoardCapture == nil else { return }
         if connected {
             beginBoardCapture()
             return
@@ -1145,7 +1052,8 @@ public final class TrayModule: HostModule {
         guard active, connected, captureEntry else { return }
         cancelArrival()
         dismissBoardAttachmentFeedback()
-        owner?.capture(defaultCapture)
+        boardCaptureDefault = defaultCapture
+        owner?.capture(boardCaptureDefault)
         acceptanceEvent?("trayButton")
     }
 
@@ -1265,7 +1173,7 @@ public final class TrayModule: HostModule {
     /// before the destination accepts it. Protect only the original file here.
     func beginNativeDrag(_ row: AssetRecord, session: UUID) -> UUID? {
         guard session == archiveSession, !archiveDeletionIsPending(row.id),
-              warehouseRows.contains(where: { $0.id == row.id && $0.image == row.image }) else { return nil }
+              warehouse[row.id]?.image == row.image else { return nil }
         // A real new drag supersedes the old explanation. Hover prefetches
         // for unrelated thumbnails must not acknowledge another item's error.
         dragPreparationIssue = nil
@@ -1433,10 +1341,13 @@ public final class TrayModule: HostModule {
             }
             owner.thumbnails.clear()
             if session == archiveSession {
+                localDraft.invalidate(removed)
                 archiveRevision &+= 1
                 if active, connected {
                     // Do not expose a deleted URL even if the subsequent read fails.
-                    warehouseRows.removeAll { removed.contains($0.id) }
+                    warehouse = WarehouseSnapshot(warehouseRows.filter { !removed.contains($0.id) })
+                    for id in swallowing.intersection(removed) { settling.removeValue(forKey: id)?.cancel() }
+                    swallowing.subtract(removed)
                     exitingRows.removeAll { removed.contains($0.id) }
                     acceptedRows = acceptedRows.filter { !removed.contains($0.key) }
                     recomputeVisibleScreenshots()
@@ -1572,7 +1483,7 @@ public final class TrayModule: HostModule {
     }
     func beginPress(_ row: AssetRecord, eventUptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> TrayPress? {
         let history = (row.visibility == .swallowed || row.visibility == .archived)
-            && warehouseRows.contains { $0.id == row.id && $0.visibilityRevision == row.visibilityRevision }
+            && warehouse[row.id]?.visibilityRevision == row.visibilityRevision
         guard active, !hidden, history || !swallowing.contains(row.id), let owner, history || acceptedRows[row.id] == row.visibilityRevision,
               row.status != .missing, history || (row.status != .used && row.status != .transferring) else { return nil }
         if owner.resolvesAttachmentTargetsOnClick { mayAttach = true }
@@ -1773,7 +1684,10 @@ public final class TrayModule: HostModule {
             await refresh()
             if !cancelled { diagnoseAttachmentFailure(press, owner: owner, replacing: notice) }
         }
-        if let ticket { await owner.store.endTraySelection(ticket) }
+        if let completed = ticket {
+            ticket = nil // The deferred fallback is only for early returns.
+            await owner.store.endTraySelection(completed)
+        }
         prepareAttachments()
     }
     private func diagnoseAttachmentFailure(_ press: TrayPress, owner: TrayOwner, replacing notice: String) {
@@ -1845,9 +1759,9 @@ public final class TrayModule: HostModule {
                 .filter { $0.visibility != .removed }
                 .reversed())
             var starts = Set<UUID>()
-            let nextByID = Dictionary(uniqueKeysWithValues: next.map { ($0.id, $0) })
+            let nextSnapshot = WarehouseSnapshot(next)
             for previous in rows {
-                if let record = nextByID[previous.id], record.visibility == .swallowed,
+                if let record = nextSnapshot[previous.id], record.visibility == .swallowed,
                    record.visibilityReason == .uploadStarted, let operation = record.activeOperationID,
                    try await owner.store.uploadStartReceipt(for: operation)?.outcome == .uploadStarted {
                     starts.insert(previous.id)
@@ -1875,21 +1789,26 @@ public final class TrayModule: HostModule {
                 }
             }
             acceptedRows = visible
+            // A confirmed upload owns its short exit animation. A second
+            // refresh must not restart the timer, and a failed read must not
+            // strand a swallowed image. A restoration cancels just that exit.
             exitingRows = rows.filter { starts.contains($0.id) }
-            warehouseRows = next
-            settle?.cancel(); swallowing = starts
-            recomputeVisibleScreenshots(restoring: returned)
-            prepareAttachments()
-            if !starts.isEmpty {
-                // A proven upload START may animate; its old target has already
-                // lost click admission. This never treats UNKNOWN as success.
-                settle = Task { [weak self] in
+            warehouse = nextSnapshot
+            let exits = Set(exitingRows.map(\.id))
+            for id in swallowing.subtracting(exits) { settling.removeValue(forKey: id)?.cancel() }
+            for id in exits.subtracting(swallowing) {
+                settling[id] = Task { [weak self] in
                     do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
-                    guard let self, self.owner === owner, request == revision else { return }
-                    swallowing = []; exitingRows = []
+                    guard let self, !Task.isCancelled, self.owner === owner else { return }
+                    settling[id] = nil
+                    swallowing.remove(id)
+                    exitingRows.removeAll { $0.id == id }
                     recomputeVisibleScreenshots()
                 }
             }
+            swallowing = exits
+            recomputeVisibleScreenshots(restoring: returned)
+            prepareAttachments()
         } catch {
             if self.owner === owner && request == revision {
                 // Keep the last successful presentation and its scroll anchor.

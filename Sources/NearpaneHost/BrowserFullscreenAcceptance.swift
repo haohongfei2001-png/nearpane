@@ -536,17 +536,21 @@ import NearpaneUI
                     abs(initialRail.maxY - surface.frame.maxY - 86) <= 1
             }
             let rail = surface.frame
+            guard let loweredFraction = host.panelPresentationSettings(on: displayID).fullscreenTools.verticalFraction
+            else { throw Failure("The browser rail drag was not persisted") }
             receipt["draggedColumn"] = ["initial": NSStringFromRect(initialRail), "moved": NSStringFromRect(rail)]
             try require("real-fullscreen-drag-keeps-side-and-focus",
                 panel() === surface && surface.windowNumber == railNumber && focusRetained() &&
                 abs(initialRail.maxX - rail.maxX) <= 1 && browserState().map { near($0.frame, initialFull) } == true)
-            try await ExperienceV24Acceptance.click(notebookKey, in: surface)
+            // One physical press 21 pt off centre, inside the draggable
+            // padding of the real notebook key. Closing still uses the centre.
+            try await ExperienceV24Acceptance.click(notebookKey, in: surface, inKeyPadding: true, requireTopmost: true)
             try await wait("expanded") {
                 panel() === surface && !panels.isSidebarMinimized &&
                     surface.isOnActiveSpace && UnifiedWorkbenchAcceptance.visibleDomainIDs(in: surface) == [BuiltinCatalog.memo] &&
                     ExperienceV24Acceptance.hasColumn([notebookKey], in: surface, folded: false)
             }
-            try require("real-rail-input-expands-the-same-surface", surface.windowNumber == railNumber && focusRetained() &&
+            try require("real-rail-padding-tap-expands-the-same-surface", surface.windowNumber == railNumber && focusRetained() &&
                 abs(surface.frame.maxX - rail.maxX) <= 0.5 && abs(surface.frame.maxY - rail.maxY) <= 0.5 &&
                 browserState().map { $0.fullscreen && near($0.frame, initialFull) } == true)
             func notebookViewportReachable() -> Bool {
@@ -582,7 +586,11 @@ import NearpaneUI
                 browserState().map { $0.fullscreen && near($0.frame, initialFull) } == true)
             try await ExperienceV23Acceptance.drag(in: surface, from: lowered, to: grip, trackingPanel: true)
             try await wait("fullscreen-drag-back") {
-                host.panelPresentationSettings(on: displayID).fullscreenTools.verticalFraction == 0 && near(surface.frame, initialRail)
+                // Automatic placement leaves room for browser chrome. Dragging
+                // back restores the observed origin, which need not be the top.
+                guard let saved = host.panelPresentationSettings(on: displayID).fullscreenTools.verticalFraction
+                else { return false }
+                return saved >= 0 && saved < loweredFraction && near(surface.frame, initialRail)
             }
             try require("real-drag-back-keeps-the-browser-fullscreen", panel() === surface && focusRetained() &&
                 browserState().map { $0.fullscreen && near($0.frame, initialFull) } == true)

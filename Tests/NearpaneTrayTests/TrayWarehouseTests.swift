@@ -20,9 +20,9 @@ struct TrayWarehouseTests {
               mediaType: "image/png", capturedAt: capturedAt, firstSeenAt: date,
               importedAt: importedAt ?? date, origin: .synthetic)
     }
-    private func module(_ root: URL, store: QueueStore, files: (any TrayFileStorage)? = nil,
+    private func module(_ root: URL, store: QueueStore,
                         productAttachments: Bool = false) -> TrayModule {
-        TrayModule(productAttachments: productAttachments, fileStore: files) { changed, report in
+        TrayModule(productAttachments: productAttachments) { changed, report in
             TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
                       pin: { throw LibraryError.incompatible }, permission: { _, _ in .denied }, notify: changed, report: report)
         }
@@ -637,6 +637,47 @@ struct TrayWarehouseTests {
         tray.stop(); await tray.finishStopping()
     }
 
+    @Test func historyAnchorKeepsItsColumnThroughOutOfOrderImportsAndRemount() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let now = Date()
+        let shots = (0..<10).map { image($0, at: now.addingTimeInterval(Double($0) - 12)) }
+        for shot in shots { _ = try await store.importAsset(shot) }
+        let tray = module(root, store: store)
+        try tray.start(); await tray.connect()
+        let first = NativeWarehouse(tray, imagesOnly: true)
+        first.update()
+        first.coordinator.startedLiveScroll()
+        first.update()
+        first.sample(144)
+        let saved = try #require(tray.warehouseScrollAnchor)
+        #expect(saved.slot == .shot(shots[4].id) && saved.column == 0)
+        let delayed = image(20, at: now, capturedAt: now.addingTimeInterval(-120))
+        _ = try await store.importAsset(delayed)
+        await tray.refresh()
+        first.update()
+        #expect(tray.warehouseScrollAnchor == saved)
+        #expect(tray.displayedRow(shots[4].id)?.image == shots[4])
+        #expect(tray.displayedRow(delayed.id)?.image == delayed)
+        _ = try await store.importAsset(image(21, at: now.addingTimeInterval(1)))
+        await tray.refresh()
+        first.update()
+        #expect(tray.warehouseScrollAnchor == saved)
+        first.close()
+        let remounted = NativeWarehouse(tray, imagesOnly: true)
+        defer { remounted.close(); tray.stop() }
+        remounted.update()
+        #expect(tray.warehouseScrollAnchor == saved)
+        remounted.update(captureActive: true)
+        remounted.update(captureActive: false)
+        #expect(tray.warehouseScrollAnchor == saved)
+        #expect(remounted.visibleItems().contains(String(describing: saved.slot)))
+        tray.stop()
+        await tray.finishStopping()
+        #expect(tray.displayedRow(shots[4].id) == nil)
+    }
+
     @Test func arrivalsExpiryAndHeightChangesPreserveTheActualHistoricalImageOffset() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-anchor-sequence-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -1012,31 +1053,27 @@ struct TrayWarehouseTests {
         third.close(); tray.stop(); await tray.finishStopping()
     }
 
-    @Test func filesStayOnTheirIndependentBoardAndScreenshotSettingsDoNotOverwriteTheirDuration() async throws {
+    @Test func screenshotStartupPreservesDormantFilesAndTheirLegacySettings() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-file-separation-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
+        let directory = root.appendingPathComponent("files")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let oldCopy = directory.appendingPathComponent("old-copy.txt")
+        let bytes = Data("legacy file contents".utf8)
+        try bytes.write(to: oldCopy)
+        try TrayDisplayPreferences(screenshotSeconds: 60, fileSeconds: 1800, collectDownloads: true).save(in: root)
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
-        let files = TrayFileStore(root: root.appendingPathComponent("files"))
-        let tray = module(root, store: store, files: files)
-        let board = FileTrayModule(store: files)
-        try tray.start(); await tray.connect(); try board.start()
-        let originals = (0..<7).map { root.appendingPathComponent("item-\($0).txt") }
-        for file in originals { try Data(file.lastPathComponent.utf8).write(to: file) }
-        await board.importFiles(originals)
-        #expect(board.files.count == 7 && board.rowCount == 2)
-        #expect(Set(board.visibleIDs).count == 7 && board.fileDisplaySeconds == nil)
-        #expect(tray.slots == [.camera] && tray.latestSlots == [.camera] && tray.visibleIDs.isEmpty)
-        board.setFileDisplaySeconds(60)
+        let tray = module(root, store: store)
+        try tray.start()
+        await tray.connect()
+        #expect(tray.active && tray.connected && tray.slots == [.camera] && tray.visibleIDs.isEmpty)
         tray.setScreenshotDisplaySeconds(30)
+        tray.stop()
+        await tray.finishStopping()
         let preferences = try TrayDisplayPreferences.load(in: root)
-        #expect(preferences.fileSeconds == 60 && preferences.screenshotSeconds == 30)
-        #expect(board.files.count == 7)
-        board.stop(); await board.finishStopping()
-        #expect(tray.active && tray.connected && tray.slots == [.camera])
-        let preserved = try await files.recent(now: Date().addingTimeInterval(90))
-        #expect(preserved.count == 7)
-        for file in preserved { #expect(try Data(contentsOf: file.url) == Data(file.url.lastPathComponent.utf8)) }
-        tray.stop(); await tray.finishStopping()
+        #expect(preferences.fileSeconds == 1800 && preferences.collectDownloads && preferences.screenshotSeconds == 30)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path) == ["old-copy.txt"])
+        #expect(try Data(contentsOf: oldCopy) == bytes)
     }
 
     @Test func nativeWarehouseCellDoesNotActivateThePanelBeforePinningTheBrowserDraft() {

@@ -39,7 +39,11 @@ struct NativeSearchField: NSViewRepresentable {
         field.placeholderString = prompt
         field.setAccessibilityIdentifier(identifier)
         field.setAccessibilityLabel(prompt)
-        if (field.currentEditor() as? NSTextView)?.hasMarkedText() != true, field.stringValue != text {
+        // During native editing an older SwiftUI snapshot can arrive between
+        // controlTextDidChange and the matching binding update. Applying it to
+        // the shared editor would erase the first edit (and move the caret).
+        // Navigation that resets a live query retires this editor explicitly.
+        if field.currentEditor() == nil, field.stringValue != text {
             field.stringValue = text
         }
         field.isEnabled = context.environment.isEnabled
@@ -60,12 +64,16 @@ struct NativeSearchField: NSViewRepresentable {
         init(_ parent: NativeSearchField) { self.parent = parent }
 
         func controlTextDidChange(_ notification: Notification) {
-            guard let field = notification.object as? NSTextField else { return }
-            parent.text = field.stringValue
+            // A field editor reports provisional pinyin, too. Only committed
+            // text may start a search or change the selection in the paper.
+            guard let field = notification.object as? NSTextField,
+                  (field.currentEditor() as? NSTextView)?.hasMarkedText() != true else { return }
+            if parent.text != field.stringValue { parent.text = field.stringValue }
         }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-            guard commandSelector == Selector(("insertNewline:")) else { return false }
+            guard commandSelector == Selector(("insertNewline:")),
+                  !textView.hasMarkedText(), control.currentEditor() === textView else { return false }
             parent.onSubmit()
             return true
         }
@@ -74,6 +82,7 @@ struct NativeSearchField: NSViewRepresentable {
     @MainActor final class Field: NSTextField {
         private var pendingFocus = false
         private var focusScheduled = false
+        private var transferringFocus = false
 
         func requestFocusWhenAttached() {
             pendingFocus = true
@@ -143,7 +152,12 @@ struct NativeSearchField: NSViewRepresentable {
         }
 
         private func transferFocus() {
-            guard pendingFocus, isEnabled, let window, window.isKeyWindow, window.attachedSheet == nil else { return }
+            // Installing the shared editor can synchronously send another
+            // didBecomeKey. A nested request must not take over this handoff.
+            guard pendingFocus, !transferringFocus, isEnabled, let window,
+                  window.isKeyWindow, window.attachedSheet == nil else { return }
+            transferringFocus = true
+            defer { transferringFocus = false }
             // A new composition can precede the first text-change notification.
             // Do not make a delayed search request commit another editor's
             // candidate or take its next keystroke. A new click can try again.

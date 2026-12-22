@@ -48,7 +48,7 @@ struct TaskBoardCard: View {
         GeometryReader { bounds in
             // Preserve a complete 28 pt task and the add/undo controls even
             // in the smallest work area. Trim empty paper before content.
-            board.padding(.horizontal, 12)
+            board.padding(.horizontal, 17)
                 .padding(.vertical, max(0, min(12, (bounds.size.height - 60) / 2)))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -166,9 +166,7 @@ struct TaskBoardRow: View {
 
     var body: some View {
         let editorWidth = max(1, width - 60)
-        let shownHeight = SidebarNotebook.taskRowHeight(task.body, width: editorWidth, isSidebar: isSidebar)
-        let hasMoreText = isSidebar && !task.isEmpty
-            && SidebarNotebook.taskRowHeight(task.body, width: editorWidth, isSidebar: false) > shownHeight
+        let layout = SidebarNotebook.taskRowLayout(task.body, width: editorWidth, isSidebar: isSidebar)
         HStack(alignment: .top, spacing: 6) {
             NativeActionButton(symbol: task.isCompleted ? "checkmark.circle" : "circle",
                 label: task.isCompleted ? "取消完成" : "完成待办",
@@ -182,7 +180,9 @@ struct TaskBoardRow: View {
                 identifier: "task-board-editor-" + task.id.uuidString,
                 accessibilityHelp: isSidebar ? nil : (task.localDayKey ?? "日期不详"),
                 isSidebarEditor: isSidebar,
-                fontSize: 13, foreground: SidebarTextColor.primary, focusRequest: focusRequest,
+                fontSize: 13, lineSpacing: 1,
+                foreground: task.isCompleted && !completedOnly ? SidebarTextColor.secondary : SidebarTextColor.primary,
+                focusRequest: focusRequest,
                 onFocusChanged: { [onFocusAcquired, onFocusChanged] editing in
                     if editing { onFocusAcquired() }
                     onFocusChanged(editing)
@@ -193,8 +193,7 @@ struct TaskBoardRow: View {
                 },
                 revision: notebook.taskRevision, session: editorSession,
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
-                .frame(height: shownHeight)
-                .opacity(task.isCompleted && !completedOnly ? 0.5 : 1)
+                .frame(height: layout.height)
             NativeActionButton(symbol: "trash", label: "删除待办",
                 identifier: "task-board-delete-" + task.id.uuidString, symbolSize: 12,
                 windowAction: { window in
@@ -210,7 +209,7 @@ struct TaskBoardRow: View {
                 .frame(width: 24, height: 28)
         }
         .overlay(alignment: .bottomTrailing) {
-            if hasMoreText {
+            if layout.overflows && !task.isEmpty {
                 // Use the existing action gutter so the cue neither covers
                 // the editable text nor changes the compact row height.
                 TaskBoardOverflowCue(taskID: task.id)

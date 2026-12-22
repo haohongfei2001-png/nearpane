@@ -99,6 +99,7 @@ public final class PublicBoundaryAvoidance {
     @ObservationIgnored private var refreshInProgress = false
     @ObservationIgnored private var refreshRequested = false
     @ObservationIgnored private var observedReservations: [PublicBoundaryReservation]?
+    @ObservationIgnored private var observedVisibleAreas: [SurfaceRect] = []
     @ObservationIgnored private var presentation = PublicBoundaryPresentation()
     @ObservationIgnored private var thicknessConstraints: [PublicBoundaryThicknessConstraint] = []
     @ObservationIgnored var thicknessConstraintsDidChange: (() -> Void)?
@@ -226,12 +227,16 @@ public final class PublicBoundaryAvoidance {
         scheduleRefresh(immediate: true)
     }
 
-    /// Compare only committed work areas, not raw panel rectangles. Coalesce
-    /// sizing callbacks with AX notifications and invalidate any stale batch.
+    /// An unreserved neighbour still owns part of a spanning window. Losing
+    /// it invalidates the AX pass even when no docked edge changed thickness.
+    /// Movement along an edge alone should not trigger another adjustment.
     public func configurationChanged(screens: [ScreenGeometry]) {
-        guard !finishing, let host, let next = try? presentation.reservations(configuration: host.configuration, screens: screens),
-              next != observedReservations else { return }
+        guard !finishing, let host,
+              let next = try? presentation.reservations(configuration: host.configuration, screens: screens) else { return }
+        let areas = visibleAreas(screens)
+        guard next != observedReservations || areas != observedVisibleAreas else { return }
         observedReservations = next
+        observedVisibleAreas = areas
         if refreshInProgress, enabled, !recoveringAfterQuit {
             worker.setPreference(enabled: false, revision: preferenceRevision)
         }
@@ -299,11 +304,12 @@ public final class PublicBoundaryAvoidance {
                 // Keep one reservation per docked display; the worker applies each to windows on that screen.
                 let reservations = try presentation.reservations(configuration: host.configuration, screens: screens)
                 observedReservations = reservations
+                observedVisibleAreas = visibleAreas(screens)
                 let trusted = AXIsProcessTrusted()
                 let applications = trusted ? processes() : []
                 if enabled || pendingRecoveryCount > 0 { observation.update(processes: applications, trusted: trusted) }
                 else { observation.stop() }
-                await refresh(processes: applications, reservations: reservations, visibleAreas: visibleAreas(screens), trusted: trusted)
+                await refresh(processes: applications, reservations: reservations, visibleAreas: observedVisibleAreas, trusted: trusted)
             } catch { status = error.localizedDescription }
         } while refreshRequested && !finishing && !Task.isCancelled
     }
@@ -312,13 +318,17 @@ public final class PublicBoundaryAvoidance {
         guard !finishing else { return }
         // The injected worker path has no Host presenter. Production receives
         // this identity from configurationChanged and the refresh snapshot.
-        if host == nil { observedReservations = reservations }
+        if host == nil {
+            observedReservations = reservations
+            observedVisibleAreas = visibleAreas
+        }
         let revision = preferenceRevision
         let attempt = recoveryAttempt
         worker.setPreference(enabled: enabled && !recoveringAfterQuit, revision: revision)
         let report = await worker.tick(processes: processes, reservations: reservations, visibleAreas: visibleAreas,
             enabled: enabled && !recoveringAfterQuit, preferenceRevision: revision, trusted: trusted)
-        guard !finishing, preferenceRevision == revision, recoveryAttempt == attempt else { return }
+        guard !finishing, preferenceRevision == revision, recoveryAttempt == attempt,
+              observedVisibleAreas == visibleAreas else { return }
         needsPermission = !trusted && ((enabled && !recoveringAfterQuit) || report.pending > 0)
         apply(report)
         if !enabled || !trusted || recoveringAfterQuit { replaceThicknessConstraints([]) }
@@ -333,7 +343,8 @@ public final class PublicBoundaryAvoidance {
 
     private func visibleAreas(_ screens: [ScreenGeometry]) -> [SurfaceRect] {
         guard let first = screens.first else { return [] }
-        return screens.map { screen in
+        // Reordering the secondary screens does not change the desktop.
+        return screens.sorted { $0.id < $1.id }.map { screen in
             let rect = screen.visibleFrame
             return .init(x: rect.x, y: first.frame.y + first.frame.height - rect.y - rect.height, width: rect.width, height: rect.height)
         }
@@ -479,6 +490,22 @@ struct PublicBoundarySurface: Sendable {
         recovering || (adjusting && owned.contains(where: \.onScreen))
     }
 
+    // A Stage Manager tile may retain the window number and on-screen
+    // flag while AX still reports its full-size restore frame. Keep its
+    // identity for recovery, but never size the workspace from that pair.
+    func presentsWindow(at axFrame: SurfaceRect) -> Bool {
+        onScreen && frame.geometry.isValid && axFrame.geometry.isValid &&
+            PublicBoundaryPolicy.close(frame, axFrame, tolerance: 2)
+    }
+
+    // A successful AX write can be one compositor transaction ahead.
+    // Only the old or intermediate frame of this exact write may wait.
+    func isPublishing(_ record: PublicBoundaryRecord, axFrame: SurfaceRect) -> Bool {
+        onScreen && pid == record.pid && number == record.window && record.valid &&
+            !record.pendingFrames.isEmpty && PublicBoundaryPolicy.close(axFrame, record.applied) &&
+            !presentsWindow(at: axFrame) && record.owns(frame)
+    }
+
     func needsDetails(axFrame: SurfaceRect, reservations: [PublicBoundaryReservation], recovering: Bool) -> Bool {
         // Use both readings during transitions. Never rely on the earlier CG
         // snapshot alone to dismiss a window moving toward an edge.
@@ -527,7 +554,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         let pid: Int32, launch: UInt64, number: UInt32, bundle: String
         let element: AXUIElement
         let frame: SurfaceRect
-        let onScreen: Bool
+        let presented: Bool
         var id: String { "\(pid):\(launch):\(number)" }
     }
     private let directory: URL
@@ -785,7 +812,13 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 (try? PublicBoundaryPolicy.correction($0, reservations: reservations)) != nil
             }.count
             if unavailable > 0 { issue = "部分窗口的系统信息不足，暂时无法确认其普通窗口身份。" }
-            for window in windows where window.onScreen {
+            for window in windows {
+                guard window.presented else {
+                    previous.removeValue(forKey: window.id)
+                    userGeometry.remove(window.id)
+                    appliedGeometry.remove(window.id)
+                    continue
+                }
                 if Task.isCancelled { break }
                 let prior = previous[window.id]
                 previous[window.id] = window.frame
@@ -862,7 +895,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     }
 
     func finish(processes: [PublicBoundaryProcess], visibleAreas: [SurfaceRect],
-                preferenceRevision: UInt64, trusted: Bool) -> PublicBoundaryReport {
+                preferenceRevision: UInt64, trusted: Bool) async -> PublicBoundaryReport {
         needsFollowup = false
         recoveryGate.beginRecovery(preferenceRevision: preferenceRevision)
         do {
@@ -892,12 +925,48 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 guard ordinaryDesktop() else { return report(desktopPauseMessage()) }
             }
             try restore(windows: windows, visibleAreas: visibleAreas)
+            try await confirmLastUserMoves()
             if entries.isEmpty { releaseLease() }
             return report(entries.isEmpty ? "窗口已还原，避让已停止。" : recoveryMessage())
         } catch {
             return .init(managed: entries.count, pending: entries.count,
                 message: "窗口恢复记录尚未确认保存：" + error.localizedDescription, recoveryBlocked: true)
         }
+    }
+
+    /// If the *only* remaining work is confirming a later user move, let
+    /// this quit supply the second observation instead of showing a retry
+    /// panel for an already stationary window. Never repeat an AX write.
+    private func confirmLastUserMoves() async throws {
+        guard !entries.isEmpty, !recoveryCommitPending, needsFollowup else { return }
+        let round = observationRound, generation = desktopGate.generation
+        let pending = entries
+        let now = ProcessInfo.processInfo.systemUptime
+        var delay: TimeInterval = 0
+        for record in pending.values {
+            guard recoveryReasons[record.id] == .geometryUnsettled,
+                  let interval = userGeometry.confirmationDelay(for: record, round: round,
+                      desktopGeneration: generation, now: now) else { return }
+            delay = max(delay, interval)
+        }
+        if delay > 0 {
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+        }
+        guard !Task.isCancelled, AXIsProcessTrusted(), observationRound == round, pending == entries,
+              generation == desktopGate.generation, !recoveryCommitPending else { return }
+        desktopReading = nil
+        guard ordinaryDesktop() else { return }
+        observationRound &+= 1
+        var confirmed = [PublicBoundaryRecord]()
+        for record in pending.values {
+            guard let element = elementGenerations[record.id]?.element, recoverable(element, record: record),
+                  let current = frame(element), !record.owns(current),
+                  stableUserGeometry(record, element: element, current: current) else { continue }
+            confirmed.append(record)
+        }
+        guard !confirmed.isEmpty, !Task.isCancelled, ordinaryDesktop(),
+              desktopGate.generation == generation else { return }
+        try commitRetirements(confirmed)
     }
 
     private func releaseLease() {
@@ -1080,7 +1149,15 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             try write(window.element, target, expectedCurrent: current, adjustment: true)
             guard ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
             guard let actual = frame(window.element), ordinary(window.element, forRecovery: false),
-                  surfaceMatches(pid: window.pid, launch: window.launch, number: window.number, frame: actual) else { throw WindowWriteError.inaccessible }
+                  let surface = recoveryGeometry(window.number), surface.pid == window.pid,
+                  (try? OrdinaryProcessImage.read(window.pid).launch) == window.launch else { throw WindowWriteError.inaccessible }
+            if let pending = entries[window.id], surface.isPublishing(pending, axFrame: actual) {
+                // Keep the saved phases intact. The normal confirmation path
+                // will require two agreeing observations before clearing them.
+                needsFollowup = true
+                return false
+            }
+            guard surface.presentsWindow(at: actual) else { throw WindowWriteError.inaccessible }
             guard ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
             let pending = entries[window.id]
             entries[window.id]?.applied = actual; entries[window.id]?.pendingFrames = []
@@ -1313,12 +1390,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     }
 
     private func liveSurfaceMatches(_ window: Window) -> Bool {
-        guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, window.number) as? [[String: Any]], rows.count == 1,
-              let row = rows.first, (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == window.pid,
-              (row[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue == true,
-              let bounds = row[kCGWindowBounds as String] as? [String: Any],
-              let rectangle = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return false }
-        return PublicBoundaryPolicy.close(window.frame, .init(x: rectangle.minX, y: rectangle.minY, width: rectangle.width, height: rectangle.height), tolerance: 2)
+        guard let surface = recoveryGeometry(window.number), surface.pid == window.pid else { return false }
+        return surface.presentsWindow(at: window.frame)
     }
 
     private func snapshot(_ processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation]) -> [Window] {
@@ -1388,7 +1461,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                     // may expose AXDialog while it is in the Dock. Its exact
                     // AX window number retains recovery, never new avoidance.
                     result.append(.init(pid: process.pid, launch: birth, number: number, bundle: process.bundle,
-                        element: element, frame: rectangle, onScreen: false))
+                        element: element, frame: rectangle, presented: false))
                     continue
                 }
                 let candidates = number > 0 ? owned.filter { $0.number == number }
@@ -1408,7 +1481,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 }
                 guard ordinary(element, forRecovery: true), used.insert(candidate.number).inserted else { continue }
                 result.append(.init(pid: process.pid, launch: birth, number: candidate.number, bundle: process.bundle,
-                    element: element, frame: rectangle, onScreen: candidate.onScreen))
+                    element: element, frame: rectangle, presented: candidate.presentsWindow(at: rectangle)))
             }
             accessibilityWindowNumbers[process.pid] = .init(launch: birth, numbers: observedNumbers, complete: completeNumbers)
             unmatchedVisibleFrames += owned.filter { $0.onScreen && !used.contains($0.number) }.map(\.frame)

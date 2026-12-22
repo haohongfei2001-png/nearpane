@@ -138,7 +138,7 @@ enum SettingsExperienceAcceptance {
             // New Stable profiles intentionally leave these modules disabled.
             // Exercise their pages only after the normal Host action enables
             // the fixture's linked domains; production defaults stay intact.
-            for id in [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.tasks] {
+            for id in [BuiltinCatalog.screenshots, BuiltinCatalog.tasks] {
                 let result = await host.handle(.setEnabled(id, true))
                 let ready = result == .accepted
                     && host.registry.preferences.contains { $0.id == id && $0.enabled }
@@ -197,6 +197,22 @@ enum SettingsExperienceAcceptance {
                     "evidenceKind": "Native AXSlider.accessibilityPerformIncrement",
                     "widthBefore": widthBefore, "widthAfter": widthAfter, "widthSaved": savedWidth,
                     "detail": "The actual visible slider increments once; its reported return is separate from the observed Host width and disk changes. No model setter is called by this test."]) { _, new in new })
+                // SwiftUI can expose a segmented picker as an AXTabGroup. Check
+                // the four real radio actions and their saved effects independently.
+                let choices: [(SurfaceEdge, String)] = [(.left, "左侧"), (.top, "上方"), (.bottom, "下方"), (.right, "右侧")]
+                let originalEdge = host.configuration.displays[screen.id]?.edge ?? host.configuration.edge
+                for (edge, title) in choices.filter({ $0.0 != originalEdge }) + choices.filter({ $0.0 == originalEdge }) {
+                    let result = try await UnifiedWorkbenchAcceptance.performSettingsAction("sidebar-position-" + edge.rawValue,
+                        in: window, diagnostics: output, named: [title], roles: ["AXRadioButton"], expecting: {
+                            host.configuration.displays[screen.id]?.edge == edge
+                        })
+                    let stored = try await FileConfigurationStore(url: configFile).load()
+                    let verified = result.passed && stored.displays[screen.id]?.edge == edge
+                    checks.append(result.diagnostic.merging(["check": "native-position-" + edge.rawValue,
+                        "passed": verified, "identifier": "sidebar-position-" + edge.rawValue,
+                        "evidenceKind": "Native AXRadioButton press and configuration readback",
+                        "detail": "A single action selects and persists " + title]) { _, new in new })
+                }
                 let before = (host.configuration.displays[screen.id] ?? DisplaySettings()).fullscreenTools.enabled
                 try await input("np.fullscreen.enabled", "fullscreen-preference", expected: {
                     (host.configuration.displays[screen.id] ?? DisplaySettings()).fullscreenTools.enabled != before
@@ -284,11 +300,6 @@ enum SettingsExperienceAcceptance {
                   },
                   "The selected screenshot's visible sequence label survives archive session teardown and recreation.")
 
-            navigation.showModule(BuiltinCatalog.files)
-            try await picture("12-file-settings-light")
-            visible("settings-file-duration", "file-duration-loaded")
-            check("file-settings-independent", navigation.moduleID == BuiltinCatalog.files,
-                  "File settings have their own destination, independent of screenshots.")
             navigation.showModule(BuiltinCatalog.lyrics)
             try await picture("13-music-settings-light")
             visible("nearpane-lyrics-translation", "music-settings-present-while-stopped")
@@ -314,20 +325,26 @@ enum SettingsExperienceAcceptance {
                                 ("general", "settings-login-item")]
             for round in 1...2 {
                 for (page, content) in destinations {
+                    var observationTime = 0.0
                     let action = try await UnifiedWorkbenchAcceptance.performSettingsAction("settings-nav-" + page,
                         in: window, diagnostics: output, expecting: {
-                            navigation.selectedPageIdentifier == page && contentVisible(content)
+                            guard navigation.selectedPageIdentifier == page else { return false }
+                            let start = ProcessInfo.processInfo.systemUptime
+                            defer { observationTime += (ProcessInfo.processInfo.systemUptime - start) * 1000 }
+                            guard let identity = controlIdentity(content) else { return contentVisible(content) }
+                            return UnifiedWorkbenchAcceptance.hasVisibleSettingsControl(content,
+                                named: identity.titles, roles: identity.roles, in: window)
                         })
                     let responsive = action.actionDurationMilliseconds.map { $0 < 1000 } == true
                         && action.resultLatencyMilliseconds.map { $0 < 1000 } == true
                     checks.append(action.diagnostic.merging(["check": "responsive-navigation-\(round)-\(page)",
                         "passed": action.passed && responsive, "destination": page, "contentControl": content,
-                        "responseBudgetMilliseconds": 1000,
+                        "responseBudgetMilliseconds": 1000, "observationMilliseconds": observationTime,
                         "detail": "A real native navigation action reaches its rendered destination without a one-second stall. The raw timings describe this runner; they do not establish frame-rate performance on other Macs."]) { _, new in new })
                 }
             }
 
-            navigation.showModule(BuiltinCatalog.files)
+            navigation.showModule(BuiltinCatalog.screenshots)
             let page = navigation.selectedPageIdentifier
             let module = navigation.moduleID
             for _ in 0..<3 {
@@ -339,14 +356,14 @@ enum SettingsExperienceAcceptance {
             let reopenStarted = ContinuousClock().now
             let reopened = openMainWindow()
             try await measureOpen("reopened-settings-page-usable", from: reopenStarted,
-                                  control: "settings-file-duration", expectedContext: {
+                                  control: "settings-tray-duration", expectedContext: {
                 reopened === window && singleWindow() && navigation.selectedPageIdentifier == page
                     && navigation.moduleID == module
             })
             check("reopen-retains-context", reopened === window && window.isVisible && singleWindow()
                   && navigation.selectedPageIdentifier == page && navigation.moduleID == module,
-                  "Closing and reopening preserves the selected file settings page and the same window controller.")
-            try await picture("17-reopened-file-settings")
+                  "Closing and reopening preserves the selected screenshot settings page and the same window controller.")
+            try await picture("17-reopened-screenshot-settings")
             let noDeveloperNavigation = !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("settings-nav-diagnostics", in: window)
                 && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.desktop, in: window)
                 && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.voice, in: window)
@@ -379,12 +396,11 @@ enum SettingsExperienceAcceptance {
         case "settings-login-item": return (["登录时打开 Nearpane"], toggle)
         case "settings-menu-bar-icon": return (["显示 Nearpane 图标"], toggle)
         case "nearpane-accent": return (["强调色"], ["AXPopUpButton"])
-        case "sidebar-position": return (["停靠位置"], ["AXRadioGroup"])
+        case "sidebar-position": return (["停靠位置"], ["AXRadioGroup", "AXTabGroup"])
         case "sidebar-width": return (["侧栏宽度", "宽度"], ["AXSlider"])
-        case "np.fullscreen.enabled": return (["显示纵向按钮板"], toggle)
+        case "np.fullscreen.enabled": return (["全屏时显示纵向按钮板"], toggle)
         case "settings-tray-default-capture": return (["默认截图方式"], ["AXPopUpButton"])
         case "settings-tray-duration": return (["截图在侧栏的显示时长"], ["AXPopUpButton"])
-        case "settings-file-duration": return (["文件在侧栏的显示时长"], ["AXPopUpButton"])
         case "nearpane-lyrics-translation": return (["显示翻译"], toggle)
         default: return nil
         }

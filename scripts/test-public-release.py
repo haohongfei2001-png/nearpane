@@ -6,6 +6,8 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+import plistlib
+import struct
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -15,6 +17,52 @@ import zipfile
 spec = importlib.util.spec_from_file_location("public_release", Path(__file__).with_name("public-release.py"))
 release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
+
+
+class DotPackagingTests(unittest.TestCase):
+    def test_both_component_and_explicit_enablement_required(self):
+        with tempfile.TemporaryDirectory() as folder:
+            host = Path(folder)
+            exe = host / release.dot_bundle.COMPONENT / "Contents/MacOS/Electron"
+            exe.parent.mkdir(parents=True)
+            plist = host / "Contents/Info.plist"
+            plist.write_bytes(plistlib.dumps({"NearpaneDotChromium": True}))
+            with self.assertRaisesRegex(ValueError, "bundled"):
+                release.dot_bundle.verify(host)
+            exe.touch(mode=0o755)
+            plist.write_bytes(plistlib.dumps({}))
+            with self.assertRaisesRegex(ValueError, "enabled"):
+                release.dot_bundle.verify(host)
+
+    def test_dot_archive_matches_shipping_sources_only(self):
+        dot = release.dot_bundle
+        with tempfile.TemporaryDirectory() as folder:
+            archive = Path(folder) / "app.asar"
+            payload = bytearray()
+            files = {}
+            for name in (*dot.SOURCES, "package.json"):
+                data = dot.PACKAGE if name == "package.json" else (dot.SOURCE / name).read_bytes()
+                files[name] = {"offset": str(len(payload)), "size": len(data)}
+                payload.extend(data)
+
+            def pack():
+                header = json.dumps({"files": files}).encode()
+                length = len(header)
+                archive.write_bytes(struct.pack("<4I", 4, length + 8, length + 4, length) + header + payload)
+                return {"algorithm": "SHA256", "hash": hashlib.sha256(header).hexdigest()}
+
+            digest = pack()
+            dot.verify_payload(archive, digest)
+            with self.assertRaisesRegex(ValueError, "resource"):
+                dot.verify_payload(archive, digest, dot.LOCAL_PACKAGE)
+            with self.assertRaisesRegex(ValueError, "integrity"):
+                dot.verify_payload(archive, {})
+            payload[0] ^= 1
+            with self.assertRaisesRegex(ValueError, "resource"):
+                dot.verify_payload(archive, pack())
+            files["fixture.cjs"] = {}
+            with self.assertRaisesRegex(ValueError, "inventory"):
+                dot.verify_payload(archive, pack())
 
 
 def catalog():
@@ -60,6 +108,19 @@ def accept_scroll_feel(receipt):
 
 
 class PublicReleaseGates(unittest.TestCase):
+    def test_usage_requires_verified_build_and_distribution(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(release, "ROOT", Path(tmp)):
+            gate = Path(tmp) / "services/usage/verified.json"
+            gate.parent.mkdir(parents=True)
+            self.assertFalse(release.usage_eligible(True, "clean"))
+            for build, prefix, valid in [(release.BUILD-1, "", False), (release.BUILD, "invalid", False),
+                                         (release.BUILD, "", True)]:
+                gate.write_text(json.dumps({"build":build, "endpoint":prefix +
+                    "https://nearpane-usage.haohongfei2001.workers.dev/v1/daily"}))
+                self.assertFalse(release.usage_eligible(False, "clean"))
+                self.assertFalse(release.usage_eligible(True, "modified"))
+                self.assertEqual(release.usage_eligible(True, "clean"), valid)
+
     def test_only_adhoc_development_host_uses_the_debug_host_signing_options(self):
         with patch.object(release, "cmd", return_value="") as command, \
              patch.object(release.signing, "require_developer_team", return_value=release.TEAM):
@@ -262,8 +323,28 @@ class PublicReleaseGates(unittest.TestCase):
         for name in ("INSTALL.md", "PRIVACY.md"):
             path = release.ROOT / "docs/release" / release.VERSION / name
             self.assertTrue(path.is_file(), str(path))
-            for module in ("截图板", "文件板", "记事本", "待办板"):
+            for module in ("截图板", "记事本", "待办板", "音乐板"):
                 self.assertIn(module, path.read_text())
+
+    def test_retired_file_board_cannot_leave_a_host_runtime_or_download_permission(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(release.signing.gate.update_runtime, "validate_configuration"), \
+                patch.object(release.signing.gate.update_runtime, "validate_layout"):
+            app = Path(tmp) / "Nearpane.app"
+            duplicate = app / "Contents/Resources/SharedAttachments"
+            duplicate.mkdir(parents=True)
+            metadata = dict(release.RELEASE_IDENTITY, CFBundleIdentifier=release.HOST_ID,
+                            NearpaneReleasePreset=release.VERSION)
+            for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription", "NSServices"):
+                metadata.pop(key, None)
+            self.assertNotIn("NSDownloadsFolderUsageDescription", metadata)
+            for stale in ("runtime", "permission"):
+                if stale == "permission":
+                    duplicate.rmdir()
+                    metadata["NSDownloadsFolderUsageDescription"] = "retired"
+                release.write_plist(app / "Contents/Info.plist", metadata)
+                with self.subTest(stale=stale), self.assertRaisesRegex(ValueError, "Retired file board"):
+                    release.verify_app(app, distribution=False)
 
     def test_resource_reuse_requires_identical_info_upstream_and_runtime_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:

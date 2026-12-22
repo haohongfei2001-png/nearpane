@@ -37,23 +37,8 @@ public struct WorkspaceDisplaySettings: View {
 
     public var body: some View {
         if scope == .global {
-            Form {
-                Section("颜色") { AccentSettings(host: host) }
-                if let screen = selectedScreen {
-                    Section("侧栏材质") {
-                        PanelGlassEditor(saved: (host.configuration.displays[screen.id] ?? .init()).glass,
-                            withdrawal: previewExposure?.glassWithdrawal ?? 0,
-                            preview: { glass in
-                                if let previewExposure { previewExposure.previewGlass(glass, host: host, display: screen.id) }
-                                else { host.previewGlass(glass, on: screen.id) }
-                            }, apply: { glass in
-                                guard stillCurrent(screen) else { return }
-                                await host.updateDisplaySettings(id: screen.id) { $0.glass = glass }
-                            })
-                            .id(screen.id)
-                    }
-                }
-            }.formStyle(.grouped).controlSize(.small)
+            PaneAppearanceSettings(host: host, screen: selectedScreen, stillCurrent: stillCurrent,
+                                   previewExposure: previewExposure)
         } else {
             ModuleTextSizeSettings(host: host, screens: screens, scope: scope, stillCurrent: stillCurrent)
         }

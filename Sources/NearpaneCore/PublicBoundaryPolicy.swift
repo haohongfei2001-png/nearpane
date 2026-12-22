@@ -228,8 +228,19 @@ public enum PublicBoundaryPolicy {
                 minimumWindowThickness: minimumWindowThickness) else { return nil }
         let basis = record.flatMap { $0.owns(frame) ? $0.original : nil } ?? frame
         let center = WindowGeometryCore.Point(basis.x + basis.width / 2, basis.y + basis.height / 2)
-        guard !reservations.contains(where: { $0.overlapsReservedStrip(basis) }),
+        guard !reservation.overlapsReservedStrip(basis),
               visibleAreas.contains(where: { !$0.geometry.contains(center) && $0.geometry.intersection(basis.geometry) != nil }) else { return result }
+        if reservations.contains(where: { $0.overlapsReservedStrip(basis) }) {
+            // A neighbour may need a vertical move while the window already
+            // leaves enough width here (and vice versa). In particular, the
+            // journal keeps that original overlap even after a successful move.
+            // Only retain this extra budget when the full correction leaves
+            // the measured axis intact.
+            guard let fit = try? correction(basis, reservations: reservations, visibleAreas: visibleAreas),
+                  fit.width == basis.width, fit.height == basis.height,
+                  (reservation.edge.isHorizontal ? fit.y == basis.y : fit.x == basis.x)
+            else { return result }
+        }
         // Public boundary coordinates use the screen's downward y-axis.
         let free: Double
         switch reservation.edge {
@@ -327,17 +338,20 @@ public enum PublicBoundaryPolicy {
             if (!containsCenter(reservation) || spansDisplays), let home = homeArea() {
                 // The neighbouring strip may be perpendicular to the seam. A
                 // translation normal to that strip could lose the title bar
-                // entirely. Check all four translations against the whole
-                // topology, keeping the centre on its original display.
-                let strip = reservation.strip
+                // entirely. Check boundaries from every affected display:
+                // translating to the first edge may still hit the deeper
+                // strip across the seam. Keep the centre on its home display.
                 var candidates = [SurfaceRect]()
-                for x in [strip.x - frame.width, strip.geometry.maxX]
-                    where x >= home.x && x + frame.width <= home.geometry.maxX {
-                    candidates.append(.init(x: x, y: frame.y, width: frame.width, height: frame.height))
-                }
-                for y in [strip.y - frame.height, strip.geometry.maxY]
-                    where y >= home.y && y + frame.height <= home.geometry.maxY {
-                    candidates.append(.init(x: frame.x, y: y, width: frame.width, height: frame.height))
+                for boundary in ordered where boundary.overlapsReservedStrip(frame) {
+                    let strip = boundary.strip
+                    for x in [strip.x - frame.width, strip.geometry.maxX]
+                        where x >= home.x && x + frame.width <= home.geometry.maxX {
+                        candidates.append(.init(x: x, y: frame.y, width: frame.width, height: frame.height))
+                    }
+                    for y in [strip.y - frame.height, strip.geometry.maxY]
+                        where y >= home.y && y + frame.height <= home.geometry.maxY {
+                        candidates.append(.init(x: frame.x, y: y, width: frame.width, height: frame.height))
+                    }
                 }
                 func displacement(_ candidate: SurfaceRect) -> Double {
                     abs(candidate.x - frame.x) + abs(candidate.y - frame.y)

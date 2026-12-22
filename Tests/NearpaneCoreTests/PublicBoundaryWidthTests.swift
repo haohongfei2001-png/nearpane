@@ -124,6 +124,30 @@ struct PublicBoundaryThicknessTests {
         #expect(result.maximumThickness == 342)
     }
 
+    @Test func clearingAPerpendicularNeighbourDoesNotCollapseThisPanel() throws {
+        let main = SurfaceRect(width: 1024, height: 900)
+        let other = SurfaceRect(x: -1024, width: 1024, height: 900)
+        let side = PublicBoundaryReservation(displayID: "main", screen: main, usable: main,
+            ordinary: .init(width: 596, height: 900))
+        let top = PublicBoundaryReservation(displayID: "other", screen: other, usable: other,
+            ordinary: .init(x: -1024, y: 200, width: 1024, height: 700))
+        let original = SurfaceRect(x: -350, y: 180, width: 900, height: 480)
+        let moved = SurfaceRect(x: -350, y: 200, width: 900, height: 480)
+        let record = PublicBoundaryRecord(pid: 42, launch: 1, window: 7, bundle: "test.application",
+            original: original, applied: moved)
+        func budget(_ frame: SurfaceRect, _ entry: PublicBoundaryRecord?) throws -> Double {
+            try #require(PublicBoundaryPolicy.thicknessConstraint(for: frame, record: entry,
+                reservation: side, reservations: [side, top], minimumWindowThickness: 900,
+                visibleAreas: [main, other])).maximumThickness
+        }
+        #expect(try budget(original, nil) == 466)
+        #expect(try budget(moved, record) == 466)
+        // No usable translation fits at full size. Do not count space on
+        // the neighbour when the unrelated original frame cannot be used.
+        let blocked = SurfaceRect(x: -350, y: 60, width: 900, height: 840)
+        #expect(try budget(blocked, nil) == 116)
+    }
+
     @Test func legitimateCrossDisplaySpaceDoesNotCollapseTheSidebarOrReleaseAnOwnedSingleDisplayBudget() throws {
         let main = SurfaceRect(width: 1024, height: 900)
         let other = SurfaceRect(x: -1024, width: 1024, height: 900)

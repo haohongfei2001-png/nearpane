@@ -19,11 +19,11 @@ import RiftletCapture
 
     // Inspect the live AX buttons in configured order, independently of the
     // layout calculator. Each domain keeps one 56 pt slot inside the 68 pt board;
-    // active capture modes subdivide the camera slot without moving later buttons.
+    // capture temporarily replaces all of them with three full-size mode keys.
     static func hasColumn(_ keys: [String], in window: NSWindow, folded: Bool, left: Bool = false,
                           capturing mode: TrayCapture? = nil) -> Bool {
         let frame = window.frame
-        let length = CGFloat(keys.count) * 60 + 8
+        let length = CGFloat(mode == nil ? keys.count : 3) * 60 + 8
         if folded {
             guard abs(frame.width - 68) <= 0.5, abs(frame.height - length) <= 0.5,
                   UnifiedWorkbenchAcceptance.visibleDomainIDs(in: window).isEmpty else { return false }
@@ -31,11 +31,20 @@ import RiftletCapture
             guard frame.width > 76, frame.height >= length - 0.5 else { return false }
         }
         let x = left ? frame.minX + 6 : frame.maxX - 62
+        if let mode {
+            guard UnifiedWorkbenchAcceptance.captureSlotFrame(mode, in: window) != nil,
+                  keys.allSatisfy({ UnifiedWorkbenchAcceptance.nativeControlFrame($0, in: window) == nil })
+            else { return false }
+            let frames = TrayCapture.menuCases.compactMap { choice in
+                let key = choice == mode ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: choice)
+                return UnifiedWorkbenchAcceptance.nativeControlFrame(key, in: window)
+            }.sorted { $0.maxY > $1.maxY }
+            return frames.count == 3 && frames.enumerated().allSatisfy { index, button in
+                abs(button.minX - x) <= 0.5 && abs(button.maxY - (frame.maxY - 6 - CGFloat(index) * 60)) <= 0.5
+            }
+        }
         for (index, key) in keys.enumerated() {
-            let slot: CGRect?
-            if key == "nearpane-domain-" + BuiltinCatalog.screenshots, let mode {
-                slot = UnifiedWorkbenchAcceptance.captureSlotFrame(mode, in: window)
-            } else { slot = UnifiedWorkbenchAcceptance.nativeControlFrame(key, in: window) }
+            let slot = UnifiedWorkbenchAcceptance.nativeControlFrame(key, in: window)
             guard let button = slot,
                   abs(button.width - 56) <= 0.5, abs(button.height - 56) <= 0.5,
                   abs(button.minX - x) <= 0.5,
@@ -132,15 +141,14 @@ import RiftletCapture
         let previousPresentationChanged = host.presentationChanged
         let camera = "nearpane-domain-" + BuiltinCatalog.screenshots
         let lyrics = "nearpane-domain-" + BuiltinCatalog.lyrics
+        let notebook = "nearpane-domain-" + BuiltinCatalog.memo
         let cancel = "tray-capture-cancel"
         let modes: [TrayCapture] = [.window, .region, .fullScreen]
         func buttons(capturing active: TrayCapture? = nil) -> [String] {
-            host.registry.preferences.filter(\.enabled).flatMap { preference -> [String] in
-                if preference.id == BuiltinCatalog.screenshots, let active {
-                    return modes.map { $0 == active ? cancel : "tray-capture-mode-" + String(describing: $0) }
-                }
-                return ["nearpane-domain-" + preference.id]
+            if let active {
+                return modes.map { $0 == active ? cancel : "tray-capture-mode-" + String(describing: $0) }
             }
+            return host.registry.preferences.filter { $0.enabled && $0.id != BuiltinCatalog.lyrics }.map { "nearpane-domain-" + $0.id }
         }
         var checks: [[String: Any]] = []
         var pictures: [[String: Any]] = []
@@ -435,7 +443,7 @@ import RiftletCapture
                 "assistiveAccessibilityEnvironmentEnabled": NativeVerificationAccessibility.isEnabled,
                 "accessibilityScope": "Public SwiftUI accessibilityEnabled on this DEBUG nonce-bound fixture for native control discovery; normal product defaults and system permissions are unchanged",
                 "input": "CGEvent through the desktop; local monitor verifies same-window down/current control hit and up. An explicitly witnessed native NSButton result also accepts AppKit tracking consuming up, with posted up and released left button recorded separately",
-                "playbackScope": "Authored paused lyric fixture checks model/selection continuity; no actual player or remote lyric claim",
+                "playbackScope": "Authored playing and paused lyric fixtures check model/selection continuity; no actual player or remote lyric claim",
                 "captureScope": "Real screenshot selection/mode changes and cancellation; opt-in committed region readback is reported separately in capture-rollover.json",
                 "displayScope": "Real connected display geometry; all four edges on the owned target display. Physical display rotation and hotplug are not simulated or claimed",
                 "systemScope": "Actual enter/exit of an owned native-fullscreen window. Mission Control, Dock and trackpad gestures are not synthesized or claimed",
@@ -576,16 +584,16 @@ import RiftletCapture
             let controls = buttons()
                 .compactMap { UnifiedWorkbenchAcceptance.nativeControlFrame($0, in: window) }
             let distance = edge == .left ? frame.minX - screenRect.minX : screenRect.maxX - frame.maxX
-            // A bottom-aligned column keeps 144 pt available below its top so
-            // opening a workspace never displaces the pressed button.
-            let expectedTop = edge == .bottom ? screenRect.minY + 144 : screenRect.maxY
+            // The rail may move away from native controls. Check its side,
+            // safe bounds and direction independently of the placement solver.
+            let onRequestedSide = edge == .bottom ? frame.midY < screenRect.midY : frame.midY > screenRect.midY
             try require(name + "-68pt-vertical-column", abs(frame.width - 68) <= 0.5 && abs(frame.height - 128) <= 0.5 &&
-                abs(distance) <= 0.5 && abs(frame.maxY - expectedTop) <= 0.5 && screenRect.contains(frame),
+                abs(distance) <= 0.5 && onRequestedSide && screenRect.insetBy(dx: -0.5, dy: -0.5).contains(frame),
                 detail: ["frame": NSStringFromRect(frame), "edge": edge.rawValue,
-                    "observedWidth": frame.width, "observedEdgeInset": distance,
-                    "observedHeight": frame.height, "expectedTop": expectedTop,
-                    "displayFrame": NSStringFromRect(screenRect), "menuRevealHeight": menuHeight])
-            try require(name + "-normal-control-hit-areas", Set(buttons()) == [camera, lyrics] &&
+                         "observedWidth": frame.width, "observedEdgeInset": distance,
+                         "observedHeight": frame.height, "toolbarClearance": screenRect.maxY - frame.maxY,
+                         "displayFrame": NSStringFromRect(screenRect), "menuRevealHeight": menuHeight])
+            try require(name + "-normal-control-hit-areas", Set(buttons()) == [camera, notebook] &&
                 hasColumn(buttons(), in: window, folded: true), detail: ["controls": controls.map(NSStringFromRect)])
             try require(name + "-one-panel-no-Spaces", primary.window?.isVisible != true &&
                 NSApp.windows.filter { $0.isVisible && $0.identifier?.rawValue == "np.fullscreen.panel" }.count == 1 &&
@@ -597,14 +605,14 @@ import RiftletCapture
             try await waitFor(name) {
                 fullscreenPanel() === window && !panels.isSidebarMinimized &&
                     window.isOnActiveSpace &&
-                    UnifiedWorkbenchAcceptance.visibleDomainIDs(in: window) == [BuiltinCatalog.lyrics] &&
+                    UnifiedWorkbenchAcceptance.visibleDomainIDs(in: window) == [BuiltinCatalog.memo] &&
                     hasColumn(buttons(), in: window, folded: false, left: left)
             }
             try require(name + "-same-window", fullscreenPanel() === window && primary.window?.isVisible != true)
             let frame = window.frame
             try require(name + "-anchored-inward-workspace", abs(frame.maxY - rail.maxY) <= 0.5 &&
                 abs(left ? frame.minX - rail.minX : frame.maxX - rail.maxX) <= 0.5 &&
-                UnifiedWorkbenchAcceptance.visibleDomainFrame(BuiltinCatalog.lyrics, in: window).map {
+                UnifiedWorkbenchAcceptance.visibleDomainFrame(BuiltinCatalog.memo, in: window).map {
                     frame.insetBy(dx: -0.5, dy: -0.5).contains($0) &&
                         (left ? $0.minX >= rail.maxX : $0.maxX <= rail.minX)
                 } == true, detail: ["before": NSStringFromRect(rail), "after": NSStringFromRect(frame)])
@@ -620,7 +628,9 @@ import RiftletCapture
             }
             let frames = keys.compactMap { UnifiedWorkbenchAcceptance.nativeControlFrame($0, in: window) }
             try require(name + "-three-mode-slots-with-active-cover",
-                frames.count == 4 && keys.contains(lyrics) && keys.contains(cancel) &&
+                frames.count == 3 && keys.contains(cancel) &&
+                UnifiedWorkbenchAcceptance.nativeControlFrame(lyrics, in: window) == nil &&
+                UnifiedWorkbenchAcceptance.nativeControlFrame(notebook, in: window) == nil &&
                 UnifiedWorkbenchAcceptance.nativeControlFrame("tray-capture-mode-" + String(describing: mode), in: window) == nil &&
                 modules.tray.defaultCapture == .window,
                 detail: ["keys": keys, "frames": frames.map(NSStringFromRect)])
@@ -649,7 +659,7 @@ import RiftletCapture
             try require("real-provider-no-injected-classification", panels.fixtureFullscreen == nil)
             for preference in host.registry.preferences {
                 _ = await host.handle(.setEnabled(preference.id,
-                    [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics].contains(preference.id)))
+                    [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.lyrics].contains(preference.id)))
             }
             await modules.tray.connect()
             modules.tray.setDefaultCapture(.window)
@@ -667,7 +677,10 @@ import RiftletCapture
             }
             try require("ordinary-native-observation", ordinaryObserved(), detail: evidence())
             if let window = primary.window {
-                try await UnifiedWorkbenchAcceptance.selectDomain(BuiltinCatalog.lyrics, in: window)
+                try await UnifiedWorkbenchAcceptance.waitForDomains([], in: window)
+                try require("paused-music-has-no-key-or-workspace",
+                    UnifiedWorkbenchAcceptance.nativeControlFrame(lyrics, in: window) == nil &&
+                    UnifiedWorkbenchAcceptance.nativeControlFrame(notebook, in: window) != nil)
                 try await picture("01-ordinary-before-fullscreen", window)
             }
 
@@ -689,7 +702,7 @@ import RiftletCapture
             }
             let minimizedFrame = ordinaryWindow.frame
             try require("ordinary-minimize-command-keeps-visible-68pt-column",
-                Set(buttons()) == [camera, lyrics] && hasColumn(buttons(), in: ordinaryWindow, folded: true) &&
+                Set(buttons()) == [camera, notebook] && hasColumn(buttons(), in: ordinaryWindow, folded: true) &&
                 mountedBoards.superview === ordinaryWindow.contentView && !mountedBoards.isHidden,
                 detail: ["entry": "Production DisplayPanels.toggleSidebarMinimization; same command used by the menu",
                     "nativeMenuInvoked": false, "windowNumber": ordinaryWindow.windowNumber,
@@ -700,16 +713,17 @@ import RiftletCapture
             try await picture("01a-ordinary-minimized-rail", ordinaryWindow)
             for cycle in 1...2 {
                 if cycle == 2 {
-                    try await click(camera, in: ordinaryWindow)
+                    try await click(camera, in: ordinaryWindow, requireTopmost: true)
                     try await verifyCapture(.window, in: ordinaryWindow, name: "ordinary-column-camera-start")
                     try await picture("01b-ordinary-camera-from-column", ordinaryWindow)
+                    try await click(cancel, in: ordinaryWindow, requireTopmost: true)
                 }
-                try await click(lyrics, in: ordinaryWindow)
+                try await click(notebook, in: ordinaryWindow, requireTopmost: true)
                 try await waitFor("ordinary-rail-expanded-\(cycle)") {
                     primary.window === ordinaryWindow && ordinaryWindow.isVisible &&
                         !mountedBoards.isHidden && !panels.isSidebarMinimized &&
                         !modules.tray.captureSessionActive && modules.tray.captureSelection == nil &&
-                        UnifiedWorkbenchAcceptance.visibleDomainIDs(in: ordinaryWindow) == [BuiltinCatalog.lyrics] &&
+                        UnifiedWorkbenchAcceptance.visibleDomainIDs(in: ordinaryWindow) == [BuiltinCatalog.memo] &&
                         hasColumn(buttons(), in: ordinaryWindow, folded: false)
                 }
                 try require("ordinary-rail-physical-click-retains-sidebar-\(cycle)",
@@ -720,7 +734,7 @@ import RiftletCapture
                         "windowNumber": ordinaryWindow.windowNumber, "frame": NSStringFromRect(ordinaryWindow.frame)])
                 try continuity("ordinary-rail-expansion-retains-domains-\(cycle)", baseline: baseline)
                 if cycle == 1 { try await picture("01b-ordinary-click-expanded", ordinaryWindow) }
-                try await click(lyrics, in: ordinaryWindow)
+                try await click(notebook, in: ordinaryWindow, requireTopmost: true)
                 try await waitFor("ordinary-rail-refolded-\(cycle)") {
                     ordinaryObserved() && fullscreenPanel() == nil && primary.window === ordinaryWindow &&
                         ordinaryWindow.isVisible && !mountedBoards.isHidden && ordinaryWindow.frame == minimizedFrame &&
@@ -759,7 +773,7 @@ import RiftletCapture
             // Time-stamped, raw compositor frames accompany the state images;
             // visual quality is reviewed from those frames, never inferred from
             // control identifiers or the existence of an animation declaration.
-            let openingFrames = try await clickWithKeyframes(lyrics, in: window,
+            let openingFrames = try await clickWithKeyframes(notebook, in: window,
                                                             name: "04-expand", to: output)
             transitions.append(["name": "right-expand", "frames": openingFrames,
                 "reduceMotion": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion])
@@ -798,20 +812,27 @@ import RiftletCapture
             try await click(camera, in: window)
             try await verifyCapture(.window, in: window, name: "active-tray-restarts-saved-capture")
             try await picture("09-right-camera-restarted", window)
-            try await click(lyrics, in: window)
-            try await verifyExpanded("paused-lyrics-expanded", sameAs: window, from: rightRail)
-            try require("switch-to-lyrics-ends-capture", !modules.tray.captureSessionActive &&
+            try await click(cancel, in: window)
+            try await click(notebook, in: window)
+            try await verifyExpanded("notebook-after-capture", sameAs: window, from: rightRail)
+            try require("capture-cover-restores-selector", !modules.tray.captureSessionActive &&
                 modules.tray.captureSelection == nil && modules.tray.defaultCapture == .window)
-            try continuity("paused-lyrics-retained-after-capture", baseline: baseline)
+            try continuity("paused-session-retained-after-capture", baseline: baseline)
+            try require("start-playback-behind-notebook", modules.installLyricsVerificationState("playing"))
+            try await verifyExpanded("playing-does-not-displace-notebook", sameAs: window, from: rightRail)
+            try await click(notebook, in: window)
+            try await UnifiedWorkbenchAcceptance.waitForDomains([BuiltinCatalog.lyrics], in: window)
+            try require("music-returns-without-a-button", UnifiedWorkbenchAcceptance.nativeControlFrame(lyrics, in: window) == nil)
+            let playing = Continuity(modules)
             let ownedContent = NSPoint(x: enteredTarget.frame[0] + enteredTarget.frame[2] / 2,
                                        y: enteredTarget.frame[1] + enteredTarget.frame[3] / 2)
             let restingControlsVisible = NSWorkspace.shared.isVoiceOverEnabled
             try require("owned-content-point-outside-sidebar", !window.frame.contains(ownedContent))
             try require("pointer-leaves-lyric-board", await UnifiedWorkbenchAcceptance.movePointer(to: ownedContent))
-            try await waitFor("paused-lyrics-resting-controls") {
+            try await waitFor("playing-lyrics-resting-controls") {
                 modules.lyricsVerificationControlsVisible == restingControlsVisible
             }
-            try await picture(restingControlsVisible ? "10a-paused-lyrics-voiceover-controls" : "10a-paused-lyrics-quiet", window)
+            try await picture(restingControlsVisible ? "10a-playing-lyrics-voiceover-controls" : "10a-playing-lyrics-quiet", window)
             guard let musicFrame = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: window).first(where: {
                 $0.identifier == "nearpane-lyrics-card" && $0.role == "AXScrollArea" &&
                     $0.frame.map { $0.width > 20 && $0.height > 20 &&
@@ -823,16 +844,20 @@ import RiftletCapture
             }
             try require("pointer-enters-actual-lyric-board", await UnifiedWorkbenchAcceptance.movePointer(
                 to: NSPoint(x: musicFrame.midX, y: musicFrame.midY)))
-            try await waitFor("paused-native-hover-controls") { modules.lyricsVerificationControlsVisible }
-            try require("hover-keeps-paused-playback", Continuity(modules) == baseline,
+            try await waitFor("playing-native-hover-controls") { modules.lyricsVerificationControlsVisible }
+            try require("hover-keeps-playing-playback", Continuity(modules) == playing,
                 detail: ["boardFrame": NSStringFromRect(musicFrame), "input": "Real mouse move into mounted production card"])
-            try await picture("10b-paused-lyrics-native-hover", window)
+            try await picture("10b-playing-lyrics-native-hover", window)
             try require("pointer-leaves-actual-lyric-board", await UnifiedWorkbenchAcceptance.movePointer(to: ownedContent))
-            try await waitFor("paused-hover-return") {
+            try await waitFor("playing-hover-return") {
                 modules.lyricsVerificationControlsVisible == restingControlsVisible
             }
-            try await picture("10c-paused-lyrics-returned", window)
-            let closingFrames = try await clickWithKeyframes(lyrics, in: window,
+            try await picture("10c-playing-lyrics-returned", window)
+            try await click(notebook, in: window)
+            try await verifyExpanded("notebook-hides-playing-music", sameAs: window, from: rightRail)
+            try require("pause-behind-notebook", modules.installLyricsVerificationState("paused"))
+            try continuity("same-session-after-pause", baseline: baseline)
+            let closingFrames = try await clickWithKeyframes(notebook, in: window,
                                                             name: "11-collapse", to: output)
             transitions.append(["name": "right-collapse", "frames": closingFrames,
                 "reduceMotion": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion])
@@ -846,11 +871,11 @@ import RiftletCapture
                 try require(prefix + "-same-native-window", sameWindow === window)
                 try await picture(prefix + "-rail", sameWindow)
                 let rail = sameWindow.frame
-                try await click(lyrics, in: sameWindow)
+                try await click(notebook, in: sameWindow)
                 try await verifyExpanded(prefix + "-expanded", sameAs: sameWindow, from: rail, left: edge == .left)
                 try continuity(prefix + "-domain-continuity", baseline: baseline)
                 try await picture(prefix + "-expanded", sameWindow)
-                try await click(lyrics, in: sameWindow)
+                try await click(notebook, in: sameWindow)
                 let returned = try await verifyRail(edge, prefix + "-returned")
                 try require(prefix + "-same-window-after-close", returned === window && returned.frame == rail)
             }
@@ -931,7 +956,11 @@ import RiftletCapture
                         }
                 }
                 try await picture("18a-ordinary-empty-desktop-screenshots", restored)
-                try await click(lyrics, in: restored)
+                try await click(cancel, in: restored)
+                try await click(notebook, in: restored)
+                try await UnifiedWorkbenchAcceptance.waitForDomains([BuiltinCatalog.memo], in: restored)
+                try require("resume-after-empty-return", modules.installLyricsVerificationState("playing"))
+                try await click(notebook, in: restored)
                 try await UnifiedWorkbenchAcceptance.waitForDomains([BuiltinCatalog.lyrics], in: restored)
                 func lyricDomainReachable() -> Bool {
                     let lyricContentVisible = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: restored).contains {
@@ -951,9 +980,12 @@ import RiftletCapture
                     try await Task.sleep(for: .milliseconds(40))
                 }
                 try require("empty-desktop-return-lyric-domain-reachable", lyricDomainReachable())
-                try continuity("empty-desktop-return-keeps-domain-models", baseline: baseline)
+                try continuity("empty-desktop-return-keeps-playing-models", baseline: playing)
                 emptyDesktop["observedReturn"] = evidence()
                 if let ordinary = primary.window { try await picture("18-ordinary-empty-desktop-return", ordinary) }
+                try require("pause-on-empty-desktop", modules.installLyricsVerificationState("paused"))
+                try await UnifiedWorkbenchAcceptance.waitForDomains([], in: restored)
+                try continuity("empty-desktop-return-keeps-domain-models", baseline: baseline)
                 let emptyReturnAssets = try await store.assets(includeUsed: true).map(\.id).sorted { $0.uuidString < $1.uuidString }
                 try require("empty-desktop-return-keeps-existing-data", emptyReturnAssets == originalAssets &&
                     modules.tray.visibleIDs == originalVisible && modules.tray.captureSelection == nil && modules.tray.defaultCapture == .window)
@@ -1358,6 +1390,7 @@ import RiftletCapture
     }
 
     static func click(_ identifier: String, in window: NSWindow,
+                      inKeyPadding: Bool = false,
                       requireTopmost: Bool = false,
                       nativeControlResult: (@MainActor () -> Bool)? = nil,
                       afterMouseUp: (@MainActor () async throws -> Void)? = nil) async throws {
@@ -1367,27 +1400,34 @@ import RiftletCapture
                 abs(a.width - b.width) <= 0.5 && abs(a.height - b.height) <= 0.5
         }
         func usableHitArea(_ frame: CGRect) -> Bool {
-            if frame.width >= 20 && frame.height >= 20 { return true }
-            let modes: [TrayCapture] = [.window, .region, .fullScreen]
-            guard identifier == "tray-capture-cancel" || modes.contains(where: {
-                identifier == "tray-capture-mode-" + String(describing: $0)
-            }) else { return false }
-            // The camera alone divides its fixed 56pt slot into three targets.
-            // Require the live slot contract before accepting a narrower hit area.
-            return modes.contains { mode in
-                guard let slot = UnifiedWorkbenchAcceptance.captureSlotFrame(mode, in: window),
-                      let target = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window),
-                      same(frame, target) else { return false }
-                return slot.contains(target)
+            if identifier == "tray-capture-cancel" || identifier.hasPrefix("tray-capture-mode-") {
+                return abs(frame.width - 56) <= 1 && abs(frame.height - 56) <= 1
             }
+            return frame.width >= 20 && frame.height >= 20
         }
+        // After the board refolds the AX frame can already be final while the
+        // compositor still routes input elsewhere. Never post a speculative click.
+        func ownsInput(_ point: NSPoint) -> Bool {
+            window.isOnActiveSpace && !window.ignoresMouseEvents &&
+                NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == window.windowNumber &&
+                !CGEventSource.buttonState(.combinedSessionState, button: .left)
+        }
+        var waitingForInput = false
+        var observedTop = 0
         while ContinuousClock.now < deadline {
             guard window.isVisible, let frame = physicalControlFrame(identifier, in: window),
                   usableHitArea(frame), window.frame.insetBy(dx: -0.5, dy: -0.5).contains(frame) else {
                 try await Task.sleep(for: .milliseconds(40)); continue
             }
-            let before = window.frame, point = NSPoint(x: frame.midX, y: frame.midY)
+            if inKeyPadding && abs(frame.width - 56) > 0.5 { throw Failure("Expected a full-size rail key") }
+            let before = window.frame
+            let point = NSPoint(x: inKeyPadding ? frame.minX + 7 : frame.midX, y: frame.midY)
             guard await UnifiedWorkbenchAcceptance.movePointer(to: point) else { throw Failure("Pointer did not reach " + identifier) }
+            if requireTopmost && !ownsInput(point) {
+                waitingForInput = true
+                observedTop = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+                continue
+            }
             try await Task.sleep(for: .milliseconds(60))
             guard let current = physicalControlFrame(identifier, in: window),
                   same(frame, current), same(before, window.frame), usableHitArea(current),
@@ -1414,6 +1454,9 @@ import RiftletCapture
                 let detail: [String: Any] = [
                     "status": status, "control": identifier, "windowNumber": expectedWindowNumber,
                     "postedPoint": NSStringFromPoint(point), "controlFrameBeforePost": NSStringFromRect(current),
+                    "waitedForInputOwnership": waitingForInput,
+                    "topWindowAtObservation": NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0),
+                    "ignoresMouseEvents": window.ignoresMouseEvents, "activeSpace": window.isOnActiveSpace,
                     "windowFrameBeforePost": NSStringFromRect(before),
                     "mouseDownPostedMS": downPostedAt.map { ($0 - started) * 1_000 } as Any? ?? NSNull(),
                     "mouseUpPostedMS": upPostedAt.map { ($0 - started) * 1_000 } as Any? ?? NSNull(),
@@ -1470,10 +1513,9 @@ import RiftletCapture
                 if !released { try? post(.leftMouseUp) }
                 if let monitor { NSEvent.removeMonitor(monitor) }
             }
-            if requireTopmost,
-               NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) != expectedWindowNumber {
-                released = true // no mouse-down was posted; no cleanup event is needed
-                throw Failure("The verified control lost topmost window ownership before mouse-down")
+            if requireTopmost && (!ownsInput(point) || window.windowNumber != expectedWindowNumber) {
+                released = true // no mouse-down issued
+                throw Failure("Lost input ownership before mouse-down: " + diagnostic("FAIL"))
             }
             try post(.leftMouseDown)
             // CGEvent.post queues input; a 30ms timer does not prove AppKit has
@@ -1507,6 +1549,9 @@ import RiftletCapture
             if let deliveryFailure { throw Failure(deliveryFailure + ": " + diagnostic("FAIL")) }
             succeeded = true
             return
+        }
+        if waitingForInput {
+            throw Failure("No input ownership for \(identifier) top=\(observedTop) expected=\(window.windowNumber) active=\(window.isOnActiveSpace) ignores=\(window.ignoresMouseEvents)")
         }
         throw Failure("The visible control did not stabilize: " + identifier)
     }
@@ -1737,7 +1782,7 @@ import RiftletCapture
         var frames: [[String: Any]] = []
         func controls() -> [[String: String]] {
             ["nearpane-domain-" + BuiltinCatalog.screenshots,
-             "nearpane-domain-" + BuiltinCatalog.lyrics].compactMap { id in
+             "nearpane-domain-" + BuiltinCatalog.memo].compactMap { id in
                 guard let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(id, in: window) else { return nil }
                 return ["identifier": id, "appKitScreenFrame": NSStringFromRect(frame)]
             }

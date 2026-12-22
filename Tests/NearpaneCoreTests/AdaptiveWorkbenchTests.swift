@@ -2,8 +2,8 @@ import Testing
 @testable import NearpaneCore
 
 struct AdaptiveWorkbenchTests {
-    private let ids = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.files,
-                       BuiltinCatalog.screenshots, BuiltinCatalog.lyrics]
+    private let ids = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.calendar,
+                       BuiltinCatalog.screenshots, BuiltinCatalog.clock]
 
     @Test func pressureUsesSelectorRowsAndHysteresis() {
         let prefs = ids.map { ModulePreference(id: $0, enabled: true, pinned: false) }
@@ -18,28 +18,135 @@ struct AdaptiveWorkbenchTests {
         #expect(!column(234, false, width: 320))
     }
 
-    @Test func screenshotModesNeverChangeTheOriginalButtonSlotOrBoardExtent() {
-        for horizontal in [false, true] {
-            for thickness in [68.0, 140, 192, 220, 320] {
-                for count in 1...8 {
-                    let idle = WorkbenchButtonGrid(count: count, horizontal: horizontal, thickness: thickness)
-                    for index in 0..<count {
-                        let active = WorkbenchButtonGrid(count: count, horizontal: horizontal,
-                                                         thickness: thickness, captureIndex: index)
-                        #expect(active.frames == idle.frames)
-                        #expect(active.width == idle.width)
-                        #expect(active.height == idle.height)
-                        #expect(active.frames[index].width == 56 && active.frames[index].height == 56)
-                    }
+    @Test func playbackDoesNotPushFourManualKeysOntoASecondRow() {
+        let manual = ids.prefix(4).map { ModulePreference(id: $0, enabled: true) }
+        let playing = manual + [ModulePreference(id: BuiltinCatalog.lyrics, enabled: true)]
+        #expect(DualSurfacePolicy.buttons(playing).map(\.id) == Array(ids.prefix(4)))
+        for width in [239.0, 240, 248] {
+            for compact in [true, false] {
+                for height in [203.0, 204, 227, 228, 263, 264] {
+                    let normal = WorkbenchViewport.needsColumn(height: height, width: width,
+                        preferences: manual, wasCompact: compact)
+                    #expect(WorkbenchViewport.needsColumn(height: height, width: width,
+                        preferences: playing, wasCompact: compact) == normal)
                 }
             }
         }
     }
 
+    @Test func boardFillsFourSlotsWithoutShrinkingTheKeysOrChangingThePanelWidth() throws {
+        for width in [220.0, 239, 240, 241, 247, 248, 308, 420] {
+            let three = WorkbenchButtonGrid(count: 3, horizontal: false, thickness: width)
+            let four = WorkbenchButtonGrid(count: 4, horizontal: false, thickness: width)
+            #expect(three.height == 68)
+            #expect(four.height == (width < 240 ? 128 : 68))
+            #expect(three.width <= width && four.width <= width)
+            #expect(four.height == DualSurfacePolicy.buttonBoardExtent(
+                itemCount: 4, horizontal: false, showsOverflow: false, thickness: width))
+            for grid in [three, four] {
+                for key in grid.frames { #expect(key.width == 56 && key.height == 56) }
+                let topRow = grid.frames.filter { $0.y == 6 }
+                #expect(topRow[0].x + topRow[topRow.count - 1].x + 56 == grid.width)
+                let board = DualSurfaceLayout(width: width, height: 700,
+                    enabledModuleIDs: Array(ids.prefix(grid.frames.count)), favoriteButtonCount: 4,
+                    activeModuleID: BuiltinCatalog.memo, viewport: .init(width: width, height: 700))
+                #expect(board.buttonBoard == SurfaceRect(width: width, height: grid.height))
+                #expect(try #require(board.content.frame(for: BuiltinCatalog.memo)).y == grid.height + 8)
+            }
+            if width == 240 { #expect(four.frames.map(\.x) == [5, 63, 121, 179]) }
+            if width < 240 { #expect(four.frames[3].x * 2 + 56 == four.width) }
+        }
+    }
+
+    @Test func pairedKeysBalanceOuterInsetsAndTheSpaceBetweenIcons() {
+        let pair = WorkbenchButtonGrid(count: 2, horizontal: false, thickness: 240)
+        let centred = (240 - pair.width) / 2
+        #expect(pair.frames.map { centred + $0.x + $0.width / 2 } == [60, 180])
+    }
+
+    @Test func coverKeepsTheCameraCentreAndHasThreeFullControls() throws {
+        for horizontal in [false, true] {
+            for thickness in [68.0, 128, 140, 188, 192, 220, 239, 240, 248, 320] {
+                for count in 1...8 {
+                    let idle = WorkbenchButtonGrid(count: count, horizontal: horizontal, thickness: thickness)
+                    for index in 0..<count {
+                        let active = WorkbenchButtonGrid(count: count, horizontal: horizontal,
+                                                        thickness: thickness, captureIndex: index)
+                        let slot = try #require(active.captureSlot)
+                        #expect(active.frames.count == max(3, count))
+                        let idleX = idle.frames[index].x + (horizontal ? 0 : (thickness - idle.width) / 2)
+                        let activeX = active.frames[slot].x + (horizontal ? 0 : (thickness - active.width) / 2)
+                        #expect(activeX == idleX && active.frames[slot].y == idle.frames[index].y)
+                        if count >= 3 {
+                            #expect(active.frames == idle.frames)
+                            #expect(active.width == idle.width && active.height == idle.height)
+                        }
+                        for (i, frame) in active.frames.enumerated() {
+                            #expect(frame.width == 56 && frame.height == 56)
+                            #expect(frame.x >= 0 && frame.x + 56 <= active.width)
+                            #expect(frame.y >= 0 && frame.y + 56 <= active.height)
+                            for other in active.frames.prefix(i) {
+                                #expect(frame.geometry.intersection(other.geometry) == nil)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let bottom = WorkbenchButtonGrid(count: 2, horizontal: false, thickness: 68,
+                                         captureIndex: 1, anchoredAtBottom: true)
+        #expect(bottom.captureSlot == 2)
+        let centre = WorkbenchButtonGrid(count: 1, horizontal: false, thickness: 68,
+                                         captureIndex: 0, centeredVertically: true)
+        #expect(centre.captureSlot == 1)
+        let invalid = WorkbenchButtonGrid(count: 1, horizontal: false, thickness: 68, captureIndex: 1)
+        #expect(invalid.captureSlot == nil && invalid.frames.count == 1)
+    }
+
+    @Test func centeredShortRailGrowsWithoutMovingTheCameraOrReservingAnIdleBlank() throws {
+        var settings = DisplaySettings()
+        settings.anchor = .center
+        for camera in 0...1 {
+            let ids = camera == 0 ? [BuiltinCatalog.screenshots, BuiltinCatalog.memo]
+                                  : [BuiltinCatalog.memo, BuiltinCatalog.screenshots]
+            func layout(_ capturing: Bool) -> DualSurfaceLayout {
+                DualSurfaceLayout(width: 240, height: 800, settings: settings, enabledModuleIDs: ids,
+                    favoriteButtonCount: 2, activeModuleID: capturing ? BuiltinCatalog.screenshots : nil,
+                    captureSessionActive: capturing, viewport: .init(width: 240, height: 800, column: .left))
+            }
+            let idle = layout(false), active = layout(true)
+            #expect(idle.buttonBoard?.height == 128 && active.buttonBoard?.height == 188)
+            let keys = WorkbenchButtonGrid(count: 2, horizontal: false, thickness: 68,
+                                            captureIndex: camera, centeredVertically: true)
+            let slot = try #require(keys.captureSlot)
+            let before = idle.height / 2 - 34 - Double(camera * 60)
+            let after = active.height / 2 - keys.frames[slot].y - 28 + active.centeredCaptureOffset
+            #expect(before == after)
+        }
+    }
+
+    @Test func captureWithOneEntryOffersAllThreeModesOnEveryEdge() throws {
+        for edge in SurfaceEdge.allCases {
+            let width = edge.isHorizontal ? 960.0 : 240.0
+            let height = edge.isHorizontal ? 160.0 : 900.0
+            let layout = DualSurfaceLayout(width: width, height: height,
+                enabledModuleIDs: [BuiltinCatalog.screenshots], favoriteButtonCount: 1,
+                activeModuleID: BuiltinCatalog.screenshots, captureSessionActive: true,
+                edge: edge, viewport: .init(width: width, height: height))
+            let board = try #require(layout.buttonBoard)
+            #expect(edge.isHorizontal ? board.width == 128 : board.height == 68)
+        }
+        let rail = DualSurfaceLayout(width: 240, height: 900,
+            enabledModuleIDs: [BuiltinCatalog.screenshots], favoriteButtonCount: 1,
+            activeModuleID: BuiltinCatalog.screenshots, captureSessionActive: true,
+            viewport: .init(width: 240, height: 900, column: .right))
+        #expect(rail.buttonBoard?.height == 188)
+        #expect(rail.buttonBoard?.width == 68)
+    }
+
     @Test func cameraFitsTheActualSelectorAndTheImageBoardHasNoHeader() throws {
         let preferences = ids.map { ModulePreference(id: $0, enabled: true) }
-        // Three screenshot modes share the existing camera slot. Capture
-        // therefore adds no selector rows; only the normal image viewport remains.
+        // A selector with three or more keys is covered in place.
         let threshold = WorkbenchButtonGrid(count: preferences.count, horizontal: false, thickness: 240).height
             + 128 + DualSurfacePolicy.boardGap
         #expect(WorkbenchViewport.needsColumn(height: threshold - 1, width: 240,
@@ -150,15 +257,15 @@ struct AdaptiveWorkbenchTests {
         #expect(!state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites, interactionInProgress: true))
         #expect(state.activeModuleID == nil)
         state.selectManually(BuiltinCatalog.memo, favoriteIDs: favorites)
-        #expect(!state.presentAutomatically(BuiltinCatalog.files, favoriteIDs: favorites))
+        #expect(!state.presentAutomatically(BuiltinCatalog.calendar, favoriteIDs: favorites))
         state.closeDomain()
-        #expect(!state.presentAutomatically(BuiltinCatalog.files, favoriteIDs: favorites, preservingIntent: atDrop))
+        #expect(!state.presentAutomatically(BuiltinCatalog.calendar, favoriteIDs: favorites, preservingIntent: atDrop))
         #expect(state.activeModuleID == nil)
-        #expect(state.presentAutomatically(BuiltinCatalog.files, favoriteIDs: favorites,
+        #expect(state.presentAutomatically(BuiltinCatalog.calendar, favoriteIDs: favorites,
                                            preservingIntent: state.manualIntentRevision))
-        #expect(state.activeModuleID == BuiltinCatalog.files && !state.manuallySelected)
+        #expect(state.activeModuleID == BuiltinCatalog.calendar && !state.manuallySelected)
         #expect(!state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites, interactionInProgress: true))
-        #expect(state.activeModuleID == BuiltinCatalog.files)
+        #expect(state.activeModuleID == BuiltinCatalog.calendar)
         #expect(state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites))
     }
 
@@ -170,39 +277,41 @@ struct AdaptiveWorkbenchTests {
         #expect(state.activeModuleID == nil && state.overflowExpanded)
         state.toggleOverflow()
         #expect(state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: []))
-        #expect(state.overflowExpanded && state.activeModuleID == BuiltinCatalog.lyrics)
-        // Auto-expanded More does not impersonate a user's open menu.
-        #expect(state.presentAutomatically(BuiltinCatalog.files, favoriteIDs: []))
+        #expect(!state.overflowExpanded && state.activeModuleID == BuiltinCatalog.lyrics)
+        // Only a real shortcut can request space in More.
+        #expect(state.presentAutomatically(BuiltinCatalog.calendar, favoriteIDs: []))
+        #expect(state.overflowExpanded)
+        #expect(state.presentAutomatically(BuiltinCatalog.memo, favoriteIDs: []))
     }
 
-    @Test @MainActor func aConfirmedDropKeepsTheNonfavoriteFilesKeyWithAnUncoveredWorkspace() {
-        let favoriteIDs = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]
-        let all = favoriteIDs + [BuiltinCatalog.voice, BuiltinCatalog.files]
+    @Test @MainActor func adoptingAnOverflowArrivalKeepsTheTransientShortcutWithAnUncoveredWorkspace() {
+        let favoriteIDs = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.screenshots]
+        let all = favoriteIDs + [BuiltinCatalog.voice, BuiltinCatalog.calendar]
         let preferences = all.map { ModulePreference(id: $0, enabled: true, pinned: favoriteIDs.contains($0)) }
         let state = DualSurfaceSelection()
-        #expect(state.presentAutomatically(BuiltinCatalog.files, favoriteIDs: Set(favoriteIDs)))
+        #expect(state.presentAutomatically(BuiltinCatalog.calendar, favoriteIDs: Set(favoriteIDs)))
         #expect(state.overflowExpanded)
-        state.adoptCurrentDomain(BuiltinCatalog.files)
+        state.adoptCurrentDomain(BuiltinCatalog.calendar)
         state.collapseOverflow()
 
         let transientKey = DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: state.activeModuleID)
-        #expect(transientKey == BuiltinCatalog.files)
-        #expect(!DualSurfacePolicy.favorites(preferences).contains { $0.id == BuiltinCatalog.files })
+        #expect(transientKey == BuiltinCatalog.calendar)
+        #expect(!DualSurfacePolicy.favorites(preferences).contains { $0.id == BuiltinCatalog.calendar })
         let layout = DualSurfaceLayout(width: 248, height: 700, enabledModuleIDs: all,
             favoriteButtonCount: favoriteIDs.count, activeModuleID: state.activeModuleID,
-            overflowExpanded: state.overflowExpanded, showsActiveOverflowButton: transientKey != nil, fileRows: 1)
+            overflowExpanded: state.overflowExpanded, showsActiveOverflowButton: transientKey != nil)
         #expect(layout.overflowBoard == nil)
-        #expect(layout.content.frame(for: BuiltinCatalog.files) != nil)
-        #expect(state.activeModuleID == BuiltinCatalog.files && state.manuallySelected)
+        #expect(layout.content.frame(for: BuiltinCatalog.calendar) != nil)
+        #expect(state.activeModuleID == BuiltinCatalog.calendar && state.manuallySelected)
     }
 
     @Test @MainActor func restoringAnAutomaticBoardDoesNotPromoteItToManual() {
         let state = DualSurfaceSelection()
         let favorites = Set(ids)
-        #expect(state.presentAutomatically(BuiltinCatalog.files, favoriteIDs: favorites))
+        #expect(state.presentAutomatically(BuiltinCatalog.calendar, favoriteIDs: favorites))
         state.setMinimized(true)
         state.setMinimized(false)
-        #expect(state.activeModuleID == BuiltinCatalog.files && !state.manuallySelected)
+        #expect(state.activeModuleID == BuiltinCatalog.calendar && !state.manuallySelected)
         #expect(state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites))
         #expect(state.activeModuleID == BuiltinCatalog.lyrics)
     }
@@ -222,7 +331,7 @@ struct AdaptiveWorkbenchTests {
         manual.endAutomaticPresentation(BuiltinCatalog.lyrics)
         manual.setMinimized(false)
         #expect(manual.activeModuleID == BuiltinCatalog.lyrics && manual.manuallySelected)
-        #expect(!manual.presentAutomatically(BuiltinCatalog.files, favoriteIDs: favorites))
+        #expect(!manual.presentAutomatically(BuiltinCatalog.calendar, favoriteIDs: favorites))
     }
 
     @Test @MainActor func closingANewerBoardFromTheRailDoesNotRestoreTheOldBoard() {

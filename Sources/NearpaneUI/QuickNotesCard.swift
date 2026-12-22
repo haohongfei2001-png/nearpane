@@ -3,7 +3,7 @@ import SwiftUI
 import NearpaneCore
 
 private enum QuickNotesMetrics {
-    static let inset = 14.0
+    static let inset = 19.0
     static let bodySize: CGFloat = 15
     static let bodySpacing: CGFloat = 3
 
@@ -25,9 +25,12 @@ extension SidebarNotebook {
             size: QuickNotesMetrics.bodySize, spacing: QuickNotesMetrics.bodySpacing)))
     }
 
-    static func taskRowHeight(_ body: String, width: Double, isSidebar: Bool = true) -> Double {
-        let height = max(28, QuickNotesMetrics.textHeight(body, width: width, size: 13, spacing: 1))
-        return isSidebar ? min(80, height) : height
+    /// Wrapping is the expensive part while the sidebar is being resized.
+    /// Derive the viewport and overflow cue from the same measurement.
+    static func taskRowLayout(_ body: String, width: Double, isSidebar: Bool) -> (height: Double, overflows: Bool) {
+        let measured = max(28, QuickNotesMetrics.textHeight(body, width: width, size: 13, spacing: 1))
+        let height = isSidebar ? min(80, measured) : measured
+        return (height, measured > height)
     }
 }
 
@@ -52,7 +55,7 @@ struct QuickNotesCard: View {
                     onTextEdit: { [notebook] in notebook.acceptContinuousEdit($0, text: $1) })
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, QuickNotesMetrics.inset)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 16)
                     .accessibilityIdentifier("quick-notes-timeline")
                     .onAppear {
                         _ = notebook.activate(asynchronously: true)

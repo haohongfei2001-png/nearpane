@@ -20,6 +20,7 @@ import tempfile
 import zipfile
 
 import candidate_signing as signing
+import dot_bundle
 from domain_resources import source_receipt, verify_resources
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -635,6 +636,15 @@ def make_modules(app, output, seal, distribution, reuse_riftlet_from=None, reuse
     return catalog
 
 
+def usage_eligible(distribution, state):
+    # Shipping alone must never enable collection. Require an explicit, reviewed
+    # deployment receipt for this build and the endpoint compiled into the client.
+    usage = ROOT / "services/usage/verified.json"
+    return distribution and state == "clean" and usage.is_file() and json.loads(usage.read_text()) == {
+        "build": BUILD, "endpoint": "https://nearpane-usage.haohongfei2001.workers.dev/v1/daily"
+    }
+
+
 def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_from=None):
     require(sys.platform == "darwin", "Native public packaging requires macOS")
     require("NearpaneReleasePreset" not in RELEASE_IDENTITY,
@@ -654,6 +664,8 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     require(identity == "-" or not requires_published_riftlet() or reuse_riftlet_from is not None or reuse_modules_from is not None,
             "This resource tag is frozen; Developer ID builds require --reuse-riftlet-from with its original signed candidate")
     revision, state = source_state()
+    if identity == "installed-product":
+        identity = signing.product_fingerprint(cmd("/usr/bin/security", "find-identity", "-v", "-p", "codesigning"))
     seal, distribution = signer(identity)
     require(not distribution or state == "clean", "Distribution signing requires an unchanged, committed source tree")
     output.mkdir(parents=True, mode=0o700)
@@ -663,6 +675,13 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     require(original.get("NearpaneStageEngineSourceRevision") == revision and
             original.get("NearpaneStageEngineSourceState") == state, "Native input was built from a different source state")
     resources, helpers = app / "Contents/Resources", app / "Contents/Helpers"
+    # Never publish an input that lost the dot panel or contains the test build.
+    dot_bundle.verify(app)
+    if distribution:
+        # Rebuild from the pinned runtime before sealing the outer application.
+        # The helper owns its JIT entitlement and timestamp, not the Swift Host.
+        subprocess.run([sys.executable, "-B", ROOT / "scripts/dot-chromium/build.py", "--distribution", app],
+                       env=dict(os.environ, NEARPANE_SIGN_IDENTITY=identity), check=True)
     # These are host-owned migration and basic boundary helpers, not a downloadable Riftlet dependency.
     (resources / "Profile").mkdir()
     for name in ("profile-migration.py", "profile_domains.py"):
@@ -685,11 +704,14 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
             "NSServices", "NearpaneStageEngineABI", "NearpaneSpacesEngineSHA256", "NearpaneSpaceActionSHA256",
             "NearpaneCornerGuardianSHA256", "NearpaneNativeAcceptanceSchema", "NearpaneP0DiagnosticPublicKey"):
             metadata.pop(key)
+    metadata.pop("NearpaneUsageChannel", None)
+    if usage_eligible(distribution, state):
+        metadata["NearpaneUsageChannel"] = "stable"
     metadata.update({"CFBundleIdentifier": HOST_ID, "CFBundleName": "Nearpane", "CFBundleDisplayName": "Nearpane",
         "CFBundleShortVersionString": VERSION, "CFBundleVersion": str(BUILD), "LSMinimumSystemVersion": "26.0",
         "LSMultipleInstancesProhibited": True, "NearpaneReleasePreset": VERSION,
         "NearpaneSourceRevision": revision, "NearpaneSourceState": state,
-        "NSAppleEventsUsageDescription": "音乐板在你连接播放器时读取歌曲和播放状态，并执行你选择的播放控制。截图板和文件板在你点击附加时访问浏览器草稿，不发送消息。"})
+        "NSAppleEventsUsageDescription": "音乐板在你连接播放器时读取歌曲和播放状态，并执行你选择的播放控制。截图板在你点击附加时访问浏览器草稿，不发送消息。"})
     # A development build must already contain the reviewed production channel;
     # packaging validates it instead of silently repairing a different feed/key.
     signing.gate.update_runtime.validate_configuration(metadata)
@@ -745,11 +767,10 @@ def verify_app(app, *, distribution):
     require(not any(key in metadata for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription", "NSServices")),
             "Unreleased permissions or Services remain in the public application")
     resources = app / "Contents/Resources"
-    shared_program = resources / "SharedAttachments/chatgpt-web-20261027.js"
-    shared_pin = json.loads((ROOT / "Dependencies/domains.lock.json").read_bytes())["domains"]["riftlet"]
-    require(shared_program.is_file() and not shared_program.is_symlink() and
-            sha(shared_program) == shared_pin["files"]["Sources/RiftletAdapters/Resources/chatgpt-web-20261027.js"],
-            "The Host shared file-attachment runtime is missing or differs from the locked source")
+    # The verified Riftlet adapter belongs in the screenshot package alone.
+    require("NSDownloadsFolderUsageDescription" not in metadata and
+            not os.path.lexists(resources / "SharedAttachments"),
+            "Retired file board permission or attachment runtime remains in the public Host")
     require(not any((app / "Contents/Helpers" / name).exists() for name in FORBIDDEN_HELPERS), "Unreleased helper is present")
     require(not any((resources / name).exists() for name in
                    ("Nearpane_SaytileKit.bundle", "LocalASR", "ConnectionSample.pcm", "MediaRemote", "Riftlet_RiftletAdapters.bundle")),
@@ -769,6 +790,8 @@ def verify_app(app, *, distribution):
     bundle_signature(app, HOST_ID, distribution=distribution)
     signed = signing.gate.entitlements(app)
     require(signed == PUBLIC_ENTITLEMENTS, "Public Host entitlements differ from the first-release permission scope")
+    component = dot_bundle.verify(app)
+    bundle_signature(component, dot_bundle.BUNDLE_ID, distribution=distribution)
     architectures = host_architectures(app, distribution=distribution)
     binaries = signed_binary_inventory(app, distribution=distribution, required_architectures=architectures)
     signing.gate.app_icon.verify(app)

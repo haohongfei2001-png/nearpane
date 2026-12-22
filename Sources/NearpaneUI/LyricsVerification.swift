@@ -3,6 +3,24 @@ import Foundation
 import LyricCore
 import LyricPlayback
 
+/// Feed observed player snapshots through the same resident sidebar model.
+/// Verification mode keeps this probe from acquiring a second player lease.
+@MainActor package final class SidebarPlaybackProbe {
+    private let host: HostLyrics
+
+    package init(directory: URL) throws {
+        host = HostLyrics(directory: directory, verificationOnly: true)
+        try host.start()
+    }
+
+    package func matches(_ snapshot: PlaybackSnapshot, hasTrack: Bool, offersCard: Bool) -> Bool {
+        host.installVerificationSnapshot(snapshot) && !host.module.model.ownsSession &&
+            host.hasRenderableTrack == hasTrack && (host.height > 0) == offersCard
+    }
+
+    package func stop() { host.stop() }
+}
+
 /// DEBUG-only data for native view inspection. These frames are deliberately
 /// labelled fixtures and never start a player, network lookup or audio session.
 @MainActor

@@ -5,6 +5,7 @@ import SwiftUI
 struct TrayWarehouseAnchor: Equatable {
     let slot: TrayContentSlot
     let offsetWithinRow: CGFloat
+    var column: Int = 0
 }
 
 struct TrayWarehouseScrollGeometry {
@@ -40,7 +41,8 @@ struct TrayWarehouseScrollGeometry {
         if row + 1 < rowCount, offset >= rowTop(row) + size(at: row * columnCount).height { row += 1 }
         let start = row * columnCount
         guard let item = slots[start...].prefix(columnCount).first(where: { $0 != .spacer }) else { return nil }
-        return .init(slot: item, offsetWithinRow: offset - rowTop(row))
+        return .init(slot: item, offsetWithinRow: offset - rowTop(row),
+                     column: slots[start] == .spacer ? 1 : 0)
     }
     func offset(for anchor: TrayWarehouseAnchor?) -> CGFloat? {
         guard let anchor, let index = slots.firstIndex(of: anchor.slot) else { return nil }
@@ -277,7 +279,10 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             RunLoop.main.add(timer, forMode: .common)
         }
         func revealHistory() {
-            guard let value, !value.module.captureSessionActive, value.module.hasCompactLatestRow else { return }
+            // Only an inline camera needs an immobilized viewport. The
+            // selector owns the live cancel key on the image-only board,
+            // so its history remains just as reachable by click as by wheel.
+            guard let value, !value.captureActive, value.module.hasCompactLatestRow else { return }
             cancelScrollInteraction()
             returningToLatest = false
             unfold()
@@ -391,7 +396,12 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             if !unfolded || value.columns != 2 || projected.contains(.camera) {
                 leadingSpace = nil
             } else {
-                if leadingSpace == nil {
+                // An older delayed import, remount or return from capture
+                // can flip the parity of the rows before the visible anchor.
+                // Keep the real image in its column, not just at the same y.
+                if let anchor, let index = projected.firstIndex(of: anchor.slot) {
+                    leadingSpace = index % 2 != anchor.column
+                } else if leadingSpace == nil {
                     let latest = value.module.latestImageSlots
                     leadingSpace = !latest.isEmpty && projected.suffix(latest.count).elementsEqual(latest)
                         && (projected.count - latest.count) % 2 == 1
@@ -410,9 +420,8 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                let hit = value.module.pressedThumbnail, hit.enclosingScrollView === scroll,
                hit.hasLivePress, let row = hit.row, slots.contains(.shot(row.id)),
                value.slots.contains(.shot(row.id)),
-               value.module.warehouseRows.contains(where: {
-                   $0.image == row.image && $0.visibilityRevision == row.visibilityRevision
-               }) {
+               let current = value.module.displayedRow(row.id),
+               current.image == row.image, current.visibilityRevision == row.visibilityRevision {
                 // A folded [A B C D] becomes [B C D E]. Both a departing A
                 // and a retained B would be recycled by reloadData. Keep just
                 // this collection still; storage and the other panels stay live.
@@ -420,7 +429,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                 return
             }
             scroll.setHistoryAvailable(!unfolded && projected.isEmpty && value.hasOverflow
-                && !value.captureActive && !value.module.captureSessionActive && !value.slots.isEmpty)
+                && !value.captureActive && !value.slots.isEmpty)
             let layoutChanged = force || changed || lastViewport != value.viewport || lastColumnGap != value.columnGap
                 || geometry.map { $0.cell != next.cell || $0.gap != next.gap || $0.padding != next.padding
                     || $0.compactEntryHeight != next.compactEntryHeight || $0.columns != next.columns } != false

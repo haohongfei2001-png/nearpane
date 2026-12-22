@@ -10,6 +10,67 @@ import Testing
 /// codesign and a fresh isolated profile. No network or signature test doubles.
 @MainActor
 struct DevelopmentModuleTests {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_SIGNED_LYRICS_139"] != nil &&
+                       ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"] != nil))
+    func interruptedRemovalOfPublishedMusicDoesNotTriggerAutomaticReinstallation() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let zip = URL(fileURLWithPath: try #require(env["NEARPANE_SIGNED_LYRICS_139"]))
+        let appPath = try #require(env["NEARPANE_DEVELOPMENT_APP"])
+        let app = try #require(Bundle(path: appPath))
+        let data = try Data(contentsOf: zip)
+        try #require(data.count == 66058)
+        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        try #require(digest == "bd74b48025ee713f8df984dbc12b3320304c5e13aa378bb838ff909b5330d678")
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let item = fixture.music
+        let directory = fixture.container(item)
+        let personal = fixture.userData.appendingPathComponent("saved.lrc")
+        let original = Data("[00:00.10]retained text\n[00:01.12]second line".utf8)
+        try original.write(to: personal)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try OfficialModuleStore.unpack(zip, directory, item)
+        try OfficialModuleStore.checkSignature(fixture.installed(item), item)
+        // Durable removal intent and a missing receipt, but a real 139
+        // signed payload is still present. The bundled replacement must
+        // remain dormant through a failed cleanup and two cold opens.
+        try Data("removed\n".utf8).write(to: fixture.tombstone(item), options: .atomic)
+        func reopen() async throws -> OfficialModuleStore {
+            let store = OfficialModuleStore(root: fixture.root, bundle: app)
+            try #require(store.hasBundledArchive(item.id))
+            await store.prepare()
+            #expect(store.state(item.id) == .notInstalled)
+            #expect(await !store.permitsStart(item.id))
+            #expect(try Data(contentsOf: personal) == original)
+            return store
+        }
+        let interrupted = try await reopen()
+        try #require(interrupted.pendingCleanup.contains(item.id))
+        try OfficialModuleStore.checkSignature(fixture.installed(item), item)
+        let parent = directory.deletingLastPathComponent().path
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: parent)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: parent) }
+        await #expect(throws: (any Error).self) { try await interrupted.remove(item.id) }
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: parent)
+        let retry = try await reopen()
+        #expect(retry.pendingCleanup.contains(item.id))
+        // A non-writable parent can still allow deletion of some children.
+        // Check the removal marker and container, not a half-deleted signature.
+        #expect(FileManager.default.fileExists(atPath: directory.path))
+        #expect(FileManager.default.fileExists(atPath: fixture.tombstone(item).path))
+        try await retry.remove(item.id)
+        let removed = try await reopen()
+        #expect(!removed.pendingCleanup.contains(item.id))
+        #expect(!FileManager.default.fileExists(atPath: directory.path))
+        try await removed.install(item.id)
+        let final = OfficialModuleStore(root: fixture.root, bundle: app)
+        await final.prepare()
+        #expect(await final.permitsStart(item.id))
+        #expect(!FileManager.default.fileExists(atPath: fixture.tombstone(item).path))
+        try OfficialModuleStore.checkSignature(fixture.installed(item), item)
+        #expect(try Data(contentsOf: personal) == original)
+    }
+
     @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"] != nil))
     func isolatedDevelopmentModulesKeepTheirPublishedSeals() async throws {
         let path = try #require(ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"])
@@ -1004,7 +1065,7 @@ struct OfficialModulesTests {
     }
 }
 
-/// Use the original release assets 866728367 and 872700039. Only an installation
+/// Use original signed release assets. Only an installation
 /// receipt is synthesized. No module is loaded and the ZIP is never changed.
 @MainActor
 struct SignedRiftletUpgradeTests {
@@ -1028,11 +1089,22 @@ struct SignedRiftletUpgradeTests {
         try await verifyOfflineUpgrade(from: 136)
     }
 
-    private func verifyOfflineUpgrade(from previousBuild: Int) async throws {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_139"] != nil))
+    func signed139CanStartOfflineAndAChangedResourceCannot() async throws {
+        try await verifyOfflineUpgrade(from: 139)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_139"] != nil))
+    func signed139PartialRemovalSurvivesASecondFailureAndOfflineRestart() async throws {
+        try await verifyOfflineUpgrade(from: 139, interruptRemoval: true)
+    }
+
+    private func verifyOfflineUpgrade(from previousBuild: Int, interruptRemoval: Bool = false) async throws {
         let version = ModuleInstallFixture.publishedVersion(previousBuild)
         let path = try #require(ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_\(previousBuild)"])
         let zip = URL(fileURLWithPath: path)
         let data = try Data(contentsOf: zip)
+        try #require(Int64(data.count) == ModuleInstallFixture.recentArchiveSizes[previousBuild])
         let sha = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         try #require(sha == ModuleInstallFixture.publishedSHA(previousBuild))
         let fixture = try ModuleInstallFixture()
@@ -1075,8 +1147,34 @@ struct SignedRiftletUpgradeTests {
         try #require(await restored.permitsStart(item.id))
         #expect(try Data(contentsOf: fixture.receipt(item)) == originalReceipt)
         #expect(try Data(contentsOf: manifest) == originalManifest)
-        try await restored.remove(item.id)
+        if interruptRemoval {
+            // Restart with a real signed payload still on disk, after removal
+            // intent is durable but only the receipt has been deleted.
+            try Data("removed\n".utf8).write(to: fixture.tombstone(item), options: .atomic)
+            try FileManager.default.removeItem(at: fixture.receipt(item))
+            let interrupted = await reopen()
+            try #require(interrupted.pendingCleanup.contains(item.id))
+            #expect(interrupted.state(item.id) == .notInstalled)
+            #expect(await !interrupted.permitsStart(item.id))
+            #expect(try Data(contentsOf: manifest) == originalManifest)
+            // Deny cleanup only in this temporary installation directory.
+            let parent = directory.deletingLastPathComponent()
+            try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: parent.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: parent.path) }
+            await #expect(throws: (any Error).self) { try await interrupted.remove(item.id) }
+            #expect(interrupted.pendingCleanup.contains(item.id))
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: parent.path)
+            let retry = await reopen()
+            #expect(retry.pendingCleanup.contains(item.id))
+            #expect(await !retry.permitsStart(item.id))
+            #expect(try Data(contentsOf: personal) == Data([42]))
+            try await retry.remove(item.id)
+        } else {
+            try await restored.remove(item.id)
+        }
         let removed = await reopen()
+        #expect(!removed.pendingCleanup.contains(item.id))
+        #expect(!FileManager.default.fileExists(atPath: directory.path))
         #expect(removed.state(item.id) == .notInstalled)
         #expect(await !removed.permitsStart(item.id))
         #expect(try Data(contentsOf: personal) == Data([42]))
@@ -1084,7 +1182,7 @@ struct SignedRiftletUpgradeTests {
 }
 
 private struct ModuleInstallFixture: Sendable {
-    static let recentArchiveSizes: [Int: Int64] = [123: 284_777, 127: 284_774, 129: 284_769, 130: 284_765, 131: 284_765, 132: 284_766, 133: 284_775, 134: 284_770, 136: 284_772]
+    static let recentArchiveSizes: [Int: Int64] = [123: 284_777, 127: 284_774, 129: 284_769, 130: 284_765, 131: 284_765, 132: 284_766, 133: 284_775, 134: 284_770, 136: 284_772, 139: 284_773]
     static let publishedBuilds = [101, 103, 105, 107, 113, 115, 116, 118, 120] + recentArchiveSizes.keys.sorted()
     static let published101SHA = "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81"
     static let published103SHA = "9c975413786db66ebba675ee88539d817adf2e185e388995aa19d7701c76d464"
@@ -1107,6 +1205,7 @@ private struct ModuleInstallFixture: Sendable {
         case 131: "3683e9de32a8929d7914c26965accc8583e93348e981f513aaad183766af3735"
         case 132: "8fa6e43931b4d9adc4cb2c35a9cf89b6b08577d2c8158a91907bb03095ffb93f"
         case 133: "81f47636a61967915bb50ea6e9e4f213fe40b615018539356a5d761dc924abdf"
+        case 139: "0771db1bb224cad211c15e51718a7a651a39d46a22b5885585e4db18409c62d1"
         case 136: "335945430b768a7eaa5ec367c40d944e55407db9589ec850ad62baae5630ae5b"
         case 134: "98124a697da4c1c2e450fe5e11f7407acb9d4cfb33afc0022b4f93c1b6fcf142"
         default: preconditionFailure("Unknown release archive")
@@ -1126,6 +1225,7 @@ private struct ModuleInstallFixture: Sendable {
         case 131: "0.0.11"
         case 132: "0.0.12"
         case 133: "0.0.13"
+        case 139: "0.0.18"
         case 136: "0.0.15"
         case 134: "0.0.14"
         default: preconditionFailure("Unknown release version")

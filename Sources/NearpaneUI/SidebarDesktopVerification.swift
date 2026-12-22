@@ -414,7 +414,7 @@ import NearpaneCore
             throw CocoaError(.coderInvalidValue)
         }
         let selection = controller.domainSelection
-        let favorites = DualSurfacePolicy.favorites(preferences)
+        let favorites = DualSurfacePolicy.favorites(preferences.filter { $0.id != BuiltinCatalog.lyrics })
         expectedDomain = domain
         func activate(_ identifier: String) async throws {
             guard try await press(identifier, panel) else {
@@ -422,7 +422,14 @@ import NearpaneCore
                     "Could not activate the native control \(identifier)."])
             }
         }
-        if selection.activeModuleID != domain {
+        if domain == BuiltinCatalog.lyrics {
+            // Music has no control. Close the foreground tool and let the
+            // live playback state decide whether the workspace is occupied.
+            if selection.overflowExpanded { try await activate("nearpane-domain-overflow-close") }
+            if let active = selection.activeModuleID {
+                try await activate(active == BuiltinCatalog.screenshots ? "tray-collapse-workspace" : "nearpane-domain-" + active)
+            }
+        } else if selection.activeModuleID != domain {
             if !selection.overflowExpanded && !favorites.contains(where: { $0.id == domain }) {
                 try await activate("nearpane-domain-more")
             }
@@ -446,8 +453,8 @@ import NearpaneCore
         fixture.spaceCountResolved = true
         fixture.displayAspectRatio = screen.frame.width / max(1, screen.frame.height)
         let composition = WorkbenchComposition(host: host, modules: modules, display: fixture,
-            selection: DualSurfaceSelection(activeModuleID: domain))
-        guard composition.activeID == domain,
+            selection: DualSurfaceSelection(activeModuleID: domain == BuiltinCatalog.lyrics ? nil : domain))
+        guard composition.activeID == expectedWorkspaceID,
               let expected = WorkbenchPlacement(screen: screen, settings: resolved, edge: edge,
                 source: composition, obstacles: [], wasCompact: expectedEdge == edge && expectedCompact,
                 floating: false) else {
@@ -478,9 +485,19 @@ import NearpaneCore
         }
     }
 
+    private var expectedWorkspaceID: String? {
+        guard expectedDomain == BuiltinCatalog.lyrics else { return expectedDomain }
+        return modules.lyricsHeight > 0 ? BuiltinCatalog.lyrics : nil
+    }
+
     private var selectedWorkspaceIsVisible: Bool {
-        expectedDomain != nil && controller.domainSelection.activeModuleID == expectedDomain &&
-            !controller.domainSelection.overflowExpanded && controller.window?.isVisible == true
+        let selection = controller.domainSelection
+        guard let expectedDomain, !selection.overflowExpanded, controller.window?.isVisible == true else { return false }
+        if expectedDomain == BuiltinCatalog.lyrics {
+            return selection.activeModuleID == nil &&
+                WorkbenchComposition(host: host, modules: modules, display: nil, selection: selection).activeID == expectedWorkspaceID
+        }
+        return selection.activeModuleID == expectedDomain
     }
 
     /// Each tool temporarily replaces the desktop. The original documents,
@@ -493,7 +510,7 @@ import NearpaneCore
         let frame = panel.frame, cards = previews.desktopVisualGroups?.frames
         let settings = host.panelPresentationSettings(on: screen.id)
         // With one domain visible the vertical reader gets all 192 pt.
-        // Use the real 160 pt horizontal setting for the scrolling trial.
+        // Exercise the adaptive reader at the 160 pt horizontal setting.
         let narrowReader = domain == BuiltinCatalog.lyrics
         if narrowReader {
             var horizontal = settings
@@ -814,7 +831,9 @@ import NearpaneCore
             guard let rect else { return NSNull() }
             return ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height]
         }
-        return ["expectedDomain": expectedDomain ?? "", "selectedDomain": controller.domainSelection.activeModuleID ?? "",
+        let selected = WorkbenchComposition(host: host, modules: modules, display: nil, selection: controller.domainSelection)
+        return ["expectedDomain": expectedWorkspaceID ?? "", "selectedDomain": selected.activeID ?? "",
+                "manualDomain": controller.domainSelection.activeModuleID ?? "",
                 "workspaceExposed": selectedWorkspaceIsVisible,
                 "expectedPanelFrame": values(expectedPanelFrame), "actualPanelFrame": values(controller.window?.frame),
                 "requestedPanelFrame": values(controller.requestedFrame), "panelFitPassed": panelFitsExpectedFrame,

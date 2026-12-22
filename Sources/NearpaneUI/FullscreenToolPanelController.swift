@@ -8,6 +8,7 @@ import NearpaneTray
 #endif
 
 final class ToolPanel: NSPanel, NativeEditingFocusWindow {
+    let boardDrag = BoardDragGesture()
     var permitInteraction: (() -> Bool)?
     var interactionInvalidated: (() -> Void)?
     private var editingWasRequested = false
@@ -24,6 +25,7 @@ final class ToolPanel: NSPanel, NativeEditingFocusWindow {
         if event.type != .appKitDefined && event.type != .systemDefined && event.type != .applicationDefined {
             guard permitInteraction?() == true else { interactionInvalidated?(); return }
         }
+        if boardDrag.receive(event, in: self) { return }
         if event.type == .leftMouseDown, let content = contentView {
             var target = content.hitTest(content.convert(event.locationInWindow, from: nil))
             while let view = target {
@@ -62,6 +64,11 @@ private struct ToolPresentation: Equatable {
     private var state: ToolPresentation?
     private var screen: ScreenGeometry?
     private var controls: [SurfaceRect] = []
+    private var cutouts: [SurfaceRect] = []
+    private var automaticPosition: Double?
+    private var manualPosition: Double?
+    private var lastPreferred: Double?
+    private var lastBinding: String?
     private var generation = UUID()
     private var requestOpen: ((FullscreenToolKind) -> Void)?
     private var requestClose: (() -> Void)?
@@ -77,6 +84,9 @@ private struct ToolPresentation: Equatable {
     private var previousLayout: SurfaceLayout?
     private var previousNotes: Double?
     var domainSelection: DualSurfaceSelection { display.domainSelection }
+    var permitsAutomaticPlacement: Bool {
+        manualPosition == nil && dragFraction == nil && !concealedForCapture
+    }
 
     public init(host: HostSession, domains: EmbeddedModules?) {
         self.host = host
@@ -108,24 +118,35 @@ private struct ToolPresentation: Equatable {
             domainSelection.closeDomain()
             domainSelection.collapseOverflow()
         }
-        if self.screen != screen || state?.edge != next.edge {
+        if self.screen != screen || state?.edge != next.edge || state?.corner != next.corner {
+            (window as? ToolPanel)?.boardDrag.cancel()
+            automaticPosition = nil
+            manualPosition = nil
+            lastPreferred = nil
             dragFraction = nil
             dragMargin.cancel()
             moveRevision = UUID()
         }
         state = next
         self.screen = screen
-        controls = confirmedControls + cutouts
+        controls = confirmedControls
+        self.cutouts = cutouts
+        if concealedForCapture {
+            (window as? ToolPanel)?.boardDrag.cancel()
+            dragMargin.cancel()
+        }
         self.concealedForCapture = concealedForCapture
         requestOpen = open; requestClose = close; permitted = permitInteraction
         display.id = screen.id; display.primaryID = screen.id
         display.presentationEdge = next.edge
         display.displayAspectRatio = screen.frame.width / max(1, screen.frame.height)
-        let eligible = WorkbenchComposition(host: host, modules: domains, display: display,
-                                            selection: domainSelection).preferences
-        guard settings.fullscreenTools.enabled && !eligible.isEmpty else { hide(); return }
+        let source = WorkbenchComposition(host: host, modules: domains, display: display,
+                                          selection: domainSelection)
+        let eligible = source.preferences
+        guard settings.fullscreenTools.enabled,
+              source.visibleButtonCount > 0 || source.activeID == BuiltinCatalog.lyrics else { hide(); return }
         if changed {
-            if let expanded {
+            if let expanded, expanded != .lyrics {
                 let candidates = [expanded.moduleID, domainSelection.activeModuleID, savedSelection,
                                   domains.selectedDomainID, eligible.first?.id]
                 if let id = candidates.compactMap({ $0 }).first(where: { id in eligible.contains { $0.id == id } }),
@@ -169,6 +190,12 @@ private struct ToolPresentation: Equatable {
         ])
         panel.contentView = container
         if let panel = panel as? ToolPanel {
+            panel.boardDrag.changed = { [weak self] in self?.move(to: $0, ended: $1) }
+            panel.boardDrag.cancelled = { [weak self] in
+                guard let self else { return }
+                dragFraction = nil
+                scheduleRefit()
+            }
             panel.permitInteraction = { [weak self] in self?.isCurrent(binding) == true }
             panel.interactionInvalidated = { [weak self] in self?.hide() }
         }
@@ -204,18 +231,49 @@ private struct ToolPresentation: Equatable {
         guard let screen, let window, let domains, let state else { return false }
         let settings = settings(on: screen.id)
         let source = WorkbenchComposition(host: host, modules: domains, display: display, selection: domainSelection)
-        let direct = DualSurfacePolicy.favorites(source.preferences).count
-        let buttons = direct + (direct < source.preferences.count ? 1 : 0)
-        guard let column = FullscreenColumn(screen: screen, settings: settings, buttons: buttons, obstacles: controls) else { return false }
+        let buttons = source.visibleButtonCount
+        // Switching a one- or two-key rail to three capture modes must not
+        // change its travel or move the default mode out from under the pointer.
+        let reserved = source.preferences.contains { $0.id == BuiltinCatalog.screenshots } ? max(3, buttons) : buttons
+        guard buttons > 0 || source.activeID == BuiltinCatalog.lyrics,
+              let column = FullscreenColumn(screen: screen, settings: settings, buttons: reserved, obstacles: cutouts,
+                                             musicOnly: buttons == 0) else { return false }
+        let gesture = (window as? ToolPanel)?.boardDrag
+        let binding = source.selectorIDs.joined(separator: "|") +
+            (source.captureActive ? "/capture" : "/selector") + (domainSelection.overflowExpanded ? "/more" : "")
+        if binding != lastBinding {
+            gesture?.cancel()
+            dragMargin.cancel()
+            lastBinding = binding
+        }
+        let preferred = settings.fullscreenTools.verticalFraction
+        if lastPreferred != preferred {
+            if manualPosition != preferred { manualPosition = nil }
+            automaticPosition = nil
+            lastPreferred = preferred
+        }
+        let interacting = window.isVisible && (window.frame.insetBy(dx: -8, dy: -8).contains(NSEvent.mouseLocation)
+            || window.isKeyWindow || gesture?.isTracking == true || source.captureActive || concealedForCapture)
+        if dragFraction == nil && manualPosition == nil && (automaticPosition == nil || !interacting) {
+            automaticPosition = column.automaticFraction(preferred: preferred, controls: controls, previous: automaticPosition)
+        }
         self.column = column
-        let fraction = dragFraction ?? settings.fullscreenTools.verticalFraction
+        let fraction = dragFraction ?? manualPosition ?? automaticPosition ?? preferred
         let viewport = column.viewport(at: fraction)
         if display.viewport != viewport { display.viewport = viewport }
         let layout = source.measure(in: viewport, settings: settings, edge: state.edge).0
         let frame = column.frame(for: layout, at: fraction)
         if window.frame != frame { window.setFrame(frame, display: false) }
+        dragMargin.isHidden = buttons == 0
         dragMargin.frame = CGRect(x: column.side == .left ? 0 : frame.width - 6, y: 0,
                                  width: 6, height: frame.height)
+        if let board = layout.buttonBoard, layout.overflowBoard == nil, !concealedForCapture {
+            gesture?.configure(board: CGRect(x: board.x, y: frame.height - board.y - board.height,
+                                             width: board.width, height: board.height), buttons: buttons,
+                               captureIndex: source.activeCameraIndex, in: window)
+        } else {
+            gesture?.configure(board: nil, buttons: 0)
+        }
         window.contentView?.layoutSubtreeIfNeeded()
         return true
     }
@@ -237,11 +295,23 @@ private struct ToolPresentation: Equatable {
         dragFraction = fraction
         let revision = UUID()
         moveRevision = revision
+        if !ended, let window, window.frame.width <= WorkbenchViewport.columnWidth {
+            // A closed rail has no editor or workspace to re-measure.
+            // Keep the hosting hierarchy and the SwiftUI viewport untouched
+            // while the mouse is moving, even on high-refresh displays.
+            let y = column.top(fraction) - window.frame.height
+            if y != window.frame.minY {
+                window.setFrameOrigin(NSPoint(x: window.frame.minX, y: y))
+            }
+            return
+        }
         refit()
         guard ended else { return }
+        manualPosition = fraction
         Task { [weak self, host] in
-            _ = await host.updateDisplaySettings(id: screen.id) { $0.fullscreenTools.verticalFraction = fraction }
+            let stored = await host.updateDisplaySettings(id: screen.id) { $0.fullscreenTools.verticalFraction = fraction }
             guard let self, revision == moveRevision else { return }
+            if !stored { manualPosition = nil }
             dragFraction = nil
             refit()
         }
@@ -305,6 +375,9 @@ private struct ToolPresentation: Equatable {
         display.selectionChanged = nil
         dragMargin.cancel()
         dragMargin.removeFromSuperview()
+        (window as? ToolPanel)?.boardDrag.configure(board: nil, buttons: 0)
+        manualPosition = nil; automaticPosition = nil; lastPreferred = nil; lastBinding = nil
+        cutouts = []
         column = nil; dragFraction = nil; moveRevision = UUID()
         state = nil; screen = nil; controls = []
         requestOpen = nil; requestClose = nil; permitted = nil

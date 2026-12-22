@@ -3785,3 +3785,36 @@ macOS 26.7.2（25G332），Apple 芯片，临时用户资料和开发工程包�
 - **系统拼音。** [第一次](https://github.com/haohongfei2001-png/nearpane/actions/runs/48910732049/artifacts/16588876838)在 macOS 26.7.3 arm64 的十次焦点读回和新进程全文均符合预期，但 TextEdit 对照只取得第二个窗口，记录 `referenceBlocked`，该运行未通过。 没有改代码和判定条件。[同包重跑](https://github.com/haohongfei2001-png/nearpane/actions/runs/48910732049/artifacts/16589070317)在 macOS 26.7.2 arm64 获取 TextEdit 同窗输入对照。保留查找词和已展开输入框各一次点击，均连续 5 次可编辑，未补点。简体拼音组合从 `ni hao` 到 `nihao` 与原生对照一致，退出重开后新进程 75 字符全文一致。
 
 **范围。** 工程包决策保持 HOLD。未执行 Developer ID 主程序签名、Apple 公证、正式发行或 132 → 133 更新。云端台前调度未开启，实体多显示器、录屏授权后真实截图、跨午夜与睡眠、长时间运行和历史堆损坏首因继续跟踪。独立桌面短测时长不计入整点巡检。
+
+## 2026-12-21 · 0.0.19（140）最小化与全屏控制板复测
+
+- **NP-014-EDGE-CLEARANCE-AND-ANCHOR-001、NP-STAGE-MANAGER-AVOIDANCE-001**　macOS 26.7.3（25G342）arm64，独立开发应用和临时签名工程包。[7c8b8e8c 旧路径](https://github.com/haohongfei2001-png/nearpane/actions/runs/50731761233/artifacts/17408559896)在 Chrome 全屏中把控制板从 y=593 拖到 507，离中心 21 pt 轻点后无法展开。0ce40309 去掉事件重放，保留同位置实测。[复测回执与原图](https://github.com/haohongfei2001-png/nearpane/actions/runs/50733241489/artifacts/17410810349)记录全屏浏览器 34 项通过。8 组台前调度对照未见缩略图被覆盖。仍保留 NP-AVOIDANCE-CROSS-DISPLAY-001 的普通应用窗口恢复复查。
+- **NP-NOTE-SEARCH-FOCUS-001、NP-010-NOTE-BODY-VISIBILITY-001**　同次主窗口测试通过首次点击编辑、查找首键和关闭重开。未强制刷新主窗口，0、1、2、4 秒均显示两行中文，合成图组内相同。未覆盖系统拼音候选窗。**NP-TRAY-DRAG-CRASH-001** 同次独立接收端拖放通过，保留历史崩溃首因追踪。
+- **NP-011-OFFLINE-MODULE-001**　macOS 27.0（26A428）arm64，本机 a8f7b5fd 临时签名工程包和独立副本。复现并修正旧开发包版本条件。已校验原始 132 签名模块的离线安装、启动、移除、重开和恢复，132、133、134、136、139 截图兼容测试通过。详见[操作与证据边界](docs/release/0.0.19/DEVELOPMENT.md)。未执行发行或真实覆盖升级。
+
+### 2026-12-21 · 140 工程包截图、输入和退出对照
+
+- **NP-SCREENSHOT-NATIVE-EXPERIENCE-001**　163f456b，macOS 27.0 arm64，临时签名工程包及独立组件。修正窗口清单滞后和旧手势残留。单屏七张成图与系统一致，60 Hz 面板连续 96 次更新后与整面重画一致。逐帧高刷新率与跨屏待验。d234b263 更新离线预览检查，见[验收范围](docs/release/0.0.19/DEVELOPMENT.md)。
+- **NP-NOTE-SEARCH-FOCUS-001、NP-NOTE-IME-COMPOSITION-001**　0ce40309，macOS 26.7.3 arm64，临时签名。[简体拼音及 TextEdit 对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/50749153994)覆盖首次查找、组词、重开及已有查询，焦点和重启保留通过。关闭已复测的搜索焦点路径。
+- **NP-010-QUIT-UPDATE-BLOCK-001、NP-AVOIDANCE-CROSS-DISPLAY-001**　同包[退出矩阵](https://github.com/haohongfei2001-png/nearpane/actions/runs/50750541750)通过全屏返回重试和关闭目标，开启台前调度时未观察到最小化，整体失败。[单屏有无宿主对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/50751835402)核实普通退出恢复，无宿主时也出现相同最小化现象。仍需原双屏复查及退出升级。
+
+### 2026-12-22 · 140 双屏与模块复核
+
+- **NP-014-EDGE-CLEARANCE-AND-ANCHOR-001**　c7a057b8、6d466680。两屏四侧共 16 个原生按钮全部命中，四键板连续两次避让后位置稳定。外沿留白和板内手势的起拖门槛统一为 4 点。
+- **NP-AVOIDANCE-CROSS-DISPLAY-001**　ae1ad2b8。双屏普通释放精确复原，缩略图误报消失。总览后实际尺寸仍有差异。测试窗口拒绝外部位置和大小写入时仍有相同的大幅重排。
+- **NP-SCREENSHOT-NATIVE-EXPERIENCE-001**　120 与 155 Hz 各 96 次更新，终态像素一致。另做逐帧抽样，保留合帧和真实拖动未覆盖的边界。
+- **NP-NOTE-SEARCH-FOCUS-001**　查找重开读数偶发不符。dcfbd4e2 拆分三项断言，继续跟踪。**NP-011-FEEDBACK-PREVIEW-001** 两种宽度长短文可见性、返回编辑和防误发通过。
+- **NP-MODULE-REMOVE-001**　fae1a71c。139 签名截图模块在临时目录模拟卸载中断和重试清理失败，离线重开后重试成功，个人测试数据逐字节一致。详见[开发核验](docs/release/0.0.19/DEVELOPMENT.md)。
+
+### 2026-12-22 · 140 取景、退出与输入复核
+
+- **NP-SCREENSHOT-NATIVE-EXPERIENCE-001**　ea182871 消除选区出现、消失时整屏暗度变化。双 2× 屏 8 次拼接通过。**NP-014-EDGE-CLEARANCE-AND-ANCHOR-001**　905c0831 允许在截图模式空槽起拖。
+- **NP-011-AVOIDANCE-JOURNAL-001**　d0ae59cd 中断后重开遇到用户调整时，稳定位置在第一次退出内确认。仍有变化时保留记录。恢复日志分项通过，**NP-010-QUIT-UPDATE-BLOCK-001** 继续跟踪实际安装。
+- **NP-010-LIBRARY-AVAILABILITY-001、NP-013-MODULE-RECOVERY-SWITCH-001**　fa2fa1a8 设置空仓库、安装失败、部分恢复和旧签名模块离线恢复后首击均通过。复测限于当前有效路径。
+- **NP-NOTE-SEARCH-FOCUS-001**　打开查找仍有输入送往正文的复现，升为 P0。另有原生文字被旧快照覆盖的独立复现。46b83047 新增隔离窗口验证，连续 50 轮通过，仍保留真实前台与输入法回归。见[开发核验](docs/release/0.0.19/DEVELOPMENT.md)。
+- **NP-MODULE-REMOVE-001**　2348aa2c 补入正式 139 音乐模块。删除中断后保留卸载标记，再次清理失败仍不启用，离线重开后显式重装 132 并验签，测试歌词逐字节保留。
+
+### 2026-12-22 · 140 单屏退出与拼音专项
+
+- **NP-010-QUIT-UPDATE-BLOCK-001**　46b83047 在云端全屏返回与关闭目标各通过 7 项，台前调度关闭时最小化组合通过 10 项，开启时无宿主对照也没有观察到最小化。另在两种状态单独执行两次总览后普通退出，双窗口各读回两次，日志清空。原失败、双屏重排和安装更新均保留。
+- **NP-NOTE-SEARCH-FOCUS-001**　46b83047 真实窗口查找、拼音两入口共 10 次首击、退出前后全文一致通过。分支后续引入 dot，afb40c91 本机专项 283 项通过。测试范围及回执见[开发核验](docs/release/0.0.19/DEVELOPMENT.md)。

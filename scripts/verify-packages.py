@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 
+import dot_bundle
 from domain_resources import source_receipt, host_capture_receipt, verify_resources
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -172,6 +173,8 @@ def verify(app, lock, sandbox, *, execute=True):
         raise ValueError("Unexpected desktop reader identity")
     # codesign treats Contents/MacOS/<CFBundleExecutable> as the enclosing bundle. These development
     # packages seal their exact Mach-O and resource inventory independently (no distribution signature).
+    if plist.get("CFBundleIdentifier") == "com.holdsnow.nearpane.host" and package_version >= (0, 0, 19):
+        dot_bundle.verify(app)
     host_image = binary.read_bytes()
     if plist["CFBundleIdentifier"] in ("com.holdsnow.nearpane.candidate", "com.holdsnow.nearpane.candidate.p45", "com.holdsnow.nearpane.candidate.p46", "com.holdsnow.nearpane.candidate.p47", "com.holdsnow.nearpane.candidate.p48", "com.holdsnow.nearpane.candidate.p481", "com.holdsnow.nearpane.candidate.p49", "com.holdsnow.nearpane.candidate.p50", "com.holdsnow.nearpane.candidate.p51", "com.holdsnow.nearpane.candidate.p52", "com.holdsnow.nearpane.alpha"):
         subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)], check=True)

@@ -186,7 +186,8 @@ enum SettingsModuleLifecycleAcceptance {
               let otherTask = modules.quickNotesAppendTaskBlock("Unrelated task content remains intact."),
               modules.quickNotesSetCompleted(otherTask, completed: true),
               await modules.finishNotebookSaving() else { throw Failure("Could not prepare durable notebook fixtures.") }
-        let files = modules.fileTray.savedFilesDirectory
+        // A dormant 0.0.18 fixture must survive without starting a file service.
+        let files = session.support.appendingPathComponent("Nearpane/Tray Files", isDirectory: true)
         guard files.path.hasPrefix(session.support.path + "/") else { throw Failure("File fixture path is not isolated.") }
         for name in ["Lifecycle-document.txt", "Unrelated-document.txt"] {
             let directory = files.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -203,7 +204,6 @@ enum SettingsModuleLifecycleAcceptance {
         for (id, page, content, search) in [
             (BuiltinCatalog.memo, "memoArchive", "notebook-editor-document", "notebook-search"),
             (BuiltinCatalog.tasks, "tasksArchive", "tasks-search", "tasks-search"),
-            (BuiltinCatalog.files, "fileArchive", "file-archive-search", "file-archive-search"),
             (BuiltinCatalog.screenshots, "screenshotArchive", "screenshot-library-copy", "")
         ] {
             try require("enabled-before-lifecycle-" + id, enabled(id))
@@ -235,7 +235,7 @@ enum SettingsModuleLifecycleAcceptance {
             try require("warehouse-open-" + id, has(content))
             try await image("lifecycle-" + page + "-before")
             try await openModules("disable-" + id)
-            if [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.files].contains(id) {
+            if [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(id) {
                 try await revealControl("module-open-" + id, in: window)
                 var row: ModuleRow?
                 _ = await waitUntil { row = nativeModuleRow(id, in: window); return row != nil }
@@ -326,12 +326,6 @@ enum SettingsModuleLifecycleAcceptance {
                     contentRestored = originalText && unrelatedAbsent
                     contentFacts = ["originalEditorVisibleCount": target.count, "originalEditorTextMatches": originalText,
                         "unrelatedEditorNotVisible": unrelatedAbsent, "nativeEditors": editors]
-                } else if id == BuiltinCatalog.files {
-                    let target = containsText("Lifecycle-document.txt")
-                    let unrelatedAbsent = !containsText("Unrelated-document.txt")
-                    contentCheck = "saved-file-visible-after-reenable"
-                    contentRestored = target && unrelatedAbsent
-                    contentFacts = ["originalFileVisible": target, "unrelatedFileFiltered": unrelatedAbsent]
                 } else {
                     let selected = selectedScreenshot != nil && restoredNodes.contains { row in
                         ["label", "title", "value"].contains { row[$0] as? String == selectedScreenshot }
@@ -458,11 +452,6 @@ enum SettingsModuleLifecycleAcceptance {
             return false
         }
         let rows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: sheet)
-        if id == BuiltinCatalog.files {
-            return rows.contains { row in
-                ["label", "title", "value"].contains { (row[$0] as? String)?.contains("Lifecycle-document.txt") == true }
-            }
-        }
         return id == BuiltinCatalog.screenshots && rows.contains {
             ($0["identifier"] as? String)?.hasPrefix("archive-capture-") == true
         }
@@ -603,7 +592,7 @@ enum SettingsModuleLifecycleAcceptance {
     }
 
     private static let searchPlaceholders = ["notebook-search": "搜索记事本",
-        "tasks-search": "搜索待办", "file-archive-search": "搜索文件名、来源或编号",
+        "tasks-search": "搜索待办",
         "screenshot-archive-search": "搜索截图"]
 
     /// Keep retained lazy-row objects in diagnostics, but distinguish them from

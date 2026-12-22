@@ -5,6 +5,7 @@ public enum DesktopObservationPause: Hashable { case screensAsleep, inactiveSess
 
 @Observable @MainActor
 public final class HostSession {
+    @ObservationIgnored public let usage = UsageMeter()
     public private(set) var workspaceMode = WorkspaceModeCoordinator()
     public private(set) var workspaceIssue: WorkspaceFailure?
     @ObservationIgnored private var workspaceGestures = WorkspaceGestureRouter()
@@ -89,7 +90,7 @@ public final class HostSession {
             mayStart: { id in
                 // The notebook is embedded in the Host and never passes through
                 // the downloadable-module installation/signature gate.
-                if publicRelease && [BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks].contains(id) { return true }
+                if publicRelease && [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(id) { return true }
                 return await moduleMayStart(id)
             })
         let permissions = MockPermissionBroker()
@@ -291,6 +292,10 @@ public final class HostSession {
     public func setCandidateTrayConnected(_ connected: Bool) async {
         await persistSettings(change: { $0.candidateTrayConnected = connected })
     }
+    public func updatePaneAppearance(_ change: @escaping @MainActor (inout PaneAppearance) -> Void) async {
+        await persistSettings(updatePresentation: false, change: { change(&$0.paneAppearance) })
+    }
+
     public func setAccent(_ accent: ProductAccent) async {
         await persistSettings(updatePresentation: false, change: { $0.accent = accent })
     }
@@ -433,6 +438,10 @@ public final class HostSession {
         // The placement caller refreshes the existing panels after success.
         // A failed save must leave their effective placement and the controls unchanged.
         return await persistSettings(updatePresentation: false, change: { $0.edge = edge; $0.preferredDisplayID = displayID })
+    }
+
+    @discardableResult public func setShowsDotShortcut(_ visible: Bool) async -> Bool {
+        await persistSettings(change: { $0.showsDotShortcut = visible })
     }
 
     @discardableResult public func setShowsMenuBarIcon(_ visible: Bool) async -> Bool {

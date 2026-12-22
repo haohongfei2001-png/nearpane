@@ -229,7 +229,7 @@ import SaytileKit
         if workspaceStudy {
             scenes = []
             for domain in [BuiltinCatalog.memo, BuiltinCatalog.screenshots] {
-                let order = [domain] + full.filter { $0 != domain }
+                let order = [domain] + full.filter { $0 != domain && $0 != BuiltinCatalog.lyrics } + [BuiltinCatalog.tasks]
                 for count in [1, 3, 5] {
                     for dark in [false, true] {
                         let name = "study-\(domain)-\(count)-" + (dark ? "dark" : "light")
@@ -302,7 +302,7 @@ import SaytileKit
                 for preference in host.registry.preferences where preference.enabled != enabled.contains(preference.id) {
                     await host.handle(.setEnabled(preference.id, enabled.contains(preference.id)))
                 }
-                guard host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.tasks && $0.enabled }) == scene.independentTasks else {
+                guard host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.tasks && $0.enabled }) == enabled.contains(BuiltinCatalog.tasks) else {
                     throw Failure("The independent task board did not follow the requested scene state.")
                 }
                 for module in full + [BuiltinCatalog.tasks, BuiltinCatalog.desktop] { _ = await host.moveModule(module, before: nil) }
@@ -329,6 +329,14 @@ import SaytileKit
                                          documentCount: scene.documentCount, commandUptime: commandUptime)
                 guard let panel = native.controller.window else { throw Failure("Native edge panel unavailable.") }
                 panel.contentView?.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
+                if scene.domain == BuiltinCatalog.lyrics {
+                    let playing = scene.lyrics == "playing" || scene.lyrics == "noLyrics"
+                    try await UnifiedWorkbenchAcceptance.waitForDomains(playing ? [BuiltinCatalog.lyrics] : [], in: panel)
+                    guard (modules.lyricsVerificationHeight > 0) == playing,
+                          UnifiedWorkbenchAcceptance.nativeControlFrame("nearpane-domain-" + BuiltinCatalog.lyrics, in: panel) == nil else {
+                        throw Failure("Music must follow playback and leave the button board unchanged.")
+                    }
+                }
                 var productionReaderOrder: [String: Any]?
                 if scene.name == "23-group-overlapping-windows" {
                     productionReaderOrder = try await native.verifyPackagedReaderOrder()
@@ -629,7 +637,7 @@ import SaytileKit
                       frames[first].insetBy(dx: 0.5, dy: 0.5).intersection(frames[second].insetBy(dx: 0.5, dy: 0.5)).isEmpty
                   }
               }) else {
-            throw Failure("Capture controls must share the unchanged camera slot without overlapping or expanding the panel.")
+            throw Failure("Capture must cover the launch key with Cancel and replace neighboring keys with full-size mode controls.")
         }
         let url = output.appendingPathComponent(name + "-sidebar.png")
         try capture(arguments: ["-x", "-o", "-l", String(panel.windowNumber), url.path], target: url)
@@ -638,7 +646,7 @@ import SaytileKit
         }, "screenshot": try imageReceipt(url), "captureInvoked": modules.tray.captureSelection != nil,
             "windowNumber": original, "defaultMode": active,
             "idleCameraSlot": NSStringFromRect(idleCameraFrame), "activeCameraSlot": NSStringFromRect(slot),
-            "scope": "Native camera action, three equal targets within the unchanged camera slot and exit cover in the same panel"]
+            "scope": "Native camera action, three full-size targets and a replacement X at the camera position in the same panel"]
         guard try await UnifiedWorkbenchAcceptance.press("tray-capture-cancel", in: panel, diagnostics: output),
               modules.tray.captureSelection == nil, !modules.tray.captureSessionActive,
               try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls([camera], in: panel,

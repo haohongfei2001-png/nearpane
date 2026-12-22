@@ -18,14 +18,133 @@ on:
       - '.github/workflows/quick-notes.yml'
       - '.github/workflows/public-release-000.yml'
   workflow_dispatch:
+    inputs:
+      candidate_run:
+        description: "Optional successful 0.0.19 run ID for isolated checks on its exact package"
+        type: string
+        required: false
+        default: ''
+      suite:
+        description: "Checks for the supplied candidate run"
+        type: choice
+        options: [pinyin, recovery, overview]
+        default: pinyin
 permissions:
   contents: read
 concurrency:
-  group: stable-development-${{ github.ref }}
+  # Manual 019 reruns must not discard the preceding commit's GUI evidence.
+  group: stable-development-${{ startsWith(github.ref_name, 'dev/stable-019-') && github.sha || github.ref }}
   # Keep exact-revision native evidence in progress while the next 015 candidate queues.
   cancel-in-progress: ${{ github.ref_name != 'pro/stable-0.0.15-workflow' }}
 jobs:
+  qualification:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: ${{ fromJSON(inputs.suite == 'overview' && '["stage-on","stage-off"]' || inputs.suite == 'recovery' && '["return","close-target","stage-on","stage-off"]' || '["pinyin"]') }}
+    if: github.event_name == 'workflow_dispatch' && inputs.candidate_run != ''
+    runs-on: macos-26
+    timeout-minutes: 14
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.scenario == 'pinyin'
+        with:
+          # Last isolated probe with TextEdit and process-restart controls.
+          ref: 4a06799f810e883052666b0f5591db9ca3acbe90
+          sparse-checkout: audit
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.scenario != 'pinyin'
+        with:
+          sparse-checkout: scripts/acceptance
+          persist-credentials: false
+      - name: Verify the exact candidate from a successful same-branch development run
+        id: package_identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.candidate_run }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, plistlib, subprocess, zipfile
+          tmp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          run = int(os.environ['RUN'])
+          def api(path):
+              return subprocess.check_output(['gh', 'api', 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/' + path])
+          origin = json.loads(api(f'runs/{run}'))
+          assert origin['path'] == '.github/workflows/stable-006-development.yml'
+          assert origin['head_branch'] == os.environ['GITHUB_REF_NAME'] and origin['conclusion'] == 'success'
+          assert origin['head_repository']['full_name'] == os.environ['GITHUB_REPOSITORY']
+          sha = origin['head_sha']
+          artifact, = [a for a in json.loads(api(f'runs/{run}/artifacts'))['artifacts']
+                       if a['name'] == 'Nearpane-stable-development-ARM64-' + sha and not a['expired']]
+          blob = api(f"artifacts/{artifact['id']}/zip")
+          assert 'sha256:' + hashlib.sha256(blob).hexdigest() == artifact['digest']
+          outer = tmp / 'source.zip'
+          outer.write_bytes(blob)
+          with zipfile.ZipFile(outer) as z:
+              report = json.loads(z.read('stable-development/package/package-verification.json'))
+              assert (report['sourceRevision'], report['decision'], report['signing']) == (sha, 'HOLD', 'ADHOC_ENGINEERING_ONLY')
+              inner = tmp / 'candidate.zip'
+              inner.write_bytes(z.read('stable-development/Nearpane-Stable-development-only.zip'))
+          subprocess.run(['ditto', '-x', '-k', inner, tmp / 'candidate'], check=True)
+          app = tmp / 'candidate/Nearpane.app'
+          info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+          assert (info['NearpaneSourceRevision'], info['NearpaneReleasePreset']) == (sha, '0.0.19')
+          assert str(info['CFBundleVersion']) == '140' and info['CFBundleShortVersionString'] == '0.0.19'
+          subprocess.run(['codesign', '--verify', '--deep', '--strict', app], check=True)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print(f'sha={sha}', file=output)
+          script = pathlib.Path('probe-ime.sh')
+          if script.exists():
+              script.write_text(script.read_text().replace('("0.0.13", "133")', '("0.0.19", "140")')
+                            .replace('133 candidate', '140 candidate'))
+          out = pathlib.Path.cwd() / 'receipts'
+          out.mkdir()
+          (out / 'origin.json').write_text(json.dumps(dict(run=run, source=sha, digest=artifact['digest'],
+              macOS=subprocess.check_output(['sw_vers', '-productVersion'], text=True).strip())))
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              for k, v in dict(USAGE_SOURCE=sha, USAGE_VERSION='0.0.19', USAGE_BUILD=140, APP=app, OUT=out).items():
+                  print(f'{k}={v}', file=env)
+          PY
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.scenario != 'pinyin'
+        with:
+          ref: ${{ steps.package_identity.outputs.sha }}
+          path: candidate-source
+          sparse-checkout: scripts/acceptance
+          persist-credentials: false
+      - name: Exercise fullscreen quit recovery and a normal exit
+        if: matrix.scenario == 'return' || matrix.scenario == 'close-target'
+        env:
+          ROUTE: ${{ matrix.scenario }}
+        run: |
+          python3 -B candidate-source/scripts/acceptance/public-boundary-107.py "$APP" \
+            --version "$USAGE_VERSION" --build "$USAGE_BUILD" --expected-source "$USAGE_SOURCE" \
+            --engineering-candidate --temporarily-hide-other-apps --fullscreen-quit "$ROUTE" --output "$OUT/$ROUTE"
+      - name: Compare App Exposé with and without the original application
+        if: startsWith(matrix.scenario, 'stage-')
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+          SUITE: ${{ inputs.suite }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 -B scripts/acceptance/stage-boundary-pair.py
+      - name: Exercise system Pinyin, return to search, TextEdit and a fresh process
+        if: matrix.scenario == 'pinyin'
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash probe-ime.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Nearpane-${{ matrix.scenario }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: receipts
+          retention-days: 7
+          if-no-files-found: warn
   native:
+    if: github.event_name != 'workflow_dispatch' || inputs.candidate_run == ''
     # Match the runner used by the successful frozen Stable qualification.
     # Record its actual SDK and architecture in the toolchain receipt below.
     runs-on: macos-26
@@ -104,7 +223,8 @@ jobs:
         run: |
           mkdir -p build/stable-development
           set -o pipefail
-          if [[ "${{ github.ref_name }}" == "feature/continuous-workbench" || "${{ github.ref_name }}" == "feature/stable-012-continuity" || "${{ github.ref_name }}" == "feature/stable-013-adaptive" || "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" || "$GITHUB_REF_NAME" == "pro/stable-0.0.15-workflow" ]]; then
+          # The independent screenshot drop receiver needs an isolated GUI session.
+          if [[ "$GITHUB_REF_NAME" == dev/stable-019-* || "${{ github.ref_name }}" == "feature/continuous-workbench" || "${{ github.ref_name }}" == "feature/stable-012-continuity" || "${{ github.ref_name }}" == "feature/stable-013-adaptive" || "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" || "$GITHUB_REF_NAME" == "pro/stable-0.0.15-workflow" ]]; then
             xcrun swiftc -parse-as-library -swift-version 6 scripts/acceptance/stable-maturity/drop-fixture.swift -o build/stable-development/archive-drop-fixture
             export NEARPANE_ARCHIVE_DRAG_FIXTURE="$PWD/build/stable-development/archive-drop-fixture"
           fi
@@ -125,6 +245,22 @@ jobs:
             echo 'Swift Testing did not report a completed passing run.' >&2
             exit 1
           fi
+      - name: Check coverage against the same suites as local verification
+        if: ${{ !cancelled() && startsWith(github.ref_name, 'dev/stable-019-') && steps.source_tests.outcome == 'success' }}
+        run: |
+          python3 -B - <<'PY'
+          import os, runpy
+          from pathlib import Path
+          parse = runpy.run_path("scripts/dev")["swift_result"]
+          result = parse(Path("build/stable-development/tests.log"), ["all"])
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print(f"Swift source tests — {result['tests']} passed, {result['failed']} failed, "
+                    f"{len(result['skipped'])} skipped. Conditional checks are reported separately.", file=out)
+              for name in result["skipped"]:
+                  print(f"- Skipped `{name}`", file=out)
+          if result.get("reason"):
+              raise SystemExit(f"{result['reason']} {result.get('missing', [])}")
+          PY
       - name: Preserve native receipts before the independent application build
         if: ${{ !cancelled() && (failure() || (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity' || (github.ref_name == 'feature/stable-013-adaptive' || (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow')))) }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -158,7 +294,7 @@ jobs:
         run: |
           set -o pipefail
           source_app=build/debug/Nearpane.app
-          if [[ "$GITHUB_REF_NAME" == "feature/stable-013-adaptive" || "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" || "$GITHUB_REF_NAME" == "pro/stable-0.0.15-workflow" ]]; then
+          if [[ "$GITHUB_REF_NAME" == dev/stable-019-* || "$GITHUB_REF_NAME" == "feature/stable-013-adaptive" || "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" || "$GITHUB_REF_NAME" == "pro/stable-0.0.15-workflow" ]]; then
             python3 -B scripts/acceptance/development-modules.py
             source_app=build/stable-development/isolated/Nearpane.app
           fi
@@ -319,6 +455,43 @@ jobs:
         # system-owned selector UI may outlive its CLI process; never let a
         # later GUI fixture click through a residual system selection session.
         run: python3 -B scripts/acceptance/native-screenshot-controls.py --output build/stable-development/native-screenshot-controls
+      - name: Check developer tooling and offline Chromium policy
+        if: ${{ !cancelled() && startsWith(github.ref_name, 'dev/stable-019-') }}
+        run: |
+          set -eo pipefail
+          python3 -B scripts/test-dev.py
+          python3 -B scripts/acceptance/public-boundary-107.py --self-test
+          node --test --test-reporter=tap scripts/dot-chromium/policy.test.cjs | tee build/stable-development/policy.log
+          grep -Eq '^# pass [1-9][0-9]*$' build/stable-development/policy.log
+          for key in skipped cancelled todo; do
+            grep -qx "# $key 0" build/stable-development/policy.log
+          done
+      - name: Verify signed offline fixtures and both recovery paths
+        if: ${{ !cancelled() && startsWith(github.ref_name, 'dev/stable-019-') && steps.source_tests.outcome == 'success' && steps.stable_package.outcome == 'success' }}
+        run: |
+          set -eo pipefail
+          binary_dir="$(cd .build/native/debug && pwd -P)"
+          export NEARPANE_NATIVE_TEST_BUNDLE="$binary_dir/NearpanePackageTests.xctest/Contents/MacOS/NearpanePackageTests"
+          export NEARPANE_DEVELOPMENT_APP="$PWD/build/stable-development/package/Nearpane.app"
+          export NEARPANE_SIGNED_RIFTLET_132="$NEARPANE_DEVELOPMENT_APP/Contents/Resources/DevelopmentModules/Nearpane-0.0.12-132-riftlet.zip"
+          test -s "$NEARPANE_SIGNED_RIFTLET_132"
+          export NEARPANE_TERMINATION_RECOVERY_DESKTOP=1
+          export NEARPANE_TERMINATION_RECOVERY_OUTPUT="$PWD/build/stable-development/fullscreen-recovery/component.json"
+          log=build/stable-development/conditional-recovery.log
+          "$binary_dir/nearpane-native-test-host" --no-parallel --filter 'isolatedDevelopmentModulesKeepTheirPublishedSeals|signed132CanStartOfflineAndAChangedResourceCannot|firstSwitchAfterOfflineRecoveryAcceptsOnePressAndKeepsTheRestoredModule|recoveryControlsStayVisibleOnTheOwnedNativeFullscreenSpace' 2>&1 | tee "$log"
+          grep -Eq 'firstSwitchAfterOfflineRecoveryAcceptsOnePressAndKeepsTheRestoredModule.* passed' "$log"
+          grep -Eq 'recoveryControlsStayVisibleOnTheOwnedNativeFullscreenSpace.* passed' "$log"
+          grep -Eq 'isolatedDevelopmentModulesKeepTheirPublishedSeals.* passed' "$log"
+          grep -Eq 'signed132CanStartOfflineAndAChangedResourceCannot.* passed' "$log"
+          grep -Eq 'Test run with 4 tests .* passed' "$log"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          receipt = json.loads(Path(os.environ["NEARPANE_TERMINATION_RECOVERY_OUTPUT"]).read_text())
+          assert receipt["status"] == "PASS" and len(receipt["samples"]) == 2 and receipt["cleanup"] and all(receipt["cleanup"].values())
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print("Four follow-ups passed (signed fixtures, offline upgrade, first switch and fullscreen controls).", file=out)
+          PY
       - name: Preserve scoped diagnostics and development candidate
         id: package
         if: always()

@@ -536,11 +536,23 @@ class Runner:
             time.sleep(.35)
         raise RuntimeError("Actual boundary avoidance did not complete: " + last)
 
-    def await_ordinary(self, timeout=12):
+    def await_ordinary(self, timeout=12, *, exiting=None):
         deadline = time.monotonic() + timeout
-        stable = 0
+        stable = exposed = 0
         while time.monotonic() < deadline:
             state = self.native("dock")
+            # One Escape can leave the signed Dock in the same overview. Only
+            # recover a continuously observed owned session. The native helper
+            # rechecks the target generation, foreground and marker before input.
+            if exiting and state["visibility"] == "exposed" and state.get("marker") == exiting:
+                exposed += 1
+                if exposed == 4:
+                    self.native("exit-overview", label="confirmed-exit-overview",
+                                manifest=str(self.target_manifest), nonce=self.nonce, mode=exiting)
+                    self.receipt.setdefault("overviewExitRecovery", []).append(exiting)
+                    exiting = None
+            else:
+                exiting = None
             if state["visibility"] == "ordinary":
                 stable += 1
                 if stable == 2:
@@ -579,7 +591,7 @@ class Runner:
             time.sleep(.15)
         require(samples >= 2, "Insufficient physical overview observations", Blocked)
         self.native("exit-overview", manifest=str(self.target_manifest), nonce=self.nonce, mode=mode)
-        self.await_ordinary()
+        self.await_ordinary(exiting=mode)
         self.overview = None
         for _ in range(2):
             observed_frames(self.observe(), self.applied)
@@ -1021,6 +1033,24 @@ class Runner:
 
 
 def self_test():
+    from unittest.mock import patch
+    for sequence, retries in [(["mc"] * 5, 1), (["mc"], 0), (["appexpose"] * 5, 0),
+                              (["mc", None, "mc", "mc", "mc", "mc"], 0)]:
+        runner = object.__new__(Runner)
+        runner.receipt = {}
+        runner.target_manifest, runner.nonce = "fixture", "nonce"
+        markers = iter(sequence + [None, None])
+        issued = []
+        def observe(action, **kw):
+            if action == "exit-overview":
+                issued.append(kw["mode"])
+                return {"issued": True}
+            marker = next(markers)
+            return {"visibility": "exposed" if marker else "ordinary", "marker": marker}
+        runner.native = observe
+        with patch("time.sleep"):
+            runner.await_ordinary(exiting="mc")
+        require(issued == ["mc"] * retries, "Overview retry lost scope or repeated")
     fullscreen_cleanup_cases = 0
     for fail_during_entry in (False, True):
         runner = object.__new__(Runner)

@@ -1,6 +1,10 @@
 import Foundation
 import NearpaneCore
 
+enum TrayContentSlot: Equatable, Hashable {
+    case shot(UUID), camera, spacer
+}
+
 /// The V2.3 warehouse owns layout; image fitting never crops or stretches a shot.
 public enum TrayLayout {
     /// Keep a full-size row accessible even when a short work area can't fit

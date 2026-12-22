@@ -52,7 +52,7 @@ enum UnifiedWorkbenchAcceptance {
             let active = try await cameraControls(.window, in: panel, modules: modules,
                                                   diagnostics: output, name: name)
             try check(name, active,
-                      detail: "One camera click must start the fresh profile's default window selection, expose the image tray and partition the original 56 × 56 camera slot into three equal-width targets. Screen capture preflight: \(CGPreflightScreenCaptureAccess()).",
+                      detail: "One camera click must start the fresh profile's default window selection, expose the image tray and replace the selector with three 56 × 56 mode targets. Screen capture preflight: \(CGPreflightScreenCaptureAccess()).",
                       required: true)
         }
 
@@ -318,15 +318,19 @@ enum UnifiedWorkbenchAcceptance {
                         let switched = try await cameraControls(.region, in: panel, modules: modules,
                             diagnostics: output, name: "dual-surface-capture-modes")
                         try check("screenshot-domain-has-three-reachable-modes", switched,
-                                  detail: "A physical Region press changes the live mode and moves Cancel to the middle slot. Window and Full Screen stay accessible, with the saved default unchanged.", required: true)
+                                  detail: "A physical Region press changes the live mode and moves Cancel to the Region slot. Window and Full Screen stay accessible, with the saved default unchanged.", required: true)
                         pictures.append(try await capture(panel, name: "12b-sidebar-switched-to-screenshots", to: output))
                         try await cancelCamera(in: panel, name: "capture-cancel-preserves-image-tray")
                         try await activateCamera(in: panel, name: "camera-restarts-default-on-open-tray")
+                        try check("capture-replaces-notebook-key",
+                                  nativeControlFrame("nearpane-domain-" + BuiltinCatalog.memo, in: panel) == nil,
+                                  detail: "Capture owns the whole selector until cancelled.", required: true)
+                        try await cancelCamera(in: panel, name: "restore-domain-keys-after-restart")
                         try await selectDomain(BuiltinCatalog.memo, in: panel)
-                        try check("domain-switch-exits-active-capture", !modules.tray.captureSessionActive &&
+                        try check("domain-switch-after-capture", !modules.tray.captureSessionActive &&
                                   modules.tray.captureSelection == nil && nativeControlFrame(cameraID, in: panel) != nil &&
                                   nativeControlFrame("tray-capture-cancel", in: panel) == nil,
-                                  detail: "The notebook button ends capture and reaches the editor in the same click.", required: true)
+                                  detail: "Once the cover is cancelled the restored notebook key reaches the editor in one click.", required: true)
                         guard let restored = nativeTextEditor("quick-notes-editor", in: panel) else {
                             throw Failure("The original notebook editor did not return after the physical domain switch.")
                         }
@@ -371,6 +375,7 @@ enum UnifiedWorkbenchAcceptance {
                         let middleSelection = NSRange(location: 4, length: 2)
                         restored.setSelectedRange(middleSelection)
                         try await activateCamera(in: panel, name: "selected-text-camera-starts-once")
+                        try await cancelCamera(in: panel, name: "selected-text-camera-restores-selector")
                         try await selectDomain(BuiltinCatalog.memo, in: panel)
                         try check("domain-switch-retains-native-selection", !modules.tray.captureSessionActive &&
                                   modules.tray.captureSelection == nil && nativeTextEditor("quick-notes-editor", in: panel)?.selectedRange() == middleSelection,
@@ -404,7 +409,7 @@ enum UnifiedWorkbenchAcceptance {
                 let clockWasPinned = host.registry.preferences.first { $0.id == BuiltinCatalog.clock }?.pinned == true
                 let unpinnedClock = await host.setFavorite(BuiltinCatalog.clock, false)
                 try check("overflow-current-domain-fixture", unpinnedClock &&
-                          !DualSurfacePolicy.favorites(host.registry.preferences).contains { $0.id == BuiltinCatalog.clock },
+                          !DualSurfacePolicy.favorites(host.registry.preferences.filter { $0.id != BuiltinCatalog.lyrics }).contains { $0.id == BuiltinCatalog.clock },
                           detail: "The isolated fixture uses an enabled clock outside the saved favorites, so selection must start in More.", required: true)
                 let preferencesBeforeOverflowUse = host.registry.preferences
                 edge.place(on: screen, primary: screen.id, content: .full)
@@ -423,14 +428,14 @@ enum UnifiedWorkbenchAcceptance {
                               detail: "After physical More and clock clicks, the uncovered clock workspace and its enabled current-domain button are visible alongside a separate More control. The native image records its selected appearance.", required: true)
                     pictures.append(try await capture(panel, name: "13-clock-domain-with-all-tools-enabled", to: output))
                     try await ExperienceV24Acceptance.click("nearpane-domain-" + BuiltinCatalog.clock, in: panel)
-                    try await waitForDomains([], in: panel)
-                    try check("overflow-current-domain-repeat-closes", visibleDomainIDs(in: panel).isEmpty &&
+                    try await waitForDomains([BuiltinCatalog.lyrics], in: panel)
+                    try check("overflow-current-domain-repeat-closes", visibleDomainIDs(in: panel) == [BuiltinCatalog.lyrics] &&
                               nativeControlFrame("nearpane-domain-" + BuiltinCatalog.clock, in: panel) == nil &&
                               nativeControlFrame("nearpane-domain-more", in: panel) != nil &&
                               host.registry.preferences == preferencesBeforeOverflowUse,
-                              detail: "A physical repeat directly closes the nonfavorite domain and removes its temporary button, retaining More and all saved module preferences.", required: true)
+                              detail: "A physical repeat directly closes the nonfavorite domain and restores the playing music card, retaining More and all saved module preferences.", required: true)
                     try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
-                    let moreKeys = allModuleOrder.map { "nearpane-domain-" + $0 } + ["nearpane-domain-overflow-close"]
+                    let moreKeys = allModuleOrder.filter { $0 != BuiltinCatalog.lyrics }.map { "nearpane-domain-" + $0 } + ["nearpane-domain-overflow-close"]
                     let reopenedKeys = try await visibleAccessibilityControls(moreKeys, in: panel,
                         diagnostics: output, name: "overflow-controls-after-current-close")
                     try check("overflow-remains-reachable-after-current-close", reopenedKeys &&
@@ -632,39 +637,47 @@ enum UnifiedWorkbenchAcceptance {
                     edge.place(on: screen, primary: screen.id, content: .toolsOnly)
                     edge.presentIfNeeded()
                     guard let panel = edge.window else { throw Failure("The lyric sidebar panel was unavailable.") }
-                    try await selectDomain(BuiltinCatalog.lyrics, in: panel)
+                    if state == "playing", visibleDomainIDs(in: panel) == [BuiltinCatalog.screenshots] {
+                        try await ExperienceV24Acceptance.click("tray-collapse-workspace", in: panel,
+                            nativeControlResult: { visibleDomainIDs(in: panel) == [BuiltinCatalog.lyrics] })
+                    }
+                    try await waitForDomains(state == "paused" ? [] : [BuiltinCatalog.lyrics], in: panel)
+                    try check("no-music-button-" + state,
+                              nativeControlFrame("nearpane-domain-" + BuiltinCatalog.lyrics, in: panel) == nil,
+                              detail: "Music follows playback without occupying a button.", required: true)
                     pictures.append(try await capture(panel, name: "lyrics-" + state + "-sidebar", to: output))
-                    let expected = state == "noLyrics" ? 104.0 : 192.0
+                    let expected = state == "paused" ? 0.0 : (state == "noLyrics" ? 104.0 : 192.0)
                     try check("lyrics-height-" + state, modules.lyricsVerificationHeight == expected,
-                              detail: "The production card retains its expected height for the supplied playback snapshot.")
+                              detail: "Playing tracks reserve a music card. Pausing releases its height.", required: true)
                     if state == "paused" {
                         try await Task.sleep(for: .milliseconds(650))
-                        try check("paused-card-survives-refresh", modules.lyricsVerificationHeight == expected,
-                                  detail: "Native fixture view remained present across refreshes; long pauses are separately covered by clock-driven source tests.")
+                        try check("paused-card-stays-hidden", modules.lyricsVerificationHeight == 0 && visibleDomainIDs(in: panel).isEmpty,
+                                  detail: "An idle playback session stays hidden across refreshes.", required: true)
+                    } else if state == "playing" {
                         await enableOnly([BuiltinCatalog.lyrics])
                         edge.place(on: screen, primary: screen.id, content: .toolsOnly)
                         edge.presentIfNeeded()
-                        try await selectDomain(BuiltinCatalog.lyrics, in: panel)
+                        try await waitForDomains([BuiltinCatalog.lyrics], in: panel)
                         _ = await movePointer(to: NSPoint(x: panel.frame.minX - 40, y: panel.frame.midY))
                         let cleared = modules.clearLyricsVerificationControls()
                         guard let lyricFrame = visibleDomainFrame(BuiltinCatalog.lyrics, in: panel) else {
-                            throw Failure("The selected lyric workspace has no visible native frame.")
+                            throw Failure("The automatic lyric workspace has no visible native frame.")
                         }
                         let moved = await movePointer(to: NSPoint(x: lyricFrame.midX, y: lyricFrame.midY))
-                        try check("paused-native-hover-controls", cleared && moved && modules.lyricsVerificationControlsVisible,
-                                  detail: "A native cursor move into the actual paused lyric card exercised SwiftUI hover after clearing only fixture controls.")
-                        pictures.append(try await capture(panel, name: "lyrics-paused-native-hover", to: output))
-                        let pausedNodes = accessibilityNodes(in: panel, includeHitTests: true)
-                        let playButtons = pausedNodes.filter { $0.identifier == "lyric-playback-toggle" }
-                        try writeAccessibilityDiagnostics("lyric-playback-toggle", rows: pausedNodes, actions: [],
+                        try check("playing-native-hover-controls", cleared && moved && modules.lyricsVerificationControlsVisible,
+                                  detail: "A native cursor move into the actual playing lyric card exercised SwiftUI hover after clearing only fixture controls.")
+                        pictures.append(try await capture(panel, name: "lyrics-playing-native-hover", to: output))
+                        let playingNodes = accessibilityNodes(in: panel, includeHitTests: true)
+                        let playButtons = playingNodes.filter { $0.identifier == "lyric-playback-toggle" }
+                        try writeAccessibilityDiagnostics("lyric-playback-toggle", rows: playingNodes, actions: [],
                             dispatched: false, in: panel, to: output)
-                        checks.append(["check": "paused-play-control-fixture-scope",
+                        checks.append(["check": "playing-play-control-fixture-scope",
                                        "passed": !playButtons.isEmpty && playButtons.allSatisfy { $0.enabledKnown && !$0.enabled } &&
                                            !modules.lyricsVerificationOwnsSession,
                                        "evidenceKind": "native-accessibility-inspection",
                                        "matchingNodes": playButtons.count,
                                        "enabledNodes": playButtons.filter(\.enabled).count,
-                                       "detail": "The paused control is inspected in the real native view. Fixture has no player lease, so disabled input is expected; actual resume belongs to the separate Music probe."])
+                                       "detail": "The playback control is inspected in the real native view. Fixture has no player lease, so disabled input is expected; actual playback commands belong to the separate Music probe."])
                         _ = await movePointer(to: NSPoint(x: panel.frame.minX - 40, y: panel.frame.midY))
                         await enableOnly([BuiltinCatalog.screenshots, BuiltinCatalog.lyrics])
                         for detail in ["settings", "fullLyrics", "source", "adjustment"] {
@@ -779,26 +792,25 @@ enum UnifiedWorkbenchAcceptance {
             panel.frame.insetBy(dx: -1, dy: -1).contains(slot) && !slot.intersects(tray)
     }
 
-    /// Reconstruct the fixed camera slot from live semantic hit areas, without
-    /// consulting the production layout. Rounded AX edges can differ by one
-    /// point, but all three adjacent targets must fit the same 56 × 56 square.
+    /// Inspect the actual AX frames, independently of the layout calculator.
+    /// During capture the entire selector consists of three nonoverlapping
+    /// full-size targets. Return the X position, which follows the selected mode.
     static func captureSlotFrame(_ mode: TrayCapture, in window: NSWindow) -> CGRect? {
-        let modes: [TrayCapture] = [.window, .region, .fullScreen]
+        let modes = TrayCapture.menuCases
         let keys = modes.map { $0 == mode ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: $0) }
         let frames = keys.compactMap { nativeControlFrame($0, in: window) }
-        guard frames.count == 3,
+        guard frames.count == 3, let active = modes.firstIndex(of: mode),
               nativeControlFrame(cameraID, in: window) == nil,
               nativeControlFrame("tray-capture-mode-" + String(describing: mode), in: window) == nil else { return nil }
-        let slot = frames.reduce(CGRect.null) { $0.union($1) }
-        guard abs(slot.width - 56) <= 1, abs(slot.height - 56) <= 1,
-              window.frame.insetBy(dx: -1, dy: -1).contains(slot) else { return nil }
+        let workspace = visibleDomainFrame(BuiltinCatalog.screenshots, in: window)
         for (index, frame) in frames.enumerated() {
-            guard abs(frame.width - 56 / 3.0) <= 1, abs(frame.height - 56) <= 1,
-                  abs(frame.minX - slot.minX - CGFloat(index) * 56 / 3) <= 1,
-                  abs(frame.minY - slot.minY) <= 1 else { return nil }
-            if index > 0, abs(frames[index - 1].maxX - frame.minX) > 1 { return nil }
+            guard abs(frame.width - 56) <= 1, abs(frame.height - 56) <= 1,
+                  window.frame.insetBy(dx: -1, dy: -1).contains(frame),
+                  workspace?.intersects(frame) != true,
+                  !frames.prefix(index).contains(where: { frame.insetBy(dx: 0.5, dy: 0.5).intersects($0) })
+            else { return nil }
         }
-        return slot
+        return frames[active]
     }
 
     /// Observe the real selected workspace, excluding clipped or hidden native
@@ -1234,6 +1246,24 @@ enum UnifiedWorkbenchAcceptance {
         }
         guard rowControls.count == 1 else { return [] }
         return [.init(index: rowControls[0], route: "form-section-title-row", titleNode: titleIndex, sectionNode: section)]
+    }
+
+    /// For timed, read-only navigation use the window's own AX tree first.
+    /// A 24 pt grid over every group can block the main actor during rendering.
+    /// Only an exact identifier, compatible role and visible frame can succeed
+    /// here. Action discovery and the full diagnostics still use the grid.
+    static func hasVisibleSettingsControl(_ identifier: String, named titles: [String],
+                                          roles: Set<String>, in window: NSWindow) -> Bool {
+        guard window.isVisible else { return false }
+        let rows = accessibilityNodes(in: window)
+        let direct = matchingControlNodes(identifier, named: [], roles: roles, rows: rows, in: window)
+        if direct.count == 1, let match = direct.first,
+           let frame = accessibilityFrame(rows[match.index].object),
+           frame.width > 1, frame.height > 1, window.frame.contains(frame) {
+            return true
+        }
+        return nativeControlObservations(identifier, named: titles, roles: roles, in: window)
+            .contains { $0["visible"] as? Bool == true }
     }
 
     static func nativeControlObservations(_ identifier: String, named titles: [String], roles: Set<String>,

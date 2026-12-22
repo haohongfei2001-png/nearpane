@@ -178,6 +178,32 @@ struct FeedbackFormTests {
         #expect(await controller.prepareForTermination())
     }
 
+    @Test func confirmationCannotSendAReplacementDraftBeforeTheButtonTaskRuns() async throws {
+        let form = try await FormWindow(width: 360, preview: true)
+        defer { form.close() }
+        let controller = form.controller
+        controller.edit { $0.text = String(repeating: "旧预览的长内容。\n", count: 160) }
+        try await form.settle()
+        let trigger = try #require(form.views.compactMap { $0 as? NativeActionButton.Button }
+            .first { $0.accessibilityIdentifier() == "np.feedback.preview" })
+        try #require(trigger.accessibilityPerformPress())
+        try await form.settle()
+        let button = try #require(form.views.compactMap { $0 as? NativeActionButton.Button }
+            .first { $0.accessibilityIdentifier() == "np.feedback.send" })
+        // Deliver the real native action, then replace the draft in the
+        // same MainActor turn. The queued action belongs to the old preview.
+        try #require(button.accessibilityPerformPress())
+        controller.returnToDraft()
+        controller.edit { $0.text = "后来的草稿"; $0.includeSystemVersion = true }
+        controller.preparePreview()
+        let replacement = try #require(controller.preview)
+        try await form.settle()
+        #expect(controller.preview == replacement && controller.content.text == replacement.text)
+        #expect(controller.records.isEmpty && !controller.busy)
+        #expect(await form.transport.requests.isEmpty)
+        #expect(await controller.prepareForTermination())
+    }
+
     /// Keep real Form clipping, buttons and NSTextView. Only the transport
     /// and local draft store are isolated. No HID events leave the test app.
     @MainActor private final class FormWindow {

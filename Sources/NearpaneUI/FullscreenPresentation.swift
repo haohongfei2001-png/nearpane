@@ -7,7 +7,17 @@ import NearpaneCore
 /// A maximized window, an occluded panel or an incomplete read alone cannot
 /// qualify. Never inspect window names or pixels.
 struct ExcludedSidebarPresentation {
-    private var previous: (pid: pid_t, content: UInt32, panel: UInt32)?
+    private struct Witness: Equatable {
+        let pid: pid_t
+        let content, panel: UInt32
+        let display: String
+        let bounds: CGRect
+    }
+    private var previous: Witness?
+    private var firstSeen: TimeInterval = 0
+    private(set) var tracking = false
+    var needsConfirmation: Bool { previous != nil && !tracking }
+    static let settlingTime: TimeInterval = 0.16
 
     static func missingFromActiveSpace(_ panel: Int, numbers: [NSNumber]?) -> Bool {
         guard panel > 0, let numbers, !numbers.isEmpty else { return false }
@@ -15,12 +25,15 @@ struct ExcludedSidebarPresentation {
     }
 
     mutating func resolve(rows: [[String: Any]]?, bounds: CGRect, front: pid_t,
-                          ordinaryPanel: UInt32?, continuing: Bool) -> Bool {
-        let prior = continuing ? previous : nil
+                          ordinaryPanel: UInt32?, display: String, now: TimeInterval) -> Bool {
+        let prior = previous
+        let wasTracking = tracking
         previous = nil
+        tracking = false
         // The ordinary panel is withdrawn after switching to the rail.
         // Only the same foreground window can continue that presentation.
-        guard let panel = ordinaryPanel ?? prior?.panel, panel > 0,
+        guard now.isFinite, !display.isEmpty, let panel = ordinaryPanel ?? prior?.panel, panel > 0,
+              ordinaryPanel != nil || (wasTracking && prior?.display == display && prior?.bounds == bounds),
               front > 0, front != getpid(), !bounds.isEmpty, let rows else { return false }
         var content: UInt32?
         for row in rows {
@@ -37,8 +50,13 @@ struct ExcludedSidebarPresentation {
         }
         guard let content, content > 0, ordinaryPanel != nil ||
             (prior?.pid == front && prior?.content == content) else { return false }
-        previous = (front, content, panel)
-        return true
+        // WindowServer may report a transitional fullscreen-sized window
+        // for just one sample. Never withdraw a sidebar on this first hint.
+        let candidate = Witness(pid: front, content: content, panel: panel, display: display, bounds: bounds)
+        previous = candidate
+        if prior != candidate || now < firstSeen { firstSeen = now }
+        tracking = now - firstSeen >= Self.settlingTime
+        return tracking
     }
 }
 
@@ -46,6 +64,7 @@ struct ExcludedSidebarPresentation {
 @MainActor final class FullscreenPresentation {
     private let host: HostSession
     private let tools: FullscreenToolPanelController
+    private let controlMonitor = FullscreenControlMonitor()
     private var transitions = [String: FullscreenTransitionCoordinator]()
     private var selection: (display: String, kind: FullscreenToolKind, generation: UUID)?
     private var expiry: Task<Void, Never>?
@@ -223,10 +242,12 @@ struct ExcludedSidebarPresentation {
         if let id = visibleOn { visibilityLease = UUID(); transitions[id]?.hideTools() }
         visibleOn = nil; selection = nil
         expiry?.cancel(); expiry = nil
+        controlMonitor.reset()
         tools.hide()
     }
 
     var isVisible: Bool { visibleOn != nil }
+    func hasNativePresentation(on display: String) -> Bool { transitions[display]?.phase == .native }
     var isCollapsed: Bool { visibleOn.map { transitions[$0]?.toolsOpen != true } ?? false }
 
     /// Used by the status menu as well as the rail; both operate the one panel.
@@ -258,6 +279,53 @@ struct ExcludedSidebarPresentation {
         }
     }
 
+    /// A positive presentation is independent of accessibility access. The
+    /// optional hit test can improve placement, never decide whether to show.
+    private func controlTarget(on id: String) -> FullscreenControlProbe? {
+        guard let state = transitions[id], state.presentsOwnTools,
+              let desktopTop = NSScreen.screens.first?.frame.maxY else { return nil }
+        let settings = host.configuration.displays[id] ?? .init()
+        let edge = settings.edge ?? host.configuration.edge
+        let corner = settings.fullscreenTools.corner
+        let left = edge == .left || (edge.isHorizontal && (corner == .topLeft || corner == .bottomLeft))
+        let owner: pid_t?
+        if let witness = state.displayedWindow, let desktop = host.bus.desktop,
+           desktop.native?.population == .workWindows,
+           desktop.nativeIsFresh(now: Date(), uptime: ProcessInfo.processInfo.systemUptime) {
+            owner = FullscreenControlProbe.edgeOwner(in: desktop.windows, display: id,
+                                                     left: left, witness: witness)
+        } else {
+            owner = state.displayedWindow?.pid ?? NSWorkspace.shared.frontmostApplication?.processIdentifier
+        }
+        guard let pid = owner, pid > 0, pid != getpid() else { return nil }
+        return .init(display: id, generation: state.selectionGeneration, pid: pid,
+                     desktopTop: desktopTop, side: left ? .left : .right)
+    }
+
+    private func sampleControls() {
+        guard tools.permitsAutomaticPlacement, let id = visibleOn, let window = tools.window, window.isVisible,
+              window.alphaValue > 0, !window.ignoresMouseEvents, tools.domainSelection.activeModuleID == nil,
+              NSEvent.pressedMouseButtons == 0, !window.frame.insetBy(dx: -8, dy: -8).contains(NSEvent.mouseLocation) else { return }
+        let current = controlTarget(on: id)
+        if current != controlMonitor.probe {
+            controlMonitor.reset(to: current)
+            refresh?()
+            return
+        }
+        guard let current else { return }
+        let width = min(WorkbenchViewport.columnWidth, window.frame.width)
+        let height = min(window.frame.height, 248)
+        let x = current.side == .left ? window.frame.minX : window.frame.maxX - width
+        let rail = CGRect(x: x, y: window.frame.maxY - height, width: width, height: height)
+        controlMonitor.sample(rail: rail, valid: { [weak self, weak window] in
+            guard let self, let window, window.isVisible, window.alphaValue > 0, !window.ignoresMouseEvents,
+                  self.visibleOn == id, self.tools.permitsAutomaticPlacement, self.tools.domainSelection.activeModuleID == nil,
+                  self.controlTarget(on: id) == current, self.safe(id),
+                  NSEvent.pressedMouseButtons == 0, !window.frame.insetBy(dx: -8, dy: -8).contains(NSEvent.mouseLocation) else { return false }
+            return true
+        }, changed: { [weak self] in self?.refresh?() })
+    }
+
     func present(on screen: ScreenGeometry, allowed: Bool, concealedForCapture: Bool = false) {
         let id = screen.id
         let prefs = host.configuration.displays[id]?.fullscreenTools ?? .init()
@@ -279,8 +347,12 @@ struct ExcludedSidebarPresentation {
                 self.transitions[id]?.selectionGeneration == generation &&
                 self.transitions[id]?.presentsOwnTools == true && self.safe(id)
         }
+        let target = controlTarget(on: id)
+        let targetChanged = target != controlMonitor.probe
+        controlMonitor.reset(to: target)
         tools.show(on: screen, expanded: transitions[id]?.toolsOpen == true ? selection?.kind : nil,
-            presentationID: generation, concealedForCapture: concealedForCapture, permitInteraction: valid, open: { [weak self] kind in
+            presentationID: generation, confirmedControls: controlMonitor.controls,
+            concealedForCapture: concealedForCapture, permitInteraction: valid, open: { [weak self] kind in
                 guard let self, valid(), (self.host.configuration.displays[id]?.fullscreenTools ?? .init()).allows(kind) else { return }
                 self.transitions[id]?.openOwnTools()
                 self.selection = (id, kind, generation)
@@ -289,14 +361,20 @@ struct ExcludedSidebarPresentation {
                 guard let self, valid() else { return }
                 self.transitions[id]?.hideTools(); self.selection = nil; self.refresh?()
             })
+        if targetChanged { sampleControls() }
         if expiry == nil {
             expiry = Task { [weak self] in
+                // A window can finish its transition before it publishes its
+                // toolbar. Make one early recheck, then use the normal cadence.
+                var settling = true
                 while !Task.isCancelled {
-                    do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                    do { try await Task.sleep(for: .milliseconds(settling ? 220 : 1000)) } catch { return }
+                    settling = false
                     guard let self, let id = self.visibleOn else { return }
                     if self.transitions[id]?.presentsOwnTools != true || !self.safe(id) {
                         self.hide(); return
                     }
+                    self.sampleControls()
                     if self.transitions[id]?.expireObservation(at: ProcessInfo.processInfo.systemUptime) == true {
                         self.revokeManagementWitness(on: id)
                         self.refresh?()

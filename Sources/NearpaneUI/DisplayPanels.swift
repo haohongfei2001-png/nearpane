@@ -105,6 +105,7 @@ import NearpaneCore
     private var observedTransientWindows = Set<ObjectIdentifier>()
     private let fullscreen: FullscreenPresentation
     private var excludedSidebar = ExcludedSidebarPresentation()
+    private var confirmSidebar: Task<Void, Never>?
     private var pendingSidebarCheckUntil: TimeInterval = 0
     public var refresh: (() -> Void)? {
         didSet { fullscreen.refresh = refresh; primary.exposureDidChange = refresh }
@@ -458,7 +459,7 @@ import NearpaneCore
 
     private func publishPanelPlacement(_ controller: EdgeWindowController, primary: Bool = false) {
         guard canPublishPlacement, !controller.isResizing, controller.window?.isVisible == true,
-              let presentation = controller.committedPresentation else { return }
+              let presentation = controller.boundaryPresentation else { return }
         if primary { primaryPlacementChanged?() }
         let frame = presentation.frame
         boundary?.updatePresentationFrame(
@@ -469,7 +470,7 @@ import NearpaneCore
     var committedPresentationFrames: [String: SurfaceRect] {
         var frames = [String: SurfaceRect]()
         for panel in [primary] + Array(secondary.values) where panel.window?.isVisible == true {
-            guard let presentation = panel.committedPresentation else { continue }
+            guard let presentation = panel.boundaryPresentation else { continue }
             let frame = presentation.frame
             frames[presentation.display] = .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
         }
@@ -547,7 +548,13 @@ import NearpaneCore
         guard value != suspended else { return }
         let previous = windowDispatchEligible
         suspended = value
-        if value { clearWallpaperTracking() }
+        if value {
+            clearWallpaperTracking()
+            #if canImport(NearpaneTray)
+            domains?.tray.hideLocalDraft()
+            #endif
+            DotPanelBridge.shared.dismiss()
+        }
         if missionControlReader != nil {
             sampleGeneration = UUID(); missionControl = .unknown
             missionControlDispatchEvidence = value ? "sessionSuspended" : "waitingForDock"
@@ -555,29 +562,31 @@ import NearpaneCore
         }
         fullscreen.sessionBoundary(uptime: ProcessInfo.processInfo.systemUptime)
         pendingSidebarCheckUntil = 0
+        excludedSidebar = .init()
         publishOwnership(previous: previous)
     }
 
     // A Space change can precede both the final WindowServer frame and
-    // AppKit's occlusion update. With no AX reader, the Host's three fast
+    // AppKit's occlusion update. Even with AX access, the Host's three fast
     // reads may all finish before that transition, and the Dock can remain
     // unknown. Reuse the existing ownership monitor during settling only.
     private func requestSidebarCheck() {
-        guard host.isPublicRelease, !suspended, !withdrawingForTermination, !host.configuration.surfaceHidden,
-              NSScreen.screens.count == 1, !AXIsProcessTrusted() else { return }
+        guard host.isPublicRelease, !suspended, !withdrawingForTermination, !host.configuration.surfaceHidden else { return }
         pendingSidebarCheckUntil = ProcessInfo.processInfo.systemUptime + 4
     }
 
     private func recheckExcludedSidebar() {
         guard pendingSidebarCheckUntil > 0 else { return }
-        guard !stopped, !suspended, !withdrawingForTermination, !fullscreen.isVisible,
+        guard !stopped, !suspended, !withdrawingForTermination,
               ProcessInfo.processInfo.systemUptime < pendingSidebarCheckUntil,
-              !host.configuration.surfaceHidden, NSScreen.screens.count == 1 else {
+              !host.configuration.surfaceHidden else {
             pendingSidebarCheckUntil = 0
             return
         }
-        guard missionControl != .exposed, primary.hasPlacement, !primary.captureSuppressed,
-              let panel = primary.window, mayBeExcluded(panel) else { return }
+        // A menu bar animation can invalidate a just-presented rail once
+        // more. Keep the finite settling window, without polling visible tools.
+        guard !fullscreen.isVisible, missionControl != .exposed, primary.hasPlacement,
+              !primary.captureSuppressed, let panel = primary.window, mayBeExcluded(panel) else { return }
         refresh?()
     }
 
@@ -593,30 +602,60 @@ import NearpaneCore
     }
 
     private func needsOwnRail(on screen: ScreenGeometry) -> Bool {
-        // Without a display-specific reader, only an unambiguous single,
-        // unmirrored display can qualify. Do not infer a multi-screen target.
-        guard !host.configuration.surfaceHidden,
-              !wallpaperHeld, !wallpaperAwaitingOrdinary,
+        // The background app can miss AppKit's fullscreen flag on a second
+        // display even when AX is authorized. Only the display that actually
+        // lost our ordinary panel may substitute a rail. Never use the cursor
+        // or the other display's front window to infer a fullscreen Space.
+        guard !host.configuration.surfaceHidden, !NSApp.isHidden, !yieldsToPermissionSettings,
+              !wallpaperHeld, !wallpaperAwaitingOrdinary, !primary.captureSuppressed, !primary.isResizing,
               (host.configuration.displays[screen.id]?.fullscreenTools ?? .init()).enabled,
               let panel = primary.window, panel.collectionBehavior.contains(.fullScreenNone),
               panel.collectionBehavior.contains(.canJoinAllSpaces),
-              fullscreen.isVisible || (primary.hasPlacement && !primary.captureSuppressed && mayBeExcluded(panel)),
-              NSScreen.screens.count == 1, let native = NSScreen.screens.first,
+              (!primary.hasPlacement && excludedSidebar.tracking) ||
+                (primary.committedPresentation?.display == screen.id && mayBeExcluded(panel)),
+              let native = NSScreen.screens.first(where: {
+                  $0.frame == CGRect(x: screen.frame.x, y: screen.frame.y,
+                                     width: screen.frame.width, height: screen.frame.height)
+              }),
               let number = native.deviceDescription[.init("NSScreenNumber")] as? NSNumber,
               CGDisplayIsInMirrorSet(number.uint32Value) == 0,
               let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue(),
               CFUUIDCreateString(nil, uuid) as String == screen.id,
-              !AXIsProcessTrusted(), let front = NSWorkspace.shared.frontmostApplication,
-              front.activationPolicy == .regular else { return false }
+              let front = NSWorkspace.shared.frontmostApplication,
+              front.activationPolicy == .regular else {
+            excludedSidebar = .init()
+            return false
+        }
         let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
             kCGNullWindowID) as? [[String: Any]]
-        return excludedSidebar.resolve(rows: rows, bounds: CGDisplayBounds(number.uint32Value),
+        let confirmed = excludedSidebar.resolve(rows: rows, bounds: CGDisplayBounds(number.uint32Value),
             front: front.processIdentifier, ordinaryPanel: primary.hasPlacement ? UInt32(exactly: panel.windowNumber) : nil,
-            continuing: fullscreen.isVisible)
+            display: screen.id, now: ProcessInfo.processInfo.systemUptime)
+        if excludedSidebar.needsConfirmation, confirmSidebar == nil {
+            confirmSidebar = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(ExcludedSidebarPresentation.settlingTime)) }
+                catch { return }
+                guard let self else { return }
+                confirmSidebar = nil
+                guard !stopped, !suspended, !withdrawingForTermination, excludedSidebar.needsConfirmation else { return }
+                refresh?()
+            }
+        }
+        return confirmed
     }
 
     public func update(screens: [ScreenGeometry], presentingOnly displayID: String? = nil) {
         guard !stopped, !withdrawingForTermination else { return }
+        #if canImport(NearpaneTray)
+        if !host.configuration.showsDotShortcut || suspended || host.configuration.surfaceHidden {
+            domains?.tray.hideLocalDraft()
+        }
+        #endif
+        if !host.configuration.showsDotShortcut {
+            DotPanelBridge.shared.dismiss(discard: true)
+        } else if suspended || host.configuration.surfaceHidden {
+            DotPanelBridge.shared.dismiss()
+        }
         // A click may unfold the panel once. Later observation ticks must leave it
         // folded if the user subsequently closes the temporary expansion.
         let explicitOpenings = pendingSpaceOpenings
@@ -641,7 +680,7 @@ import NearpaneCore
             demand[id]?.hasCurrentDesktopWindows = true
         }
         let lyricsActive = (domains?.lyricsHeight ?? 0) > 0 && prefs.contains { $0.id == BuiltinCatalog.lyrics && $0.enabled }
-        let auxiliaryTools = prefs.contains { $0.enabled && [BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.lyrics].contains($0.id) }
+        let auxiliaryTools = host.configuration.showsDotShortcut || prefs.contains { $0.enabled && [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock].contains($0.id) }
             || !host.registry.pinnedModules.isEmpty
         let ordinary = coordinator.resolve(
             screens: screens, preferred: host.configuration.preferredDisplayID,
@@ -668,9 +707,10 @@ import NearpaneCore
         }
         let ownRail: String?
         if appFullscreenDisplay == nil, host.isPublicRelease, !suspended, missionControl != .exposed,
-           displayID == nil, screens.count == 1, let screen = identified.first,
-           !ownedOrdinaryDisplays.contains(screen.id), needsOwnRail(on: screen) {
-            ownRail = screen.id
+           displayID == nil, let mainID = ordinary.first(where: \.primary)?.id,
+           let screen = identified.first(where: { $0.id == mainID }),
+           !ownedOrdinaryDisplays.contains(screen.id) {
+            ownRail = needsOwnRail(on: screen) ? screen.id : nil
         } else {
             excludedSidebar = .init()
             ownRail = nil
@@ -685,8 +725,8 @@ import NearpaneCore
         })
         // An inaccessible sidebar never authorizes changing another app's
         // frame. Preserve its last committed reservation on this path.
-        let boundaryFullscreen = suppressed.filter { $0 != ownRail }
-        let hasTools = prefs.contains { $0.enabled && BuiltinCatalog.sidebarTools.contains($0.id) } || !host.registry.pinnedModules.isEmpty
+        let boundaryFullscreen = suppressed.filter { $0 != ownRail || fullscreen.hasNativePresentation(on: $0) }
+        let hasTools = host.configuration.showsDotShortcut || prefs.contains { $0.enabled && BuiltinCatalog.sidebarTools.contains($0.id) } || !host.registry.pinnedModules.isEmpty
         let plans = ordinary.map { plan -> DisplaySurfacePlan in
             let content: PanelContent
             if paired.contains(plan.id) {
@@ -838,6 +878,10 @@ import NearpaneCore
     /// existing asynchronous shutdown, then call stop() as usual.
     public func withdrawForTermination() {
         withdrawingForTermination = true
+        #if canImport(NearpaneTray)
+        domains?.tray.hideLocalDraft()
+        #endif
+        DotPanelBridge.shared.dismiss(discard: true)
         stopObservingClicks()
         fullscreen.hide()
         primary.hide()
@@ -848,11 +892,13 @@ import NearpaneCore
         guard !stopped else { return }
         let previous = windowDispatchEligible
         stopped = true
+        DotPanelBridge.shared.dismiss(discard: true)
         boundary?.thicknessConstraintsDidChange = nil
         domains?.permissions.settingsHandoffChanged = nil
         publishOwnership(previous: previous)
         if let occlusionMonitor { NotificationCenter.default.removeObserver(occlusionMonitor); self.occlusionMonitor = nil }
         if let spaceMonitor { NSWorkspace.shared.notificationCenter.removeObserver(spaceMonitor); self.spaceMonitor = nil }
+        confirmSidebar?.cancel(); confirmSidebar = nil
         stageMonitor?.invalidate(); stageMonitor = nil
         nativeStageThumbnailRead?.cancel(); nativeStageThumbnailRead = nil
         wallpaperMonitor?.stop(); wallpaperMonitor = nil

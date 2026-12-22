@@ -35,6 +35,25 @@ struct MainWindowGeneralSettings: View {
                 }
                 if let loginIssue { Text(loginIssue).font(.caption).foregroundStyle(.secondary) }
             }
+            Section("按钮板") {
+                Toggle("显示 dot 按钮", isOn: Binding(get: { host.configuration.showsDotShortcut }, set: { visible in
+                    Task { await host.setShowsDotShortcut(visible) }
+                }))
+                .accessibilityIdentifier("settings-dot-shortcut")
+                if host.configuration.showsDotShortcut {
+                    Text("优先使用 ChatGPT 桌面端。退出桌面端后，在 Nearpane 内打开网页版。首次使用需单独登录。右键点按 dot 可打开本地截图草稿，收起后本次运行仍保留，退出后清空。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if host.usage.available {
+                Section {
+                    Toggle("分享使用统计", isOn: Binding(get: { host.usage.enabled },
+                        set: { host.usage.setEnabled($0) }))
+                        .accessibilityIdentifier("settings-share-usage")
+                } header: { Text("隐私") } footer: {
+                    Text("自愿参与。每天最多向 Nearpane 发送一次随机标识、参与日期、版本及最近 7 天的运行日期和功能使用标记。不会发送笔记、截图、曲名或对话内容。服务器保留明细 90 天。关闭即停止上报并清除本机记录。")
+                }
+            }
             Section("菜单栏") {
                 Toggle("显示 Nearpane 图标", isOn: Binding(get: { host.configuration.showsMenuBarIcon }, set: { visible in
                     Task { if await host.setShowsMenuBarIcon(visible) { menuVisibilityChanged(host.configuration.showsMenuBarIcon) } }
@@ -90,9 +109,10 @@ struct PublicBoundarySettings: View {
     var minimizeSidebar: (() -> Void)? = nil
 
     var body: some View {
-        Section("窗口") {
+        VStack(alignment: .leading, spacing: 6) {
             if showsBehaviorToggle {
-                Toggle("让其他窗口避开侧栏", isOn: Binding(get: { boundary.enabled }, set: { boundary.setEnabled($0) }))
+                PlacementSwitch("让其他窗口避开侧栏", isOn: Binding(get: { boundary.enabled }, set: { boundary.setEnabled($0) }))
+                    .frame(minHeight: 55)
                     .accessibilityIdentifier("settings-public-boundary-enabled")
             }
             if let issue = boundary.settingsIssue {

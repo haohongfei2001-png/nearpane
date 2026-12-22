@@ -33,8 +33,16 @@ struct StageManagerThumbnailObservation {
     /// Retain only the last raw read so old obstructions never accumulate.
     mutating func coalesced(_ frames: [CGRect], on displays: [CGRect]) -> [CGRect] {
         defer { previous = frames; screens = displays }
-        guard displays == screens, !previous.isEmpty, previous != frames else { return frames }
-        let missing = previous.filter { !frames.contains($0) }
+        guard !previous.isEmpty, previous != frames else { return frames }
+        // Display enumeration can change during a stage switch. Releasing
+        // every rail at once lets a panel jump over thumbnails on the
+        // unchanged screen. Never carry stale geometry onto a moved display.
+        let unchanged = displays.filter { screens.contains($0) }
+        let missing = previous.filter { old in
+            !frames.contains(old) && unchanged.contains { screen in
+                screen.contains(CGPoint(x: old.midX, y: old.midY))
+            }
+        }
         return missing.isEmpty ? frames : (frames + missing).sorted(by: Self.precedes)
     }
 

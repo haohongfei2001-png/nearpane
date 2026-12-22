@@ -20,7 +20,7 @@ struct FullscreenUnavailableTests {
         let panels = DisplayPanels(host: host, primary: primary, domains: domains, present: { _ in })
         defer { panels.stop(); primary.close(); host.stop() }
         await host.start()
-        try #require(domains.installLyricsVerificationState("paused"))
+        try #require(domains.installLyricsVerificationState("playing"))
         let session = try #require(domains.lyricsVerificationSessionID)
         let model = domains.lyricsVerificationModelIdentity
         await host.refreshDesktop()
@@ -39,7 +39,7 @@ struct FullscreenUnavailableTests {
             #expect(domains.lyricsVerificationHeight > 0)
             #expect(domains.lyricsVerificationSessionID == session)
             #expect(domains.lyricsVerificationModelIdentity == model)
-            #expect(domains.lyricsVerificationPlaybackState == "paused")
+            #expect(domains.lyricsVerificationPlaybackState == "playing")
             #expect(!domains.lyricsVerificationOwnsSession)
         }
         panels.stop(); primary.close(); host.stop()

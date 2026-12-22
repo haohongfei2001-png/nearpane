@@ -62,6 +62,9 @@
 +        else if session.isActive { presentPanels(); refreshSelectionTarget() }
 @@ -174,0 +202 @@
 +        windowHighlightTask?.cancel(); windowHighlightTask = nil
+@@ -181 +209 @@
+-        cachedWindows.removeAll(); lastWindowRefresh = -.infinity
++        cachedWindows.removeAll(); lastWindowRefresh = -.infinity; lastConflictingHitRefresh = -.infinity
 @@ -213,5 +241,7 @@
 -            panel.selectionView.onDrag = { [weak self] point in
 -                guard let self, self.session.id == sessionID else { return }; self.pointerDragged(to: point)
@@ -75,9 +78,7 @@
 +            panel.selectionView.onUp = { [weak self] point, modifiers, translating in
 +                guard let self, self.session.id == sessionID else { return }
 +                self.pointerUp(at: point, modifiers: modifiers, translating: translating)
-@@ -241,0 +272 @@
-+        let old = highlightedRect
-@@ -243,9 +274,36 @@
+@@ -243,9 +273,29 @@
 -        for panel in panels {
 -            panel.selectionView.targetRect = rect.map { $0.offsetBy(dx: -panel.frame.minX, dy: -panel.frame.minY) }
 -            panel.selectionView.needsDisplay = true
@@ -92,14 +93,7 @@
 +        for (index, panel) in panels.enumerated() {
 +            let view = panel.selectionView
 +            let local = rect.map { $0.offsetBy(dx: -panel.frame.minX, dy: -panel.frame.minY) }
-+            let wasLabel = view.showsSize
-+            view.showsSize = index == label
-+            view.targetRect = local
-+            // Starting or ending the highlight changes the tint on every
-+            // screen. During movement keep untouched displays out of redraw.
-+            if let old, let rect, !wasLabel, !view.showsSize,
-+               !old.intersects(panel.frame), !rect.intersects(panel.frame) { continue }
-+            view.needsDisplay = true
++            view.updateHighlight(local, showsSize: index == label)
 +        }
 +    }
 +
@@ -123,7 +117,7 @@
 +    @discardableResult private func refreshWindowCache(force: Bool = false) -> Bool {
 +        let now = windowUptime()
 +        guard force || now - lastWindowRefresh > 0.08 else { return false }
-@@ -253,4 +311,18 @@
+@@ -253,4 +303,20 @@
 -    }
 -
 -    private func window(at point: CGPoint, force: Bool = false) -> InteractiveScreenshotWindow? {
@@ -134,28 +128,43 @@
 +    func window(at point: CGPoint, force: Bool = false) -> InteractiveScreenshotWindow? {
 +        let refreshed = refreshWindowCache(force: force)
 +        if let windowHit {
-+            guard let id = windowHit(point),
-+                  let cached = cachedWindows.first(where: { $0.id == id }) else { return nil }
-+            if cached.rect.contains(point) { return cached }
-+            // The live native hit can enter a known window before the next
-+            // scheduled geometry refresh catches up. Recheck that identity
-+            // once per cache interval; never select through a foreign hit.
++            guard let id = windowHit(point) else { return nil }
++            let cached = cachedWindows.first { $0.id == id }
++            if let cached, cached.rect.contains(point) { return cached }
++            // A newly opened panel is absent from the previous inventory.
++            // Recheck the exact native hit once per interval. Never substitute
++            // the rectangle of a different window behind an excluded surface.
 +            let now = windowUptime()
 +            guard !refreshed, now - lastConflictingHitRefresh > 0.08 else { return nil }
 +            lastConflictingHitRefresh = now
 +            refreshWindowCache(force: true)
-+            return cachedWindows.first { $0.id == id && $0.ownerPID == cached.ownerPID && $0.rect.contains(point) }
++            guard let current = cachedWindows.first(where: { $0.id == id && $0.rect.contains(point) }),
++                  cached == nil || cached?.ownerPID == current.ownerPID else { return nil }
++            return current
 +        }
-@@ -276 +348,2 @@
+@@ -269,0 +336,3 @@
++        guard session.isActive, !interactionSuspended, !isCapturing else { return }
++        // A lost release must never pair an earlier press with this click.
++        gesture = nil
+@@ -271,2 +340,3 @@
+-        guard session.isActive, !interactionSuspended, !isCapturing,
+-              let display = currentDisplays.first(where: { $0.frame.contains(point) }) else { return }
++        guard let display = currentDisplays.first(where: { $0.frame.contains(point) }) else {
++            setHighlight(nil); return
++        }
+@@ -274 +344 @@
+-        guard session.mode != .window || targetWindow != nil else { return }
++        guard session.mode != .window || targetWindow != nil else { setHighlight(nil); return }
+@@ -276 +346,2 @@
 -                          display: display, window: targetWindow, topology: currentDisplays)
 +                          display: display, window: targetWindow, topology: currentDisplays,
 +                          region: session.mode == .region ? InteractiveScreenshotRegionDrag(start: point) : nil)
-@@ -281,2 +354,2 @@
+@@ -281,2 +352,2 @@
 -    func pointerDragged(to point: CGPoint) {
 -        guard let gesture, gesture.revision == session.selectionRevision,
 +    func pointerDragged(to point: CGPoint, modifiers: NSEvent.ModifierFlags = [], translating: Bool = false) {
 +        guard var gesture, gesture.revision == session.selectionRevision,
-@@ -288,4 +361,7 @@
+@@ -288,4 +359,7 @@
 -        setHighlight(InteractiveScreenshotGeometry.dragRect(from: gesture.start, to: point, displays: currentDisplays))
 -    }
 -
@@ -167,16 +176,16 @@
 +    }
 +
 +    func pointerUp(at point: CGPoint, modifiers: NSEvent.ModifierFlags = [], translating: Bool = false) {
-@@ -300,0 +377 @@
+@@ -300,0 +375 @@
 +        var selectedWindow = selected.window
-@@ -303 +380,5 @@
+@@ -303 +378,5 @@
 -            guard let region = InteractiveScreenshotGeometry.dragRect(from: selected.start, to: point, displays: currentDisplays) else { setHighlight(nil); return }
 +            // Commit the adjusted rectangle, not a new rectangle reconstructed
 +            // from the initial press. The final mouse event may carry a delta.
 +            guard var selection = selected.region else { setHighlight(nil); return }
 +            selection.update(to: point, modifiers: modifiers, translating: translating, displays: currentDisplays)
 +            guard let region = selection.rect(displays: currentDisplays) else { setHighlight(nil); return }
-@@ -308,2 +389,5 @@
+@@ -308,2 +387,5 @@
 -                  current == original else { setHighlight(nil); return }
 -            rect = original.rect
 +                  current.id == original.id, current.ownerPID == original.ownerPID else { setHighlight(nil); return }
@@ -184,7 +193,7 @@
 +            // current bounds, never substitute the first window of its app.
 +            selectedWindow = current
 +            rect = current.rect
-@@ -315,2 +399,10 @@
+@@ -315,2 +397,10 @@
 -        let involved = [selected.display] + currentDisplays.filter { $0.id != selected.display.id && $0.frame.intersects(rect) }
 -        guard let reference = involved.first else { onError?(.noDisplay); return }
 +        let overlapping = currentDisplays.filter {
@@ -197,10 +206,10 @@
 +            onError?(.noDisplay); return
 +        }
 +        let involved = [reference] + overlapping.filter { $0.id != reference.id }
-@@ -321 +413 @@
+@@ -321 +411 @@
 -            window: selected.window, topology: currentDisplays))
 +            window: selectedWindow, topology: currentDisplays))
-@@ -327 +419,6 @@
+@@ -327 +417,6 @@
 -        setHighlight(nil)
 +        // A backend that excludes this process keeps selection feedback and
 +        // its cancel control visible while obtaining the original pixels.
@@ -208,10 +217,10 @@
 +        // have moved since mouse-down. Keep the visible selection on the exact
 +        // committed rectangle, not the last intermediate highlight.
 +        setHighlight(capturer.excludesHostWindows ? target.rect : nil)
-@@ -343 +440 @@
+@@ -343 +438 @@
 -                try self.validateTarget(request.target)
 +                _ = try self.resolveTarget(request.target)
-@@ -351,2 +448,12 @@
+@@ -351,2 +446,12 @@
 -                try self.validateTarget(request.target)
 -                let file = try await self.capturer.capture(request, outputDirectory: self.outputDirectory)
 +                // A native window capture follows its window ID. Resolve that
@@ -226,7 +235,7 @@
 +                }
 +                let file = try await self.capturer.capture(exposure, outputDirectory: self.outputDirectory)
 +                defer { file.pendingOutput?.discardUnlessAcknowledged() }
-@@ -355 +462,9 @@
+@@ -355 +460,9 @@
 -                try self.validateTarget(request.target)
 +                // A completed PNG remains valid if its window closes after
 +                // exposure. Only an observed reuse by another process makes
@@ -237,12 +246,12 @@
 +                   current.ownerPID != selected.ownerPID {
 +                    throw InteractiveScreenshotError.selectedWindowUnavailable
 +                }
-@@ -363,2 +478,2 @@
+@@ -363,2 +476,2 @@
 -                    mode: request.mode, rect: request.target.rect, displayID: request.target.displays[0].id,
 -                    displayIDs: request.target.displays.map(\.id), windowID: request.target.window?.id,
 +                    mode: request.mode, rect: target.rect, displayID: target.displays[0].id,
 +                    displayIDs: target.displays.map(\.id), windowID: target.window?.id,
-@@ -367,2 +482,6 @@
+@@ -367,2 +480,6 @@
 -                self.onCapture?(result)
 -                if self.session.isActive && !self.interactionSuspended { self.presentPanels() }
 +                guard let onCapture = self.onCapture else { return }
@@ -251,7 +260,7 @@
 +                // provisional file; cancellation afterward retains this result.
 +                try file.pendingOutput?.acknowledge()
 +                onCapture(result)
-@@ -376,6 +495,5 @@
+@@ -376,6 +493,5 @@
 -                if self.session.isActive && !self.interactionSuspended { self.presentPanels() }
 -            }
 -        }
@@ -263,7 +272,7 @@
 +    }
 +
 +    private func resolveTarget(_ target: InteractiveScreenshotTarget) throws -> InteractiveScreenshotTarget {
-@@ -389,5 +507,17 @@
+@@ -389,5 +505,17 @@
 -        if let selected = target.window {
 -            guard windows().contains(selected) else {
 -                throw InteractiveScreenshotError.selectedWindowUnavailable
@@ -286,20 +295,20 @@
 +        return InteractiveScreenshotTarget(rect: current.rect,
 +            quartzRect: InteractiveScreenshotGeometry.quartzRect(fromAppKit: current.rect, primaryScreenTop: top),
 +            displays: involved, window: current, topology: currentDisplays)
-@@ -397 +527,4 @@
+@@ -397 +525,4 @@
 -        guard presentsPanels else { return [] }
 +        // ScreenCaptureKit excludes the host application, and its window path
 +        // captures only the selected window. Withdrawing our own overlays here
 +        // causes visible flashing and compositor waits without changing pixels.
 +        guard presentsPanels, !capturer.excludesHostWindows else { return [] }
-@@ -400 +533,2 @@
+@@ -400 +531,2 @@
 -        if request.mode != .window {
 +        let hideHost = request.mode != .window
 +        if hideHost {
-@@ -410 +544 @@
+@@ -410 +542 @@
 -        if request.mode != .window { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
 +        if hideHost { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
-@@ -443,0 +578,21 @@
+@@ -443,0 +576,21 @@
 +        refreshSelectionTarget()
 +    }
 +
@@ -321,7 +330,7 @@
 +    private static func currentWindowID(at point: CGPoint) -> UInt32? {
 +        let ownWindows = Set((NSApp?.windows ?? []).map(\.windowNumber).filter { $0 > 0 })
 +        return InteractiveScreenshotWindowHit.windowID(at: point, excluding: ownWindows)
-@@ -459,14 +614,82 @@
+@@ -459,14 +612,82 @@
 -        let ownPID = ProcessInfo.processInfo.processIdentifier
 -        return info.compactMap { value in
 -            guard let id = (value[kCGWindowNumber as String] as? NSNumber)?.uint32Value,
@@ -418,28 +427,31 @@
 +
 +    private func clamp(_ value: CGFloat, _ lower: CGFloat, _ upper: CGFloat) -> CGFloat {
 +        min(upper, max(lower, value))
-@@ -486 +708,0 @@
+@@ -486 +706,0 @@
 -        level = InteractiveScreenshotController.selectionWindowLevel
-@@ -488,0 +711,3 @@
+@@ -488,0 +709,3 @@
 +        // AppKit resets a newly floating NSPanel to the floating level (3).
 +        // Assign the intended selection level after enabling that behavior.
 +        level = InteractiveScreenshotController.selectionWindowLevel
-@@ -495 +720,3 @@
+@@ -494,3 +717,6 @@
+-private final class InteractiveScreenshotSelectionView: NSView {
 -    var mode: ScreenshotMode = .window
+-    var targetRect: CGRect?
++final class InteractiveScreenshotSelectionView: NSView {
 +    var mode: ScreenshotMode = .window {
 +        didSet { if mode != oldValue { translatesRegion = false; dragPoint = nil } }
 +    }
-@@ -496,0 +724 @@
-+    var showsSize = false
-@@ -499,2 +727,2 @@
++    private var targetRect: CGRect?
++    private var badge: (frame: CGRect, text: NSAttributedString)?
+@@ -499,2 +725,2 @@
 -    var onDrag: ((CGPoint) -> Void)?
 -    var onUp: ((CGPoint) -> Void)?
 +    var onDrag: ((CGPoint, NSEvent.ModifierFlags, Bool) -> Void)?
 +    var onUp: ((CGPoint, NSEvent.ModifierFlags, Bool) -> Void)?
-@@ -502,0 +731,2 @@
+@@ -502,0 +729,2 @@
 +    private var translatesRegion = false
 +    private var dragPoint: CGPoint?
-@@ -520,2 +750,5 @@
+@@ -520,2 +748,5 @@
 -    override func resetCursorRects() { addCursorRect(bounds, cursor: mode == .region ? .crosshair : cameraCursor) }
 -    override func cursorUpdate(with event: NSEvent) { (mode == .region ? NSCursor.crosshair : cameraCursor).set() }
 +    private var selectionCursor: NSCursor {
@@ -447,7 +459,7 @@
 +    }
 +    override func resetCursorRects() { addCursorRect(bounds, cursor: selectionCursor) }
 +    override func cursorUpdate(with event: NSEvent) { selectionCursor.set() }
-@@ -524,5 +757,55 @@
+@@ -524,5 +755,90 @@
 -    override func mouseDown(with event: NSEvent) { guard event.buttonNumber == 0 else { return }; onDown?(point(event)) }
 -    override func mouseDragged(with event: NSEvent) { onDrag?(point(event)) }
 -    override func mouseUp(with event: NSEvent) { guard event.buttonNumber == 0 else { return }; onUp?(point(event)) }
@@ -508,24 +520,71 @@
 +        endPress()
 +        onCancel?()
 +    }
-@@ -536,0 +820,6 @@
++
++    // Keep the whole desktop tint stable during a drag. Only changed
++    // strips, antialiased borders and the old/new size badges need paint.
++    @discardableResult
++    func updateHighlight(_ next: CGRect?, showsSize: Bool) -> [CGRect] {
++        let previous = targetRect, oldBadge = badge?.frame
++        targetRect = next
++        badge = showsSize ? next.flatMap { sizeBadge(for: $0) } : nil
++
++        var dirty = [CGRect]()
++        func add(_ rect: CGRect) {
++            let clipped = rect.insetBy(dx: -2, dy: -2).integral.intersection(bounds)
++            if !clipped.isEmpty { dirty.append(clipped) }
++        }
++        if let previous, let next, previous.intersects(next) {
++            let span = previous.union(next)
++            func vertical(_ a: CGFloat, _ b: CGFloat) {
++                if a != b { add(CGRect(x: min(a, b), y: span.minY, width: abs(a - b), height: span.height)) }
++            }
++            func horizontal(_ a: CGFloat, _ b: CGFloat) {
++                if a != b { add(CGRect(x: span.minX, y: min(a, b), width: span.width, height: abs(a - b))) }
++            }
++            vertical(previous.minX, next.minX)
++            vertical(previous.maxX, next.maxX)
++            horizontal(previous.minY, next.minY)
++            horizontal(previous.maxY, next.maxY)
++        } else {
++            if let previous { add(previous) }
++            if let next { add(next) }
++        }
++        if let oldBadge { add(oldBadge) }
++        if let badge, badge.frame != oldBadge { add(badge.frame) }
++        for rect in dirty { setNeedsDisplay(rect) }
++        return dirty
++    }
+@@ -535 +851,3 @@
+-        NSColor.black.withAlphaComponent(targetRect == nil ? 0.06 : 0.17).setFill(); dim.fill()
++        // Keep the untouched desktop at the same exposure through press,
++        // drag, cancellation, and crossings onto a neighbouring display.
++        NSColor.black.withAlphaComponent(0.17).setFill(); dim.fill()
+@@ -536,0 +855,6 @@
 +        if mode == .fullScreen {
 +            // WindowServer mouse-down hit testing skips fully transparent
 +            // pixels. Keep a neutral 8-bit-visible input surface inside the
 +            // full-display selection; capture still hides/excludes this panel.
 +            NSColor.black.withAlphaComponent(0.01).setFill(); NSBezierPath(rect: targetRect).fill()
 +        }
-@@ -538,0 +828,6 @@
+@@ -538,0 +863,6 @@
 +        // Pair a light inner edge with a single dark outer pixel so that a
 +        // white document and a dark desktop both show the exact crop.
 +        let outline = NSBezierPath(rect: targetRect.insetBy(dx: -pixel / 2, dy: -pixel / 2))
 +        outline.lineWidth = pixel
 +        NSColor.black.withAlphaComponent(0.54).setStroke()
 +        outline.stroke()
-@@ -540,0 +836,17 @@
-+        guard mode == .region, showsSize, targetRect.width > 0, targetRect.height > 0 else { return }
+@@ -540,0 +871,22 @@
++        if let badge {
++            NSColor.black.withAlphaComponent(0.78).setFill()
++            NSBezierPath(roundedRect: badge.frame, xRadius: 7, yRadius: 7).fill()
++            badge.text.draw(at: CGPoint(x: badge.frame.minX + 8, y: badge.frame.minY + 4))
++        }
++    }
++
++    private func sizeBadge(for targetRect: CGRect) -> (frame: CGRect, text: NSAttributedString)? {
 +        let visible = targetRect.intersection(bounds)
-+        guard !visible.isEmpty else { return }
++        guard mode == .region, !visible.isEmpty else { return nil }
 +        // A spanning selection has one label. Report logical points, since
 +        // differently scaled displays do not share a single pixel grid.
 +        let label = NSAttributedString(string: "\(Int(targetRect.width.rounded())) × \(Int(targetRect.height.rounded())) pt",
@@ -537,6 +596,4 @@
 +        let below = visible.minY - h - 8
 +        let y = below >= 6 ? below : min(visible.maxY + 8, bounds.maxY - h - 6)
 +        let badge = CGRect(x: round(x), y: round(y), width: w, height: h)
-+        NSColor.black.withAlphaComponent(0.78).setFill()
-+        NSBezierPath(roundedRect: badge, xRadius: 7, yRadius: 7).fill()
-+        label.draw(at: CGPoint(x: badge.minX + 8, y: badge.minY + 4))
++        return (badge, label)

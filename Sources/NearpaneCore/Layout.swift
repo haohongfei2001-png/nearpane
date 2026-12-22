@@ -152,7 +152,6 @@ public enum LayoutComposer {
         let imageOnly = trayImageCount != nil
         let emptyTrayHeight = imageOnly ? 0 : WorkbenchVisualPolicy.emptyTrayHeight
         let trayHeight = captureControls + (trayRows <= 0 ? emptyTrayHeight : (trayRows > 1 ? 144 : 76)) + feedbackHeight
-        let fileHeight = (fileRows == 0 ? WorkbenchVisualPolicy.emptyTrayHeight : (fileRows > 1 ? 144 : 76)) + max(0, fileFeedbackHeight.isFinite ? fileFeedbackHeight : 0)
         let hasTools = [.full, .compact, .toolsOnly, .voiceOnly, .trayOnly].contains(content)
         let hasAuxiliaryTools = content == .full || content == .toolsOnly
         let hasWindows = (content == .full || content == .spacesOnly) && spaceCount > 0
@@ -184,7 +183,6 @@ public enum LayoutComposer {
                     : 144
             case BuiltinCatalog.screenshots where hasTools && trayEnabled && content != .voiceOnly:
                 length = horizontal ? WorkbenchVisualPolicy.horizontalScreenshotWidth : trayHeight
-            case BuiltinCatalog.files where hasAuxiliaryTools: length = horizontal ? 216 : fileHeight
             case BuiltinCatalog.tasks where hasAuxiliaryTools: length = horizontal ? 224 : 160
             case BuiltinCatalog.lyrics where hasAuxiliaryTools:
                 if lyricsHeight.isFinite && lyricsHeight > 0 {
@@ -228,7 +226,6 @@ public enum LayoutComposer {
             reduce(BuiltinCatalog.voice, to: horizontal ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : voiceMinimum)
             reduce(BuiltinCatalog.memo, to: horizontal ? 160 : notesMinimum)
             reduce(BuiltinCatalog.tasks, to: horizontal ? 160 : 88)
-            reduce(BuiltinCatalog.files, to: horizontal ? 160 : min(fileHeight, 76))
             if !horizontal {
                 let minimumScreenshot = captureControls + (trayRows > 0 ? 76 : emptyTrayHeight) + feedbackHeight
                 reduce(BuiltinCatalog.screenshots, to: min(trayHeight, minimumScreenshot))
@@ -251,10 +248,8 @@ public enum LayoutComposer {
             let screenshotHeight = trayImageCount.map {
                 WorkbenchVisualPolicy.horizontalScreenshotHeight(images: $0, available: screenshotAvailable)
             } ?? WorkbenchVisualPolicy.horizontalScreenshotHeight(rows: trayRows, available: screenshotAvailable)
-            let compactHeight = id == BuiltinCatalog.screenshots
-                ? (horizontal ? screenshotHeight + feedbackHeight + captureControls : trayHeight) : fileHeight
-            let cardHeight = horizontal && [BuiltinCatalog.screenshots, BuiltinCatalog.files].contains(id)
-                ? min(h, compactHeight) : h
+            let cardHeight = horizontal && id == BuiltinCatalog.screenshots
+                ? min(h, screenshotHeight + feedbackHeight + captureControls) : h
             frames[id] = horizontal
                 ? .init(x: position, y: selectedEdge == .bottom ? h - cardHeight : 0,
                         width: length, height: cardHeight)

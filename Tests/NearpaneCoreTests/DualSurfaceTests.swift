@@ -102,7 +102,7 @@ struct DualSurfaceTests {
 
     @Test func currentOverflowButtonGetsItsOwnCellOnEveryEdgeWithoutMovingTheDomainWhenMoreOpens() throws {
         let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.memo,
-                   BuiltinCatalog.clock, BuiltinCatalog.files, BuiltinCatalog.tasks]
+                   BuiltinCatalog.clock, BuiltinCatalog.calendar, BuiltinCatalog.tasks]
         for edge in SurfaceEdge.allCases {
             func make(_ more: Bool) -> DualSurfaceLayout {
                 DualSurfaceLayout(width: edge.isHorizontal ? 1000 : 168,
@@ -123,7 +123,7 @@ struct DualSurfaceTests {
     }
 
     @Test func currentOverflowButtonKeepsCaptureCancellationAndFullscreenSizingIntact() throws {
-        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files,
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.calendar,
                    BuiltinCatalog.memo, BuiltinCatalog.clock, BuiltinCatalog.tasks]
         let layout = DualSurfaceLayout(width: 168, height: 800, enabledModuleIDs: ids,
             favoriteButtonCount: 4, activeModuleID: BuiltinCatalog.clock,
@@ -139,8 +139,8 @@ struct DualSurfaceTests {
         let fullscreen = try #require(FullscreenWorkspaceLayout(on: screen, settings: settings,
             enabledModuleIDs: ids, activeModuleID: BuiltinCatalog.clock, favoriteButtonCount: 4,
             showsActiveOverflowButton: true, captureSessionActive: true, usesDualSurface: true))
-        #expect(fullscreen.content.buttonBoard == SurfaceRect(width: 240, height: 188))
-        #expect(fullscreen.content.frame(for: BuiltinCatalog.clock)?.y == 196)
+        #expect(fullscreen.content.buttonBoard == SurfaceRect(width: 240, height: 128))
+        #expect(fullscreen.content.frame(for: BuiltinCatalog.clock)?.y == 136)
     }
 
     @Test func disabledSelectionIsReconciledWithoutReplayingAutomaticEvents() {
@@ -176,7 +176,7 @@ struct DualSurfaceTests {
 
     @Test func upToFiveDomainsAreDirectWithoutChangingSavedChoicesOrRequiringMore() {
         let ids = [BuiltinCatalog.tasks, BuiltinCatalog.screenshots, BuiltinCatalog.memo,
-                   BuiltinCatalog.files, BuiltinCatalog.lyrics]
+                   BuiltinCatalog.calendar, BuiltinCatalog.clock]
         let preferences = ids.map { ModulePreference(id: $0, enabled: true, pinned: $0 == BuiltinCatalog.memo) }
         for count in 1...5 {
             let available = Array(preferences.prefix(count))
@@ -195,7 +195,7 @@ struct DualSurfaceTests {
     }
 
     @Test func fiveDirectDomainsRetainNormalGeometryOnEveryEdgeAndFullscreen() throws {
-        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.lyrics,
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.calendar, BuiltinCatalog.clock,
                    BuiltinCatalog.memo, BuiltinCatalog.tasks]
         // Five 56 pt targets with four 4 pt gaps and two 6 pt insets first fit at 308 pt.
         for (width, boardHeight, contentY) in [(220.0, 128.0, 136.0), (240, 128, 136),
@@ -224,6 +224,11 @@ struct DualSurfaceTests {
             buttonBoardExpanded: true, usesDualSurface: true))
         #expect(fullscreen.content.buttonBoard?.height == 128)
         #expect(fullscreen.content.overflowBoard == nil)
+        let automatic = try #require(FullscreenWorkspaceLayout(on: screen, settings: .init(),
+            enabledModuleIDs: ids.map { $0 == BuiltinCatalog.clock ? BuiltinCatalog.lyrics : $0 },
+            lyricsHeight: 192, favoriteButtonCount: 4, usesDualSurface: true))
+        #expect(automatic.content.buttonBoard == SurfaceRect(width: 240, height: 68))
+        #expect(automatic.content.frame(for: BuiltinCatalog.lyrics)?.y == 76)
     }
 
     @Test func droppingToFiveClosesMoreWithoutLosingTheActiveDomainOrSavedFavorites() {
@@ -244,15 +249,26 @@ struct DualSurfaceTests {
     }
 
     @Test func directEntryCapacityUsesTheDomainsAvailableOnEachSurface() {
-        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.memo,
-                   BuiltinCatalog.tasks, BuiltinCatalog.lyrics, BuiltinCatalog.desktop]
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.calendar, BuiltinCatalog.memo,
+                   BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.desktop]
         let preferences = ids.enumerated().map { ModulePreference(id: $0.element, enabled: true, pinned: $0.offset < 4) }
         #expect(DualSurfacePolicy.favorites(preferences).count == 4)
         #expect(DualSurfacePolicy.favorites(preferences, fullscreen: true).map(\.id) == Array(ids.prefix(5)))
         #expect(DualSurfacePolicy.favorites(preferences, content: .toolsOnly).map(\.id) == Array(ids.prefix(5)))
     }
 
-    @Test func fiveDomainUpgradeAndRestartPreserveTheStoredOrderAndFavorites() async {
+    @Test func playingContentNeverCompetesForButtonsOrPins() {
+        let tools = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.screenshots, BuiltinCatalog.clock]
+        let saved = ([BuiltinCatalog.lyrics, BuiltinCatalog.files] + tools).map {
+            ModulePreference(id: $0, enabled: true, pinned: true)
+        }
+        #expect(DualSurfacePolicy.normalizedFavorites(saved) == saved)
+        #expect(DualSurfacePolicy.buttons(saved).map(\.id) == tools)
+        #expect(DualSurfacePolicy.favorites(saved).map(\.id) == tools)
+        #expect(DualSurfacePolicy.activeOverflowModuleID(saved, activeModuleID: BuiltinCatalog.lyrics) == nil)
+    }
+
+    @Test func upgradeRetainsPreferencesWithoutReactivatingTheRetiredFileBoard() async {
         let ids = [BuiltinCatalog.tasks, BuiltinCatalog.screenshots, BuiltinCatalog.memo,
                    BuiltinCatalog.files, BuiltinCatalog.lyrics]
         var configuration = HostConfiguration()
@@ -262,10 +278,39 @@ struct DualSurfaceTests {
             let host = HostSession(store: store, includeSampleModules: false,
                 coreFactories: [BuiltinCatalog.lyrics: { SampleModule(message: "") }], publicRelease: true)
             await host.start()
-            #expect(host.registry.preferences == configuration.modules)
-            #expect(DualSurfacePolicy.favorites(host.registry.preferences).map(\.id) == ids)
+            #expect(host.registry.preferences == configuration.modules.filter { $0.id != BuiltinCatalog.files })
+            #expect(store.value.modules == configuration.modules)
             host.stop()
         }
+    }
+
+    @Test func retiredWorkspaceNeverFallsBackToASampleCard() {
+        let retired = DualSurfaceLayout(width: 240, height: 720,
+            enabledModuleIDs: [BuiltinCatalog.files], favoriteButtonCount: 1,
+            activeModuleID: BuiltinCatalog.files, fileRows: 2, fileFeedbackHeight: 40)
+        #expect(retired.buttonBoard == nil && retired.activeModuleID == nil)
+        #expect(retired.width == 0 && retired.height == 0)
+        let direct = LayoutComposer.compose(width: 240, height: 720, pinnedCount: 0,
+            expanded: false, settings: .init(), content: .toolsOnly, fileRows: 2,
+            toolOrder: [BuiltinCatalog.files])
+        #expect(direct.frame(for: BuiltinCatalog.files) == nil)
+    }
+
+    @Test func automaticPlaybackDoesNotReserveAnInvisibleButtonOrGap() throws {
+        for edge in SurfaceEdge.allCases {
+            let width = edge.isHorizontal ? 960.0 : 240.0
+            let height = edge.isHorizontal ? 192.0 : 760.0
+            let layout = DualSurfaceLayout(width: width, height: height, enabledModuleIDs: [],
+                favoriteButtonCount: 0, activeModuleID: BuiltinCatalog.lyrics, lyricsHeight: 192,
+                edge: edge, viewport: .init(width: width, height: height))
+            let song = try #require(layout.content.frame(for: BuiltinCatalog.lyrics))
+            #expect(layout.buttonBoard == nil && layout.overflowBoard == nil)
+            #expect(song.x == 0 && song.y == 0)
+            #expect(song.width == layout.width && song.height == layout.height)
+        }
+        let idle = DualSurfaceLayout(width: 240, height: 760, enabledModuleIDs: [],
+            favoriteButtonCount: 0, activeModuleID: BuiltinCatalog.lyrics, lyricsHeight: 0)
+        #expect(idle.activeModuleID == nil && idle.height == 0)
     }
 
     @Test func largerCatalogPreservesFourSavedFavoritesAndMore() {
@@ -333,7 +378,7 @@ struct DualSurfaceTests {
 
     @Test func favoriteReplacementPersistsOnceAndKeepsAllModuleInstances() async throws {
         var configuration = HostConfiguration()
-        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files,
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.desktop,
                    BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock]
         configuration.modules = ids.enumerated().map {
             .init(id: $0.element, enabled: true, pinned: $0.offset < 4)
@@ -351,7 +396,7 @@ struct DualSurfaceTests {
         #expect(host.registry.preferences.map(\.id) == before.map(\.id))
         #expect(host.registry.preferences.map(\.enabled) == before.map(\.enabled))
         #expect(DualSurfacePolicy.favorites(host.registry.preferences).map(\.id)
-            == [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.tasks])
+            == [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.desktop, BuiltinCatalog.tasks])
         #expect(host.bus.moduleSnapshots.mapValues(\.instanceID) == instances)
         #expect(host.registry.states == states)
         let restarted = HostSession(store: store, includeSampleModules: false)
@@ -382,7 +427,7 @@ struct DualSurfaceTests {
     }
 
     @Test func oneSharedCompositionRetainsDomainGeometryWhenMoreCoversTheBoard() throws {
-        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files,
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.calendar,
                    BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.lyrics]
         for edge in SurfaceEdge.allCases {
             func make(_ more: Bool) -> DualSurfaceLayout {
@@ -431,14 +476,14 @@ struct DualSurfaceTests {
     }
 
     @Test func captureCancelGetsAFullGridCellOutsideItsDomainAndInsideMore() throws {
-        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files,
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.calendar,
                    BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.lyrics,
                    BuiltinCatalog.desktop]
         let layout = DualSurfaceLayout(width: 240, height: 800,
             enabledModuleIDs: ids, favoriteButtonCount: 2, activeModuleID: BuiltinCatalog.memo,
             overflowExpanded: true, captureSessionActive: true)
-        #expect(layout.buttonBoard?.height == 128) // Two favorites, more and cancel.
-        #expect(layout.overflowBoard?.height == 248) // Eight modules, collapse and cancel.
+        #expect(layout.buttonBoard?.height == 68) // Two favorites, more and cancel.
+        #expect(layout.overflowBoard?.height == 188) // Eight modules, collapse and cancel.
         #expect(try #require(layout.content.frame(for: BuiltinCatalog.memo)).height == 128)
     }
 
@@ -452,7 +497,7 @@ struct DualSurfaceTests {
     }
 
     @Test func savedNarrowThicknessFitsNormalButtonsAndKeepsCaptureCancelInTheGrid() throws {
-        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files,
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.calendar,
                    BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.lyrics,
                    BuiltinCatalog.desktop]
         #expect(DualSurfacePolicy.buttonBoardTracks(horizontal: false, thickness: 168) == 2)
@@ -486,7 +531,7 @@ struct DualSurfaceTests {
     }
 
     @Test func overflowKeepsTheClosedViewportSizeAvailableForNativeAnchoring() {
-        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files,
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.calendar,
                    BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.lyrics,
                    BuiltinCatalog.desktop]
         func make(_ expanded: Bool) -> DualSurfaceLayout {

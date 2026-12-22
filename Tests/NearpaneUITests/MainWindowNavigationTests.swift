@@ -84,10 +84,23 @@ import NearpaneCore
         #expect(navigation.page == .permissions)
         navigation.showModuleContent(BuiltinCatalog.screenshots)
         #expect(navigation.page == .screenshotArchive)
-        navigation.showModuleContent(BuiltinCatalog.files)
-        #expect(navigation.page == .fileArchive)
         navigation.showModuleContent(BuiltinCatalog.lyrics)
         #expect(navigation.lyricsPage == "fullLyrics")
+    }
+
+    @Test func retiredFileBookmarkFallsBackWithoutRestoringTheRetiredPage() throws {
+        let name = "NearpaneRetiredBookmark-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set("fileArchive", forKey: "NearpaneLastLibraryPage")
+        let navigation = SettingsNavigation(defaults: defaults)
+        #expect(SettingsPage(rawValue: "fileArchive") == nil)
+        #expect(SettingsPage(rawValue: "files") == nil)
+        #expect(navigation.page == .memoArchive)
+        navigation.prepareFirstOpen(currentModuleID: BuiltinCatalog.tasks)
+        #expect(navigation.page == .tasksArchive)
+        #expect(defaults.string(forKey: "NearpaneLastLibraryPage") == "tasksArchive")
+        #expect(!navigation.canGoBack)
     }
 
     @Test func lastContentDestinationSurvivesReopeningTheApplication() throws {
@@ -95,27 +108,27 @@ import NearpaneCore
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let first = SettingsNavigation(defaults: defaults)
-        first.showFileArchive()
+        first.showScreenshotArchive()
         first.showGeneral()
         let reopened = SettingsNavigation(defaults: defaults)
         reopened.prepareFirstOpen(currentModuleID: BuiltinCatalog.memo)
-        #expect(reopened.page == .fileArchive)
+        #expect(reopened.page == .screenshotArchive)
         reopened.recoverUnavailableDestination(availablePages: [.memoArchive, .general])
         #expect(reopened.page == .memoArchive)
-        #expect(defaults.string(forKey: "NearpaneLastLibraryPage") == "fileArchive")
+        #expect(defaults.string(forKey: "NearpaneLastLibraryPage") == "screenshotArchive")
     }
 
     @Test func emptyLibraryNeverRedirectsToSettingsAndRetainsTheUsersLastPage() {
         let navigation = SettingsNavigation()
-        navigation.showFileArchive()
+        navigation.showScreenshotArchive()
         for _ in 0..<2 {
             navigation.showGeneral()
             navigation.select(.library)
             navigation.recoverUnavailableDestination(availablePages: [.general, .modules])
             #expect(navigation.section == .library)
         }
-        navigation.recoverUnavailableDestination(availablePages: [.general, .modules, .fileArchive])
-        #expect(navigation.page == .fileArchive)
+        navigation.recoverUnavailableDestination(availablePages: [.general, .modules, .screenshotArchive])
+        #expect(navigation.page == .screenshotArchive)
     }
 
     @Test func allSpacesEntriesShareTheModuleParent() {

@@ -16,10 +16,10 @@ public struct EdgeSurfaceView: View {
     @ViewState private var localDomainSelection = DualSurfaceSelection()
     @ViewState private var localNotebookEditorSession = NotebookTextEditor.Session()
     @ViewState private var localTaskBoardSession = TaskBoardSession()
-    #if canImport(NearpaneTray)
+    #if NEARPANE_LEGACY_FILES && canImport(NearpaneTray)
     @ViewState private var localFileBoardSession = FileBoardSession()
-    #endif
     @ViewState private var fileDropTargeted = false
+    #endif
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     public init(host: HostSession, modules: EmbeddedModules? = nil,
@@ -38,7 +38,9 @@ public struct EdgeSurfaceView: View {
     private var eligiblePreferences: [ModulePreference] {
         DualSurfacePolicy.enabled(host.registry.preferences, content: content,
                                   fullscreen: display?.isFullscreenPresentation == true)
-            .filter { preference in host.registry.manifests.contains { $0.id == preference.id } }
+            .filter { preference in
+                preference.id != BuiltinCatalog.lyrics && host.registry.manifests.contains { $0.id == preference.id }
+            }
     }
     private var favoriteDomainIDs: Set<String> {
         Set(DualSurfacePolicy.favorites(eligiblePreferences).map(\.id))
@@ -59,6 +61,7 @@ public struct EdgeSurfaceView: View {
                                preservingIntent revision: UInt64? = nil) -> Bool {
         guard eligiblePreferences.contains(where: { $0.id == id }),
               !ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation) else { return false }
+        #if NEARPANE_LEGACY_FILES && canImport(NearpaneTray)
         if automatic {
             guard !host.configuration.surfaceHidden, display?.interactionVisible != false else { return false }
             let editor = display?.notebookEditorSession ?? localNotebookEditorSession
@@ -69,11 +72,12 @@ public struct EdgeSurfaceView: View {
             return domainSelection.presentAutomatically(id, favoriteIDs: favoriteDomainIDs,
                 interactionInProgress: busy, preservingIntent: revision)
         }
+        #endif
         domainSelection.selectManually(id, favoriteIDs: favoriteDomainIDs)
         return true
     }
 
-    #if canImport(NearpaneTray)
+    #if NEARPANE_LEGACY_FILES && canImport(NearpaneTray)
     private func acceptFileDrop(_ providers: [NSItemProvider]) -> Bool {
         let filesEnabled = eligiblePreferences.contains { $0.id == BuiltinCatalog.files }
         guard filesEnabled, let files = modules?.fileTray else { return false }
@@ -104,7 +108,9 @@ public struct EdgeSurfaceView: View {
         return host.panelPresentationSettings(on: id)
     }
     private var innerMaterialStrength: Double {
-        SurfaceGlassLevels(settings.glass, dark: scheme == .dark, reduceTransparency: reduceTransparency).innerMaterial
+        let look = host.configuration.paneAppearance
+        return SurfaceGlassLevels(settings.glass, dark: (look.scheme ?? scheme) == .dark,
+                                  reduceTransparency: reduceTransparency || look.opaque).innerMaterial
     }
     private var selectedEdge: SurfaceEdge { display?.presentationEdge ?? settings.edge ?? host.configuration.edge }
 
@@ -133,6 +139,7 @@ public struct EdgeSurfaceView: View {
         }
         .scrollIndicators(.never)
         .productAccent(host.configuration.accent)
+        .paneAppearance(host.configuration.paneAppearance)
         .nativeVerificationAccessibility()
     }
 
@@ -199,7 +206,9 @@ public struct EdgeSurfaceView: View {
         }
         .onChange(of: host.registry.preferences) { _, preferences in
             display?.boardChanged?()
-            domainSelection.reconcile(availableModuleIDs: Set(preferences.filter(\.enabled).map(\.id)))
+            domainSelection.reconcile(availableModuleIDs: Set(preferences.filter {
+                $0.enabled && $0.id != BuiltinCatalog.lyrics
+            }.map(\.id)))
         }
         .onChange(of: selectedModuleNeedsRecovery, initial: true) { _, needsRecovery in
             if needsRecovery {
@@ -219,21 +228,18 @@ public struct EdgeSurfaceView: View {
             if next == BuiltinCatalog.screenshots { Task { await modules?.tray.prepareCaptureDomain() } }
             #endif
             updateDesktopExposure(activeID: next)
-            if old != next { display?.selectionChanged?(next) }
+            // Automatic music must not become a saved fullscreen tool. A
+            // manual tool giving way to it counts as closing that tool.
+            if old != next { display?.selectionChanged?(next == BuiltinCatalog.lyrics ? nil : next) }
         }
         .onChange(of: display?.interactionVisible) { _, _ in updateDesktopExposure(activeID: activeID) }
-        .onChange(of: modules?.lyricsHeight ?? 0) { old, next in
-            // The primary session receives the real playback event
-            // before Host startup; secondary surfaces keep local choices.
-            if display?.secondary == true, next > 0, old <= 0 {
-                presentDomain(BuiltinCatalog.lyrics, automatic: true)
-            }
-            if next <= 0 { domainSelection.endAutomaticPresentation(BuiltinCatalog.lyrics) }
-        }
-        #if canImport(NearpaneTray)
+        #if NEARPANE_LEGACY_FILES && canImport(NearpaneTray)
         .onChange(of: modules?.fileTray.importedFilesRevision ?? 0) { old, next in
             if next != old { presentDomain(BuiltinCatalog.files, automatic: true) }
         }
+        .onDrop(of: [.fileURL], isTargeted: $fileDropTargeted, perform: acceptFileDrop)
+        #endif
+        #if canImport(NearpaneTray)
         .onChange(of: captureActive, initial: true) { old, active in
             if old != active { display?.boardChanged?() }
             if active {
@@ -244,7 +250,6 @@ public struct EdgeSurfaceView: View {
                 }
             }
         }
-        .onDrop(of: [.fileURL], isTargeted: $fileDropTargeted, perform: acceptFileDrop)
         #endif
     }
 
@@ -276,7 +281,7 @@ public struct EdgeSurfaceView: View {
                 let viewport = composition.workspaceViewport ?? rect
                 workspaceViewport(id: id, layout: layout, rect: rect, viewport: viewport)
                     .background(alignment: .topLeading) {
-                        DomainWorkspaceInteraction(active: !showsOverflow && !domainSelection.manuallySelected) {
+                        DomainWorkspaceInteraction(active: id != BuiltinCatalog.lyrics && !showsOverflow && !domainSelection.manuallySelected) {
                             domainSelection.adoptCurrentDomain(id)
                         }
                         .frame(width: rect.width, height: rect.height)
@@ -295,7 +300,9 @@ public struct EdgeSurfaceView: View {
                     edge: selectorEdge, thickness: selectorEdge.isHorizontal ? rect.height : rect.width,
                     settings: settings, modules: modules,
                     captureSessionActive: captureActive,
+                    showsDotShortcut: composition.showsDotShortcut,
                     keyAlignment: composition.column == nil ? .top : columnKeyAlignment)
+                    .modifier(ColumnDragHint(enabled: composition.column != nil))
                     .place(in: rect)
                     .opacity(showsOverflow ? 0 : 1)
                     .allowsHitTesting(!showsOverflow)
@@ -307,18 +314,11 @@ public struct EdgeSurfaceView: View {
                 // offers a separate way back to the buttons, at the seam.
                 let seam = TrayCollapsePlacement(board: board, column: composition.column,
                                                   horizontal: layout.isHorizontal)
-                Button {
-                    guard !captureActive, domainSelection.activeModuleID == BuiltinCatalog.screenshots else { return }
+                TrayCollapseControl(symbol: seam.symbol) {
+                    guard !captureActive, domainSelection.activeModuleID == BuiltinCatalog.screenshots else { return false }
                     domainSelection.closeDomain()
-                } label: {
-                    Image(systemName: seam.symbol)
-                        .font(.system(size: 11, weight: .bold))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(Rectangle())
+                    return true
                 }
-                .buttonStyle(TrayCollapseStyle())
-                .help("收起截图板").accessibilityLabel("收起截图板")
-                .accessibilityIdentifier("tray-collapse-workspace")
                 .place(in: seam.rect)
             }
             if let rect = composition.overflowBoard {
@@ -357,6 +357,7 @@ public struct EdgeSurfaceView: View {
                     voice
                 case BuiltinCatalog.screenshots:
                     screenshots
+                #if NEARPANE_LEGACY_FILES
                 case BuiltinCatalog.files:
                     #if canImport(NearpaneTray)
                     if let files = modules?.fileTray {
@@ -367,6 +368,7 @@ public struct EdgeSurfaceView: View {
                     #else
                     EmptyView()
                     #endif
+                #endif
                 case BuiltinCatalog.tasks:
                     if let notebook = modules?.notebook {
                         TaskBoardCard(notebook: notebook, session: display?.taskBoardSession ?? localTaskBoardSession)
@@ -377,7 +379,7 @@ public struct EdgeSurfaceView: View {
                     #if canImport(NearpaneLyricsModule)
                     if let lyrics = modules?.lyrics {
                         HostLyricsCard(lyrics: lyrics, presented: display?.interactionVisible != false,
-                            onContentUse: { domainSelection.adoptCurrentDomain(BuiltinCatalog.lyrics) })
+                                       onContentUse: { host.usage.used(.music) })
                     }
                     #else
                     EmptyView()
@@ -473,7 +475,10 @@ public struct EdgeSurfaceView: View {
             // vertical workspace. Fit the same two image columns we measured.
             let edge = display?.viewport?.column ?? selectedEdge
             TraySurface(tray, left: edge == .left, settings: settings, edge: edge, showsCaptureControls: false, imagesOnly: true,
-                onContentUse: { domainSelection.adoptCurrentDomain(BuiltinCatalog.screenshots) })
+                onContentUse: {
+                    host.usage.used(.screenshot)
+                    domainSelection.adoptCurrentDomain(BuiltinCatalog.screenshots)
+                })
         } else { unavailableTray }
         #else
         unavailableTray
@@ -547,13 +552,19 @@ private extension View {
     }
 }
 
-private struct TrayCollapseStyle: ButtonStyle {
+/// A native control owns the entire seam. A small SwiftUI symbol inside
+/// the scrolling workspace did not consistently expose its AX button.
+private struct TrayCollapseControl: View {
+    let symbol: String
+    let close: () -> Bool
     @ViewState private var hovered = false
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(hovered || configuration.isPressed ? Color.primary : Color.secondary)
-            .background(Capsule().fill(Color.primary.opacity(configuration.isPressed ? 0.16 : (hovered ? 0.08 : 0))))
+
+    var body: some View {
+        NativeActionButton(symbol: symbol, label: "收起截图板", identifier: "tray-collapse-workspace",
+                           symbolSize: 11, fillsProposal: true, action: close)
+            .background(Capsule().fill(Color.primary.opacity(hovered ? 0.08 : 0)))
             .onHover { hovered = $0 }
+            .help("收起截图板")
     }
 }
 
@@ -574,6 +585,27 @@ struct TrayCollapsePlacement {
             rect = SurfaceRect(x: board.x + (board.width - 44) / 2, y: board.y + board.height - 6,
                                width: 44, height: gap + 12)
             symbol = "chevron.up"
+        }
+    }
+}
+
+/// Follows the real draggable column. Never intercept a key or a drag.
+private struct ColumnDragHint: ViewModifier {
+    let enabled: Bool
+    @ViewState private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if enabled {
+            content.overlay(alignment: .top) {
+                Capsule().fill(.secondary).frame(width: 16, height: 3)
+                    .padding(.top, 5).opacity(hovering ? 0.63 : 0)
+                    .animation(reducedMotion ? nil : .easeOut(duration: 0.14), value: hovering)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+            .onHover { hovering = $0 }
+        } else {
+            content
         }
     }
 }

@@ -93,7 +93,7 @@ public struct TraySurface: View {
                         case .spacer:
                             Color.clear.accessibilityHidden(true)
                         case .shot(let id):
-                            if let row = module.displayedRows.first(where: { $0.id == id }) {
+                            if let row = module.displayedRow(id) {
                                 thumbnail(row, cell: cell, unit: unit)
                             }
                         case .camera:
@@ -111,23 +111,6 @@ public struct TraySurface: View {
                                         .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
                                         .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
                                 }.buttonStyle(TrayEntryStyle()).accessibilityLabel("开始" + module.defaultCapture.label).accessibilityIdentifier("tray-camera-entry")
-                            }
-                        case .file(let id):
-                            if let file = module.files.first(where: { $0.id == id }) {
-                                VStack(spacing: 2) {
-                                    SavedFileIcon(url: file.url, size: 24)
-                                    Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
-                                }
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .onDrag {
-                                        onContentUse()
-                                        guard let root = module.savedFilesDirectory,
-                                              (try? FileQuickLookSession.ownedURL(file, root: root)) != nil
-                                        else { return NSItemProvider() }
-                                        return ArchiveFileExport(file: file, root: root).provider()
-                                    }
-                                    .help(file.url.lastPathComponent).accessibilityLabel(file.url.lastPathComponent)
-                                    .accessibilityIdentifier("tray-saved-file-" + id.uuidString)
                             }
                         }
                     }
@@ -172,6 +155,12 @@ public struct TraySurface: View {
             .overlay(alignment: .topLeading) {
                 OriginalReadNotice(module: module, id: row.id)
                     .allowsHitTesting(false).accessibilityHidden(true)
+            }
+            .overlay(alignment: .topTrailing) {
+                if module.localDraft.route != nil && module.localDraft.selection.ids.contains(row.id) {
+                    Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .blue).padding(4).allowsHitTesting(false).accessibilityHidden(true)
+                }
             }
             .offset(x: leaving && !reducedMotion ? (left ? -56 : 56) : 0)
             .opacity(leaving ? 0 : 1)
@@ -260,87 +249,114 @@ private struct TrayFeedbackView: View {
     }
 }
 
-/// Three screenshot modes share the camera's original 56 × 56 slot.
-/// Each mode occupies one equal-width segment; no selector row or panel extent
-/// is added when capture begins. The cancel cover moves within its own segment.
-public struct TrayCaptureModeColumn: View {
+/// The selector is temporarily owned by capture. Only these three buttons exist
+/// in the hit-test and accessibility trees. A spare slot is just board material.
+public struct TrayCaptureModeBoard: View {
     private let module: TrayModule
-    @Namespace private var cover
+    private let grid: WorkbenchButtonGrid
+    private let accent: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let slot = CGFloat(56)
-    private var segment: CGFloat { slot / 3 }
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.displayScale) private var displayScale
 
-    public init(module: TrayModule) { self.module = module }
+    public init(module: TrayModule, grid: WorkbenchButtonGrid, accent: Color = .accentColor) {
+        self.module = module
+        self.grid = grid
+        self.accent = accent
+    }
+
+    struct Key: Identifiable, Equatable {
+        let id: TrayCapture
+        let frame: SurfaceRect
+
+        func symbol(selected: TrayCapture?) -> String {
+            selected == id ? "xmark" : id.symbol
+        }
+    }
+
+    /// Reserve the camera's actual slot for the launch mode for the whole
+    /// session. Selecting a different mode moves only the cover, never the keys.
+    static func keys(grid: WorkbenchButtonGrid, launch: TrayCapture) -> [Key] {
+        let modes = TrayCapture.menuCases
+        guard let camera = grid.captureSlot, let slots = grid.captureSlots, slots.contains(camera),
+              slots.count == modes.count, modes.contains(launch) else { return [] }
+        let first = slots.lowerBound
+        var order = modes.filter { $0 != launch }
+        order.insert(launch, at: camera - first)
+        return order.enumerated().map { Key(id: $0.element, frame: grid.frames[first + $0.offset]) }
+    }
 
     public var body: some View {
-        HStack(spacing: 0) {
-            ForEach(TrayCapture.menuCases, id: \.self) { action in
-                let selected = module.captureSelection == action
-                Button { module.pressBoardMode(action) } label: {
-                    ZStack {
-                        if selected {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(LinearGradient(colors: [Color.accentColor.opacity(0.23),
-                                                              Color.accentColor.opacity(0.11)],
-                                                     startPoint: .top, endPoint: .bottom))
-                                .matchedGeometryEffect(id: "capture-cover", in: cover)
-                                .allowsHitTesting(false)
-                        }
-                        // The glyph remains in its original position as modes change.
-                        // The whole covered key cancels, including its lower X.
-                        Image(systemName: action.symbol)
-                            .font(.system(size: 13, weight: selected ? .semibold : .regular))
-                            .frame(width: segment - 2, height: 18)
-                            .offset(y: -3)
-                        if selected {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 8, weight: .bold))
-                                .foregroundStyle(Color(nsColor: .labelColor))
-                                .frame(width: 14, height: 14)
-                                .background(.primary.opacity(0.12), in: Circle())
-                                .offset(y: 15)
-                                .allowsHitTesting(false)
-                        }
+        let keys = Self.keys(grid: grid, launch: module.boardCaptureDefault)
+        let selected = module.captureSelection
+        ZStack(alignment: .topLeading) {
+            Color.clear.frame(width: grid.width, height: grid.height)
+                .allowsHitTesting(false).accessibilityHidden(true)
+            if let current = keys.first(where: { $0.id == selected }) {
+                // Keep the hit rect at 56 pt. Only the glass disc moves.
+                Circle().fill(contrast == .increased ? Color.primary : accent)
+                    .overlay {
+                        Circle().strokeBorder(.white.opacity(0.38), lineWidth: 1 / max(1, displayScale))
                     }
-                    .frame(width: segment, height: slot)
-                    .contentShape(Rectangle())
+                    .frame(width: 46, height: 46)
+                    .shadow(color: accent.opacity(0.20), radius: 3, y: 1.5)
+                    .frame(width: current.frame.width, height: current.frame.height)
+                    .offset(x: current.frame.x, y: current.frame.y)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            ForEach(keys) { key in
+                let cancel = key.id == selected
+                BoardKeyButton(id: "capture-\(key.id)-\(cancel)") {
+                    module.pressBoardMode(key.id)
+                } label: {
+                    Image(systemName: key.symbol(selected: selected))
+                        .font(.system(size: 20, weight: cancel ? .semibold : .regular))
+                        .contentTransition(.identity)
+                        .frame(width: key.frame.width, height: key.frame.height)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(CaptureSegmentStyle(selected: selected))
-                .accessibilityLabel(module.captureLabel(for: action))
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .accessibilityHint(selected ? module.activeCaptureFeedback ?? "" : "")
-                .accessibilityIdentifier(selected ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: action))
-                .id(action)
+                .buttonStyle(CaptureModeStyle(selected: cancel, accent: accent))
+                .allowsWindowActivationEvents()
+                .accessibilityLabel(module.captureLabel(for: key.id))
+                .accessibilityAddTraits(cancel ? .isSelected : [])
+                .accessibilityHint(cancel ? module.activeCaptureFeedback ?? "" : "")
+                .accessibilityIdentifier(cancel ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: key.id))
+                .offset(x: key.frame.x, y: key.frame.y)
+                .id(key.id)
             }
         }
-        .frame(width: slot, height: slot)
-        .clipped()
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: module.captureSelection)
+        .frame(width: grid.width, height: grid.height, alignment: .topLeading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("截图方式")
     }
 }
 
-private struct CaptureSegmentStyle: ButtonStyle {
+private struct CaptureModeStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
-    let selected: Bool
-    @ViewState private var hovered = false
     @Environment(\.colorSchemeContrast) private var contrast
+    @ViewState private var hovered = false
+    let selected: Bool
+    let accent: Color
+
+    @Environment(\.self) private var palette
+    private var cancelInk: Color {
+        let rgb = accent.resolve(in: palette)
+        let light = 0.2126 * rgb.linearRed + 0.7152 * rgb.linearGreen + 0.0722 * rgb.linearBlue
+        return light > 0.30 ? .black : .white
+    }
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
-        let emphasis = configuration.isPressed ? 0.18 : (hovered ? 0.09 : 0)
+        let ink = Color(nsColor: SidebarTextColor.primary)
+        let foreground = contrast == .increased ? Color(nsColor: .textBackgroundColor) : cancelInk
         return configuration.label
-            .foregroundStyle(selected && contrast != .increased ? Color.accentColor : Color.primary)
-            .background(shape.fill(Color.primary.opacity(emphasis)))
-            .overlay {
-                if selected || hovered || configuration.isPressed {
-                    shape.strokeBorder((selected ? Color.accentColor : Color.primary)
-                        .opacity(contrast == .increased ? 0.90 : 0.36),
-                        lineWidth: contrast == .increased ? 1.5 : 1 / max(1, displayScale))
-                        .allowsHitTesting(false)
-                }
+            .foregroundStyle(selected ? foreground : ink)
+            .background {
+                Circle().fill(ink.opacity(configuration.isPressed ? 0.12 : hovered ? 0.06 : 0))
+                    .frame(width: 46, height: 46)
+                    .allowsHitTesting(false)
             }
             .onHover { hovered = $0 }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)
@@ -656,6 +672,13 @@ struct ThumbnailHit: NSViewRepresentable {
             + " · \(row.image.pixelWidth) × \(row.image.pixelHeight) px"
         let explanation = module.dragNotice(for: row.id).map { $0 + "\n" + identity } ?? identity
         view.setAccessibilityHelp(explanation)
+        if module.localDraft.route != nil {
+            view.setAccessibilityRole(.button)
+            let state = module.localDraft.selection.ids.contains(row.id) ? "已在 dot 本地草稿" : "加入 dot 本地草稿"
+            view.setAccessibilityLabel(state + "，截图 " + String(row.sequence))
+            view.toolTip = explanation + "\n" + state
+            return
+        }
         if module.localOnly {
             view.setAccessibilityRole(.image)
             view.setAccessibilityLabel("截图 " + String(row.sequence))
@@ -683,6 +706,7 @@ struct ThumbnailHit: NSViewRepresentable {
             return CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2,
                           width: size.width, height: size.height)
         }
+        private var localPress: (id: UUID, route: UUID)?
         var held: TrayPress?
         var downPoint: CGPoint?
         var dragURL: URL?
@@ -693,6 +717,7 @@ struct ThumbnailHit: NSViewRepresentable {
         private var activeDragUse: UUID?
         private var downEvent: NSEvent?
         private weak var gestureWindow: NSWindow?
+        private var pressObservations: [NSKeyValueObservation] = []
         private var awaitingDrag = false
         private var originalReadFailed = false
         private struct OriginalIdentity: Equatable {
@@ -816,7 +841,28 @@ struct ThumbnailHit: NSViewRepresentable {
         private func pointerPosition(_ event: NSEvent) -> CGPoint {
             window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
         }
+        // An async original can arrive after the same NSWindow has been
+        // withdrawn and shown again. Checking only its final state would
+        // resurrect the old gesture. Observe only until release or handoff.
+        private func watchSource(_ source: NSWindow) {
+            let cancel: @MainActor () -> Void = { [weak self] in
+                self?.abort()
+                self?.cancelOriginalPreparation()
+            }
+            pressObservations = [
+                source.observe(\.isVisible, options: [.new]) { _, change in
+                    if change.newValue == false { MainActor.assumeIsolated { cancel() } }
+                },
+                source.observe(\.ignoresMouseEvents, options: [.new]) { _, change in
+                    if change.newValue == true { MainActor.assumeIsolated { cancel() } }
+                },
+                source.observe(\.alphaValue, options: [.new]) { _, change in
+                    if let alpha = change.newValue, alpha <= 0 { MainActor.assumeIsolated { cancel() } }
+                }
+            ]
+        }
         override func mouseDown(with event: NSEvent) {
+            guard activeDrag == nil else { return }
             onContentUse?()
             abort()
             if let row, let module { configure(row: row, module: module) }
@@ -828,6 +874,7 @@ struct ThumbnailHit: NSViewRepresentable {
             downEvent = event
             releasesAtPress = mouseReleaseCount()
             gestureWindow = window
+            if let window { watchSource(window) }
             prepareOriginal() // Retry a previous failed prefetch on a new user gesture.
             // A release may go to a different control or application. The
             // source must then discard its pending click and let a deferred
@@ -849,6 +896,10 @@ struct ThumbnailHit: NSViewRepresentable {
             outsideReleaseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] up in
                 let timestamp = up.timestamp
                 MainActor.assumeIsolated { self?.releaseObserved(press, at: timestamp) }
+            }
+            if let row, let route = module?.localDraft.route {
+                localPress = (row.id, route)
+                return
             }
             guard let row, let module, !module.localOnly,
                   module.pointer.begin(assetID: row.id) else { return }
@@ -885,6 +936,13 @@ struct ThumbnailHit: NSViewRepresentable {
             // on click, before starting the attachment, so reflow cannot detach
             // a held gesture and a real drag keeps its native lifecycle.
             guard let module else { return }
+            if let local = localPress {
+                localPress = nil
+                guard clicked, let row, row.id == local.id, module.localDraft.route == local.route else { return }
+                module.endBoardCapture()
+                module.localDraft.attach(row, route: local.route, module: module)
+                return
+            }
             guard let press = held else {
                 if clicked { module.endBoardCapture() }
                 return
@@ -923,7 +981,8 @@ struct ThumbnailHit: NSViewRepresentable {
                   mouseButtonIsDown(), module?.pressedThumbnail === self,
                   originalIdentity?.session == module?.archiveSession,
                   let sourceWindow = window, sourceWindow === gestureWindow,
-                  sourceWindow.isVisible, !isHiddenOrHasHiddenAncestor,
+                  sourceWindow.isVisible, sourceWindow.alphaValue > 0, !sourceWindow.ignoresMouseEvents,
+                  !sourceWindow.isMiniaturized, !isHiddenOrHasHiddenAncestor,
                   downEvent.windowNumber == sourceWindow.windowNumber, !bounds.isEmpty else { return false }
             // A missed mouseUp followed by a press outside any thumbnail
             // can leave both pressedThumbnail and pressedMouseButtons set.
@@ -1018,6 +1077,7 @@ struct ThumbnailHit: NSViewRepresentable {
             clearGesture()
         }
         private func clearGesture() {
+            pressObservations.removeAll()
             if let gestureMonitor { NSEvent.removeMonitor(gestureMonitor) }
             if let outsideReleaseMonitor { NSEvent.removeMonitor(outsideReleaseMonitor) }
             gestureMonitor = nil
@@ -1030,6 +1090,7 @@ struct ThumbnailHit: NSViewRepresentable {
             gestureWindow = nil; awaitingDrag = false; needsDisplay = true
         }
         private func cancelAttachmentPress() {
+            localPress = nil
             if let held {
                 if let module { module.cancelPress(held); module.pointer.cancel() }
                 else { held.target.cancel() }
@@ -1039,6 +1100,11 @@ struct ThumbnailHit: NSViewRepresentable {
         override func accessibilityPerformPress() -> Bool {
             guard let module, let row else { return false }
             onContentUse?()
+            if let route = module.localDraft.route {
+                module.endBoardCapture()
+                module.localDraft.attach(row, route: route, module: module)
+                return true
+            }
             let press = module.beginPress(row)
             module.endBoardCapture()
             guard let press else { return false }

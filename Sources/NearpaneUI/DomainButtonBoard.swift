@@ -32,13 +32,14 @@ struct DomainButtonBoard: View {
     let settings: DisplaySettings
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
+    var showsDotShortcut = false
     var keyAlignment: Alignment = .top
 
     var body: some View {
         DomainButtons(host: host, selection: selection, preferences: preferences,
             edge: edge, thickness: thickness, settings: settings, modules: modules,
             captureSessionActive: captureSessionActive, overflow: false,
-            keyAlignment: keyAlignment)
+            showsDotShortcut: showsDotShortcut, keyAlignment: keyAlignment)
     }
 }
 
@@ -83,9 +84,11 @@ private struct DomainButtons: View {
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
     let overflow: Bool
+    var showsDotShortcut = false
     @BoardState private var recoveryID: String?
     var keyAlignment: Alignment = .top
 
+    private var buttons: [ModulePreference] { DualSurfacePolicy.buttons(preferences) }
     private var directEntries: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
     private var directIDs: Set<String> { Set(directEntries.map(\.id)) }
     private var compactPreferences: [ModulePreference] {
@@ -94,46 +97,45 @@ private struct DomainButtons: View {
         return directEntries + [current]
     }
     private var manifests: [ModuleManifest] {
-        (overflow ? preferences : compactPreferences).compactMap { preference in
+        (overflow ? buttons : compactPreferences).compactMap { preference in
             host.registry.manifests.first { $0.id == preference.id }
         }
     }
-    private var hasOverflow: Bool { preferences.count > directEntries.count }
+    private var hasOverflow: Bool { buttons.count > directEntries.count }
     private var showsModes: Bool {
         captureSessionActive && selection.activeModuleID == BuiltinCatalog.screenshots
     }
 
     var body: some View {
         let grid = WorkbenchButtonGrid(
-            count: manifests.count + (overflow || hasOverflow ? 1 : 0),
+            count: manifests.count + (showsDotShortcut ? 1 : 0) + (overflow || hasOverflow ? 1 : 0),
             horizontal: edge.isHorizontal, thickness: thickness,
-            captureIndex: showsModes ? manifests.firstIndex { $0.id == BuiltinCatalog.screenshots } : nil)
+            captureIndex: showsModes ? manifests.firstIndex { $0.id == BuiltinCatalog.screenshots } : nil,
+            anchoredAtBottom: keyAlignment == .bottom, centeredVertically: keyAlignment == .center)
         GeometryReader { bounds in
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
-                    SelectorLayout(grid: grid) { cells }
-                        // Align only spare space. A tall grid still scrolls in
-                        // reading order, including the camera's extra modes.
+                    board(grid)
                         .frame(maxWidth: .infinity, minHeight: bounds.size.height, alignment: keyAlignment)
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.never)
                 #if canImport(NearpaneTray)
                 .onChange(of: modules?.tray.captureSelection, initial: true) { _, mode in
-                    if let mode, showsModes {
-                        revealModes(mode, in: bounds.size, proxy: proxy)
+                    if let mode, showsModes, grid.height > bounds.size.height {
+                        proxy.scrollTo(mode, anchor: .center)
                     }
                 }
                 .onChange(of: bounds.size) { _, size in
-                    if let mode = modules?.tray.captureSelection, showsModes {
-                        revealModes(mode, in: size, proxy: proxy)
+                    if let mode = modules?.tray.captureSelection, showsModes, grid.height > size.height {
+                        proxy.scrollTo(mode, anchor: .center)
                     }
                 }
                 #endif
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { SurfaceGlass(radius: 16, settings: settings.glass) }
+        .background { SurfaceGlass(radius: 23, settings: settings.glass, role: .controls) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(overflow ? "全部功能按钮" : "功能按钮板")
         .background {
@@ -202,28 +204,30 @@ private struct DomainButtons: View {
         #endif
     }
 
-    #if canImport(NearpaneTray)
-    private func revealModes(_ mode: TrayCapture, in size: CGSize, proxy: ScrollViewProxy) {
-        if size.height >= 176 {
-            proxy.scrollTo(BuiltinCatalog.screenshots)
+    @ViewBuilder private func board(_ grid: WorkbenchButtonGrid) -> some View {
+        #if canImport(NearpaneTray)
+        if showsModes, grid.captureSlot != nil, let modules {
+            // Replace rather than overlay the original controls: no hidden keys
+            // can take a click, focus, or accessibility action during capture.
+            TrayCaptureModeBoard(module: modules.tray, grid: grid, accent: host.configuration.accent.color)
         } else {
-            proxy.scrollTo(mode, anchor: .center)
+            SelectorLayout(grid: grid) { cells }
         }
+        #else
+        SelectorLayout(grid: grid) { cells }
+        #endif
     }
-    #endif
 
     @ViewBuilder private var cells: some View {
         ForEach(manifests) { manifest in
-            #if canImport(NearpaneTray)
-            if showsModes, manifest.id == BuiltinCatalog.screenshots, let modules {
-                TrayCaptureModeColumn(module: modules.tray)
-                    .id(BuiltinCatalog.screenshots)
-            } else {
-                domainButton(manifest)
-            }
-            #else
             domainButton(manifest)
-            #endif
+        }
+        if showsDotShortcut {
+            DotBoardKey(host: host, edge: edge, modules: modules) {
+                host.usage.used(.dot)
+                recoveryID = nil
+                NotebookTextEditor.finishSidebarEditing()
+            }
         }
         if overflow || hasOverflow { moreButton }
     }
@@ -245,6 +249,12 @@ private struct DomainButtons: View {
                 return
             }
             if manifest.id == BuiltinCatalog.screenshots {
+                host.usage.used(.screenshot)
+            } else if selection.activeModuleID != manifest.id {
+                if manifest.id == BuiltinCatalog.memo { host.usage.used(.notebook) }
+                if manifest.id == BuiltinCatalog.tasks { host.usage.used(.tasks) }
+            }
+            if manifest.id == BuiltinCatalog.screenshots {
                 selection.selectManually(manifest.id, favoriteIDs: directIDs)
                 #if canImport(NearpaneTray)
                 modules?.tray.startBoardCapture()
@@ -260,7 +270,7 @@ private struct DomainButtons: View {
     }
 
     private var moreButton: some View {
-        Button {
+        BoardKeyButton(id: overflow ? "overflow-close" : "more") {
             recoveryID = nil
             NotebookTextEditor.finishSidebarEditing()
             #if canImport(NearpaneTray)
@@ -270,7 +280,7 @@ private struct DomainButtons: View {
         } label: {
             Image(systemName: overflow ? "chevron.up" : "ellipsis")
                 .font(.system(size: 20, weight: .regular))
-                .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+                .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
                 .frame(width: 56, height: 56)
             .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
@@ -278,6 +288,51 @@ private struct DomainButtons: View {
         .boardActivationEvents()
         .accessibilityLabel(overflow ? "收起更多功能" : "显示更多功能")
         .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-close" : "nearpane-domain-more")
+    }
+}
+
+private struct DotBoardKey: View {
+    let host: HostSession
+    let edge: SurfaceEdge
+    let modules: EmbeddedModules?
+    let prepare: () -> Void
+    @BoardState private var hovered = false
+    @BoardState private var anchor = DotPanelAnchor()
+
+    var body: some View {
+        BoardKeyButton(id: "dot-shortcut") {
+            prepare()
+            DotPanelBridge.shared.toggle(from: anchor.window, edge: edge)
+        } label: {
+            Image(systemName: "ellipsis.message")
+                .font(.system(size: 20, weight: .regular))
+                .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+                .frame(width: 56, height: 56)
+                .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .background { DotWindowReader(anchor: anchor).allowsHitTesting(false).accessibilityHidden(true) }
+        }
+        .buttonStyle(DomainKeyFinish(selected: false, hovered: hovered))
+        .onHover { hovered = $0 }
+        .boardActivationEvents()
+        .contextMenu {
+            #if canImport(NearpaneTray)
+            if let tray = modules?.tray {
+                Button("打开本地截图草稿") {
+                    prepare()
+                    tray.presentLocalDraft(from: anchor.window, edge: edge) { [weak host] in
+                        host?.configuration.paneAppearance ?? .init()
+                    }
+                }
+            }
+            #endif
+            Button("在 Nearpane 内打开 dot") {
+                prepare()
+                DotPanelBridge.shared.showEmbedded(from: anchor.window, edge: edge)
+            }
+        }
+        .help("打开或收起 dot")
+        .accessibilityLabel("打开或收起 dot")
+        .accessibilityIdentifier("nearpane-dot-shortcut")
     }
 }
 
@@ -289,19 +344,18 @@ private struct DomainButtonCell: View {
     @BoardState private var hovered = false
 
     var body: some View {
-        Button(action: action) {
+        BoardKeyButton(id: manifest.id, action: action) {
             Image(systemName: manifest.id == BuiltinCatalog.screenshots ? "camera" : manifest.symbol)
-                .font(.system(size: 20, weight: selected ? .semibold : .regular))
-                .foregroundStyle(selected ? host.configuration.accent.color : Color(nsColor: SidebarTextColor.secondary))
+                // Optical correction for the wider camera symbol is independent
+                // of button count, board width, and capture state.
+                .font(.system(size: manifest.id == BuiltinCatalog.screenshots ? 19 : 20,
+                              weight: selected ? .medium : .regular))
+                .foregroundStyle(BoardSymbolStyle(accent: selected ? host.configuration.accent.color : nil,
+                                                  fallback: Color(nsColor: SidebarTextColor.primary)))
                 .frame(width: 56, height: 56)
-                .background {
-                    DomainKeyFinish(selected: selected, hovered: hovered, accent: host.configuration.accent.color)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
                 .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DomainKeyFinish(selected: selected, hovered: hovered))
         .onHover { hovered = $0 }
         .boardActivationEvents()
         .accessibilityLabel(ModulePresentation.title(manifest))
@@ -312,26 +366,42 @@ private struct DomainButtonCell: View {
 
 /// Only the paint animates. A parent layout change must never interpolate
 /// the button's event target away from the anchored point on the desktop.
-private struct DomainKeyFinish: View {
+private struct DomainKeyFinish: ButtonStyle {
     let selected: Bool
     let hovered: Bool
-    let accent: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.displayScale) private var displayScale
 
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
-        let ink = selected ? accent : Color.primary
-        let level = (selected ? 0.15 : 0.0) + (hovered ? 0.065 : 0)
-        let edge = contrast == .increased ? 0.82 : (selected ? 0.28 : 0.12)
-        shape.fill(LinearGradient(colors: [ink.opacity(level), ink.opacity(level * 0.60)],
-                                  startPoint: .top, endPoint: .bottom))
-            .overlay {
-                shape.strokeBorder(ink.opacity(selected || hovered ? edge : 0),
-                                   lineWidth: contrast == .increased ? 1.5 : 1 / max(1, displayScale))
-            }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var systemSolid
+    @Environment(\.paneAppearance) private var appearance
+
+    func makeBody(configuration: Configuration) -> some View {
+        let dark = scheme == .dark
+        let edge = contrast == .increased || appearance.highContrast
+        let solid = systemSolid || appearance.opaque
+        let down = configuration.isPressed
+        let fill: Color = selected
+            ? (dark ? Color(white: 0.32) : .white).opacity(solid ? 1 : 0.80)
+            : Color.primary.opacity(hovered ? 0.055 : 0)
+        return configuration.label.background {
+            Circle().fill(fill)
+                .overlay { Circle().fill(Color.primary.opacity(down ? 0.10 : 0)) }
+                .overlay {
+                    Circle().strokeBorder(edge ? Color.primary : Color.white.opacity(dark ? 0.21 : 0.72),
+                                          lineWidth: edge ? 1.5 : 1 / max(1, displayScale))
+                        .opacity(selected || (edge && (hovered || down)) ? 1 : 0)
+                }
+                .frame(width: 44, height: 44)
+                .shadow(color: .black.opacity(selected ? 0.11 : 0), radius: 3, y: 1.5)
+                .scaleEffect(down && !reduceMotion ? 0.94 : 1)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.09), value: down)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 }
 

@@ -812,6 +812,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         let session = modules.makeHost(store: store, provider: provider)
         host = session
+        session.usage.startRelease(exclude: testSession != nil || independent || !activeProfile || passiveDisplayID != nil)
         session.setDesktopPause(.screensAsleep, paused: desktopAvailability.desktopAsleep)
         session.setDesktopPause(.inactiveSession, paused: desktopAvailability.sessionRestricted)
         traceFullscreenStartup("starting-host")
@@ -1116,9 +1117,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         guard await preparation.check(.notebook, reason: {
             "最新的记事本或待办内容尚未保存，请恢复保存后重试。"
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
-        guard await preparation.check(.windows, reason: {
+        guard await preparation.checkWindows(reason: {
             modules?.windowShutdownIssue ?? "窗口尚未恢复。已恢复的窗口会保持原位，请稍后重试。"
-        }, operation: { await modules?.prepareStageWindowShutdown() != false }) else { return false }
+        }, boundarySummary: { modules?.boundary?.recoverySummary },
+            operation: { await modules?.prepareStageWindowShutdown() != false }) else { return false }
         guard await preparation.check(.configuration, reason: {
             "设置尚未保存。当前选择已保留，请恢复存储条件后重试。"
         }, operation: {
@@ -1151,8 +1153,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         guard passiveDisplayID == nil, !terminationCommitted else { return }
         terminationFailurePanel?.invalidate()
         let boundary = modules?.boundary
-        let followsBoundary = failure.stage == .windows && !failure.timedOut && boundary?.recoveringAfterQuit == true
-            && boundary?.recoverySummary == failure.reason
+        let windowResult = failure.stage == .windows ? terminationPreparation?.windowResult : nil
         let detailsTitle: String?
         switch failure.stage {
         case .notebook: detailsTitle = "查看记事本"
@@ -1163,11 +1164,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         let panel = WindowRecoveryPanel(installing: installing, canResumeInstall: retry != nil,
                                        detailsTitle: detailsTitle, status: {
-            if followsBoundary, let boundary {
-                if !boundary.recoveringAfterQuit { return "窗口设置已更改。重试时将重新检查窗口状态。" }
-                return boundary.recoverySummary ?? boundary.status
-            }
-            return failure.reason
+            windowResult?.message(or: failure.reason, liveSummary: boundary?.recoverySummary) ?? failure.reason
         }) { [weak self] choice in
             guard let self else { return }
             terminationFailurePanel = nil
@@ -1270,8 +1267,6 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 settingsNavigation.showPermissions()
             } else if page == "modules" {
                 settingsNavigation.showModules()
-            } else if id == BuiltinCatalog.files, page == "library" {
-                settingsNavigation.showFileArchive()
             } else if (id == BuiltinCatalog.memo || id == BuiltinCatalog.tasks),
                       page == "library" || page?.hasPrefix("record:") == true {
                 if page == "library" {
@@ -1386,7 +1381,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         switch note.name {
         case NSWorkspace.willSleepNotification: desktopAvailabilityChanged(.willSleep)
-        case NSWorkspace.didWakeNotification: desktopAvailabilityChanged(.didWake, settling: true)
+        case NSWorkspace.didWakeNotification:
+            host?.usage.resumed()
+            desktopAvailabilityChanged(.didWake, settling: true)
         case NSWorkspace.screensDidSleepNotification: desktopAvailabilityChanged(.screensSleep)
         case NSWorkspace.screensDidWakeNotification: desktopAvailabilityChanged(.screensWake, settling: true)
         case NSWorkspace.sessionDidResignActiveNotification: desktopAvailabilityChanged(.resigned)
@@ -1455,14 +1452,18 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         #endif
         guard host != nil, passiveDisplayID == nil else { return }
         if settings == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 660),
-                                  styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 790, height: 604),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: true)
             window.contentMinSize = MainWindowGeometry.minimumContentSize
             window.title = "Nearpane"
             window.identifier = .init("nearpane-main-window")
             window.tabbingMode = .disallowed
             window.delegate = self
             window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.titlebarSeparatorStyle = .none
+            window.isOpaque = false
+            window.backgroundColor = .clear
             window.isReleasedWhenClosed = false
             if let screen = surface?.window?.screen {
                 let f = screen.visibleFrame
@@ -1684,6 +1685,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         // The native window owns its bounded outer geometry. Match the existing
         // profile-content path instead of allowing a new host view to grow it.
         view.sizingOptions = []
+        // The native titlebar remains draggable; SettingsView reserves its traffic lights.
+        view.safeAreaRegions = []
         view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
         view.autoresizingMask = [.width, .height]
         window.contentView = view

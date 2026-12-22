@@ -13,6 +13,43 @@ struct FullscreenColumnTests {
         #expect(ExcludedSidebarPresentation.missingFromActiveSpace(28, numbers: [31]))
     }
 
+    @Test func excludedSidebarCannotJumpDisplaysOrFollowAnOldDisplayConfiguration() {
+        var fallback = ExcludedSidebarPresentation()
+        let secondary = CGRect(x: -800, y: 0, width: 800, height: 1280)
+        let main = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        let pid = getpid() + 1
+        var time = 0.0
+        func check(_ display: String, _ screen: CGRect, _ window: CGRect, initial: Bool = false,
+                   advance: Double = 0.2) -> Bool {
+            time += advance
+            let row: [String: Any] = [
+                kCGWindowNumber as String: 67, kCGWindowOwnerPID as String: pid,
+                kCGWindowLayer as String: 0, kCGWindowAlpha as String: 1,
+                kCGWindowBounds as String: window.dictionaryRepresentation
+            ]
+            return fallback.resolve(rows: [row], bounds: screen, front: pid,
+                ordinaryPanel: initial ? 13 : nil, display: display, now: time)
+        }
+        #expect(!check("left", secondary, secondary, initial: true))
+        #expect(!check("left", secondary, secondary)) // A pending hint cannot maintain a withdrawn board.
+        #expect(!check("left", secondary, secondary, initial: true))
+        #expect(!check("left", secondary, main, initial: true))
+        #expect(!check("left", secondary, secondary.insetBy(dx: 0, dy: 12), initial: true))
+        #expect(!check("left", secondary, secondary, initial: true))
+        #expect(fallback.needsConfirmation)
+        #expect(!check("left", secondary, secondary, initial: true, advance: 0.01))
+        #expect(check("left", secondary, secondary, initial: true))
+        #expect(check("left", secondary, secondary))
+        #expect(!check("reconnected", secondary, secondary))
+        #expect(!fallback.tracking)
+        #expect(!check("left", secondary, secondary, initial: true))
+        #expect(fallback.needsConfirmation)
+        #expect(!check("left", secondary, secondary, initial: true, advance: 0.01))
+        #expect(check("left", secondary, secondary, initial: true))
+        #expect(!check("left", main, main))
+        #expect(!check("left", secondary, secondary))
+    }
+
     @Test func aMissingOrdinaryPanelCanPresentOwnToolsWithoutInventingAWindowWitness() {
         let bounds = CGRect(x: 0, y: 0, width: 1024, height: 768)
         func row(_ number: Int, _ owner: Int32, _ rect: CGRect, layer: Int = 0) -> [String: Any] {
@@ -28,9 +65,11 @@ struct FullscreenColumnTests {
         let content = row(478, front, bounds)
         let toolbar = row(486, front, CGRect(x: 0, y: -32, width: 1024, height: 32))
         var fallback = ExcludedSidebarPresentation()
+        var time = 0.0
         func check(_ rows: [[String: Any]]?, continuing: Bool = false) -> Bool {
-            fallback.resolve(rows: rows, bounds: bounds, front: front,
-                ordinaryPanel: continuing ? nil : 28, continuing: continuing)
+            time += 0.2
+            return fallback.resolve(rows: rows, bounds: bounds, front: front,
+                ordinaryPanel: continuing ? nil : 28, display: "single", now: time)
         }
         #expect(!check(nil))
         #expect(!check([maximized]))
@@ -51,12 +90,18 @@ struct FullscreenColumnTests {
                 appFullscreenDisplay: hint ? screen.id : nil)
         }
         #expect(!sample(false))
+        // A native transition may replace a full-size animation window
+        // with a different window number before the actual app is ready.
+        #expect(!sample(check([row(510, front, bounds)])))
+        #expect(!sample(check([toolbar, content])))
         #expect(sample(check([toolbar, content])))
         #expect(sample(check([content], continuing: true)))
         #expect(!sample(check([maximized], continuing: true)))
         #expect(!check([content], continuing: true))
+        #expect(!check([content]))
         #expect(check([content]))
         #expect(!check([row(479, front, bounds)], continuing: true))
+        #expect(!check([content]))
         #expect(check([content]))
         #expect(!check([ordinary, content], continuing: true))
         #expect(management.allSatisfy { $0 == "unknown" })
@@ -79,6 +124,10 @@ struct FullscreenColumnTests {
         }
         grip.mouseDown(with: try mouse(.leftMouseDown, 100))
         grip.mouseUp(with: try mouse(.leftMouseUp, 100))
+        #expect(finished.isEmpty)
+        grip.mouseDown(with: try mouse(.leftMouseDown, 100))
+        grip.mouseDragged(with: try mouse(.leftMouseDragged, 103))
+        grip.mouseUp(with: try mouse(.leftMouseUp, 102))
         #expect(finished.isEmpty)
         grip.mouseDown(with: try mouse(.leftMouseDown, 100))
         grip.mouseDragged(with: try mouse(.leftMouseDragged, 75))

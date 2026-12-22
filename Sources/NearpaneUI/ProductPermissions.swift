@@ -59,7 +59,7 @@ public struct ProductPermissionRequirement: Identifiable, Equatable, Sendable {
     /// dragging, taking a screenshot or opening the workbench.
     var isAttachmentPermission: Bool {
         guard case .automation = id else { return false }
-        return modules.contains(BuiltinCatalog.screenshots) || modules.contains(BuiltinCatalog.files)
+        return modules.contains(BuiltinCatalog.screenshots)
     }
 }
 
@@ -76,6 +76,10 @@ struct PermissionSettingsHandoff {
     }
 
     mutating func begin(at now: TimeInterval, focus: Focus) {
+        // Another explicit permission request can finish its async state read
+        // while Settings is authenticating the previous one. A system sheet
+        // is not a return to the desktop and must not raise our panel over it.
+        if yieldsSidebar, focus == .transient { return }
         phase = focus == .settings ? .settings : .awaitingSettings(until: now + 120)
     }
 

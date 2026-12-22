@@ -528,6 +528,7 @@ extension SidebarNotebook {
             return .init(revision: !reconciled && record(id)?.body == body ? textRevision : nil)
         }
         guard updateTaskBody(existing, body: acceptedBody, change: resolved, asynchronously: true) else { return nil }
+        usage?.used(.tasks)
         return .init(revision: reconciled ? nil : taskRevision)
     }
 
@@ -613,11 +614,13 @@ extension SidebarNotebook {
     @discardableResult func setTaskCompletion(_ id: UUID, completedAt: Date?, updatedAt: Date,
                                               asynchronously: Bool) -> Bool {
         guard let index = taskRecords.firstIndex(where: { $0.id == id }) else { return false }
-        return edit(asynchronously: asynchronously) { data in
+        let accepted = edit(asynchronously: asynchronously) { data in
             data.taskRecords[index].isCompleted = completedAt != nil
             data.taskRecords[index].completedAt = completedAt
             data.taskRecords[index].updatedAt = updatedAt
         }
+        if accepted { usage?.used(.tasks) }
+        return accepted
     }
 
     @discardableResult func deleteRecord(_ id: UUID, asynchronously: Bool = false) -> Bool {

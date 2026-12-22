@@ -17,7 +17,7 @@ struct OrdinaryWindowSpaceTests {
         var configuration = HostConfiguration()
         configuration.preferredDisplayID = screen.id
         configuration.surfaceMinimized = minimized
-        let enabled = [BuiltinCatalog.memo, BuiltinCatalog.screenshots, BuiltinCatalog.files]
+        let enabled = [BuiltinCatalog.memo, BuiltinCatalog.screenshots, BuiltinCatalog.tasks]
         configuration.modules = BuiltinCatalog.productManifests.map {
             .init(id: $0.id, enabled: enabled.contains($0.id), pinned: false)
         }
