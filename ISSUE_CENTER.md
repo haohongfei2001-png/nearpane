@@ -247,6 +247,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-MODULE-REMOVE-001 · [db5ce107](https://github.com/haohongfei2001-png/nearpane/commit/db5ce107)**　[ARM](https://github.com/haohongfei2001-png/nearpane/actions/runs/51169107094) 停用待办时在写入完成前读盘。阻塞写入复现开关领先磁盘，并证实只读配置仍能误删模块。卸载前及停止完成后复核保存状态；原单次操作时限内等待提交，停用和重启用均独立读盘。Mac 先失败 4 处，修后 52 项、全套 2231 项（含 5 跳过）、dot 21 项、隔离开发包设置 145 项（含模块 85 项）通过。待 ARM 复验。
+
 **NP-020-DOT-UNSENT · [7a7f023f](https://github.com/haohongfei2001-png/nearpane/commit/7a7f023f)**　按住「知道了」期间通知消失，松开可能误触「撤销并重载」。按页面和通知校验动作，补齐快速返回漏发显示事件。2 条回归先失败，修后 Node 21、原生 8 项通过。Mac 隔离 Chromium 两套本地回环通过，185 / 240 pt、草稿选区、附件、模拟音轨、跨重启标记均保留。未用真实账号或麦克风。
 
 **NP-020-ARCHIVES · [664dbbe3](https://github.com/haohongfei2001-png/nearpane/commit/664dbbe3)**　[ARM 回归](https://github.com/haohongfei2001-png/nearpane/actions/runs/51169107094) 语音仓库返回错位 263–320 pt，Mac 复现。改用完整行布局和段内位置，隔离旧查询。Mac 61 项通过，510 / 850 pt 进详情、返回、搜索、清空各复测 6 轮，误差 ≤ 1 pt。待新版云端复验。
