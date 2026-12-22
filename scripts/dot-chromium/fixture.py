@@ -138,8 +138,7 @@ async function requestSystemAudio() { return true }
       if (!root.webContents.getBackgroundThrottling()) throw Error('opener remained unthrottled')
       if (BrowserWindow.getAllWindows().length !== 1 || popup.webContents.session !== store) throw Error('child')
       if (popup.getBounds().y !== 40) throw Error('overlay')
-      if (!popup.login || !beforeLogin) throw Error('login did not expand')
-      if (panel.getSize()[0] !== Math.min(800,screen.getDisplayMatching(panel.getBounds()).workArea.width)) throw Error('layout')
+      if (!popup.login || beforeLogin || panel.getSize()[0] !== 420) throw Error('login escaped board')
       // Exercise the request itself. Hiding the constructor alone leaves
       // navigator.credentials.get pending, even with no usable authenticator.
       for (const v of [root, popup]) {
@@ -161,14 +160,15 @@ async function requestSystemAudio() { return true }
         console.log('PASS localhost unsupported request', ...result)
       }
       const area = screen.getDisplayMatching(panel.getBounds()).workArea
-      const oldX = beforeLogin.x
-      beforeLogin.x = area.x - 10000
+      // Keep the login form on the current display without leaving the board.
+      const stale = require('./policy.cjs').fitFrame({x:area.x-10000, y:area.y, width:240, height:510},area)
+      if (stale.x !== area.x) throw Error('stale screen')
+      command('board '+area.x+' '+area.y+' 240 510')
       screen.emit('display-removed')
-      if (beforeLogin.x !== area.x || panel.getBounds().x !== area.x) throw Error('stale screen')
-      beforeLogin.x = oldX
       screen.emit('display-metrics-changed')
-      console.log('PASS stale login anchor constrained to the remaining display')
-      const prior = beforeLogin
+      if (panel.getBounds().width !== 240 || popup.getBounds().y !== 56 ||
+          Math.abs(popup.webContents.getZoomFactor()-240/360) > 0.01) throw Error('compact login')
+      console.log('PASS 240pt login stays inside board on display change')
       panel.setSize(350, 500)
       layout()
       if (popup.getBounds().width !== panel.getContentSize()[0]) throw Error('resize')
@@ -176,7 +176,7 @@ async function requestSystemAudio() { return true }
       const done = require('node:events').once(popup.webContents, 'destroyed')
       await ui("document.getElementById('return').click()")
       await done
-      if (popup || root.getBounds().y !== 0 || panel.getBounds().width !== prior.width) throw Error('parent not restored')
+      if (popup || root.getBounds().y !== 0 || panel.getBounds().width !== 350) throw Error('parent not restored')
       console.log('PASS single-window child, narrow width, return and opener')
       const base = require('./policy.cjs').base
       const wc = root.webContents
@@ -199,7 +199,7 @@ async function requestSystemAudio() { return true }
       panel.hide()
       if (!bitmap.length || bitmap[1] < 170 || bitmap[0] > 100 || bitmap[2] > 100) throw Error('icon not painted')
       console.log('PASS local icon rendered, width at DOM ready', earlyWidth)
-      if (!beforeLogin || panel.getSize()[0] < Math.min(800, screen.getDisplayMatching(panel.getBounds()).workArea.width)) throw Error('drag prevented login layout')
+      if (beforeLogin || panel.getSize()[0] !== 350) throw Error('login changed the board width')
       if (!await wc.executeJavaScript("document.images[0].naturalWidth === 32 && document.images[1].complete && !document.images[1].naturalWidth")) throw Error('image loading')
       if (!await wc.executeJavaScript("document.querySelectorAll('button').length === 1 && !window.waiting")) throw Error('unexpected confirmation')
       await wc.executeJavaScript("document.querySelector('button').click()")
@@ -242,15 +242,42 @@ async function requestSystemAudio() { return true }
         a.click()
       })()`, true)
       await check(() => result, 'no attachment event')
-      panel.hide()
       if (!result.owner || !result.gesture || result.origin !== policy.base || result.automatic ||
           result.sheet !== '保存 dot 附件' || !result.chain[0]?.startsWith('blob:' + policy.base + '/'))
         throw Error('attachment: ' + JSON.stringify(result))
       console.log('PASS interactive blob selected Save As without setting a path')
+      // Only the loopback fixture supplies a path, after checking the native sheet.
+      const tempFile = path.join(scratch, 'fixture-save.txt')
+      const saved = new Promise((resolve,reject) => {
+        store.once('will-download', (event, item, owner) => {
+          if (owner !== wc || wc.getURL() !== base+'/slow' || item.getSavePath() ||
+              item.getSaveDialogOptions()?.title !== '保存 dot 附件') {
+            event.preventDefault()
+            return reject(Error('bad download owner'))
+          }
+          item.setSavePath(tempFile)
+          item.once('done', (_, state) => resolve(state))
+        })
+      })
+      await wc.executeJavaScript(`(() => {
+        const a = document.createElement('a')
+        a.download = 'fixture-save.txt'
+        a.href = URL.createObjectURL(new Blob(['Nearpane 你好']))
+        a.click()
+      })()`, true)
+      if (await saved !== 'completed' || require('node:fs').readFileSync(tempFile,'utf8') !== 'Nearpane 你好')
+        throw Error('download did not persist')
+      await check(async () => await localAction() === '知道了', 'download status')
+      await ui("document.getElementById('return').click()")
+      await check(() => !message && wc.getURL() === base+'/slow', 'dismiss reloaded the page')
+      console.log('PASS local attachment bytes, dismiss without navigation')
+      command('hide')
+      if (!wc.isAudioMuted()) throw Error('hidden web audio still playing')
       if (!inBoard || panel.isMovable() || panel.isResizable()) throw Error('not a board')
       const pos = screen.getPrimaryDisplay().workArea
       panel.showInactive()
       command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 240 510')
+      if (wc.isAudioMuted()) throw Error('audio not restored')
       const b = panel.getBounds()
       if (b.width !== 240 || b.height !== 510 || b.x !== pos.x+24 || b.y !== pos.y+24 ||
           Math.abs(wc.getZoomFactor()-0.75)>0.01) throw Error('incorrect board frame ' + JSON.stringify(b))

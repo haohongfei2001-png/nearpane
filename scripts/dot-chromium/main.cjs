@@ -2,7 +2,7 @@
 const { app, dialog, systemPreferences, BrowserWindow, Menu, screen, session, WebContentsView, ipcMain } = require('electron')
 const path = require('node:path')
 const readline = require('node:readline')
-const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, canDownload, voiceAllowed } = require('./policy.cjs')
+const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, boardZoom, canDownload, voiceAllowed } = require('./policy.cjs')
 
 const inBoard = process.argv.includes('--nearpane-board')
 const home = 'https://chatgpt.com/dots'
@@ -43,7 +43,7 @@ function refit() {
   if (Object.keys(next).some(k => next[k] !== b[k])) panel.setBounds(next)
 }
 function fitLogin() {
-  if (sized) return
+  if (inBoard || sized) return
   const login = active().login && !active().paintingError
   if (login && !beforeLogin) {
     beforeLogin = panel.getBounds()
@@ -79,7 +79,11 @@ async function grantAudio(wc, permission, details) {
   const eligible = () => epoch === voiceEpoch && canAsk(wc) &&
     voiceAllowed(wc.getURL(), permission, details)
   if (!eligible() || asking) return false
-  if (micAllowed) return true
+  if (micAllowed) {
+    if (systemPreferences.getMediaAccessStatus('microphone') === 'granted') return true
+    notify('麦克风访问已关闭。请在系统设置中重新允许。')
+    return false
+  }
   asking = true
   try {
     if (!await approveVoice() || !eligible()) return false
@@ -90,6 +94,7 @@ async function grantAudio(wc, permission, details) {
       return false
     }
     micAllowed = true
+    message = ''
     render()
     return true
   } finally { asking = false }
@@ -100,7 +105,15 @@ function revokeVoice() {
   micAllowed = false
   return wasAllowed
 }
+function setPlaybackMuted(mute) {
+  for (const page of [root, popup]) {
+    if (page && !page.webContents.isDestroyed() && page.webContents.isAudioMuted() !== mute) {
+      page.webContents.setAudioMuted(mute)
+    }
+  }
+}
 function concealed() {
+  setPlaybackMuted(true)
   // Muting playback does not end recording. Tear down an authorized
   // document, keeping the persistent website partition and the host intact.
   if (!revokeVoice() || quitting || !root) return
@@ -147,6 +160,7 @@ function show(frame) {
   } else refit()
   if (panel.isMinimized()) panel.restore()
   layout()
+  setPlaybackMuted(false)
   if (opening || !inBoard) {
     panel.show()
     panel.focus()
@@ -174,11 +188,12 @@ function layout() {
   if (quitting || !root) return
   const page = active()
   const [width, height] = panel.getContentSize()
-  const top = (inBoard && page.login) || page.hint || message || page.slow || page.stalled || popup || micAllowed ? 40 : 0
+  const hasBar = (inBoard && page.login) || page.hint || message || page.slow || page.stalled || popup || micAllowed
+  const top = hasBar ? (width < 300 ? 56 : 40) : 0
   page.setBounds({ x: 0, y: top, width, height: Math.max(1, height - top) })
   if (inBoard && !page.webContents.isDestroyed()) {
     // Preserve the mobile layout at narrow board widths, without site scripts.
-    const zoom = page.login ? 1 : Math.min(1, Math.max(0.65, width / 320))
+    const zoom = boardZoom(width, height - top, !!page.login)
     if (Math.abs(page.webContents.getZoomFactor() - zoom) > 0.001) page.webContents.setZoomFactor(zoom)
   }
 }
@@ -188,9 +203,9 @@ function render() {
   fitLogin()
   const provider = inBoard && page.login ? [page.host, page.hint].filter(Boolean).join(' · ') : page.hint
   const notice = message || page.stalled || page.slow || provider || (micAllowed ? '已允许麦克风' : '')
-  const label = micAllowed ? '停止并重载' : popup ? '返回上一步' : page.paintingError ? '重新打开' : page.hint || page.stalled ? '重新开始' : notice ? '返回 dot' : ''
+  const label = micAllowed ? '停止并重载' : message ? '知道了' : popup ? '返回上一步' : page.paintingError ? '重新打开' : page.hint || page.stalled ? '重新开始' : notice ? '返回 dot' : ''
   panel.setTitle(page.host ? 'dot · ' + page.host : 'Nearpane · dot')
-  if (ready) panel.webContents.send('dot-status', notice || (popup ? '登录' : '正在打开 dot…'), label, !page.painted && !page.paintingError)
+  if (ready) panel.webContents.send('dot-status', notice || (popup ? '登录' : '正在打开 dot…'), label, !page.painted && !page.paintingError, micAllowed)
   page.setVisible(page.painted)
   layout()
 }
@@ -222,6 +237,14 @@ function loadHome() {
   root.webContents.loadURL(home).catch(() => {})
 }
 function notify(text) {
+  clearTimeout(notify.timer)
+  const target = active()
+  notify.timer = setTimeout(() => {
+    if (!quitting && target === active() && message === text) {
+      message = ''
+      render()
+    }
+  }, 6000)
   message = text
   render()
 }
@@ -234,6 +257,8 @@ function createPage(options = {}, child = false) {
   delete webPreferences.preload
   const page = new WebContentsView(child ? { webPreferences, webContents: options.webContents } : { webPreferences })
   const wc = page.webContents
+  if (inBoard) page.setBorderRadius(15)
+  wc.setAudioMuted(!panel.isVisible())
   if (wc.session !== store) throw new Error('Unexpected dot website partition')
   page.painted = false
   page.login = null
@@ -385,19 +410,23 @@ app.whenReady().then(() => {
     // Keep Chromium's native Save As sheet. No path is set on the user's behalf.
     item.setSaveDialogOptions({ title: '保存 dot 附件', showsTagField: false })
     item.once('done', (_, state) => {
-      if (state === 'interrupted' && !quitting && active() === root && panel.isVisible())
-        notify('附件下载中断，请重新下载。')
+      if (quitting || !root || active() !== root || root.webContents !== wc ||
+          wc.isDestroyed() || !panel.isVisible() || root.login) return
+      if (state === 'interrupted') notify('附件下载中断，请重新下载。')
+      if (state === 'completed') notify('附件已保存')
     })
   })
   panel = new BrowserWindow({
     show: false, title: 'Nearpane · dot', width: 420, height: 700,
     minWidth: inBoard ? 128 : 350, minHeight: inBoard ? 96 : 320,
+    transparent: inBoard, backgroundColor: inBoard ? '#00000000' : '#ffffff',
     frame: !inBoard, movable: !inBoard, resizable: !inBoard, hasShadow: !inBoard,
     alwaysOnTop: true, fullscreenable: false,
     acceptFirstMouse: true, minimizable: false,
     webPreferences: { ...preferences, partition: 'dot-controls', preload: path.join(__dirname, 'controls.cjs') }
   })
   if (inBoard) {
+    panel.contentView.setBorderRadius(15)
     panel.setAlwaysOnTop(true, 'floating', 1)
     panel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
   }
@@ -411,6 +440,10 @@ app.whenReady().then(() => {
     if (micAllowed) {
       concealed()
       if (!root && !quitting) { createPage(); loadHome() }
+    } else if (message) {
+      message = ''
+      render()
+      focusPage()
     } else if (popup) dismissChild(popup)
     else if (root) loadHome()
   })
@@ -420,6 +453,7 @@ app.whenReady().then(() => {
   screen.on('display-metrics-changed', refit)
   panel.on('focus', focusPage)
   panel.on('hide', concealed)
+  panel.on('show', () => { if (panel.isVisible()) setPlaybackMuted(false) })
   panel.on('resize', layout)
   panel.on('will-resize', () => { sized = true; beforeLogin = undefined })
   // Moving the panel is not a resize. Keep the user's new screen and

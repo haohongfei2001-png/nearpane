@@ -83,3 +83,11 @@ exports.voiceAllowed = (page, permission, details, checkOrigin) => {
       details.mediaTypes.length === 1 && details.mediaTypes[0] === 'audio'
   } catch { return false }
 }
+
+// Board dimensions are native points. Keep the site's compact controls
+// reachable even in a shallow horizontal layout. Login can scroll vertically.
+exports.boardZoom = (width, height, login) => {
+  const horizontal = width / (login ? 360 : 320)
+  const vertical = login ? 1 : height / 340
+  return Math.max(0.5, Math.min(1, horizontal, Math.max(0.75, vertical)))
+}

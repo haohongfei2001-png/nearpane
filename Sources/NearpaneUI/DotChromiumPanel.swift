@@ -9,11 +9,11 @@ import NearpaneCore
     private var process: Process?
     private var input: FileHandle?
     private var shown = false
-    private var lastShow = "show"
+    private var lastShow = ""
     private weak var boardOwner: DotBoardAnchorView?
     static func boardCommand(_ frame: CGRect, desktopTop: CGFloat) -> String? {
         let values = [frame.minX, desktopTop - frame.maxY, frame.width, frame.height]
-        guard frame.width >= 128, frame.height >= 96,
+        guard (128...8192).contains(frame.width), (96...8192).contains(frame.height),
               values.allSatisfy({ $0.isFinite && abs($0) <= 999999 }) else { return nil }
         return "board " + values.map { String(Int($0.rounded())) }.joined(separator: " ")
     }
@@ -39,17 +39,6 @@ import NearpaneCore
         return FileManager.default.isExecutableFile(atPath: url.path) ? url : nil
     }
 
-    static func command(at placement: DotPlacement?) -> String {
-        guard let rect = placement?.webFrame() else { return "show" }
-        return "show " + [rect.minX, rect.minY, rect.width, rect.height]
-            .map { String(Int($0.rounded())) }.joined(separator: " ")
-    }
-
-    func show(at placement: DotPlacement?) -> Bool {
-        lastShow = Self.command(at: placement)
-        return launchOrShow(retryIfBusy: true)
-    }
-
     private func launchOrShow(retryIfBusy: Bool) -> Bool {
         if process?.isRunning != true {
             guard let executable = Self.executable(in: .main) else { return false }
@@ -58,7 +47,7 @@ import NearpaneCore
             let writer = pipe.fileHandleForWriting
             guard fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1) != -1 else { return false }
             child.executableURL = executable
-            if boardOwner != nil { child.arguments = ["--nearpane-board"] }
+            child.arguments = ["--nearpane-board"]
             child.standardInput = pipe
             child.standardOutput = FileHandle.nullDevice
             child.standardError = FileHandle.nullDevice

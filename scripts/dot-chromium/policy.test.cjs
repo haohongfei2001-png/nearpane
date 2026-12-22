@@ -85,3 +85,14 @@ test('microphone is limited to a top-level official conversation, never a sign-i
   for (const permission of ['display-capture', 'clipboard-read', 'camera', 'fullscreen'])
     assert.ok(!voiceAllowed(page, permission, input))
 })
+
+test('board scales to compact controls without enlarging the login window', () => {
+  const { boardZoom } = require('./policy.cjs')
+  for (const w of [160, 192, 208, 240, 268, 320, 420, 720]) {
+    const zoom = boardZoom(w, 600, false)
+    assert.ok(zoom <= 1 && zoom >= 0.5 && w / zoom >= 320)
+    if (w >= 180) assert.ok(w / boardZoom(w, 550, true) >= 360)
+  }
+  assert.equal(boardZoom(480, 224, false), 0.75)
+  assert.equal(boardZoom(480, 480, false), 1)
+})

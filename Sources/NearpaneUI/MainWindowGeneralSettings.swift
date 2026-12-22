@@ -41,7 +41,7 @@ struct MainWindowGeneralSettings: View {
                 }))
                 .accessibilityIdentifier("settings-dot-shortcut")
                 if host.configuration.showsDotShortcut {
-                    Text("点按打开或收起 dot 呈现板。首次使用需在板内登录。右键可使用已运行的 ChatGPT 桌面端，或打开本地截图草稿。")
+                    Text("点按打开或收起 dot 呈现板。首次使用需在板内登录。右键可打开本地截图草稿。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

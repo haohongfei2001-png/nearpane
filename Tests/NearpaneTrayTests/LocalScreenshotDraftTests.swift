@@ -1,3 +1,6 @@
+import AppKit
+import CryptoKit
+import RiftletCore
 import Foundation
 import NearpaneCore
 import Testing
@@ -62,5 +65,60 @@ struct LocalScreenshotDraftTests {
             #expect(!history.ids.contains(a) && !history.ids.contains(c))
         }
         #expect(history.ids.isEmpty)
+    }
+
+    @MainActor @Test func draftReconnectChecksOriginalsAndLibraryBeforeReusingUndo() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let media = root.appendingPathComponent("media")
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        var rows: [AssetRecord] = []
+        for i in 1...2 {
+            let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: i+16, pixelsHigh: 16,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                bytesPerRow: 0, bitsPerPixel: 0))
+            memset(try #require(bitmap.bitmapData), 54, bitmap.bytesPerRow * 16)
+            let bytes = try #require(bitmap.representation(using: .png, properties: [:]))
+            let name = "test-\(i).png"
+            try bytes.write(to: media.appendingPathComponent(name))
+            let image = ImportedAsset(sourceKey: name, fileName: name,
+                sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(),
+                byteCount: Int64(bytes.count), pixelWidth: i+16, pixelHeight: 16, mediaType: "image/png",
+                capturedAt: Date(), origin: .synthetic)
+            rows.append(try await store.importAsset(image))
+        }
+        let module = TrayModule { changed, report in
+            TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                      pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        let draft = module.localDraft
+        @MainActor func start() async throws {
+            try module.start()
+            await module.connect()
+            try #require(module.archiveSession != nil)
+            for _ in 0..<200 where draft.checking { try await Task.sleep(for: .milliseconds(10)) }
+            try #require(!draft.checking)
+        }
+        try await start()
+        defer { module.stop() }
+        draft.text = "unsent"
+        for row in rows { draft.insert(row) }
+        draft.remove(rows[0].id)
+        module.stop()
+        try await start()
+        draft.undo()
+        #expect(draft.text == "unsent" && draft.selection.ids == rows.map(\.id))
+        module.stop()
+        try FileManager.default.removeItem(at: media.appendingPathComponent("test-1.png"))
+        try await start()
+        #expect(draft.selection.ids == [rows[1].id] && draft.warning != nil)
+        #expect(draft.items[rows[0].id] == nil)
+        let other = TrayOwner(store: store, root: root.appendingPathComponent("other"),
+                              adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                              pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: {}, report: { _ in })
+        draft.bind(other)
+        #expect(draft.text.isEmpty && draft.selection.ids.isEmpty && !draft.selection.canUndo)
+        other.close()
     }
 }

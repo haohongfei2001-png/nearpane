@@ -304,7 +304,6 @@ private struct DotBoardKey: View {
     var body: some View {
         BoardKeyButton(id: DualSurfacePolicy.dot) {
             prepare()
-            DotPanelBridge.shared.cancelPending()
             selection.toggle(DualSurfacePolicy.dot, favoriteIDs: [DualSurfacePolicy.dot])
             selection.collapseOverflow()
         } label: {
@@ -321,16 +320,6 @@ private struct DotBoardKey: View {
         .onHover { hovered = $0 }
         .boardActivationEvents()
         .contextMenu {
-            Button("使用 ChatGPT 桌面端") {
-                prepare()
-                if selected { selection.closeDomain() }
-                let revision = selection.manualIntentRevision
-                DotPanelBridge.shared.desktop(from: anchor.window, edge: edge) {
-                    guard host.configuration.showsDotShortcut, selection.manualIntentRevision == revision else { return }
-                    selection.selectManually(DualSurfacePolicy.dot, favoriteIDs: [DualSurfacePolicy.dot])
-                    selection.collapseOverflow()
-                }
-            }
             #if canImport(NearpaneTray)
             if let tray = modules?.tray {
                 Button("打开本地截图草稿") {

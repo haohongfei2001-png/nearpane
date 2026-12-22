@@ -640,6 +640,7 @@ public final class TrayModule: HostModule {
                     ? "重新检查草稿附加权限后可继续。" : nil
                 currentFeedbackAsset = last.flatMap { UUID(uuidString: String(decoding: $0, as: UTF8.self)) }
             }
+            localDraft.bind(value)
             owner = value; connected = true; captureEntry = value.captureEntry
             preferencesRoot = value.root
             loadDisplayPreferences(in: value.root)
@@ -669,8 +670,7 @@ public final class TrayModule: HostModule {
     }
     public func disconnect() {
         resumeSavedCollection = false
-        localDraft.hide()
-        localDraft.invalidate(Set(localDraft.items.keys))
+        localDraft.disconnect()
         pendingBoardCapture?.cancel()
         pendingBoardCapture = nil
         pressedThumbnail?.abort()
@@ -1501,6 +1501,7 @@ public final class TrayModule: HostModule {
                     opened.close(); await opened.finishWork(); return
                 }
                 loadDisplayPreferences(in: opened.root)
+                localDraft.bind(opened)
                 archiveOwner = opened
                 archiveRevision &+= 1
             } catch {
@@ -1512,9 +1513,15 @@ public final class TrayModule: HostModule {
         if token == archiveEpoch { archiveTask = nil; archiveOpening = false }
     }
 
+    func retryLocalDraft() {
+        guard let source = owner ?? archiveOwner else { return }
+        localDraft.bind(source)
+    }
+
     func closeArchive() {
         let reading = archiveOwner, opening = archiveTask, previous = archiveDrain
         archiveEpoch = UUID(); archiveOwner = nil; archiveTask = nil; archiveOpening = false
+        if reading != nil { localDraft.disconnect() }
         reading?.close()
         archiveDrain = Task {
             await previous?.value
