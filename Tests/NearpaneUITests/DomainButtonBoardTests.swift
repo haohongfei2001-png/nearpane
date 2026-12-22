@@ -24,6 +24,28 @@ struct DomainButtonBoardTests {
         .init(id: BuiltinCatalog.clock, enabled: true, pinned: false)
     ]
 
+    @Test(arguments: [420.0, 613.0])
+    func placementActionsStayInsideTheCenteredPreview(width: Double) async throws {
+        let panel = makePanel(selection: DualSurfaceSelection(), width: width)
+        defer { panel.orderOut(nil); panel.close() }
+        let screen = ScreenGeometry(id: "wide", frame: .init(width: 1600, height: 1000),
+                                    visibleFrame: .init(width: 1600, height: 1000))
+        let hosting = NSHostingView(rootView:
+            PlacementMiniature(screen: screen, edge: .left, thickness: 200, avoids: true, select: { _ in })
+                .frame(width: width, height: 160).environment(\.accessibilityEnabled, true))
+        hosting.sizingOptions = []
+        panel.contentView = hosting
+        panel.setContentSize(NSSize(width: width, height: 160))
+        let picker = try await requireNode("sidebar-position", in: panel)
+        let selector = NSSelectorFromString("accessibilityFrame")
+        try #require(picker.responds(to: selector))
+        typealias ReadFrame = @convention(c) (AnyObject, Selector) -> NSRect
+        let frame = unsafeBitCast(picker.method(for: selector), to: ReadFrame.self)(picker, selector)
+        #expect(abs(frame.midX - panel.frame.midX) <= 1)
+        #expect(abs(frame.width - 256) <= 1)
+        #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(frame))
+    }
+
     @Test func activeSymbolsRemainLegibleOnTintedKeysInBothAppearances() {
         for scheme in [ColorScheme.light, .dark] {
             var environment = EnvironmentValues()

@@ -99,10 +99,16 @@ struct PlacementMiniature: View {
                         Text("右侧").tag(SurfaceEdge.right)
                         Text("上方").tag(SurfaceEdge.top)
                         Text("下方").tag(SurfaceEdge.bottom)
-                }.pickerStyle(.segmented)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityLabel("停靠位置")
             }
             .accessibilityIdentifier("sidebar-position")
-            .position(x: box.size.width / 2, y: box.size.height / 2)
+            // Give the replacement picker the same proposal as the drawing.
+            // Positioning alone lets SwiftUI measure it against the whole row.
+            .frame(width: size.width, height: size.height)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 

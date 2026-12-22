@@ -859,13 +859,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             #endif
             return nil
         }
-        self.updater = updater
-        updater.writingModules = modules
-        updater.openManagement = { [weak self] in
-            guard let self, !presentationPause.isPrivate else { return }
-            settingsNavigation.showApplicationServices()
-            showSettings()
-        }
+        connectUpdater(updater, modules: modules)
         updater.start()
         #if canImport(RiftletCore) && canImport(SaytileKit)
         let feedbackRoot = (profileLease?.root ?? testSession ?? support).appendingPathComponent("Feedback", isDirectory: true)
@@ -1405,6 +1399,16 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
     }
 
+    private func connectUpdater(_ updater: ApplicationUpdater, modules: EmbeddedModules) {
+        self.updater = updater
+        updater.writingModules = modules
+        updater.openManagement = { [weak self] in
+            guard let self, !presentationPause.isPrivate else { return }
+            settingsNavigation.showApplicationServices()
+            showSettings()
+        }
+    }
+
     @objc private func checkForUpdates() {
         guard !presentationPause.isPrivate else { return }
         if let updater { updater.check() }
@@ -1830,7 +1834,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             session.traceStartup("permission-refresh-end")
         }
         session.traceStartup("settings-prepare-begin")
-        updater = ApplicationUpdater(allowNetwork: false)
+        connectUpdater(ApplicationUpdater(allowNetwork: false), modules: embedded)
         settingsScreens.update(SystemScreens.geometry())
         settingsNavigation.showModules()
         session.traceStartup("settings-prepare-end")
