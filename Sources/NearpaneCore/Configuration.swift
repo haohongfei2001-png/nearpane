@@ -163,7 +163,8 @@ public final class FileConfigurationStore: ConfigurationStore {
 
     public func save(_ configuration: HostConfiguration) async throws {
         try await ConfigurationFileIO.shared.save(configuration, to: url,
-            clockNeedsAttention: clockNeedsAttention, inlineClock: inlineClock, beforeWrite: beforeWrite)
+            activeProfile: clockFile != nil, clockNeedsAttention: clockNeedsAttention,
+            inlineClock: inlineClock, beforeWrite: beforeWrite)
     }
 }
 
@@ -179,10 +180,24 @@ private actor ConfigurationFileIO {
         var activeConfigurationMissing = false
     }
 
+    private let limit = 128 * 1024
+
+    // Only ENOENT is a new document. Following an alias here can import
+    // another profile, and opening a FIFO can block this shared writer.
+    private func document(at url: URL) throws -> stat? {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else {
+            if errno == ENOENT { return nil }
+            throw CocoaError(.fileReadNoPermission)
+        }
+        guard info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1,
+              info.st_uid == getuid(), info.st_size <= limit else { throw ConfigurationError.invalid }
+        return info
+    }
+
     func load(url: URL, clockFile: URL?) throws -> Loaded {
-        let handle: FileHandle
-        do { handle = try FileHandle(forReadingFrom: url) }
-        catch let error as CocoaError where [.fileNoSuchFile, .fileReadNoSuchFile].contains(error.code) {
+        if clockFile != nil { try ProfileLease.checkPath(url.deletingLastPathComponent()) }
+        guard let original = try document(at: url) else {
             var result = applyingClock(clockFile, to: .init())
             // Stable seeds the main file before publishing a generation. A
             // missing document after validation is not an empty install preset.
@@ -198,10 +213,17 @@ private actor ConfigurationFileIO {
             }
             return result
         }
+        let fd = open(url.path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         defer { try? handle.close() }
-        let limit = 128 * 1024
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_dev == original.st_dev, info.st_ino == original.st_ino,
+              info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else { throw ConfigurationError.invalid }
         let data = try handle.read(upToCount: limit + 1) ?? Data()
-        guard data.count <= limit else { throw ConfigurationError.invalid }
+        guard data.count == original.st_size, let current = try document(at: url),
+              current.st_dev == original.st_dev, current.st_ino == original.st_ino,
+              current.st_size == data.count else { throw ConfigurationError.invalid }
         let decoder = JSONDecoder()
         var configuration: HostConfiguration
         do {
@@ -297,15 +319,18 @@ private actor ConfigurationFileIO {
     }
 
     func save(_ configuration: HostConfiguration, to url: URL,
-              clockNeedsAttention: Bool, inlineClock: String?, beforeWrite: (@Sendable () throws -> Void)?) throws {
+              activeProfile: Bool, clockNeedsAttention: Bool, inlineClock: String?, beforeWrite: (@Sendable () throws -> Void)?) throws {
         try beforeWrite?()
         var value = try configuration.validated()
         if clockNeedsAttention { value.clockTimeZoneID = inlineClock }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(value)
-        guard data.count <= 128 * 1024 else { throw ConfigurationError.invalid }
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        guard data.count <= limit else { throw ConfigurationError.invalid }
+        let parent = url.deletingLastPathComponent()
+        if activeProfile { try ProfileLease.ensureProfileParent(parent) }
+        else { try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true) }
+        _ = try document(at: url)
         try data.write(to: url, options: .atomic)
     }
 }
