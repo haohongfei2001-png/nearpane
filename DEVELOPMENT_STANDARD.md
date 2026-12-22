@@ -127,13 +127,11 @@
 
 ## 12. AI 执行与上下文连续性
 
-直接推进开发并解决常规阻塞。按[额度控制中心](EFFICIENCY_CENTER.md)减少重复阅读、开发和验收，按阶段提交。交接保留源码入口、有效证据与剩余问题，不另建台账。
+按[额度控制中心](EFFICIENCY_CENTER.md)复用已有工作，按[审查中心](REVIEW_CENTER.md)自审与复测。按阶段提交，保留失败和跳过项。交付说明改动、提交、证据、缺口和风险。
 
 ### 12.1 日常执行
 
-从 0.0.20 起，开发 AI 按[审查中心](REVIEW_CENTER.md)完成开发后自审、修复与复测。发布前核对全产品和本次成品，发布后核对实际分发。证据未变化且覆盖范围有效时直接复用。
-
-集成前在目标工作区执行 `scripts/dev doctor --ci`。PENDING 表示有未合入提交，INCLUDED 仅表示已包含提交，DIRTY 另有未提交内容。问题中心区分分支实现、已集成和实测通过。集成者负责最终回归，同一源码、配置和场景复用在途任务或有效证据。按 §8 选环境，保留既有断言、夹具和实机场景。
+按 §8 选环境、§10 验证实际行为。保留既有断言、夹具和实机场景。集成前核对目标工作区的 `scripts/dev doctor --ci` 结果，区分分支实现、已集成和实测通过。集成者负责最终回归。
 
 | 阶段 | 最小验证范围 |
 | --- | --- |
@@ -142,21 +140,21 @@
 | 跨模块集成或候选 | 完整原生测试、Chromium 策略、调试包及包校验、既定 CI。按 §10 验证交互、性能、条件用例和恢复 |
 | 发行 | 在集成证据之上，按 §10–13 核对同一成品的签名、公证、安装、升级、数据保留、失败恢复和重启 |
 
-合并专项，如 `scripts/dev -C <工作区根目录> verify panel visual`。同工作区构建互斥，同仓库 AppKit 测试互斥。BUSY 时转做独立工作，或加 `--wait` 排队。旧脚本、其他克隆及真实桌面另行协调。
+同工作区构建互斥，同仓库 AppKit 测试互斥。BUSY 时转做独立工作，或加 `--wait` 排队。旧脚本、其他克隆及真实桌面另行协调。
 
-先看 `report`，异常才读 `.build/dev/<运行目录>/` 相关片段。PASS 仅覆盖实际执行范围。PARTIAL 列出跳过项，按所需条件补测并单列证据。FAIL、BLOCKED、NOT RUN 区分失败、阻塞、未执行。缺组、关键用例未通过或零执行均不得通过。INCOMPLETE、STALE、SOURCE_CHANGED 及脏工作区结果不能签收。原始日志、账号信息和截图不入库。
+PASS 仅覆盖实际执行范围。PARTIAL 列出跳过项，按所需条件补测并单列证据。FAIL、BLOCKED、NOT RUN 区分失败、阻塞、未执行。缺组、关键用例未通过或零执行均不得通过。INCOMPLETE、STALE、SOURCE_CHANGED 及脏工作区结果不能签收。原始日志、账号信息和截图不入库。
 
 | 命令 | 实际范围 |
 | --- | --- |
 | `scripts/dev review [--all] [--base 提交]` | 筛查差异、核对 Stable 编号，列出需复核的风险。无需构建 |
-| `scripts/dev doctor` | 本地查看同版工作区和工具。加 `--ci` 查询当前提交近期 Stable 任务，提示在途和可能重复的运行 |
+| `scripts/dev doctor` | 同版工作区未合入提交（PENDING）、已包含提交（INCLUDED）和未提交修改（DIRTY）。可加 `--paths` 查重叠，`--ci` 看最近 50 次 Stable 中的在途与本提交结果 |
 | `scripts/dev test --filter 'BoardDragGestureTests'` | 自选 Swift Testing 过滤条件。去掉过滤参数跑全部 |
 | `scripts/dev verify dot` | dot 原生测试，必跑 Chromium 导航策略。真实登录和重启另验 |
 | `scripts/dev verify panel`、`visual`、`screenshot`、`music` | 对应专项，测试选择见 [scripts/dev](scripts/dev) 的 FILTERS 与 REQUIRED_CASES |
 | `scripts/dev verify panel visual` | 合并去重，原生测试仅启动一次。含 dot 保留策略测试，含 all 跑全量 |
 | `scripts/dev build` | 复用工作区缓存打 debug 包并校验，不安装、不发布 |
 | `scripts/dev verify all` | Chromium 策略、未过滤的原生测试、debug 构建和包校验，遇错即停 |
-| `scripts/dev report` | 核对最近回执的源码、脚本、环境和相关包摘要，提示可复核的专项范围。完整步骤见 report.json |
+| `scripts/dev report` | 默认核对最新回执。加 `--suite` 或 `--filter` 查历史，核对源码、脚本、环境及相关包摘要。详见运行目录 report.json |
 | `python3 -B scripts/test-dev.py` | 入口自身的隔离测试，修改工具时运行 |
 
 ## 13. 正式交付与规范自身的约束
