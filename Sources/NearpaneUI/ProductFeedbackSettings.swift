@@ -6,6 +6,17 @@ import RiftletFeedback
 
 private typealias ViewState<Value> = State<Value>
 
+private extension FeedbackStore {
+    // Serialize the decision and the mutation on the same actor as
+    // beginAttempt. A stale “cancel” must never enqueue a remote DELETE.
+    func cancelBeforeFirstAttempt(id: String) throws -> Bool {
+        guard let item = try records().first(where: { $0.id == id }),
+              item.attempts == 0, item.state == .queued || item.state == .blocked else { return false }
+        try requestDeletion(id: id)
+        return true
+    }
+}
+
 @MainActor
 public final class ProductFeedbackController: ObservableObject {
     // The existing route remains a compatibility alias until the new receiver
@@ -249,6 +260,21 @@ public final class ProductFeedbackController: ObservableObject {
         await refreshRecords()
     }
 
+    func cancelUnsent(id: String) async {
+        guard !busy, !stopping, let engine else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            let cancelled = try await engine.store.cancelBeforeFirstAttempt(id: id)
+            await refreshRecords()
+            notice = cancelled
+                ? "已取消投递，内容未发送。"
+                : "反馈状态已变化，未取消投递。若已开始发送，请核对记录后选择“申请删除”。"
+        } catch {
+            notice = "尚未取消投递，请核对反馈记录后重试。"
+        }
+    }
+
     public func delete(id: String) async {
         guard !busy, !stopping, let engine else { return }
         do {
@@ -375,12 +401,14 @@ public struct ProductFeedbackSettings: View {
                     }
             }
         }
-        .confirmationDialog("申请删除这条反馈？已经进入私有反馈中心的副本需要维护者处理，结果以服务回执为准。",
-                            isPresented: Binding(get: { deletionID != nil }, set: { if !$0 { deletionID = nil } })) {
+        .confirmationDialog("申请删除这条反馈？",
+                            isPresented: Binding(get: { deletionID != nil }, set: { if !$0 { deletionID = nil } }),
+                            presenting: deletionID) { id in
             Button("申请删除", role: .destructive) {
-                if let id = deletionID { Task { await controller.delete(id: id) } }
-                deletionID = nil
+                Task { await controller.delete(id: id) }
             }
+        } message: { id in
+            Text("反馈编号 · \(id)\n已送达的副本需要维护人员处理。服务确认删除后，可另行移除本机记录。")
         }
     }
 
@@ -445,16 +473,25 @@ public struct ProductFeedbackSettings: View {
                         VStack(alignment: .leading, spacing: 5) {
                             Text(record.created, style: .date).font(.caption)
                             Text(record.label).font(.callout)
-                            DisclosureGroup("查看内容") { Text(record.envelope.text).font(.caption).textSelection(.enabled) }
+                            DisclosureGroup("查看内容") {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(record.envelope.text)
+                                    Text("反馈编号 · \(record.id)")
+                                        .foregroundStyle(.secondary)
+                                        .accessibilityIdentifier("np.feedback.receipt-id")
+                                }.font(.caption).textSelection(.enabled)
+                            }
                             HStack {
                                 if record.state == .cancelled || record.state == .deleted {
                                     Button("移除本机记录") { Task { await controller.forget(id: record.id) } }
                                 } else {
                                     Button("刷新状态") { Task { await controller.refresh(id: record.id) } }.disabled(!controller.networkAllowed)
-                                    Button(record.attempts == 0 ? "取消投递" : "申请删除") {
-                                        if record.attempts == 0 {
-                                            Task { await controller.delete(id: record.id) }
-                                        } else { deletionID = record.id }
+                                    if record.attempts == 0 && (record.state == .queued || record.state == .blocked) {
+                                        Button("取消投递") { Task { await controller.cancelUnsent(id: record.id) } }
+                                    } else if record.state != .deletionPending && record.state != .deletionQueued {
+                                        Button(record.state == .deletionBlocked ? "重试删除申请" : "申请删除") {
+                                            deletionID = record.id
+                                        }
                                     }
                                 }
                             }

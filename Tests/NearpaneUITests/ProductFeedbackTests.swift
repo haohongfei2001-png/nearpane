@@ -719,6 +719,53 @@ struct ProductFeedbackUITests {
         #expect(await transport.attempts == [.submit, .status])
     }
 
+    @Test func cancellingUnsentFeedbackRemainsLocalAcrossReopenAndForget() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try FeedbackStore(directory: root)
+        let secrets = MemoryFeedbackSecrets()
+        let engine = FeedbackEngine(store: store, secrets: secrets, transport: DisabledFeedbackTransport())
+        let id = try await engine.enqueue(.init(text: "发送前取消", revision: 1), appVersion: "0.0.20")
+        try await store.closeForTesting(clean: true)
+        let controller = ProductFeedbackController(directory: root, appVersion: "0.0.20", systemVersion: "27",
+            transport: DisabledFeedbackTransport(), secrets: secrets)
+        await controller.start()
+        await controller.cancelUnsent(id: id)
+        #expect(controller.records.first?.state == .cancelled)
+        #expect(controller.records.first?.attempts == 0)
+        #expect(controller.notice?.contains("内容未发送") == true)
+        await controller.forget(id: id)
+        #expect(controller.records.isEmpty)
+        #expect(await controller.prepareForTermination())
+    }
+
+    @Test func cancellingASnapshotFromBeforeDeliveryCannotRequestRemoteDeletion() async throws {
+        let transport = FeedbackGate()
+        let (root, controller) = try fixture(transport: transport)
+        defer { try? FileManager.default.removeItem(at: root) }
+        await controller.start()
+        controller.edit { $0.text = "仅取消尚未发出的投递" }
+        controller.preparePreview()
+        let sending = Task { await controller.sendPreview() }
+        for _ in 0..<100 where !(await transport.started) { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(await transport.started)
+        let snapshot = try #require(controller.records.first)
+        #expect(snapshot.attempts == 0)
+        await controller.cancelUnsent(id: snapshot.id)
+        let after = controller.records.first
+        #expect(after?.state == .queued)
+        #expect(after?.attempts == 1)
+        #expect(controller.notice?.contains("申请删除") == true)
+        await transport.release()
+        await sending.value
+        #expect(await transport.attempts == [.submit])
+        #expect(controller.records.first?.state == .received)
+        await controller.cancelUnsent(id: snapshot.id)
+        #expect(await transport.attempts == [.submit])
+        #expect(controller.records.first?.state == .received)
+        #expect(await controller.prepareForTermination())
+    }
+
     @Test func durableDeletionCanFinishAfterUpdateIsDeferred() async throws {
         let transport = FeedbackGate(holding: .delete)
         let (root, controller) = try fixture(transport: transport)
