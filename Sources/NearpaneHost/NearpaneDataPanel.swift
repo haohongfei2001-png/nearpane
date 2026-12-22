@@ -37,6 +37,12 @@ final class NearpaneDataPanel: NSObject, NSWindowDelegate, ObservableObject {
     @Published fileprivate var status = ""
     @Published fileprivate var failure = false
     @Published fileprivate var result: URL?
+    weak var writingModules: EmbeddedModules?
+#if DEBUG
+    // Exercise the production save, cancellation and copy path without a modal picker.
+    var testDestination: URL?
+    var transferMessage: String { status }
+#endif
 
     func configure(root: URL, prepare: @escaping @MainActor () async -> Bool) {
         hide()
@@ -132,7 +138,7 @@ final class NearpaneDataPanel: NSObject, NSWindowDelegate, ObservableObject {
         failure = false
     }
 
-    fileprivate func stop() {
+    func stop() {
         operation?.cancel()
     }
 
@@ -176,7 +182,10 @@ final class NearpaneDataPanel: NSObject, NSWindowDelegate, ObservableObject {
                     return
                 }
             }
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else {
+                if generation == epoch { message("已取消。当前资料保持原样。") }
+                return
+            }
             let worker = Task.detached(priority: .utility, operation: work)
             do {
                 let value = try await withTaskCancellationHandler {
@@ -204,6 +213,9 @@ final class NearpaneDataPanel: NSObject, NSWindowDelegate, ObservableObject {
 
     private func choose(_ title: String, _ prompt: String, destination: Bool,
                         completion: @escaping @MainActor (URL) -> Void) {
+#if DEBUG
+        if destination, let testDestination, !busy { completion(testDestination); return }
+#endif
         guard let window, picker == nil, !busy else { return }
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
@@ -221,7 +233,7 @@ final class NearpaneDataPanel: NSObject, NSWindowDelegate, ObservableObject {
         }
     }
 
-    fileprivate func backup() {
+    func backup() {
         guard let archive else { return }
         choose("选择保存位置。备份包含私人内容，未经加密，请妥善保管。", "创建备份", destination: true) { folder in
             self.run("正在备份并校验，请暂停编辑和截图…", flush: true, work: {
@@ -310,6 +322,13 @@ private struct DataStorageView: View {
                 Button("从备份取回…") { model.recover() }
                 Button("创建备份…") { model.backup() }.buttonStyle(.borderedProminent)
             }.disabled(model.busy)
+            if model.failure, !model.busy, let modules = model.writingModules {
+                HStack {
+                    modules.writingCopyButton
+                    Text("仅含记事本和待办文字，不含截图、文件、歌词和设置。")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             HStack {
                 if model.busy { ProgressView().controlSize(.small) }
                 Text(model.status).foregroundStyle(model.failure ? Color.red : Color.secondary)

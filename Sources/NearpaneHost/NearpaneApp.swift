@@ -799,6 +799,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         NearpaneDataPanel.shared.configure(root: support.appendingPathComponent("Nearpane", isDirectory: true)) { [weak modules] in
             await modules?.finishNotebookSaving() ?? false
         }
+        NearpaneDataPanel.shared.writingModules = modules
         connectManagementNavigation(modules)
         if independent { modules.connectIndependentStageObservation() }
         if let selectionService, testSession == nil, candidate, let id = UUID(uuidString: support.lastPathComponent) {

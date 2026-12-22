@@ -1,4 +1,5 @@
 import Foundation
+import os
 import SQLite3
 import Testing
 @testable import NearpaneHost
@@ -14,6 +15,88 @@ struct ArchiveTransferIntegrityTests {
             try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         }
         try run(support, target)
+    }
+
+    @Test func damagedSourcesIdentifyTheModuleAndNeverProduceAnIncompleteBackup() throws {
+        try fixture { source, target in
+            let fm = FileManager.default
+            let archive = PersonalArchive(root: source.appendingPathComponent("Nearpane"))
+            let files = source.appendingPathComponent("Riftlet/files")
+            let queue = source.appendingPathComponent("Riftlet/queue.sqlite")
+            let image = source.appendingPathComponent("Riftlet/media/test.png")
+            let bytes = Data("test".utf8)
+            try bytes.write(to: image)
+            try bytes.write(to: files)
+            #expect(throws: PersonalArchive.Failure.previousFolder) { try archive.report() }
+            #expect(throws: PersonalArchive.Failure.previousFolder) { try archive.backup(to: target) }
+            #expect(try Data(contentsOf: files) == bytes)
+            try fm.moveItem(at: files, to: queue)
+            #expect(throws: PersonalArchive.Failure.database) { try archive.backup(to: target) }
+            #expect(try fm.contentsOfDirectory(atPath: target.path).isEmpty)
+            #expect(try Data(contentsOf: queue) == bytes)
+            try fm.removeItem(at: queue)
+            let backup = try archive.backup(to: target)
+            let recovered = try archive.recover(backup, to: target)
+            #expect(try Data(contentsOf: recovered.appendingPathComponent("Riftlet/media/test.png")) == bytes)
+        }
+    }
+
+    #if DEBUG
+    @MainActor @Test func cancelledPreparationEndsTransferAndAllowsImmediateRetry() async throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: base) }
+        let root = base.appendingPathComponent("support/Nearpane")
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data("original".utf8).write(to: root.appendingPathComponent("sidebar-notebook.json"))
+        let panel = NearpaneDataPanel()
+        panel.testDestination = base
+        defer { panel.hide() }
+        for saved in [true, false] {
+            panel.configure(root: root) {
+                #expect(panel.isTransferring)
+                panel.stop()
+                await Task.yield()
+                return saved
+            }
+            panel.backup()
+            for _ in 0..<200 where panel.isTransferring { try await Task.sleep(for: .milliseconds(5)) }
+            #expect(!panel.isTransferring)
+            #expect(panel.transferMessage.contains(saved ? "已取消" : "未保存"))
+            #expect(try fm.contentsOfDirectory(atPath: base.path) == ["support"])
+        }
+        panel.configure(root: root) { true }
+        panel.backup()
+        for _ in 0..<400 where panel.isTransferring { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(!panel.isTransferring)
+        #expect(panel.transferMessage.contains("备份完成"))
+        #expect(try fm.contentsOfDirectory(atPath: base.path).count == 2)
+    }
+    #endif
+
+    @Test func cancellationDuringCopyAndFinalVerificationLeavesNoPartialArchive() async throws {
+        for cancelAt in [2, 3] {
+            let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: base) }
+            let source = base.appendingPathComponent("source")
+            let target = base.appendingPathComponent("output")
+            do {
+                let media = source.appendingPathComponent("Riftlet/media")
+                for dir in [media, target] { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
+                for i in 0..<129 { try Data([1]).write(to: media.appendingPathComponent("\(i)")) }
+                let checks = OSAllocatedUnfairLock(initialState: 0)
+                let archive = PersonalArchive(root: source.appendingPathComponent("Nearpane")) { _ in
+                    checks.withLock { count in
+                        count += 1
+                        if count == cancelAt { withUnsafeCurrentTask { $0?.cancel() } }
+                    }
+                    return Int64.max
+                }
+                let task = Task.detached { try archive.backup(to: target) }
+                await #expect(throws: CancellationError.self) { try await task.value }
+                #expect(try FileManager.default.contentsOfDirectory(atPath: target.path).isEmpty)
+            }
+        }
     }
 
     @Test func portableSettingsKeepChosenValuesWithoutRestoringMachineState() throws {

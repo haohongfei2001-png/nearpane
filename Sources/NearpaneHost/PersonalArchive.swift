@@ -31,6 +31,7 @@ struct PersonalArchive: Sendable {
         case unsafe = "存在无法安全读取的链接或非普通文件。请检查资料位置。"
         case recursive = "请选择当前资料和备份目录以外的位置。"
         case database = "截图索引忙碌或无法读取。请稍后再试。"
+        case previousFolder = "旧版文件板的 files 目录被文件占用。请先在访达中保留并移开该文件，再重试。"
         case empty = "还没有可备份的资料。"
         var errorDescription: String? { rawValue }
     }
@@ -83,6 +84,9 @@ struct PersonalArchive: Sendable {
         for part in parts {
             url.appendPathComponent(part, isDirectory: true)
             guard let s = try Self.metadata(url) else { return nil }
+            if group == .previous && part == "files" && s.st_mode & S_IFMT == S_IFREG {
+                throw Failure.previousFolder
+            }
             guard s.st_mode & S_IFMT == S_IFDIR else { throw Failure.unsafe }
         }
         return url

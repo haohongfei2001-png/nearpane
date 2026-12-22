@@ -4,6 +4,24 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct QuickNotesShutdownTests {
+    @Test func writingCopyNeedsNeitherScreenshotDatabaseNorOldFileBoard() async throws {
+        let fm = FileManager.default
+        let support = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: support) }
+        let root = support.appendingPathComponent("Nearpane")
+        let modules = EmbeddedModules(support: root, testSession: root)
+        _ = try #require(modules.notebook.appendTaskBlock(body: "独立取回"))
+        let riftlet = support.appendingPathComponent("Riftlet")
+        try fm.createDirectory(at: riftlet, withIntermediateDirectories: true)
+        for name in ["files", "queue.sqlite"] { try Data("broken".utf8).write(to: riftlet.appendingPathComponent(name)) }
+        let destination = support.appendingPathComponent("writing.txt")
+        try modules.exportPendingWriting(to: destination) { _ in Issue.record("Failed to export writing") }
+        await modules.notebook.exportWriter.finish()
+        let text = try String(contentsOf: destination, encoding: .utf8)
+        #expect(text.contains("独立取回") && !text.contains("broken"))
+        await modules.finishStopping()
+    }
+
     @Test func failedTaskSaveHasAnIndependentCopyEvenWithoutOpenBoards() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
