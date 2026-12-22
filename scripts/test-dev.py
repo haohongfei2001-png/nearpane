@@ -140,20 +140,36 @@ class DevTests(unittest.TestCase):
             git("worktree", "add", "-qb", "future-feature", str(path))
             git("commit", "--allow-empty", "-qm", "parallel", cwd=path)
             (path / "untracked").touch()
-            def status():
-                return subprocess.run(["scripts/dev", "doctor"], cwd=self.root, text=True,
+            def status(*args):
+                return subprocess.run(["scripts/dev", "doctor", *args], cwd=self.root, text=True,
                                       stdout=subprocess.PIPE).stdout
             self.assertRegex(status(), r"future-feature .*PENDING .*DIRTY")
             git("merge", "--ff-only", "future-feature")
             self.assertRegex(status(), r"future-feature .*INCLUDED .*DIRTY")
+            (path / "work in progress").touch()
+            git("add", "work in progress", cwd=path)
+            git("commit", "-qm", "in progress", cwd=path)
+            for tree in (self.root, path):
+                (tree / "same.md").write_text("identical")
+                git("add", "same.md", cwd=tree)
+                git("commit", "-qm", "shared change", cwd=tree)
+            (path / "scripts/dev").write_text("# older tool")
+            (self.root / "untracked").touch()
+            out = status("--paths", "work in progress")
+            self.assertIn("OVERLAP 2 untracked | work in progress", out)
+            self.assertIn("TOUCH 1 scripts/dev", out)
+            self.assertNotIn("same.md", out)
+            self.assertIn("TOOLS DIFFER", out)
+            self.assertEqual((path / "scripts/dev").read_text(), "# older tool")
 
     def test_ci_hints_separate_branch_and_candidate_without_dispatching(self):
         head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.root, text=True).strip()
         def run(branch="dev/a", title="Stable native regression", state="queued"):
-            return dict(headBranch=branch, displayTitle=title, status=state,
+            return dict(headSha=head, headBranch=branch, displayTitle=title, status=state,
                         conclusion="success" if state == "completed" else "", url="link")
         rows = [run(), run("dev/b"), run(title="Candidate 5 / pinyin"), run(state="completed"),
-                run(state="completed"), run(state="completed"), run(state="in_progress")]
+                run(state="completed"), run(state="completed"), run(state="in_progress"),
+                dict(run(), headSha="a" * 40), dict(run(state="completed"), headSha="b" * 40)]
         gh = self.root / "gh"
         gh.write_text("#!/bin/sh\n" + 'echo "$@" >> .calls\n' + "echo '" + json.dumps(rows) + "'\n")
         gh.chmod(0o755)
@@ -166,8 +182,11 @@ class DevTests(unittest.TestCase):
             out = doctor("--ci")
         calls = (self.root / ".calls").read_text().splitlines()
         self.assertEqual(len(calls), 1)
-        self.assertIn("--commit " + head, calls[0])
-        self.assertEqual(out.count("ACTIVE "), 3)
+        self.assertIn("headSha", calls[0])
+        self.assertIn(head[:10], out)
+        self.assertIn("a" * 10, out)
+        self.assertNotIn("b" * 10, out)
+        self.assertEqual(out.count("ACTIVE "), 4)
         self.assertEqual(out.count("DUPLICATE?"), 1)
         self.assertIn("DUPLICATE? dev/a Stable native regression in_progress", out)
 
@@ -188,6 +207,34 @@ class DevTests(unittest.TestCase):
         (self.root / "changed").touch()
         self.cli("verify", "panel")
         self.assertNotIn("REUSE?", self.cli("report"))
+
+    def test_scoped_history_never_changes_latest_or_expands_a_custom_filter(self):
+        pattern = "WorkspacePanelTests|BoardDragGestureTests"
+        self.cli("test", "--filter", pattern)
+        self.cli("verify", "visual", "music")
+        self.cli("test", "--filter", "Custom")
+        latest = self.receipt()
+        self.assertIn("REUSE? exact filter only", self.cli("report", "--filter", pattern))
+        self.assertIn("REUSE? verify visual music", self.cli("report", "--suite", "music"))
+        self.assertIn("No matching", self.cli("report", "--filter", "WorkspacePanelTests", code=2))
+        self.assertIn("No matching", self.cli("report", "--suite", "visual", "panel", code=2))
+        self.assertEqual(self.receipt(), latest)
+        with patch.dict(os.environ, NEARPANE_DEVELOPMENT_APP="changed"):
+            self.assertIn("STALE", self.cli("report", "--filter", pattern, code=2))
+        (self.root / "modified").touch()
+        self.assertNotIn("REUSE?", self.cli("report", "--suite", "music", code=2))
+
+    def test_history_cannot_resurrect_a_failed_or_partial_run(self):
+        for state, code in (("FAIL", 1), ("PARTIAL", 2), ("INCOMPLETE", 2)):
+            self.cli("verify", "panel")
+            self.cli("verify", "panel")
+            receipt = self.receipt()
+            receipt.update(state=state, exit=code)
+            (self.root / receipt["folder"] / "report.json").write_text(json.dumps(receipt))
+            self.cli("test", "--filter", "Other")
+            out = self.cli("report", "--suite", "panel", code=code)
+            self.assertIn(state, out)
+            self.assertNotIn("REUSE?", out)
 
     def test_batch_is_union_and_runs_swift_once(self):
         patterns = set()
@@ -221,6 +268,9 @@ class DevTests(unittest.TestCase):
         self.assertIn("PASS", report)
         self.assertIn("REUSE? verify all ", report)
         self.cli("verify", "dot")
+        self.assertIn("REUSE? verify all ", self.cli("report", "--suite", "panel"))
+        (self.root / "build/debug/Nearpane.app/info").touch()
+        self.assertIn("STALE", self.cli("report", "--suite", "panel", code=2))
         self.assertEqual(self.receipt()["steps"][1]["command"][-2:], ["--filter", "DotWebPanelTests|Dot.*Tests"])
         self.assertEqual(len(self.receipt()["steps"]), 2)
 
