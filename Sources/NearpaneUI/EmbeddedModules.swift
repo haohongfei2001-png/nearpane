@@ -12,6 +12,7 @@ import AppKit
 public final class EmbeddedModules {
     let moduleSwitches = ModuleSwitchCoordinator()
     let domainSelection = DualSurfaceSelection()
+    public var selectedDomainID: String? { domainSelection.activeModuleID }
     public let installation: OfficialModuleStore?
     public let boundary: PublicBoundaryAvoidance?
     public let permissions = ProductPermissions()
@@ -19,7 +20,6 @@ public final class EmbeddedModules {
     #if canImport(NearpaneVoice)
     public let voice: VoiceModule
     public let tray: TrayModule
-    public let fileTray: FileTrayModule
     let voicePasteboard: NSPasteboard
     #if DEBUG
     private let desktopVisualVoice: VoiceDesktopVerification?
@@ -51,12 +51,45 @@ public final class EmbeddedModules {
         0
         #endif
     }
-    private var openedNotebook: SidebarNotebook?
+    /// Read at the event boundary, including playback that starts before any
+    /// SwiftUI surface mounts. This never mutates editor or gesture state.
+    var blocksAutomaticBoardPresentation: Bool {
+        if let editor = NSApp?.keyWindow?.firstResponder as? NSTextView,
+           editor.isEditable || editor.hasMarkedText() { return true }
+        // A drop/drag can belong to another app or to a different surface.
+        // Do not activate or replace our content while a pointer is held.
+        if NSEvent.pressedMouseButtons != 0 { return true }
+        #if canImport(NearpaneTray)
+        return tray.blocksAutomaticBoardPresentation
+        #else
+        return false
+        #endif
+    }
+    private var loadedNotebook: SidebarNotebook?
+    private weak var usage: UsageMeter?
     var notebook: SidebarNotebook {
-        if let openedNotebook { return openedNotebook }
-        let notebook = SidebarNotebook(directory: supportDirectory, migrateOnLoad: false)
-        openedNotebook = notebook
-        return notebook
+        if let loadedNotebook { return loadedNotebook }
+        let value = SidebarNotebook(directory: supportDirectory, migrateOnLoad: false)
+        value.usage = usage
+        loadedNotebook = value
+        return value
+    }
+
+    /// Prefer accepted edits (including unsaved input) over an older checkpoint.
+    func retainedNotebookContents() async throws -> SidebarNotebook.Contents {
+        if let loadedNotebook {
+            guard loadedNotebook.readable else { throw NotebookStorageError.invalidContents }
+            return loadedNotebook.contents
+        }
+        let directory = supportDirectory
+        let snapshot = try await Task.detached(priority: .utility) {
+            try SidebarNotebook.retainedContents(in: directory)
+        }.value
+        if let loadedNotebook {
+            guard loadedNotebook.readable else { throw NotebookStorageError.invalidContents }
+            return loadedNotebook.contents
+        }
+        return snapshot
     }
     private weak var translation: SelectionTranslation?
     public func bindSelectionService(_ service: SelectionTranslation, generation: UUID) {
@@ -100,10 +133,8 @@ public final class EmbeddedModules {
         #if canImport(NearpaneTray)
         state.trayHasContent = tray.sidebarHasContent
         state.trayInUse = tray.sidebarInUse
-        state.fileHasContent = fileTray.sidebarHasContent
-        state.fileInUse = fileTray.sidebarInUse
         #endif
-        if let notebook = openedNotebook {
+        if let notebook = loadedNotebook {
             if notebook.isUsingBoard { state.activeTools.insert(BuiltinCatalog.memo) }
             if notebook.isUsingTasksBoard { state.activeTools.insert(BuiltinCatalog.tasks) }
         }
@@ -116,20 +147,6 @@ public final class EmbeddedModules {
     var trayFeedbackHeight: Double {
         #if canImport(NearpaneTray)
         tray.feedbackHeight
-        #else
-        0
-        #endif
-    }
-    var fileRows: Int {
-        #if canImport(NearpaneTray)
-        fileTray.rowCount
-        #else
-        0
-        #endif
-    }
-    var fileFeedbackHeight: Double {
-        #if canImport(NearpaneTray)
-        fileTray.feedbackHeight
         #else
         0
         #endif
@@ -184,8 +201,9 @@ public final class EmbeddedModules {
         }
         #if canImport(NearpaneTray)
         tray.screenCapturePermissionRequired = { [weak self] in self?.permissions.guide(.screenCapture) }
-        tray.attachmentPermissionRequired = { [weak self] in self?.permissions.guide(moduleID: BuiltinCatalog.screenshots) }
-        fileTray.attachmentPermissionRequired = { [weak self] in self?.permissions.guide(moduleID: BuiltinCatalog.files) }
+        tray.attachmentPermissionRequired = { [weak self] in
+            self?.permissions.guide(moduleID: BuiltinCatalog.screenshots, forAttachment: true)
+        }
         #endif
         permissions.start(presentAutomaticGuidance: presentAutomaticGuidance) { [weak self, weak host] in
             guard let self, let host, host.isRunning else { return [] }
@@ -201,34 +219,30 @@ public final class EmbeddedModules {
         permissionRequirements(host: host, management: true)
     }
 
-    func guidePermissionsForInstalledModule(_ id: String, host: HostSession) {
-        permissions.guide(moduleID: id, preparing: permissionRequirements(host: host, preparing: id))
-    }
-
-    private func permissionRequirements(host: HostSession, preparing moduleID: String? = nil,
+    private func permissionRequirements(host: HostSession,
                                         management: Bool = false) -> [ProductPermissionRequirement] {
-        var enabled = Set(host.registry.preferences.filter {
-            // Embedded file/notebook/task boards have no downloadable package.
+        let enabled = Set(host.registry.preferences.filter {
+            // Embedded notebook/task boards have no downloadable package.
             // Package integrity is checked once by the real module-start path;
             // permission UI refreshes must not rehash signed payloads on main.
             ($0.enabled || management) && (!PublicReleasePreset.moduleIDs.contains($0.id) ||
                 (installation?.isInstalled($0.id) ?? true))
         }.map(\.id))
-        if let moduleID, installation?.isInstalled(moduleID) == true { enabled.insert(moduleID) }
         var requirements: [ProductPermissionRequirement] = []
         let fullscreenEnabled = !management && SystemScreens.geometry().contains {
             (host.configuration.displays[$0.id] ?? DisplaySettings()).fullscreenTools.enabled
         }
         if management || boundary?.enabled == true || fullscreenEnabled {
             requirements.append(.init(.accessibility, title: "辅助功能",
-                purpose: "为侧栏避让普通窗口，并识别全屏时的工具栏位置。"))
+                purpose: "让普通窗口避开侧栏，并识别全屏时的工具栏位置。",
+                guidanceTitle: boundary?.enabled == true ? "让其他窗口为侧栏留出空间" : "全屏时在屏幕边缘显示工具"))
         }
         if enabled.contains(BuiltinCatalog.screenshots) {
             requirements.append(.init(.screenCapture, title: "屏幕录制",
-                purpose: "使用窗口、区域和全屏截图；不会自动录制或上传。", modules: [BuiltinCatalog.screenshots]))
+                purpose: "用于截取窗口、区域或全屏。不会自动录制或上传。", modules: [BuiltinCatalog.screenshots],
+                guidanceTitle: "允许 Nearpane 截图"))
         }
-        // Both independent boards use the Host's click-to-attach transport.
-        // Neither plain file dragging nor local intake needs browser access.
+        // Only screenshot attachment needs browser access.
         func includesTarget(_ bundle: String) -> Bool {
             if NSRunningApplication.runningApplications(withBundleIdentifier: bundle).contains(where: { !$0.isTerminated }) {
                 return true
@@ -237,12 +251,12 @@ public final class EmbeddedModules {
             // not launch it or probe Apple Events just to render this page.
             return management && NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) != nil
         }
-        let attachmentModules = enabled.intersection([BuiltinCatalog.screenshots, BuiltinCatalog.files])
+        let attachmentModules = enabled.intersection([BuiltinCatalog.screenshots])
         if !attachmentModules.isEmpty {
             for (bundle, title) in [("com.google.Chrome", "Chrome"), ("com.microsoft.edgemac", "Microsoft Edge")]
             where includesTarget(bundle) {
                 requirements.append(.init(.automation(bundle), title: title + " 自动化",
-                    purpose: "将你点击的截图或文件附加到浏览器草稿；不会发送消息。", modules: attachmentModules))
+                    purpose: "将你点击的截图附加到浏览器草稿，不会发送消息。", modules: attachmentModules))
             }
         }
         if enabled.contains(BuiltinCatalog.lyrics) {
@@ -258,14 +272,20 @@ public final class EmbeddedModules {
     /// A healthy notebook needs no extra work or confirmation. A failed automatic
     /// save must succeed before its in-memory draft can be released by the Host.
     @discardableResult public func prepareNotebookShutdown() -> Bool {
-        guard let notebook = openedNotebook else { return true }
+        guard let notebook = loadedNotebook else { return true }
         NotebookTextEditor.finishMarkedText()
-        return notebook.finishSavingSynchronously()
+        return notebook.finishSavingSynchronously() && !notebook.exportWriter.isWriting
     }
 
     @discardableResult public func finishNotebookSaving() async -> Bool {
         NotebookTextEditor.finishMarkedText()
-        return await notebook.finishSaving()
+        // A confirmed export can outlive its sheet. Drain it before quit,
+        // profile release or update, including edits made during that write.
+        repeat {
+            await notebook.exportWriter.finish()
+            guard await notebook.finishSaving() else { return false }
+        } while notebook.exportWriter.isWriting
+        return true
     }
 
     @MainActor public func updateRelaunchBlock() async -> String? {
@@ -273,10 +293,15 @@ public final class EmbeddedModules {
             return "随手记还有未保存的内容。请在仓库中重试保存后，再继续安装。"
         }
         #if canImport(NearpaneVoice)
-        if fileTray.isBusy { return "请等待文件保存或附加操作结束，再继续安装。" }
         if await tray.updateRequiresTrayToFinish() { return "请等待截图或草稿附加操作结束，再继续安装。" }
-        if voice.updateRequiresVoiceToFinish { return "请先暂停收音，并等待语音处理或播放结束，再继续安装。" }
+        if installation == nil, !PublicReleasePreset.isActive, voice.updateRequiresVoiceToFinish {
+            return "请先暂停收音，并等待语音处理或播放结束，再继续安装。"
+        }
         #endif
+        // The Stable host still drains real capture work and restores its
+        // ordinary boundary windows. Unshipped Voice/Spaces supervisors are not
+        // part of that product's update or quit readiness.
+        guard installation == nil, !PublicReleasePreset.isActive else { return nil }
         if windowPreviews.currentDesktop?.stageEngine.holdsDispatch == true {
             return "窗口可见性仍由当前会话持有，恢复读回后才可继续安装。"
         }
@@ -328,9 +353,6 @@ public final class EmbeddedModules {
         workRect = candidate && hasStageRuntime ? CandidateWorkRect(support: support.deletingLastPathComponent()) : nil
         #if canImport(NearpaneVoice)
         voicePasteboard = testSession.map { NSPasteboard(name: .init("com.holdsnow.nearpane.acceptance." + $0.lastPathComponent)) } ?? .general
-        fileTray = FileTrayModule(existingRoot: testSession == nil
-            ? support.deletingLastPathComponent().appendingPathComponent("Riftlet/files", isDirectory: true)
-            : support.appendingPathComponent("Tray Files", isDirectory: true), productAttachments: candidate && testSession == nil)
         tray = TrayModule(existingRoot: support.deletingLastPathComponent().appendingPathComponent("Riftlet", isDirectory: true), testSession: testSession, localOnly: testSession != nil && candidate && !boundDraft,
                          productAttachments: candidate && testSession == nil,
                          moduleResources: installation?.resources(for: BuiltinCatalog.screenshots))
@@ -357,15 +379,14 @@ public final class EmbeddedModules {
 
     public var factories: [String: @MainActor () -> any HostModule] {
         var result: [String: @MainActor () -> any HostModule] = [
-            BuiltinCatalog.memo: { [weak self] in NotebookModule { [weak self] in self?.openedNotebook?.finishBoardUse() } },
-            BuiltinCatalog.tasks: { [weak self] in NotebookModule { [weak self] in self?.openedNotebook?.finishTasksBoardUse() } }
+            BuiltinCatalog.memo: { [weak self] in NotebookModule { [weak self] in self?.loadedNotebook?.finishBoardUse() } },
+            BuiltinCatalog.tasks: { [weak self] in NotebookModule { [weak self] in self?.loadedNotebook?.finishTasksBoardUse() } }
         ]
         if PublicReleasePreset.isR4, let stage = windowPreviews.currentDesktop?.stageEngine {
             result[BuiltinCatalog.desktop] = { stage }
         }
         #if canImport(NearpaneVoice)
         result[BuiltinCatalog.screenshots] = { [tray] in tray }
-        result[BuiltinCatalog.files] = { [fileTray] in fileTray }
         result[BuiltinCatalog.voice] = { [voice] in voice }
         #endif
         #if canImport(NearpaneLyricsModule)
@@ -414,16 +435,9 @@ public final class EmbeddedModules {
         lyrics?.openingFailed = { [weak host, weak lyrics = self.lyrics] in
             if let lyrics { host?.registry.reportFailure(BuiltinCatalog.lyrics, from: lyrics) }
         }
-        // Playback may arrive while Host startup is still awaiting another
-        // module. Wire the event here so no mounted SwiftUI observer is required.
-        lyrics?.presentationBegan = { [weak self, weak host] in
-            guard let self, let host else { return }
-            let available = DualSurfacePolicy.enabled(host.registry.preferences)
-            guard available.contains(where: { $0.id == BuiltinCatalog.lyrics }) else { return }
-            let favorites = Set(DualSurfacePolicy.favorites(available).map(\.id))
-            self.domainSelection.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites)
-        }
         #endif
+        usage = host.usage
+        loadedNotebook?.usage = host.usage
         return host
     }
 
@@ -451,23 +465,40 @@ public final class EmbeddedModules {
         #endif
     }
 
+    public private(set) var windowShutdownIssue: String?
+
     @discardableResult public func prepareStageWindowShutdown() async -> Bool {
-        if let engine = windowPreviews.currentDesktop?.stageEngine, !(await engine.prepareForShutdown()) { return false }
-        return await boundary?.finish() ?? true
+        windowShutdownIssue = nil
+        // Return staged windows before the ordinary layout owner drains its work.
+        if let engine = windowPreviews.currentDesktop?.stageEngine,
+           !(await engine.prepareForShutdown()) {
+            windowShutdownIssue = "工作组窗口尚未恢复，请在窗口管理中完成恢复后重试。"
+            return false
+        }
+        if let boundary, !(await boundary.finish()) {
+            windowShutdownIssue = boundary.recoverySummary ?? boundary.status
+            return false
+        }
+        return true
     }
 
-    public func finishStopping() async {
+    public func finishStopping(restoreWindows: Bool = true, retiringServices: Bool = true) async {
         #if canImport(NearpaneLyricsModule)
         await lyrics?.finishStopping()
         #endif
-        translation?.detach()
-        await prepareStageWindowShutdown()
+        if retiringServices { retireServicesAfterShutdown() }
+        if restoreWindows { await prepareStageWindowShutdown() }
         await workRect?.finish()
-        stopWindowContentPreview()
         #if canImport(NearpaneVoice)
         await voice.waitForTransition()
         await tray.finishStopping()
-        await fileTray.finishStopping()
         #endif
+    }
+
+    /// The Host keeps these bindings until it has committed to quit, so a
+    /// refused final save can resume the same runtime without losing services.
+    public func retireServicesAfterShutdown() {
+        translation?.detach()
+        stopWindowContentPreview()
     }
 }

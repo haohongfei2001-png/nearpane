@@ -58,8 +58,15 @@ struct HiddenWindowTests {
         #expect(!(panel!.hidesOnDeactivate))
         #expect(panel!.collectionBehavior.contains(.canJoinAllSpaces))
         #expect(panel!.level == .floating)
-        #expect(panel!.contentView?.subviews.first is PanelGlassMaterial)
-        #expect(panel!.contentView?.subviews.last is NSHostingView<EdgeSurfaceView>)
+        // Only the inner-edge resize band belongs above the single host.
+        // Before placement it must not intercept pointer or keyboard input.
+        let layers = panel?.contentView?.subviews ?? []
+        #expect(layers.count == 3)
+        #expect(layers.first is PanelGlassMaterial)
+        #expect(layers.dropFirst().first is NSHostingView<EdgeSurfaceView>)
+        let grip = layers.last as? PanelResizeGrip
+        #expect(grip?.frame.isEmpty == true)
+        #expect(grip?.acceptsFirstResponder == false)
         controller.close()
     }
 
@@ -74,7 +81,7 @@ struct HiddenWindowTests {
                                       visibleFrame: .init(x: -1080, y: 30, width: 1080, height: 1890))
         controller.place(screens: [main, portrait])
         #expect(controller.window!.frame.width == 240)
-        #expect(controller.window!.frame.minX == -246) // 240 pt body + 6 pt edge clearance
+        #expect(Double(controller.window!.frame.maxX) == portrait.visibleFrame.x + portrait.visibleFrame.width)
         controller.place(screens: [main])
         #expect(controller.window!.frame.width == 240)
         #expect(host.configuration.preferredDisplayID == "portrait")

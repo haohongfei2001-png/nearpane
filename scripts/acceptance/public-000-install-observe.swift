@@ -12,6 +12,24 @@ import Darwin
         return names.contains { lower.contains($0) }
     }
 
+    static func isProductIdentity(bundleID: String, bundleName: String, executableName: String) -> Bool {
+        // Shared system services can inherit the client's localized display name.
+        // Identify our applications from their bundle/executable identity instead.
+        isProduct(bundleID) || isProduct(bundleName) || isProduct(executableName)
+    }
+
+    static func processMetadata(_ app: NSRunningApplication) -> [String: Any] {
+        let bundle = app.bundleURL?.resolvingSymlinksInPath()
+        let executable = app.executableURL?.resolvingSymlinksInPath()
+        let bundleID = app.bundleIdentifier ?? ""
+        return ["pid": app.processIdentifier, "bundleID": bundleID,
+                "bundlePath": bundle?.path ?? "", "executablePath": executable?.path ?? "",
+                "localizedName": app.localizedName ?? "",
+                "productIdentity": isProductIdentity(bundleID: bundleID, bundleName: bundle?.lastPathComponent ?? "",
+                                                     executableName: executable?.lastPathComponent ?? ""),
+                "finishedLaunching": app.isFinishedLaunching, "terminated": app.isTerminated]
+    }
+
     static func entries(in directory: URL) -> [URL] {
         guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
         do { return try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) }
@@ -58,20 +76,16 @@ import Darwin
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser.resolvingSymlinksInPath()
         let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let apps = NSWorkspace.shared.runningApplications.filter {
-            isProduct($0.bundleIdentifier ?? "") || isProduct($0.localizedName ?? "") ||
-                isProduct($0.executableURL?.lastPathComponent ?? "")
-        }
-        let processes: [[String: Any]] = apps.map {
-            ["pid": $0.processIdentifier, "bundleID": $0.bundleIdentifier ?? "",
-             "bundlePath": $0.bundleURL?.resolvingSymlinksInPath().path ?? "",
-             "finishedLaunching": $0.isFinishedLaunching, "terminated": $0.isTerminated]
-        }
+        let observations = NSWorkspace.shared.runningApplications.map { ($0, processMetadata($0)) }
+        let products = observations.filter { $0.1["productIdentity"] as? Bool == true }
+        let apps = products.map { $0.0 }
+        let processes = products.map { $0.1 }
         var result: [String: Any] = ["format": 1, "command": args[0], "uid": getuid(),
             "checkedAt": ISO8601DateFormatter().string(from: Date()), "home": home.path,
             "applicationSupport": support.path, "systemVersion": ProcessInfo.processInfo.operatingSystemVersionString,
             "osMajor": ProcessInfo.processInfo.operatingSystemVersion.majorVersion,
             "console": console(), "accessibilityGranted": AXIsProcessTrusted(),
+            "applicationSnapshot": observations.map { $0.1 },
             "productProcesses": processes, "visibleFrames": NSScreen.screens.map { rect($0.visibleFrame) }]
         if args[0] == "preflight" {
             let data = existingData(in: home)

@@ -1,0 +1,73 @@
+{
+  "date": "2026-12-18",
+  "scope": "Production WindowRecoveryPanel in an isolated AppKit driver, independent native window target. A CGEvent mouse down/up was sent only after a WindowServer hit check. Callback counts only. No production Host journal, Sparkle installation or signed update was exercised.",
+  "attempts": "Earlier PID-directed events did not activate buttons. A LaunchServices test process had no event permission. A separate launch did not activate. Results below cover two completed sequences run from the authorized local command environment.",
+  "records": [
+    {
+      "target": "fullscreen",
+      "action": "retryQuit",
+      "hitWindow": 84271,
+      "panelWindow": 84271,
+      "retryDisabledBeforeReady": true,
+      "visibleBeforeClick": true,
+      "keepCallbacks": 0,
+      "retryCallbacks": 1,
+      "dismissed": true
+    },
+    {
+      "target": "ordinary",
+      "action": "resumeInstallation",
+      "hitWindow": 84275,
+      "panelWindow": 84275,
+      "retryDisabledBeforeReady": true,
+      "visibleBeforeClick": true,
+      "keepCallbacks": 0,
+      "retryCallbacks": 1,
+      "dismissed": true
+    },
+    {
+      "target": "closed",
+      "action": "retryQuit",
+      "hitWindow": 84276,
+      "panelWindow": 84276,
+      "retryDisabledBeforeReady": true,
+      "visibleBeforeClick": true,
+      "keepCallbacks": 0,
+      "retryCallbacks": 1,
+      "dismissed": true
+    },
+    {
+      "target": "fullscreen",
+      "action": "resumeInstallation",
+      "hitWindow": 84752,
+      "panelWindow": 84752,
+      "retryDisabledBeforeReady": true,
+      "visibleBeforeClick": true,
+      "keepCallbacks": 0,
+      "retryCallbacks": 1,
+      "dismissed": true
+    },
+    {
+      "target": "ordinary",
+      "action": "keepWorking",
+      "hitWindow": 84756,
+      "panelWindow": 84756,
+      "retryDisabledBeforeReady": true,
+      "visibleBeforeClick": true,
+      "keepCallbacks": 1,
+      "retryCallbacks": 0,
+      "dismissed": true
+    },
+    {
+      "target": "closed",
+      "action": "keepWorking",
+      "hitWindow": 84757,
+      "panelWindow": 84757,
+      "retryDisabledBeforeReady": true,
+      "visibleBeforeClick": true,
+      "keepCallbacks": 1,
+      "retryCallbacks": 0,
+      "dismissed": true
+    }
+  ]
+}

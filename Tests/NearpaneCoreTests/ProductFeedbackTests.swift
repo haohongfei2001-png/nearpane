@@ -25,10 +25,12 @@ struct ProductFeedbackTests {
         #expect(preview.body == "product=Nearpane\ncomponent=screenshots\nmacOS=not-included\n\n托盘展开后希望保留选中位置。")
         #expect(preview.appVersion == "5.9")
         #expect(preview.revision == 8)
+        #expect(preview.text == content.text && preview.area == .screenshots && preview.systemVersion == nil)
         #expect(ProductFeedbackContent.restore(body: preview.body, kind: preview.kind) == content)
         content.includeSystemVersion = true
         let consented = try content.preview(appVersion: "5.9", systemVersion: "27.0.1", revision: 9)
         #expect(consented.body.contains("macOS=27.0.1"))
+        #expect(consented.systemVersion == "27.0.1" && preview.systemVersion == nil)
         #expect(ProductFeedbackContent.restore(body: consented.body, kind: consented.kind) == content)
     }
 

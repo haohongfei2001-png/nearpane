@@ -1,5 +1,7 @@
 # Nearpane Continuous Notebook — 2026-12-06 owner revision
 
+**2026-12-12 新方向（0.0.13 起）：** [连续记录与自适应桌面工作台规范 §1–2](ADAPTIVE-WORKBENCH-013.md) 保留本文件连续文档、约 30 分钟实际编辑闲置与日期归属原则，新增跨日后侧栏主动呈现今日空白、向下滚动连续访问旧笔记；待办不按天分隔。今日空白只是视口呈现，不在用户输入前创建持久化空日期段。0.0.13 起以新规范为准，不复用冲突的旧侧栏视口、仅输入后换日或历史顺序测试。以下旧版细则仍适用于 0.0.12 及此前范围；本次不改源码。
+
 ## Product contract
 
 Nearpane contains one continuous notebook, not a collection of independently managed notes. The notebook and the to-do board are two separate, equal product modules. They have independent module identity, sidebar board, enable/disable state, ordering and repository content. The notebook does not contain checklist items, a checklist button, a task list, or a task management surface. Shared infrastructure is not shared product identity. The owner's latest ruling supersedes the previous inline-task design and conflicting code, fixtures and tests.
@@ -51,3 +53,7 @@ The notebook remains embedded in the Nearpane Host. Preserve existing explicit m
 ## Acceptance
 
 Check the real empty document, first input, nonempty existing text, cross-day writing, restart/sleep and crash recovery, native input/IME, and the same content in both views. Verify the sidebar displays no date text, date heading, date divider, date card or date navigation; verify the repository alone displays date markers inside one continuous document. Verify session assignment: 23:30 continuous writing through 05:00 without a 30-minute editing pause remains on the previous date; a pause of approximately 30 minutes followed by input after midnight starts a new date segment; a same-day new session does not duplicate a date divider; edits to historical text preserve their original segment date. Verify persisted inactivity across sleep/relaunch, and that scrolling/focus/selection do not count as text-edit activity. Confirm there are no independent daily notes, date cards, empty day placeholders, titles, suggestions, hints or task controls on the notebook. Verify independent enable/disable and reordering of the notebook and to-do board, including one enabled without the other, and non-lossy migration of any legacy task data. Verify actual persistence, editing, selection, copy/paste, undo/redo and cross-view continuity, not just the absence of UI labels in a model test. Previous inline-task, sidebar-date and daily-archive fixtures must be corrected; historical receipts retain their original scope. Documentation changes do not establish implementation or release qualification.
+
+## Sidebar viewport size (2026-12-20 owner ruling)
+
+The sidebar notebook keeps a stable viewport while writing and reading. Changes to the document, available text width, selected paragraph, or saving state do not change the intended height. The editor scrolls internally. On left and right edges, the user may drag the notebook edge to choose a height; committing the drag preserves the per-display choice. On top and bottom edges, the existing shared sidebar thickness control remains authoritative. Space restrictions may temporarily constrain the rendered viewport without overwriting the preference. The saved height applies again when room returns.

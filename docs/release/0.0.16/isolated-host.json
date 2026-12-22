@@ -1,0 +1,128 @@
+{
+  "source": "ee71eefeb68ef08e05462257145d7804d219f6e0",
+  "date": "2026-12-18",
+  "scope": "Developer ID Host, disposable profile. The independent window changed its own width. A v1 journal was seeded with its live process, launch time, window number and both measured frames. Automatic avoidance is disabled in acceptance mode. AXPress returned cannotComplete as the Host quit, so results are based on journal readback, target frame and process exit. Closure checks retirement only. No Sparkle installation.",
+  "recovery": [
+    {
+      "case": "result",
+      "window": 85471,
+      "original": {
+        "x": 660,
+        "y": 344,
+        "height": 422,
+        "width": 600
+      },
+      "applied": {
+        "x": 660,
+        "height": 422,
+        "width": 520,
+        "y": 344
+      },
+      "remainingAfterRefusal": 1,
+      "finalBeforeTargetClosed": {
+        "height": 422,
+        "x": 660,
+        "y": 344,
+        "width": 600
+      },
+      "remainingAfterExit": 0,
+      "hostExit": 0,
+      "restartObserved": false
+    },
+    {
+      "case": "crash",
+      "window": 85496,
+      "original": {
+        "width": 600,
+        "height": 422,
+        "x": 660,
+        "y": 344
+      },
+      "applied": {
+        "width": 520,
+        "x": 660,
+        "y": 344,
+        "height": 422
+      },
+      "remainingAfterRefusal": 1,
+      "finalBeforeTargetClosed": {
+        "y": 344,
+        "width": 600,
+        "height": 422,
+        "x": 660
+      },
+      "remainingAfterExit": 0,
+      "hostExit": 0,
+      "restartObserved": true
+    },
+    {
+      "case": "closure",
+      "window": 85446,
+      "original": {
+        "width": 600,
+        "height": 422,
+        "x": 660,
+        "y": 344
+      },
+      "applied": {
+        "x": 660,
+        "height": 422,
+        "width": 520,
+        "y": 344
+      },
+      "remainingAfterRefusal": 1,
+      "finalBeforeTargetClosed": {
+        "height": 422,
+        "y": 344,
+        "x": 660,
+        "width": 520
+      },
+      "remainingAfterExit": 0,
+      "hostExit": 0,
+      "restartObserved": false
+    }
+  ],
+  "offlineScope": "Network denied for each signed Host process, direct 136/137 launches. Synthetic install receipt with real signed archive and synthetic private images index. Removal markers and partial deletion were staged, not produced by a live interrupted UI action.",
+  "offline": [
+    {
+      "scenario": "baseline",
+      "passed": true,
+      "trayConnected": false
+    },
+    {
+      "scenario": "enabled",
+      "passed": true,
+      "trayConnected": true
+    },
+    {
+      "scenario": "disabled",
+      "passed": true,
+      "trayConnected": false
+    },
+    {
+      "scenario": "reopened",
+      "passed": true,
+      "trayConnected": true
+    },
+    {
+      "scenario": "modifiedResource",
+      "passed": true,
+      "trayConnected": false
+    },
+    {
+      "scenario": "partialRemoval",
+      "passed": true,
+      "trayConnected": false
+    },
+    {
+      "scenario": "fullyRemoved",
+      "passed": true,
+      "trayConnected": false
+    },
+    {
+      "scenario": "restart",
+      "passed": true,
+      "trayConnected": false
+    }
+  ]
+}

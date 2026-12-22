@@ -202,7 +202,7 @@ actor DownloadFileCollection {
     private func merge(_ files: [TrayFileFingerprint.Identity: DownloadFile], now: Date) {
         for (id, file) in files {
             if var pending = candidates[id] {
-                if pending.file.fingerprint != file.fingerprint {
+                if pending.file.url != file.url || pending.file.fingerprint != file.fingerprint {
                     pending.unchangedSince = now; pending.nextAttempt = now; pending.failures = 0
                     pending.issue = nil
                 }
@@ -248,7 +248,7 @@ actor DownloadFileCollection {
             guard var candidate = candidates[id] else { continue }
             do {
                 let current = try TrayFileFingerprint.read(candidate.file.url)
-                guard current.identity == id else { candidates[id] = nil; needsScan = true; continue }
+                guard current.identity == id else { needsScan = true; continue }
                 if current != candidate.file.fingerprint {
                     candidate.file = .init(url: candidate.file.url, fingerprint: current)
                     candidate.unchangedSince = now; candidate.nextAttempt = now; candidate.failures = 0
@@ -256,10 +256,18 @@ actor DownloadFileCollection {
                     candidates[id] = candidate
                 }
                 if now >= candidate.nextAttempt, now.timeIntervalSince(candidate.unchangedSince) >= quietInterval {
-                    ready.append(candidate.file)
+                    // A quiet network download may still have its destination
+                    // open for writing. Only recheck this pending item. Never
+                    // follow later edits to an already committed copy.
+                    if Self.hasOpenWriter(candidate.file) {
+                        candidate.nextAttempt = now.addingTimeInterval(min(2, max(0.2, quietInterval)))
+                        candidates[id] = candidate
+                    } else {
+                        ready.append(candidate.file)
+                    }
                 }
             } catch {
-                if Self.isMissing(error) { candidates[id] = nil }
+                if Self.isMissing(error) { needsScan = true }
                 else {
                     candidate.nextAttempt = now.addingTimeInterval(retryInterval)
                     candidates[id] = candidate
@@ -273,8 +281,15 @@ actor DownloadFileCollection {
             let id = file.fingerprint.identity
             guard var candidate = candidates[id] else { continue }
             switch results[id] ?? .stopped {
-            case .saved, .gone, .stopped: candidates[id] = nil
+            case .saved, .stopped: candidates[id] = nil
+            case .gone:
+                // A missing pathname may have moved within Downloads. Keep
+                // the identity pending until merge can locate or retire it.
+                needsScan = true
+                candidate.unchangedSince = .now
+                candidates[id] = candidate
             case .changed:
+                needsScan = true
                 candidate.unchangedSince = .now
                 candidate.nextAttempt = .now
                 candidate.issue = nil
@@ -288,6 +303,40 @@ actor DownloadFileCollection {
             }
         }
         await publishPendingState()
+    }
+
+    /// A metadata-only, per-candidate check after the ordinary settling
+    /// period. Ask Darwin only for holders of this path under the current
+    /// account. Read-only viewers and event observers do not block intake.
+    /// If a volume cannot report holders, retain the normal fingerprint and
+    /// coordinated-copy checks. No process identifiers or paths are retained.
+    static func hasOpenWriter(_ file: DownloadFile) -> Bool {
+        let identity = file.fingerprint.identity
+        var holders = [pid_t](repeating: 0, count: 32)
+        let bytes = holders.withUnsafeMutableBytes { buffer in
+            proc_listpidspath(UInt32(PROC_UID_ONLY), getuid(), file.url.path,
+                UInt32(PROC_LISTPIDSPATH_EXCLUDE_EVTONLY), buffer.baseAddress, Int32(buffer.count))
+        }
+        guard bytes > 0 else { return false }
+        for pid in holders.prefix(Int(bytes) / MemoryLayout<pid_t>.stride) {
+            let required = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
+            guard required > 0 else { continue }
+            let stride = MemoryLayout<proc_fdinfo>.stride
+            var entries = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(required) / stride + 8)
+            let used = entries.withUnsafeMutableBytes { buffer in
+                proc_pidinfo(pid, PROC_PIDLISTFDS, 0, buffer.baseAddress, Int32(buffer.count))
+            }
+            guard used > 0 else { continue }
+            for entry in entries.prefix(Int(used) / stride) where entry.proc_fdtype == UInt32(PROX_FDTYPE_VNODE) {
+                var details = vnode_fdinfo()
+                let size = Int32(MemoryLayout<vnode_fdinfo>.size)
+                guard proc_pidfdinfo(pid, entry.proc_fd, PROC_PIDFDVNODEINFO, &details, size) == size,
+                      details.pfi.fi_openflags & UInt32(FWRITE) != 0 else { continue }
+                let stat = details.pvi.vi_stat
+                if stat.vst_dev == UInt32(bitPattern: identity.device), stat.vst_ino == identity.inode { return true }
+            }
+        }
+        return false
     }
 
     private func publishPendingState() async {

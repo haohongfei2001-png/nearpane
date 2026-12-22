@@ -16,46 +16,47 @@ public struct TraySurface: View {
     @Namespace private var morph
     let settings: DisplaySettings
     let showsCaptureControls: Bool
+    let imagesOnly: Bool
+    private let onContentUse: () -> Void
     public init(_ module: TrayModule, left: Bool) { self.init(module,left:left,settings:.init()) }
     public init(_ module: TrayModule, left: Bool, settings: DisplaySettings, edge: SurfaceEdge? = nil,
-                showsCaptureControls: Bool = false) {
+                showsCaptureControls: Bool = false, imagesOnly: Bool = false,
+                onContentUse: @escaping () -> Void = {}) {
         self.module = module; self.left = left; self.settings = settings
         self.edge = edge ?? settings.edge ?? (left ? .left : .right)
         self.showsCaptureControls = showsCaptureControls
-    }
-
-    public init(_ module: TrayModule, left: Bool, settings: DisplaySettings, horizontal: Bool) {
-        self.init(module, left: left, settings: settings,
-                  edge: horizontal ? (settings.edge?.isHorizontal == true ? settings.edge : .top) : (left ? .left : .right))
+        self.imagesOnly = imagesOnly
+        self.onContentUse = onContentUse
     }
 
     public var body: some View {
         GeometryReader { outer in
             let message = module.boardFeedback
             let viewport = outer.size
-            let board = TrayBoardViewport(size: viewport,
-                naturalRows: module.visibleRowCount(columns: edge.isHorizontal ? 1 : 2),
-                horizontal: edge.isHorizontal, settings: settings)
-            let pad = showsCaptureControls ? settings.points(.trayPadding, in: outer.size.width) : board.padding
-            let gap = showsCaptureControls ? settings.points(.columnGap, in: outer.size.width) : board.columnGap
+            let pad = settings.points(.trayPadding, in: outer.size.width)
+            let gap = settings.points(.columnGap, in: outer.size.width)
             let controlsHeight = showsCaptureControls ? CGFloat(WorkbenchVisualPolicy.captureControlsHeight) : 0
-            let warehouseViewport = CGSize(width: viewport.width, height: max(0, viewport.height - controlsHeight))
-            let rowGap = showsCaptureControls ? settings.points(.rowGap, in: warehouseViewport.height) : board.rowGap
-            // The camera is now an ordinary button-board entry. Its three capture
-            // actions live in this domain header; the warehouse contains images only.
-            let slots = showsCaptureControls ? module.imageSlots : module.slots
+            let feedbackHeight = CGFloat(module.feedbackHeight)
+            let compactNotice = !showsCaptureControls && TrayLayout.noticeAtSide(
+                height: viewport.height, padding: pad, notice: feedbackHeight)
+            let container = compactNotice ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            let warehouseViewport = CGSize(width: max(0, viewport.width - (compactNotice ? 28 : 0)),
+                height: max(0, viewport.height - controlsHeight - (compactNotice ? 0 : feedbackHeight)))
+            let rowGap = settings.points(.rowGap, in: warehouseViewport.height)
+            // A selector-based camera never occupies an image slot. Inline and
+            // header presentations remain available to standalone module hosts.
+            let slots = showsCaptureControls || imagesOnly ? module.imageSlots : module.slots
             let columns = edge.isHorizontal ? 1 : 2
-            // A clipped legacy multi-board viewport retains its natural cell size.
-            // The selected dual-surface domain already owns its complete width.
-            let naturalWidth = showsCaptureControls ? outer.size.width : board.naturalSize.width
-            let width = TrayLayout.warehouseCellWidth(viewport: naturalWidth, padding: pad,
+            let width = TrayLayout.warehouseCellWidth(viewport: warehouseViewport.width, padding: pad,
                                                       gap: gap, displayScale: displayScale, columns: columns)
             let cell = CGSize(width: width, height: 63)
-            let entryHeight: CGFloat? = !showsCaptureControls && module.latestSlots == [.camera] ? (width < 80 ? 57 : 40) : nil
-            VStack(spacing: 0) {
+            let entryHeight: CGFloat? = !showsCaptureControls && !imagesOnly && module.latestSlots == [.camera]
+                ? (width < 80 ? 57 : 40) : nil
+            container {
                 if showsCaptureControls {
                     TrayCaptureControls(module: module,
-                        cell: CGSize(width: max(0, viewport.width - 2 * pad), height: controlsHeight))
+                        cell: CGSize(width: max(0, viewport.width - 2 * pad), height: controlsHeight),
+                        onContentUse: onContentUse)
                         .disabled(!module.active || !module.connected || !module.captureEntry)
                         .padding(.horizontal, pad)
                         .frame(width: viewport.width, height: controlsHeight)
@@ -66,29 +67,22 @@ public struct TraySurface: View {
                 TrayWarehouseScroll(module: module, slots: slots, viewport: warehouseViewport, cell: cell,
                                     columnGap: gap, rowGap: rowGap, padding: pad,
                                     compactEntryHeight: entryHeight, hasOverflow: module.hasScrollableOverflow,
-                                    captureActive: module.captureSessionActive, columns: columns) { slot, itemSize in
-                    AnyView(slotView(slot, cell: itemSize,
-                        unit: (showsCaptureControls ? outer.size.width :
-                            (edge.isHorizontal ? WorkbenchVisualPolicy.horizontalTrayReferenceWidth : naturalWidth)) / 246))
+                                    captureActive: !imagesOnly && module.captureSessionActive, columns: columns) { slot, itemSize in
+                    AnyView(slotView(slot, cell: itemSize, unit: outer.size.width / 246))
                 }
                 .frame(width: warehouseViewport.width, height: warehouseViewport.height)
+                if let message {
+                    TrayFeedbackView(module: module, message: message, onContentUse: onContentUse, compact: compactNotice)
+                        .frame(width: compactNotice ? 28 : viewport.width, height: feedbackHeight)
+                }
             }
             .contentShape(Rectangle())
             .background { TrayCaptureWindowLevel(active: module.captureSessionActive) }
             .onHover { inside in if inside { module.prepareAttachments() } }
-            .overlay(alignment: .topTrailing) {
-                if message != nil {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .font(.system(size: 10)).foregroundStyle(.secondary)
-                        .padding(2).allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
-            .help(message ?? "")
             .accessibilityElement(children: .contain).accessibilityLabel("截图板")
             .accessibilityHint(message ?? "")
             .accessibilityIdentifier("tray-content")
-            .onExitCommand { module.collapseMenu() }
+            .onExitCommand { onContentUse(); module.collapseMenu() }
         }
     }
 
@@ -99,14 +93,15 @@ public struct TraySurface: View {
                         case .spacer:
                             Color.clear.accessibilityHidden(true)
                         case .shot(let id):
-                            if let row = module.displayedRows.first(where: { $0.id == id }) {
+                            if let row = module.displayedRow(id) {
                                 thumbnail(row, cell: cell, unit: unit)
                             }
                         case .camera:
                             if module.expanded {
-                                TrayCaptureControls(module: module, cell: cell)
+                                TrayCaptureControls(module: module, cell: cell, onContentUse: onContentUse)
                             } else {
                                 Button {
+                                    onContentUse()
                                     Task {
                                         if !module.connected { await module.connect() }
                                         module.toggleMenu()
@@ -116,18 +111,6 @@ public struct TraySurface: View {
                                         .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
                                         .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
                                 }.buttonStyle(TrayEntryStyle()).accessibilityLabel("开始" + module.defaultCapture.label).accessibilityIdentifier("tray-camera-entry")
-                            }
-                        case .file(let id):
-                            if let file = module.files.first(where: { $0.id == id }) {
-                                VStack(spacing: 2) {
-                                    Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
-                                        .resizable().scaledToFit().frame(width: 24, height: 24)
-                                    Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
-                                }
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .onDrag { NSItemProvider(object: file.url as NSURL) }
-                                    .help(file.url.lastPathComponent).accessibilityLabel(file.url.lastPathComponent)
-                                    .accessibilityIdentifier("tray-saved-file-" + id.uuidString)
                             }
                         }
                     }
@@ -164,11 +147,24 @@ public struct TraySurface: View {
                     }
                 }
                 .frame(width: size.width, height: size.height)
-                .overlay { ThumbnailHit(row: row, module: module, arrivalID: module.arrival?.id, left: left) }
-                .offset(x: leaving && !reducedMotion ? (left ? -56 : 56) : 0)
-                .opacity(leaving ? 0 : 1)
-                .animation(reducedMotion ? nil : .easeIn(duration: 0.12), value: leaving)
         }.frame(width: cell.width, height: cell.height)
+            // The whole grid cell is the target, even for a narrow or short
+            // image. Only the pixels, drag preview and arrival remain fitted.
+            .overlay { ThumbnailHit(row: row, module: module, arrivalID: module.arrival?.id,
+                                   left: left, imageSize: size, onContentUse: onContentUse) }
+            .overlay(alignment: .topLeading) {
+                OriginalReadNotice(module: module, id: row.id)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+            .overlay(alignment: .topTrailing) {
+                if module.localDraft.route != nil && module.localDraft.selection.ids.contains(row.id) {
+                    Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .blue).padding(4).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .offset(x: leaving && !reducedMotion ? (left ? -56 : 56) : 0)
+            .opacity(leaving ? 0 : 1)
+            .animation(reducedMotion ? nil : .easeIn(duration: 0.12), value: leaving)
     }
     private func statusSymbol(_ state: QueueStatus) -> String? {
         switch state {
@@ -183,11 +179,196 @@ public struct TraySurface: View {
     }
 }
 
+/// Keep an unreadable original identifiable even when the camera owns the
+/// footer. Observe inside the hosted cell, not when the grid is rebuilt.
+private struct OriginalReadNotice: View {
+    let module: TrayModule
+    let id: UUID
+    var body: some View {
+        if let badge = module.dragBadge(for: id) {
+            Text(badge)
+                .font(.system(size: 10, weight: .medium)).lineLimit(1)
+                .padding(.horizontal, 4).padding(.vertical, 3)
+                .background(.regularMaterial, in: Capsule())
+        }
+    }
+}
+
+/// A failed task remains discoverable without covering its original or asking
+/// the user to find a tooltip. Long causes and recovery stay in this small,
+/// explicitly opened explanation; ordinary capture and success stay quiet.
+private struct TrayFeedbackView: View {
+    let module: TrayModule
+    let message: String
+    let onContentUse: () -> Void
+    let compact: Bool
+    @ViewState private var showingDetails = false
+
+    var body: some View {
+        Button { onContentUse(); showingDetails = true } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "exclamationmark.circle")
+                    .foregroundStyle(.secondary).accessibilityHidden(true)
+                if !compact {
+                    Text(message).lineLimit(2).multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right").font(.system(size: 9))
+                        .foregroundStyle(.secondary).accessibilityHidden(true)
+                }
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(message)
+        .help(message)
+        .accessibilityHint("查看详情和恢复操作")
+        .accessibilityIdentifier("tray-feedback")
+        .popover(isPresented: $showingDetails) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(message).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("tray-feedback-details")
+                HStack {
+                    if let recovery = module.boardFeedbackRecovery {
+                        Button(recovery.title) {
+                            showingDetails = false
+                            Task { await module.recoverFromBoardFeedback(recovery) }
+                        }
+                        .accessibilityIdentifier("tray-feedback-recovery")
+                    }
+                    Spacer()
+                    Button("完成") { showingDetails = false }
+                        .accessibilityIdentifier("tray-feedback-close")
+                }.controlSize(.small)
+            }
+            .padding(12).frame(width: 280)
+        }
+    }
+}
+
+/// The selector is temporarily owned by capture. Only these three buttons exist
+/// in the hit-test and accessibility trees. A spare slot is just board material.
+public struct TrayCaptureModeBoard: View {
+    private let module: TrayModule
+    private let grid: WorkbenchButtonGrid
+    private let accent: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.displayScale) private var displayScale
+
+    public init(module: TrayModule, grid: WorkbenchButtonGrid, accent: Color = .accentColor) {
+        self.module = module
+        self.grid = grid
+        self.accent = accent
+    }
+
+    struct Key: Identifiable, Equatable {
+        let id: TrayCapture
+        let frame: SurfaceRect
+
+        func symbol(selected: TrayCapture?) -> String {
+            selected == id ? "xmark" : id.symbol
+        }
+    }
+
+    /// Reserve the camera's actual slot for the launch mode for the whole
+    /// session. Selecting a different mode moves only the cover, never the keys.
+    static func keys(grid: WorkbenchButtonGrid, launch: TrayCapture) -> [Key] {
+        let modes = TrayCapture.menuCases
+        guard let camera = grid.captureSlot, let slots = grid.captureSlots, slots.contains(camera),
+              slots.count == modes.count, modes.contains(launch) else { return [] }
+        let first = slots.lowerBound
+        var order = modes.filter { $0 != launch }
+        order.insert(launch, at: camera - first)
+        return order.enumerated().map { Key(id: $0.element, frame: grid.frames[first + $0.offset]) }
+    }
+
+    public var body: some View {
+        let keys = Self.keys(grid: grid, launch: module.boardCaptureDefault)
+        let selected = module.captureSelection
+        ZStack(alignment: .topLeading) {
+            Color.clear.frame(width: grid.width, height: grid.height)
+                .allowsHitTesting(false).accessibilityHidden(true)
+            if let current = keys.first(where: { $0.id == selected }) {
+                // Keep the hit rect at 56 pt. Only the glass disc moves.
+                Circle().fill(contrast == .increased ? Color.primary : accent)
+                    .overlay {
+                        Circle().strokeBorder(.white.opacity(0.38), lineWidth: 1 / max(1, displayScale))
+                    }
+                    .frame(width: 46, height: 46)
+                    .shadow(color: accent.opacity(0.20), radius: 3, y: 1.5)
+                    .frame(width: current.frame.width, height: current.frame.height)
+                    .offset(x: current.frame.x, y: current.frame.y)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            ForEach(keys) { key in
+                let cancel = key.id == selected
+                BoardKeyButton(id: "capture-\(key.id)-\(cancel)") {
+                    module.pressBoardMode(key.id)
+                } label: {
+                    Image(systemName: key.symbol(selected: selected))
+                        .font(.system(size: 20, weight: cancel ? .semibold : .regular))
+                        .contentTransition(.identity)
+                        .frame(width: key.frame.width, height: key.frame.height)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(CaptureModeStyle(selected: cancel, accent: accent))
+                .allowsWindowActivationEvents()
+                .accessibilityLabel(module.captureLabel(for: key.id))
+                .accessibilityAddTraits(cancel ? .isSelected : [])
+                .accessibilityHint(cancel ? module.activeCaptureFeedback ?? "" : "")
+                .accessibilityIdentifier(cancel ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: key.id))
+                .offset(x: key.frame.x, y: key.frame.y)
+                .id(key.id)
+            }
+        }
+        .frame(width: grid.width, height: grid.height, alignment: .topLeading)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("截图方式")
+    }
+}
+
+private struct CaptureModeStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.colorSchemeContrast) private var contrast
+    @ViewState private var hovered = false
+    let selected: Bool
+    let accent: Color
+
+    @Environment(\.self) private var palette
+    private var cancelInk: Color {
+        let rgb = accent.resolve(in: palette)
+        let light = 0.2126 * rgb.linearRed + 0.7152 * rgb.linearGreen + 0.0722 * rgb.linearBlue
+        return light > 0.30 ? .black : .white
+    }
+
+    func makeBody(configuration: Configuration) -> some View {
+        let ink = Color(nsColor: SidebarTextColor.primary)
+        let foreground = contrast == .increased ? Color(nsColor: .textBackgroundColor) : cancelInk
+        return configuration.label
+            .foregroundStyle(selected ? foreground : ink)
+            .background {
+                Circle().fill(ink.opacity(configuration.isPressed ? 0.12 : hovered ? 0.06 : 0))
+                    .frame(width: 46, height: 46)
+                    .allowsHitTesting(false)
+            }
+            .onHover { hovered = $0 }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)
+    }
+}
+
 /// Each physical key retains its mouse target while the X cover moves over the
 /// active slot. It is a cancellable continuous session, not a progress spinner.
 struct TrayCaptureControls: View {
     let module: TrayModule
     let cell: CGSize
+    var onContentUse: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -196,7 +377,7 @@ struct TrayCaptureControls: View {
         ZStack(alignment: .topLeading) {
             ForEach(Array(module.menuOrder.enumerated()), id: \.element) { index, action in
                 let frame = layout.frame(at: index)
-                Button { module.capture(action) } label: {
+                Button { onContentUse(); module.capture(action) } label: {
                     Image(systemName: action.symbol)
                         .opacity(module.captureSelection == action ? 0 : 1)
                         .frame(width: frame.width, height: frame.height)
@@ -211,8 +392,8 @@ struct TrayCaptureControls: View {
             }
             if let action = module.captureSelection, let index = module.menuOrder.firstIndex(of: action) {
                 let frame = layout.frame(at: index)
-                Button { module.collapseMenu() } label: {
-                    TrayCancelCover(size: frame.size)
+                Button { onContentUse(); module.collapseMenu() } label: {
+                    TrayCancelCover(size: frame.size, mode: action)
                         .overlay(alignment: .topTrailing) {
                             if module.activeCaptureFeedback != nil {
                                 Image(systemName: "exclamationmark.circle.fill")
@@ -222,9 +403,9 @@ struct TrayCaptureControls: View {
                         }
                 }
                 .buttonStyle(TrayEntryStyle(radius: 6))
-                .accessibilityLabel("退出截图")
+                .accessibilityLabel(module.captureLabel(for: action))
                 .accessibilityHint(module.activeCaptureFeedback ?? "")
-                .help(module.activeCaptureFeedback.map { $0 + "\n点击退出截图。" } ?? "退出截图")
+                .help(module.activeCaptureFeedback ?? module.captureLabel(for: action))
                 .accessibilityIdentifier("tray-capture-cancel")
                 .offset(x: frame.minX, y: frame.minY)
                 .transition(reduceMotion ? .identity : .opacity)
@@ -235,7 +416,7 @@ struct TrayCaptureControls: View {
         .frame(width: cell.width, height: cell.height, alignment: .topLeading)
         .clipped()
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: module.captureSelection)
-        .accessibilityAction(named: "退出截图") { module.collapseMenu() }
+        .accessibilityAction(named: "退出截图") { onContentUse(); module.collapseMenu() }
     }
 }
 
@@ -254,12 +435,12 @@ public struct TrayCaptureCancelControl: View {
         Button {
             if permitsAction() { module.collapseMenu() }
         } label: {
-            TrayCancelCover(size: CGSize(width: size, height: size))
+            TrayCancelCover(size: CGSize(width: size, height: size), mode: module.captureSelection)
         }
         .buttonStyle(TrayEntryStyle(radius: 6))
         .frame(width: size, height: size)
         .help(module.activeCaptureFeedback.map { $0 + "\n点击退出截图。" } ?? "退出截图")
-        .accessibilityLabel("退出截图")
+        .accessibilityLabel(module.captureSelection.map { module.captureLabel(for: $0) } ?? "退出截图")
         .accessibilityIdentifier("fullscreen-capture-cancel")
     }
 }
@@ -272,11 +453,16 @@ public extension View {
 
 private struct TrayCancelCover: View {
     let size: CGSize
+    let mode: TrayCapture?
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        Image(systemName: "xmark")
-            .font(.system(size: 13, weight: .semibold))
+        VStack(spacing: 3) {
+            Image(systemName: "xmark").font(.system(size: 13, weight: .semibold))
+            if let mode, size.width >= 48, size.height >= 48 {
+                Text(mode.label).font(.system(size: 10)).lineLimit(1)
+            }
+        }
             .foregroundStyle(.primary)
             .frame(width: size.width, height: size.height)
             .background(.background, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -460,45 +646,82 @@ struct ThumbnailHit: NSViewRepresentable {
     let module: TrayModule
     let arrivalID: UUID?
     let left: Bool
+    var imageSize: CGSize? = nil
+    var onContentUse: () -> Void = {}
     func makeNSView(context: Context) -> HitView { HitView() }
     func updateNSView(_ view: HitView, context: Context) {
+        view.imageSize = imageSize
+        view.onContentUse = onContentUse
         view.configure(row: row, module: module)
         if arrivalID == row.id {
+            let session = module.archiveSession
             module.thumbnail(row, pixels: 256) { [weak view] image in
-                guard let view, view.row?.id == row.id, let image else { return }
-                DispatchQueue.main.async { module.presentArrival(row, view: view, left: left, image: image) }
+                guard let image else { return }
+                DispatchQueue.main.async { [weak view] in
+                    // The collection can recycle or withdraw the native cell
+                    // between decode completion and this presentation turn.
+                    guard let view, view.onContentUse != nil, view.module === module, module.archiveSession == session,
+                          view.row?.image == row.image, view.row?.visibilityRevision == row.visibilityRevision else { return }
+                    module.presentArrival(row, view: view, left: left, image: image, frame: view.imageFrame)
+                }
             }
         }
         view.setAccessibilityElement(true)
+        let date = row.image.capturedAt ?? row.image.firstSeenAt
+        let identity = date.formatted(date: .abbreviated, time: .standard)
+            + " · \(row.image.pixelWidth) × \(row.image.pixelHeight) px"
+        let explanation = module.dragNotice(for: row.id).map { $0 + "\n" + identity } ?? identity
+        view.setAccessibilityHelp(explanation)
+        if module.localDraft.route != nil {
+            view.setAccessibilityRole(.button)
+            let state = module.localDraft.selection.ids.contains(row.id) ? "已在 dot 本地草稿" : "加入 dot 本地草稿"
+            view.setAccessibilityLabel(state + "，截图 " + String(row.sequence))
+            view.toolTip = explanation + "\n" + state
+            return
+        }
         if module.localOnly {
             view.setAccessibilityRole(.image)
             view.setAccessibilityLabel("截图 " + String(row.sequence))
-            view.toolTip = "拖入目标应用即可使用原图。"
+            view.toolTip = explanation + "\n拖入目标应用即可使用原图。"
             return
         }
         view.setAccessibilityRole(.button)
         let action = row.visibility != .visible ? "再次附加到草稿" : "附加到草稿"
         view.setAccessibilityLabel(action + "，截图 " + String(row.sequence))
-        view.toolTip = action
+        view.toolTip = explanation + "\n" + action
     }
-    static func dismantleNSView(_ view: HitView, coordinator: ()) { view.abort(); view.cancelOriginalPreparation() }
+    static func dismantleNSView(_ view: HitView, coordinator: ()) {
+        view.onContentUse = nil
+        view.abort(); view.cancelOriginalPreparation()
+    }
 
     class HitView: NSView, NSDraggingSource {
         weak var module: TrayModule?
         var row: AssetRecord?
+        var imageSize: CGSize?
+        var onContentUse: (() -> Void)?
+        var imageFrame: CGRect {
+            guard let imageSize else { return bounds }
+            let size = CGSize(width: min(bounds.width, imageSize.width), height: min(bounds.height, imageSize.height))
+            return CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2,
+                          width: size.width, height: size.height)
+        }
+        private var localPress: (id: UUID, route: UUID)?
         var held: TrayPress?
         var downPoint: CGPoint?
         var dragURL: URL?
+        private var verifiedOriginal: ScreenshotArchiveMedia.DragOriginal?
         var dragImage: CGImage?
         var dragLoad: Task<Void, Never>?
         var activeDrag: (module: TrayModule, row: AssetRecord, session: UUID)?
         private var activeDragUse: UUID?
         private var downEvent: NSEvent?
-        private var pendingDragEvent: NSEvent?
+        private weak var gestureWindow: NSWindow?
+        private var pressObservations: [NSKeyValueObservation] = []
+        private var awaitingDrag = false
         private var originalReadFailed = false
         private struct OriginalIdentity: Equatable {
-            let id: UUID
-            let fingerprint: String
+            let image: ImportedAsset
             let session: UUID?
         }
         private var originalIdentity: OriginalIdentity?
@@ -508,19 +731,30 @@ struct ThumbnailHit: NSViewRepresentable {
         private var draggingLifetime: HitView?
         private var draggingPreview: NSImage?
         var mouseButtonIsDown: () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 }
+        // A later press in another application is invisible to AppKit.
+        // Compare Quartz release counts at mouse-down and drag admission.
+        var mouseReleaseCount: () -> UInt32? = {
+            let count = CGEventSource.counterForEventType(.combinedSessionState, eventType: .leftMouseUp)
+            return count == 0 ? nil : count
+        }
+        private var releasesAtPress: UInt32?
+        private var gestureMonitor: Any?
+        private var outsideReleaseMonitor: Any?
         private var tracking: NSTrackingArea?
 
         func configure(row: AssetRecord, module: TrayModule) {
-            if self.row?.id != row.id || self.row?.visibilityRevision != row.visibilityRevision { abort() }
-            let identity = OriginalIdentity(id: row.id, fingerprint: row.image.sha256, session: module.archiveSession)
+            let identity = OriginalIdentity(image: row.image, session: module.archiveSession)
             let changed = originalIdentity != identity || self.module !== module
+            // A session or original change also invalidates the held gesture,
+            // even if the visible row happens to have the same identifier.
+            if changed || self.row?.visibilityRevision != row.visibilityRevision { abort() }
             // A cached thumbnail can complete synchronously: install identity
             // before requesting it, not after a callback has rejected the new row.
             self.module = module; self.row = row
             guard changed else { return }
             originalIdentity = identity
             cancelOriginalPreparation()
-            dragURL = nil; dragImage = nil; originalReadFailed = false
+            verifiedOriginal = nil; dragURL = nil; dragImage = nil; originalReadFailed = false
             module.thumbnail(row, pixels: 256) { [weak self] image in
                 guard let self, self.originalIdentity == identity else { return }
                 self.dragImage = image
@@ -533,11 +767,14 @@ struct ThumbnailHit: NSViewRepresentable {
             originalReadFailed = false
             let identity = originalIdentity
             dragLoad = Task { [weak self] in
-                let url = await module.archiveOriginalURL(row.image, session: session)
+                let original = await module.archiveDragOriginal(row.image, session: session)
                 guard let self, !Task.isCancelled, self.originalIdentity == identity,
                       self.row?.id == row.id, self.module === module, module.archiveSession == session else { return }
                 self.dragLoad = nil
-                self.originalPrepared(url)
+                // The file can change while the asynchronous hash is running,
+                // or while its result is waiting to return to the main actor.
+                self.verifiedOriginal = original
+                self.originalPrepared(original?.isCurrent == true ? original?.url : nil)
             }
         }
 
@@ -552,14 +789,14 @@ struct ThumbnailHit: NSViewRepresentable {
                 module.reportDragPreparationIssue(nil, assetID: row.id, session: session)
             }
             needsDisplay = true
-            guard pendingDragEvent != nil else { return }
+            guard awaitingDrag else { return }
             if url != nil { beginPreparedDrag() }
             else { reportUnavailableOriginal() }
         }
 
         override func draw(_ dirtyRect: NSRect) {
             super.draw(dirtyRect)
-            guard pendingDragEvent != nil, dragURL == nil, !originalReadFailed else { return }
+            guard awaitingDrag, dragURL == nil, !originalReadFailed else { return }
             let badge = NSRect(x: max(0, bounds.maxX - 23), y: max(0, bounds.minY + 3), width: 20, height: 20)
             NSColor.windowBackgroundColor.withAlphaComponent(0.9).setFill()
             NSBezierPath(ovalIn: badge).fill()
@@ -579,44 +816,148 @@ struct ThumbnailHit: NSViewRepresentable {
         }
         override func mouseExited(with event: NSEvent) {
             // Leaving during a held drag must not cancel its ready continuation.
-            guard downPoint == nil, pendingDragEvent == nil, activeDrag == nil else { return }
+            guard downPoint == nil, activeDrag == nil else { return }
             cancelOriginalPreparation()
         }
         override var needsPanelToBecomeKey: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if window !== newWindow {
+                // A delayed original read must not start a system drag using
+                // a mouse-down from a detached/reparented collection cell.
+                // abort does not retire an already admitted AppKit session.
+                abort()
+                cancelOriginalPreparation()
+            }
+            super.viewWillMove(toWindow: newWindow)
+        }
+        override func viewDidHide() {
+            abort()
+            cancelOriginalPreparation()
+            super.viewDidHide()
+        }
+        // Collection inserts and scroll settling can move a cell under an
+        // almost stationary pointer. Measure actual motion in screen points.
+        private func pointerPosition(_ event: NSEvent) -> CGPoint {
+            window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
+        }
+        // An async original can arrive after the same NSWindow has been
+        // withdrawn and shown again. Checking only its final state would
+        // resurrect the old gesture. Observe only until release or handoff.
+        private func watchSource(_ source: NSWindow) {
+            let cancel: @MainActor () -> Void = { [weak self] in
+                self?.abort()
+                self?.cancelOriginalPreparation()
+            }
+            pressObservations = [
+                source.observe(\.isVisible, options: [.new]) { _, change in
+                    if change.newValue == false { MainActor.assumeIsolated { cancel() } }
+                },
+                source.observe(\.ignoresMouseEvents, options: [.new]) { _, change in
+                    if change.newValue == true { MainActor.assumeIsolated { cancel() } }
+                },
+                source.observe(\.alphaValue, options: [.new]) { _, change in
+                    if let alpha = change.newValue, alpha <= 0 { MainActor.assumeIsolated { cancel() } }
+                }
+            ]
+        }
         override func mouseDown(with event: NSEvent) {
+            guard activeDrag == nil else { return }
+            onContentUse?()
             abort()
             if let row, let module { configure(row: row, module: module) }
-            downPoint = convert(event.locationInWindow, from: nil)
+            // A mouse-up lost during a surface change must not let the old
+            // cell mistake this new left button hold for its own drag.
+            module?.pressedThumbnail?.abort()
+            module?.pressedThumbnail = self
+            downPoint = pointerPosition(event)
             downEvent = event
+            releasesAtPress = mouseReleaseCount()
+            gestureWindow = window
+            if let window { watchSource(window) }
             prepareOriginal() // Retry a previous failed prefetch on a new user gesture.
+            // A release may go to a different control or application. The
+            // source must then discard its pending click and let a deferred
+            // warehouse refresh proceed, even if there is no next mouse-down.
+            let press = ObjectIdentifier(event)
+            gestureMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] next in
+                let nextID = ObjectIdentifier(next)
+                let released = next.type == .leftMouseUp
+                let timestamp = next.timestamp
+                MainActor.assumeIsolated {
+                    if released { self?.releaseObserved(press, at: timestamp) }
+                    else if let self, let downEvent = self.downEvent,
+                            ObjectIdentifier(downEvent) != nextID { self.abort() }
+                }
+                return next
+            }
+            // Observe just the end of this press. No pointer coordinates,
+            // keyboard data or continuing background observation are needed.
+            outsideReleaseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] up in
+                let timestamp = up.timestamp
+                MainActor.assumeIsolated { self?.releaseObserved(press, at: timestamp) }
+            }
+            if let row, let route = module?.localDraft.route {
+                localPress = (row.id, route)
+                return
+            }
             guard let row, let module, !module.localOnly,
                   module.pointer.begin(assetID: row.id) else { return }
             held = module.beginPress(row, eventUptime: event.timestamp)
-            if held == nil { module.pointer.cancel() }
+            guard held != nil else { module.pointer.cancel(); return }
+        }
+        private func releaseObserved(_ press: ObjectIdentifier, at timestamp: TimeInterval) {
+            // Local monitors run BEFORE the destination receives mouseUp.
+            // Let the normal click finish. Only retire a still-orphaned press,
+            // never an already admitted drag or a replacement press.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let downEvent, ObjectIdentifier(downEvent) == press,
+                      timestamp >= downEvent.timestamp else { return }
+                abort()
+                cancelOriginalPreparation()
+            }
         }
         override func mouseUp(with event: NSEvent) {
-            let unfinishedDrag = pendingDragEvent != nil
-            downPoint = nil; downEvent = nil; pendingDragEvent = nil; needsDisplay = true
+            let unfinishedDrag = awaitingDrag
+            let clicked = downPoint != nil && bounds.contains(convert(event.locationInWindow, from: nil))
+            clearGesture()
             if unfinishedDrag {
                 if originalReadFailed { reportUnavailableOriginal() }
                 else if let row, let module, let session = module.archiveSession {
-                    module.reportDragPreparationIssue("原图仍在准备，完成后可直接拖出。", assetID: row.id, session: session)
+                    // Mouse-up ends the attempt. The remaining hover read can
+                    // be cancelled without a callback, so never promise live
+                    // progress or a later handoff after release.
+                    module.reportDragPreparationIssue("松开时原图尚未就绪，未拖出。请重新拖动。",
+                        assetID: row.id, session: session, badge: "请重试")
                 }
                 return
             }
-            guard let module, let press = held else { return }
+            // Pin the original and destination on mouse-down. End capture only
+            // on click, before starting the attachment, so reflow cannot detach
+            // a held gesture and a real drag keeps its native lifecycle.
+            guard let module else { return }
+            if let local = localPress {
+                localPress = nil
+                guard clicked, let row, row.id == local.id, module.localDraft.route == local.route else { return }
+                module.endBoardCapture()
+                module.localDraft.attach(row, route: local.route, module: module)
+                return
+            }
+            guard let press = held else {
+                if clicked { module.endBoardCapture() }
+                return
+            }
             held = nil
-            let inside = bounds.contains(convert(event.locationInWindow, from: nil))
-            guard module.pointer.end(inside: inside) == press.id, row?.id == press.id else { module.cancelPress(press); return }
+            guard module.pointer.end(inside: clicked) == press.id, row?.id == press.id else { module.cancelPress(press); return }
+            module.endBoardCapture()
             Task { await module.finishPress(press) }
         }
         override func mouseDragged(with event: NSEvent) {
             guard let downPoint else { return }
-            let point = convert(event.locationInWindow, from: nil)
+            let point = pointerPosition(event)
             guard hypot(point.x - downPoint.x, point.y - downPoint.y) >= 4 else { return }
             cancelAttachmentPress()
-            pendingDragEvent = event
+            awaitingDrag = true
             needsDisplay = true
             if dragURL != nil { beginPreparedDrag() }
             else if originalReadFailed { reportUnavailableOriginal() }
@@ -624,30 +965,80 @@ struct ThumbnailHit: NSViewRepresentable {
             // has stopped moving. A release/cancel never synthesizes a later drag.
         }
 
+        // Crossing the drag threshold ends the attachment press. During a
+        // cold read AppKit has no session yet, but this same gesture can still
+        // deliver the original. Hover, cancellation and failed reads do not count.
+        var isPreparingHeldDrag: Bool {
+            dragLoad?.isCancelled == false && !originalReadFailed && hasLiveDragGesture
+        }
+
+        private var hasLiveDragGesture: Bool { awaitingDrag && hasLivePress }
+
+        // The collection may defer a projection change only for the actual
+        // physical press, never for a hover, a stale down or a replaced asset.
+        var hasLivePress: Bool {
+            guard downPoint != nil, let downEvent, activeDrag == nil,
+                  mouseButtonIsDown(), module?.pressedThumbnail === self,
+                  originalIdentity?.session == module?.archiveSession,
+                  let sourceWindow = window, sourceWindow === gestureWindow,
+                  sourceWindow.isVisible, sourceWindow.alphaValue > 0, !sourceWindow.ignoresMouseEvents,
+                  !sourceWindow.isMiniaturized, !isHiddenOrHasHiddenAncestor,
+                  downEvent.windowNumber == sourceWindow.windowNumber, !bounds.isEmpty else { return false }
+            // A missed mouseUp followed by a press outside any thumbnail
+            // can leave both pressedThumbnail and pressedMouseButtons set.
+            guard let releasesAtPress, let releasesNow = mouseReleaseCount() else { return true }
+            return releasesNow == releasesAtPress
+        }
+
         private func beginPreparedDrag() {
-            guard pendingDragEvent != nil, downPoint != nil, let downEvent,
-                  mouseButtonIsDown(), let dragURL, let row, let module,
-                  let session = module.archiveSession, activeDrag == nil,
-                  originalIdentity == OriginalIdentity(id: row.id, fingerprint: row.image.sha256, session: session),
-                  window != nil, !bounds.isEmpty else { return }
+            guard hasLiveDragGesture, let downEvent, let dragURL, let row, let module,
+                  let session = module.archiveSession,
+                  originalIdentity == OriginalIdentity(image: row.image, session: session) else {
+                abort()
+                return
+            }
+            // Both a warm hover and an asynchronous completion reach this
+            // point. The source could have moved during the held gesture.
+            if let verifiedOriginal, !verifiedOriginal.isCurrent {
+                self.verifiedOriginal = nil
+                self.dragURL = nil
+                prepareOriginal()
+                return
+            }
             guard let use = module.beginNativeDrag(row, session: session) else {
                 if module.archiveDeletionIsPending(row.id) {
-                    module.reportDragPreparationIssue("这张截图正在删除。", assetID: row.id, session: session)
+                    module.reportDragPreparationIssue("这张截图正在删除。", assetID: row.id, session: session, badge: "删除中")
                 }
                 abort()
                 return
             }
-            downPoint = nil; self.downEvent = nil; pendingDragEvent = nil; needsDisplay = true
+            clearGesture()
             activeDrag = (module, row, session)
             activeDragUse = use
-            let preview = dragImage.map { NSImage(cgImage: $0, size: bounds.size) }
+            let frame = dragPreviewFrame
+            let preview = dragImage.map { NSImage(cgImage: $0, size: frame.size) }
                 ?? NSImage(systemSymbolName: "photo", accessibilityDescription: nil)
-                ?? NSImage(size: bounds.size)
+                ?? NSImage(size: frame.size)
             draggingPreview = preview
             draggingLifetime = self
             let item = NSDraggingItem(pasteboardWriter: dragURL as NSURL)
-            item.setDraggingFrame(bounds, contents: preview)
-            startDragging(item, event: downEvent)
+            item.setDraggingFrame(frame, contents: preview)
+            if let coordinator = (enclosingScrollView as? TrayWarehouseScroll.CaptureAwareScrollView)?.coordinator {
+                coordinator.registerNativeDrag { startDragging(item, event: downEvent) }
+            } else {
+                startDragging(item, event: downEvent)
+            }
+        }
+
+        /// A single-pixel strip from a long capture can fit into a fraction
+        /// of one display pixel. Keep the image and delivery untouched, but
+        /// never hand a zero-sized raster to AppKit during a live refit.
+        var dragPreviewFrame: CGRect {
+            let fitted = imageFrame
+            let pixel = 1 / max(1, window?.backingScaleFactor ?? 1)
+            guard fitted.width.isFinite, fitted.height.isFinite, !fitted.isEmpty else { return bounds }
+            let width = max(pixel, fitted.width), height = max(pixel, fitted.height)
+            return CGRect(x: fitted.midX - width / 2, y: fitted.midY - height / 2, width: width, height: height)
         }
 
         func startDragging(_ item: NSDraggingItem, event: NSEvent) {
@@ -656,7 +1047,7 @@ struct ThumbnailHit: NSViewRepresentable {
 
         private func reportUnavailableOriginal() {
             guard let row, let module, let session = module.archiveSession else { return }
-            module.reportDragPreparationIssue("暂时无法读取原图，请在截图仓库检查这张图片后重试。", assetID: row.id, session: session)
+            module.reportDragPreparationIssue("暂时无法读取这张原图，请重新拖动。", assetID: row.id, session: session)
         }
         func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
         func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
@@ -683,9 +1074,23 @@ struct ThumbnailHit: NSViewRepresentable {
             cancelAttachmentPress()
             // Retire an earlier mouse-down. A system drag already in flight keeps
             // its frozen activeDrag until AppKit reports completion or cancellation.
-            downPoint = nil; downEvent = nil; pendingDragEvent = nil; needsDisplay = true
+            clearGesture()
+        }
+        private func clearGesture() {
+            pressObservations.removeAll()
+            if let gestureMonitor { NSEvent.removeMonitor(gestureMonitor) }
+            if let outsideReleaseMonitor { NSEvent.removeMonitor(outsideReleaseMonitor) }
+            gestureMonitor = nil
+            outsideReleaseMonitor = nil
+            if module?.pressedThumbnail === self {
+                module?.pressedThumbnail = nil
+                (enclosingScrollView as? TrayWarehouseScroll.CaptureAwareScrollView)?.coordinator?.pressEnded()
+            }
+            downPoint = nil; downEvent = nil; releasesAtPress = nil
+            gestureWindow = nil; awaitingDrag = false; needsDisplay = true
         }
         private func cancelAttachmentPress() {
+            localPress = nil
             if let held {
                 if let module { module.cancelPress(held); module.pointer.cancel() }
                 else { held.target.cancel() }
@@ -693,7 +1098,16 @@ struct ThumbnailHit: NSViewRepresentable {
             held = nil
         }
         override func accessibilityPerformPress() -> Bool {
-            guard let module, let row, let press = module.beginPress(row) else { return false }
+            guard let module, let row else { return false }
+            onContentUse?()
+            if let route = module.localDraft.route {
+                module.endBoardCapture()
+                module.localDraft.attach(row, route: route, module: module)
+                return true
+            }
+            let press = module.beginPress(row)
+            module.endBoardCapture()
+            guard let press else { return false }
             Task { await module.finishPress(press) }; return true
         }
     }

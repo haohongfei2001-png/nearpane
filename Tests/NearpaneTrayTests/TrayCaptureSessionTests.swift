@@ -4,6 +4,7 @@ import Testing
 import ImageIO
 import UniformTypeIdentifiers
 import RiftletCore
+import struct NearpaneCore.WorkbenchButtonGrid
 @testable import RiftletCapture
 @testable import NearpaneTray
 
@@ -142,6 +143,244 @@ struct TrayCaptureSessionTests {
         try #require(ready(), "Timed out waiting for \(stage). \(diagnostics())")
     }
 
+    @Test func systemCaptureUsesNativeScreenshotToolbarWithoutChangingOwnedWindowCapture() {
+        let output = URL(fileURLWithPath: "/tmp/nearpane-system-capture.png")
+        #expect(MacSystemCaptureProcess.arguments(output: output, ownedWindow: nil) ==
+            ["-i", "-U", "-t", "png", output.path])
+        #expect(MacSystemCaptureProcess.arguments(output: output, ownedWindow: 41) ==
+            ["-x", "-o", "-l", "41", "-t", "png", output.path])
+    }
+
+    @Test func ordinaryRegionDragStillCapturesOnReleaseWithoutAnotherAction() async throws {
+        let f = try CaptureFixture()
+        try await f.open()
+        f.controller.pointerDown(at: CGPoint(x: 100, y: 200))
+        f.controller.pointerDragged(to: CGPoint(x: 240, y: 290))
+        f.controller.pointerUp(at: CGPoint(x: 250, y: 300))
+        try await until { f.output.pending != nil }
+        #expect(f.output.requests.count == 1)
+        #expect(f.output.requests.first?.target.rect == CGRect(x: 100, y: 200, width: 150, height: 100))
+        #expect(f.output.requests.first?.target.quartzRect == CGRect(x: 100, y: 600, width: 150, height: 100))
+        try f.output.finish(in: f.root)
+        try await until { f.module.rows.count == 1 }
+        #expect(f.controller.isActive && f.module.captureSelection == .region)
+        await f.close()
+    }
+
+    @Test func regionPrecisionModifiersKeepTheVisibleFrameWhenPressedOrReleased() {
+        let display = InteractiveScreenshotDisplay(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            quartzFrame: CGRect(x: 0, y: 0, width: 1440, height: 900), scale: 2)
+        var drag = InteractiveScreenshotRegionDrag(start: CGPoint(x: 100, y: 100))
+        func update(_ point: CGPoint, _ flags: NSEvent.ModifierFlags = []) {
+            drag.update(to: point, modifiers: flags, translating: false, displays: [display])
+        }
+        update(CGPoint(x: 200, y: 150))
+        update(CGPoint(x: 230, y: 152), [.shift])
+        update(CGPoint(x: 235, y: 180), [.shift])
+        let constrained = CGRect(x: 100, y: 100, width: 135, height: 50)
+        #expect(drag.rect(displays: [display]) == constrained)
+        update(CGPoint(x: 235, y: 180))
+        update(CGPoint(x: 235, y: 180), [.option])
+        #expect(drag.rect(displays: [display]) == constrained)
+        update(CGPoint(x: 245, y: 185), [.option])
+        let centered = CGRect(x: 90, y: 95, width: 155, height: 60)
+        #expect(drag.rect(displays: [display]) == centered)
+        #expect(centered.midX == constrained.midX && centered.midY == constrained.midY)
+        update(CGPoint(x: 245, y: 185))
+        #expect(drag.rect(displays: [display]) == centered)
+    }
+
+    @Test func regionTranslationKeepsSizeAtFractionalCoordinatesAndDesktopEdges() {
+        let display = InteractiveScreenshotDisplay(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            quartzFrame: CGRect(x: 0, y: 0, width: 1440, height: 900), scale: 2)
+        var drag = InteractiveScreenshotRegionDrag(start: CGPoint(x: 10.25, y: 20.25))
+        drag.update(to: CGPoint(x: 110.25, y: 80.25), modifiers: [], translating: false, displays: [display])
+        #expect(drag.rect(displays: [display]) == CGRect(x: 10, y: 20, width: 101, height: 61))
+        for point in [CGPoint(x: 110.25, y: 80.25), CGPoint(x: 110.75, y: 80.75), CGPoint(x: 111.25, y: 81.25)] {
+            drag.update(to: point, modifiers: [], translating: true, displays: [display])
+            #expect(drag.rect(displays: [display])?.size == CGSize(width: 101, height: 61))
+        }
+        #expect(drag.rect(displays: [display]) == CGRect(x: 11, y: 21, width: 101, height: 61))
+        drag.update(to: CGPoint(x: 1511.25, y: 81.25), modifiers: [], translating: true, displays: [display])
+        #expect(drag.rect(displays: [display]) == CGRect(x: 1339, y: 21, width: 101, height: 61))
+        drag.update(to: CGPoint(x: 1501.25, y: 81.25), modifiers: [], translating: true, displays: [display])
+        #expect(drag.rect(displays: [display]) == CGRect(x: 1329, y: 21, width: 101, height: 61))
+    }
+
+    @Test func nativeRegionEventsCommitTheMovedAndConstrainedSelection() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-region-events-" + UUID().uuidString)
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let frame = CGRect(x: desktop.isNull ? 10_000 : desktop.maxX + 2048,
+                           y: desktop.isNull ? 10_000 : desktop.maxY + 2048, width: 600, height: 400)
+        let display = InteractiveScreenshotDisplay(id: 1, frame: frame,
+            quartzFrame: CGRect(x: frame.minX, y: 0, width: frame.width, height: frame.height), scale: 1)
+        let output = CaptureFixtureOutput(); output.excludesHostWindows = true
+        let controller = InteractiveScreenshotController(outputDirectory: root,
+            permission: CaptureFixturePermission(), capturer: output, displays: { [display] },
+            windows: { [] }, presentsPanels: true)
+        var captures = 0
+        controller.onCapture = { _ in captures += 1 }
+        controller.start(mode: .region)
+        defer {
+            controller.cancel()
+            if let pending = output.pending { output.pending = nil; pending.resume(throwing: CancellationError()) }
+            try? FileManager.default.removeItem(at: root)
+        }
+        let number = try #require(controller.selectionWindowIDs.first)
+        let panel = try #require(NSApp.windows.first { $0.windowNumber == number })
+        let view = try #require(panel.contentView)
+        func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat,
+                   flags: NSEvent.ModifierFlags = []) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: y), modifierFlags: flags,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: number, context: nil,
+                eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
+        }
+        func space(_ type: NSEvent.EventType) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: number, context: nil,
+                characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49))
+        }
+        // Invoke the real AppKit handlers, including Space down/up. This catches
+        // a view that draws a moved rectangle but submits the initial endpoints.
+        view.mouseDown(with: try mouse(.leftMouseDown, 20, 20))
+        view.mouseDragged(with: try mouse(.leftMouseDragged, 120, 80))
+        view.keyDown(with: try space(.keyDown))
+        view.mouseDragged(with: try mouse(.leftMouseDragged, 140, 90))
+        view.keyUp(with: try space(.keyUp))
+        view.mouseDragged(with: try mouse(.leftMouseDragged, 160, 110, flags: [.shift]))
+        view.mouseUp(with: try mouse(.leftMouseUp, 160, 110, flags: [.shift]))
+        try await until { output.pending != nil }
+        #expect(output.requests.count == 1)
+        #expect(output.requests.first?.target.rect == CGRect(x: frame.minX + 40, y: frame.minY + 30, width: 120, height: 60))
+        #expect(output.requests.first?.target.quartzRect == CGRect(x: frame.minX + 40, y: 310, width: 120, height: 60))
+        #expect(panel.isVisible && controller.isActive)
+        try output.finish(in: root)
+        try await until { captures == 1 && !controller.isCapturing }
+
+        // Release the mouse while Space is held. The last mouse-up delta is
+        // still translation, but AppKit can deliver no key-up to this view.
+        view.mouseDown(with: try mouse(.leftMouseDown, 40, 40))
+        view.mouseDragged(with: try mouse(.leftMouseDragged, 140, 100))
+        view.keyDown(with: try space(.keyDown))
+        view.mouseDragged(with: try mouse(.leftMouseDragged, 160, 110))
+        view.mouseUp(with: try mouse(.leftMouseUp, 170, 120))
+        try await until { output.pending != nil }
+        #expect(output.requests.count == 2)
+        #expect(output.requests.last?.target.rect == CGRect(x: frame.minX + 70, y: frame.minY + 60, width: 100, height: 60))
+        try output.finish(in: root)
+        try await until { captures == 2 && !controller.isCapturing }
+
+        // Same window, session and mode, with no Space-up between gestures.
+        // Ordinary dragging must create a fresh rectangle without a mode
+        // change, extra key press, dismissal or restart.
+        #expect(controller.selectionWindowIDs == [number])
+        view.mouseDown(with: try mouse(.leftMouseDown, 30, 20))
+        view.mouseDragged(with: try mouse(.leftMouseDragged, 130, 90))
+        view.mouseUp(with: try mouse(.leftMouseUp, 130, 90))
+        try await until { output.pending != nil }
+        #expect(output.requests.count == 3)
+        #expect(output.requests.last?.target.rect == CGRect(x: frame.minX + 30, y: frame.minY + 20, width: 100, height: 70))
+        try output.finish(in: root)
+        try await until { captures == 3 && !controller.isCapturing }
+        #expect(panel.isVisible && controller.isActive && controller.currentMode == .region)
+    }
+
+    @Test(arguments: [ScreenshotMode.region, .window])
+    func visibleSelectionMatchesTheFinalMouseUpGeometry(mode: ScreenshotMode) async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-final-selection-" + UUID().uuidString)
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let frame = CGRect(x: desktop.isNull ? 10_000 : desktop.maxX + 2048,
+                           y: desktop.isNull ? 10_000 : desktop.maxY + 2048, width: 320, height: 400)
+        let display = InteractiveScreenshotDisplay(id: 1, frame: frame,
+            quartzFrame: CGRect(x: frame.minX, y: 0, width: frame.width, height: frame.height), scale: 1)
+        let initial = CGRect(x: frame.minX + 20, y: frame.minY + 140, width: 80, height: 100)
+        let finalRect = CGRect(x: frame.minX + 20, y: frame.minY + 140, width: 140, height: 120)
+        var windows = [InteractiveScreenshotWindow(id: 41, ownerPID: 2026, rect: initial)]
+        let output = CaptureFixtureOutput(); output.excludesHostWindows = true
+        let controller = InteractiveScreenshotController(outputDirectory: root,
+            permission: CaptureFixturePermission(), capturer: output, displays: { [display] },
+            windows: { windows }, presentsPanels: true)
+        controller.start(mode: mode)
+        defer {
+            controller.cancel()
+            if let pending = output.pending { output.pending = nil; pending.resume(throwing: CancellationError()) }
+            try? FileManager.default.removeItem(at: root)
+        }
+        let number = try #require(controller.selectionWindowIDs.first)
+        let panel = try #require(NSApp.windows.first { $0.windowNumber == number })
+        let view = try #require(panel.contentView)
+        func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: y), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: number, context: nil,
+                eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
+        }
+        func newlySelectedAlpha() throws -> CGFloat {
+            let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 320, pixelsHigh: 400,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32))
+            let pixels = try #require(bitmap.bitmapData)
+            pixels.initialize(repeating: 0, count: bitmap.bytesPerRow * bitmap.pixelsHigh)
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            // The centre row avoids image/view y-axis ambiguity. This point
+            // lies outside the earlier selection, but inside the committed one.
+            return try #require(bitmap.colorAt(x: 140, y: 200)).alphaComponent
+        }
+        if mode == .region {
+            view.mouseDown(with: try mouse(.leftMouseDown, 20, 140))
+            view.mouseDragged(with: try mouse(.leftMouseDragged, 100, 240))
+        } else {
+            view.mouseDown(with: try mouse(.leftMouseDown, 50, 200))
+        }
+        #expect(try newlySelectedAlpha() > 0.14)
+        if mode == .region {
+            // A final pointer delta can arrive with mouse-up, without another
+            // mouse-dragged event. The pixels kept visible must follow it.
+            view.mouseUp(with: try mouse(.leftMouseUp, 160, 260))
+        } else {
+            windows = [.init(id: 41, ownerPID: 2026, rect: finalRect)]
+            view.mouseUp(with: try mouse(.leftMouseUp, 50, 200))
+        }
+        try await until { output.pending != nil }
+        #expect(output.requests.count == 1)
+        #expect(output.requests.first?.target.rect == finalRect)
+        #expect(output.requests.first?.target.quartzRect == CGRect(x: frame.minX + 20, y: 140, width: 140, height: 120))
+        let alpha = try newlySelectedAlpha()
+        #expect(mode == .region ? alpha < 0.02 : alpha < 0.13)
+        #expect(panel.isVisible && panel.alphaValue == 1 && controller.isActive)
+        controller.cancel()
+        #expect(!panel.isVisible && controller.selectionWindowIDs.isEmpty)
+    }
+
+    @Test func movedRegionUsesItsFinalDisplayAndCoordinateScale() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-region-display-" + UUID().uuidString)
+        let left = InteractiveScreenshotDisplay(id: 2, frame: CGRect(x: -400, y: 0, width: 400, height: 900),
+            quartzFrame: CGRect(x: -400, y: 0, width: 400, height: 900), scale: 2)
+        let right = InteractiveScreenshotDisplay(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            quartzFrame: CGRect(x: 0, y: 0, width: 1440, height: 900), scale: 1)
+        let output = CaptureFixtureOutput()
+        let controller = InteractiveScreenshotController(outputDirectory: root,
+            permission: CaptureFixturePermission(), capturer: output, displays: { [left, right] },
+            windows: { [] }, presentsPanels: false)
+        controller.start(mode: .region)
+        defer {
+            controller.cancel()
+            if let pending = output.pending { output.pending = nil; pending.resume(throwing: CancellationError()) }
+            try? FileManager.default.removeItem(at: root)
+        }
+        controller.pointerDown(at: CGPoint(x: -250, y: 100))
+        controller.pointerDragged(to: CGPoint(x: -150, y: 160))
+        controller.pointerDragged(to: CGPoint(x: 100, y: 200), translating: true)
+        controller.pointerUp(at: CGPoint(x: 100, y: 200), translating: true)
+        try await until { output.pending != nil }
+        let target = try #require(output.requests.first?.target)
+        #expect(target.rect == CGRect(x: 0, y: 140, width: 100, height: 60))
+        #expect(target.quartzRect == CGRect(x: 0, y: 700, width: 100, height: 60))
+        #expect(target.displays == [right])
+        #expect(target.topology == [left, right])
+    }
+
     @Test func filteredCaptureKeepsSelectionVisibleAndRestoresStationaryPointerFeedback() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-continuous-capture-" + UUID().uuidString)
@@ -241,7 +480,8 @@ struct TrayCaptureSessionTests {
         permission.granted = false
         f.controller.submitSelection(f.target)
         try await until { f.module.issue == denied }
-        #expect(f.module.boardFeedback == nil && f.module.activeCaptureFeedback == denied)
+        #expect(f.module.boardFeedback == denied && f.module.activeCaptureFeedback == denied)
+        #expect(f.module.feedbackHeight > 0)
         #expect(permission.requests == 1 && f.output.requests.count == 1)
         #expect(f.module.beginPress(original) == nil)
         #expect(f.module.issue == attachmentIssue)
@@ -280,11 +520,64 @@ struct TrayCaptureSessionTests {
         #expect(guides == 1)
         #expect(!f.controller.isActive && f.output.requests.isEmpty)
         #expect(f.module.issue?.contains("屏幕录制权限") == true)
+        #expect(f.module.boardFeedbackRecovery == .screenCapturePermission)
+        await f.module.recoverFromBoardFeedback(.screenCapturePermission)
+        #expect(guides == 2 && f.output.requests.isEmpty)
         granted = true
         await f.module.refreshSystemPermissions()
         #expect(f.module.issue == nil)
         f.module.toggleMenu()
-        #expect(f.controller.isActive && guides == 1)
+        #expect(f.controller.isActive && guides == 2 && f.module.boardFeedbackRecovery == nil)
+        await f.close()
+    }
+
+    @Test func failureFooterOpensItsNativeDetailsAndPermissionRecoveryAction() async throws {
+        var guides = 0
+        let f = try CaptureFixture(hostPermission: { false })
+        f.module.screenCapturePermissionRequired = { guides += 1 }
+        try f.module.start(); await f.module.connect()
+        let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 240, height: 200),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false; panel.hidesOnDeactivate = false
+        let view = NSHostingView(rootView: TraySurface(f.module, left: false, settings: .init(), showsCaptureControls: true)
+            .frame(width: 240, height: 200).environment(\.accessibilityEnabled, true)
+            .transaction { $0.disablesAnimations = true })
+        panel.contentView = view
+        panel.center(); panel.orderFront(nil)
+        defer { f.module.stop(); panel.orderOut(nil); panel.close() }
+        try await until("the real screenshot control is available") {
+            view.layoutSubtreeIfNeeded()
+            return Self.accessibilityNode("tray-capture-mode-region", in: panel) != nil
+        }
+        #expect(Self.accessibilityPress(try #require(Self.accessibilityNode("tray-capture-mode-region", in: panel))))
+        try await until("capture denial has a visible footer") {
+            view.layoutSubtreeIfNeeded()
+            return Self.accessibilityNode("tray-feedback", in: panel) != nil
+        }
+        let footer = try #require(Self.accessibilityNode("tray-feedback", in: panel))
+        let frame = Self.accessibilityFrame(footer)
+        #expect(frame.width >= 220 && frame.height >= 36 && panel.frame.contains(frame))
+        #expect(guides == 1 && f.output.requests.isEmpty && !f.controller.isActive)
+        try await render(view, name: "tray-failure-footer")
+        #expect(Self.accessibilityPress(footer))
+        var detailsWindow: NSWindow?
+        try await until("the footer opens the production explanation popover") {
+            detailsWindow = NSApp.windows.first {
+                $0.isVisible && Self.accessibilityNode("tray-feedback-details", in: $0) != nil
+            }
+            return detailsWindow != nil
+        }
+        let details = try #require(detailsWindow)
+        let explanation = try #require(Self.accessibilityNode("tray-feedback-details", in: details))
+        let text = ["accessibilityLabel", "accessibilityValue"].compactMap { Self.objectValue(explanation, $0) as? String }
+        #expect(text.contains { $0.contains("屏幕录制权限") })
+        let recovery = try #require(Self.accessibilityNode("tray-feedback-recovery", in: details))
+        let recoveryFrame = Self.accessibilityFrame(recovery)
+        #expect(recoveryFrame.width >= 40 && recoveryFrame.height >= 18 && details.frame.contains(recoveryFrame))
+        if let content = details.contentView { try await render(content, name: "tray-failure-recovery") }
+        #expect(Self.accessibilityPress(recovery))
+        try await until("the visible recovery action uses the existing permission guide") { guides == 2 }
+        #expect(f.output.requests.isEmpty && !f.controller.isActive)
         await f.close()
     }
 
@@ -380,6 +673,64 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func lateImportFailureDoesNotHidePermissionNeededForTheNextCapture() async throws {
+        let f = try CaptureFixture()
+        var granted = true
+        var issue: String?
+        var permissionRequests = 0
+        let owner = TrayOwner(store: f.store, root: f.root, adapter: NoCaptureAttachment(),
+            policy: .init(), captureEntry: true, makeInteractiveCapture: { _ in f.controller },
+            screenCaptureAccess: { granted }, pin: { throw CancellationError() },
+            permission: { _, _ in .denied }, notify: {}, report: { issue = $0 })
+        owner.captureIssueChanged = { issue = $0 }
+        owner.capturePermissionRequired = { permissionRequests += 1 }
+        owner.capture(.region)
+        let handoff = try #require(f.controller.onCapture)
+        f.controller.onCapture = { image in
+            handoff(image)
+            // Replace the output with a missing-file condition before the
+            // importer runs. The next click occurs ahead of that old failure.
+            try? FileManager.default.removeItem(at: image.sourceURL)
+            granted = false
+            owner.capture(.window, replacingPending: true)
+        }
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"))
+        try await until { permissionRequests == 1 && !owner.hasPendingWork }
+        #expect(issue == "需要屏幕录制权限才能截图，可在 Nearpane 的权限引导中授权。")
+        #expect(try await f.store.assets().isEmpty)
+
+        // Once authorized, retrying enters a real new mode and clears the old
+        // status without changing the user's default capture preference.
+        granted = true
+        owner.capture(.window)
+        #expect(f.controller.isActive && f.controller.currentMode == .window && issue == nil)
+        owner.cancelCapture()
+        await f.close()
+    }
+
+    @Test func compactModeChangeAfterPermissionLossClosesTheOldSelectorAndCanRetry() async throws {
+        var granted = true
+        let f = try CaptureFixture(hostPermission: { granted })
+        try await f.open()
+        #expect(f.controller.isActive && f.module.captureSelection == .region)
+        let originalSession = try #require(f.controller.activeSessionID)
+
+        granted = false
+        f.module.capture(.window)
+        #expect(!f.controller.isActive && !f.module.captureSessionActive)
+        #expect(f.module.captureSelection == nil && !f.module.expanded)
+        #expect(f.module.issue?.contains("屏幕录制权限") == true)
+        #expect(f.output.requests.isEmpty && f.module.defaultCapture == .region)
+
+        granted = true
+        f.module.capture(.window)
+        #expect(f.controller.isActive && f.controller.activeSessionID != originalSession)
+        #expect(f.module.captureSelection == .window && f.module.issue == nil)
+        await f.close()
+    }
+
     @Test func exitDuringCountdownPreventsExposureAndPreservesSavedDefault() async throws {
         let f = try CaptureFixture(); try await f.open()
         f.controller.updateOptions(.init(delay: 20))
@@ -390,6 +741,182 @@ struct TrayCaptureSessionTests {
         f.module.toggleMenu(); f.module.capture(.window)
         #expect(f.module.defaultCapture == .region && f.controller.currentMode == .window)
         f.module.collapseMenu()
+        await f.close()
+    }
+
+    @Test func boardStartsSavedDefaultCancelsCountdownAndIgnoresStaleCallbacks() async throws {
+        let f = try CaptureFixture()
+        try f.module.start()
+        await f.module.connect()
+        f.module.startBoardCapture()
+        #expect(f.module.captureSelection == .region && f.controller.isActive)
+        let previousCancel = try #require(f.controller.onCancel)
+        let previousState = try #require(f.controller.onStateChange)
+        let previousError = try #require(f.controller.onError)
+        f.controller.updateOptions(.init(delay: 20))
+        f.controller.submitSelection(f.target)
+        try await until { if case .countdown = f.controller.state { true } else { false } }
+        f.module.pressBoardMode(.window)
+        previousCancel()
+        previousState(f.controller.state)
+        previousError(.screenRecordingPermissionRequired)
+        #expect(f.module.captureSelection == .window && f.controller.currentMode == .window)
+        #expect(f.output.requests.isEmpty && f.module.issue == nil)
+        #expect(f.module.defaultCapture == .region)
+        f.module.pressBoardMode(.window)
+        #expect(!f.controller.isActive && !f.module.captureSessionActive && !f.module.expanded)
+        f.module.startBoardCapture()
+        #expect(f.module.captureSelection == .region)
+        f.module.endBoardCapture()
+        f.module.pressBoardMode(.fullScreen)
+        #expect(!f.controller.isActive && f.output.requests.isEmpty)
+        await f.close()
+    }
+
+    @Test func switchingBoardModesInPlaceInvalidatesGesturesWithoutTakingAFullScreenShot() async throws {
+        let f = try CaptureFixture()
+        try f.module.start()
+        await f.module.connect()
+        f.module.startBoardCapture()
+        let session = try #require(f.controller.activeSessionID)
+        let oldCancel = try #require(f.controller.onCancel)
+        let oldError = try #require(f.controller.onError)
+        f.controller.pointerDown(at: CGPoint(x: 60, y: 70))
+        f.controller.pointerDragged(to: CGPoint(x: 210, y: 190))
+        f.module.pressBoardMode(.fullScreen)
+        f.controller.pointerUp(at: CGPoint(x: 210, y: 190))
+        oldCancel()
+        oldError(.screenRecordingPermissionRequired)
+        #expect(f.module.captureSelection == .fullScreen && f.module.issue == nil)
+        for _ in 0..<5 {
+            for mode in TrayCapture.menuCases {
+                f.module.pressBoardMode(mode)
+                #expect(f.controller.activeSessionID == session && f.module.captureSelection == mode)
+                #expect(f.controller.currentMode == mode.mode)
+            }
+        }
+        #expect(!f.controller.isCapturing && f.output.requests.isEmpty && f.output.cancellations == 0)
+        #expect(f.module.defaultCapture == .region)
+        f.controller.cancel()
+        #expect(!f.module.captureSessionActive && f.module.captureSelection == nil)
+        await f.close()
+    }
+
+    @Test func boardModeSwitchKeepsTheConfirmedShotAndSelectsTheNextMode() async throws {
+        let f = try CaptureFixture()
+        try f.module.start()
+        await f.module.connect()
+        f.module.startBoardCapture()
+        let session = try #require(f.controller.activeSessionID)
+        f.controller.pointerDown(at: CGPoint(x: 100, y: 200))
+        f.controller.pointerDragged(to: CGPoint(x: 140, y: 220))
+        f.controller.pointerUp(at: CGPoint(x: 140, y: 220))
+        try await until { f.output.pending != nil }
+        let confirmed = try #require(f.output.requests.first)
+        #expect(confirmed.mode == .region)
+        #expect(confirmed.target.rect == f.target.rect)
+
+        f.module.pressBoardMode(.fullScreen)
+        #expect(f.controller.activeSessionID == session && f.controller.isCapturing)
+        #expect(f.output.cancellations == 0)
+        #expect(f.module.captureSelection == .fullScreen && f.controller.currentMode == .fullScreen)
+        #expect(f.output.requests.count == 1)
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        let completed = try #require(f.output.latestFile)
+        try await until { !f.controller.isCapturing && f.module.rows.count == 1 }
+        #expect(FileManager.default.fileExists(atPath: completed.path))
+        #expect(try await f.store.assets().count == 1)
+
+        // The following gesture uses the new mode. The same explicit X still
+        // cancels a pending exposure and must not delete the earlier original.
+        f.controller.pointerDown(at: CGPoint(x: 100, y: 200))
+        f.controller.pointerUp(at: CGPoint(x: 100, y: 200))
+        try await until { f.output.pending != nil }
+        #expect(f.output.requests.last?.mode == .fullScreen)
+        #expect(f.output.requests.last?.target.rect == f.display.frame)
+        f.module.pressBoardMode(.fullScreen)
+        #expect(!f.controller.isActive && f.output.cancellations == 1)
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        let cancelled = try #require(f.output.latestFile)
+        try await until { !FileManager.default.fileExists(atPath: cancelled.path) }
+        #expect(FileManager.default.fileExists(atPath: completed.path))
+        #expect(try await f.store.assets().count == 1)
+        #expect(f.module.defaultCapture == .region)
+        await f.close()
+    }
+
+    @Test(arguments: [true, false])
+    func firstCameraClickJoinsOpeningLibraryAndCanBeRetiredBeforeItOpens(cancel: Bool) async throws {
+        let gate = AsyncStream<Void>.makeStream()
+        let f = try CaptureFixture(defaultMode: .window, beforeOpen: {
+            var signal = gate.stream.makeAsyncIterator()
+            _ = await signal.next()
+        })
+        try f.module.start()
+        f.module.startBoardCapture()
+        try await until { f.module.connecting }
+        if cancel { f.module.endBoardCapture() }
+        gate.continuation.yield()
+        try await until { f.module.connected && !f.module.connecting }
+        if !cancel { try await until { f.module.captureSelection == .window } }
+        #expect(f.controller.isActive == !cancel)
+        #expect(f.module.captureSessionActive == !cancel)
+        await f.close()
+    }
+
+    @Test func hidingTheLastSurfaceRetiresAnOpeningPressWithoutCancellingAnExposure() async throws {
+        let gate = AsyncStream<Void>.makeStream()
+        let f = try CaptureFixture(defaultMode: .region, beforeOpen: {
+            var signal = gate.stream.makeAsyncIterator()
+            _ = await signal.next()
+        })
+        try f.module.start()
+        f.module.startBoardCapture()
+        try await until { f.module.connecting }
+        #expect(f.module.blocksAutomaticBoardPresentation)
+        f.module.surfaceHidden(true)
+        #expect(!f.module.blocksAutomaticBoardPresentation)
+        f.module.startBoardCapture()
+        #expect(!f.module.blocksAutomaticBoardPresentation)
+        f.module.surfaceHidden(false)
+        gate.continuation.yield()
+        try await until { f.module.connected && !f.module.connecting }
+        #expect(!f.controller.isActive && f.module.captureSelection == nil)
+        // A new *visible* click starts normally. The host's temporary
+        // concealment during exposure must still deliver this original.
+        f.module.startBoardCapture()
+        #expect(f.module.captureSelection == .region)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        f.module.surfaceHidden(true)
+        try f.output.finish(in: f.root.appendingPathComponent("captures"))
+        try await until { f.module.rows.count == 1 }
+        f.module.surfaceHidden(false)
+        #expect(f.controller.isActive && f.module.captureSelection == .region)
+        await f.close()
+    }
+
+    @Test func boardCaptureStaysContinuousAndImageClickAlsoRunsTheOriginalAction() async throws {
+        let f = try CaptureFixture()
+        try f.module.start()
+        await f.module.connect()
+        f.module.startBoardCapture()
+        let session = try #require(f.controller.activeSessionID)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        try await until { f.module.rows.count == 1 }
+        #expect(f.module.captureSelection == .region && f.controller.activeSessionID == session)
+        let original = try #require(f.module.rows.first)
+        let thumbnail = ThumbnailHit.HitView()
+        thumbnail.configure(row: original, module: f.module)
+        // With no attachment grant the same click must still request the
+        // original permission guidance and preserve the already admitted file.
+        #expect(!thumbnail.accessibilityPerformPress())
+        #expect(!f.controller.isActive && f.module.captureSelection == nil)
+        #expect(f.module.issue != nil && !f.module.mayAttach)
+        let assets = try await f.store.assets()
+        #expect(assets.count == 1 && assets.first?.image.sha256 == original.image.sha256)
         await f.close()
     }
 
@@ -471,6 +998,160 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func imageOnlyBoardOffersExpiredHistoryWhileTheSelectorOwnsCancellation() async throws {
+        let f = try CaptureFixture()
+        try f.module.start(); await f.module.connect()
+        f.module.startBoardCapture()
+        let session = try #require(f.controller.activeSessionID)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"))
+        try await until { !f.module.visibleIDs.isEmpty }
+        f.module.visibilityNow = { Date().addingTimeInterval(3600) }
+        f.module.recomputeVisibleScreenshots()
+        try #require(f.module.visibleIDs.isEmpty && f.module.hasRecentHistory)
+        let panel = NSPanel(contentRect: CGRect(x: 10_000, y: 10_000, width: 240, height: 76),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        let view = NSHostingView(rootView: TraySurface(f.module, left: true, settings: .init(), imagesOnly: true)
+            .frame(width: 240, height: 76))
+        panel.contentView = view
+        panel.orderFront(nil)
+        defer { panel.orderOut(nil); panel.close(); f.module.stop() }
+
+        func scroll(in view: NSView) -> TrayWarehouseScroll.CaptureAwareScrollView? {
+            if let matched = view as? TrayWarehouseScroll.CaptureAwareScrollView { return matched }
+            return view.subviews.lazy.compactMap { scroll(in: $0) }.first
+        }
+        try await until {
+            view.layoutSubtreeIfNeeded()
+            return scroll(in: view)?.historyButton.isHidden == false
+        }
+        let button = try #require(scroll(in: view)?.historyButton)
+        button.performClick(nil)
+        try await until { f.module.browsingWarehouse && button.isHidden }
+        #expect(f.controller.activeSessionID == session && f.module.captureSelection == .region)
+        #expect(f.module.visibleIDs.isEmpty && f.module.imageSlots.count == 1)
+        f.module.endBoardCapture()
+        await f.close()
+    }
+
+    @Test func captureBoardUsesExactlyThreeWholeKeysAndCoversOnlyTheSelectedSymbol() throws {
+        for width in [68.0, 160, 220, 240, 420] {
+            for count in 1...5 {
+                for camera in 0..<count {
+                    let grid = WorkbenchButtonGrid(count: count, horizontal: width == 160,
+                                                   thickness: width, captureIndex: camera)
+                    let anchor = try #require(grid.captureSlot)
+                    for launch in TrayCapture.menuCases {
+                        let keys = TrayCaptureModeBoard.keys(grid: grid, launch: launch)
+                        #expect(Set(keys.map(\.id)) == Set(TrayCapture.menuCases))
+                        #expect(keys.count == 3)
+                        #expect(keys.first(where: { $0.id == launch })?.frame == grid.frames[anchor])
+                        #expect(keys.allSatisfy { $0.frame.width == 56 && $0.frame.height == 56 })
+                        for choice in TrayCapture.menuCases {
+                            #expect(keys.filter { $0.symbol(selected: choice) == "xmark" }.map(\.id) == [choice])
+                            #expect(keys.allSatisfy { $0.id == choice || $0.symbol(selected: choice) == $0.id.symbol })
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func wholeBoardReplacesTheSelectedModeWithAFullSizeCancelTarget(vertical: Bool) async throws {
+        let f = try CaptureFixture(defaultMode: .window)
+        try f.module.start()
+        await f.module.connect()
+        f.module.startBoardCapture()
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000)
+            : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
+        let grid = WorkbenchButtonGrid(count: 3, horizontal: false,
+            thickness: vertical ? 68 : 240, captureIndex: 1)
+        let size = CGSize(width: grid.width + 248, height: max(grid.height, 144))
+        let panel = NSPanel(contentRect: CGRect(origin: origin, size: size),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.level = .floating
+        let view = NSHostingView(rootView: HStack(alignment: .top, spacing: 8) {
+            TrayCaptureModeBoard(module: f.module, grid: grid)
+            TraySurface(f.module, left: true, settings: .init(), imagesOnly: true)
+                .frame(width: 240, height: 144)
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .environment(\.accessibilityEnabled, true)
+        .transaction { $0.disablesAnimations = vertical })
+        panel.contentView = view
+        panel.orderFront(nil)
+        defer { panel.orderOut(nil); panel.close(); f.module.stop() }
+
+        // Camera in the middle starts window capture. Its former slot is
+        // initially the cancel key. Switch to each neighbor without reordering.
+        for (index, mode) in TrayCapture.menuCases.enumerated() {
+            let position = try #require([TrayCapture.region, .window, .fullScreen].firstIndex(of: mode))
+            let expected = grid.frames[position]
+            let id = "tray-capture-mode-" + String(describing: mode)
+            if index > 0 {
+                let button = try #require(Self.accessibilityNode(id, in: panel))
+                #expect(Self.accessibilityPress(button))
+            }
+            try await until("moving the cancel cover between full-size mode keys", diagnostics: {
+                let cover = Self.accessibilityNode("tray-capture-cancel", in: panel)
+                let frame = cover.map(Self.accessibilityFrame)
+                return "selection=\(String(describing: f.module.captureSelection)) active=\(f.module.captureSessionActive) " +
+                    "controller=\(f.controller.currentMode) level=\(panel.level.rawValue) " +
+                    "frame=\(String(describing: frame)) panel=\(panel.frame)"
+            }) {
+                view.layoutSubtreeIfNeeded()
+                guard let cancel = Self.accessibilityNode("tray-capture-cancel", in: panel) else { return false }
+                let frame = Self.accessibilityFrame(cancel)
+                return abs(frame.width - 56) < 1 && abs(frame.height - 56) < 1
+                    && panel.frame.contains(frame)
+                    && abs(panel.frame.maxY - frame.maxY - expected.y) < 1
+                    && abs(frame.minX - panel.frame.minX - expected.x) < 1
+                    && f.module.captureSelection != nil
+                    && f.controller.isActive
+                    && panel.level == InteractiveScreenshotController.controlsWindowLevel
+            }
+            let activeCover = try #require(Self.accessibilityNode("tray-capture-cancel", in: panel))
+            let frame = Self.accessibilityFrame(activeCover)
+            let title = try #require(Self.objectValue(activeCover, "accessibilityLabel") as? String)
+            #expect(title.contains(mode.label) && title.contains("退出截图"))
+            #expect(Self.accessibilityNode(id, in: panel) == nil)
+            #expect(Self.accessibilityNode("tray-camera-entry", in: panel) == nil)
+            #expect(Self.accessibilityNode("screenshot-capture-controls", in: panel) == nil)
+            #expect(f.controller.currentMode == mode.mode && f.module.captureSelection == mode)
+            #expect(f.module.defaultCapture == .window && f.output.requests.isEmpty)
+            #expect(f.module.boardCaptureDefault == .window)
+            let local = view.convert(panel.convertPoint(fromScreen: CGPoint(x: frame.midX, y: frame.midY)), from: nil)
+            #expect(view.hitTest(local) != nil)
+            for other in TrayCapture.menuCases where other != mode {
+                let otherID = "tray-capture-mode-" + String(describing: other)
+                let otherButton = try #require(Self.accessibilityNode(otherID, in: panel))
+                let otherFrame = Self.accessibilityFrame(otherButton)
+                #expect(abs(otherFrame.width - 56) < 1 && abs(otherFrame.height - 56) < 1)
+                #expect(!otherFrame.intersects(frame))
+                #expect(Self.objectValue(otherButton, "accessibilityLabel") as? String == other.label)
+                #expect((Self.objectValue(otherButton, "accessibilityHelp") as? String ?? "").isEmpty)
+            }
+            #expect(!Self.accessibilityNodes(in: panel).contains { node in
+                Self.objectValue(node, "accessibilityRole") as? String == "AXStaticText" &&
+                TrayCapture.menuCases.contains { action in
+                    Self.objectValue(node, "accessibilityLabel") as? String == action.label
+                }
+            })
+        }
+        let cancel = try #require(Self.accessibilityNode("tray-capture-cancel", in: panel))
+        #expect(Self.accessibilityPress(cancel))
+        try await until("releasing whole-board capture controls") { panel.level == .floating }
+        #expect(!f.controller.isActive && f.output.requests.isEmpty)
+        #expect(!panel.isKeyWindow && !panel.isMainWindow)
+        await f.close()
+    }
+
     @Test(arguments: [CGSize(width: 96, height: 72), CGSize(width: 114, height: 44), CGSize(width: 228, height: 44)])
     func cancelControlIsReachableInTheNativeBoardAndRestoresItsWindowLevel(size: CGSize) async throws {
         let f = try CaptureFixture(); try await f.open()
@@ -544,6 +1225,69 @@ struct TrayCaptureSessionTests {
         #expect(panel.level == InteractiveScreenshotController.controlsWindowLevel)
         board.restore(); board.removeFromSuperview()
         #expect(panel.level == .floating)
+    }
+
+    @Test(arguments: [false, true])
+    func selectedWindowIsResolvedAtExposureWithoutSubstitutingTheNewFrontWindow(cancelBeforeExposure: Bool) async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-window-exposure-" + UUID().uuidString)
+        let right = InteractiveScreenshotDisplay(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            quartzFrame: CGRect(x: 0, y: 0, width: 1440, height: 900), scale: 2)
+        let left = InteractiveScreenshotDisplay(id: 2, frame: CGRect(x: -1280, y: 400, width: 1280, height: 800),
+            quartzFrame: CGRect(x: -1280, y: -300, width: 1280, height: 800), scale: 1)
+        let original = InteractiveScreenshotWindow(id: 41, ownerPID: 2026,
+            rect: CGRect(x: 200, y: 250, width: 400, height: 240))
+        let moved = InteractiveScreenshotWindow(id: 41, ownerPID: 2026,
+            rect: CGRect(x: -600, y: 600, width: 420, height: 250))
+        let replacementAtPointer = InteractiveScreenshotWindow(id: 42, ownerPID: 2026, rect: original.rect)
+        var windows = [original]
+        let output = CaptureFixtureOutput(); output.excludesHostWindows = true
+        let controller = InteractiveScreenshotController(outputDirectory: root,
+            permission: CaptureFixturePermission(), capturer: output, displays: { [right, left] },
+            windows: { windows }, presentsPanels: false)
+        var captures: [InteractiveScreenshotCapture] = []
+        var exposureReached = false
+        controller.onCapture = { captures.append($0) }
+        controller.onStateChange = { [weak controller] state in
+            guard state == .capturing(.window), let controller else { return }
+            exposureReached = true
+            // The selected native window moves after the click has confirmed
+            // its identity, before the backend is called. Another window of
+            // the same app now occupies the old pointer location.
+            windows = [replacementAtPointer, moved]
+            if cancelBeforeExposure {
+                controller.cancel()
+                controller.start(mode: .region)
+            }
+        }
+        controller.start(mode: .window)
+        let originalSession = try #require(controller.activeSessionID)
+        defer {
+            controller.cancel()
+            if let pending = output.pending { output.pending = nil; pending.resume(throwing: CancellationError()) }
+            try? FileManager.default.removeItem(at: root)
+        }
+        controller.pointerDown(at: CGPoint(x: 300, y: 300))
+        controller.pointerUp(at: CGPoint(x: 300, y: 300))
+        try await until { exposureReached }
+        if cancelBeforeExposure {
+            #expect(output.requests.isEmpty && captures.isEmpty)
+            #expect(controller.activeSessionID != originalSession && controller.currentMode == .region)
+            #expect(controller.isActive && !controller.isCapturing)
+            return
+        }
+        try await until { output.pending != nil }
+        let request = try #require(output.requests.first)
+        #expect(request.target.window == moved && request.target.rect == moved.rect)
+        #expect(request.target.quartzRect == CGRect(x: -600, y: 50, width: 420, height: 250))
+        #expect(request.target.displays == [left] && request.target.topology == [right, left])
+        #expect(request.sessionID == originalSession && request.mode == .window)
+        try output.finish(in: root, provisional: true)
+        try await until { captures.count == 1 }
+        let captured = try #require(captures.first)
+        #expect(captured.rect == moved.rect && captured.windowID == moved.id)
+        #expect(captured.displayID == left.id && captured.displayIDs == [left.id])
+        #expect(controller.isActive && !controller.isCapturing && controller.activeSessionID == originalSession)
     }
 
     @Test func windowMovementKeepsItsIdentityAndUsesItsCurrentBounds() async throws {
@@ -640,10 +1384,12 @@ struct TrayCaptureSessionTests {
         let selector = NSSelectorFromString(name)
         return object.responds(to: selector) ? object.perform(selector)?.takeUnretainedValue() : nil
     }
-    private static func accessibilityNode(_ identifier: String, in panel: NSPanel) -> NSObject? {
+    // Shared by the archive continuity test; each lookup remains scoped to its
+    // actual native window, with no global AX or model-action fallback.
+    static func accessibilityNode(_ identifier: String, in panel: NSWindow) -> NSObject? {
         accessibilityNodes(in: panel).first { objectValue($0, "accessibilityIdentifier") as? String == identifier }
     }
-    private static func accessibilityNodes(in panel: NSPanel) -> [NSObject] {
+    private static func accessibilityNodes(in panel: NSWindow) -> [NSObject] {
         var queue: [NSObject] = [panel]
         if let view = panel.contentView { queue.append(view) }
         var seen = Set<ObjectIdentifier>()
@@ -658,13 +1404,13 @@ struct TrayCaptureSessionTests {
         }
         return result
     }
-    private static func accessibilityFrame(_ object: NSObject) -> CGRect {
+    static func accessibilityFrame(_ object: NSObject) -> CGRect {
         let selector = NSSelectorFromString("accessibilityFrame")
         guard object.responds(to: selector) else { return .null }
         typealias Getter = @convention(c) (AnyObject, Selector) -> CGRect
         return unsafeBitCast(object.method(for: selector), to: Getter.self)(object, selector)
     }
-    private static func accessibilityPress(_ object: NSObject) -> Bool {
+    static func accessibilityPress(_ object: NSObject) -> Bool {
         let selector = NSSelectorFromString("accessibilityPerformPress")
         guard object.responds(to: selector) else { return false }
         typealias Press = @convention(c) (AnyObject, Selector) -> Bool

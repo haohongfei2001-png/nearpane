@@ -10,6 +10,12 @@ public enum LyricPanelContent: Equatable, Sendable {
 public enum LyricPanelLayout {
     public static let lyricsHeight: CGFloat = 192
     public static let compactHeight: CGFloat = 104
+    public static let minimumReadingHeight: CGFloat = 160
+    static let verticalInset: CGFloat = 12
+    static let headerHeight: CGFloat = 34
+    static let transportHeight: CGFloat = 30
+    static let progressGap: CGFloat = 5
+    static let progressHeight: CGFloat = 14
     public static let maximumHeight: CGFloat = lyricsHeight
 
     static func lineHeight(for fontSize: CGFloat) -> CGFloat {
@@ -20,6 +26,7 @@ public enum LyricPanelLayout {
         let contextRadius: Int
         let viewportHeight: CGFloat
         let spacing: CGFloat
+        let centerOffset: CGFloat
     }
 
     /// Spend the fixed surface on the current cue before distant context.
@@ -27,23 +34,37 @@ public enum LyricPanelLayout {
     /// explicit line breaks, word wrapping and composed/RTL text consistently.
     @MainActor static func readingLayout(for text: String?, fontSize: CGFloat,
                                          availableWidth: CGFloat, hasSupplement: Bool,
-                                         controlsVisible: Bool) -> ReadingLayout {
+                                         controlsVisible: Bool, height: CGFloat = lyricsHeight) -> ReadingLayout {
         let row = lineHeight(for: fontSize)
         let requiredRows: Int
         if let text, !text.isEmpty {
             let frame = LyricTextLayout.frame(text: text, fontSize: fontSize, width: availableWidth)
             requiredRows = max(1, CFArrayGetCount(CTFrameGetLines(frame)))
         } else { requiredRows = 1 }
+        let innerHeight = max(0, height - 2 * verticalInset)
+        if controlsVisible {
+            // Reserve the actual top and bottom controls, not an offscreen
+            // 192pt canvas. Only whole text rows may occupy the space between.
+            let bottom = transportHeight + progressGap + progressHeight
+            let room = max(0, innerHeight - headerHeight - bottom)
+            let count = min(2, requiredRows, max(1, Int(room / row)))
+            let viewport = row * CGFloat(count)
+            // Retain the reading centre whenever it clears both control rows.
+            let topLimit = headerHeight + viewport / 2 - innerHeight / 2
+            let bottomLimit = innerHeight / 2 - bottom - viewport / 2
+            let preferred: CGFloat = hasSupplement ? -8 : 0
+            return ReadingLayout(contextRadius: 0, viewportHeight: viewport, spacing: 0,
+                                 centerOffset: max(topLimit, min(preferred, bottomLimit)))
+        }
         let longCue = requiredRows > 2
         let spacing: CGFloat = longCue ? 6 : requiredRows > 1 ? 5 : hasSupplement ? 9 : 11
-        // Two nearby cues use 40 pt; translations keep their own 16 pt band.
-        let availableHeight = lyricsHeight - 24 - 40 - spacing * 2 - (hasSupplement ? 16 : 0)
-        let readingRows = longCue ? min(4, Int(availableHeight / row)) : 2
-        // Hover keeps complete rows between the existing header and controls.
-        // The cue's centre stays fixed; the window never expands on hover.
-        let visibleRows = min(requiredRows, controlsVisible ? 2 : readingRows)
-        return ReadingLayout(contextRadius: longCue ? 1 : 2,
-                             viewportHeight: row * CGFloat(visibleRows), spacing: spacing)
+        let available = innerHeight - (hasSupplement ? 16 : 0)
+        let nearby = 40 + 2 * spacing
+        let readingRows = max(1, min(4, requiredRows, Int((available - nearby) / row)))
+        let viewport = row * CGFloat(readingRows)
+        let roomForDistantCues = available >= viewport + nearby + 32 + 2 * spacing
+        return ReadingLayout(contextRadius: !longCue && roomForDistantCues ? 2 : 1,
+                             viewportHeight: viewport, spacing: spacing, centerOffset: 0)
     }
 }
 

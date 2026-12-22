@@ -11,12 +11,203 @@ struct ProductPermissionsTests {
     private let capture = ProductPermissionRequirement(.screenCapture, title: "截图", purpose: "截图", modules: [BuiltinCatalog.screenshots])
     private let browser = ProductPermission.automation("com.google.Chrome")
 
+    @Test func openingAStoppedApplicationRefreshesItsGrantWithoutRequestingOne() async {
+        let target = ProductPermissionRequirement(browser, title: "Chrome", purpose: "附加文件")
+        var state = ProductPermissionState.targetNotRunning
+        var launches: [String] = []
+        var requests = 0
+        let permissions = ProductPermissions(read: { _ in state }, request: { _ in
+            requests += 1; state = .granted
+        }, open: { _ in Issue.record("Opening an application is not a Settings handoff") },
+            isApplicationInstalled: { _ in true }, launchApplication: { bundle in
+                launches.append(bundle); state = .notRequested; return true
+            })
+        permissions.start(presentAutomaticGuidance: false) { [target] }
+        defer { permissions.stop() }
+        await permissions.refresh()
+        #expect(permissions.canOpenTargetApplication(for: browser))
+        await permissions.openTargetApplication(for: browser)
+        #expect(launches == ["com.google.Chrome"] && requests == 0)
+        #expect(permissions.state(for: browser) == .notRequested)
+        #expect(!permissions.canOpenTargetApplication(for: browser))
+        #expect(!permissions.isGuidancePresented && !permissions.yieldsSidebarToSettings)
+        await permissions.authorize(browser)
+        #expect(requests == 1 && permissions.state(for: browser) == .granted)
+    }
+
+    @Test func missingTargetsDoNotLaunchAndAFailedLaunchRemainsRetryable() async {
+        let target = ProductPermissionRequirement(browser, title: "Chrome", purpose: "附加文件")
+        var installed = false, succeeds = false
+        var state = ProductPermissionState.targetNotRunning
+        var launches = 0
+        let permissions = ProductPermissions(read: { _ in state },
+            request: { _ in Issue.record("Recovery must not grant access") }, open: { _ in },
+            isApplicationInstalled: { _ in installed }, launchApplication: { _ in
+                launches += 1
+                if succeeds { state = .granted }
+                return succeeds
+            })
+        permissions.start(presentAutomaticGuidance: false) { [target] }
+        defer { permissions.stop() }
+        await permissions.refresh()
+        #expect(!permissions.canOpenTargetApplication(for: browser))
+        await permissions.openTargetApplication(for: browser)
+        #expect(launches == 0)
+        installed = true
+        await permissions.openTargetApplication(for: browser)
+        #expect(launches == 1 && permissions.applicationOpeningIssues[browser] != nil)
+        #expect(permissions.state(for: browser) == .targetNotRunning && permissions.requesting.isEmpty)
+        succeeds = true
+        await permissions.openTargetApplication(for: browser)
+        #expect(launches == 2 && permissions.applicationOpeningIssues[browser] == nil)
+        #expect(permissions.state(for: browser) == .granted)
+    }
+
+
+    @Test func browserAutomationOnlyAppearsForAttachmentAndRemainsReadableInSettings() async throws {
+        let target = ProductPermissionRequirement(browser, title: "浏览器", purpose: "附加",
+            modules: [BuiltinCatalog.screenshots])
+        let permissions = ProductPermissions(read: { _ in .denied },
+            request: { _ in Issue.record("A guide must not request access") },
+            open: { _ in Issue.record("A guide must not open System Settings") },
+            initialGuideWasShown: { false })
+        permissions.start { [capture, target] }
+        defer { permissions.stop() }
+        await permissions.refresh()
+        #expect(permissions.requirements.map(\.id) == [.screenCapture, browser])
+        #expect(permissions.guidanceRequirements.map(\.id) == [.screenCapture])
+        permissions.dismissGuidance()
+        permissions.guide(moduleID: BuiltinCatalog.screenshots)
+        for _ in 0..<100 where !permissions.isGuidancePresented { await Task.yield() }
+        #expect(permissions.guidanceRequirements.map(\.id) == [.screenCapture])
+        permissions.dismissGuidance()
+        permissions.guide(moduleID: BuiltinCatalog.screenshots, forAttachment: true)
+        for _ in 0..<100 where !permissions.isGuidancePresented { await Task.yield() }
+        #expect(permissions.guidanceRequirements.map(\.id) == [browser])
+    }
+
     private func settled(_ permissions: ProductPermissions) async {
         for _ in 0..<20 {
             await Task.yield()
             await permissions.refresh()
             if !permissions.requirements.isEmpty { return }
         }
+    }
+
+    @Test func permissionSettingsHandoffIsExplicitAndRestoresAfterLeaving() {
+        var handoff = PermissionSettingsHandoff()
+        handoff.observe(.settings, at: 10)
+        #expect(!handoff.yieldsSidebar) // ordinary visit, no permission action
+        handoff.begin(at: 20, focus: .regularApplication)
+        #expect(!handoff.yieldsSidebar)
+        handoff.observe(.transient, at: 21)
+        #expect(!handoff.yieldsSidebar)
+        handoff.observe(.settings, at: 22)
+        #expect(handoff.yieldsSidebar)
+        handoff.observe(.transient, at: 180) // system authentication sheet
+        #expect(handoff.yieldsSidebar)
+        handoff.observe(.settings, at: 181)
+        #expect(handoff.yieldsSidebar)
+        handoff.observe(.regularApplication, at: 182)
+        #expect(!handoff.yieldsSidebar)
+        handoff.observe(.settings, at: 183)
+        #expect(!handoff.yieldsSidebar)
+    }
+
+    @Test func delayedSecondRequestKeepsSidebarWithdrawnThroughAuthentication() {
+        var handoff = PermissionSettingsHandoff()
+        handoff.begin(at: 10, focus: .regularApplication)
+        handoff.observe(.settings, at: 11)
+        handoff.observe(.transient, at: 12)
+        handoff.begin(at: 13, focus: .transient)
+        #expect(handoff.yieldsSidebar)
+        handoff.observe(.transient, at: 165)
+        handoff.observe(.settings, at: 166)
+        #expect(handoff.yieldsSidebar)
+        handoff.observe(.regularApplication, at: 167)
+        #expect(!handoff.yieldsSidebar)
+        handoff.observe(.settings, at: 168)
+        #expect(!handoff.yieldsSidebar)
+    }
+
+    @Test func permissionSettingsHandoffExpiresBeforeEntryAndCanBeCleared() {
+        var handoff = PermissionSettingsHandoff()
+        handoff.begin(at: 10, focus: .regularApplication)
+        handoff.observe(.settings, at: 130)
+        #expect(!handoff.yieldsSidebar)
+        handoff.begin(at: 131, focus: .settings)
+        #expect(handoff.yieldsSidebar)
+        handoff.clear()
+        #expect(!handoff.yieldsSidebar)
+        handoff.observe(.settings, at: 132)
+        #expect(!handoff.yieldsSidebar)
+    }
+
+    @Test func relatedSettingsYieldOnlyOnEntryAndRestoreWithoutRequestingAnotherPermission() async {
+        let permissions = ProductPermissions(read: { _ in .notGranted },
+            request: { _ in Issue.record("An external pane must not request a grant") },
+            open: { _ in Issue.record("An external pane must not open a second pane") })
+        permissions.start { [capture] }
+        defer { permissions.stop() }
+        await settled(permissions)
+        let states = permissions.states
+        let title = permissions.authorizationActionTitle(for: .screenCapture)
+        var changes = [Bool]()
+        permissions.settingsHandoffChanged = { changes.append($0) }
+        var launches = 0
+        let opened = permissions.openRelatedSystemSettings { launches += 1; return true }
+        permissions.observeSettingsHandoff(.settings)
+        permissions.observeSettingsHandoff(.transient)
+        // A second action while the panel is withdrawn must not show it
+        // briefly or cancel restoration after authentication.
+        permissions.openRelatedSystemSettings { launches += 1; return true }
+        let failed = permissions.openRelatedSystemSettings { launches += 1; return false }
+        #expect(opened && !failed && launches == 3)
+        #expect(changes == [true] && permissions.yieldsSidebarToSettings)
+        permissions.observeSettingsHandoff(.regularApplication)
+        permissions.observeSettingsHandoff(.settings)
+        #expect(changes == [true, false] && !permissions.yieldsSidebarToSettings)
+        #expect(permissions.states == states && permissions.requirements.map(\.id) == [.screenCapture])
+        #expect(permissions.requesting.isEmpty && !permissions.isGuidancePresented)
+        #expect(permissions.authorizationActionTitle(for: .screenCapture) == title)
+    }
+
+    @Test func failedExternalLaunchCannotArmAnUnrelatedVisitOrCancelAnEarlierHandoff() async {
+        let permissions = ProductPermissions(read: { _ in .denied }, request: { _ in }, open: { _ in })
+        permissions.start { [capture] }
+        defer { permissions.stop() }
+        await settled(permissions)
+        var changes = [Bool]()
+        permissions.settingsHandoffChanged = { changes.append($0) }
+        permissions.openRelatedSystemSettings { false }
+        permissions.observeSettingsHandoff(.settings)
+        #expect(changes.isEmpty && !permissions.yieldsSidebarToSettings)
+        permissions.openSystemSettings(for: .screenCapture)
+        permissions.openRelatedSystemSettings { false }
+        permissions.observeSettingsHandoff(.settings)
+        #expect(changes == [true])
+        permissions.observeSettingsHandoff(.regularApplication)
+        #expect(changes == [true, false])
+        #expect(permissions.state(for: .screenCapture) == .denied)
+    }
+
+    @Test func stoppedAutomationTargetNeverOffersAnUnrelatedSystemSettingsAction() async {
+        let requirement = ProductPermissionRequirement(browser, title: "Chrome", purpose: "附加文件")
+        var state = ProductPermissionState.targetNotRunning
+        var requests = 0, opened = 0
+        let permissions = ProductPermissions(read: { _ in state },
+            request: { _ in requests += 1 }, open: { _ in opened += 1 })
+        permissions.start { [requirement] }
+        defer { permissions.stop() }
+        await settled(permissions)
+        #expect(permissions.state(for: browser) == .targetNotRunning)
+        permissions.openSystemSettings(for: browser)
+        await permissions.authorize(browser)
+        #expect(requests == 0 && opened == 0)
+        state = .denied
+        await permissions.refresh()
+        await permissions.authorize(browser)
+        #expect(requests == 0 && opened == 1)
     }
 
     @Test func liveGrantReusesPermissionEvenWhenButtonWasDrawnBeforeGrant() async {

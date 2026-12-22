@@ -37,7 +37,7 @@ admission and periodic inventory queries.
 - Cloud OS: macOS 27.0.1 / build 26A434 / Apple Silicon / SIP disabled.
 - This is separate from the earlier macOS 27.0 / 26A428 / SIP-enabled target-Mac engine evidence.
 - `full` job: 140139258198; `r4-fast` job: 140139258606; `diagnostics` job: 140139258594.
-- Files in this folder are byte-for-byte original artifact entries, with the entry-to-file mapping and per-file hashes in [provenance.json](provenance.json).
+- Files in this folder are byte-for-byte original artifact entries, with the entry-to-file mapping and per-file hashes in [provenance.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-3d2c6c81-latency/provenance.json).
 
 | Artifact | Bytes | Independently checked SHA-256 |
 | --- | ---: | --- |
@@ -67,9 +67,9 @@ release or a successful end-to-end product.
 
 ## Evidence navigation
 
-- [Full source summary](full/source-summary.json) and [candidate build receipt](full/candidate.json).
-- [Full runtime summary](full/runtime-summary.json), [product receipt](full/product-result.json), [R4 press receipt](full/r4-press-result.json), [product phase log](full/product.stderr.log), [original Host sample](full/host-main-thread.sample.txt).
-- [Fast runtime summary](fast/runtime-summary.json), [product receipt](fast/product-result.json), [R4 press receipt](fast/r4-press-result.json), [product phase log](fast/product.stderr.log), [original Host sample](fast/host-main-thread.sample.txt).
+- [Full source summary](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-3d2c6c81-latency/full/source-summary.json) and [candidate build receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-3d2c6c81-latency/full/candidate.json).
+- [Full runtime summary](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-3d2c6c81-latency/full/runtime-summary.json), [product receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-3d2c6c81-latency/full/product-result.json), [R4 press receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-3d2c6c81-latency/full/r4-press-result.json), [product phase log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-3d2c6c81-latency/full/product.stderr.log), [original Host sample](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-3d2c6c81-latency/full/host-main-thread.sample.txt).
+- [Fast runtime summary](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-3d2c6c81-latency/fast/runtime-summary.json), [product receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-3d2c6c81-latency/fast/product-result.json), [R4 press receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-3d2c6c81-latency/fast/r4-press-result.json), [product phase log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-3d2c6c81-latency/fast/product.stderr.log), [original Host sample](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-3d2c6c81-latency/fast/host-main-thread.sample.txt).
 - Each lane also retains its original engine result, fixture exits and CI-owned workspace cleanup receipt.
 
 ## Required continuation

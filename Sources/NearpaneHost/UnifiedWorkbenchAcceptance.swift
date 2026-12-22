@@ -3,6 +3,7 @@ import AppKit
 import CryptoKit
 import Foundation
 import NearpaneCore
+import NearpaneTray
 import NearpaneUI
 
 /// Runs the shipping SwiftUI/AppKit views inside the existing executable-bound,
@@ -30,6 +31,8 @@ enum UnifiedWorkbenchAcceptance {
         var sidebar: EdgeWindowController?
         var syntheticDesktopSession: UUID?
         defer {
+            // Never strand the real selection overlay after a failed check.
+            modules.tray.endBoardCapture()
             if let syntheticDesktopSession, host.bus.desktop?.sessionID == syntheticDesktopSession {
                 host.bus.resetDesktopSession()
             }
@@ -39,6 +42,28 @@ enum UnifiedWorkbenchAcceptance {
             checks.append(["check": name, "passed": success, "detail": detail])
             guard success || !required else { throw Failure(name + ": " + detail) }
         }
+        func activateCamera(in panel: NSWindow, name: String) async throws {
+            // An already displayed tray still needs an actual camera press.
+            if visibleDomainIDs(in: panel) == [BuiltinCatalog.screenshots] {
+                try await ExperienceV24Acceptance.click(cameraID, in: panel)
+            } else {
+                try await selectDomain(BuiltinCatalog.screenshots, in: panel)
+            }
+            let active = try await cameraControls(.window, in: panel, modules: modules,
+                                                  diagnostics: output, name: name)
+            try check(name, active,
+                      detail: "One camera click must start the fresh profile's default window selection, expose the image tray and replace the selector with three 56 × 56 mode targets. Screen capture preflight: \(CGPreflightScreenCaptureAccess()).",
+                      required: true)
+        }
+
+        func cancelCamera(in panel: NSWindow, name: String) async throws {
+            try await ExperienceV24Acceptance.click("tray-capture-cancel", in: panel)
+            let idle = try await cameraControls(nil, in: panel, modules: modules, diagnostics: output, name: name)
+            try check(name, idle,
+                      detail: "The active slot ends the real session and restores one camera button while leaving the same screenshot workspace open.",
+                      required: true)
+        }
+
         func writeReceipt(_ status: String, error: String? = nil) {
             var receipt: [String: Any] = [
                 "schema": 2, "status": status,
@@ -120,11 +145,11 @@ enum UnifiedWorkbenchAcceptance {
             try await picture("02-modules-dark", appearance: .darkAqua)
             try await picture("03-modules-compact", size: NSSize(width: 740, height: 520))
 
-            try await input("module-open-" + BuiltinCatalog.screenshots, name: "module-detail-route",
-                            expected: { navigation.selectedPageIdentifier == "tray" },
-                            fallback: { navigation.showModule(BuiltinCatalog.screenshots) })
-            try await picture("04-screenshot-module")
-            try await input("main-go-back", name: "module-detail-return",
+            try await input("module-open-" + BuiltinCatalog.screenshots, name: "module-content-route",
+                            expected: { navigation.selectedPageIdentifier == "screenshotArchive" },
+                            fallback: { navigation.showModuleContent(BuiltinCatalog.screenshots) })
+            try await picture("04-screenshot-workspace")
+            try await input("main-go-back", name: "module-content-return",
                             expected: { navigation.selectedPageIdentifier == "modules" }, fallback: navigation.showModules)
 
             try await input("main-nav-library", name: "library-navigation",
@@ -187,14 +212,16 @@ enum UnifiedWorkbenchAcceptance {
             for (moduleID, page, expected) in [
                 (BuiltinCatalog.voice, "library", "voiceArchive"),
                 (BuiltinCatalog.screenshots, "library", "screenshotArchive"),
-                (BuiltinCatalog.lyrics, "fullLyrics", "lyrics"),
+                (BuiltinCatalog.lyrics, "fullLyrics", "lyricReader"),
                 (BuiltinCatalog.lyrics, "source", "lyrics"),
                 (BuiltinCatalog.desktop, "permissions", "permissions")
             ] {
                 moduleRoute(moduleID, page)
                 try await Task.sleep(for: .milliseconds(160))
+                let expectedSection = page == "library" || page == "fullLyrics" ? "library" : "settings"
                 try check("module-entry-" + moduleID + "-" + page,
-                          navigation.selectedPageIdentifier == expected && singleMainWindow() && window.windowNumber == originalNumber,
+                          navigation.selectedPageIdentifier == expected && navigation.selectedSectionIdentifier == expectedSection
+                          && singleMainWindow() && window.windowNumber == originalNumber,
                           detail: "The production module-to-Host callback reused the same main window.")
                 if page == "permissions" {
                     try await picture("10-permissions-explanation")
@@ -232,18 +259,47 @@ enum UnifiedWorkbenchAcceptance {
                     edge.presentIfNeeded()
                     guard let panel = edge.window else { throw Failure("The real sidebar panel was not constructed.") }
                     panel.appearance = NSAppearance(named: .aqua)
-                    try await selectDomain(selected, in: panel)
+                    if selected == BuiltinCatalog.screenshots {
+                        try await activateCamera(in: panel, name: "single-camera-starts-default-capture")
+                        try await cancelCamera(in: panel, name: "single-camera-cancel-retains-workspace")
+                    } else {
+                        try await selectDomain(selected, in: panel)
+                    }
                     pictures.append(try await capture(panel, name: name, to: output))
                     try check(name + "-unique", NSApp.windows.filter { $0 === panel }.count == 1 && panel.isVisible,
                               detail: "One actual EdgeWindowController panel contains its button board and the single selected domain.")
                     try check(name + "-one-active-domain", visibleDomainIDs(in: panel) == [selected],
                               detail: "Native accessibility and onscreen frames expose only the domain selected by a physical button click.", required: true)
                     if selected == BuiltinCatalog.memo {
+                        navigation.showNotebookLibrary()
+                        guard openMainWindow() === window else { throw Failure("The notebook must reuse the main window.") }
+                        try await picture("12a-notebook-before-sidebar-input")
                         let originalNotebook = modules.quickNotesVerificationState.notebookID
                         let text = "侧栏连续正文\n切换功能后继续编辑。"
                         let typed = try await replaceText(text, identifier: "quick-notes-editor", in: panel, diagnostics: output)
                         try check("sidebar-notebook-native-input", typed,
                                   detail: "An AppKit mouse event focuses the production sidebar NSTextView, then native insertText edits its document.", required: true)
+                        // Observe the inactive reader before inspecting its view
+                        // hierarchy. A forced draw would conceal a stale body.
+                        let frames = try await observeUnforcedFrames(window, name: "sidebar-peer", to: output)
+                        pictures.append(contentsOf: frames)
+                        let peer = nativeTextEditor("notebook-editor-document", in: window)
+                        try check("warehouse-reflects-sidebar-input", peer?.string == text && !window.isKeyWindow,
+                                  detail: "The inactive editor reflects sidebar input. Review the unforced window images separately for visible glyphs.")
+                        // Give each inactive surface exactly one physical click.
+                        // Confirm delivery and focus before using its text client.
+                        let fromLibrary = try await replaceText(text + "仓库", identifier: "notebook-editor-document",
+                            in: window, diagnostics: output, receipt: "first-click-warehouse")
+                        try check("warehouse-edit-on-first-click", fromLibrary && window.isKeyWindow &&
+                                  nativeTextEditor("quick-notes-editor", in: panel)?.string == text + "仓库",
+                                  detail: "One click returns from the sidebar to the warehouse and the edit reaches its peer.", required: true)
+                        try await exerciseNotebookSearch(in: window, peer: panel, expected: text + "仓库", output: output)
+                        try check("warehouse-physical-search-owns-first-key", true,
+                            detail: "Open, type, close and reopen through real button and keyboard events, with a live selection in the warehouse. Both documents retain their original text.", required: true)
+                        let fromSidebar = try await replaceText(text, identifier: "quick-notes-editor",
+                            in: panel, diagnostics: output, receipt: "first-click-sidebar")
+                        try check("sidebar-edit-on-first-click", fromSidebar && panel.isKeyWindow && peer?.string == text,
+                                  detail: "One click returns to the sidebar without refocusing the warehouse.", required: true)
                         let marked = try beginMarkedText("中", identifier: "quick-notes-editor", in: panel, diagnostics: output)
                         try check("sidebar-notebook-native-composition", marked,
                                   detail: "The actual NSTextInputClient has a live marked range when the domain switch begins. This does not claim a real system IME candidate-window test.", required: true)
@@ -252,20 +308,29 @@ enum UnifiedWorkbenchAcceptance {
                         }
                         let expectedText = text + "中"
                         let selection = editor.selectedRange()
-                        try await selectDomain(BuiltinCatalog.screenshots, in: panel)
+                        try await activateCamera(in: panel, name: "domain-switch-starts-default-capture")
                         try check("domain-switch-releases-editor-focus", panel.firstResponder !== editor &&
                                   visibleDomainIDs(in: panel) == [BuiltinCatalog.screenshots],
                                   detail: "The same native panel switches to screenshots; its hidden notebook no longer receives keyboard input.", required: true)
-                        try check("domain-switch-does-not-start-capture", !modules.tray.captureSessionActive,
-                                  detail: "Selecting the screenshot domain only reveals its three mode buttons.", required: true)
-                        let captureModes = try await visibleAccessibilityControls(
-                            ["tray-capture-mode-window", "tray-capture-mode-region", "tray-capture-mode-fullScreen"],
-                            in: panel, diagnostics: output, name: "dual-surface-capture-modes")
-                        try check("screenshot-domain-has-three-reachable-modes", captureModes &&
-                                  nativeControlFrame("tray-camera-entry", in: panel) == nil,
-                                  detail: "The real screenshot workspace exposes three mode controls and has no second camera cell among the images.", required: true)
+                        // Window is now covered by Cancel. Switching to Region
+                        // must uncover Window and move that same cancel target.
+                        try await ExperienceV24Acceptance.click("tray-capture-mode-region", in: panel)
+                        let switched = try await cameraControls(.region, in: panel, modules: modules,
+                            diagnostics: output, name: "dual-surface-capture-modes")
+                        try check("screenshot-domain-has-three-reachable-modes", switched,
+                                  detail: "A physical Region press changes the live mode and moves Cancel to the Region slot. Window and Full Screen stay accessible, with the saved default unchanged.", required: true)
                         pictures.append(try await capture(panel, name: "12b-sidebar-switched-to-screenshots", to: output))
+                        try await cancelCamera(in: panel, name: "capture-cancel-preserves-image-tray")
+                        try await activateCamera(in: panel, name: "camera-restarts-default-on-open-tray")
+                        try check("capture-replaces-notebook-key",
+                                  nativeControlFrame("nearpane-domain-" + BuiltinCatalog.memo, in: panel) == nil,
+                                  detail: "Capture owns the whole selector until cancelled.", required: true)
+                        try await cancelCamera(in: panel, name: "restore-domain-keys-after-restart")
                         try await selectDomain(BuiltinCatalog.memo, in: panel)
+                        try check("domain-switch-after-capture", !modules.tray.captureSessionActive &&
+                                  modules.tray.captureSelection == nil && nativeControlFrame(cameraID, in: panel) != nil &&
+                                  nativeControlFrame("tray-capture-cancel", in: panel) == nil,
+                                  detail: "Once the cover is cancelled the restored notebook key reaches the editor in one click.", required: true)
                         guard let restored = nativeTextEditor("quick-notes-editor", in: panel) else {
                             throw Failure("The original notebook editor did not return after the physical domain switch.")
                         }
@@ -309,9 +374,11 @@ enum UnifiedWorkbenchAcceptance {
                                   detail: "The actual native commit is reflected in the same continuous notebook without duplication or loss.", required: true)
                         let middleSelection = NSRange(location: 4, length: 2)
                         restored.setSelectedRange(middleSelection)
-                        try await selectDomain(BuiltinCatalog.screenshots, in: panel)
+                        try await activateCamera(in: panel, name: "selected-text-camera-starts-once")
+                        try await cancelCamera(in: panel, name: "selected-text-camera-restores-selector")
                         try await selectDomain(BuiltinCatalog.memo, in: panel)
-                        try check("domain-switch-retains-native-selection", nativeTextEditor("quick-notes-editor", in: panel)?.selectedRange() == middleSelection,
+                        try check("domain-switch-retains-native-selection", !modules.tray.captureSessionActive &&
+                                  modules.tray.captureSelection == nil && nativeTextEditor("quick-notes-editor", in: panel)?.selectedRange() == middleSelection,
                                   detail: "An actual NSTextView selection in the middle of the text survives a second physical domain switch without resetting to the end.", required: true)
                         pictures.append(try await capture(panel, name: "12c-sidebar-notebook-restored", to: output))
                         try await ExperienceV24Acceptance.click("nearpane-domain-" + BuiltinCatalog.memo, in: panel)
@@ -342,7 +409,7 @@ enum UnifiedWorkbenchAcceptance {
                 let clockWasPinned = host.registry.preferences.first { $0.id == BuiltinCatalog.clock }?.pinned == true
                 let unpinnedClock = await host.setFavorite(BuiltinCatalog.clock, false)
                 try check("overflow-current-domain-fixture", unpinnedClock &&
-                          !DualSurfacePolicy.favorites(host.registry.preferences).contains { $0.id == BuiltinCatalog.clock },
+                          !DualSurfacePolicy.favorites(host.registry.preferences.filter { $0.id != BuiltinCatalog.lyrics }).contains { $0.id == BuiltinCatalog.clock },
                           detail: "The isolated fixture uses an enabled clock outside the saved favorites, so selection must start in More.", required: true)
                 let preferencesBeforeOverflowUse = host.registry.preferences
                 edge.place(on: screen, primary: screen.id, content: .full)
@@ -361,16 +428,18 @@ enum UnifiedWorkbenchAcceptance {
                               detail: "After physical More and clock clicks, the uncovered clock workspace and its enabled current-domain button are visible alongside a separate More control. The native image records its selected appearance.", required: true)
                     pictures.append(try await capture(panel, name: "13-clock-domain-with-all-tools-enabled", to: output))
                     try await ExperienceV24Acceptance.click("nearpane-domain-" + BuiltinCatalog.clock, in: panel)
-                    try await waitForDomains([], in: panel)
-                    try check("overflow-current-domain-repeat-closes", visibleDomainIDs(in: panel).isEmpty &&
+                    try await waitForDomains([BuiltinCatalog.lyrics], in: panel)
+                    try check("overflow-current-domain-repeat-closes", visibleDomainIDs(in: panel) == [BuiltinCatalog.lyrics] &&
                               nativeControlFrame("nearpane-domain-" + BuiltinCatalog.clock, in: panel) == nil &&
                               nativeControlFrame("nearpane-domain-more", in: panel) != nil &&
                               host.registry.preferences == preferencesBeforeOverflowUse,
-                              detail: "A physical repeat directly closes the nonfavorite domain and removes its temporary button, retaining More and all saved module preferences.", required: true)
+                              detail: "A physical repeat directly closes the nonfavorite domain and restores the playing music card, retaining More and all saved module preferences.", required: true)
                     try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
-                    try check("overflow-remains-reachable-after-current-close",
-                              nativeControlFrame("nearpane-domain-overflow-close", in: panel) != nil &&
-                              nativeControlFrame("nearpane-domain-" + BuiltinCatalog.clock, in: panel) != nil,
+                    let moreKeys = allModuleOrder.filter { $0 != BuiltinCatalog.lyrics }.map { "nearpane-domain-" + $0 } + ["nearpane-domain-overflow-close"]
+                    let reopenedKeys = try await visibleAccessibilityControls(moreKeys, in: panel,
+                        diagnostics: output, name: "overflow-controls-after-current-close")
+                    try check("overflow-remains-reachable-after-current-close", reopenedKeys &&
+                              edge.window === panel && visibleDomainIDs(in: panel).isEmpty,
                               detail: "The retained More button physically opens the same-window overlay after the current domain is closed.", required: true)
                     try await selectDomain(BuiltinCatalog.clock, in: panel)
                     let restoredClockFavorite = await host.setFavorite(BuiltinCatalog.clock, clockWasPinned)
@@ -378,10 +447,20 @@ enum UnifiedWorkbenchAcceptance {
                               host.registry.preferences.first { $0.id == BuiltinCatalog.clock }?.pinned == clockWasPinned,
                               detail: "Restore the fixture's original clock favorite choice before continuing the existing all-module scenes.", required: true)
                     try await ExperienceV24Acceptance.click("nearpane-domain-more", in: panel)
-                    try check("all-modules-overflow", panel.isVisible && singleMainWindow() &&
-                              containsAccessibilityIdentifier("nearpane-domain-overflow-board", in: panel),
-                              detail: "The real More button opens the function overlay in the same panel; the selected clock workspace remains underneath.", required: true)
+                    // A SwiftUI group can be flattened into AXScrollArea.
+                    // Require the entire live selector, including its final row,
+                    // inside the actual panel after the queued height refit.
+                    let uncoveredKeys = try await visibleAccessibilityControls(moreKeys, in: panel,
+                        diagnostics: output, name: "overflow-all-domain-controls")
+                    try check("all-modules-overflow", panel.isVisible && singleMainWindow() && uncoveredKeys &&
+                              visibleDomainIDs(in: panel).isEmpty,
+                              detail: "All enabled controls and Close are visible in the same panel, covering the workspace.", required: true)
                     pictures.append(try await capture(panel, name: "13-all-tools-button-overlay", to: output))
+                    try await ExperienceV24Acceptance.click("nearpane-domain-overflow-close", in: panel)
+                    try await waitForDomains([BuiltinCatalog.clock], in: panel)
+                    try check("overflow-close-restores-clock", edge.window === panel && singleMainWindow() &&
+                              nativeControlFrame("nearpane-domain-more", in: panel) != nil,
+                              detail: "Closing the overlay restores the selected clock in the original panel.", required: true)
                     // This acceptance Host deliberately has no real desktop
                     // reader. Supply the same marked, non-actionable observation
                     // used by the native roster tests before expecting cards.
@@ -436,7 +515,8 @@ enum UnifiedWorkbenchAcceptance {
                     try await Task.sleep(for: .milliseconds(180))
                     guard let panel = edge.window else { throw Failure("The four-edge sidebar panel was unavailable.") }
                     panel.appearance = NSAppearance(named: .aqua)
-                    try await selectDomain(BuiltinCatalog.screenshots, in: panel)
+                    try await activateCamera(in: panel, name: "sidebar-camera-start-" + side.rawValue)
+                    try await cancelCamera(in: panel, name: "sidebar-camera-cancel-" + side.rawValue)
                     let frame = panel.frame
                     let visible = screen.visibleFrame
                     let clearance: Double
@@ -448,12 +528,14 @@ enum UnifiedWorkbenchAcceptance {
                     }
                     let thickness = side.isHorizontal ? frame.height : frame.width
                     let expectedThickness = side.isHorizontal ? 192.0 : 240.0
+                    let topAnchored = side == .bottom || abs(frame.maxY - visible.y - visible.height) <= 1
                     try check("sidebar-native-edge-" + side.rawValue,
-                              panel.isVisible && abs(clearance - WorkbenchVisualPolicy.outerEdgeInset) <= 1 && abs(thickness - expectedThickness) <= 1,
-                              detail: "Actual NSPanel frame \(frame); default edge clearance \(WorkbenchVisualPolicy.outerEdgeInset) pt and thickness \(expectedThickness) pt. Isolated content; no ordinary-window reservation qualification.")
+                              panel.isVisible && abs(clearance) <= 1 && topAnchored && abs(thickness - expectedThickness) <= 1,
+                              detail: "Actual NSPanel frame \(frame); docked outer edge touches visibleFrame, top anchors touch its upper boundary, and thickness is \(expectedThickness) pt. Isolated content; no ordinary-window reservation qualification.")
                     if side == .left {
                         let originalFrame = window.frame
                         let desktopFrame = NSRect(x: visible.x, y: visible.y, width: visible.width, height: visible.height)
+                        let minimumGap = CGFloat(DesktopWorkArea.avoidanceClearance)
                         defer { window.setFrame(originalFrame, display: window.isVisible) }
                         navigation.showModules()
                         window.makeKeyAndOrderFront(nil)
@@ -463,12 +545,18 @@ enum UnifiedWorkbenchAcceptance {
                             let overlap = main.intersection(sidebarFrame)
                             let clear = window.isVisible && panel.isVisible && singleMainWindow() &&
                                 window.windowNumber == originalNumber && !window.inLiveResize && NSEvent.pressedMouseButtons == 0 &&
-                                desktopFrame.insetBy(dx: -1, dy: -1).contains(main) && main.minX >= sidebarFrame.maxX - 1 &&
+                                desktopFrame.insetBy(dx: -1, dy: -1).contains(main) &&
+                                main.minX >= sidebarFrame.maxX + minimumGap - 1 &&
                                 (overlap.isNull || overlap.width <= 1 || overlap.height <= 1)
                             mainWindowGeometry.append([
                                 "phase": phase, "uptime": ProcessInfo.processInfo.systemUptime,
                                 "windowNumber": window.windowNumber, "mainFrame": NSStringFromRect(main),
+                                "contentSize": NSStringFromSize(window.contentRect(forFrameRect: main).size),
+                                "contentMinimum": NSStringFromSize(window.contentMinSize),
+                                "outerMinimum": NSStringFromSize(window.frameRect(forContentRect:
+                                    NSRect(origin: .zero, size: window.contentMinSize)).size),
                                 "sidebarFrame": NSStringFromRect(sidebarFrame), "visibleFrame": NSStringFromRect(desktopFrame),
+                                "clearance": main.minX - sidebarFrame.maxX, "minimumClearance": minimumGap,
                                 "requestedFrame": requested.map(NSStringFromRect) as Any? ?? NSNull(),
                                 "liveResize": window.inLiveResize, "pressedMouseButtons": NSEvent.pressedMouseButtons,
                                 "clear": clear
@@ -515,6 +603,25 @@ enum UnifiedWorkbenchAcceptance {
                         try check("main-window-resize-navigation-restored", navigation.selectedSectionIdentifier == "modules" && navigationConverged,
                                   detail: "A second physical click restores the existing module page, with the same main window still clear of the sidebar after its navigation layout settles.", required: true)
                         pictures.append(try await capture(window, name: "main-window-resize-clearance", to: output))
+
+                        // AX observations alternated between 550 and 552. Feed
+                        // the same outer size to the NSWindow twice, and check
+                        // both against the native content minimum independently.
+                        let fitted = window.frame
+                        let request = NSRect(x: fitted.minX, y: fitted.maxY - 550, width: 740, height: 550)
+                        let available = NSSize(width: desktopFrame.maxX - panel.frame.maxX - minimumGap, height: desktopFrame.height)
+                        let nativeMinimum = window.frameRect(forContentRect:
+                            NSRect(x: 0, y: 0, width: 740, height: 520)).size
+                        let expected = NSSize(width: min(available.width, max(request.width, nativeMinimum.width)),
+                                              height: min(available.height, max(request.height, nativeMinimum.height)))
+                        for attempt in 1...2 {
+                            window.setFrame(request, display: true)
+                            _ = observeMainWindow("minimum-request-\(attempt)", requested: request)
+                            let clear = try await waitForMainWindow("minimum-readback-\(attempt)")
+                            try check("main-window-native-minimum-\(attempt)", clear && window.frame.size == expected,
+                                      detail: "Requested \(request.size), native minimum \(nativeMinimum), available \(available), actual \(window.frame.size).",
+                                      required: true)
+                        }
                     }
                     pictures.append(try await capture(panel, name: "sidebar-native-" + side.rawValue, to: output))
                     if side == .bottom {
@@ -530,45 +637,56 @@ enum UnifiedWorkbenchAcceptance {
                     edge.place(on: screen, primary: screen.id, content: .toolsOnly)
                     edge.presentIfNeeded()
                     guard let panel = edge.window else { throw Failure("The lyric sidebar panel was unavailable.") }
-                    try await selectDomain(BuiltinCatalog.lyrics, in: panel)
+                    if state == "playing", visibleDomainIDs(in: panel) == [BuiltinCatalog.screenshots] {
+                        try await ExperienceV24Acceptance.click("tray-collapse-workspace", in: panel,
+                            nativeControlResult: { visibleDomainIDs(in: panel) == [BuiltinCatalog.lyrics] })
+                    }
+                    try await waitForDomains(state == "paused" ? [] : [BuiltinCatalog.lyrics], in: panel)
+                    try check("no-music-button-" + state,
+                              nativeControlFrame("nearpane-domain-" + BuiltinCatalog.lyrics, in: panel) == nil,
+                              detail: "Music follows playback without occupying a button.", required: true)
                     pictures.append(try await capture(panel, name: "lyrics-" + state + "-sidebar", to: output))
-                    let expected = state == "noLyrics" ? 104.0 : 192.0
+                    let expected = state == "paused" ? 0.0 : (state == "noLyrics" ? 104.0 : 192.0)
                     try check("lyrics-height-" + state, modules.lyricsVerificationHeight == expected,
-                              detail: "The production card retains its expected height for the supplied playback snapshot.")
+                              detail: "Playing tracks reserve a music card. Pausing releases its height.", required: true)
                     if state == "paused" {
                         try await Task.sleep(for: .milliseconds(650))
-                        try check("paused-card-survives-refresh", modules.lyricsVerificationHeight == expected,
-                                  detail: "Native fixture view remained present across refreshes; long pauses are separately covered by clock-driven source tests.")
+                        try check("paused-card-stays-hidden", modules.lyricsVerificationHeight == 0 && visibleDomainIDs(in: panel).isEmpty,
+                                  detail: "An idle playback session stays hidden across refreshes.", required: true)
+                    } else if state == "playing" {
                         await enableOnly([BuiltinCatalog.lyrics])
                         edge.place(on: screen, primary: screen.id, content: .toolsOnly)
                         edge.presentIfNeeded()
-                        try await selectDomain(BuiltinCatalog.lyrics, in: panel)
+                        try await waitForDomains([BuiltinCatalog.lyrics], in: panel)
                         _ = await movePointer(to: NSPoint(x: panel.frame.minX - 40, y: panel.frame.midY))
                         let cleared = modules.clearLyricsVerificationControls()
                         guard let lyricFrame = visibleDomainFrame(BuiltinCatalog.lyrics, in: panel) else {
-                            throw Failure("The selected lyric workspace has no visible native frame.")
+                            throw Failure("The automatic lyric workspace has no visible native frame.")
                         }
                         let moved = await movePointer(to: NSPoint(x: lyricFrame.midX, y: lyricFrame.midY))
-                        try check("paused-native-hover-controls", cleared && moved && modules.lyricsVerificationControlsVisible,
-                                  detail: "A native cursor move into the actual paused lyric card exercised SwiftUI hover after clearing only fixture controls.")
-                        pictures.append(try await capture(panel, name: "lyrics-paused-native-hover", to: output))
-                        let pausedNodes = accessibilityNodes(in: panel, includeHitTests: true)
-                        let playButtons = pausedNodes.filter { $0.identifier == "lyric-playback-toggle" }
-                        try writeAccessibilityDiagnostics("lyric-playback-toggle", rows: pausedNodes, actions: [],
+                        try check("playing-native-hover-controls", cleared && moved && modules.lyricsVerificationControlsVisible,
+                                  detail: "A native cursor move into the actual playing lyric card exercised SwiftUI hover after clearing only fixture controls.")
+                        pictures.append(try await capture(panel, name: "lyrics-playing-native-hover", to: output))
+                        let playingNodes = accessibilityNodes(in: panel, includeHitTests: true)
+                        let playButtons = playingNodes.filter { $0.identifier == "lyric-playback-toggle" }
+                        try writeAccessibilityDiagnostics("lyric-playback-toggle", rows: playingNodes, actions: [],
                             dispatched: false, in: panel, to: output)
-                        checks.append(["check": "paused-play-control-fixture-scope",
+                        checks.append(["check": "playing-play-control-fixture-scope",
                                        "passed": !playButtons.isEmpty && playButtons.allSatisfy { $0.enabledKnown && !$0.enabled } &&
                                            !modules.lyricsVerificationOwnsSession,
                                        "evidenceKind": "native-accessibility-inspection",
                                        "matchingNodes": playButtons.count,
                                        "enabledNodes": playButtons.filter(\.enabled).count,
-                                       "detail": "The paused control is inspected in the real native view. Fixture has no player lease, so disabled input is expected; actual resume belongs to the separate Music probe."])
+                                       "detail": "The playback control is inspected in the real native view. Fixture has no player lease, so disabled input is expected; actual playback commands belong to the separate Music probe."])
                         _ = await movePointer(to: NSPoint(x: panel.frame.minX - 40, y: panel.frame.midY))
                         await enableOnly([BuiltinCatalog.screenshots, BuiltinCatalog.lyrics])
                         for detail in ["settings", "fullLyrics", "source", "adjustment"] {
                             navigation.showLyrics(detail)
                             let opened = openMainWindow()
-                            try check("lyrics-internal-page-" + detail, opened === window && singleMainWindow(),
+                            let reader = detail == "fullLyrics"
+                            try check("lyrics-internal-page-" + detail, opened === window && singleMainWindow()
+                                      && navigation.selectedPageIdentifier == (reader ? "lyricReader" : "lyrics")
+                                      && navigation.selectedSectionIdentifier == (reader ? "library" : "settings"),
                                       detail: "The lyric auxiliary page uses the retained Nearpane main window.")
                             try await picture("lyrics-" + detail)
                         }
@@ -623,6 +741,10 @@ enum UnifiedWorkbenchAcceptance {
                     "error": error.localizedDescription,
                     "windowNumber": panel.windowNumber, "windowFrame": NSStringFromRect(panel.frame),
                     "visibleDomainIDs": visibleDomainIDs(in: panel).sorted(),
+                    "captureActive": modules.tray.captureSessionActive,
+                    "captureMode": modules.tray.captureSelection?.label ?? "none",
+                    "savedCaptureMode": modules.tray.defaultCapture.label,
+                    "screenCapturePreflight": CGPreflightScreenCaptureAccess(),
                     "nativeNotebookEditorVisible": editor != nil,
                     "nativeNotebookEditorFrame": editor.map {
                         NSStringFromRect(panel.convertToScreen($0.convert($0.bounds, to: nil)))
@@ -640,6 +762,55 @@ enum UnifiedWorkbenchAcceptance {
             writeReceipt("FAIL", error: error.localizedDescription)
             throw error
         }
+    }
+
+    private static let cameraID = "nearpane-domain-" + BuiltinCatalog.screenshots
+
+    /// Verify both the live owner and the three hit areas in screen space.
+    /// The covered mode is a cancel button, never a fourth control. No image
+    /// or full-screen capture is requested during this configuration check.
+    private static func cameraControls(_ mode: TrayCapture?, in panel: NSWindow, modules: EmbeddedModules,
+                                       diagnostics output: URL, name: String) async throws -> Bool {
+        let modes: [TrayCapture] = [.window, .region, .fullScreen]
+        let cancel = "tray-capture-cancel"
+        let modeIDs = modes.map { "tray-capture-mode-" + String(describing: $0) }
+        let controls = mode == nil ? [cameraID] : zip(modes, modeIDs).map { $0.0 == mode ? cancel : $0.1 }
+        guard try await visibleAccessibilityControls(controls, in: panel, diagnostics: output, name: name),
+              modules.tray.captureSessionActive == (mode != nil), modules.tray.captureSelection == mode,
+              modules.tray.defaultCapture == .window else { return false }
+        let workspaces = visibleDomainFrames(in: panel)
+        guard workspaces.count == 1, let tray = workspaces[BuiltinCatalog.screenshots] else { return false }
+        let forbidden = Set(modeIDs + [cancel, cameraID, "tray-camera-entry", "screenshot-capture-controls",
+                                      "fullscreen-capture-cancel"]).subtracting(controls)
+        guard !nativeSemanticFrames(in: panel).contains(where: { row in
+            forbidden.contains(row.identifier) && row.frame.map { panel.frame.intersects($0) } == true
+        }) else { return false }
+        let slot = mode.flatMap { captureSlotFrame($0, in: panel) }
+            ?? (mode == nil ? nativeControlFrame(cameraID, in: panel) : nil)
+        guard let slot else { return false }
+        return abs(slot.width - 56) <= 1 && abs(slot.height - 56) <= 1 &&
+            panel.frame.insetBy(dx: -1, dy: -1).contains(slot) && !slot.intersects(tray)
+    }
+
+    /// Inspect the actual AX frames, independently of the layout calculator.
+    /// During capture the entire selector consists of three nonoverlapping
+    /// full-size targets. Return the X position, which follows the selected mode.
+    static func captureSlotFrame(_ mode: TrayCapture, in window: NSWindow) -> CGRect? {
+        let modes = TrayCapture.menuCases
+        let keys = modes.map { $0 == mode ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: $0) }
+        let frames = keys.compactMap { nativeControlFrame($0, in: window) }
+        guard frames.count == 3, let active = modes.firstIndex(of: mode),
+              nativeControlFrame(cameraID, in: window) == nil,
+              nativeControlFrame("tray-capture-mode-" + String(describing: mode), in: window) == nil else { return nil }
+        let workspace = visibleDomainFrame(BuiltinCatalog.screenshots, in: window)
+        for (index, frame) in frames.enumerated() {
+            guard abs(frame.width - 56) <= 1, abs(frame.height - 56) <= 1,
+                  window.frame.insetBy(dx: -1, dy: -1).contains(frame),
+                  workspace?.intersects(frame) != true,
+                  !frames.prefix(index).contains(where: { frame.insetBy(dx: 0.5, dy: 0.5).intersects($0) })
+            else { return nil }
+        }
+        return frames[active]
     }
 
     /// Observe the real selected workspace, excluding clipped or hidden native
@@ -692,6 +863,27 @@ enum UnifiedWorkbenchAcceptance {
         // Embedded native scroll surfaces expose their own identities; SwiftUI
         // need not retain a second AX node for the enclosing workspace marker.
         // Require the actual visible editor/lyric viewport, not a selected button.
+        if frames[BuiltinCatalog.screenshots] == nil,
+           let row = rows.first(where: { $0.identifier == "tray-content" && visible($0.frame) }) {
+            frames[BuiltinCatalog.screenshots] = row.frame
+        }
+        if frames[BuiltinCatalog.screenshots] == nil, let root = window.contentView {
+            // The empty collection can lose its SwiftUI AX group. Require a
+            // mounted and unclipped native tray, never infer it from the camera.
+            var views = [root]
+            while let view = views.popLast() {
+                guard !view.isHiddenOrHasHiddenAncestor, view.alphaValue > 0 else { continue }
+                views.append(contentsOf: view.subviews)
+                guard let tray = view as? NSScrollView, tray.window === window,
+                      tray.identifier?.rawValue == "nearpane-screenshot-scroll",
+                      tray.documentView is NSCollectionView else { continue }
+                let shown = tray.visibleRect.intersection(tray.bounds)
+                guard shown.width > 1, shown.height > 1 else { continue }
+                let frame = window.convertToScreen(tray.convert(shown, to: nil))
+                if visible(frame) { frames[BuiltinCatalog.screenshots] = frame }
+                break
+            }
+        }
         if frames[BuiltinCatalog.memo] == nil,
            let editor = nativeTextEditor("quick-notes-editor", in: window),
            let viewport = editor.enclosingScrollView, viewport.window === window,
@@ -929,8 +1121,31 @@ enum UnifiedWorkbenchAcceptance {
         if object is NSApplication { return false }
         if let owner = object as? NSWindow { return owner === window }
         if let view = object as? NSView { return view.window === window }
+        // AXWindow can name the document window for a sheet descendant. A
+        // button cell belongs to the actual control, not to the document.
+        if let cell = object as? NSButtonCell, let button = cell.controlView as? NSButton,
+           button.cell === cell {
+            return button.window === window
+        }
         if let owner = objectValue(object, "accessibilityWindow") {
-            return (owner as AnyObject) === window
+            if (owner as AnyObject) === window { return true }
+            guard let document = window.sheetParent, document.attachedSheet === window,
+                  (owner as AnyObject) === document else { return false }
+            // Accept a semantic child only with an unbroken, sheet-specific
+            // ownership path. A matching frame or document alone is insufficient.
+            if let top = objectValue(object, "accessibilityTopLevelUIElement"), (top as AnyObject) === window {
+                return true
+            }
+            var cursor = object
+            var seen = Set<ObjectIdentifier>()
+            while seen.insert(ObjectIdentifier(cursor)).inserted, seen.count < 64,
+                  let parent = objectValue(cursor, "accessibilityParent") {
+                if let view = parent as? NSView { return view.window === window }
+                if let owner = parent as? NSWindow { return owner === window }
+                if parent is NSApplication { return false }
+                cursor = parent as AnyObject
+            }
+            return false
         }
         // Some semantic nodes omit accessibilityWindow. They are accepted only
         // when reached from the already bounded target tree or its native hit test.
@@ -1104,6 +1319,24 @@ enum UnifiedWorkbenchAcceptance {
         }
         guard rowControls.count == 1 else { return [] }
         return [.init(index: rowControls[0], route: "form-section-title-row", titleNode: titleIndex, sectionNode: section)]
+    }
+
+    /// For timed, read-only navigation use the window's own AX tree first.
+    /// A 24 pt grid over every group can block the main actor during rendering.
+    /// Only an exact identifier, compatible role and visible frame can succeed
+    /// here. Action discovery and the full diagnostics still use the grid.
+    static func hasVisibleSettingsControl(_ identifier: String, named titles: [String],
+                                          roles: Set<String>, in window: NSWindow) -> Bool {
+        guard window.isVisible else { return false }
+        let rows = accessibilityNodes(in: window)
+        let direct = matchingControlNodes(identifier, named: [], roles: roles, rows: rows, in: window)
+        if direct.count == 1, let match = direct.first,
+           let frame = accessibilityFrame(rows[match.index].object),
+           frame.width > 1, frame.height > 1, window.frame.contains(frame) {
+            return true
+        }
+        return nativeControlObservations(identifier, named: titles, roles: roles, in: window)
+            .contains { $0["visible"] as? Bool == true }
     }
 
     static func nativeControlObservations(_ identifier: String, named titles: [String], roles: Set<String>,
@@ -1398,7 +1631,9 @@ enum UnifiedWorkbenchAcceptance {
             }
             if attempt < 19 { try await Task.sleep(for: .milliseconds(100)) }
         }
-        var observed = expected()
+        // The first post-action check must yield to AppKit. An immediate AX
+        // scan blocks the render and its result would be overwritten below.
+        var observed = invoked ? false : expected()
         if invoked {
             for _ in 0..<20 {
                 try await Task.sleep(for: .milliseconds(50))
@@ -1451,7 +1686,8 @@ enum UnifiedWorkbenchAcceptance {
     /// NSTextView. A missing editor or unsuccessful focus cannot fall back to a
     /// model write and still count as an interaction pass.
     static func replaceText(_ text: String, identifier: String, in window: NSWindow,
-                            diagnostics output: URL) async throws -> Bool {
+                            diagnostics output: URL, receipt: String? = nil) async throws -> Bool {
+        let inputReceipt = output.appendingPathComponent("input-" + (receipt ?? identifier) + ".json")
         var editor: NSTextView?
         for _ in 0..<20 {
             window.contentView?.layoutSubtreeIfNeeded()
@@ -1469,11 +1705,11 @@ enum UnifiedWorkbenchAcceptance {
         }
         var diagnostic: [String: Any] = ["identifier": identifier,
             "evidenceKind": "Quartz physical mouse event and NSTextInputClient.insertText",
-            "windowNumber": window.windowNumber, "editorFound": editor != nil,
+            "windowNumber": window.windowNumber, "editorFound": editor != nil, "keyBeforeClick": window.isKeyWindow,
             "directModelWrite": false]
         guard let editor else {
             let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
-            try bytes.write(to: output.appendingPathComponent("input-" + identifier + ".json"), options: .atomic)
+            try bytes.write(to: inputReceipt, options: .atomic)
             return false
         }
         let visible = editor.visibleRect.intersection(editor.bounds)
@@ -1489,7 +1725,7 @@ enum UnifiedWorkbenchAcceptance {
         guard let witness = editor as? any NotebookNativeMouseWitness else {
             diagnostic["mouseWitnessAvailable"] = false
             let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
-            try bytes.write(to: output.appendingPathComponent("input-" + identifier + ".json"), options: .atomic)
+            try bytes.write(to: inputReceipt, options: .atomic)
             return false
         }
         let mouseDownBefore = witness.notebookMouseDownCount
@@ -1508,7 +1744,7 @@ enum UnifiedWorkbenchAcceptance {
             guard await movePointer(to: screenPoint) else {
                 diagnostic["pointerReachedEditor"] = false
                 let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
-                try bytes.write(to: output.appendingPathComponent("input-" + identifier + ".json"), options: .atomic)
+                try bytes.write(to: inputReceipt, options: .atomic)
                 return false
             }
             diagnostic["pointerReachedEditor"] = true
@@ -1544,7 +1780,7 @@ enum UnifiedWorkbenchAcceptance {
         diagnostic["nativeTextMatches"] = editor.string == text
         diagnostic["passed"] = succeeded
         let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
-        try bytes.write(to: output.appendingPathComponent("input-" + identifier + ".json"), options: .atomic)
+        try bytes.write(to: inputReceipt, options: .atomic)
         return succeeded
     }
 
@@ -1841,6 +2077,139 @@ enum UnifiedWorkbenchAcceptance {
                 "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()]
     }
 
+    /// Capture only our own disposable test window, without forcing layout,
+    /// activating it, flushing display, or substituting an NSView cache.
+    /// Exercise the actual field editor. Never send text to a designated view
+    /// or use AXSetValue as a substitute for AppKit keyboard routing.
+    private static func exerciseNotebookSearch(in window: NSWindow, peer: NSWindow, expected: String, output: URL) async throws {
+        guard let body = nativeTextEditor("notebook-editor-document", in: window) else {
+            throw Failure("Missing searchable notebook document")
+        }
+        func searchField() -> NSTextField? {
+            var views = window.contentView.map { [$0] } ?? []
+            while let view = views.popLast() {
+                if let field = view as? NSTextField, field.accessibilityIdentifier() == "notebook-search",
+                   !field.isHiddenOrHasHiddenAncestor { return field }
+                views.append(contentsOf: view.subviews)
+            }
+            return nil
+        }
+        let selection = NSRange(location: 1, length: 3)
+        for turn in 1...2 {
+            guard window.isKeyWindow, window.makeFirstResponder(body) else { throw Failure("Cannot prepare notebook selection") }
+            body.setSelectedRange(selection)
+            try await ExperienceV24Acceptance.click("notebook-show-search", in: window,
+                nativeControlResult: { searchField()?.currentEditor() != nil })
+            let term = turn == 1 ? "x" : "z"
+            let code: CGKeyCode = turn == 1 ? 7 : 6
+            guard window.isKeyWindow, NSApp.isActive else { throw Failure("Unexpected keyboard destination during search") }
+            for down in [true, false] {
+                guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down) else {
+                    throw Failure("Missing keyboard event")
+                }
+                event.flags = []
+                event.post(tap: .cghidEventTap)
+            }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            while ContinuousClock.now < deadline && searchField()?.stringValue != term && body.string == expected {
+                try await Task.sleep(for: .milliseconds(15))
+            }
+            let focused = searchField()?.currentEditor().map { $0 === window.firstResponder } == true
+            let original = body.string == expected && nativeTextEditor("quick-notes-editor", in: peer)?.string == expected
+            let saved = body.selectedRange() == selection
+            let proof: [String: Any] = ["fieldEditor": focused, "queryMatches": searchField()?.stringValue == term,
+                "selectionUnchanged": saved, "bothDocumentsUnchanged": original, "round": turn]
+            try JSONSerialization.data(withJSONObject: proof, options: [.sortedKeys, .prettyPrinted])
+                .write(to: output.appendingPathComponent("warehouse-search-\(turn).json"))
+            guard focused, saved, original, searchField()?.stringValue == term else {
+                throw Failure("Keyboard input escaped the current notebook search, round \(turn)")
+            }
+            try await ExperienceV24Acceptance.click("notebook-close-search", in: window,
+                nativeControlResult: { searchField() == nil })
+        }
+    }
+
+    /// A per-window screenshot omits separate completion windows, so record
+    /// overlapping layer-101 windows of this process independently.
+    static func observeUnforcedFrames(_ window: NSWindow, name: String, to output: URL) async throws -> [[String: Any]] {
+        let start = ProcessInfo.processInfo.systemUptime
+        var frames: [[String: Any]] = []
+        for second in [0, 1, 2, 4] {
+            let delay = start + Double(second) - ProcessInfo.processInfo.systemUptime
+            if delay > 0 { try await Task.sleep(for: .seconds(delay)) }
+            let elapsed = ProcessInfo.processInfo.systemUptime - start
+            let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+            let ours = rows.filter { ($0[kCGWindowOwnerPID as String] as? Int32) == getpid() }
+            func rect(_ row: [String: Any]) -> CGRect? {
+                guard let bounds = row[kCGWindowBounds as String] as? NSDictionary else { return nil }
+                return CGRect(dictionaryRepresentation: bounds)
+            }
+            guard let index = ours.firstIndex(where: { $0[kCGWindowNumber as String] as? Int == window.windowNumber }),
+                  let area = rect(ours[index]) else { throw Failure("The observation window left the screen.") }
+            let overlays = ours.prefix(index).compactMap { row -> String? in
+                guard row[kCGWindowLayer as String] as? Int == 101, let bounds = rect(row),
+                      area.intersects(bounds) else { return nil }
+                return NSStringFromRect(bounds)
+            }
+            let target = output.appendingPathComponent("\(name)-\(second)s.png")
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            process.arguments = ["-x", "-o", "-l", String(window.windowNumber), target.path]
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            try process.run()
+            process.waitUntilExit()
+            let data = try Data(contentsOf: target)
+            guard process.terminationStatus == 0, let image = NSBitmapImageRep(data: data),
+                  image.pixelsWide > 20, image.pixelsHigh > 20 else { throw Failure("No window pixels for " + name) }
+            // Capture the composited window region as well. Keep process,
+            // layer, alpha and geometry only, never unrelated window titles.
+            func stack(_ list: [[String: Any]]) -> [[String: Any]] {
+                list.compactMap { row in
+                    guard let rect = rect(row), area.intersects(rect),
+                          let pid = row[kCGWindowOwnerPID as String] as? Int32 else { return nil }
+                    return ["pid": pid, "number": row[kCGWindowNumber as String] as? Int ?? -1,
+                        "layer": row[kCGWindowLayer as String] as? Int ?? 0,
+                        "bundle": NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "",
+                        "alpha": row[kCGWindowAlpha as String] as? Double ?? -1, "bounds": NSStringFromRect(rect)]
+                }
+            }
+            let composite = output.appendingPathComponent("\(name)-\(second)s-composited.png")
+            let compositeShot = Process()
+            compositeShot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            compositeShot.arguments = ["-x", "-R\(Int(area.minX)),\(Int(area.minY)),\(Int(area.width)),\(Int(area.height))", composite.path]
+            compositeShot.standardError = FileHandle.nullDevice
+            try compositeShot.run()
+            compositeShot.waitUntilExit()
+            let after = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+            guard compositeShot.terminationStatus == 0, FileManager.default.fileExists(atPath: composite.path),
+                  let body = nativeTextEditor("notebook-editor-document", in: window) else {
+                throw Failure("Missing composited warehouse window or native body")
+            }
+            let bodyRect = window.convertToScreen(body.convert(body.visibleRect, to: nil))
+            let point = CGPoint(x: bodyRect.midX, y: bodyRect.maxY - min(16, bodyRect.height / 2))
+            let hit = window.contentView?.accessibilityHitTest(point) as? NSObject
+            let hitRole = (hit as? any NSAccessibilityProtocol)?.accessibilityRole()?.rawValue ?? ""
+            let pairing: [String: Any] = ["hostPID": getpid(), "window": window.windowNumber,
+                "before": stack(rows), "after": stack(after), "body": NSStringFromRect(bodyRect),
+                "axPoint": NSStringFromPoint(point), "windowAXRole": hitRole,
+                "windowAXClass": hit.map { NSStringFromClass(type(of: $0)) } ?? "",
+                "sampleDurationMS": (ProcessInfo.processInfo.systemUptime - start - elapsed) * 1000,
+                "composited": composite.lastPathComponent, "isolated": target.lastPathComponent]
+            try JSONSerialization.data(withJSONObject: pairing, options: [.sortedKeys, .prettyPrinted])
+                .write(to: output.appendingPathComponent("\(name)-\(second)s-window-stack.json"))
+            frames.append(["file": target.lastPathComponent, "method": "WindowServer screencapture",
+                           "windowNumber": window.windowNumber, "windowServerVisible": true,
+                           "elapsedSeconds": elapsed, "keyWindow": window.isKeyWindow,
+                           "frontLayer101": overlays, "forcedDisplay": false,
+                           "pixelsWide": image.pixelsWide, "pixelsHigh": image.pixelsHigh,
+                           "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()])
+        }
+        let report = try JSONSerialization.data(withJSONObject: frames, options: [.prettyPrinted, .sortedKeys])
+        try report.write(to: output.appendingPathComponent(name + "-frames.json"), options: .atomic)
+        return frames
+    }
+
     static func capture(_ window: NSWindow, name: String, to output: URL) async throws -> [String: Any] {
         guard let view = window.contentView else { throw Failure("Missing native content view.") }
         view.layoutSubtreeIfNeeded()
@@ -1848,10 +2217,24 @@ enum UnifiedWorkbenchAcceptance {
         try await Task.sleep(for: .milliseconds(400))
         view.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
-        let visibleRows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
-        let observed = visibleRows.contains { ($0[kCGWindowNumber as String] as? Int) == window.windowNumber &&
-            ($0[kCGWindowOwnerPID as String] as? Int32) == getpid() }
-        guard window.isVisible, observed else { throw Failure("The native window was not visible to WindowServer: " + name) }
+        // A just-reopened NSWindow can be visible on its active Space
+        // before the compositor publishes its ID. Keep the one-second
+        // budget including the initial 400 ms layout delay.
+        let number = window.windowNumber
+        func published() -> Bool {
+            let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+            return rows.contains { ($0[kCGWindowNumber as String] as? Int) == number &&
+                ($0[kCGWindowOwnerPID as String] as? Int32) == getpid() }
+        }
+        let deadline = ContinuousClock.now.advanced(by: .milliseconds(600))
+        var observed = published()
+        while !observed, window.isVisible, window.windowNumber == number, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(30))
+            observed = published()
+        }
+        guard window.isVisible, window.windowNumber == number, observed else {
+            throw Failure("The native window was not visible to WindowServer: " + name)
+        }
         let target = output.appendingPathComponent(name + ".png")
         var method = "WindowServer screencapture"
         let process = Process()

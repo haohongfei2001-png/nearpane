@@ -7,6 +7,8 @@ import NearpaneVoice
 import NearpaneTray
 #endif
 
+private typealias SettingsState<Value> = State<Value>
+
 struct InstalledBuild {
     let version, build: String
 
@@ -16,6 +18,33 @@ struct InstalledBuild {
     }
 
     var label: String { "版本 " + version + "（" + build + "）" }
+}
+
+/// A behavior preference can be edited in advance. Explain whether it can
+/// take effect yet, without installing or starting a module as a side effect.
+struct ModuleSettingsAction {
+    let status: String?
+    let title: String
+
+    init(id: String, installation: OfficialModuleInstallation?, enabled: Bool?) {
+        switch installation {
+        case .notInstalled?:
+            status = "未安装"
+            title = "在模块中安装"
+        case .downloading?:
+            status = "正在下载"
+            title = "查看进度"
+        case .verifying?:
+            status = "正在安装"
+            title = "查看进度"
+        case .failed?:
+            status = "安装未完成"
+            title = "在模块中处理"
+        case .installed?, nil:
+            status = enabled == false ? "未启用" : nil
+            title = enabled == false ? "在模块中启用" : "管理模块"
+        }
+    }
 }
 
 /// The application version belongs to About, without implementation component versions.
@@ -30,6 +59,10 @@ public struct BundledDomainVersions: View {
 }
 
 public struct SettingsView: View {
+    @Environment(\.colorSchemeContrast) private var sidebarContrast
+    @Environment(\.accessibilityReduceTransparency) private var systemSolid
+    private var solid: Bool { systemSolid || host.configuration.paneAppearance.opaque }
+    @SettingsState private var showsPlacementHelp = false
     private let host: HostSession
     private let navigation: SettingsNavigation
     private let domains: EmbeddedModules?
@@ -55,22 +88,35 @@ public struct SettingsView: View {
         self.moduleSwitches = domains?.moduleSwitches ?? ModuleSwitchCoordinator()
     }
 
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) private var systemScheme
+    private var colorScheme: ColorScheme { host.configuration.paneAppearance.scheme ?? systemScheme }
+
+    /// Keep both panes growing as the window widens. SwiftUI places the shared
+    /// boundary on the display grid, without a 20 pt jump at the old breakpoint.
+    static func sidebarWidth(for windowWidth: CGFloat) -> CGFloat {
+        min(195, max(164, windowWidth - 595))
+    }
 
     public var body: some View {
         GeometryReader { bounds in
-            let sidebarWidth = bounds.size.width >= 850 ? 184.0 : 164.0
+            let sidebarWidth = Self.sidebarWidth(for: bounds.size.width)
             HStack(spacing: 0) {
                 sidebar.frame(width: sidebarWidth)
-                    .background(.regularMaterial)
-                    .overlay(alignment: .trailing) { Rectangle().fill(Color.primary.opacity(0.055)).frame(width: 1) }
+
                 VStack(alignment: .leading, spacing: 0) {
                     pageHeader
                     content
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
                 .frame(width: max(0, bounds.size.width - sidebarWidth), height: bounds.size.height)
-                .background(Color(nsColor: .windowBackgroundColor))
+                .background {
+                    let inset = UnevenRoundedRectangle(topLeadingRadius: 25, bottomLeadingRadius: 25, style: .continuous)
+                    let paper = colorScheme == .dark ? Color(white: 0.112) : Color(white: 0.986)
+                    inset.fill(LinearGradient(colors: (solid ? [1.0, 1] : [0.67, 0.91, 0.94, 0.80]).map {
+                        paper.opacity($0)
+                    }, startPoint: .top, endPoint: .bottom))
+                    .overlay(inset.strokeBorder(.white.opacity(colorScheme == .dark ? 0.09 : 0.58), lineWidth: 0.65))
+                }
             }
         }
         .scrollIndicators(.never)
@@ -96,7 +142,16 @@ public struct SettingsView: View {
         }
         .productAccent(host.configuration.accent)
 
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background {
+            let dark = colorScheme == .dark
+            if !solid {
+                SurfaceCardMaterial(radius: 0, opacity: 1, material: .sidebar)
+            }
+            let glass = dark ? Color(white: 0.105) : Color(white: 0.978)
+            LinearGradient(colors: [glass.opacity(solid ? 1 : 0.28), glass.opacity(solid ? 1 : 0.09),
+                                    glass.opacity(solid ? 1 : 0.23)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
+        .paneAppearance(host.configuration.paneAppearance)
         .nativeVerificationAccessibility()
     }
 
@@ -106,26 +161,34 @@ public struct SettingsView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 BundledApplicationIconView()
-                    .frame(width: 24, height: 24).accessibilityHidden(true)
-                Text("Nearpane").font(.system(size: 15, weight: .semibold))
-            }.padding(.horizontal, 18).padding(.top, 20).padding(.bottom, 16)
+                    .frame(width: 28, height: 28).accessibilityHidden(true)
+                Text("Nearpane").font(.system(size: 16, weight: .semibold))
+            }.padding(.horizontal, 22).padding(.top, 54).padding(.bottom, 18)
             VStack(spacing: 4) {
                 ForEach(MainWindowSection.allCases) { section in
-                    navigationButton(section.title, symbol: section.symbol, selected: navigation.section == section,
-                                     identifier: "main-nav-" + section.rawValue) { navigation.select(section) }
+                    if section == .settings && navigation.section == .settings {
+                        Button(section.title) { navigation.select(section) }
+                            .buttonStyle(.plain).font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.leading, 13).padding(.top, 14).padding(.bottom, 7)
+                            .accessibilityAddTraits(.isSelected).accessibilityIdentifier("main-nav-settings")
+                    } else {
+                        navigationButton(section.title, symbol: section.symbol, selected: navigation.section == section,
+                                         identifier: "main-nav-" + section.rawValue) { navigation.select(section) }
+                    }
                 }
-            }.padding(.horizontal, 10)
-            Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1)
-                .padding(.horizontal, 18).padding(.vertical, 12)
+            }.padding(.horizontal, 12)
+            if navigation.section != .settings { Spacer().frame(height: 12) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 3) {
                     switch navigation.section {
                     case .modules:
                         EmptyView()
                     case .library:
-                        navigationGroup(pages: [.voiceArchive, .screenshotArchive, .fileArchive, .memoArchive, .tasksArchive, .wordArchive])
+                        navigationGroup(pages: [.voiceArchive, .screenshotArchive, .memoArchive, .tasksArchive, .wordArchive, .lyricReader])
                     case .settings:
                         navigationGroup(pages: [.general, .displays, .dimensions, .permissions, .app])
                         if profileImport != nil && !host.isPublicRelease { navigationGroup(pages: [.data]) }
@@ -141,27 +204,32 @@ public struct SettingsView: View {
                             }
                         }
                     }
-                }.padding(.horizontal, 10)
+                }.padding(.horizontal, 12)
             }.scrollIndicators(.never).accessibilityLabel("Nearpane 页面导航")
         }
     }
 
     private var settingsModules: [ModuleManifest] {
-        let configurable = Set([BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.lyrics, BuiltinCatalog.clock])
+        let configurable = Set([BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics, BuiltinCatalog.clock])
         return host.registry.preferences.compactMap { preference in
             return host.registry.manifests.first { $0.id == preference.id && configurable.contains($0.id) }
         }.filter { manifest in
             switch manifest.id {
             case BuiltinCatalog.voice: return availablePages.contains(.voice)
             case BuiltinCatalog.screenshots: return availablePages.contains(.tray)
-            case BuiltinCatalog.files: return availablePages.contains(.files)
             case BuiltinCatalog.lyrics: return availablePages.contains(.lyrics)
             default: return true
             }
         }
     }
 
+    private var emptyLibrary: Bool {
+        navigation.section == .library && !availablePages.contains { $0.section == .library }
+    }
+
     private var pageTitle: String {
+        if emptyLibrary { return "仓库" }
+        if navigation.page == .lyricReader { return navigation.page.label }
         if let detail = lyricsDetailTitle { return detail }
         if let id = navigation.moduleID,
            let manifest = host.registry.manifests.first(where: { $0.id == id }) {
@@ -173,7 +241,6 @@ public struct SettingsView: View {
     private var lyricsDetailTitle: String? {
         guard navigation.page == .lyrics else { return nil }
         switch navigation.lyricsPage {
-        case "fullLyrics": return "完整歌词"
         case "source": return "歌词来源"
         case "adjustment": return "时间校准"
         case "candidates": return "选择歌词"
@@ -196,7 +263,19 @@ public struct SettingsView: View {
                 Text(pageTitle).font(.system(size: 22, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 12)
-                headerAction
+                if navigation.page == .displays {
+                    PlacementMonitorMenu(host: host, screens: screens, placementChanged: placementChanged)
+                    Button { showsPlacementHelp.toggle() } label: {
+                        Image(systemName: "questionmark").font(.system(size: 13, weight: .medium))
+                            .frame(width: 31, height: 31).contentShape(Circle())
+                    }
+                    .buttonStyle(.plain).modifier(PreferenceCapsule())
+                    .accessibilityLabel("侧栏使用说明").help("侧栏使用说明")
+                    .popover(isPresented: $showsPlacementHelp) {
+                        Text("点按预览图的四边可以切换停靠位置。拖动滑块预览尺寸，松开后应用。全屏时，从图标周围或按键之间的留白上下拖动按钮板。")
+                            .frame(width: 225, alignment: .leading).lineSpacing(3).padding(16)
+                    }
+                } else if !emptyLibrary { headerAction }
             }
             if navigation.moduleID == BuiltinCatalog.desktop, availableSpacesPages.count > 1 {
                 Picker("空间调度页面", selection: Binding(get: { navigation.page }, set: { navigation.page = $0 })) {
@@ -211,23 +290,32 @@ public struct SettingsView: View {
                       systemImage: "exclamationmark.circle")
                     .font(.callout).foregroundStyle(.orange)
             }
-        }.padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 12)
+        }.padding(.horizontal, navigation.page == .displays ? 32 : 24).padding(.top, 22).padding(.bottom, 15)
     }
 
     @ViewBuilder private var headerAction: some View {
-        if navigation.moduleID != nil {
-            Button("管理模块") { navigation.showModules() }
+        if navigation.page == .lyricReader {
+            Button { navigation.showModule(BuiltinCatalog.lyrics) } label: {
+                Image(systemName: "gearshape").warehouseToolTarget()
+            }
+            .buttonStyle(.borderless).help("音乐板设置").accessibilityLabel("音乐板设置")
+            .accessibilityIdentifier("archive-lyrics-settings")
+        } else if let id = navigation.moduleID {
+            let action = ModuleSettingsAction(id: id,
+                installation: PublicReleasePreset.moduleIDs.contains(id) ? domains?.installation?.state(id) : nil,
+                enabled: host.registry.preferences.first { $0.id == id }?.enabled)
+            if let status = action.status {
+                Text(status).font(.callout).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("settings-module-status-" + id)
+            }
+            Button(action.title) { navigation.manageModule(id) }
                 .controlSize(.small).accessibilityIdentifier("settings-manage-module")
         } else if navigation.page == .voiceArchive {
-            Button { navigation.showModule(BuiltinCatalog.voice) } label: { Image(systemName: "gearshape") }
+            Button { navigation.showModule(BuiltinCatalog.voice) } label: { Image(systemName: "gearshape").warehouseToolTarget() }
                 .buttonStyle(.borderless).help("语音设置").accessibilityLabel("语音设置")
                 .accessibilityIdentifier("archive-voice-settings")
-        } else if navigation.page == .fileArchive {
-            Button { navigation.showModule(BuiltinCatalog.files) } label: { Image(systemName: "gearshape") }
-                .buttonStyle(.borderless).help("文件板设置").accessibilityLabel("文件板设置")
-                .accessibilityIdentifier("archive-file-settings")
         } else if navigation.page == .screenshotArchive {
-            Button { navigation.showModule(BuiltinCatalog.screenshots) } label: { Image(systemName: "gearshape") }
+            Button { navigation.showModule(BuiltinCatalog.screenshots) } label: { Image(systemName: "gearshape").warehouseToolTarget() }
                 .buttonStyle(.borderless).help("截图设置").accessibilityLabel("截图设置")
                 .accessibilityIdentifier("archive-tray-settings")
         }
@@ -235,23 +323,44 @@ public struct SettingsView: View {
 
     @ViewBuilder private func navigationGroup(pages: [SettingsPage]) -> some View {
         ForEach(pages.filter { availablePages.contains($0) }) { page in
+            let warning = page == .displays ? domains?.boundary?.actionableAdjustmentIssue : nil
             navigationButton(page.label, symbol: page.symbol, selected: navigation.page == page,
-                             identifier: "settings-nav-" + page.rawValue, compact: true) { navigation.page = page }
+                             identifier: "settings-nav-" + page.rawValue, compact: true, warning: warning) {
+                navigation.page = page
+            }
         }
     }
 
     private func navigationButton(_ title: String, symbol: String, selected: Bool,
-                                  identifier: String, compact: Bool = false, action: @escaping () -> Void) -> some View {
+                                  identifier: String, compact: Bool = false, warning: String? = nil,
+                                  action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: compact ? 13 : 15, weight: .medium)).frame(width: 20)
-                    .foregroundStyle(selected ? host.configuration.accent.color : .secondary)
-                Text(title).font(.system(size: compact ? 12 : 13, weight: selected ? .semibold : .regular)).lineLimit(1)
+                Image(systemName: symbol).font(.system(size: 15, weight: .regular)).frame(width: 20)
+                    .foregroundStyle(BoardSymbolStyle(accent: selected ? host.configuration.accent.color : nil, fallback: .primary))
+                Text(title).font(.system(size: 14, weight: selected ? .semibold : .regular)).lineLimit(1)
+                    .foregroundStyle(BoardSymbolStyle(accent: selected ? host.configuration.accent.color : nil, fallback: .primary))
                 Spacer(minLength: 0)
+                if let warning {
+                    Image(systemName: "exclamationmark.triangle")
+                        .help(warning).accessibilityLabel("窗口避让需要处理")
+                }
             }
-            .padding(.horizontal, 10).frame(height: compact ? 32 : 38)
-            .background(selected ? host.configuration.accent.color.opacity(colorScheme == .dark ? 0.18 : 0.10) : .clear,
-                        in: RoundedRectangle(cornerRadius: 8))
+            .padding(.horizontal, 12).frame(height: 36)
+            .background {
+                if selected && (compact || navigation.section == .modules) {
+                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                        .fill(colorScheme == .dark ? .white.opacity(0.13) : .white.opacity(0.75))
+                        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            .strokeBorder(.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.65))
+                        .shadow(color: .black.opacity(0.07), radius: 2, y: 1)
+                }
+            }
+            .overlay(alignment: .leading) {
+                if selected && compact && (sidebarContrast == .increased || host.configuration.paneAppearance.highContrast) {
+                    Capsule().fill(.primary).frame(width: 3, height: 18)
+                }
+            }
             .contentShape(Rectangle())
         }.buttonStyle(.plain)
             .accessibilityAddTraits(selected ? .isSelected : [])
@@ -276,17 +385,16 @@ public struct SettingsView: View {
             // Preference documents belong to the Host profile. Reading or
             // editing them does not require a running or installed capability.
             case .voice: return hasDomains
-            case .tray, .files: return hasDomains
-            case .voiceArchive: return hasDomains && moduleEnabled(BuiltinCatalog.voice)
-            case .screenshotArchive: return hasDomains && moduleEnabled(BuiltinCatalog.screenshots)
-            case .fileArchive: return hasDomains && moduleEnabled(BuiltinCatalog.files)
-            case .memoArchive, .wordArchive: return domains != nil && moduleEnabled(BuiltinCatalog.memo)
-            case .tasksArchive: return domains != nil && moduleEnabled(BuiltinCatalog.tasks)
+            case .tray: return hasDomains
+            case .voiceArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.voice)
+            case .screenshotArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.screenshots)
+            case .memoArchive, .wordArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.memo)
+            case .tasksArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.tasks)
             case .module: return navigation.moduleID.map { id in host.registry.manifests.contains { $0.id == id } } ?? false
             case .windowManagement, .windowRules, .desktop: return moduleEnabled(BuiltinCatalog.desktop)
-            case .lyrics:
+            case .lyrics, .lyricReader:
                 #if canImport(NearpaneLyricsModule)
-                return domains?.lyrics != nil
+                return domains?.lyrics != nil && (page == .lyrics || moduleArchiveAvailable(BuiltinCatalog.lyrics))
                 #else
                 return false
                 #endif
@@ -302,6 +410,14 @@ public struct SettingsView: View {
         host.registry.preferences.contains { $0.id == id && $0.enabled }
     }
 
+    /// A persisted enabled choice is not proof of an installed capability.
+    /// Keep preference documents and recovery paths available, but do not
+    /// create a live archive destination for a missing or rejected package.
+    private func moduleArchiveAvailable(_ id: String) -> Bool {
+        moduleEnabled(id) && (!PublicReleasePreset.moduleIDs.contains(id) ||
+            domains?.installation?.isInstalled(id) != false)
+    }
+
     private var hasDomains: Bool {
         #if canImport(NearpaneVoice)
         domains != nil
@@ -311,7 +427,14 @@ public struct SettingsView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if navigation.page == .data && host.isPublicRelease {
+        if emptyLibrary {
+            VStack(spacing: 16) {
+                MainWindowEmptyState(symbol: "tray", title: "暂时没有启用的资料库",
+                    message: "已有资料会继续保留。可在「模块」中查看历史资料或重新启用。")
+                Button("查看模块") { navigation.select(.modules) }
+                    .accessibilityIdentifier("empty-library-modules")
+            }.padding(24)
+        } else if navigation.page == .data && host.isPublicRelease {
             Button("打开仓库", action: navigation.showLibrary).padding(24)
         } else if !availablePages.contains(navigation.page) {
             MainWindowEmptyState(symbol: "square.grid.2x2", title: "此版本未提供这个模块",
@@ -335,18 +458,16 @@ public struct SettingsView: View {
             #else
             EmptyView()
             #endif
-        case .fileArchive:
-            #if canImport(NearpaneTray)
-            if let domains { FileArchiveView(module: domains.fileTray, navigation: navigation.fileArchive).padding(.horizontal, 28).padding(.bottom, 12) }
-            #else
-            EmptyView()
-            #endif
-        case .files:
-            fileSettings
-        case .general: MainWindowGeneralSettings(host: host, menuVisibilityChanged: menuVisibilityChanged)
-        case .modules: ModuleManagementView(host: host, modules: domains, switches: moduleSwitches, open: { navigation.showModule($0) })
+        case .general:
+            MainWindowGeneralSettings(host: host, menuVisibilityChanged: menuVisibilityChanged,
+                                      permissions: domains?.permissions)
+        case .modules: ModuleManagementView(host: host, modules: domains, switches: moduleSwitches,
+            open: { navigation.showModuleContent($0) }, canOpen: { id in
+                let page = SettingsNavigation.contentPage(for: id)
+                return page == .module ? host.registry.manifests.contains { $0.id == id } : availablePages.contains(page)
+            }, initialModuleID: navigation.managedModuleID)
         case .module: genericModule
-        case .lyrics:
+        case .lyrics, .lyricReader:
             #if canImport(NearpaneLyricsModule)
             if let lyrics = domains?.lyrics {
                 HostLyricsManagementView(lyrics: lyrics, page: navigation.lyricsPage, openPermissions: navigation.showPermissions)
@@ -380,7 +501,7 @@ public struct SettingsView: View {
         case .displays: appearance
         case .dimensions:
             WorkspaceDisplaySettings(host: host, screens: screens, request: requestSecondary,
-                                     dismiss: dismissSpaces, stillCurrent: inventory.contains)
+                                     dismiss: dismissSpaces, stillCurrent: inventory.contains, previewExposure: previewExposure)
         case .windowRules: WorkspacePolicySettings(host: host)
         case .windowManagement:
             if PublicReleasePreset.isR4 {
@@ -406,12 +527,6 @@ public struct SettingsView: View {
         case .app: applicationServices
         case .diagnostics: mockSettings
         }
-    }
-
-    @ViewBuilder private var fileSettings: some View {
-        #if canImport(NearpaneTray)
-        if let files = domains?.fileTray { FileBehaviorSettings(module: files) }
-        #endif
     }
 
     @ViewBuilder private var genericModule: some View {
@@ -445,9 +560,8 @@ public struct SettingsView: View {
         switch library {
         case .voice: navigation.showVoiceArchive()
         case .screenshots: navigation.showScreenshotArchive()
-        case .files: navigation.showFileArchive()
-        case .notes: navigation.showNotebookLibrary()
-        case .tasks: navigation.showNotebookLibrary("tasks")
+        case .notes: navigation.showModuleContent(BuiltinCatalog.memo)
+        case .tasks: navigation.showModuleContent(BuiltinCatalog.tasks)
         case .vocabulary: navigation.showNotebookLibrary("vocabulary")
         }
     }
@@ -504,7 +618,7 @@ public struct SettingsView: View {
         DisplayPlacementSettings(host: host, screens: screens,
             request: requestSecondary, dismiss: dismissSpaces,
             stillCurrent: inventory.contains, placementChanged: placementChanged, openPermissions: navigation.showPermissions,
-            boundary: domains?.boundary, permissions: domains?.permissions)
+            boundary: domains?.boundary, permissions: domains?.permissions, requestedDisplayID: navigation.selectedDisplayID)
     }
 
     private var mockSettings: some View {

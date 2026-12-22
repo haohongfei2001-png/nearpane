@@ -1,4 +1,5 @@
 import CryptoKit
+import Darwin
 import AppKit
 import RiftletCore
 import RiftletUI
@@ -43,6 +44,8 @@ final class TrayOwner {
     private var captureController: (any TrayInteractiveCapture)?
     private let makeInteractiveCapture: @MainActor (URL) -> any TrayInteractiveCapture
     private var selectedCapture: TrayCapture?
+    private var interactiveRequestID: UUID?
+    private var interactiveExposure = false
     private(set) var activeCapture: TrayCapture? {
         didSet {
             if oldValue != activeCapture {
@@ -292,7 +295,9 @@ final class TrayOwner {
     /// attachment work retain their own identities and lifecycle.
     func cancelCapture() {
         selectedCapture = nil
+        interactiveRequestID = nil
         captureController?.cancel()
+        restoreInteractiveExposure()
         if let job = systemCapture, !job.completing, !job.cancelRequested {
             job.cancelRequested = true
             job.process.terminate()
@@ -300,11 +305,20 @@ final class TrayOwner {
         activeCapture = nil
     }
 
-    func capture(_ action: TrayCapture) {
+    private func restoreInteractiveExposure() {
+        guard interactiveExposure else { return }
+        interactiveExposure = false
+        exposureChanged(false)
+    }
+
+    func capture(_ action: TrayCapture, replacingPending: Bool = false) {
         guard !cancelled, captureEntry, systemCapture == nil else { return }
         guard reviewCaptureWindow == nil || action == .system else { report("副屏验收仅允许已登记的系统截图目标。"); return }
         publishCaptureIssue(nil)
         guard hasCapturePermission() else {
+            // Permission can vanish while a selector is visible. Retire that
+            // session on either surface before showing the recovery action.
+            if replacingPending || captureController?.isActive == true { cancelCapture() }
             publishCaptureIssue("需要屏幕录制权限才能截图，可在 Nearpane 的权限引导中授权。")
             capturePermissionRequired?()
             return
@@ -330,9 +344,19 @@ final class TrayOwner {
                             self.systemCapture = nil; job.owner = nil; self.endWork()
                             self.activeCapture = nil
                         }
+                        if !self.cancelled { self.exposureChanged(false) }
+                        if job.cancelRequested {
+                            // The child can finish its write after terminate(). Only
+                            // unlink this request's unadmitted PNG after child exit.
+                            // Never recurse into a directory or follow a replaced parent.
+                            guard output.standardizedFileURL == output.resolvingSymlinksInPath(),
+                                  unlink(target.path) == 0 || errno == ENOENT else {
+                                if !self.cancelled { self.publishCaptureIssue("截图已取消，但未能清理临时文件。") }
+                                return
+                            }
+                            return
+                        }
                         guard !self.cancelled else { return }
-                        self.exposureChanged(false)
-                        guard !job.cancelRequested else { return }
                         guard status == 0, FileManager.default.fileExists(atPath: target.path) else {
                             self.publishCaptureIssue("未取得截图，队列保持不变。")
                             return
@@ -351,10 +375,18 @@ final class TrayOwner {
             } catch { exposureChanged(false); publishCaptureIssue("无法启动系统截图。") }
         } else {
             let controller = captureController ?? makeInteractiveCapture(output)
+            // A board switch invalidates the old gesture in place. A timed
+            // countdown can still be abandoned by switching; an already
+            // confirmed immediate shot must not vanish while its PNG is being
+            // obtained. The live controller keeps that request's original
+            // mode/target and applies this mode only to the next selection.
+            if replacingPending, case .countdown = controller.state { cancelCapture() }
             captureController = controller
             selectedCapture = action
+            let requestID = UUID()
+            interactiveRequestID = requestID
             controller.onCapture = { [weak self] capture in
-                guard let self, !cancelled else { return }
+                guard let self, !cancelled, interactiveRequestID == requestID else { return }
                 // The controller admits one completed request at a time. Freeze
                 // its first observation before asynchronous importer scheduling;
                 // storage completion must not choose the screenshot's order.
@@ -373,20 +405,27 @@ final class TrayOwner {
                                              source: source, issueRevision: issueRevision)
                 }
             }
-            controller.onCaptureVisibilityChanged = { [weak self] in self?.exposureChanged($0) }
+            controller.onCaptureVisibilityChanged = { [weak self] hidden in
+                guard let self, interactiveRequestID == requestID else { return }
+                interactiveExposure = hidden
+                exposureChanged(hidden)
+            }
             controller.onStateChange = { [weak self] _ in
-                guard let self else { return }
+                guard let self, interactiveRequestID == requestID else { return }
                 // Selection/capture sub-states are not session boundaries. Only the
                 // controller's durable session liveness decides whether the board
                 // remains in capture mode while the next shot is being prepared.
                 activeCapture = captureController?.isActive == true ? selectedCapture : nil
             }
             controller.onCancel = { [weak self] in
-                self?.selectedCapture = nil
-                self?.activeCapture = nil
+                guard let self, interactiveRequestID == requestID else { return }
+                interactiveRequestID = nil
+                selectedCapture = nil
+                activeCapture = nil
+                restoreInteractiveExposure()
             }
             controller.onError = { [weak self] error in
-                guard let self else { return }
+                guard let self, interactiveRequestID == requestID else { return }
                 let message: String
                 switch error {
                 case .screenRecordingPermissionRequired:
@@ -407,7 +446,9 @@ final class TrayOwner {
             controller.start(mode: action.mode ?? defaultMode, options: .init())
             // Updating the next mode during a pending shot deliberately emits
             // no state event upstream. The cover still follows that new slot.
-            activeCapture = controller.isActive ? action : nil
+            if interactiveRequestID == requestID {
+                activeCapture = controller.isActive ? action : nil
+            }
         }
     }
 
@@ -431,13 +472,19 @@ final class TrayOwner {
                 arrived?(.init(id: row.id, ready: ProcessInfo.processInfo.systemUptime, source: .selected(source)))
             }
             await notify()
-        } catch { publishCaptureIssue("未能收录截图；原文件已保留。") }
+        } catch {
+            // Importing an admitted PNG is independent of the selector. Its
+            // failure must not replace a later mode/retry/permission result.
+            if !cancelled, captureIssueRevision == issueRevision {
+                publishCaptureIssue("未能收录截图；原文件已保留。")
+            }
+        }
     }
 }
 
 public enum TrayCapture: CaseIterable, Hashable {
     case window, region, fullScreen, system
-    static var menuCases: [Self] { [.window, .region, .fullScreen] }
+    public static var menuCases: [Self] { [.window, .region, .fullScreen] }
     var mode: ScreenshotMode? {
         switch self { case .region: .region; case .window: .window; case .fullScreen: .fullScreen; case .system: nil }
     }

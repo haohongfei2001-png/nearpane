@@ -15,15 +15,57 @@ import RiftletCore
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
         #expect(!FileManager.default.fileExists(atPath: root.path))
+        let stopped = TrayModule(existingRoot: root, productAttachments: true)
+        #expect(!(await stopped.hasRetainedScreenshots()))
+        #expect(!FileManager.default.fileExists(atPath: root.path))
         let library = try ExistingLibrary.open(root, createIfMissing: true)
         #expect(await library.store.mode == .production)
         #expect(try await library.store.assets(includeUsed: true).isEmpty)
         try await library.store.saveCheckpoint(Data("saved-setting".utf8), for: "test-setting")
         library.lock.close()
+        #expect(!(await stopped.hasRetainedScreenshots()))
+        #expect(!stopped.active && !stopped.connected && stopped.archiveSession == nil)
         let reopened = try ExistingLibrary.open(root)
         #expect(try await reopened.store.checkpoint(for: "test-setting") == Data("saved-setting".utf8))
         #expect(RiftletLibraryFormat.supported.contains(7))
         reopened.lock.close()
+    }
+
+    @Test(arguments: ["media/original.png", "captures/pending.png", "queue.sqlite-wal",
+                      "queue.sqlite-shm", "queue.sqlite-journal"])
+    func missingScreenshotIndexPreservesRecoveryMaterialAndNeverCreatesAnEmptyReplacement(relative: String) async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent(relative)
+        let original = Data("retained synthetic material".utf8)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try original.write(to: file)
+        let database = root.appendingPathComponent("queue.sqlite")
+        let stopped = TrayModule(existingRoot: root, productAttachments: true)
+        #expect(ExistingLibrary.savedImages(at: root) == .unavailable)
+        #expect(await stopped.hasRetainedScreenshots())
+        await stopped.openArchive()
+        #expect(stopped.archiveSession == nil && !stopped.active && !stopped.connected)
+        #expect(stopped.issue?.contains("原有截图已保留") == true)
+        #expect(throws: LibraryError.missingIndex) { try ExistingLibrary.open(root, createIfMissing: true) }
+        #expect(!FileManager.default.fileExists(atPath: database.path))
+        #expect(try Data(contentsOf: file) == original)
+        // A second attempt must not be blocked by a lock left by the first.
+        #expect(throws: LibraryError.missingIndex) { try ExistingLibrary.open(root, createIfMissing: true) }
+        #expect(try Data(contentsOf: file) == original)
+    }
+
+    @Test func emptyCaptureDirectoriesAndInstanceLockAreNotLostData() async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        for name in ["media", "captures"] {
+            try FileManager.default.createDirectory(at: root.appendingPathComponent(name), withIntermediateDirectories: true)
+        }
+        try Data().write(to: root.appendingPathComponent("instance.lock"))
+        #expect(ExistingLibrary.savedImages(at: root) == .empty)
+        let opened = try ExistingLibrary.open(root, createIfMissing: true)
+        #expect(try await opened.store.assets(includeUsed: true).isEmpty)
+        opened.lock.close()
     }
 
     @Test func productEnableCreatesFreshLibraryAndReenableReopensWithoutReconnect() async throws {

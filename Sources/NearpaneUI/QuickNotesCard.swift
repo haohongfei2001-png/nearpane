@@ -3,7 +3,7 @@ import SwiftUI
 import NearpaneCore
 
 private enum QuickNotesMetrics {
-    static let inset = 14.0
+    static let inset = 19.0
     static let bodySize: CGFloat = 15
     static let bodySpacing: CGFloat = 3
 
@@ -20,22 +20,17 @@ private enum QuickNotesMetrics {
 }
 
 extension SidebarNotebook {
-    var sidebarMinimumHeight: Double { readable ? 88 : 128 }
-
-    func sidebarHeight(width: Double) -> Double {
-        guard readable else { return 128 }
-        let availableTextWidth = max(100, width - 2 * QuickNotesMetrics.inset)
-        let bodyHeight = Self.editorHeight(String(continuousText.suffix(2_000)), width: availableTextWidth)
-        return min(280, max(112, bodyHeight + 24))
-    }
-
     static func editorHeight(_ body: String, width: Double) -> Double {
         min(360, max(34, QuickNotesMetrics.textHeight(body, width: width,
             size: QuickNotesMetrics.bodySize, spacing: QuickNotesMetrics.bodySpacing)))
     }
 
-    static func taskRowHeight(_ body: String, width: Double) -> Double {
-        min(80, max(28, QuickNotesMetrics.textHeight(body, width: width, size: 13, spacing: 1)))
+    /// Wrapping is the expensive part while the sidebar is being resized.
+    /// Derive the viewport and overflow cue from the same measurement.
+    static func taskRowLayout(_ body: String, width: Double, isSidebar: Bool) -> (height: Double, overflows: Bool) {
+        let measured = max(28, QuickNotesMetrics.textHeight(body, width: width, size: 13, spacing: 1))
+        let height = isSidebar ? min(80, measured) : measured
+        return (height, measured > height)
     }
 }
 
@@ -44,29 +39,23 @@ extension SidebarNotebook {
 struct QuickNotesCard: View {
     let notebook: SidebarNotebook
     var editorSession: NotebookTextEditor.Session? = nil
-    let openLibrary: (UUID?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if notebook.readable {
                 NotebookTextEditor(
                     text: Binding(get: { [notebook] in notebook.continuousText },
-                                  set: { [notebook] in
-                                      notebook.markBoardInUse()
-                                      _ = notebook.updateContinuousText($0, asynchronously: true)
-                                  }),
+                                  set: { [notebook] in _ = notebook.updateContinuousText($0, asynchronously: true) }),
                     identifier: "quick-notes-editor",
                     isSidebarEditor: true,
                     fontSize: QuickNotesMetrics.bodySize, lineSpacing: QuickNotesMetrics.bodySpacing,
                     foreground: SidebarTextColor.primary, startsAtEnd: true,
                     revision: notebook.textRevision, position: notebook.editingPosition, session: editorSession,
-                    onTextEdit: { [notebook] in
-                        notebook.markBoardInUse()
-                        return notebook.acceptContinuousEdit($0, text: $1)
-                    })
+                    documentHistory: notebook.documentHistory,
+                    onTextEdit: { [notebook] in notebook.markBoardInUse(); return notebook.acceptContinuousEdit($0, text: $1) })
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, QuickNotesMetrics.inset)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 16)
                     .accessibilityIdentifier("quick-notes-timeline")
                     .onAppear {
                         _ = notebook.activate(asynchronously: true)
@@ -80,7 +69,6 @@ struct QuickNotesCard: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
-        .simultaneousGesture(TapGesture().onEnded { notebook.markBoardInUse() })
     }
 
 }
@@ -94,11 +82,26 @@ struct NotebookSaveStatus: View {
                 Text(issue).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if notebook.isolatedNotes != nil {
+                Text("待办完成状态异常，记事本已单独核验。").font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                NativeActionButton(title: "导出记事本", label: "只读导出已核验的记事本",
+                    identifier: "notebook-export-isolated-notes", windowAction: { owner in
+                        guard let owner, owner.attachedSheet == nil, notebook.isolatedNotes != nil else { return false }
+                        NotebookExport.export(notebook: notebook, window: owner)
+                        return true
+                    })
+                    .frame(width: 88, height: 28)
+            }
             if notebook.hasUnsavedChanges {
                 Button("重试保存") { _ = notebook.retrySave(asynchronously: true) }
                     .font(.caption).buttonStyle(.borderless)
                     .accessibilityIdentifier("notebook-retry-save")
             } else if notebook.recoveryAvailable {
+                if let scope = notebook.recoveryScope {
+                    Text(scope).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Button("恢复最近保存的副本") { _ = notebook.recoverLastSavedCopy() }
                     .font(.caption).buttonStyle(.borderless)
                     .accessibilityIdentifier("notebook-recover-saved-copy")

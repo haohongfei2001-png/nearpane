@@ -1,5 +1,6 @@
 #if DEBUG && canImport(SaytileKit) && canImport(RiftletCore)
 import AppKit
+import CoreGraphics
 import Foundation
 import NearpaneCore
 import NearpaneUI
@@ -15,7 +16,8 @@ enum SettingsExperienceAcceptance {
 
     static func run(session: NativeAcceptanceSession, host: HostSession,
                     modules: EmbeddedModules, navigation: SettingsNavigation,
-                    window: NSWindow, openMainWindow: () -> NSWindow?) async throws {
+                    window: NSWindow, initialOpenStarted: ContinuousClock.Instant,
+                    openMainWindow: () -> NSWindow?) async throws {
         let output = session.directory.appendingPathComponent("settings-experience", isDirectory: true)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         let originalNumber = window.windowNumber
@@ -75,6 +77,43 @@ enum SettingsExperienceAcceptance {
             }
             return UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier(id, in: window)
         }
+        func measureOpen(_ name: String, from start: ContinuousClock.Instant,
+                         control: String, expectedContext: () -> Bool) async throws {
+            let clock = ContinuousClock()
+            let deadline = start.advanced(by: .seconds(2))
+            let pid = ProcessInfo.processInfo.processIdentifier
+            var inWindowServer = false
+            var controls: [[String: Any]] = []
+            var ready = false
+            var samples = 0
+            repeat {
+                samples += 1
+                controls = []
+                let number = window.windowNumber
+                let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                                                      kCGNullWindowID) as? [[String: Any]]
+                inWindowServer = number > 0 && rows?.contains {
+                    ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == number
+                        && ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid
+                } == true
+                if inWindowServer && window.isVisible && !window.isMiniaturized && expectedContext() {
+                    let identity = controlIdentity(control)
+                    controls = UnifiedWorkbenchAcceptance.nativeControlObservations(control,
+                        named: identity?.titles ?? [], roles: identity?.roles ?? [], in: window)
+                    ready = controls.contains { $0["visible"] as? Bool == true && $0["enabled"] as? Bool == true }
+                }
+                if ready || clock.now >= deadline { break }
+                try await Task.sleep(for: .milliseconds(25))
+            } while true
+            let elapsed = start.duration(to: clock.now).components
+            let milliseconds = Double(elapsed.seconds) * 1_000
+                + Double(elapsed.attoseconds) / 1_000_000_000_000_000
+            checks.append(["check": name, "passed": ready && milliseconds <= 2_000,
+                "elapsedMilliseconds": milliseconds, "observationLimitMilliseconds": 2_000,
+                "samples": samples, "windowNumber": window.windowNumber, "ownerPID": pid,
+                "windowServerOnScreen": inWindowServer, "identifier": control, "controlMatches": controls,
+                "detail": "Time from production showSettings entry to the same on-screen native window and a visible, enabled control. Includes observation cost; not process cold start or menu event delivery."])
+        }
         func receipt(_ status: String, error: String? = nil) {
             var value: [String: Any] = ["schema": 1, "status": status,
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
@@ -90,12 +129,16 @@ enum SettingsExperienceAcceptance {
         }
 
         do {
+            try await measureOpen("first-settings-window-usable", from: initialOpenStarted,
+                                  control: "settings-menu-bar-icon", expectedContext: {
+                                      singleWindow() && navigation.selectedPageIdentifier == "general"
+                                  })
             check("stable-catalog", host.isPublicRelease && Set(host.registry.manifests.map(\.id)).isSubset(of: PublicReleasePreset.hostModuleIDs),
                   "This fixture uses the Stable product catalog and does not qualify or display Beta modules.")
             // New Stable profiles intentionally leave these modules disabled.
             // Exercise their pages only after the normal Host action enables
             // the fixture's linked domains; production defaults stay intact.
-            for id in [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.tasks] {
+            for id in [BuiltinCatalog.screenshots, BuiltinCatalog.tasks] {
                 let result = await host.handle(.setEnabled(id, true))
                 let ready = result == .accepted
                     && host.registry.preferences.contains { $0.id == id && $0.enabled }
@@ -154,6 +197,22 @@ enum SettingsExperienceAcceptance {
                     "evidenceKind": "Native AXSlider.accessibilityPerformIncrement",
                     "widthBefore": widthBefore, "widthAfter": widthAfter, "widthSaved": savedWidth,
                     "detail": "The actual visible slider increments once; its reported return is separate from the observed Host width and disk changes. No model setter is called by this test."]) { _, new in new })
+                // SwiftUI can expose a segmented picker as an AXTabGroup. Check
+                // the four real radio actions and their saved effects independently.
+                let choices: [(SurfaceEdge, String)] = [(.left, "左侧"), (.top, "上方"), (.bottom, "下方"), (.right, "右侧")]
+                let originalEdge = host.configuration.displays[screen.id]?.edge ?? host.configuration.edge
+                for (edge, title) in choices.filter({ $0.0 != originalEdge }) + choices.filter({ $0.0 == originalEdge }) {
+                    let result = try await UnifiedWorkbenchAcceptance.performSettingsAction("sidebar-position-" + edge.rawValue,
+                        in: window, diagnostics: output, named: [title], roles: ["AXRadioButton"], expecting: {
+                            host.configuration.displays[screen.id]?.edge == edge
+                        })
+                    let stored = try await FileConfigurationStore(url: configFile).load()
+                    let verified = result.passed && stored.displays[screen.id]?.edge == edge
+                    checks.append(result.diagnostic.merging(["check": "native-position-" + edge.rawValue,
+                        "passed": verified, "identifier": "sidebar-position-" + edge.rawValue,
+                        "evidenceKind": "Native AXRadioButton press and configuration readback",
+                        "detail": "A single action selects and persists " + title]) { _, new in new })
+                }
                 let before = (host.configuration.displays[screen.id] ?? DisplaySettings()).fullscreenTools.enabled
                 try await input("np.fullscreen.enabled", "fullscreen-preference", expected: {
                     (host.configuration.displays[screen.id] ?? DisplaySettings()).fullscreenTools.enabled != before
@@ -173,6 +232,42 @@ enum SettingsExperienceAcceptance {
 
             navigation.showScreenshotArchive()
             try await picture("10-screenshot-library")
+            let exposedSearch = SettingsModuleLifecycleAcceptance.nativeSearchField("screenshot-archive-search", in: window)
+            check("screenshot-search-stays-available",
+                  exposedSearch?.accessibilityIdentifier() == "screenshot-archive-search"
+                  && exposedSearch?.accessibilityLabel() == "搜索截图",
+                  "The real visible AppKit field exposes its precise accessibility identity and label.")
+            try await input("screenshot-archive-select", "enter-screenshot-batch-selection", expected: {
+                contentVisible("screenshot-archive-select-all")
+            })
+            let searchID = "screenshot-archive-search"
+            let noMatch = try await SettingsModuleLifecycleAcceptance.enterSearch(
+                "np-test-unmatched-screenshot-8d42", identifier: searchID, in: window, output: output)
+            let filtered = await SettingsModuleLifecycleAcceptance.waitUntil {
+                UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window).contains { row in
+                    ["label", "title", "value"].contains { (row[$0] as? String) == "没有匹配的截图" }
+                }
+            }
+            check("screenshot-search-filters-in-batch", noMatch && filtered,
+                  "Mouse focus and native text input produce the empty filtered screenshot view.")
+            let cleared = try await SettingsModuleLifecycleAcceptance.enterSearch(
+                "", identifier: searchID, in: window, output: output, evidenceSuffix: "-clear")
+            let restored = await SettingsModuleLifecycleAcceptance.waitUntil {
+                UnifiedWorkbenchAcceptance.nativeControlObservations("screenshot-archive-select-all",
+                    named: ["全选已载入"], roles: ["AXButton"], in: window)
+                    .contains { $0["visible"] as? Bool == true && $0["enabled"] as? Bool == true }
+            }
+            check("screenshot-search-clears-in-batch", cleared && restored,
+                  "Clearing via the native editor restores a selectable result set without leaving batch mode.")
+            try await input("screenshot-archive-select-all", "select-loaded-screenshots", expected: {
+                UnifiedWorkbenchAcceptance.nativeControlObservations("screenshot-archive-delete-selected",
+                    named: ["删除所选截图"], roles: ["AXButton"], in: window)
+                    .contains { $0["visible"] as? Bool == true && $0["enabled"] as? Bool == true }
+            })
+            try await picture("10-screenshot-batch-compact-dark", size: .init(width: 740, height: 520), appearance: .darkAqua)
+            try await input("screenshot-archive-selection-done", "leave-screenshot-batch-selection", expected: {
+                contentVisible("screenshot-archive-select") && !contentVisible("screenshot-archive-select-all")
+            })
             let archiveRows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
             let sample = archiveRows.first { ($0["identifier"] as? String)?.hasPrefix("archive-capture-") == true }
             let sampleID = sample?["identifier"] as? String
@@ -189,7 +284,7 @@ enum SettingsExperienceAcceptance {
                 navigation.selectedPageIdentifier == "tray" && navigation.selectedSectionIdentifier == "settings"
             }, fallback: { navigation.showModule(BuiltinCatalog.screenshots) })
             try await picture("11-screenshot-settings-light")
-            visible("settings-tray-mode", "screenshot-mode-loaded")
+            visible("settings-tray-default-capture", "screenshot-default-loaded")
             visible("settings-tray-duration", "screenshot-duration-loaded")
             check("screenshot-back-origin", navigation.canGoBack, "The archive origin is retained while editing screenshot settings.")
             try await input("main-go-back", "settings-return-to-archive", expected: {
@@ -205,17 +300,14 @@ enum SettingsExperienceAcceptance {
                   },
                   "The selected screenshot's visible sequence label survives archive session teardown and recreation.")
 
-            navigation.showModule(BuiltinCatalog.files)
-            try await picture("12-file-settings-light")
-            visible("settings-file-duration", "file-duration-loaded")
-            check("file-settings-independent", navigation.moduleID == BuiltinCatalog.files,
-                  "File settings have their own destination, independent of screenshots.")
             navigation.showModule(BuiltinCatalog.lyrics)
             try await picture("13-music-settings-light")
             visible("nearpane-lyrics-translation", "music-settings-present-while-stopped")
             try await picture("14-music-settings-compact-dark", size: .init(width: 740, height: 520), appearance: .darkAqua)
             navigation.showModule(BuiltinCatalog.memo)
             try await picture("15-notebook-library")
+            visible("notebook-show-search", "notebook-compact-search-entry")
+            try await picture("15-notebook-library-compact-dark", size: .init(width: 740, height: 520), appearance: .darkAqua)
             check("notebook-opens-its-content", navigation.selectedPageIdentifier == "memoArchive",
                   "A module without dedicated preferences opens its existing content instead of an empty settings page.")
             navigation.showModule(BuiltinCatalog.tasks)
@@ -233,20 +325,26 @@ enum SettingsExperienceAcceptance {
                                 ("general", "settings-login-item")]
             for round in 1...2 {
                 for (page, content) in destinations {
+                    var observationTime = 0.0
                     let action = try await UnifiedWorkbenchAcceptance.performSettingsAction("settings-nav-" + page,
                         in: window, diagnostics: output, expecting: {
-                            navigation.selectedPageIdentifier == page && contentVisible(content)
+                            guard navigation.selectedPageIdentifier == page else { return false }
+                            let start = ProcessInfo.processInfo.systemUptime
+                            defer { observationTime += (ProcessInfo.processInfo.systemUptime - start) * 1000 }
+                            guard let identity = controlIdentity(content) else { return contentVisible(content) }
+                            return UnifiedWorkbenchAcceptance.hasVisibleSettingsControl(content,
+                                named: identity.titles, roles: identity.roles, in: window)
                         })
                     let responsive = action.actionDurationMilliseconds.map { $0 < 1000 } == true
                         && action.resultLatencyMilliseconds.map { $0 < 1000 } == true
                     checks.append(action.diagnostic.merging(["check": "responsive-navigation-\(round)-\(page)",
                         "passed": action.passed && responsive, "destination": page, "contentControl": content,
-                        "responseBudgetMilliseconds": 1000,
+                        "responseBudgetMilliseconds": 1000, "observationMilliseconds": observationTime,
                         "detail": "A real native navigation action reaches its rendered destination without a one-second stall. The raw timings describe this runner; they do not establish frame-rate performance on other Macs."]) { _, new in new })
                 }
             }
 
-            navigation.showModule(BuiltinCatalog.files)
+            navigation.showModule(BuiltinCatalog.screenshots)
             let page = navigation.selectedPageIdentifier
             let module = navigation.moduleID
             for _ in 0..<3 {
@@ -255,11 +353,17 @@ enum SettingsExperienceAcceptance {
             }
             window.performClose(nil)
             check("close-hides-window", !window.isVisible, "Native close completed.")
+            let reopenStarted = ContinuousClock().now
             let reopened = openMainWindow()
+            try await measureOpen("reopened-settings-page-usable", from: reopenStarted,
+                                  control: "settings-tray-duration", expectedContext: {
+                reopened === window && singleWindow() && navigation.selectedPageIdentifier == page
+                    && navigation.moduleID == module
+            })
             check("reopen-retains-context", reopened === window && window.isVisible && singleWindow()
                   && navigation.selectedPageIdentifier == page && navigation.moduleID == module,
-                  "Closing and reopening preserves the selected file settings page and the same window controller.")
-            try await picture("17-reopened-file-settings")
+                  "Closing and reopening preserves the selected screenshot settings page and the same window controller.")
+            try await picture("17-reopened-screenshot-settings")
             let noDeveloperNavigation = !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("settings-nav-diagnostics", in: window)
                 && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.desktop, in: window)
                 && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.voice, in: window)
@@ -283,14 +387,20 @@ enum SettingsExperienceAcceptance {
     private static func controlIdentity(_ identifier: String) -> (titles: [String], roles: Set<String>)? {
         let toggle: Set<String> = ["AXButton", "AXCheckBox", "AXSwitch"]
         switch identifier {
+        case "settings-nav-general": return (["通用"], ["AXButton", "AXRadioButton"])
+        case "screenshot-archive-select": return (["选择"], ["AXButton"])
+        case "screenshot-archive-select-all": return (["全选已载入"], ["AXButton"])
+        case "screenshot-archive-selection-done": return (["取消选择"], ["AXButton"])
+        case "screenshot-archive-search": return (["搜索截图"], ["AXTextField", "AXSearchField"])
+        case "notebook-show-search": return (["搜索记事本"], ["AXButton"])
         case "settings-login-item": return (["登录时打开 Nearpane"], toggle)
         case "settings-menu-bar-icon": return (["显示 Nearpane 图标"], toggle)
         case "nearpane-accent": return (["强调色"], ["AXPopUpButton"])
-        case "sidebar-position": return (["停靠位置"], ["AXRadioGroup"])
+        case "sidebar-position": return (["停靠位置"], ["AXRadioGroup", "AXTabGroup"])
         case "sidebar-width": return (["侧栏宽度", "宽度"], ["AXSlider"])
-        case "np.fullscreen.enabled": return (["显示小竖栏"], toggle)
-        case "settings-tray-mode": return (["默认截图方式"], ["AXPopUpButton"])
-        case "settings-tray-duration", "settings-file-duration": return (["自动收起"], ["AXPopUpButton"])
+        case "np.fullscreen.enabled": return (["全屏时显示纵向按钮板"], toggle)
+        case "settings-tray-default-capture": return (["默认截图方式"], ["AXPopUpButton"])
+        case "settings-tray-duration": return (["截图在侧栏的显示时长"], ["AXPopUpButton"])
         case "nearpane-lyrics-translation": return (["显示翻译"], toggle)
         default: return nil
         }

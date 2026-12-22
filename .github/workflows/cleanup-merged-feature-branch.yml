@@ -1,6 +1,7 @@
 name: Clean up merged feature branches
 on:
-  pull_request_target:
+  pull_request:
+    branches: [main]
     types: [closed]
 permissions:
   contents: write

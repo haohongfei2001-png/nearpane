@@ -100,6 +100,9 @@ import Testing
         _ = await entered.next()
         try await registry.setEnabled("b", true)
         try registry.move("a", by: 1)
+        let savedDuringValidation = registry.preferences
+        #expect(savedDuringValidation.filter(\.enabled).map(\.id) == ["b"])
+        #expect(registry.states["a"] == .enabling)
         gate.finish(false)
         await #expect(throws: RegistryError.notInstalled) { try await start.value }
         #expect(registry.preferences.first(where: { $0.id == "a" })?.enabled == false)

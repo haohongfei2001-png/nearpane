@@ -4,11 +4,17 @@
 +    // Only this store's executing inputs retain local media. A historical
 +    // UNKNOWN is an audit result, not a live file lease after restart.
 +    private var activeMediaInputs: [UUID: UUID] = [:]
-@@ -98,0 +102,21 @@
+@@ -47,0 +51,2 @@
++    /// Maintenance may reconcile a file movement. A deliberately detached
++    /// record has no move to reconcile, even if its previous path is reused.
+@@ -49 +54 @@
+-        try database.rows("SELECT \(assetColumns) FROM assets WHERE id IN (SELECT asset_id FROM retired_media)").map(decodeAsset)
++        try database.rows("SELECT \(assetColumns) FROM assets WHERE id IN (SELECT asset_id FROM retired_media WHERE batch NOT GLOB 'index-only:*')").map(decodeAsset)
+@@ -98,0 +104,51 @@
 +    /// Only an explicit archive action retires a currently visible capture.
 +    /// Keep immutable media/operation history; the caller moves only our copy
 +    /// into Trash, then normal interrupted-move recovery can reinstate it.
-+    public func retireUserSelectedMedia(_ id: UUID, revision: Int64, batch: UUID) throws {
++    public func retireUserSelectedMedia(_ id: UUID, revision: Int64, batch: UUID, indexOnly: Bool = false) throws {
 +        try database.transaction {
 +            guard !selectionReservations.contains(id), trayReservations[id] == nil,
 +                  !activeMediaInputs.values.contains(id),
@@ -19,23 +25,53 @@
 +            if mode == .production, try database.rows("PRAGMA user_version").first?.first == "4" {
 +                try database.execute("PRAGMA user_version = 5")
 +            }
-+            try database.execute("INSERT INTO retired_media(asset_id,batch) VALUES(?,?)", [id.uuidString, batch.uuidString])
++            // Commit intent and retirement atomically. Existing UUID batches
++            // still identify moves and keep their interrupted-move recovery.
++            let marker = (indexOnly ? "index-only:" : "user-move:") + batch.uuidString
++            try database.execute("INSERT INTO retired_media(asset_id,batch) VALUES(?,?)", [id.uuidString, marker])
 +            // The original visibility remains recoverable if a move fails or
 +            // the user later restores the file. Fence all stale pointer leases.
 +            try database.execute("UPDATE assets SET visibility_revision=visibility_revision+1 WHERE id=?", [id.uuidString])
 +        }
 +    }
 +
-@@ -117 +141 @@
++    /// Automatic retention may still display an unresolved transfer. An
++    /// explicit dismissal removes just that reference, not its receipt.
++    public func dismissRetiredMediaFromHistory(_ id: UUID, batch: UUID) throws {
++        try database.transaction {
++            guard try isRetiredMedia(id) else { throw RiftletError.invalidTransition }
++            guard try !database.rows(historyProjectionSQL + " WHERE a.id=? AND " + historyVisibility,
++                                     [id.uuidString]).isEmpty else { return }
++            guard !selectionReservations.contains(id), trayReservations[id] == nil,
++                  !activeMediaInputs.values.contains(id) else { throw RiftletError.invalidTransition }
++            try database.execute("UPDATE retired_media SET batch=? WHERE asset_id=?",
++                                 ["index-only:" + batch.uuidString, id.uuidString])
++            try database.execute("UPDATE assets SET visibility_revision=visibility_revision+1 WHERE id=?", [id.uuidString])
++        }
++    }
++
++    /// The original changed between admission and the final move check.
++    /// Never redirect a newer retirement, even for the same asset.
++    public func markRetiredIndexOnly(_ id: UUID, batch: UUID) throws {
++        try database.transaction {
++            let marker = "index-only:" + batch.uuidString
++            try database.execute("UPDATE retired_media SET batch=? WHERE asset_id=? AND batch=?",
++                                 [marker, id.uuidString, "user-move:" + batch.uuidString])
++            guard try !database.rows("SELECT 1 FROM retired_media WHERE asset_id=? AND batch=?",
++                                     [id.uuidString, marker]).isEmpty else { throw RiftletError.invalidTransition }
++        }
++    }
++
+@@ -117 +173 @@
 -        let filter = includeUsed ? "WHERE id NOT IN (SELECT asset_id FROM retired_media)" : "WHERE visibility='visible'"
 +        let filter = "WHERE id NOT IN (SELECT asset_id FROM retired_media)" + (includeUsed ? "" : " AND visibility='visible'")
-@@ -137 +161 @@
+@@ -137 +193 @@
 -    public func beginTraySelection(assetID: UUID, expectedRevision: Int64, fromHistory: Bool) throws -> TraySelection {
 +    public func beginTraySelection(assetID: UUID, expectedRevision: Int64, fromHistory: Bool, entireWarehouse: Bool = false) throws -> TraySelection {
-@@ -148 +172 @@
+@@ -148 +204 @@
 -            let requiredPredecessor = !fromHistory && original?.phase.isUnresolved == true ? original?.id : nil
 +            let requiredPredecessor = !entireWarehouse && !fromHistory && original?.phase.isUnresolved == true ? original?.id : nil
-@@ -150,4 +174,13 @@
+@@ -150,4 +206,13 @@
 -                guard expectedRevision == record.visibilityRevision,
 -                      try !database.rows("SELECT 1 WHERE ? IN (SELECT id FROM assets WHERE " + recentTrayPredicate + ")",
 -                                         [assetID.uuidString, String(Self.trayHistoryCapacity)]).isEmpty else {
@@ -53,9 +89,7 @@
 +                                             [assetID.uuidString, String(Self.trayHistoryCapacity)]).isEmpty else {
 +                        throw RiftletError.invalidTransition
 +                    }
-@@ -167,0 +201,14 @@
-+    }
-+
+@@ -169,0 +235,14 @@
 +    /// A target/preflight failure before prepare has not submitted any input.
 +    /// Restore only this still-reserved default tile, without renewing its age.
 +    @discardableResult
@@ -68,34 +102,45 @@
 +            try setVisibility(record, .visible, reason: .userRestored, touch: false)
 +            return true
 +        }
-@@ -306,0 +354 @@
++    }
++
+@@ -222,0 +302,3 @@
++    // Automatic retention can leave a pending attachment decision. An
++    // explicit removal hides it without destroying its receipts or changing
++    // the target app. Legacy automatic batches retain their recovery path.
+@@ -225 +307,3 @@
+-         (a.status='unknown' AND h.operation_id IS NULL AND s.operation_id IS NOT NULL))
++         (a.status='unknown' AND h.operation_id IS NULL AND s.operation_id IS NOT NULL
++          AND NOT EXISTS (SELECT 1 FROM retired_media r WHERE r.asset_id=a.id
++                          AND (r.batch GLOB 'user-move:*' OR r.batch GLOB 'index-only:*'))))
+@@ -306,0 +391 @@
 +            guard try !isRetiredMedia(id) else { throw RiftletError.invalidTransition }
-@@ -556,0 +605,4 @@
+@@ -556,0 +642,4 @@
 +            if let traySelection, !traySelection.fromHistory {
 +                // The original importedAt remains the display deadline authority.
 +                try saveCheckpoint(Data([1]), for: "nearpane-selection-display-v1:" + id.uuidString)
 +            }
-@@ -680 +732,2 @@
+@@ -680 +769,2 @@
 -        guard op.phase == .prepared, let record = try asset(id: op.assetID), record.activeOperationID == id else {
 +        guard op.phase == .prepared, let record = try asset(id: op.assetID), record.activeOperationID == id,
 +              try !isRetiredMedia(record.id) else {
-@@ -711,0 +765 @@
+@@ -711,0 +802 @@
 +            self.activeMediaInputs[op.id] = op.assetID
-@@ -739,0 +794 @@
+@@ -739,0 +831 @@
 +            activeMediaInputs.removeValue(forKey: operationID)
-@@ -759,0 +815 @@
+@@ -759,0 +852 @@
 +            activeMediaInputs.removeValue(forKey: op.id)
-@@ -788,0 +845 @@
+@@ -788,0 +882 @@
 +            try restoreFailedSelectionDisplay(op)
-@@ -805,0 +863 @@
+@@ -805,0 +900 @@
 +            try restoreFailedSelectionDisplay(op)
-@@ -1059,0 +1118 @@
+@@ -1059,0 +1155 @@
 +            if phase == .failed { try restoreFailedSelectionDisplay(op) }
-@@ -1171,0 +1231 @@
+@@ -1171,0 +1268 @@
 +                try restoreFailedSelectionDisplay(op)
-@@ -1186,0 +1247 @@
+@@ -1186,0 +1284 @@
 +                    try restoreFailedSelectionDisplay(op)
-@@ -1249,0 +1311,8 @@
+@@ -1249,0 +1348,8 @@
 +    }
 +
 +    private func restoreFailedSelectionDisplay(_ op: TransferOperation) throws {

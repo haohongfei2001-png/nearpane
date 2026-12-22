@@ -124,8 +124,12 @@ import SaytileKit
         defer { native.stop() }
         window.orderOut(nil)
         if ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] == session.directory.lastPathComponent {
+            #if NEARPANE_LEGACY_FILES
             try await SidebarPressureAcceptance.run(native: native, session: session, host: host, modules: modules, output: output)
             return
+            #else
+            throw Failure("The requested legacy file-board pressure scenario requires the retired file board.")
+            #endif
         }
         guard native.seedNotes() else { throw Failure("The isolated notebook fixture could not be saved.") }
         var pictures: [[String: Any]] = []

@@ -17,7 +17,7 @@ import Testing
                 }
             }
         }
-        #expect(IndependentStageModuleAcceptance.moduleIDs == [BuiltinCatalog.screenshots, BuiltinCatalog.files,
+        #expect(IndependentStageModuleAcceptance.moduleIDs == [BuiltinCatalog.screenshots,
             BuiltinCatalog.lyrics, BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.desktop])
         #expect(!IndependentStageModuleAcceptance.moduleIDs.contains(BuiltinCatalog.voice))
     }

@@ -4,7 +4,7 @@ import NearpaneCore
 /// Small companion check inside the existing, isolated full-Host R4 run.
 /// The ordinary adapters stay live throughout the original window operations.
 @MainActor final class IndependentStageModuleAcceptance {
-    static let moduleIDs: Set<String> = [BuiltinCatalog.screenshots, BuiltinCatalog.files,
+    static let moduleIDs: Set<String> = [BuiltinCatalog.screenshots,
         BuiltinCatalog.lyrics, BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.desktop]
     static var completeBuild: Bool {
         #if canImport(NearpaneVoice) && canImport(NearpaneTray) && canImport(NearpaneLyricsModule)
@@ -54,10 +54,10 @@ import NearpaneCore
         #if canImport(NearpaneVoice) && canImport(NearpaneTray) && canImport(NearpaneLyricsModule)
         let lyrics = modules.lyrics
         let live = modules.tray.active && modules.tray.connected && !modules.tray.connecting &&
-            modules.fileTray.active && lyrics?.requested == true && lyrics?.module.isPresented == true &&
+            lyrics?.requested == true && lyrics?.module.isPresented == true &&
             lyrics?.module.model.ownsSession == true && modules.notebook.readable && !modules.notebook.hasUnsavedChanges
         row["screenshotConnected"] = modules.tray.connected
-        row["fileBoardActive"] = modules.fileTray.active
+        row["retiredFileBoardAbsent"] = states[BuiltinCatalog.files] == nil && host.registry.states[BuiltinCatalog.files] == nil
         row["musicOwnsSession"] = lyrics?.module.model.ownsSession ?? false
         row["musicStatus"] = lyrics?.status ?? "unavailable"
         row["musicPresentedHeight"] = lyrics?.height ?? 0
@@ -160,7 +160,7 @@ import NearpaneCore
             host.registry.states[$0] == .disabled && host.bus.moduleSnapshots[$0] == nil
         }
         #if canImport(NearpaneVoice) && canImport(NearpaneTray) && canImport(NearpaneLyricsModule)
-        stopped = stopped && !modules.tray.active && !modules.tray.connected && !modules.fileTray.active &&
+        stopped = stopped && !modules.tray.active && !modules.tray.connected &&
             modules.lyrics?.requested == false && modules.lyrics?.module.isPresented == false &&
             modules.lyrics?.module.model.ownsSession == false && !modules.notebook.isUsingBoard && !modules.notebook.isUsingTasksBoard
         #endif

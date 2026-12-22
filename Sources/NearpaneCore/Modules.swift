@@ -31,6 +31,7 @@ public enum BuiltinCatalog {
     public static let voice = "com.holdsnow.nearpane.saytile"
     public static let screenshots = "com.holdsnow.nearpane.riftlet"
     public static let desktop = "com.holdsnow.nearpane.desktop"
+    /// Retired preference identity only. Do not register a board or access historical media.
     public static let files = "com.holdsnow.nearpane.files"
     /// Keep the existing notebook identity and every saved placement preference.
     public static let memo = "com.holdsnow.nearpane.memo"
@@ -38,14 +39,13 @@ public enum BuiltinCatalog {
     public static let tasks = "com.holdsnow.nearpane.tasks"
     public static let lyrics = "com.holdsnow.nearpane.lyrictile"
     /// Non-Spaces content that can also participate in the primary tool surface.
-    public static let sidebarTools = [voice, screenshots, files, lyrics, memo, tasks, clock]
+    public static let sidebarTools = [voice, screenshots, lyrics, memo, tasks, clock]
     public static let notes = "com.holdsnow.nearpane.notes-sample"
     public static let clock = "com.holdsnow.nearpane.clock-sample"
     public static let calendar = "com.holdsnow.nearpane.calendar-sample"
     public static let manifests: [ModuleManifest] = [
         .init(id: voice, name: "Saytile", symbol: "mic", kind: .core, actions: [:]),
         .init(id: screenshots, name: "截图板", symbol: "photo", kind: .core, actions: [:]),
-        .init(id: files, name: "文件板", symbol: "doc.on.doc", actions: [:]),
         .init(id: lyrics, name: "LyricTile", symbol: "music.note", actions: [:]),
         .init(id: memo, name: "记事本", symbol: "note.text", actions: [:]),
         .init(id: tasks, name: "待办板", symbol: "checklist", actions: [:]),
@@ -137,7 +137,8 @@ public final class ModuleRegistry {
             let enabled = defaultEnabled.map { defaults in saved.isEmpty && defaults.contains(manifest.id) }
                 ?? (manifest.kind == .core || (saved.isEmpty && manifest.id == BuiltinCatalog.memo))
             // An added catalog entry must not replace an existing shortcut on
-            // upgrade. A new profile chooses its first four enabled defaults.
+            // upgrade. A new profile saves four preferred shortcuts for larger
+            // catalogs; up to five available domains are all directly visible.
             return ModulePreference(id: manifest.id, enabled: enabled, pinned: saved.isEmpty)
         }
         let known = Set(catalog.map(\.id))
@@ -180,15 +181,18 @@ public final class ModuleRegistry {
     }
 
     /// Favorites change as one in-memory edit and are persisted by the host once.
-    /// Choosing a fifth favorite replaces the last shortcut, without changing
-    /// module order, enablement, runtime instances or saved module content.
+    /// For boards with more than five domains, choosing a fifth saved favorite
+    /// replaces the last shortcut without changing order, lifecycle or content.
+    /// The direct-entry presentation never writes these saved choices.
     public func setFavorite(_ id: String, _ favorite: Bool) throws {
         guard let index = preferences.firstIndex(where: { $0.id == id }) else { throw RegistryError.unknownModule }
+        guard DualSurfacePolicy.hasButton(id) else { throw RegistryError.unsupportedAction }
         var next = DualSurfacePolicy.normalizedFavorites(preferences)
+        let pinned: (ModulePreference) -> Bool = { $0.pinned && DualSurfacePolicy.hasButton($0.id) }
         if favorite, !next[index].pinned,
-           next.filter(\.pinned).count >= DualSurfacePolicy.favoriteLimit {
-            let replacement = next.lastIndex(where: { $0.pinned && !$0.enabled })
-                ?? next.lastIndex(where: \.pinned)
+           next.filter(pinned).count >= DualSurfacePolicy.favoriteLimit {
+            let replacement = next.lastIndex(where: { pinned($0) && !$0.enabled })
+                ?? next.lastIndex(where: pinned)
             if let replacement { next[replacement].pinned = false }
         }
         next[index].pinned = favorite
@@ -301,7 +305,8 @@ public final class ModuleRegistry {
                 previousState: states[id] ?? .available,
                 validation: Task { await validate(id) })
             pendingStarts[id] = request
-            preferences[index].enabled = true
+            // Validation is a transient UI state. Concurrent reordering,
+            // enabling another module or quitting must only save committed intent.
             states[id] = .enabling
         }
         let allowed = await request.validation.value
@@ -320,6 +325,7 @@ public final class ModuleRegistry {
             if Task.isCancelled { throw CancellationError() }
             throw RegistryError.notInstalled
         }
+        preferences[currentIndex].enabled = true
         startValidated(id)
     }
 

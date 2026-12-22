@@ -926,7 +926,7 @@ import Security
             }
             if let edge = pressureEdge {
                 guard let cohort, let first = groupIDs[targets[0].window.number] else { throw Failure(reason:"pressureOriginalCohortRequired") }
-                #if canImport(NearpaneTray)
+                #if NEARPANE_LEGACY_FILES && canImport(NearpaneTray)
                 let checkpoint = SignedSidebarGeometry(cohort)
                 let dir = cohort.grant.request.root.appendingPathComponent("file-board-inputs", isDirectory:true)
                 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories:false, attributes:[.posixPermissions:0o700])

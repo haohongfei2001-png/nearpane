@@ -16,4 +16,4 @@ python3 scripts/acceptance/native-spaces/p4-wordbook-recovery.py "$KIT" "$OUTPUT
 
 夹具在正式 Host 正常退出后获得同一个 writer.lock，以排他方式发布新文件。随后两次由 Launch Services 正常打开正式 Host，分别复核运行签名、PID 和出生时间、同一代际与私有锁、磁盘文件摘要，以及真实进程自己的 `wordReopened` 日志。设置页必须在同一可见窗口的同一行连续两次显示准确的词和释义。各进程的磁盘、日志与可见层收据分别保存在 `result.json` 的 `hostReads`。最后保留持有外层原隔离代际的正式 Host，供外层统一恢复日常配置。
 
-本次编译及离线测试通过。正式安装版恢复状态等待实机收据。[离线记录](offline.json)
+本次编译及离线测试通过。正式安装版恢复状态等待实机收据。[离线记录](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/native-spaces/5.22-p4/seeded-existing-entry/offline.json)

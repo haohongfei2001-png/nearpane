@@ -9,7 +9,7 @@
 3. 将通过准入的逐窗驱动接入写前日志、真实输入世代及生产侧栏。首次隐藏前展示明确启用确认。单窗卡及组合卡空白区域激活整组，组内选择再精确聚焦；离场卡须使用带身份和生命周期的受控历史资料。用真实的双窗组合复测离场、还原及旁窗保持。
 4. 在同一安装品上完成单次完整合同，随后 10 次、50 次，覆盖用户中断、崩溃后确认恢复、原生 Space 变化与两块物理显示器。每阶段独立记录结果。已有普通选窗 10/10 只计其原合同。
 
-源码入口、冻结的失败样本和回滚位置见[窗口隔离专项](../verification/stage-groups/5.22-90/isolation/RESULTS.md)。以下 SG0–SG6 为持续产品路线，历史 Native Spaces 写任务继续归档。
+源码入口、冻结的失败样本和回滚位置见[窗口隔离专项](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/stage-groups/5.22-90/isolation/RESULTS.md)。以下 SG0–SG6 为持续产品路线，历史 Native Spaces 写任务继续归档。
 
 5.22（90）沿 PR #15 增量开发。文档、代码、实机结果按阶段提交；R4 设计、Riftlet/Saytile 资料和已登记的签名回退包继续沿用。所有阶段区分源码实现、隔离 WindowServer、正式安装版和设备覆盖。
 
@@ -25,4 +25,4 @@
 
 P0/P1 的命名只在这份新路线中使用。旧 Dock 手势、原生迁窗和原生选择菜单为 OUT_OF_SCOPE。先交付无原生写的路径与独立目录，P1 从旧停车失败中提取旁窗保护用例。只有完成目标系统版本的真实窗口资格验证，才能向该环境开放物理切组。各阶段的正式判定见[验收合同](../native-spaces/ACCEPTANCE.md)，代码归属见[模块路径图](IMPLEMENTATION-PATH-MAP.md)。
 
-首批交付已完成生产写入口退役、持久组目录和跨应用单窗显示/还原资格试验。后续先在正式隔离安装中复核目录重开与绑定，再接入 P1 写前日志、逐窗可见性和用户输入仲裁。P1 以生产侧栏完整往返和故障补偿为门槛。 [当前验收明细](../verification/stage-groups/5.22-90/RESULTS.md)
+首批交付已完成生产写入口退役、持久组目录和跨应用单窗显示/还原资格试验。后续先在正式隔离安装中复核目录重开与绑定，再接入 P1 写前日志、逐窗可见性和用户输入仲裁。P1 以生产侧栏完整往返和故障补偿为门槛。 [当前验收明细](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/stage-groups/5.22-90/RESULTS.md)

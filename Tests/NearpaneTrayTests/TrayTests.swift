@@ -3,31 +3,30 @@ import Testing
 @testable import NearpaneTray
 
 struct TrayLayoutTests {
-    @Test func collapsingTrayRetainsCellAndMenuGeometryAndOnlyChangesAccessibleViewport() {
-        for horizontal in [false, true] {
-            let natural = CGSize(width: horizontal ? 111 : 240, height: 144)
-            let closed = CGSize(width: horizontal ? 80 : 240, height: 76)
-            let full = TrayBoardViewport(size: natural, naturalRows: 2, horizontal: horizontal, settings: .init())
-            let compact = TrayBoardViewport(size: closed, naturalRows: 2, horizontal: horizontal, settings: .init())
-            let restored = TrayBoardViewport(size: natural, naturalRows: 2, horizontal: horizontal, settings: .init())
-            #expect(full.cell == compact.cell && compact.cell == restored.cell)
-            #expect(full.naturalSize == compact.naturalSize && compact.naturalSize == restored.naturalSize)
-            #expect(!full.overflows && compact.overflows && !restored.overflows)
-            #expect(full.columns == (horizontal ? 1 : 2) && compact.visibleRows == 1)
-            #expect(full.cell == CGSize(width: horizontal ? 99 : 111, height: 63))
-            #expect(TrayCaptureMenuLayout(cell: full.cell, count: 4).itemSize
-                    == TrayCaptureMenuLayout(cell: compact.cell, count: 4).itemSize)
-        }
+    @Test func batchRecoveryKeepsTheNewestEligibleOriginalsAndDoesNotRefillFromExpiredHistory() {
+        let history = (0..<10_000).map { _ in UUID() }
+        let newest = history[9_999]
+        var sequence = TraySequence()
+        sequence.update(chronology: history, eligible: [newest])
+        let eligible: Set<UUID> = [history[3], history[9_990], history[9_991], history[9_995], newest]
+        sequence.retainAfterFailures(Set(history.dropLast()), chronology: history, eligible: eligible)
+        #expect(sequence.defaultIDs == [history[9_990], history[9_991], history[9_995], newest])
+        #expect(sequence.displayOrder(chronology: history) == history)
+        sequence.update(chronology: history, eligible: [newest])
+        sequence.retainAfterFailures([history[3]], chronology: history, eligible: [newest])
+        #expect(sequence.defaultIDs == [newest])
     }
 
     @Test func captureModesKeepUsableTargetsInBothPressuredBoardDirections() {
-        // Direction changes column count, not the size of capture controls.
-        let boards: [(CGSize, Bool)] = [(.init(width: 111, height: 192), true),
-                                        (.init(width: 111, height: 160), true),
-                                        (.init(width: 220, height: 76), false),
-                                        (.init(width: 240, height: 76), false)]
-        for (size, horizontal) in boards {
-            let cell = TrayBoardViewport(size: size, naturalRows: 2, horizontal: horizontal, settings: .init()).cell
+        // The real two-column tray leaves 6pt outside and between cells. At
+        // minimum horizontal width, four actions in one cell were only 17pt
+        // wide. The vertical minimum instead has width but little height.
+        let boards: [CGSize] = [.init(width: 160, height: 192),
+                                .init(width: 216, height: 160),
+                                .init(width: 220, height: 76),
+                                .init(width: 240, height: 76)]
+        for board in boards {
+            let cell = CGSize(width: (board.width - 18) / 2, height: (board.height - 18) / 2)
             let menu = TrayCaptureMenuLayout(cell: cell, count: TrayCapture.menuCases.count)
             #expect(menu.itemSize.width >= 24)
             #expect(menu.itemSize.height >= 26)

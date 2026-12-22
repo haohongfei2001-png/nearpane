@@ -1,0 +1,49 @@
+{
+  "assets": [
+    {
+      "bytes": 31155234,
+      "id": 896151060,
+      "name": "Nearpane-0.0.15-136-arm64.dmg",
+      "sha256": "e23d85486e8abd1f7675369390fb5bc5d97cd9f23ae339465c7d8254a9bd5f9c"
+    },
+    {
+      "bytes": 26970736,
+      "id": 896151061,
+      "name": "Nearpane-0.0.15-136-arm64.zip",
+      "sha256": "009daa09859ecd0a15dcf77dd9ffecba84decb5e54a4504a2fc38d610ed742a7"
+    }
+  ],
+  "build": 136,
+  "publishedAt": "2026-12-17T14:49:11Z",
+  "releaseID": 486483041,
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.15",
+  "sourceRevision": "d80275188a53067c27cdc23252908cd3d6a4cab9",
+  "tag": "nearpane-v0.0.15",
+  "version": "0.0.15",
+  "productionFeed": {
+    "url": "https://nearpane.com/updates/nearpane/appcast.xml",
+    "sha256": "dfdcd65ce782ea21e4dfbf32c39918beaca9b261a445fa32ce6b3a9beed43d5c"
+  },
+  "verification": {
+    "executableSHA256": "f0e88b80ec15010c1f107c860127a3005b22dcd6a51a034297b838b1267ac106",
+    "productionDMGAndFeed": {
+      "result": "PASS",
+      "run": 50080326634
+    },
+    "sparkle": {
+      "toBuild": 136,
+      "productionHTTPS": {
+        "immediateInstallAndAutomaticRelaunch": {
+          "result": "PASS",
+          "source": "VERIFIED.md"
+        }
+      },
+      "isolated": {
+        "automaticDownloadOrdinaryQuitAndManualReopen": {
+          "result": "PASS",
+          "run": 50074174019
+        }
+      }
+    }
+  }
+}

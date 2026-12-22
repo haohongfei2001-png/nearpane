@@ -49,8 +49,8 @@ rediscoveries. The helper therefore does not issue AXPress. This is an observed
 accessibility-identity/readback problem during discovery; it does not establish
 the cause of the view update or justify acting on the changed element.
 
-The unmodified [external helper receipt](fast/r4-press-5824f825-3175-44db-816a-5161a37b2d91.result.json)
-and [product receipt](fast/product-result.json) preserve the before/after
+The unmodified [external helper receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-5a1cfbc6-latency/fast/r4-press-5824f825-3175-44db-816a-5161a37b2d91.result.json)
+and [product receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-5a1cfbc6-latency/fast/product-result.json) preserve the before/after
 fields. There is no group job or worker witness to time in this lane.
 
 The new shutdown trace has `released=true`, duration 7.865 ms, followed by
@@ -89,9 +89,9 @@ Twenty witness durations sum to 4541.218 ms; opening/closing directory phases
 sum to 3803.234 ms, approximately 83.75%. Binding sums to 243.025 ms. The first
 witness is 521.747 ms with 163.668 ms binding. The 18th and 19th read intervals
 overlap, so summed durations must not be equated with elapsed wall time. See
-[the original full log](full/product.stderr.log),
-[the product receipt](full/product-result.json), and
-[the derived timing summary](full/latency-summary.json).
+[the original full log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-5a1cfbc6-latency/full/product.stderr.log),
+[the product receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-5a1cfbc6-latency/full/product-result.json), and
+[the derived timing summary](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-5a1cfbc6-latency/full/latency-summary.json).
 
 Shutdown releases successfully in 1.612 ms and independently confirms all
 three original windows visible on home 12 in two complete reads. Product,
@@ -103,7 +103,7 @@ workflow archive; sampler receipts are preserved in this compact set.
 ## Provenance and limits
 
 All copied JSON, logs and samples are byte-for-byte artifact entries.
-[provenance.json](provenance.json) lists original paths, sizes and SHA-256 values.
+[provenance.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-5a1cfbc6-latency/provenance.json) lists original paths, sizes and SHA-256 values.
 No archive, binary or candidate ZIP is retained in this compact directory.
 
 | Artifact | ID | ZIP bytes | ZIP SHA-256 |

@@ -164,6 +164,7 @@ public enum LyricDomain {
         }
     }
     public struct UserTimingAdjustment: Hashable, Codable, Sendable {
+        public static let allowedAdvanceMS: ClosedRange<Int64> = -10_000...10_000
         public let recordingFingerprint: String
         public let documentContentHash: String
         public let userAdvanceMS: Int64
@@ -226,6 +227,7 @@ public enum LyricDomain {
         public let source: SourceProvenance
         public let originalFormat: Format
         public let timingLevel: TimingLevel
+        public var supportsTimingAdjustment: Bool { !instrumental && timingLevel != .none }
         public let sourceTiming: SourceTiming
         public let lanes: [Lane]
         public let instrumental: Bool

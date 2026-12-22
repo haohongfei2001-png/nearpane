@@ -6,15 +6,15 @@
 
 ## 2026-11-23 · 原生 StageGroup
 
-5.22（90）的私有签名候选为 `4701693`，14 个可执行文件已独立核对加固签名和安全时间戳，Gatekeeper 判定未公证。唯一实机安装仍为 `bec6cb2`。本轮已复核四项 Host 权限、配置和零活动租约，并完成六项回滚资料的备份核对。Swift Host 持有产品事务，Rust 的 Corner、Spaces 各自等待正式单窗输入与恢复验收，生产合格后端为 0/2。[当前工程收据与恢复入口](window-engine/product-integration-20261123/STATUS.md) · [私有候选签名](window-engine/product-integration-20261123/signed-candidate.json) · [安装版备份](window-engine/product-integration-20261123/rollback-backup.json)
+5.22（90）的私有签名候选为 `4701693`，14 个可执行文件已独立核对加固签名和安全时间戳，Gatekeeper 判定未公证。唯一实机安装仍为 `bec6cb2`。本轮已复核四项 Host 权限、配置和零活动租约，并完成六项回滚资料的备份核对。Swift Host 持有产品事务，Rust 的 Corner、Spaces 各自等待正式单窗输入与恢复验收，生产合格后端为 0/2。[当前工程收据与恢复入口](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/window-engine/product-integration-20261123/STATUS.md) · [私有候选签名](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/window-engine/product-integration-20261123/signed-candidate.json) · [安装版备份](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/window-engine/product-integration-20261123/rollback-backup.json)
 
 ## 此前的安装记录
 
-**5.22（90），源码 `365fdc4`。** 无可列窗口时工具下方留白。正式 Host 实测 0→2→0，窗口区三个状态均无独立桌面卡。原跨桌面能力继续逐项验收。[实测与签名候选](native-spaces/5.22-90-window-roster/RESULTS.md)
+**5.22（90），源码 `365fdc4`。** 无可列窗口时工具下方留白。正式 Host 实测 0→2→0，窗口区三个状态均无独立桌面卡。原跨桌面能力继续逐项验收。[实测与签名候选](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/native-spaces/5.22-90-window-roster/RESULTS.md)
 
-**此前的 5.22（90），源码 `0777130`。** 系统权限在同签名换装后保留，正式安装版与隔离资料在单台物理 Mac 实测，核心验收保持 PARTIAL，候选仅在 Draft PR #15 内提供。[逐项结果、媒体与候选](native-spaces/5.22-90-installed-contract/RESULTS.md)
+**此前的 5.22（90），源码 `0777130`。** 系统权限在同签名换装后保留，正式安装版与隔离资料在单台物理 Mac 实测，核心验收保持 PARTIAL，候选仅在 Draft PR #15 内提供。[逐项结果、媒体与候选](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/native-spaces/5.22-90-installed-contract/RESULTS.md)
 
-**先前安装版 5.22（91）**　已实测签名候选从 90 原位升级至 91，应用及七个权限助手的签名要求均连续。设备控制和录屏待系统放行，精确选窗、桌面切换和迁移仍待验。[91 升级与权限实测](native-spaces/5.22-91-permissions/RESULTS.md) · [R4 视觉与工具实测](native-spaces/5.22-90-r4/RESULTS.md)
+**先前安装版 5.22（91）**　已实测签名候选从 90 原位升级至 91，应用及七个权限助手的签名要求均连续。设备控制和录屏待系统放行，精确选窗、桌面切换和迁移仍待验。[91 升级与权限实测](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/native-spaces/5.22-91-permissions/RESULTS.md) · [R4 视觉与工具实测](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/native-spaces/5.22-90-r4/RESULTS.md)
 
 **历史安装版 5.21（86）**　窗口清单、取图、精确选窗仍为 PARTIAL。已修复权限复查使用旧读数、慢应用挤占查询时间、快速重复选择丢失，以及台前调度丢弃已确认完整帧的问题。正式安装版系统权限仍因签名记录失配而被拒，现场 6 扇普通窗口中显示 0 扇，确认切换 0 次。[86 安装与实测](https://github.com/haohongfei2001-png/nearpane/blob/ff33373b16abfa98acc3c01844b5ee0e8cfb5a5f/engineering/verification/native-spaces/5.21-86-window-recovery/RESULTS.md)
 

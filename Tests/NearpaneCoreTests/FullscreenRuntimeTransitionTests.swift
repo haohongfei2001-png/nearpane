@@ -19,6 +19,33 @@ struct FullscreenRuntimeTransitionTests {
         return state
     }
 
+    @Test func activeAppPresentationCanOpenTheRailWithoutMakingAWindowWitness() {
+        var state = FullscreenTransitionCoordinator()
+        state.setAppPresentationOnly(true)
+        #expect(state.presentsOwnTools && !state.toolsOpen)
+        #expect(state.phase == .ordinary && state.displayedWindow == nil && !state.permitsTool(at: 100))
+        state.openOwnTools()
+        let generation = state.selectionGeneration
+        state.observe(nil, uptime: 101)
+        state.setAppPresentationOnly(true)
+        #expect(state.toolsOpen && state.selectionGeneration == generation)
+        state.setAppPresentationOnly(false)
+        #expect(!state.toolsOpen && !state.presentsOwnTools && state.selectionGeneration != generation)
+        #expect(state.origin == nil && state.returnEvidence == .none)
+
+        state.setAppPresentationOnly(true)
+        state.openOwnTools()
+        state.invalidatePresentation()
+        #expect(!state.presentsOwnTools && !state.toolsOpen)
+        state.setAppPresentationOnly(true)
+        state.openOwnTools()
+        state.observe(sample(1, .native(window: window)), uptime: 102)
+        state.setAppPresentationOnly(false)
+        #expect(state.toolsOpen && state.phase == .native && state.permitsTool(at: 103))
+        state.observe(sample(2, .ordinary(workspace: source), members: [window]), uptime: 104)
+        #expect(!state.presentsOwnTools && state.returnEvidence == .unconfirmedSource)
+    }
+
     @Test func unavailableFirstReadDoesNotSuppressOrdinaryToolsOrReleaseKnownFullscreen() {
         var fresh = FullscreenTransitionCoordinator()
         let firstUnavailable = fresh.observe(nil, uptime: 100)

@@ -1,15 +1,15 @@
 import Foundation
 
 /// Signed product boundary. Downloadable modules and embedded Host modules are
-/// intentionally separate: notebook, file and task boards ship inside Nearpane.
+/// intentionally separate: notebook and task boards ship inside Nearpane.
 public enum PublicReleasePreset {
     public static let teamID = "ZB9D4T66QB"
     public static let downloadPage = URL(string: "https://nearpane.com/#download")!
 
     // The release tooling reads the same reviewed literals when freezing a candidate.
-    static let currentVersion = "0.0.9"
-    static let currentBuild = 129
-    public static let r4Build = 130
+    static let currentVersion = "0.0.19"
+    static let currentBuild = 140
+    public static let r4Build = 141
     public static let r4Version = "0.1.0"
 
     public static var isR4: Bool {
@@ -39,11 +39,16 @@ public enum PublicReleasePreset {
         return ids
     }
     static func hostModuleIDs(for build: Int) -> Set<String> {
-        moduleIDs(for: build).union([BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks])
+        moduleIDs(for: build).union([BuiltinCatalog.memo, BuiltinCatalog.tasks])
     }
     /// Only independently downloaded modules belong in the signed module catalog.
     public static var moduleIDs: Set<String> { moduleIDs(for: build) }
     /// Embedded capabilities are registered by the Host and are not installable packages.
+    static var hostModuleOrder: [String] {
+        var order = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.lyrics, BuiltinCatalog.tasks]
+        if isR4 { order.append(BuiltinCatalog.desktop) }
+        return order
+    }
     public static var hostModuleIDs: Set<String> { hostModuleIDs(for: build) }
     public static let initiallyEnabled: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.memo]
     public static var version: String { isR4 ? r4Version : (isFirstRelease ? "0.0.0" : currentVersion) }

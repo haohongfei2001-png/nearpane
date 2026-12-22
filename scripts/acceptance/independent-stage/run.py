@@ -14,13 +14,14 @@ import platform
 import re
 import shutil
 import subprocess
+import sys
 import time
 import uuid
 import xml.etree.ElementTree as ET
 
 import feedback_capture
 from build import build, ROOT
-from evaluate import split_inventory_records, split_inventory_status, split_navigation_status, host_split_observed, lifecycle_baseline_verified, original_windows_returned, LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
+from evaluate import full_run_passed, split_inventory_records, split_inventory_status, split_navigation_status, host_split_observed, lifecycle_baseline_verified, original_windows_returned, LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
 from host_crash import completed_profile, confirm_home_and_workers, full_product_handoff, independent_readback, profile_matches, readback_configuration, run_host_crash
 from mixed_measurement import measurement_home_layout, summarize_mixed
 from natural_sibling import ticket_proof, worker_focus_proof
@@ -2004,6 +2005,12 @@ def main():
                                or any(child.get("exit") != 0 for child in children))
             if env.get("NEARPANE_R4_RAPID_FIRST_WINDOW_CHANGE") == "1":
                 runtime_failed |= (runtime.get("productReceipt", {}).get("rapidFirstWindowChange", {}).get("status") != "OBSERVED")
+        elif a.product_scenario == "full":
+            if not full_run_passed(runtime):
+                print("Full R4 incomplete:", {k: runtime.get(k) for k in
+                      ("R4ProductPath", "sameProfileRestart", *SYSTEM_CHECKS)
+                      if k != "desktopGestures" and runtime.get(k) != "PASS"}, file=sys.stderr)
+                runtime_failed = True
         elif runtime.get("R4ProductPath") != "PASS":
             runtime_failed = True
     if a.product_scenario in ("nativeFullscreenControl", "nativeSplitControl", "nativeSplitSeries") and runtime.get(a.product_scenario) != "OBSERVED":

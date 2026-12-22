@@ -132,6 +132,58 @@ int main(int argc, const char **argv) { @autoreleasepool {
     }
     AXUIElementRef root = AXUIElementCreateApplication(pid);
     AXUIElementSetMessagingTimeout(root, 2);
+    if ([operation isEqual:@"ownedMenuChoice"]) {
+        // SwiftUI's transient native popup may be absent from AXWindows and
+        // the menu bar. Resolve an exact item from system AX hit-testing,
+        // restricted to the selected verified app and recorded anchor.
+        NSArray *anchor = request[@"anchor"];
+        NSString *title = request[@"title"];
+        if (anchor.count != 4 || !title.length) return 2;
+        CGFloat x = [anchor[0] doubleValue], y = [anchor[1] doubleValue];
+        CGFloat w = [anchor[2] doubleValue], h = [anchor[3] doubleValue];
+        if (!isfinite(x) || !isfinite(y) || w <= 0 || h <= 0 || w > 120 || h > 100) return 2;
+        AXUIElementRef system = AXUIElementCreateSystemWide();
+        AXUIElementSetMessagingTimeout(system, .3);
+        NSMutableArray *seen = [NSMutableArray new];
+        AXUIElementRef matched = NULL;
+        for (int dy = -88; dy <= 120 && !matched; dy += 8) {
+            for (int dx = -208; dx <= 208 && !matched; dx += 12) {
+                AXUIElementRef hit = NULL;
+                if (AXUIElementCopyElementAtPosition(system, x+w/2+dx, y+h/2+dy, &hit) != kAXErrorSuccess || !hit) continue;
+                id current = CFBridgingRelease(hit);
+                for (int depth=0; current && depth<9; depth++) {
+                    AXUIElementRef e = (__bridge AXUIElementRef)current;
+                    pid_t owner=0; AXUIElementGetPid(e,&owner);
+                    if(owner!=pid) break;
+                    NSString *role=attr(e,kAXRoleAttribute);
+                    if ([role isEqual:@"AXMenuItem"]) {
+                        NSString *name=attr(e,kAXTitleAttribute) ?: attr(e,kAXDescriptionAttribute) ?: @"";
+                        if (![seen containsObject:name]) [seen addObject:name];
+                        CGRect b;
+                        if ([name isEqual:title] && [attr(e,kAXEnabledAttribute) boolValue] &&
+                            rect(e,&b) && b.size.width>0 && b.size.height>0 &&
+                            hits(e,CGPointMake(CGRectGetMidX(b),CGRectGetMidY(b)))) {
+                            matched=(AXUIElementRef)CFRetain(e);
+                        }
+                        break;
+                    }
+                    if ([role isEqual:@"AXApplication"] || [role isEqual:@"AXWindow"]) break;
+                    current=attr(e,kAXParentAttribute);
+                }
+            }
+        }
+        CFRelease(system);
+        if (!matched) { emit(@{@"error":@"Exact owned visible menu item not found",@"observedOwnedMenuTitles":seen}); return 8; }
+        CGRect b;
+        if (!rect(matched,&b)) { CFRelease(matched);return 8; }
+        CGPoint point=CGPointMake(CGRectGetMidX(b),CGRectGetMidY(b));
+        if (!hits(matched,point)) { CFRelease(matched);return 8; }
+        mouse(kCGEventMouseMoved,point,0);
+        mouse(kCGEventLeftMouseDown,point,0);usleep(50000);mouse(kCGEventLeftMouseUp,point,0);
+        CFRelease(matched);
+        emit(@{@"inputPosted":@YES,@"menuTitle":title,@"observedOwnedMenuTitles":seen,@"point":@[@(point.x),@(point.y)]});
+        return 0;
+    }
     if ([operation isEqual:@"windows"]) {
         NSArray *all = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionAll, kCGNullWindowID));
         NSMutableArray *own = [NSMutableArray new];

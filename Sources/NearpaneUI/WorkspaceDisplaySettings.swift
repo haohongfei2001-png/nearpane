@@ -20,6 +20,7 @@ public struct WorkspaceDisplaySettings: View {
     let host: HostSession, screens: [ScreenGeometry], request: (String) -> Void, dismiss: (String) -> Void
     let stillCurrent: (ScreenGeometry) -> Bool
     let scope: DisplaySettingsScope
+    let previewExposure: SettingsPreviewExposure?
     @ViewState private var chosen = ""
 
     // Historical acceptance callers remain source-compatible; old element-size
@@ -31,19 +32,13 @@ public struct WorkspaceDisplaySettings: View {
                 trayRows: Int = 0, lyricsHeight: Double = 0, scope: DisplaySettingsScope = .global) {
         self.host = host; self.screens = screens; self.request = request; self.dismiss = dismiss
         self.stillCurrent = stillCurrent; self.scope = scope
+        self.previewExposure = previewExposure
     }
 
     public var body: some View {
         if scope == .global {
-            Form {
-                Section("颜色") { AccentSettings(host: host) }
-                if let screen = selectedScreen {
-                    Section("侧栏材质") {
-                        PanelGlassEditor(saved: (host.configuration.displays[screen.id] ?? .init()).glass,
-                            apply: { glass in update(screen) { $0.glass = glass } })
-                    }
-                }
-            }.formStyle(.grouped).controlSize(.small)
+            PaneAppearanceSettings(host: host, screen: selectedScreen, stillCurrent: stillCurrent,
+                                   previewExposure: previewExposure)
         } else {
             ModuleTextSizeSettings(host: host, screens: screens, scope: scope, stillCurrent: stillCurrent)
         }
@@ -53,10 +48,6 @@ public struct WorkspaceDisplaySettings: View {
         screens.first(where: { $0.id == host.configuration.preferredDisplayID }) ?? screens.first
     }
 
-    private func update(_ screen: ScreenGeometry, _ change: @escaping @MainActor (inout DisplaySettings) -> Void) {
-        guard stillCurrent(screen) else { return }
-        Task { await host.updateDisplaySettings(id: screen.id, change) }
-    }
 }
 
 /// A bounded typography choice belongs to the module whose text it changes.

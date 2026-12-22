@@ -8,7 +8,7 @@ The candidate was not launched; there was no R4 input or target window write.
 
 ## Actual compiler failure
 
-The original [release log](source-build/release.log) rejects the nested
+The original [release log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-1019-build/source-build/release.log) rejects the nested
 `rejected` function in `StageWindowEngineHost.swift`: its accesses to
 `phase` and `permittedRejection` are diagnosed as concurrent/non-Sendable
 captures (original source lines700 and705). A static review had missed this
@@ -22,9 +22,9 @@ build; this failed build is never upgraded.
 
 ## Provenance
 
-[The original result](source-build/result.json) records source, parent and step
+[The original result](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-1019-build/source-build/result.json) records source, parent and step
 exits. The wrapper stops at the failing release step, so there is no completed
 package receipt or successful finished-build marker. All four originals are
 preserved byte-for-byte, with target paths, byte lengths and SHA-256 in
-[provenance.json](provenance.json). Transport and all original digests were
+[provenance.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-1019-build/provenance.json). Transport and all original digests were
 verified before copying. There are no window-roster derivatives.

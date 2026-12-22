@@ -1,0 +1,149 @@
+{
+  "date": "2026-12-10",
+  "platform": "macOS 27.0 arm64",
+  "source": "Sources/NearpaneCore/OfficialModules.swift",
+  "beforeSource": "c5ed0b61b9caab81a5a0c4a14f7db1e81f0ef3bb",
+  "beforeFileSHA256": "9ff7801449fdba2fafa66fe011b69c61023b143023f5a0a08ce3687eea4e58fb",
+  "afterFileSHA256": "76e9845d0fd694f1c0adbded66f30bf281dae6ef9e7629a1bb5cf22600ef449e",
+  "fixture": "Production OfficialModuleStore compiled separately with the two module IDs and 131 preset constants. Synthetic current catalog and receipts. Original signed module ZIPs from GitHub Releases, not a signed 131 Host or Sparkle session.",
+  "steps": [
+    "Verify released ZIP SHA-256 and extract each with ditto to its own temporary Installed/com.holdsnow.nearpane.riftlet directory. Verify using codesign --verify --strict --deep on absolute paths.",
+    "Write a separate format 1 receipt with original package SHA and exact version. Use catalog for build 131 with no matching current SHA, no bundled directory, fetch aborting on any call. Keep production signature verification.",
+    "Call prepare then permitsStart. Compare receipt bytes. Only on permitted test copies replace Contents/Resources/Upstream/riftlet/source.json and call permitsStart again. Remove the temporary profile."
+  ],
+  "runtimeComparison": {
+    "builds": [
+      123,
+      127,
+      129,
+      130
+    ],
+    "identicalPayloadFileCount": 13,
+    "excluded": [
+      "Contents/_CodeSignature",
+      "Contents/Info.plist",
+      "Contents/Resources/Upstream/riftlet/source.json"
+    ],
+    "digestMethod": "SHA-256 of UTF-8 Python json.dumps(relativePathToSHA256, sort_keys=True) with default separators",
+    "digest": "1e3f7b08d462fb64094398ce57ae2da2b4bb8495ed48247bde561a3721b5794b"
+  },
+  "packages": [
+    {
+      "name": "Nearpane-0.0.0-101-riftlet.zip",
+      "sha256": "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81",
+      "CFBundleVersion": "101",
+      "codesignExit": 0,
+      "before": "101 installed(version: \"0.0.0\") allowed true unchanged true",
+      "after": "101 installed(version: \"0.0.0\") allowed true unchanged true",
+      "modifiedSourceRejected": true
+    },
+    {
+      "name": "Nearpane-0.0.1-103-riftlet.zip",
+      "sha256": "9c975413786db66ebba675ee88539d817adf2e185e388995aa19d7701c76d464",
+      "CFBundleVersion": "103",
+      "codesignExit": 0,
+      "before": "103 installed(version: \"0.0.1\") allowed true unchanged true",
+      "after": "103 installed(version: \"0.0.1\") allowed true unchanged true",
+      "modifiedSourceRejected": true
+    },
+    {
+      "name": "Nearpane-0.0.1-105-riftlet.zip",
+      "sha256": "d589fc39f477cc23892131265f8b6132c6bebdfadbaabe292d0f4564fc97db44",
+      "CFBundleVersion": "105",
+      "codesignExit": 0,
+      "before": "105 installed(version: \"0.0.1\") allowed true unchanged true",
+      "after": "105 installed(version: \"0.0.1\") allowed true unchanged true",
+      "modifiedSourceRejected": true
+    },
+    {
+      "name": "Nearpane-0.0.2-107-riftlet.zip",
+      "sha256": "2f4da6c07785fa8da0b0d15ae32eb18fb26fd291f88d4ca89ebe63f6c4c2ef11",
+      "CFBundleVersion": "107",
+      "codesignExit": 0,
+      "before": "107 installed(version: \"0.0.2\") allowed true unchanged true",
+      "after": "107 installed(version: \"0.0.2\") allowed true unchanged true",
+      "modifiedSourceRejected": true
+    },
+    {
+      "name": "Nearpane-0.0.3-113-riftlet.zip",
+      "sha256": "3924d1ede69820000a7eecdc2816c9fb1e176dcc2d78d04bb73a55954e8dc6a5",
+      "CFBundleVersion": "113",
+      "codesignExit": 0,
+      "before": "113 installed(version: \"0.0.3\") allowed true unchanged true",
+      "after": "113 installed(version: \"0.0.3\") allowed true unchanged true",
+      "modifiedSourceRejected": true
+    },
+    {
+      "name": "Nearpane-0.0.3-115-riftlet.zip",
+      "sha256": "daa309f24649975132dfb73f047e83bca047549010cb8085c459b1d30b6cc0e4",
+      "CFBundleVersion": "115",
+      "codesignExit": 0,
+      "before": "115 installed(version: \"0.0.3\") allowed true unchanged true",
+      "after": "115 installed(version: \"0.0.3\") allowed true unchanged true",
+      "modifiedSourceRejected": true
+    },
+    {
+      "name": "Nearpane-0.0.3-116-riftlet.zip",
+      "sha256": "0d4072802a1a62f574b1a3cd194f1dc0caf286fb13cf0c8cb810ebf8b6f85f44",
+      "CFBundleVersion": "116",
+      "codesignExit": 0,
+      "before": "116 installed(version: \"0.0.3\") allowed true unchanged true",
+      "after": "116 installed(version: \"0.0.3\") allowed true unchanged true",
+      "modifiedSourceRejected": true
+    },
+    {
+      "name": "Nearpane-0.0.3-118-riftlet.zip",
+      "sha256": "aca00022c0b18541c9bd2e84691261bab70c081f08f6db61d91de782d0ec11b1",
+      "CFBundleVersion": "118",
+      "codesignExit": 0,
+      "before": "118 installed(version: \"0.0.3\") allowed true unchanged true",
+      "after": "118 installed(version: \"0.0.3\") allowed true unchanged true",
+      "modifiedSourceRejected": true
+    },
+    {
+      "name": "Nearpane-0.0.4-120-riftlet.zip",
+      "sha256": "cddf5a25afa79e88db4a72a7267119aba05b450c3f5f51690b16f31b422ef67a",
+      "CFBundleVersion": "120",
+      "codesignExit": 0,
+      "before": "120 installed(version: \"0.0.4\") allowed true unchanged true",
+      "after": "120 installed(version: \"0.0.4\") allowed true unchanged true",
+      "modifiedSourceRejected": true
+    },
+    {
+      "name": "Nearpane-0.0.5-123-riftlet.zip",
+      "sha256": "c5bf0f9d377becb5fcfe3c67a123950d3c36655c34c935d61b4c52c83c4330a9",
+      "CFBundleVersion": "123",
+      "codesignExit": 0,
+      "before": "123 failed(\"下载未通过完整性校验。请重试，已有资料不会受影响。\") allowed false unchanged true",
+      "after": "123 installed(version: \"0.0.5\") allowed true unchanged true",
+      "modifiedSourceRejected": true
+    },
+    {
+      "name": "Nearpane-0.0.7-127-riftlet.zip",
+      "sha256": "edb947f19ca44ce592efc7e48da8a6b02f5e7acfd80c80e9fd51d3c6d3fdedc9",
+      "CFBundleVersion": "127",
+      "codesignExit": 0,
+      "before": "127 failed(\"下载未通过完整性校验。请重试，已有资料不会受影响。\") allowed false unchanged true",
+      "after": "127 installed(version: \"0.0.7\") allowed true unchanged true",
+      "modifiedSourceRejected": true
+    },
+    {
+      "name": "Nearpane-0.0.9-129-riftlet.zip",
+      "sha256": "6aba7ad8819d4a586bae8634888a84b120a8951cda8e78d138f0f8d482a6e55b",
+      "CFBundleVersion": "129",
+      "codesignExit": 0,
+      "before": "129 failed(\"下载未通过完整性校验。请重试，已有资料不会受影响。\") allowed false unchanged true",
+      "after": "129 installed(version: \"0.0.9\") allowed true unchanged true",
+      "modifiedSourceRejected": true
+    },
+    {
+      "name": "Nearpane-0.0.10-130-riftlet.zip",
+      "sha256": "6050049b5cd0cd438c289587f99a7ba4a499c699adb6db6443cc83180f6d4a41",
+      "CFBundleVersion": "130",
+      "codesignExit": 0,
+      "before": "130 failed(\"下载未通过完整性校验。请重试，已有资料不会受影响。\") allowed false unchanged true",
+      "after": "130 installed(version: \"0.0.10\") allowed true unchanged true",
+      "modifiedSourceRejected": true
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "scope": "development verification; not release qualification",
+  "source": {
+    "baseRevision": "ae201bb26165de7be3e0620822e8c33a351cc237",
+    "state": "modified",
+    "modifiedSourceFilesSHA256": {
+      "Sources/NearpaneUI/PublicBoundaryAvoidance.swift": "e2df75962427ff362003573729fc3bba9a05c70b8f54bc167c6a823be60b9ff4",
+      "Tests/NearpaneTrayTests/FileBoardInputTests.swift": "58e364218bff987236044b2393c31c328c128cedf6dfc42150e1b4e3bac664b5",
+      "Tests/NearpaneUITests/DomainButtonBoardTests.swift": "7d4425a2240ab0d0d227896fa45818906430f6d6e6fce36c9032bff343c58186",
+      "Tests/NearpaneUITests/NativeStagePanelPlacementTests.swift": "054d00708e974d649825e2165778ba5b5c4f660d83f612505c07108081a2b2ff",
+      "Tests/NearpaneUITests/PublicBoundaryFeedbackTests.swift": "2b76b815137300d1b5f9c7877f1e560023f2d9b9ecbc3e9f7ac1d799f22484ff"
+    },
+    "snapshotNote": "Source snapshot after final native pointer harness refinement; full suite ran before that refinement with this opt-in case disabled. Final harness was recompiled and separately run."
+  },
+  "environment": "macOS 27.0 arm64 / Swift 6.4",
+  "fullSourceSuite": {
+    "tests": 1970,
+    "suites": 278,
+    "seconds": 104.084,
+    "status": "PASS",
+    "systemPointerFixtureEnabled": false,
+    "environmentGatedCasesSkipped": 13
+  },
+  "nativeFileBoard": {
+    "tests": 1,
+    "suites": 1,
+    "seconds": 3.265,
+    "status": "PASS",
+    "eventType": "CGEvent through WindowServer/AppKit/CoreDrag",
+    "humanHardwareInput": false
+  },
+  "developmentApplication": {
+    "version": "0.0.15",
+    "build": "135",
+    "developmentSigned": true,
+    "notarized": false,
+    "sourceRevision": "ae201bb26165de7be3e0620822e8c33a351cc237",
+    "sourceState": "modified",
+    "executableSHA256": "c8be1ad808d8cd9861c142e410fce31830c4ed702b116eb69b4f55e94d3dcc39"
+  },
+  "evidence": {
+    "archiveName": "Nearpane-0.0.15-native-verification-20261216.zip",
+    "archiveSHA256": "c0699461500ffd831055ba872de8536d8c228693f492c740363168d15d8bfd51",
+    "logs": {
+      "full-suite-final.log": {
+        "bytes": 505070,
+        "sha256": "567f8ef2d1c30a1b825e2b051c9dc207a684b90f499074d51f7f4edacf111c01"
+      },
+      "physical-final.log": {
+        "bytes": 27479,
+        "sha256": "7ce8189e08d01f2a014a3e918e460f4b686d5d867f553d621996c50214b49954"
+      },
+      "app-final-build.log": {
+        "bytes": 204326,
+        "sha256": "90a9bb2aae25a026cfff2dbbb5df3d8d08c408939184c262ed560326900858a3"
+      }
+    }
+  },
+  "limits": [
+    "Environment-gated cases in the full suite remain skipped; separate pointer test is not added to that count.",
+    "CGEvent used the native event, AppKit and CoreDrag path; this is not human hardware-input evidence.",
+    "No notarization, installation over the daily app or formal-update change.",
+    "Physical multi-display, mixed scaling and long-duration qualification remain open in ISSUE_CENTER.md."
+  ]
+}

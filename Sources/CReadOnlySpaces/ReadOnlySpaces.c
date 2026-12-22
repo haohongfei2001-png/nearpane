@@ -162,10 +162,7 @@ static int openGetters(void) {
 
 int NPReadOnlySpacesOpen(void) { return openGetters(); }
 
-int NPProbeReadOnlyCatalog(void) {
-    int opened = openGetters();
-    if (opened != 1) return opened;
-    CFArrayRef raw = NPReadInventory();
+static int validateCatalog(CFArrayRef raw) {
     if (!raw) return -1;
     CFIndex count = CFArrayGetCount(raw);
     int valid = count > 0 && count <= 32;
@@ -180,8 +177,26 @@ int NPProbeReadOnlyCatalog(void) {
                 spaces && CFGetTypeID(spaces) == CFArrayGetTypeID() &&
                 CFArrayGetCount(spaces) > 0 && CFArrayGetCount(spaces) <= 256;
     }
-    CFRelease(raw);
     return valid ? 1 : -1;
+}
+
+int NPProbeReadOnlyCatalog(void) {
+    int opened = openGetters();
+    if (opened != 1) return opened;
+    CFArrayRef raw = NPReadInventory();
+    int result = validateCatalog(raw);
+    if (raw) CFRelease(raw);
+    return result;
+}
+
+// The caller owns this one observation. No catalog survives to another
+// request, or crosses the independent opening and closing membership reads.
+CFArrayRef NPCopyValidatedCatalog(void) {
+    if (openGetters() != 1) return NULL;
+    CFArrayRef raw = NPReadInventory();
+    if (validateCatalog(raw) == 1) return raw;
+    if (raw) CFRelease(raw);
+    return NULL;
 }
 
 static CFArrayRef checkedArray(CFArrayRef copy) {

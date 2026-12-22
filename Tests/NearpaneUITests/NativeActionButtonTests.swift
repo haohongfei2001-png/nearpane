@@ -9,7 +9,7 @@ struct NativeActionButtonTests {
         _ = NSApplication.shared
         let button = NativeActionButton.Button(frame: NSRect(x: 0, y: 0, width: 24, height: 28))
         var attempts = 0, changes = 0, accepts = false
-        button.operation = {
+        button.operation = { _ in
             attempts += 1
             guard accepts else { return false }
             changes += 1
@@ -28,7 +28,7 @@ struct NativeActionButtonTests {
         let button = NativeActionButton.Button(frame: NSRect(x: 0, y: 0, width: 24, height: 28))
         #expect(!button.accessibilityPerformPress())
         var changes = 0
-        button.operation = { changes += 1; return true }
+        button.operation = { _ in changes += 1; return true }
         button.isEnabled = false
         #expect(!button.accessibilityPerformPress())
         button.performClick(nil)
@@ -39,7 +39,7 @@ struct NativeActionButtonTests {
         _ = NSApplication.shared
         let button = NativeActionButton.Button(frame: NSRect(x: 0, y: 0, width: 24, height: 28))
         var changes = 0
-        button.operation = { changes += 1; return true }
+        button.operation = { _ in changes += 1; return true }
         button.performClick(nil)
         #expect(changes == 1)
         #expect(button.accessibilityPerformPress())

@@ -1,0 +1,352 @@
+{
+  "product": "Nearpane Stable 0.0.10 (130)",
+  "source": "0481d85844d4f463cc747de7622e0d68703e8582",
+  "method": "Unmodified signed candidate, normal native UI, synthetic data, event-assisted pointer/keyboard inputs. No product acceptance hooks.",
+  "dragReceipts": [
+    {
+      "accepted": true,
+      "count": 3,
+      "errors": [],
+      "event": "received-drop",
+      "filenames": [
+        "review-alpha.txt",
+        "review-beta.txt",
+        "review-gamma.txt"
+      ],
+      "fixtureVersion": 1,
+      "items": [
+        {
+          "bytes": 126,
+          "filename": "review-alpha.txt",
+          "sha256": "ad9a522e85e9782dd8413f68c92ae8d64523e80d067ed17d6351caabd7451731"
+        },
+        {
+          "bytes": 125,
+          "filename": "review-beta.txt",
+          "sha256": "5a93603240de321ecf9da753db99d55c6bacd8a2f87ef1d7b22024abc71a36d9"
+        },
+        {
+          "bytes": 126,
+          "filename": "review-gamma.txt",
+          "sha256": "d3cd84985ecca1a65b4092af784975f00f12f1c599e0cc85cc0a6ed5e992efdc"
+        }
+      ],
+      "offeredCount": 3,
+      "round": 1
+    },
+    {
+      "accepted": true,
+      "count": 1,
+      "errors": [],
+      "event": "received-drop",
+      "filenames": [
+        "review-gamma.txt"
+      ],
+      "fixtureVersion": 1,
+      "items": [
+        {
+          "bytes": 126,
+          "filename": "review-gamma.txt",
+          "sha256": "d3cd84985ecca1a65b4092af784975f00f12f1c599e0cc85cc0a6ed5e992efdc"
+        }
+      ],
+      "offeredCount": 1,
+      "round": 2
+    },
+    {
+      "accepted": true,
+      "count": 1,
+      "errors": [],
+      "event": "received-drop",
+      "filenames": [
+        "review-beta.txt"
+      ],
+      "fixtureVersion": 1,
+      "items": [
+        {
+          "bytes": 125,
+          "filename": "review-beta.txt",
+          "sha256": "5a93603240de321ecf9da753db99d55c6bacd8a2f87ef1d7b22024abc71a36d9"
+        }
+      ],
+      "offeredCount": 1,
+      "round": 3
+    }
+  ],
+  "toolbarHit": {
+    "control": "notebook-show-search",
+    "clickResults": [
+      {
+        "dx": 11,
+        "dy": 0,
+        "opened": false
+      },
+      {
+        "dx": -11,
+        "dy": 0,
+        "opened": false
+      },
+      {
+        "dx": 0,
+        "dy": 11,
+        "opened": false
+      },
+      {
+        "dx": 0,
+        "dy": 0,
+        "opened": true
+      }
+    ],
+    "method": "actual CG mouse down/up from screen bounds; native state read after each click",
+    "axSizePt": {
+      "h": 13,
+      "w": 12.5
+    }
+  },
+  "observations": [
+    {
+      "kind": "cross-surface-undo-calibrated",
+      "matching": true,
+      "appendRemoved": true
+    },
+    {
+      "kind": "task-completion-order",
+      "completionSequence": [
+        "6",
+        "1"
+      ],
+      "visibleMainOrder": [
+        "审查待办 5：核对合成资料",
+        "审查待办 4：核对合成资料",
+        "审查待办 3：核对合成资料",
+        "审查待办 2：核对合成资料",
+        "审查待办 6：核对合成资料",
+        "审查待办 1：核对合成资料"
+      ]
+    },
+    {
+      "kind": "task-cross-surface-undo",
+      "mainCompletedRows": [
+        "审查待办 6：核对合成资料",
+        "审查待办 1：核对合成资料"
+      ]
+    },
+    {
+      "kind": "disable-file-retained-history",
+      "disabled": {
+        "fileNavVisible": false,
+        "fileDomainVisible": false
+      },
+      "afterReenable": [
+        "review-gamma.txt",
+        "review-beta.txt",
+        "review-alpha.txt"
+      ]
+    },
+    {
+      "kind": "empty-screenshot-library-stale",
+      "before": "还没有截图 + 查看新截图",
+      "captureCountAfterManualRefresh": 3
+    },
+    {
+      "kind": "four-edge-screenshot-layout",
+      "rows": [
+        {
+          "edge": "top",
+          "surfaces": [
+            {
+              "id": "sidebar-module-scroll",
+              "bounds": {
+                "h": 192,
+                "w": 322,
+                "x": 574,
+                "y": 39
+              }
+            },
+            {
+              "id": "nearpane-domain-button-board",
+              "bounds": {
+                "h": 192,
+                "w": 188,
+                "x": 574,
+                "y": 39
+              }
+            },
+            {
+              "id": "nearpane-domain-workspace-com.holdsnow.nearpane.riftlet",
+              "bounds": {
+                "h": 188,
+                "w": 126,
+                "x": 770,
+                "y": 39
+              }
+            },
+            {
+              "id": "tray-content",
+              "bounds": {
+                "h": 188,
+                "w": 126,
+                "x": 770,
+                "y": 39
+              }
+            }
+          ]
+        },
+        {
+          "edge": "bottom",
+          "surfaces": [
+            {
+              "id": "sidebar-module-scroll",
+              "bounds": {
+                "h": 192,
+                "w": 322,
+                "x": 574,
+                "y": 758
+              }
+            },
+            {
+              "id": "nearpane-domain-button-board",
+              "bounds": {
+                "h": 192,
+                "w": 188,
+                "x": 574,
+                "y": 758
+              }
+            },
+            {
+              "id": "nearpane-domain-workspace-com.holdsnow.nearpane.riftlet",
+              "bounds": {
+                "h": 188,
+                "w": 126,
+                "x": 770,
+                "y": 762
+              }
+            },
+            {
+              "id": "tray-content",
+              "bounds": {
+                "h": 188,
+                "w": 126,
+                "x": 770,
+                "y": 762
+              }
+            }
+          ]
+        },
+        {
+          "edge": "right",
+          "surfaces": [
+            {
+              "id": "sidebar-module-scroll",
+              "bounds": {
+                "h": 324,
+                "w": 320,
+                "x": 1144,
+                "y": 37
+              }
+            },
+            {
+              "id": "nearpane-domain-button-board",
+              "bounds": {
+                "h": 128,
+                "w": 320,
+                "x": 1144,
+                "y": 37
+              }
+            },
+            {
+              "id": "nearpane-domain-workspace-com.holdsnow.nearpane.riftlet",
+              "bounds": {
+                "h": 188,
+                "w": 320,
+                "x": 1144,
+                "y": 173
+              }
+            },
+            {
+              "id": "tray-content",
+              "bounds": {
+                "h": 188,
+                "w": 320,
+                "x": 1144,
+                "y": 173
+              }
+            }
+          ]
+        },
+        {
+          "edge": "left",
+          "surfaces": [
+            {
+              "id": "sidebar-module-scroll",
+              "bounds": {
+                "h": 324,
+                "w": 320,
+                "x": 6,
+                "y": 37
+              }
+            },
+            {
+              "id": "nearpane-domain-button-board",
+              "bounds": {
+                "h": 128,
+                "w": 320,
+                "x": 6,
+                "y": 37
+              }
+            },
+            {
+              "id": "nearpane-domain-workspace-com.holdsnow.nearpane.riftlet",
+              "bounds": {
+                "h": 188,
+                "w": 320,
+                "x": 6,
+                "y": 173
+              }
+            },
+            {
+              "id": "tray-content",
+              "bounds": {
+                "h": 188,
+                "w": 320,
+                "x": 6,
+                "y": 173
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "fullscreen-edit-undo",
+      "appendObserved": true,
+      "restored": true,
+      "fixtureStillOnscreen": true,
+      "fullscreenPanelVisible": true
+    },
+    {
+      "kind": "normal-restart-persistence",
+      "noteMatches": true,
+      "domainCount": 5,
+      "files": [
+        "review-gamma.txt",
+        "review-beta.txt",
+        "review-alpha.txt"
+      ],
+      "taskCount": 6,
+      "captureCount": 3
+    },
+    {
+      "kind": "native-notebook-export-calibrated",
+      "fileCreated": true,
+      "containsWholeDocument": true,
+      "bytes": 401,
+      "method": "native save panel; System Events Return for Go To Folder; AX save button"
+    }
+  ],
+  "normalQuit": {
+    "entry": "normal status-menu Quit",
+    "terminatedWithinObservation": true,
+    "observationSeconds": 0.417
+  }
+}

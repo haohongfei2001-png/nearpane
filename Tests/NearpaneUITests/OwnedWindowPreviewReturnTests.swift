@@ -57,10 +57,20 @@ import Testing
             panel.orderBack(nil)
             panel.display()
         }
-        let windows = try await SCShareableContent.currentProcess.windows
+        // A new window can be listed by ID before WindowServer publishes
+        // its geometry. Never synthesize a target from a zero-sized frame.
+        var windows = try await SCShareableContent.currentProcess.windows
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while !panels.allSatisfy({ panel in
+            windows.contains { $0.windowID == panel.windowNumber &&
+                $0.owningApplication?.processID == getpid() && !$0.frame.isEmpty }
+        }) && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(80))
+            windows = try await SCShareableContent.currentProcess.windows
+        }
         let fixture = DesktopGalleryTargetTests()
         let sources = try panels.map { panel in
-            try #require(windows.first { $0.windowID == panel.windowNumber && $0.owningApplication?.processID == getpid() })
+            try #require(windows.first { $0.windowID == panel.windowNumber && $0.owningApplication?.processID == getpid() && !$0.frame.isEmpty })
         }
         let birth = try OrdinaryProcessImage.read(getpid()).launch
         let rows = sources.enumerated().map { index, source in

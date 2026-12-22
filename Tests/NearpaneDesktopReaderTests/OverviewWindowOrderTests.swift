@@ -6,6 +6,19 @@ import WindowGeometryCore
 @testable import NearpaneDesktopReader
 
 struct OverviewWindowOrderTests {
+    @Test func directoryIDsKeepExactIntegerSemanticsOnBothPaths() {
+        let legal = [NSNumber(value: UInt32.max), NSNumber(value: Int16(2)), NSNumber(value: 1)]
+        #expect(Reader.windowNumberOrder(legal) == [UInt32.max, 2, 1])
+        #expect(Reader.windowNumberSet(legal) == Set([UInt32.max, 2, 1]))
+        for invalid in [NSNumber(value: true), NSNumber(value: 2.0), NSNumber(value: -7),
+                        NSNumber(value: 0), NSNumber(value: UInt64.max), NSNumber(value: UInt64(UInt32.max) + 1)] {
+            #expect(Reader.windowNumberSet([invalid]) == nil)
+            #expect(Reader.windowNumberOrder([invalid]) == nil)
+        }
+        #expect(Reader.windowNumberSet(legal + legal) == nil)
+        #expect(Reader.windowNumberOrder(legal + legal) == nil)
+    }
+
     private func row(_ number: UInt32, pid: Int32) -> [String: Any] {
         [kCGWindowNumber as String: NSNumber(value: number), kCGWindowOwnerPID as String: NSNumber(value: pid)]
     }

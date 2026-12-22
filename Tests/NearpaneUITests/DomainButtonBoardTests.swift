@@ -2,6 +2,10 @@ import AppKit
 import SwiftUI
 import Testing
 import NearpaneCore
+#if canImport(NearpaneLyricsModule)
+import NearpaneLyricsModule
+import LyricUI
+#endif
 
 @testable import NearpaneUI
 
@@ -9,26 +13,110 @@ import NearpaneCore
 struct DomainButtonBoardTests {
     private let preferences: [ModulePreference] = [
         .init(id: BuiltinCatalog.memo, enabled: true),
-        .init(id: BuiltinCatalog.files, enabled: true, pinned: false)
+        .init(id: BuiltinCatalog.desktop, enabled: true, pinned: false)
     ]
+    private let overflowPreferences: [ModulePreference] = [
+        .init(id: BuiltinCatalog.memo, enabled: true),
+        .init(id: BuiltinCatalog.desktop, enabled: true, pinned: false),
+        .init(id: BuiltinCatalog.voice, enabled: true),
+        .init(id: BuiltinCatalog.screenshots, enabled: true),
+        .init(id: BuiltinCatalog.tasks, enabled: true, pinned: false),
+        .init(id: BuiltinCatalog.clock, enabled: true, pinned: false)
+    ]
+
+    @Test func activeSymbolsRemainLegibleOnTintedKeysInBothAppearances() {
+        for scheme in [ColorScheme.light, .dark] {
+            var environment = EnvironmentValues()
+            environment.colorScheme = scheme
+            let dark = scheme == .dark
+            // Native board samples in standard contrast, including the
+            // selected key tint and the capture key's pressed overlay.
+            let base: Float = dark ? 0.18 : 0.94
+            func luminance(_ c: Color.Resolved) -> Float {
+                0.2126 * c.linearRed + 0.7152 * c.linearGreen + 0.0722 * c.linearBlue
+            }
+            for accent in ProductAccent.allCases {
+                let tint = accent.color.resolve(in: environment)
+                let ink = BoardSymbolStyle(accent: accent.color, fallback: .primary)
+                    .resolve(in: environment).resolve(in: environment)
+                func channel(_ value: Float) -> Float {
+                    let plate = base * 0.87 + min(1, max(0, value)) * 0.13
+                    return plate * 0.87 + (dark ? 0.13 : 0)
+                }
+                let surface = Color.Resolved(red: channel(tint.red), green: channel(tint.green), blue: channel(tint.blue))
+                let a = luminance(ink), b = luminance(surface)
+                let ratio = (max(a,b) + 0.05) / (min(a,b) + 0.05)
+                #expect(ratio >= 3, "\(accent) in \(scheme)")
+            }
+        }
+    }
+
+    @Test func idleTrayOffersAnAccessibleCollapseButtonBesideTheCamera() async throws {
+        _ = NSApplication.shared
+        var config = HostConfiguration()
+        config.modules = BuiltinCatalog.manifests.map {
+            .init(id: $0.id, enabled: [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics].contains($0.id))
+        }
+        let host = HostSession(store: MemoryConfigurationStore(config))
+        await host.start()
+        defer { host.stop() }
+        let display = SurfaceDisplay()
+        display.content = .toolsOnly
+        display.presentationEdge = .right
+        let id = "tray-collapse-workspace"
+        let panel = makePanel(selection: display.domainSelection, host: host)
+        defer { panel.orderOut(nil); panel.close() }
+        let size = CGSize(width: 240, height: 400)
+        panel.setContentSize(size)
+        let view = NSHostingView(rootView: EdgeSurfaceView(host: host, modules: nil, display: display)
+            .environment(\.accessibilityEnabled, true))
+        view.sizingOptions = []
+        view.frame = CGRect(origin: .zero, size: size)
+        panel.contentView = view
+        display.domainSelection.selectManually(BuiltinCatalog.screenshots, favoriteIDs: [BuiltinCatalog.screenshots])
+        _ = try await requireNode(id, in: panel)
+        let native = try #require(Self.nativeViews(view).compactMap { $0 as? NSButton }
+            .first { $0.accessibilityIdentifier() == id })
+        #expect(native.isEnabled && native.accessibilityLabel() == "收起截图板")
+        // The AppKit backing layer rounds the SwiftUI clip out to pixels.
+        let pixel = 1 / panel.backingScaleFactor
+        let visible = native.visibleRect.intersection(native.bounds)
+        #expect(abs(native.bounds.width - 44) <= pixel && abs(native.bounds.height - 20) <= pixel)
+        #expect(visible.width >= 44 - pixel && visible.height >= 20 - pixel)
+        #expect(native.accessibilityPerformPress())
+        #expect(display.domainSelection.activeModuleID == nil)
+    }
+
+    @Test func moduleRecoveryRouteMatchesTheActualAvailableRecoveryAction() {
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
+            requiresApplicationReplacement: true, hasBundledArchive: true) == .obtainCompleteApplication)
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
+            requiresApplicationReplacement: false, hasBundledArchive: true) == .reinstallBundled)
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: false,
+            requiresApplicationReplacement: false, hasBundledArchive: false) == .retryDownload)
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: true, isInstalled: true,
+            requiresApplicationReplacement: false, hasBundledArchive: false) == .restart)
+        #expect(ModuleRecoveryRoute.resolve(isPublicModule: false, isInstalled: false,
+            requiresApplicationReplacement: true, hasBundledArchive: true) == .restart)
+    }
 
     @Test func automaticMoreChoiceExposesTheWorkspaceAndItsNextManualRepeatClosesIt() async throws {
         let selection = DualSurfaceSelection()
-        selection.presentAutomatically(BuiltinCatalog.files, favoriteIDs: [BuiltinCatalog.memo])
+        selection.presentAutomatically(BuiltinCatalog.desktop, favoriteIDs: [BuiltinCatalog.memo])
         #expect(selection.overflowExpanded && !selection.manuallySelected)
-        let panel = makePanel(selection: selection)
+        let panel = makePanel(selection: selection, preferences: overflowPreferences)
         defer { panel.orderOut(nil); panel.close() }
 
-        let automaticChoice = try await requireNode("nearpane-domain-" + BuiltinCatalog.files, in: panel)
+        let automaticChoice = try await requireNode("nearpane-domain-" + BuiltinCatalog.desktop, in: panel)
         #expect(Self.press(automaticChoice))
-        #expect(selection.activeModuleID == BuiltinCatalog.files)
+        #expect(selection.activeModuleID == BuiltinCatalog.desktop)
         #expect(selection.manuallySelected && !selection.overflowExpanded)
 
         // Reopen the real More button, then repeat the now-manual domain choice.
         let more = try await requireNode("nearpane-domain-more", in: panel)
         #expect(Self.press(more))
         #expect(selection.overflowExpanded)
-        let manualChoice = try await requireNode("nearpane-domain-" + BuiltinCatalog.files, in: panel)
+        let manualChoice = try await requireNode("nearpane-domain-" + BuiltinCatalog.desktop, in: panel)
         #expect(Self.press(manualChoice))
         #expect(selection.activeModuleID == nil)
         #expect(!selection.manuallySelected && !selection.overflowExpanded)
@@ -45,9 +133,228 @@ struct DomainButtonBoardTests {
         #expect(!selection.overflowExpanded)
     }
 
+    @Test(arguments: [220.0, 240, 280, 420])
+    func stableSelectorKeepsOnlyManualToolsAtSupportedWidths(width: Double) async throws {
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
+            coreFactories: [BuiltinCatalog.lyrics: { RecoveryMusicModule() }], publicRelease: true)
+        host.registry.restore((ids + [BuiltinCatalog.lyrics, BuiltinCatalog.files]).map {
+            ModulePreference(id: $0, enabled: true)
+        })
+        let selection = DualSurfaceSelection()
+        let source = WorkbenchComposition(host: host, modules: nil, display: nil, selection: selection)
+        #expect(Set(source.preferences.map(\.id)) == Set(ids))
+        let panel = makePanel(selection: selection, host: host, preferences: source.preferences, width: width)
+        defer { panel.orderOut(nil); panel.close() }
+        for id in ids {
+            let button = try await requireNode("nearpane-domain-" + id, in: panel)
+            #expect(Self.press(button))
+            #expect(selection.activeModuleID == id && !selection.overflowExpanded)
+            #expect(Self.press(button))
+            let afterRepeat = id == BuiltinCatalog.screenshots ? id : nil
+            #expect(selection.activeModuleID == afterRepeat && !selection.overflowExpanded)
+        }
+        let forbidden = ["nearpane-domain-more", "nearpane-domain-" + BuiltinCatalog.lyrics,
+                         "nearpane-domain-" + BuiltinCatalog.files]
+        #expect(!Self.nodes(in: panel).contains { forbidden.contains(Self.identifier($0) ?? "") })
+    }
+
+    @Test func cameraFromMinimizedSelectorRemainsAnActionAndProtectsItsWorkspace() async throws {
+        let selection = DualSurfaceSelection()
+        selection.setMinimized(true)
+        let panel = makePanel(selection: selection, preferences: [
+            .init(id: BuiltinCatalog.memo, enabled: true),
+            .init(id: BuiltinCatalog.screenshots, enabled: true)
+        ], width: WorkbenchViewport.columnWidth)
+        defer { panel.orderOut(nil); panel.close() }
+        let camera = try await requireNode("nearpane-domain-" + BuiltinCatalog.screenshots, in: panel)
+        for _ in 0..<2 {
+            #expect(Self.press(camera))
+            #expect(selection.activeModuleID == BuiltinCatalog.screenshots && selection.prefersColumn)
+            #expect(selection.manuallySelected && !selection.overflowExpanded)
+            #expect(!selection.presentAutomatically(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo]))
+        }
+        let memo = try await requireNode("nearpane-domain-" + BuiltinCatalog.memo, in: panel)
+        #expect(Self.press(memo))
+        #expect(selection.activeModuleID == BuiltinCatalog.memo && selection.prefersColumn)
+        #expect(Self.press(memo))
+        #expect(selection.activeModuleID == nil && selection.prefersColumn)
+    }
+
+    @Test func emptyLibraryStaysReachableAcrossFailedInstallationAndPartialRecovery() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let installation = OfficialModuleStore(root: root.appendingPathComponent("Modules"),
+            catalog: nil, hostBuild: PublicReleasePreset.build)
+        let modules = EmbeddedModules(support: root.appendingPathComponent("Support"), testSession: root, installation: installation)
+        let memo = BuiltinCatalog.memo, tasks = BuiltinCatalog.tasks, camera = BuiltinCatalog.screenshots
+        var config = HostConfiguration()
+        config.modules = [memo, tasks, camera, BuiltinCatalog.lyrics].map { .init(id: $0, enabled: false) }
+        let host = modules.makeHost(store: MemoryConfigurationStore(config))
+        await host.start()
+        defer { if host.isRunning { host.stop() } }
+        let switches = modules.moduleSwitches
+        let nav = SettingsNavigation()
+        nav.showNotebookLibrary()
+        let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
+            previewExposure: SettingsPreviewExposure(), navigation: nav, domains: modules, placementChanged: {})
+        let panel = makePanel(selection: DualSurfaceSelection(), host: host)
+        defer { panel.orderOut(nil); panel.close() }
+        let view = NSHostingView(rootView: settings.frame(width: 870, height: 640)
+            .environment(\.accessibilityEnabled, true).transaction { $0.disablesAnimations = true })
+        view.sizingOptions = []
+        panel.contentView = view
+        panel.setContentSize(NSSize(width: 870, height: 640))
+        func archives() -> [SettingsPage] { settings.availablePages.filter { $0.section == .library } }
+        try #require(archives().isEmpty)
+        let empty = try await requireNode("empty-library-modules", in: panel)
+        #expect(nav.section == .library)
+        _ = Self.press(empty)
+        try #require(nav.section == .modules)
+        switches.download(camera, host: host, modules: modules)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while switches.changing.contains(camera), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(switches.issues[camera] != nil && !switches.changing.contains(camera))
+        nav.select(.library)
+        _ = try await requireNode("empty-library-modules", in: panel)
+        #expect(nav.section == .library && archives().isEmpty)
+        await switches.setEnabled(tasks, true, host: host, modules: modules)
+        let limit = ContinuousClock.now.advanced(by: .seconds(2))
+        while nav.page != .tasksArchive, ContinuousClock.now < limit {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(nav.page == .tasksArchive && archives() == [.tasksArchive])
+        await switches.setEnabled(memo, true, host: host, modules: modules)
+        nav.select(.modules)
+        nav.select(.library)
+        #expect(nav.page == .memoArchive && archives().contains(.memoArchive))
+        #expect(!archives().contains(.screenshotArchive))
+        await switches.setEnabled(memo, false, host: host, modules: modules)
+        await switches.setEnabled(tasks, false, host: host, modules: modules)
+        _ = try await requireNode("empty-library-modules", in: panel)
+        #expect(nav.section == .library && archives().isEmpty)
+        host.stop()
+        await modules.finishStopping()
+    }
+
+    #if canImport(NearpaneVoice)
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"] != nil))
+    func firstSwitchAfterOfflineRecoveryAcceptsOnePressAndKeepsTheRestoredModule() async throws {
+        let path = try #require(ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"])
+        let app = try #require(Bundle(path: path))
+        // A /var alias is intentionally rejected by the signed installer.
+        let directory = try #require(realpath(FileManager.default.temporaryDirectory.path, nil))
+        defer { free(directory) }
+        let root = URL(fileURLWithPath: String(cString: directory), isDirectory: true)
+            .appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let support = root.appendingPathComponent("Nearpane")
+        let installation = OfficialModuleStore(root: support.appendingPathComponent("Modules"), bundle: app)
+        let camera = BuiltinCatalog.screenshots, memo = BuiltinCatalog.memo
+        await installation.prepare()
+        try #require(installation.hasBundledArchive(camera) && !installation.isInstalled(camera))
+        let modules = EmbeddedModules(support: support, testSession: root, installation: installation)
+        var config = HostConfiguration()
+        config.modules = [memo, BuiltinCatalog.tasks, camera, BuiltinCatalog.lyrics].map {
+            .init(id: $0, enabled: $0 != BuiltinCatalog.lyrics)
+        }
+        let host = modules.makeHost(store: MemoryConfigurationStore(config))
+        await host.start()
+        defer { if host.isRunning { host.stop() } }
+        let switches = modules.moduleSwitches
+        let selection = modules.domainSelection
+        let panel = makePanel(selection: selection, host: host,
+            preferences: config.modules.filter(\.enabled), modules: modules)
+        defer { panel.orderOut(nil); panel.close() }
+        let button = try await requireNode("nearpane-domain-" + camera, in: panel)
+        try #require(Self.press(button))
+        #expect(selection.activeModuleID == nil)
+        func anchor(in view: NSView) -> ModuleRecoveryPopoverAnchor? {
+            if let found = view as? ModuleRecoveryPopoverAnchor { return found }
+            for child in view.subviews {
+                if let found = anchor(in: child) { return found }
+            }
+            return nil
+        }
+        let content = try #require(panel.contentView)
+        func popoverVisible() -> Bool { anchor(in: content)?.isPresenting == true }
+        let show = ContinuousClock.now.advanced(by: .seconds(2))
+        while !popoverVisible(), ContinuousClock.now < show {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(popoverVisible())
+        switches.download(camera, host: host, modules: modules)
+        let limit = ContinuousClock.now.advanced(by: .seconds(10))
+        while switches.changing.contains(camera), ContinuousClock.now < limit {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(installation.isInstalled(camera))
+        #expect(!switches.changing.contains(camera) && switches.issues[camera] == nil)
+        #expect(!ModulePresentation.needsRecovery(camera, registry: host.registry, installation: installation))
+        let close = ContinuousClock.now.advanced(by: .seconds(2))
+        while popoverVisible(), ContinuousClock.now < close {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(!popoverVisible())
+        let notebook = try await requireNode("nearpane-domain-" + memo, in: panel)
+        #expect(Self.press(notebook))
+        #expect(selection.activeModuleID == memo)
+        for value in [false, true] {
+            await switches.setEnabled(camera, value, host: host, modules: modules)
+            #expect(host.configuration.modules.first(where: { $0.id == camera })?.enabled == value)
+            #expect(host.registry.preferences.first(where: { $0.id == camera })?.enabled == value)
+            #expect(selection.activeModuleID == memo && switches.issues[camera] == nil)
+        }
+        #expect(!ModulePresentation.needsRecovery(camera, registry: host.registry, installation: installation))
+        host.stop()
+        await modules.finishStopping()
+    }
+    #endif
+
+    @Test func moduleTitlesOnlyOfferReachableContentAndLeaveDisabledControlsAvailable() async throws {
+        let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
+            coreFactories: [BuiltinCatalog.lyrics: { RecoveryMusicModule() }], publicRelease: true)
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.lyrics,
+                   BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        host.registry.restore(ids.map { .init(id: $0, enabled: ![BuiltinCatalog.memo, BuiltinCatalog.tasks].contains($0)) })
+        var destinations: [String] = []
+        let management = ModuleManagementView(host: host, modules: nil, switches: ModuleSwitchCoordinator(),
+            open: { destinations.append($0) }, canOpen: { $0 != BuiltinCatalog.files })
+        let panel = makePanel(selection: DualSurfaceSelection(), host: host)
+        defer { panel.orderOut(nil); panel.close() }
+        let hosting = NSHostingView(rootView: management.frame(width: 580, height: 620)
+            .environment(\.accessibilityEnabled, true).transaction { $0.disablesAnimations = true })
+        hosting.sizingOptions = []
+        hosting.frame = CGRect(x: 0, y: 0, width: 580, height: 620)
+        panel.contentView = hosting
+        panel.setContentSize(NSSize(width: 580, height: 620))
+        #expect(!host.registry.manifests.contains { $0.id == BuiltinCatalog.files })
+        #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "module-enabled-" + BuiltinCatalog.files })
+        for id in [BuiltinCatalog.memo, BuiltinCatalog.tasks] {
+            let information = try await requireNode("module-info-" + id, in: panel)
+            #expect(!Self.press(information))
+            _ = try await requireNode("module-enabled-" + id, in: panel)
+            #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "module-open-" + id })
+        }
+        #expect(destinations.isEmpty)
+        for id in [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics] {
+            let entry = try await requireNode("module-open-" + id, in: panel)
+            let help = try #require(Self.value(entry, "accessibilityHelp") as? String)
+            let actionHelp = id == BuiltinCatalog.lyrics ? "查看完整歌词" : "打开仓库"
+            #expect(help.hasPrefix(actionHelp + "；"))
+            #expect(help.hasSuffix("按 ⌘⌥↑ 或 ⌘⌥↓ 调整顺序"))
+            #expect(Self.press(entry))
+        }
+        #expect(destinations == [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics])
+        #expect(!Self.nodes(in: panel).contains { Self.identifier($0)?.hasPrefix("module-favorite-") == true })
+    }
+
     @Test(arguments: [false, true])
-    func unavailableMusicOpensModuleManagementWithoutSelectingABlankWorkspace(missingInstallation: Bool) async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("music-recovery-button-" + UUID().uuidString)
+    func unavailableCameraStaysOnTheSidebarWithoutSelectingABlankWorkspace(missingInstallation: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("camera-recovery-button-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let installation = missingInstallation ? OfficialModuleStore(root: root.appendingPathComponent("Modules"),
             catalog: nil, hostBuild: PublicReleasePreset.build) : nil
@@ -55,25 +362,25 @@ struct DomainButtonBoardTests {
         let runtime = RecoveryMusicModule()
         runtime.failOnStart = !missingInstallation
         let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
-            coreFactories: [BuiltinCatalog.lyrics: { runtime }])
-        try await host.registry.setEnabled(BuiltinCatalog.lyrics, true)
+            coreFactories: [BuiltinCatalog.screenshots: { runtime }])
+        try await host.registry.setEnabled(BuiltinCatalog.screenshots, true)
         defer { host.registry.stopAll() }
-        #expect(host.registry.states[BuiltinCatalog.lyrics] == (missingInstallation ? .resident : .degraded))
-        if let installation { #expect(installation.state(BuiltinCatalog.lyrics) == .notInstalled) }
+        #expect(host.registry.states[BuiltinCatalog.screenshots] == (missingInstallation ? .resident : .degraded))
+        if let installation { #expect(installation.state(BuiltinCatalog.screenshots) == .notInstalled) }
         var destinations: [String] = []
         modules.openManagementPage = { id, page in destinations.append(id + ":" + (page ?? "")) }
         let selection = modules.domainSelection
         let panel = makePanel(selection: selection, host: host,
-            preferences: [.init(id: BuiltinCatalog.lyrics, enabled: true)], modules: modules)
+            preferences: [.init(id: BuiltinCatalog.screenshots, enabled: true)], modules: modules)
         defer { panel.orderOut(nil); panel.close() }
-        let button = try await requireNode("nearpane-domain-" + BuiltinCatalog.lyrics, in: panel)
+        let button = try await requireNode("nearpane-domain-" + BuiltinCatalog.screenshots, in: panel)
         #expect(Self.press(button))
         #expect(selection.activeModuleID == nil && !selection.overflowExpanded)
-        #expect(destinations == [BuiltinCatalog.lyrics + ":modules"])
+        #expect(destinations.isEmpty)
         await modules.finishStopping()
     }
 
-    @Test func idleSuspendedAndPermissionRequiredMusicStayUsableAndRuntimeFailureOnlyClosesItsBoard() async throws {
+    @Test func idleSuspendedAndFailedMusicNeverClaimAKeyOrDisplaceAnActiveTool() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("music-runtime-board-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let modules = EmbeddedModules(support: root, testSession: root)
@@ -85,9 +392,15 @@ struct DomainButtonBoardTests {
         var managementRequests: [String] = []
         modules.openManagementPage = { id, page in managementRequests.append(id + ":" + (page ?? "")) }
         let selection = modules.domainSelection
-        let panel = makePanel(selection: selection, host: host,
-            preferences: [.init(id: BuiltinCatalog.lyrics, enabled: true)], modules: modules)
-        defer { panel.orderOut(nil); panel.close() }
+        try await host.registry.setEnabled(BuiltinCatalog.memo, true)
+        selection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        func checkManualSelection() {
+            let surface = WorkbenchComposition(host: host, modules: modules, display: nil, selection: selection)
+            #expect(surface.activeID == BuiltinCatalog.memo)
+            #expect(!surface.preferences.contains { $0.id == BuiltinCatalog.lyrics })
+            #expect(selection.activeModuleID == BuiltinCatalog.memo)
+            #expect(managementRequests.isEmpty)
+        }
         for state in [ModuleState.resident, .suspended, .permissionRequired] {
             if state == .suspended { host.registry.suspend(BuiltinCatalog.lyrics) }
             if state == .permissionRequired {
@@ -96,15 +409,36 @@ struct DomainButtonBoardTests {
             }
             #expect(host.registry.states[BuiltinCatalog.lyrics] == state)
             #expect(!ModulePresentation.needsRecovery(BuiltinCatalog.lyrics, registry: host.registry, installation: nil))
-            let button = try await requireNode("nearpane-domain-" + BuiltinCatalog.lyrics, in: panel)
-            #expect(Self.press(button))
-            #expect(selection.activeModuleID == BuiltinCatalog.lyrics)
-            selection.closeDomain()
+            checkManualSelection()
         }
+        // A permission-required runtime is not suspendable. Re-enable it to
+        // exercise a real suspend/resume failure on a resident runtime.
         try await host.registry.setEnabled(BuiltinCatalog.lyrics, false)
         try await host.registry.setEnabled(BuiltinCatalog.lyrics, true)
-        selection.selectManually(BuiltinCatalog.lyrics, favoriteIDs: [BuiltinCatalog.lyrics])
-        let workspace = NSHostingView(rootView: EdgeSurfaceView(host: host, modules: modules)
+        try #require(host.registry.states[BuiltinCatalog.lyrics] == .resident)
+        runtime.failOnResume = true
+        host.registry.suspend(BuiltinCatalog.lyrics)
+        try #require(host.registry.states[BuiltinCatalog.lyrics] == .suspended)
+        host.registry.resume(BuiltinCatalog.lyrics)
+        #expect(host.registry.states[BuiltinCatalog.lyrics] == .degraded)
+        checkManualSelection()
+        selection.closeDomain()
+        let idle = WorkbenchComposition(host: host, modules: modules, display: nil, selection: selection)
+        #expect(idle.activeID == nil)
+        await modules.finishStopping()
+    }
+
+    #if canImport(NearpaneLyricsModule)
+    // The fallback itself remains accessible when mounted in isolation. Never
+    // force the idle card onto the desktop to exercise these native controls.
+    @Test func isolatedIdleCardOffersAWorkingNativePlayerPicker() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("music-picker-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root, testSession: root)
+        let lyrics = try #require(modules.lyrics)
+        let panel = makePanel(selection: modules.domainSelection)
+        defer { panel.orderOut(nil); panel.close() }
+        let workspace = NSHostingView(rootView: HostLyricsCard(lyrics: lyrics)
             .frame(width: 228, height: 360).environment(\.accessibilityEnabled, true)
             .transaction { $0.disablesAnimations = true })
         workspace.sizingOptions = []
@@ -116,49 +450,181 @@ struct DomainButtonBoardTests {
         // not a duplicate accessibility marker or the domain selector alone.
         let viewport = try await requireNode("nearpane-lyrics-card", in: panel)
         #expect(Self.value(viewport, "accessibilityRole") as? String == "AXScrollArea")
-        _ = try await requireNode("nearpane-lyrics-idle-status", in: panel)
-        let choose = try await requireNode("nearpane-lyrics-choose-player", in: panel)
-        #expect(Self.press(choose))
-        #expect(managementRequests == [BuiltinCatalog.lyrics + ":source"])
-        runtime.failOnResume = true
-        host.registry.suspend(BuiltinCatalog.lyrics)
-        host.registry.resume(BuiltinCatalog.lyrics)
-        #expect(host.registry.states[BuiltinCatalog.lyrics] == .degraded)
-        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-        while selection.activeModuleID != nil, ContinuousClock.now < deadline {
-            panel.contentView?.layoutSubtreeIfNeeded()
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        #expect(selection.activeModuleID == nil)
-        #expect(managementRequests == [BuiltinCatalog.lyrics + ":source"])
-        let disappearanceDeadline = ContinuousClock.now.advanced(by: .seconds(2))
-        while Self.nodes(in: panel).contains(where: { Self.identifier($0) == "nearpane-lyrics-choose-player" }),
-              ContinuousClock.now < disappearanceDeadline {
-            panel.contentView?.layoutSubtreeIfNeeded()
-            try await Task.sleep(for: .milliseconds(20))
-        }
+        let status = try await requireNode("nearpane-lyrics-idle-status", in: panel)
+        let statusLabel = try #require(status as? NSTextField)
+        #expect(!statusLabel.stringValue.isEmpty && !statusLabel.visibleRect.isEmpty)
+        #expect(statusLabel.accessibilityValue() == statusLabel.stringValue)
+        let playerNode = try await requireNode("nearpane-lyrics-idle-player", in: panel)
+        // AppKit may expose the popup's cell as its accessibility object.
+        // Exercise the live control, independent of the AX wrapper class.
+        let popup = try #require(Self.nativeViews(workspace).compactMap { $0 as? NSPopUpButton }
+            .first { $0.accessibilityIdentifier() == "nearpane-lyrics-idle-player" })
+        let cell = try #require(popup.cell as? NSPopUpButtonCell)
+        #expect(playerNode === popup || playerNode === cell)
+        #expect(cell.controlView === popup)
+        let actionNode: NSObject = popup.accessibilityRole() == .popUpButton ? popup : cell
+        #expect(Self.value(actionNode, "accessibilityRole") as? String == "AXPopUpButton")
+        #expect(Self.value(actionNode, "accessibilityLabel") as? String == "跟随播放器")
+        #expect(popup.isEnabled && popup.numberOfItems > 1)
+        let previous = popup.indexOfSelectedItem
+        let next = previous == 1 ? 2 : 1
+        try #require(next < popup.numberOfItems)
+        popup.selectItem(at: next)
+        #expect(popup.sendAction(popup.action, to: popup.target))
+        #if canImport(NearpaneLyricsModule)
+        #expect(modules.lyrics?.module.model.settings.preferredPlayer == (popup.selectedItem?.representedObject as? String))
+        #endif
+        popup.selectItem(at: previous)
+        #expect(popup.sendAction(popup.action, to: popup.target))
+        #expect(modules.domainSelection.activeModuleID == nil)
         #expect(!Self.nodes(in: panel).contains { Self.identifier($0) == "nearpane-lyrics-choose-player" })
         await modules.finishStopping()
     }
+    #endif
+
+    @Test func domainButtonsAreIconOnlyWithoutLosingVoiceOverNamesOrHitArea() async throws {
+        let selection = DualSurfaceSelection()
+        let panel = makePanel(selection: selection, preferences: [
+            .init(id: BuiltinCatalog.screenshots, enabled: true),
+            .init(id: BuiltinCatalog.memo, enabled: true)
+        ])
+        defer { panel.orderOut(nil); panel.close() }
+
+        let screenshot = try await requireNode("nearpane-domain-" + BuiltinCatalog.screenshots, in: panel)
+        let expectedName = ModulePresentation.title(try #require(
+            HostSession(store: MemoryConfigurationStore(), includeSampleModules: false)
+                .registry.manifests.first(where: { $0.id == BuiltinCatalog.screenshots })))
+        #expect(Self.value(screenshot, "accessibilityLabel") as? String == expectedName)
+        #expect(Self.value(screenshot, "accessibilityHelp") == nil)
+
+        #expect(Self.value(screenshot, "accessibilityRole") as? String == "AXButton")
+        let hitBounds = try #require(Self.accessibilityHitBounds(
+            "nearpane-domain-" + BuiltinCatalog.screenshots, in: panel))
+        #expect(abs(hitBounds.width - 56) <= 4 && abs(hitBounds.height - 56) <= 4)
+        #expect(!Self.nodes(in: panel).contains {
+            Self.value($0, "accessibilityRole") as? String == "AXStaticText" &&
+            Self.value($0, "accessibilityLabel") as? String == expectedName
+        })
+    }
+
+    @Test func dotShortcutUsesARealFourthKeyAndPreservesTheWorkspace() async throws {
+        let store = MemoryConfigurationStore()
+        let host = HostSession(store: store, includeSampleModules: false, publicRelease: true)
+        await host.start()
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        host.registry.restore(ids.map { ModulePreference(id: $0, enabled: true) })
+        let selection = DualSurfaceSelection(activeModuleID: BuiltinCatalog.memo)
+        func composition() -> WorkbenchComposition {
+            WorkbenchComposition(host: host, modules: nil, display: nil, selection: selection)
+        }
+        #expect(composition().visibleButtonCount == 3)
+        let enabled = await host.setShowsDotShortcut(true)
+        #expect(enabled && store.value.showsDotShortcut)
+        let source = composition()
+        #expect(source.visibleButtonCount == 4)
+        #expect(source.preferences.count == 3 && !source.extraShortcut)
+        let (layout, _) = source.measure(in: .init(width: 240, height: 720), settings: .init(), edge: .right)
+        #expect(layout.showsDotShortcut && layout.buttonBoard?.height == 68)
+        let (compact, _) = source.measure(in: .init(width: 240, height: 720, column: .right),
+                                           settings: .init(), edge: .right)
+        #expect(compact.compactButtonExtent == 248)
+        let panel = makePanel(selection: selection, host: host, preferences: source.preferences)
+        defer { panel.orderOut(nil); panel.close() }
+        let dot = try await requireNode("nearpane-dot-shortcut", in: panel)
+        #expect(Self.value(dot, "accessibilityLabel") as? String == "打开或收起 dot")
+        let frame = try #require(Self.accessibilityHitBounds("nearpane-dot-shortcut", in: panel))
+        #expect(abs(frame.width - 56) <= 4 && abs(frame.height - 56) <= 4)
+        // The coarse grid above measures size. Sample both edges at pixel
+        // centres so the first 4 pt sample does not bias the button centre.
+        let content = try #require(panel.contentView)
+        let hits = (0..<240).filter { x in
+            let point = CGPoint(x: panel.frame.minX + Double(x) + 0.5, y: frame.midY)
+            guard let target = content.accessibilityHitTest(point) as? NSObject else { return false }
+            return Self.identifier(target) == "nearpane-dot-shortcut"
+        }
+        #expect(hits == Array(179..<235))
+        let disabled = await host.setShowsDotShortcut(false)
+        #expect(disabled && !store.value.showsDotShortcut)
+        #expect(composition().visibleButtonCount == 3)
+        #expect(selection.activeModuleID == BuiltinCatalog.memo)
+    }
+
+    @Test(arguments: [220.0, 240, 280])
+    func dotKeepsTheCameraCoverInTheOriginalBoard(width: Double) throws {
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        for edge in SurfaceEdge.allCases {
+            for column in [nil, SurfaceEdge.right] {
+                let viewport = WorkbenchViewport(width: width, height: edge.isHorizontal ? 140 : 680, column: column)
+                func layout(_ capturing: Bool) -> DualSurfaceLayout {
+                    DualSurfaceLayout(width: width, height: viewport.height, enabledModuleIDs: ids,
+                        favoriteButtonCount: 3, activeModuleID: BuiltinCatalog.screenshots,
+                        showsDotShortcut: true, captureSessionActive: capturing, captureButtonIndex: 0,
+                        edge: edge, viewport: viewport)
+                }
+                let idle = layout(false)
+                let active = layout(true)
+                #expect(idle.buttonBoard != nil && active.buttonBoard == idle.buttonBoard)
+                #expect(active.compactButtonExtent == idle.compactButtonExtent)
+                #expect(active.overflowBoard == nil)
+            }
+        }
+    }
+
+    @Test func dotPlacementUsesTheTriggerScreenAndLeavesTheBoardUsable() throws {
+        let screen = CGRect(x: -1920, y: -200, width: 1920, height: 1050)
+        let size = CGSize(width: 476, height: 743)
+        let board = CGRect(x: -240, y: -200, width: 240, height: 68)
+        let placement = DotPlacement(board: board, visible: screen, edge: .right)
+        #expect(placement.origin(for: size) == CGPoint(x: -476, y: -124))
+        #expect(placement.origin(for: .init(width: 4000, height: 600)) == nil)
+        #expect(placement.origin(for: .zero) == nil)
+        for edge in SurfaceEdge.allCases {
+            let rail = CGRect(x: edge == .left ? -1920 : -240, y: 450, width: 240, height: 248)
+            let current = DotPlacement(board: rail, visible: screen, edge: edge)
+            let origin = try #require(current.origin(for: size))
+            let result = CGRect(origin: origin, size: size)
+            #expect(screen.contains(result))
+            #expect(!result.intersects(rail))
+        }
+    }
+
+    @Test func dotMenuKeepsUnreadStateAndLegacyProfilesOptIn() throws {
+        #expect(DotMenu.matches("Dot"))
+        #expect(DotMenu.matches("Dot, unread messages"))
+        #expect(!DotMenu.matches("Dot Settings"))
+        #expect(!DotMenu.matches(""))
+        var configuration = HostConfiguration()
+        configuration.showsDotShortcut = true
+        let data = try JSONEncoder().encode(configuration)
+        #expect(try JSONDecoder().decode(HostConfiguration.self, from: data).showsDotShortcut)
+        var legacy = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        legacy.removeValue(forKey: "showsDotShortcut")
+        let oldData = try JSONSerialization.data(withJSONObject: legacy)
+        #expect(try !JSONDecoder().decode(HostConfiguration.self, from: oldData).showsDotShortcut)
+    }
 
     private func makePanel(selection: DualSurfaceSelection, host: HostSession? = nil,
-        preferences: [ModulePreference]? = nil, modules: EmbeddedModules? = nil) -> NSPanel {
+        preferences: [ModulePreference]? = nil, modules: EmbeddedModules? = nil, width: Double = 240) -> NSPanel {
         _ = NSApplication.shared
+        let resolvedPreferences = preferences ?? self.preferences
+        let height = max(140, DualSurfacePolicy.buttonBoardExtent(itemCount: resolvedPreferences.count,
+            horizontal: false, showsOverflow: true, thickness: width))
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) :
             CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
-        let panel = NSPanel(contentRect: CGRect(origin: origin, size: CGSize(width: 228, height: 140)),
+        let panel = NSPanel(contentRect: CGRect(origin: origin, size: CGSize(width: width, height: height)),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
-        let resolvedHost = host ?? HostSession(store: MemoryConfigurationStore(), includeSampleModules: false)
+        let resolvedHost = host ?? HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
+            coreFactories: [BuiltinCatalog.lyrics: { RecoveryMusicModule() }])
         let hosting = NSHostingView(rootView: BoardHarness(host: resolvedHost, selection: selection,
-            preferences: preferences ?? self.preferences, modules: modules)
-            .frame(width: 228, height: 140)
+            preferences: resolvedPreferences, modules: modules, thickness: width)
+            .frame(width: width, height: height)
             .environment(\.accessibilityEnabled, true)
             .transaction { $0.disablesAnimations = true })
         hosting.sizingOptions = []
-        hosting.frame = CGRect(x: 0, y: 0, width: 228, height: 140)
+        hosting.frame = CGRect(x: 0, y: 0, width: width, height: height)
         panel.contentView = hosting
         panel.orderFront(nil)
         return panel
@@ -215,6 +681,31 @@ struct DomainButtonBoardTests {
         return result
     }
 
+    private static func accessibilityHitBounds(_ identifier: String, in panel: NSPanel) -> CGRect? {
+        guard let content = panel.contentView else { return nil }
+        let visible = content.visibleRect.intersection(content.bounds)
+        guard !visible.isNull && !visible.isEmpty else { return nil }
+        var minX = CGFloat.infinity, minY = CGFloat.infinity
+        var maxX = -CGFloat.infinity, maxY = -CGFloat.infinity
+        var found = false
+        // Measure the real VoiceOver hit target rather than relying on optional
+        // AXFrame/AXSize attributes, which SwiftUI does not expose consistently.
+        // The root hit-test traverses its descendants; a 4 pt grid bounds work
+        // while measuring the fixed 56 pt target to within one sample interval.
+        for y in stride(from: visible.minY + 2, to: visible.maxY, by: 4) {
+            for x in stride(from: visible.minX + 2, to: visible.maxX, by: 4) {
+                let point = panel.convertPoint(toScreen: content.convert(CGPoint(x: x, y: y), to: nil))
+                guard let hit = content.accessibilityHitTest(point) as? NSObject,
+                      Self.identifier(hit) == identifier else { continue }
+                found = true
+                minX = min(minX, point.x); minY = min(minY, point.y)
+                maxX = max(maxX, point.x); maxY = max(maxY, point.y)
+            }
+        }
+        guard found else { return nil }
+        return CGRect(x: minX, y: minY, width: maxX - minX + 4, height: maxY - minY + 4)
+    }
+
     private static func nativeViews(_ view: NSView) -> [NSView] {
         [view] + view.subviews.flatMap { nativeViews($0) }
     }
@@ -248,14 +739,17 @@ struct DomainButtonBoardTests {
     let selection: DualSurfaceSelection
     let preferences: [ModulePreference]
     var modules: EmbeddedModules? = nil
+    let thickness: Double
 
     var body: some View {
-        if selection.overflowExpanded {
+        if selection.overflowExpanded && preferences.count > DualSurfacePolicy.favorites(preferences).count {
             DomainButtonOverflowBoard(host: host, selection: selection, preferences: preferences,
-                edge: .right, thickness: 228, settings: .init(), modules: modules, captureSessionActive: false)
+                edge: .right, thickness: thickness, settings: .init(), modules: modules,
+                captureSessionActive: false)
         } else {
             DomainButtonBoard(host: host, selection: selection, preferences: preferences,
-                edge: .right, thickness: 228, settings: .init(), modules: modules, captureSessionActive: false)
+                edge: .right, thickness: thickness, settings: .init(), modules: modules,
+                captureSessionActive: false, showsDotShortcut: host.configuration.showsDotShortcut)
         }
     }
 }

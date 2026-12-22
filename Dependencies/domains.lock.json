@@ -153,8 +153,8 @@
         "Sources/SaytileKit/VoiceTranscriptFlow.swift": "Sources/SaytileVoiceUI/VoiceTranscriptFlow.swift"
       },
       "captureReadiness": {
-        "patchSHA256": "944c18f9b1e663b58d615823007b882e0be6095ff0e3d3f0d49554a314a26dbc",
-        "compiledSHA256": "60f98669a5b0cf32aa7f0b9712b0d99012a28f8a098f93cac61bf073b1aa09ff"
+        "patchSHA256": "7d8d62964de91f5c715439bfa7a221350b6976f15e2f17d65cc9227aef6d93d8",
+        "compiledSHA256": "f4b00b113f915a0ec529cda0fe6f22630698b37815a358a32788b6f9bb2a78a8"
       },
       "upstreamBuild": {
         "version": "0.20",
@@ -352,12 +352,12 @@
       },
       "filteredCapture": {
         "addedSource": "riftlet-filtered-capture.swift",
-        "addedSHA256": "34933f8ec6d7e1c02a177a27708a01537b5523731948b4e314e91669dcd6289a",
+        "addedSHA256": "bdab9a5f62990e78b4e3439268be4d5d4a1aeabf5e67aac237837f56742c8015",
         "files": {
           "InteractiveScreenshotController.swift": {
             "patch": "riftlet-filtered-InteractiveScreenshotController.patch",
-            "patchSHA256": "8d2db577479f03d24827763fc160fa638cbd759bead521f648df7560848addcb",
-            "compiledSHA256": "487bffad9deeeb9d8fee506ad2583a1e8241ae228f16cdcd457ffa9870931275"
+            "patchSHA256": "3b579f3e6bfcbf1abbc41dc8b8f165eb6698979607095e5b2e5966314355bdfa",
+            "compiledSHA256": "720347b12f7b25fd9a0ab637698771ae99f42117ccff2f3c3b0c69efe0461b38"
           },
           "InteractiveScreenshotSystemCapture.swift": {
             "patch": "riftlet-filtered-InteractiveScreenshotSystemCapture.patch",
@@ -365,11 +365,11 @@
             "compiledSHA256": "83ced5a5e1e4a002e8b9549a425dd02c5d1f9c941eb6dfe7a79351e5b9289e92"
           }
         },
-        "compiledSHA256": "317eb092a7c23395104f8335c5a6c247508ff4b333bfff64d35d134c6bdc5b1f"
+        "compiledSHA256": "3cfc5200818088d2b8858ffa7ab3a8e068bc85fcfdc9801051eca676b5337104"
       },
       "warehouseCore": {
-        "patchSHA256": "bb0e1b51c6d0daac74bfbdc8e2fef1b575974c7379af14dab55bc46fe26aecc3",
-        "compiledSHA256": "f93e3398fdd90435108ad1b0c404c1904e522a897eda7ead52763ea56cbae201"
+        "patchSHA256": "e1033405e599344650b8249ce357d31d0e2490501bc90b408148be2908f1fe6e",
+        "compiledSHA256": "1660a0afd381ca0a1a57b30d1c2a7f2aadfac8c270502fbef479c9acc303f27b"
       }
     }
   }

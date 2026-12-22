@@ -84,16 +84,16 @@ assigned to the UI source changes from this variance alone.
   `ea383fdf3aa4f3e0adc7e0d020d9ac4ef9574c94da5644e86ffa85027582b80f`.
 - [Diagnostics artifact 15203859213](https://github.com/haohongfei2001-png/nearpane/actions/runs/46012254457/artifacts/15203859213): 1,451,061 bytes; independently checked SHA-256
   `3c7c38f06336eb27650fc1da275c829122664a0c5f2f8b563802cbd9d9dc4579`.
-- [provenance.json](provenance.json) maps preserved byte-for-byte originals to
+- [provenance.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/provenance.json) maps preserved byte-for-byte originals to
   artifact entry names and hashes. Application binaries and archives are omitted.
 
-Original evidence: [fast runtime](fast/runtime-summary.json),
-[product receipt](fast/product-result.json), [product log](fast/product.stderr.log),
-[unexecuted sampler receipt](fast/host-main-thread-sample.json),
-[fast engine](fast/engine-result.json), [diagnostic runtime](diagnostics/runtime-summary.json),
-[diagnostic engine](diagnostics/engine-result.json),
-[full source summary](full-source/summary.json), [Swift test log](full-source/swift.log),
-[Swift build log](full-source/swift.stderr.log).
+Original evidence: [fast runtime](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/fast/runtime-summary.json),
+[product receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/fast/product-result.json), [product log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/fast/product.stderr.log),
+[unexecuted sampler receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/fast/host-main-thread-sample.json),
+[fast engine](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/fast/engine-result.json), [diagnostic runtime](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/diagnostics/runtime-summary.json),
+[diagnostic engine](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/diagnostics/engine-result.json),
+[full source summary](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/full-source/summary.json), [Swift test log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/full-source/swift.log),
+[Swift build log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/full-source/swift.stderr.log).
 Each runtime lane also retains raw engine logs, fixture exits and CI-owned
 workspace cleanup receipts.
 
@@ -150,10 +150,10 @@ the missing independent physical restoration proof. Fixture exits and CI-owned
 desktop cleanup are confirmed separately. The product cleanup must remain
 unconfirmed; no crash/restart or lifecycle product qualification follows.
 
-Original full receipts: [runtime](full/runtime-summary.json),
-[product](full/product-result.json), [R4 press](full/r4-press-result.json),
-[phase timings](full/product.stderr.log), [main-thread sample](full/host-main-thread.sample.txt),
-[worker log](full/worker.jsonl), [worker identity](full/worker-lifecycle.json),
-[engine](full/engine-result.json), [candidate](full/candidate.json),
-[fixture exits](full/fixture-cleanup.json),
-[CI-owned desktop cleanup](full/ci-workspace-cleanup-receipt.json).
+Original full receipts: [runtime](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/full/runtime-summary.json),
+[product](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/full/product-result.json), [R4 press](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/full/r4-press-result.json),
+[phase timings](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/full/product.stderr.log), [main-thread sample](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/full/host-main-thread.sample.txt),
+[worker log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/full/worker.jsonl), [worker identity](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/full/worker-lifecycle.json),
+[engine](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/full/engine-result.json), [candidate](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/full/candidate.json),
+[fixture exits](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/full/fixture-cleanup.json),
+[CI-owned desktop cleanup](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-a3ab1e67-latency/full/ci-workspace-cleanup-receipt.json).

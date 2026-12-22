@@ -7,6 +7,8 @@ import RiftletCapture
 @MainActor
 protocol TrayInteractiveCapture: AnyObject {
     var isActive: Bool { get }
+    var isCapturing: Bool { get }
+    var state: InteractiveScreenshotState { get }
     var onCapture: ((InteractiveScreenshotCapture) -> Void)? { get set }
     var onCancel: (() -> Void)? { get set }
     var onError: ((InteractiveScreenshotError) -> Void)? { get set }

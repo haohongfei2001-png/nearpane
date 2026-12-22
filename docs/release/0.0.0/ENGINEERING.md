@@ -75,7 +75,7 @@ actual build-101 archive, **not yet publicly released**. Its original source is
 `a678459cdc7b5d00c7d0c6dc57afa3c4da360358d710e61c2e0c6270c85c71b6`,
 Riftlet ZIP SHA-256
 `d790aceab3ec4d5f716f9129c9cf52867413c4e81b01cd14a6c80c06bc237161`
-and size 284,540 bytes; see the [actual freeze identity](../../verification/public-release-0.0.0/native/2026-11-29/resource-freeze-identity-b0f2deb.json).
+and size 284,540 bytes; see the [actual freeze identity](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/public-release-0.0.0/native/2026-11-29/resource-freeze-identity-b0f2deb.json).
 Commit this frozen entry and its evidence before publishing resource tag
 `nearpane-modules-0.0.0-101`. Registered values are evidence about real signed
 archives, never predicted hashes or instructions to overwrite URLs. The build

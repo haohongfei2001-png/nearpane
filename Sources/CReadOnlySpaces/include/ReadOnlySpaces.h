@@ -11,6 +11,7 @@
 int NPReadOnlySpacesOpen(void);
 // Metadata-only inventory on that ABI family, including a runtime shape probe.
 int NPProbeReadOnlyCatalog(void);
+CFArrayRef _Nullable NPCopyValidatedCatalog(void) CF_RETURNS_RETAINED;
 CFArrayRef _Nullable NPReadInventory(void) CF_RETURNS_RETAINED;
 // Complete read-only Space numbers, including classic hidden Spaces (selector 15).
 // Unlike the managed display roster, this can independently confirm a former

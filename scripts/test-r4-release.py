@@ -51,7 +51,10 @@ class SuccessorTests(unittest.TestCase):
                     self.assertEqual(len(signing_calls), 1)
                     args = signing_calls[0]
                     self.assertEqual(distribution, certificate != "-")
-                    self.assertEqual(args[args.index("--options") + 1], "runtime" if distribution else "0")
+                    if distribution or r4:
+                        self.assertEqual(args[args.index("--options") + 1], "runtime" if distribution else "0")
+                    else:
+                        self.assertNotIn("--options", args)
                     self.assertIn("--timestamp" if distribution else "--timestamp=none", args)
                     self.assertNotIn("com.apple.security.cs.disable-library-validation", entitlements)
                     self.assertEqual(entitlements, release.PUBLIC_ENTITLEMENTS)
@@ -136,7 +139,7 @@ class SuccessorTests(unittest.TestCase):
                 retry.assert_not_called()
 
     def test_asset_names_are_disjoint_and_worker_is_module_owned(self):
-        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 130, "nearpane-v0.1.0"))
+        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 141, "nearpane-v0.1.0"))
         self.assertGreater(release.BUILD, max(release.release_versions.PREDECESSOR_VERSIONS))
         self.assertIn("beta_download_readback", release.REQUIRED_CHECKS)
         self.assertNotIn("website_download_readback", release.REQUIRED_CHECKS)
@@ -355,9 +358,9 @@ class SuccessorTests(unittest.TestCase):
                 with patch.object(release.sys, "platform", "darwin"), \
                      patch.object(release, "cmd", side_effect=command), \
                      patch.object(release, "source_state", return_value=("a"*40, "clean")), \
-                     patch.object(release, "signer", return_value=(seal, True)), \
+                     patch.object(release.signing, "product_fingerprint", return_value="1"*40), patch.object(release, "signer", return_value=(seal, True)), \
                      patch.object(release, "make_modules", return_value={"modules":[]}), \
-                     patch.object(release, "bundle_signature"), patch.object(release, "write_plist", side_effect=write), \
+                     patch.object(release, "build_distribution_dot"), patch.object(release.dot_bundle, "verify"), patch.object(release, "bundle_signature"), patch.object(release, "write_plist", side_effect=write), \
                      patch.object(release.signing.gate.update_runtime, "validate_configuration"), \
                      patch.object(release.release_versions, "freeze_inventory", return_value={}), \
                      patch.object(release.release_versions, "verify_predecessor"):

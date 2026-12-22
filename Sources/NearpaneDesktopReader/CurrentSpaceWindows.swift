@@ -341,13 +341,14 @@ extension Reader {
         let start = clock.systemUptime, from = Date(), topology = try Topology()
         let roleBudgetStart = roleBudgetStart ?? start
         diagnostic?("catalog-availability")
-        let canRead = NPProbeReadOnlyCatalog() == 1 && (topology.displays.count == 1 || topology.separateSpaces)
+        let catalog = NPCopyValidatedCatalog()
+        let canRead = catalog != nil && (topology.displays.count == 1 || topology.separateSpaces)
         diagnostic?("opening-stage-preference")
         let stageBefore = StageManagerPreference.read()
         diagnostic?("accessibility-permission")
         let trusted = AXIsProcessTrusted()
         diagnostic?("background-inventory")
-        let backgroundInventory = canRead && trusted ? NPReadInventory().flatMap { SpaceInventory($0 as [AnyObject], displays:topology.displays) } : nil
+        let backgroundInventory = canRead && trusted ? catalog.flatMap { SpaceInventory($0 as [AnyObject], displays:topology.displays) } : nil
         diagnostic?("first-window-list")
         let first = try windowList(overview: true, backgroundInventory: backgroundInventory,
                                    ownerDeadline: roleBudgetStart + 1, traceOwnerBoundary: diagnostic == nil ? nil : "opening",

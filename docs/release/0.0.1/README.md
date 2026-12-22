@@ -4,7 +4,7 @@
 
 当前阶段：`GO`。18项限定验收通过；官网固定下载及正式DMG/ZIP匿名完整回读匹配最终包。原公钥签名的105更新源已部署，实际已安装101已通过正式渠道正常退出升级，并普通重新打开为105。
 
-- `acceptance-prepublish/acceptance.json`：原有18门槛及每项限定范围，网站暂未运行。
+- `acceptance-prepublish/acceptance.json`：原有18门槛及每项限定范围，网站暂未运行；其证据路径指向相邻 `acceptance/` 目录中 SHA 完全相同的共享原件，预发布资格状态与最终 GO 记录仍分别保留。
 - `release-readiness.json`：既有发行脚本对最终App/全部产物和验收证据的复核。
 - `formal-release-readback.json`：新的正式Release、精确两份成品和原101保持记录。
 - `../../verification/0.0.1/530027f/`：精确源码CI、关键原生画面、包/模块身份和增量继承依据。

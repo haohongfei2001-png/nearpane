@@ -76,6 +76,29 @@ enum FilteredScreenshotPixelPolicy: Sendable {
     case largestNativeScale
 }
 
+/// Native mouse-down hit-testing distinguishes visible application pixels from
+/// transparent WindowServer bounding rectangles. Only Host-owned windows are
+/// skipped; an unknown or ineligible foreign hit must not select a window below.
+/// https://developer.apple.com/documentation/appkit/nswindow/windownumber(at:belowwindowwithwindownumber:)
+@MainActor
+enum InteractiveScreenshotWindowHit {
+    static func windowID(at point: CGPoint, excluding ownWindowIDs: Set<Int>,
+                         hitTest: (CGPoint, Int) -> Int = {
+                             NSWindow.windowNumber(at: $0, belowWindowWithWindowNumber: $1)
+                         }) -> UInt32? {
+        guard point.x.isFinite, point.y.isFinite else { return nil }
+        var below = 0
+        var visited = Set<Int>()
+        while visited.count <= ownWindowIDs.count {
+            let next = hitTest(point, below)
+            guard next > 0, next <= Int(UInt32.max), visited.insert(next).inserted else { return nil }
+            guard ownWindowIDs.contains(next) else { return UInt32(next) }
+            below = next
+        }
+        return nil
+    }
+}
+
 struct FilteredScreenshotTile: Equatable, Sendable {
     let displayID: UInt32
     let displayFrame: CGRect
@@ -400,9 +423,10 @@ final class InteractiveScreenshotFilteredCapture: InteractiveScreenshotCapturing
             guard previous.cancellation.isCancelled || previous.worker == nil else { throw InteractiveScreenshotError.captureFailed(-1) }
             _ = await previous.worker?.result
             try await previous.drain.stopAndDrain()
-            current = nil
+            Self.clearRetiredCapture(previous, ifCurrent: &current)
         }
         try Task.checkCancellation()
+        guard current == nil else { throw InteractiveScreenshotError.captureFailed(-1) }
         if request.mode == .window { return try await windowCapture.capture(request, outputDirectory: outputDirectory) }
         let plan = try FilteredScreenshotPlan(target: request.target, policy: pixelPolicy)
         let job = Job(); current = job
@@ -422,6 +446,12 @@ final class InteractiveScreenshotFilteredCapture: InteractiveScreenshotCapturing
             task.cancel()
             Task { @MainActor in job.cancel(timedOut: false) }
         })
+    }
+
+    /// A different retry may have resumed first while this caller awaited the
+    /// same retired job. Only clear the slot if it still belongs to that job.
+    static func clearRetiredCapture<Owner: AnyObject>(_ retired: Owner, ifCurrent current: inout Owner?) {
+        if current === retired { current = nil }
     }
 
     private func perform(_ request: InteractiveScreenshotRequest, plan: FilteredScreenshotPlan,

@@ -1,6 +1,6 @@
 # Nearpane 0.0.1（105）发行准备
 
-**当前为 HOLD，开发身份为 0.0.1（105）。** 分支为 `feature/0.0.1-experience-v23`，PR #35；正式基线仍为 0.0.0（101）。103 / 104 的签名包、已公开模块资源与原始证据保持冻结；105 修正真实失败恢复中的反馈布局和可及性命中，需新源码、新签名包及受影响行为验收。原生进展集中在[本轮验收记录](../../verification/0.0.1/STATUS.md)，拟发布文案见 [RELEASE_NOTES.md](RELEASE_NOTES.md)。
+**当前为 HOLD，开发身份为 0.0.1（105）。** 分支为 `feature/0.0.1-experience-v23`，PR #35；正式基线仍为 0.0.0（101）。103 / 104 的签名包、已公开模块资源与原始证据保持冻结；105 修正真实失败恢复中的反馈布局和可及性命中，需新源码、新签名包及受影响行为验收。原生进展集中在[本轮验收记录](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/0.0.1/STATUS.md)，拟发布文案见 [RELEASE_NOTES.md](RELEASE_NOTES.md)。
 
 **104 也已明确阻断发行，下一候选为 105。** 实际历史图点击 unsupported 附加目标后的长错误反馈再次遮挡最新端 52pt 截图/文件按钮，原生画面与输入 guard 拒绝已保留。105 将修正反馈独立布局和可及性命中；本页所列 104 签名成品、收据和已准备但未启动的私有升级 feed / seal 均保留，不能修改后冒称 105。新的候选仍须绑定自己的源码、签名、成品和受影响行为证据。
 
@@ -26,7 +26,7 @@
 - 更新签名：[`nearpane-update-channel.json`](../../../Dependencies/nearpane-update-channel.json) 的 `com.holdsnow.nearpane.updates` Keychain 账户及固定公钥；Sparkle 2.10.1 发布工具原始归档，16,346,336 字节，SHA-256 `1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27`。工具目录必须与该归档内容一致。
 - 发布：该仓库的 Release 写入权限及 `main` 的 GitHub Pages 部署权限。官网现有工作流是 `publish-nearpane-website.yml`，不需要引入其他部署平台。
 - 2026-11-30 离线检查：`test-public-release.py` 12 项、`test-update-appcast.py` 9 项、`test-update-runtime.py` 7 项、`test-public-install-smoke.py` 4 项全部通过。这 32 项只验证拒绝门禁与身份绑定；没有执行 Mac 签名、公证、实际安装或真实自动更新。
-- 104 已冻结在 `a44ef12f6ccc404814a0082df68f9135f1e64d34`，全量 CI、Developer ID 签名、公证、Gatekeeper、focused 原生验收和精确候选干净安装均已完成，详见 [104 原始证据](../../verification/0.0.1/a44ef12/README.md)。104 随后发现的真实反馈遮挡明确阻断其正式发行。105 的新构建、签名和受影响业务资格尚待建立；103 / 104 的原始身份及失败记录不改写，未改动行为只按明确范围增量继承。
+- 104 已冻结在 `a44ef12f6ccc404814a0082df68f9135f1e64d34`，全量 CI、Developer ID 签名、公证、Gatekeeper、focused 原生验收和精确候选干净安装均已完成，详见 [104 原始证据](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/0.0.1/a44ef12/README.md)。104 随后发现的真实反馈遮挡明确阻断其正式发行。105 的新构建、签名和受影响业务资格尚待建立；103 / 104 的原始身份及失败记录不改写，未改动行为只按明确范围增量继承。
 
 ## 现有命令入口
 

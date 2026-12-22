@@ -33,7 +33,7 @@ python3 scripts/acceptance/native-spaces/acceptance.py cleanup-contract "$out/co
 
 `run.sh roster <新目录>` 在本屏建立横宽和高窄两扇测试窗，逐一核对正式侧栏身份、独立等比图槽和纵向滚动区。在安装进程具备录屏权限时再比对卡片像素。`r4-scene.swift` 使用 ScreenCaptureKit 仅纳入系统桌面层、两扇登记的测试窗及安装侧栏，把台前调度对测试窗的实际呈现保存在同一画面中。
 
-材质和布局的验收器是独立的命令行工具。各 Swift 文件使用 `xcrun swiftc -parse-as-library` 单独编译。`r4-wallpaper.swift` 采集当前壁纸与 Apple 壁纸样本，`r4-optics.py <采集目录>` 用 Pillow 对蓝黄两次实拍按相同坐标测量。`r4-foreground.py <默认目录> <调节目录> [--dark]` 比较同一壁纸上四处笔画的同坐标像素。`r4-appearance.swift` 通过正式设置切换工具与宽度，结束时复原。`r4-file-drag.swift` 建立真实的 AppKit 拖放来源与接收窗口。`r4-voice.swift` 需要一份绑定当前安装进程的空白验收配置和本地测试音频，由正式侧栏开始和暂停收音。[运行条件、结果与公开截图](../../../engineering/verification/native-spaces/5.22-90-r4/RESULTS.md)
+材质和布局的验收器是独立的命令行工具。各 Swift 文件使用 `xcrun swiftc -parse-as-library` 单独编译。`r4-wallpaper.swift` 采集当前壁纸与 Apple 壁纸样本，`r4-optics.py <采集目录>` 用 Pillow 对蓝黄两次实拍按相同坐标测量。`r4-foreground.py <默认目录> <调节目录> [--dark]` 比较同一壁纸上四处笔画的同坐标像素。`r4-appearance.swift` 通过正式设置切换工具与宽度，结束时复原。`r4-file-drag.swift` 建立真实的 AppKit 拖放来源与接收窗口。`r4-voice.swift` 需要一份绑定当前安装进程的空白验收配置和本地测试音频，由正式侧栏开始和暂停收音。[运行条件、结果与公开截图](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/native-spaces/5.22-90-r4/RESULTS.md)
 
 ## 本屏逐窗画面验收
 

@@ -31,7 +31,7 @@ App/DMG 均 Accepted、附票及 Gatekeeper PASS，11 项产品与元数据资�
 
 ### 本轮已补齐的限定证据
 
-2026-11-30 的[封面与本地歌词限定核验](../../verification/public-release-0.0.0/automatic-update/2026-11-30/music-artwork-lyrics-51e81b8-verified.json)确认一首真实曲目的原始封面，以及经操作者核对的本地导入歌词短段：6 次时钟样本覆盖两条不同歌词、普通句间等待与暂停保留；不宣称整曲、听音延迟或自动在线来源正确。[权限撤销与恢复限定核验](../../verification/public-release-0.0.0/automatic-update/2026-11-30/permission-recovery-51e81b8-verified.json)记录既有 Nearpane→Music 自动化开关撤销、产品拒绝引导、正常重新授权与播放/暂停恢复；不是首次授权对话框测试，也未独立捕获数值错误码。[Riftlet 实际安装核验](../../verification/public-release-0.0.0/automatic-update/2026-11-30/riftlet-install-51e81b8-verified.json)绑定51e实际下载/安装公开101原包，安装后19个文件与同哈希冻结ZIP一致、签名通过；临时下载ZIP未被独立回读，不能将安装成功当成截图业务通过。
+2026-11-30 的[封面与本地歌词限定核验](../../verification/public-release-0.0.0/automatic-update/2026-11-30/music-artwork-lyrics-51e81b8-verified.json)确认一首真实曲目的原始封面，以及经操作者核对的本地导入歌词短段：6 次时钟样本覆盖两条不同歌词、普通句间等待与暂停保留；不宣称整曲、听音延迟或自动在线来源正确。[权限撤销与恢复限定核验](../../verification/public-release-0.0.0/automatic-update/2026-11-30/permission-recovery-51e81b8-verified.json)记录既有 Nearpane→Music 自动化开关撤销、产品拒绝引导、正常重新授权与播放/暂停恢复；不是首次授权对话框测试，也未独立捕获数值错误码。[Riftlet 实际安装核验](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/public-release-0.0.0/automatic-update/2026-11-30/riftlet-install-51e81b8-verified.json)绑定51e实际下载/安装公开101原包，安装后19个文件与同哈希冻结ZIP一致、签名通过；临时下载ZIP未被独立回读，不能将安装成功当成截图业务通过。
 
 ### 只接续一个本机浏览器草稿流程
 
@@ -41,11 +41,11 @@ App/DMG 均 Accepted、附票及 Gatekeeper PASS，11 项产品与元数据资�
 
 本轮51e已用实际鼠标、普通自有窗口完成两张连续受控成片及排自身，并在真实截图阶段成功取消；不再执行上一轮计划中的重复成片/排自身流程。本轮[两张连续成片与排自身](../../verification/public-release-0.0.0/automatic-update/2026-11-30/region-continuous-capture-51e81b8-verified.json)、[真实执行中取消](../../verification/public-release-0.0.0/automatic-update/2026-11-30/region-inflight-cancel-attempt-03-51e81b8-verified.json)及[最终安装状态](../../verification/public-release-0.0.0/automatic-update/2026-11-30/final-installed-state-51e81b8-after-capture.json)已有51e限定通过证据。执行中取消发生于选择层 alpha=0，动作后盖片消失，三份有限快照保持同一组8条资产ID和实际哈希；旧未执行/被拒绝记录保留，不解码或归属此前未知图片。最终快照确认唯一安装及Host、音乐/Riftlet均启用，测试fixture与observer均已退出。[已准备的发布材料](../../verification/public-release-0.0.0/automatic-update/2026-11-30/release-preparation-51e81b8-summary.json)已建立真实18项聚合（15项限定PASS、2项浏览器PENDING、官网NOT_RUN）、两份正式Host资产白名单、发行说明草案和受既有门禁约束的命令；未创建正式tag/Release或应用官网READY/GO。
 
-**历史歌词来源 FAIL 的范围保持不变。** [9e 原始诊断](../../verification/public-release-0.0.0/native/2026-11-29/real-music-lyrics-source-mismatch-9e53cd4.json)记录 Good To Go 的 LRCLIB `10481852` 上游正文错误，结果仍为 `FAIL_SAME_TRACK_AUTOMATIC_LYRICS_CORRECTNESS`；它没有证明跨曲目缓存串用。Provider/Repository/Matcher 到 51e 未变。另一首歌或合法本地导入成功只证明对应路径，不能宣称该自动来源已修复；也不由此推定全部歌词失败。9e 的[实际歌词采样](../../verification/public-release-0.0.0/native/2026-11-29/real-music-reading-9e53cd4.json)仍只保留当时导入、绑定与采样范围；当前封面、本地正确歌词短段及句间/暂停保留以本轮51e新收据为准。
+**历史歌词来源 FAIL 的范围保持不变。** [9e 原始诊断](../../verification/public-release-0.0.0/native/2026-11-29/real-music-lyrics-source-mismatch-9e53cd4.json)记录 Good To Go 的 LRCLIB `10481852` 上游正文错误，结果仍为 `FAIL_SAME_TRACK_AUTOMATIC_LYRICS_CORRECTNESS`；它没有证明跨曲目缓存串用。Provider/Repository/Matcher 到 51e 未变。另一首歌或合法本地导入成功只证明对应路径，不能宣称该自动来源已修复；也不由此推定全部歌词失败。9e 的[实际歌词采样](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/public-release-0.0.0/native/2026-11-29/real-music-reading-9e53cd4.json)仍只保留当时导入、绑定与采样范围；当前封面、本地正确歌词短段及句间/暂停保留以本轮51e新收据为准。
 
 ### 当前 51e 的 18 项门禁覆盖
 
-“已测”只授予收据明确记录的范围；“继承”保留原源码、原结果和原始收据哈希。7f→51e 生产代码变化限于自动更新及两处退出取消回报，音乐、截图、模块生命周期和侧栏实现未变；51e 的三份新增收据为[干净安装](../../verification/public-release-0.0.0/automatic-update/2026-11-29/clean-install-46276536647-verified.json)、[真实自动升级](../../verification/public-release-0.0.0/automatic-update/2026-11-29/native-automatic-update-51e81b8-verified.json)、[本机安装/重启](../../verification/public-release-0.0.0/automatic-update/2026-11-29/native-installed-51e81b8-verified.json)。继承证据的具体路径与范围见下方历史映射；历史身份不作为当前执行输入。
+“已测”只授予收据明确记录的范围；“继承”保留原源码、原结果和原始收据哈希。7f→51e 生产代码变化限于自动更新及两处退出取消回报，音乐、截图、模块生命周期和侧栏实现未变；51e 的三份新增收据为[干净安装](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/public-release-0.0.0/automatic-update/2026-11-29/clean-install-46276536647-verified.json)、[真实自动升级](../../verification/public-release-0.0.0/automatic-update/2026-11-29/native-automatic-update-51e81b8-verified.json)、[本机安装/重启](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/public-release-0.0.0/automatic-update/2026-11-29/native-installed-51e81b8-verified.json)。继承证据的具体路径与范围见下方历史映射；历史身份不作为当前执行输入。
 
 | 现行门禁 | 当前状态与有限范围 |
 | --- | --- |
@@ -54,7 +54,7 @@ App/DMG 均 Accepted、附票及 Gatekeeper PASS，11 项产品与元数据资�
 | `real_music_playback` | **继承 7f**：真实 Music 播放业务；不外推其他播放器。 |
 | `real_music_pause_resume_seek_switch_exit` | **继承 7f**：暂停、保留、恢复、切歌、一次播放态 seek、播放器正常退出；不扩展控制排列。 |
 | `real_artwork_and_lyrics` | **51e 限定通过**：[封面与本地歌词限定核验](../../verification/public-release-0.0.0/automatic-update/2026-11-30/music-artwork-lyrics-51e81b8-verified.json)；一首真实曲目的封面与经核对本地导入歌词短段、6次时钟样本、句间及暂停保留。LRCLIB 10481852 历史自动来源 FAIL 保留，不宣称整曲或所有在线来源通过。 |
-| `riftlet_download_install` | **51e 已测**：[Riftlet 实际安装核验](../../verification/public-release-0.0.0/automatic-update/2026-11-30/riftlet-install-51e81b8-verified.json)；真实下载/安装公开101原包，收据与19个实际文件匹配冻结ZIP，严格签名通过。安装后启用值0；启用和截图业务另验。 |
+| `riftlet_download_install` | **51e 已测**：[Riftlet 实际安装核验](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/public-release-0.0.0/automatic-update/2026-11-30/riftlet-install-51e81b8-verified.json)；真实下载/安装公开101原包，收据与19个实际文件匹配冻结ZIP，严格签名通过。安装后启用值0；启用和截图业务另验。 |
 | `system_screenshot_collection` | **51e 限定通过**：两张真实连续产品区域截图、实际收录、排Nearpane；选择层alpha=0期间真实取消，盖片退出，三份有限快照同8条ID/文件哈希。指定目录两张系统截图沿用7f原范围；旧未执行/拒绝/未归属图片均保留，不扩展到所有快捷键/显示器/时序。 |
 | `real_browser_attachment` | **BLOCKED / 未完成，唯一剩余流程**：同机真实 AI 草稿点按附加，不以连接存在或云端页面替代。 |
 | `multiple_attachments_and_drag` | **缺证据，唯一剩余流程**：双附件、不发送、基本拖拽；历史单文件 AppKit receiver 只支持其原范围。 |
@@ -92,7 +92,7 @@ Riftlet同一公开101原包已经真实安装；执行剩余业务时按用户�
 
 ## 2. 已完成的范围，避免重做
 
-本轮安全汇总见 [native-final-safe-summary-7f1a316.json](../../verification/public-release-0.0.0/native/2026-11-29/native-final-safe-summary-7f1a316.json)，原始回执哈希见 [索引](../../verification/public-release-0.0.0/native/2026-11-29/native-final-evidence-index-7f1a316.json)。本机原始业务证据保留在 `/Users/hhf/Library/Caches/NearpanePublicAcceptance/final101-7f1a316`（下称 E）；公开材料只包含动作、范围、结果和哈希。
+本轮安全汇总见 [native-final-safe-summary-7f1a316.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/public-release-0.0.0/native/2026-11-29/native-final-safe-summary-7f1a316.json)，原始回执哈希见 [索引](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/public-release-0.0.0/native/2026-11-29/native-final-evidence-index-7f1a316.json)。本机原始业务证据保留在 `/Users/hhf/Library/Caches/NearpanePublicAcceptance/final101-7f1a316`（下称 E）；公开材料只包含动作、范围、结果和哈希。
 
 | 已成立事项 | 准确适用范围 |
 | --- | --- |
@@ -104,9 +104,9 @@ Riftlet同一公开101原包已经真实安装；执行剩余业务时按用户�
 | 截图模块下载与系统截图 | 真实模块 UI 下载公开 101 Riftlet、安装和启用意图保留；两张系统 `screencapture` 写入选定任务目录后收录，逐张核对系统截图 metadata、长度、尺寸和 SHA。此项不宣称默认快捷键或产品内 SCK 成图通过。 |
 | 区域选择中的真实取消 | 一次物理 mouseDown / mouseUp 点击 X，选择窗口消失，约 147.7 秒观察期资产集合未增加。只覆盖选择等待阶段，不等同于执行中的 SCK 取消或所有连续截图场景。 |
 | 宿主普通窗口避让与恢复 | `boundary-avoidance-final101.json` 为 `PASS_SCOPED`：一个自有普通窗口 R0→R1→关闭避让恢复→再次开启→Host 正常退出后恢复。正常 terminate accepted 后独立观察 Host/fixture 均消失；本机这两次退出没有退出码记录，不写成 0，也不推及其他窗口。 |
-| 本机最终安装、个人资料启动和重启 | `/Applications/Nearpane.app` 包校验通过；无 home override。依[原始收据独立复核](../../verification/public-release-0.0.0/native/2026-11-29/native-final-closeout-independent-review.json)，57 文件比较发生在首启后：无缺失、56 份字节不变；唯一 host-configuration 包括 V2.2 与既有 Tasks→Memo 历史归并，模块数组 6→5，5 个共同模块的 enabled/pinned 选择保持。重启单独证明 active generation、进程和窗口状态，不冒称再次比较全部文件；初次窗口实际可见，重启窗存在但被用户置于后台。本机正常退出只证明 terminate accepted→进程消失及 writer 可用，退出码未观察，不借用 CI 的 kernel0。原测试偏好已恢复，31 个历史 trial.lock 目录保留。 |
+| 本机最终安装、个人资料启动和重启 | `/Applications/Nearpane.app` 包校验通过；无 home override。依[原始收据独立复核](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/public-release-0.0.0/native/2026-11-29/native-final-closeout-independent-review.json)，57 文件比较发生在首启后：无缺失、56 份字节不变；唯一 host-configuration 包括 V2.2 与既有 Tasks→Memo 历史归并，模块数组 6→5，5 个共同模块的 enabled/pinned 选择保持。重启单独证明 active generation、进程和窗口状态，不冒称再次比较全部文件；初次窗口实际可见，重启窗存在但被用户置于后台。本机正常退出只证明 terminate accepted→进程消失及 writer 可用，退出码未观察，不借用 CI 的 kernel0。原测试偏好已恢复，31 个历史 trial.lock 目录保留。 |
 
-新 CI 的独立核对见 [clean-install-46266578227-verified.json](../../verification/public-release-0.0.0/native/2026-11-29/clean-install-46266578227-verified.json)。此前 `46262166102` 的 BLOCKED、`46262693805` 的 FAIL、`46263468731` 的 FAIL 均保留为历史结果；新成功没有改写这些记录。**无需再次 dispatch 安装 smoke。** 干净首启已成立，不再列为当前缺口；音乐、截图、浏览器业务和 TCC 拒绝恢复仍须各自证据。
+新 CI 的独立核对见 [clean-install-46266578227-verified.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/public-release-0.0.0/native/2026-11-29/clean-install-46266578227-verified.json)。此前 `46262166102` 的 BLOCKED、`46262693805` 的 FAIL、`46263468731` 的 FAIL 均保留为历史结果；新成功没有改写这些记录。**无需再次 dispatch 安装 smoke。** 干净首启已成立，不再列为当前缺口；音乐、截图、浏览器业务和 TCC 拒绝恢复仍须各自证据。
 
 ## 3. 优先接续的三项本机动作
 
@@ -158,7 +158,7 @@ V2.2 的具体证据为 `docs/verification/sidebar-v22/1f37dd89/verification-sum
 
 沿用 [发行工程](../../release/0.0.0/ENGINEERING.md#final-evidence-and-publication)与 `scripts/public-release.py` 的现有生产门禁。本轮安全汇总不是自动填满 17 项 `REQUIRED_CHECKS` 的替代品；每一项仍须真实证据及 SHA，顶层绑定 7f 与固定 Host 哈希。后续文档中若残留 b0 原资源说明，以本页与 FINAL_CANDIDATE 的实际 7f 冻结字节为准，不能据此重建。
 
-官网 [PR #34](https://github.com/haohongfei2001-png/nearpane/pull/34) 已合入 main `cd75dfd3f0d9ffa37b97cd16452585a5a94ec12f`，Pages run 46268589016 成功。[线上回读](../../verification/public-release-0.0.0/website/2026-11-29/website-download-gate-deployment.json)核实完整资格检查保持：READY_FOR_PUBLIC_READBACK 可显示固定下载但仅标为“发布验证中”，GO 才显示“正式发行”；当前清单仍 HOLD / download=null。该网站验证不是最终安装包官网下载回读。
+官网 [PR #34](https://github.com/haohongfei2001-png/nearpane/pull/34) 已合入 main `cd75dfd3f0d9ffa37b97cd16452585a5a94ec12f`，Pages run 46268589016 成功。[线上回读](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/public-release-0.0.0/website/2026-11-29/website-download-gate-deployment.json)核实完整资格检查保持：READY_FOR_PUBLIC_READBACK 可显示固定下载但仅标为“发布验证中”，GO 才显示“正式发行”；当前清单仍 HOLD / download=null。该网站验证不是最终安装包官网下载回读。
 
 真实门禁全部成立后，整合受测产品变更进入 main；保留当前侧栏、官网设计和手动更新机制。`gate --prepublish` 只允许官网最终下载回读暂为 NOT_RUN，返回 `READY_FOR_PUBLIC_READBACK`，不是 GO。随后用同一不可变 App/DMG 创建正式 `nearpane-v0.0.0` 并启用已有官网下载入口，实际从官网回读最终包的长度、SHA、签名及公证，补齐原完整 gate 后才宣布 GO。
 

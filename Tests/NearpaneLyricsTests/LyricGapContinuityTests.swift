@@ -167,6 +167,12 @@ struct LyricGapContinuityTests {
         model.installVerificationSnapshot(.init(player: .appleMusic, selection: playback.selection,
             anchor: playback, state: .paused), document: source)
         try #require(model.currentCue?.id == "line-50")
+        // Open the reader while inspecting a distant line on the sidebar.
+        // Neither construction nor the initial scroll may reset that cursor.
+        model.setControlsVisible(true)
+        model.browse(by: 25)
+        try #require(model.currentCue?.id == "line-75")
+        try #require(model.playbackCue?.id == "line-50")
         let size = NSSize(width: 560, height: 500)
         let screen = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let origin = screen.isNull ? CGPoint(x: 10_000, y: 10_000) :
@@ -186,9 +192,9 @@ struct LyricGapContinuityTests {
         }
         func isVisible(_ id: String) -> Bool {
             descendants(hosting).contains { view in
-                guard view.accessibilityIdentifier() == "lyrics-line-" + id,
+                guard let view = view as? LyricSelectableLine.TextView, let line = view.lineRect(id),
                       !view.isHiddenOrHasHiddenAncestor, let scroll = view.enclosingScrollView else { return false }
-                let frame = scroll.contentView.convert(view.bounds, from: view)
+                let frame = scroll.contentView.convert(line, from: view)
                 let intersection = frame.intersection(scroll.contentView.bounds)
                 return intersection.width > 1 && intersection.height > 1
             }
@@ -201,7 +207,13 @@ struct LyricGapContinuityTests {
         }
         #expect(isVisible("line-50"))
         #expect(!isVisible("line-0"))
-        #expect(model.snapshot.state == .paused && model.currentCue?.id == "line-50")
+        #expect(!isVisible("line-75"))
+        #expect(model.snapshot.state == .paused && model.currentCue?.id == "line-75")
+        model.browse(by: -75)
+        #expect(model.currentCue?.id == "line-0")
+        #expect(model.playbackCue?.id == "line-50")
+        model.returnToCurrent()
+        #expect(model.currentCue?.id == "line-50")
         #expect(model.playbackPositionMS == 50_500)
     }
 

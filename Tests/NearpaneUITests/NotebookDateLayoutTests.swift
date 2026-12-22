@@ -42,9 +42,13 @@ import Testing
         }
 
         func dates(_ offsets: [Int]) {
-            editor.dateMarkers = offsets.enumerated().map {
-                .init(offset: $0.element, title: "2026-12-0\($0.offset + 1)")
+            let markers = offsets.enumerated().map {
+                NotebookTextEditor.DateMarker(offset: $0.element, title: "2026-12-0\($0.offset + 1)")
             }
+            // Match updateNSView: composition completion reads the accepted
+            // projection from its coordinator before refreshing native layout.
+            coordinator.parent.dateMarkers = markers
+            editor.dateMarkers = markers
         }
 
         func lines() throws -> [(characters: NSRange, rect: NSRect)] {

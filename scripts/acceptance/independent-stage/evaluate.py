@@ -9,6 +9,23 @@ SYSTEM_CHECKS = ("yellowButtonRouting", "missionControl", "appExpose", "nativeFu
                  "groupMergeSplit", "hostCrashRecovery") + LIFECYCLE_CHECKS
 
 
+def full_run_passed(runtime):
+    """Only unattended full runs require the crash + same-profile continuation.
+    Physical gestures remain a separate observation, never inferred here.
+    """
+    product = runtime.get("productReceipt") or {}
+    crash = product.get("hostCrashReceipt") or {}
+    restart = crash.get("restartReceipt") or {}
+    lifecycle = product.get("lifecycleReceipt") or {}
+    return (runtime.get("R4ProductPath") == "PASS"
+            and all(runtime.get(key) == "PASS" for key in SYSTEM_CHECKS if key != "desktopGestures")
+            and product.get("sameProfileRestart") == "PASS"
+            and crash.get("status") == "PASS" and crash.get("cleanup") is True
+            and restart.get("status") == "PASS" and restart.get("cleanup") is True
+            and lifecycle.get("status") == "PRODUCT_LIFECYCLE_PASS"
+            and lifecycle.get("actualR4Inputs", 0) > 0 and lifecycle.get("cleanup") is True)
+
+
 def attach_lifecycle(product, lifecycle, process):
     """Preserve the earlier R4/crash verdict and each independent later failure."""
     result = dict(product, lifecycleReceipt=lifecycle, lifecycleProcess=process)
@@ -412,6 +429,7 @@ def evaluate(engine, product=None, platform_diagnostic=None):
         "engineYellowGuardedRefusal": "PASS" if refusal else "NOT_PROVEN",
         "exactTargetEngine": "PASS" if foreign_pass and exact else "NOT_PROVEN",
         "R4ProductPath": "PASS" if product_pass else ("UNKNOWN" if product.get("status") == "PRODUCT_R4_PASS" else product.get("status", "NOT_RUN")),
+        "sameProfileRestart": product.get("sameProfileRestart", "NOT_RUN"),
         **{key: product.get(key, "NOT_RUN") for key in SYSTEM_CHECKS},
         "overall": "PASS" if foreign_pass and exact and product_pass and all(
             product.get(k) == "PASS" for k in SYSTEM_CHECKS) else "INCOMPLETE",

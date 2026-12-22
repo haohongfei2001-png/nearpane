@@ -48,7 +48,38 @@
      func cancelRecognitionAndWait(recordingID: UUID? = nil) async {
          let sessions = (retired + (speech.map { [$0] } ?? [])).filter { recordingID == nil || $0.recordingID == recordingID }
          let cancelledIDs = Set(sessions.map { ObjectIdentifier($0) })
-@@ -473,10 +478,10 @@
+@@ -300,6 +305,7 @@
+     private var selectedLocalID: LocalASRID = .apple
+     private var lifecycleGate = AudioLifecycleGate()
+     private var lockBridge: AudioLockEventBridge?
++    private var replayingLocalFile = false
+     private var lifecycleTask: Task<Void, Never>?
+     private var interruption = false
+     private var playbackResume = false
+@@ -376,6 +382,8 @@
+             while !Task.isCancelled {
+                 do { try await Task.sleep(for: .seconds(1)) } catch { break }
+                 guard let self, !self.isShuttingDown else { break }
++                // File replay uses the same level meter but owns no microphone.
++                if self.replayingLocalFile { continue }
+                 let previouslyAllowed = self.lifecycleGate.permitsCapture
+                 self.lifecycleGate.refresh(AudioSessionSnapshot.current())
+                 let authorization = AVCaptureDevice.authorizationStatus(for: .audio)
+@@ -462,21 +470,23 @@
+     /// Isolated file ingress for paced native acceptance. Uses the same VAD,
+     /// recorder, recognition factory and store as microphone callbacks.
+     public func replayLocalFixture(_ file: URL, recordOnly: Bool = false) async throws -> Double {
+-        guard !recognitionFactory.usesCloud, state == .paused else { throw AudioFailure.message("需要空闲的本机识别环境") }
++        guard !recognitionFactory.usesCloud, !requestedRunning, !isShuttingDown, !replayingLocalFile, state == .paused else { throw AudioFailure.message("需要空闲的本机识别环境") }
+         let source = try AVAudioFile(forReading: file, commonFormat: .pcmFormatFloat32, interleaved: false)
+         guard source.processingFormat.channelCount == 1, source.processingFormat.sampleRate == 16_000,
+               source.length <= 16_000 * 1_850 else { throw AudioFailure.message("需要 16 kHz 单声道测试语料") }
+         let ring = try AudioRing(capacity: 64_000)
++        replayingLocalFile = true
++        defer { replayingLocalFile = false }
+         let updates = beginMeterObservation()
+         defer {
+             updates.finish(); meterTask?.cancel(); meterTask = nil; meterContinuation = nil
              state = .paused; level = 0
          }
          let worker = try CaptureWorker(store: store, ring: ring, sampleRate: 16_000,
@@ -61,7 +92,16 @@
          await worker.start()
          let buffer = AVAudioPCMBuffer(pcmFormat: source.processingFormat, frameCapacity: 320)!
          do {
-@@ -664,7 +669,8 @@
+@@ -647,7 +657,7 @@
+         let generationBeforeStop = startGeneration
+         if let stopTask { await stopTask.value }
+         lifecycleGate.refresh(AudioSessionSnapshot.current())
+-        guard !isShuttingDown, generationBeforeStop == startGeneration, lifecycleGate.permitsCapture else { return }
++        guard !isShuttingDown, !replayingLocalFile, generationBeforeStop == startGeneration, lifecycleGate.permitsCapture else { return }
+         guard !state.isRunning else { return }
+         waitingForOpenLid = false
+         waitingForInputUID = nil
+@@ -664,7 +674,8 @@
          }
          guard allowed else {
              requestedRunning = false; restoringStandby = false; onMicrophonePermissionLost?()
@@ -71,7 +111,7 @@
          }
          var startingEngine: AVAudioEngine?
          var tapInstalled = false
-@@ -699,7 +705,7 @@
+@@ -699,7 +710,7 @@
              guard let sampleRate = pinned?.sampleRate ?? format?.sampleRate else { throw AudioFailure.message("没有可用的麦克风") }
              let ring = try AudioRing(capacity: UInt32(sampleRate * 4))
              let meterContinuation = beginMeterObservation()
@@ -80,7 +120,7 @@
                  meterContinuation.yield((speaking, level))
              }, failed: { [weak self] message in Task { @MainActor in await self?.suspend(reason: message) } })
              if let pinned {
-@@ -721,7 +727,8 @@
+@@ -721,7 +732,8 @@
                  waitingForOpenLid = requestedRunning
                  throw AudioFailure.message(MicrophoneLid.reason)
              }
@@ -90,7 +130,7 @@
              restoringStandby = false
              await worker.start()
              prepareLocalSpeechResourcesIfNeeded()
-@@ -1066,6 +1073,15 @@
+@@ -1066,6 +1078,15 @@
              if let lease { try? await store.releaseAudioLease(lease) }
          }
      }
@@ -106,7 +146,7 @@
      public func shutdown() async {
          if let shutdownTask { await shutdownTask.value; return }
          isShuttingDown = true; requestedRunning = false; playbackResume = false
-@@ -1083,7 +1099,7 @@
+@@ -1083,7 +1104,7 @@
              for release in Array(leaseReleaseTasks.values) { await release.value }
              leaseReleaseTasks.removeAll()
              await stopCapture()

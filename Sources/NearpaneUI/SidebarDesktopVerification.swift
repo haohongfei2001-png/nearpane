@@ -525,7 +525,6 @@ import NearpaneCore
         // The final barrier below checks all three against this command before
         // admitting a screenshot; a same-count prior snapshot cannot pass it.
         let resolved = host.panelPresentationSettings(on: screen.id)
-        let notesWidth = edge.isHorizontal ? 240 : (resolved.panel(on: screen, fallbackEdge: edge)?.width ?? 240)
         #if canImport(NearpaneTray)
         let captureActive = modules.tray.captureSessionActive
         #else
@@ -536,9 +535,8 @@ import NearpaneCore
             voice: active == BuiltinCatalog.voice, tray: active == BuiltinCatalog.screenshots, floating: false,
             toolOrder: preferences.map(\.id), voiceCompact: modules.voiceCompact,
             trayRows: modules.trayRowCount, trayFeedbackHeight: modules.trayFeedbackHeight,
-            fileRows: modules.fileRows, fileFeedbackHeight: modules.fileFeedbackHeight, lyricsHeight: modules.lyricsHeight,
-            notesHeight: modules.notebook.sidebarHeight(width: notesWidth),
-            notesMinimumHeight: modules.notebook.sidebarMinimumHeight, voiceMinimumHeight: modules.voiceMinimumHeight,
+            lyricsHeight: modules.lyricsHeight,
+            voiceMinimumHeight: modules.voiceMinimumHeight,
             spaceCount: spaceCount,
             displayAspectRatio: screen.frame.width / max(1, screen.frame.height), activeModuleID: active,
             trayImageCount: active == BuiltinCatalog.screenshots ? modules.trayImageCount : 0,

@@ -20,6 +20,8 @@ import sys
 import time
 import uuid
 
+from workspace_measurements import build_report, write_report
+
 
 def helper_inventory(app: Path) -> dict:
     """Record every nested helper byte without following symbolic links."""
@@ -47,9 +49,12 @@ def inventory_sha256(inventory: dict) -> str:
 
 
 def main() -> int:
-    repo = Path(__file__).resolve().parents[3]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("candidate", type=Path)
+    parser.add_argument("--workspace-study", action="store_true",
+                        help="Measure 1/3/5 direct entries with long notes and screenshots in light/dark; defaults only")
+    args = parser.parse_args()
+    repo = Path(__file__).resolve().parents[3]
     parser.add_argument("--pressure-only", action="store_true", help="Measure native module controls and the owned document groups only")
     args = parser.parse_args()
     candidate = args.candidate.resolve(strict=True)
@@ -63,7 +68,7 @@ def main() -> int:
         if donor.get("NearpaneStageEngineSourceRevision") != checkout or donor.get("NearpaneStageEngineSourceState") != "clean":
             raise SystemExit("Pressure measurement requires the exact checkout's complete Debug donor.")
         return pressure_workspace(repo, candidate)
-    return run_candidate(repo, candidate, repo / "build/sidebar-desktop-evidence")
+    return run_candidate(repo, candidate, repo / "build/sidebar-desktop-evidence", workspace_study=args.workspace_study)
 
 
 def pressure_workspace(repo: Path, candidate: Path) -> int:
@@ -179,7 +184,7 @@ def pressure_modes(repo: Path, candidate: Path) -> int:
     return 0 if result["status"] == "PASS" else 1
 
 
-def run_candidate(repo: Path, candidate: Path, output: Path, direction: str | None = None) -> int:
+def run_candidate(repo: Path, candidate: Path, output: Path, direction: str | None = None, workspace_study: bool = False) -> int:
     pressure = direction is not None
     output.mkdir(parents=True, exist_ok=True)
     identifier = str(uuid.uuid4())
@@ -192,6 +197,7 @@ def run_candidate(repo: Path, candidate: Path, output: Path, direction: str | No
     source = os.environ.get("NEARPANE_VISUAL_CANDIDATE_SOURCE", checkout)
     receipt = {"schema": 1, "status": "RUNNING", "session": identifier,
                "sourceCommit": source, "captureCheckout": checkout,
+               "study": "workspace-area" if workspace_study else "desktop-gallery",
                "scope": "Native desktop visual evidence; owned document fixtures; no Spaces dispatch qualification"}
     try:
         stage.mkdir(parents=True)
@@ -242,6 +248,11 @@ def run_candidate(repo: Path, candidate: Path, output: Path, direction: str | No
         if pressure:
             env["NEARPANE_SIDEBAR_PRESSURE"] = identifier
             env["NEARPANE_SIDEBAR_PRESSURE_DIRECTION"] = direction
+        # The opt-in is bound to the same disposable profile, never a normal
+        # installed app session or an inherited unrelated study identity.
+        env.pop("NEARPANE_WORKSPACE_STUDY", None)
+        if workspace_study:
+            env["NEARPANE_WORKSPACE_STUDY"] = identifier
         with (output / "prepare.log").open("w") as log:
             subprocess.run([str(binary), "--verify-bundled-resources", "--native-acceptance-prepare-draft", identifier],
                            cwd=repo, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=45)
@@ -287,6 +298,10 @@ def run_candidate(repo: Path, candidate: Path, output: Path, direction: str | No
         native = json.loads((session / "desktop-visual" / native_name).read_text())
         if native["status"] != "PASS":
             raise RuntimeError("Native desktop visual capture did not pass")
+        if workspace_study:
+            report = build_report(session / "desktop-visual/native-desktop-visual-receipt.json")
+            write_report(report, output)
+            receipt["workspaceStudy"] = "workspace-area-study.json"
         receipt["status"] = "PASS"
         receipt["sceneCount"] = len(native["scenes"] if pressure else native["screenshots"])
         receipt["fullDesktopCaptured"] = native["fullDesktopCaptured"]

@@ -117,7 +117,8 @@ import NearpaneOrdinaryWindowRuntime
     }
     /// A private opening may repeatedly lack coverage for the same set of
     /// originals. After two such misses recovered by complete observations,
-    /// start the next pair with the full reader. No observation is cached.
+    /// start with the full reader, backing off repeated failed probes for the
+    /// same live bindings only. No observation is cached.
     struct BoundOpeningPolicy {
         struct Key: Equatable {
             // Transient same-owner rows belong in every private request, but
@@ -127,6 +128,7 @@ import NearpaneOrdinaryWindowRuntime
             let home: OrdinaryDesktopIdentity
         }
         private var lastMiss: Key?
+        private var interval = 0
         private(set) var fullReadsRemaining = 0
 
         init() {}
@@ -134,7 +136,8 @@ import NearpaneOrdinaryWindowRuntime
         mutating func reset() { self = Self() }
 
         mutating func recoveredMiss(for key: Key) {
-            fullReadsRemaining = lastMiss == key ? 2 : 0
+            interval = lastMiss == key ? min(8, max(2, interval * 2)) : 0
+            fullReadsRemaining = interval
             lastMiss = key
         }
 
@@ -142,7 +145,6 @@ import NearpaneOrdinaryWindowRuntime
             guard lastMiss == key else { reset(); return false }
             guard fullReadsRemaining > 0 else { return false }
             fullReadsRemaining -= 1
-            if fullReadsRemaining == 0 { reset() }
             return true
         }
     }

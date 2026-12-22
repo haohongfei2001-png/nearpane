@@ -1,0 +1,311 @@
+{
+  "schema": 1,
+  "status": "RECORDED",
+  "purpose": "Same-session native workspace geometry and visual review; no default-design change",
+  "source": {
+    "repository": "haohongfei2001-png/nearpane",
+    "sourceCommit": "ae201bb26165de7be3e0620822e8c33a351cc237",
+    "workflowRunID": 49606737827,
+    "workflowURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/49606737827",
+    "artifactID": 16914388688,
+    "artifactURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/49606737827/artifacts/16914388688",
+    "artifactBytes": 67964642,
+    "artifactSHA256": "a178830f409b1cfafff893ff86e2631c53b65da44e71083563fbffec62801372",
+    "buildOutputRoot": "build/sidebar-desktop-evidence",
+    "artifactMemberRoot": "sidebar-desktop-evidence",
+    "measurementMember": "sidebar-desktop-evidence/workspace-area-study.json",
+    "nativeReceiptMember": "sidebar-desktop-evidence/native/native-desktop-visual-receipt.json",
+    "runnerReceiptMember": "sidebar-desktop-evidence/runner-receipt.json",
+    "fixtureSession": "70d459dd-335d-48a5-87f3-fe25b7ce3fc3"
+  },
+  "environment": {
+    "platform": "版本26.7.3（版号25G342）",
+    "display": {
+      "height": 1080,
+      "scale": 1,
+      "width": 1920
+    },
+    "visibleDisplayFramePt": [
+      0,
+      78,
+      1920,
+      972
+    ],
+    "edge": "right",
+    "settings": "Default product dimensions and glass; automatic fit uses production behavior",
+    "appearanceOverride": "Application-only Aqua / DarkAqua",
+    "system": {
+      "reduceTransparency": false,
+      "increaseContrast": false,
+      "reduceMotion": true
+    }
+  },
+  "measurement": {
+    "units": "AppKit screen points and square points",
+    "rectFormat": "[x, y, width, height]",
+    "sampleCount": 12,
+    "groupedSampleCount": 6,
+    "groups": [
+      {
+        "contentKind": "notebook",
+        "entryCount": 1,
+        "appearances": [
+          "light",
+          "dark"
+        ],
+        "sampleCount": 2,
+        "panelFramePt": [
+          1680,
+          694,
+          240,
+          356
+        ],
+        "contentViewportFramePt": [
+          1694,
+          703,
+          212,
+          262
+        ],
+        "buttonControlUnionFramePt": [
+          1772,
+          988,
+          56,
+          56
+        ],
+        "contentViewportAreaPt2": 55544,
+        "contentViewportShareOfPanel": 0.6500936329588015
+      },
+      {
+        "contentKind": "notebook",
+        "entryCount": 3,
+        "appearances": [
+          "light",
+          "dark"
+        ],
+        "sampleCount": 2,
+        "panelFramePt": [
+          1680,
+          694,
+          240,
+          356
+        ],
+        "contentViewportFramePt": [
+          1694,
+          703,
+          212,
+          262
+        ],
+        "buttonControlUnionFramePt": [
+          1712,
+          988,
+          176,
+          56
+        ],
+        "contentViewportAreaPt2": 55544,
+        "contentViewportShareOfPanel": 0.6500936329588015
+      },
+      {
+        "contentKind": "notebook",
+        "entryCount": 5,
+        "appearances": [
+          "light",
+          "dark"
+        ],
+        "sampleCount": 2,
+        "panelFramePt": [
+          1680,
+          634,
+          240,
+          416
+        ],
+        "contentViewportFramePt": [
+          1694,
+          643,
+          212,
+          262
+        ],
+        "buttonControlUnionFramePt": [
+          1712,
+          928,
+          176,
+          116
+        ],
+        "contentViewportAreaPt2": 55544,
+        "contentViewportShareOfPanel": 0.5563301282051282
+      },
+      {
+        "contentKind": "screenshots",
+        "entryCount": 1,
+        "appearances": [
+          "light",
+          "dark"
+        ],
+        "sampleCount": 2,
+        "panelFramePt": [
+          1680,
+          830,
+          240,
+          220
+        ],
+        "contentViewportFramePt": [
+          1680,
+          830,
+          240,
+          144
+        ],
+        "buttonControlUnionFramePt": [
+          1772,
+          988,
+          56,
+          56
+        ],
+        "contentViewportAreaPt2": 34560,
+        "contentViewportShareOfPanel": 0.6545454545454545
+      },
+      {
+        "contentKind": "screenshots",
+        "entryCount": 3,
+        "appearances": [
+          "light",
+          "dark"
+        ],
+        "sampleCount": 2,
+        "panelFramePt": [
+          1680,
+          830,
+          240,
+          220
+        ],
+        "contentViewportFramePt": [
+          1680,
+          830,
+          240,
+          144
+        ],
+        "buttonControlUnionFramePt": [
+          1712,
+          988,
+          176,
+          56
+        ],
+        "contentViewportAreaPt2": 34560,
+        "contentViewportShareOfPanel": 0.6545454545454545
+      },
+      {
+        "contentKind": "screenshots",
+        "entryCount": 5,
+        "appearances": [
+          "light",
+          "dark"
+        ],
+        "sampleCount": 2,
+        "panelFramePt": [
+          1680,
+          770,
+          240,
+          280
+        ],
+        "contentViewportFramePt": [
+          1680,
+          770,
+          240,
+          144
+        ],
+        "buttonControlUnionFramePt": [
+          1712,
+          928,
+          176,
+          116
+        ],
+        "contentViewportAreaPt2": 34560,
+        "contentViewportShareOfPanel": 0.5142857142857142
+      }
+    ],
+    "workspaceFrameEqualsContentViewportFrameInAllSamples": true,
+    "buttonControlSizePt": [
+      56,
+      56
+    ],
+    "buttonBoardFrame": null,
+    "buttonBoardObservation": "AX container unavailable. Control union bounds include gaps and are not the full board frame or area.",
+    "viewportObservation": {
+      "notebook": "Mounted NSScrollView contentView visibleRect in screen coordinates",
+      "screenshots": "Observed workspace viewport; its padding semantics differ from the notebook text viewport"
+    },
+    "comparisonScope": "Within-domain comparisons; do not rank different domains by these area shares.",
+    "entryCountEffects": {
+      "oneToThree": {
+        "panelHeightChangePt": 0,
+        "contentViewportAreaChangePt2": 0
+      },
+      "threeToFive": {
+        "panelHeightChangePt": 60,
+        "panelAreaChangePt2": 14400,
+        "contentViewportAreaChangePt2": 0
+      }
+    }
+  },
+  "fixture": {
+    "contentIsSynthetic": true,
+    "noteLogicalLineCount": 24,
+    "noteFixtureSHA256": "c1563b4558d4fe2a9bd30adbd1a5aed8cbfdbc4a35e6ee0f2bfb22f5fae51c8e",
+    "savedScreenshotCount": 3,
+    "sameContentWithinComparison": true
+  },
+  "verification": {
+    "nativeReceiptStatus": "PASS",
+    "runnerReceiptStatus": "PASS",
+    "measurementSHA256": "273dd0d2fce9e7d149b90ae27e9a23c916b61815ec2a32a1a53d9880874a5b9c",
+    "nativeReceiptSHA256": "4cc00d5b945ffdc5191ae66dd7b7e6cd9413ba1c09413e7f47fe7a5755a6fbc9",
+    "runnerReceiptSHA256": "0ae39f46bd1d0c5b40bc7292a45333b3e3a975dbc0f6ffdc819ba4ddf9883292",
+    "nativeReceiptMatchesMeasurementDeclaredHash": true,
+    "pngHashesChecked": 24,
+    "pngHashesMatched": 24,
+    "pngExpectedHashSource": "nativeReceipt.screenshots[*].sha256 and .desktop.sha256",
+    "pngManifestSHA256": "af2bd9a375ef0d9f34dddf1967579b9d5604ea9ab03cfe192aa34f12d9c9351b",
+    "pngManifestEncoding": "UTF-8 JSON; list of {file,sha256}, sorted by file; object keys sorted; separators comma/colon without spaces",
+    "measurementStableAcrossCaptureCount": 12,
+    "panelFitPassedCount": 12
+  },
+  "visualReview": {
+    "sidebarImagesReviewed": 12,
+    "representativeFullDesktopScenesReviewed": [
+      "study-com.holdsnow.nearpane.memo-5-dark",
+      "study-com.holdsnow.nearpane.riftlet-5-light"
+    ],
+    "firstRunStageManagerIntroductionPresentInReviewedFullDesktopImages": true,
+    "sidebarOccludedInReviewedFullDesktopImages": false,
+    "cleanOrdinaryDesktopContextQualified": false,
+    "introductionOwnerIdentity": "Not recorded; no process identity inferred from the screenshot.",
+    "notebook": "All variants show the same end-of-document viewport with a clipped preceding line at its top. This is not evidence of lost text or inaccessible earlier content.",
+    "screenshots": "All three saved thumbnails are fully visible in each reviewed sidebar image.",
+    "hierarchy": "Selection remains distinct; the second button row has more visual weight without reducing content viewport size.",
+    "defaultDesignChangeJustified": false,
+    "defaultDesignDecision": "Keep the current default; area ratios alone do not establish a better layout."
+  },
+  "notCovered": [
+    "Task completion time, misclick rate, reading speed or user preference",
+    "Scrolling/editing continuity from these still images alone",
+    "Compact or manual-size alternatives, smaller displays, Retina or multiple displays",
+    "Other screen edges",
+    "Changed accessibility settings; only the recorded configuration was observed",
+    "Full button-board AX frame or area",
+    "Clean full-desktop composition without the Stage Manager introduction",
+    "Interactive screenshot selection, mode switching, image completion or cancellation",
+    "Actual Stage Manager A/B coexistence"
+  ],
+  "separateNativePrerequisites": [
+    {
+      "artifactMember": "stable-development/native-screenshot-controls/receipt.json",
+      "status": "NOT_RUN",
+      "reason": "display-not-covered-exclusively-by-owned-windows",
+      "selectorLaunched": false,
+      "executedCaseCount": 0
+    },
+    {
+      "artifactMember": "stable-development/stage-manager/runner-receipt.json",
+      "status": "NOT_RUN",
+      "reason": "System Settings stayed off after the native switch interaction; Stage Manager A/B was not run"
+    }
+  ]
+}

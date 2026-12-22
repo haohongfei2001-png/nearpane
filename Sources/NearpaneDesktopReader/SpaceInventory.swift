@@ -45,9 +45,22 @@ struct SpaceInventory: Equatable {
     }
 
     static func integer(_ raw: Any?) -> NSNumber? {
-        guard let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-              ["c","s","i","l","q","C","S","I","L","Q"].contains(String(cString: number.objCType)) else { return nil }
-        return number
+        guard let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        // NSNumber's integer encodings are one byte (c,s,i,l,q and their
+        // unsigned counterparts). Do not allocate a String per window per pass.
+        let encoding = number.objCType
+        guard encoding[0] != 0, encoding[1] == 0 else { return nil }
+        switch encoding[0] {
+        case 99, 115, 105, 108, 113, 67, 83, 73, 76, 81: return number
+        default: return nil
+        }
+    }
+
+    static func windowNumber(_ raw: NSNumber) -> UInt32? {
+        // Signed negatives and the upper half of UInt64 both fail exact
+        // conversion. Never truncate a reused or out-of-range window ID.
+        guard let n = integer(raw) else { return nil }
+        return UInt32(exactly: n.int64Value)
     }
 
     static func recordID(_ raw: Any?) -> String? {
@@ -97,7 +110,7 @@ struct SpaceInventory: Equatable {
         for scope in scopes {
             guard let record = scope.records.first(where: { $0.isCurrent && $0.fullscreenUUID != nil }),
                   let id = UInt64(record.id), let raw = read(id), raw.count <= 8192 else { continue }
-            let numbers = raw.compactMap { Self.integer($0).flatMap { UInt32($0.stringValue) } }
+            let numbers = raw.compactMap { Self.windowNumber($0) }
             if numbers.count == raw.count, Set(numbers).count == numbers.count, !numbers.contains(0) {
                 result[record.id] = Set(numbers)
             }

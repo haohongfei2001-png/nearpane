@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""Nearpane developer entry point. Run from the target worktree."""
+import argparse
+import contextlib
+from collections import deque
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = Path(".build/dev")
+APP = Path("build/debug/Nearpane.app")
+FILTERS = {
+    "dot": "DotWebPanelTests|Dot.*Tests",
+    "panel": "CompactRailPlacementTests|BoardDragGestureTests|DomainButtonBoardTests|Fullscreen.*Tests|PanelResizeGripTests|FullscreenRailAnchoringTests",
+    "visual": ("PreferenceAccessibilityTests|WorkbenchVisualPolicyTests|SettingsPlacementPersistenceTests|"
+               "SettingsPreferencePersistenceTests|PaneAppearanceTests|SidebarVisual.*Tests|SettingsExperienceTests|DomainButtonBoardTests|PanelGlassSettingsTests|SurfaceGlassTests|RefinedPlacementTests|MainWindowNavigationTests"),
+    "screenshot": ("TrayCaptureSessionTests|WindowCaptureBackendTests|CaptureConsentTests|TrayThumbnailTests|"
+                   "LocalScreenshotDraftTests|Screenshot.*Tests|FilteredScreenshotCaptureTests|DomainButtonBoardTests|TrayLayoutTests"),
+    "music": "NearpaneLyricsTests|HostLyricsPresentationTests|FullscreenLyricMountTests",
+}
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args]).decode().strip()
+
+
+def snapshot():
+    # Include dirty content, not just filenames. Never write source into logs.
+    head = git("rev-parse", "HEAD")
+    changes = subprocess.check_output(["git", "ls-files", "-z", "--others", "--exclude-standard"])
+    diff = subprocess.check_output(["git", "diff", "--no-ext-diff", "--binary", "HEAD", "--"])
+    if not (changes or diff):
+        return head
+    digest = hashlib.sha256(diff)
+    for raw in changes.split(b"\0"):
+        if raw:
+            path = Path(os.fsdecode(raw))
+            digest.update(raw + b"\0")
+            if path.is_symlink():
+                digest.update(os.readlink(raw))
+            else:
+                with path.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1048576), b""):
+                        digest.update(chunk)
+    return head + "+dirty-" + digest.hexdigest()[:16]
+
+
+@contextlib.contextmanager
+def lock(path, wait=False):
+    with path.open("a+") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        except BlockingIOError:
+            handle.seek(0)
+            raise SystemExit("BUSY " + handle.read(240).strip())
+        handle.seek(0)
+        handle.truncate()
+        print(os.getpid(), Path.cwd().name, *sys.argv[1:], file=handle, flush=True)
+        yield handle
+
+
+def doctor():
+    print(git("status", "-sb", "--untracked-files=normal")[:700])
+    print("Related worktrees (local refs):")
+    for line in git("worktree", "list").splitlines():
+        if "019" in line or str(Path.cwd()) in line:
+            print(line)
+    missing = [cmd for cmd in ("bash", "xcrun", "swift", "cargo") if not shutil.which(cmd)]
+    if "cargo" in missing and os.access("build/window-engine/toolchain/portable/bin/cargo", os.X_OK):
+        missing.remove("cargo")
+    print(platform.system(), platform.machine(), "missing:", ", ".join(missing) or "none")
+    if missing or sys.platform != "darwin":
+        return 2
+    return subprocess.call(["xcrun", "--find", "swiftc"])
+
+
+def plan(args):
+    steps = []
+    suites = getattr(args, "suite", [])
+    full = "all" in suites
+    policy = Path("scripts/dot-chromium/policy.test.cjs")
+    if full or "dot" in suites:
+        steps.append(("chromium-policy", ["node", "--test", "--test-reporter=tap", str(policy)]))
+    if args.action in ("test", "verify"):
+        command = ["bash", "scripts/test-native-appkit.sh", "--no-parallel"]
+        # A union preserves every requested filter and starts SwiftPM/AppKit once.
+        pattern = getattr(args, "filter", None)
+        if suites and not full:
+            terms = (term for suite in suites for term in FILTERS[suite].split("|"))
+            pattern = "|".join(dict.fromkeys(terms))
+        if pattern:
+            command += ["--filter", pattern]
+        steps.append(("test", command))
+    if args.action == "build" or full:
+        steps += [("build", ["bash", "scripts/build-app.sh", "debug"]),
+                  ("package", [sys.executable, "scripts/verify-packages.py", str(APP)])]
+    return steps
+
+
+def bundle_digest(root):
+    # Cover resources, helper executables, modes and symlink targets as well as the host.
+    if not root.is_dir():
+        raise FileNotFoundError(root)
+    digest = hashlib.sha256()
+    for item in sorted(root.rglob("*")):
+        st = item.lstat()
+        digest.update(os.fsencode(item.relative_to(root)) + b"\0")
+        digest.update(str(st.st_mode).encode() + b"\0")
+        if item.is_symlink():
+            digest.update(os.fsencode(os.readlink(item)) + b"\0")
+        elif item.is_file():
+            digest.update(st.st_size.to_bytes(8, "big"))
+            with item.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1048576), b""):
+                    digest.update(chunk)
+    return digest.hexdigest()
+
+
+def environment():
+    # Keep values out of the report. Only include settings relevant to these checks.
+    keys = {"DEVELOPER_DIR", "SDKROOT", "TOOLCHAINS", "LANG", "LC_ALL", "TZ",
+            "SWIFT_EXEC", "NODE_OPTIONS", "GITHUB_ACTIONS", "PATH"}
+    values = {k: v for k, v in os.environ.items() if k in keys or k.startswith("NEARPANE_")}
+    values["platform"] = platform.platform()
+    if sys.platform == "darwin":
+        values["swift"] = subprocess.getoutput("xcrun swiftc --version")
+    return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
+
+
+def swift_result(path, suites):
+    # The native host runs serially. A "Suite passed" line alone can mean all tests skipped.
+    active, exercised, skipped = [], set(), []
+    passed = failed = 0
+    summary = None
+    summaries = 0
+    with path.open(errors="replace") as log:
+        for raw in log:
+            line = re.sub(r"\x1b\[[0-9;]*m", "", raw).strip()
+            if line.startswith("◇ Suite ") and line.endswith(" started."):
+                active.append(line[8:-9])
+            elif line.startswith(("✔ Suite ", "✘ Suite ")) and active:
+                active.pop()
+            elif line.startswith(("✔ Test run with ", "✘ Test run with ")):
+                summaries += 1
+                summary = re.match(r"([✔✘]) Test run with (\d+) tests?\b.*? (passed|failed)\b", line)
+            elif line.startswith("✔ Test ") and " passed after " in line:
+                passed += 1
+                exercised.update(active)
+            elif line.startswith("✘ Test ") and " failed after " in line:
+                failed += 1
+            elif line.startswith("➜ Test ") and " skipped" in line:
+                skipped.append(line[7:].split(" skipped")[0])
+    result = dict(tests=passed, failed=failed, skipped=skipped)
+    if summaries != 1 or not summary or active or int(summary[2]) != passed + failed + len(skipped) or not passed:
+        result["reason"] = "No completed nonempty Swift Testing pass or inconsistent counts"
+    elif summary[1] != "✔" or summary[3] != "passed" or failed:
+        result["reason"] = "Swift Testing failure"
+    groups = list(FILTERS) if "all" in suites else suites
+    missing = []
+    for group in dict.fromkeys(groups):
+        for pattern in FILTERS[group].split("|"):
+            # The module name selects every lyric test. Use a concrete suite as evidence.
+            expected = "ChineseLyricCoverageTests" if pattern == "NearpaneLyricsTests" else pattern
+            if not any(re.fullmatch(expected, name) for name in exercised):
+                missing.append(group + "/" + expected)
+    if missing:
+        result["missing"] = missing
+        result.setdefault("reason", "Required suites did not execute")
+    return result
+
+
+def run_step(name, command, folder, locks, suites):
+    path = folder / (name + ".log")
+    start = time.monotonic()
+    if name == "chromium-policy" and (not Path(command[-1]).is_file() or not shutil.which("node")):
+        path.touch()
+        return dict(step=name, command=command, exit=2, seconds=0, bytes=0,
+                    blocked=True, reason="Missing Node or required Chromium policy tests")
+    with path.open("wb") as stream:
+        try:
+            code = subprocess.call(command, stdout=stream, stderr=subprocess.STDOUT,
+                                   pass_fds=tuple(handle.fileno() for handle in locks))
+        except OSError as error:
+            stream.write(str(error).encode())
+            code = 127
+    result = dict(step=name, command=command, exit=code, seconds=round(time.monotonic()-start, 2),
+                  bytes=path.stat().st_size)
+    if name == "test":
+        result.update(swift_result(path, suites))
+        if result.get("reason") and not code:
+            result["exit"] = 1
+    elif name == "chromium-policy":
+        counts = {k: int(v) for k, v in re.findall(r"^# (tests|pass|fail|skipped|todo|cancelled) (\d+)$",
+                                                   path.read_text(errors="replace"), re.M)}
+        result.update(tests=counts.get("pass", 0), failed=counts.get("fail", 0),
+                      skipped_count=counts.get("skipped", 0), todo=counts.get("todo", 0),
+                      cancelled=counts.get("cancelled", 0))
+        if not result["tests"] or counts.get("tests") != result["tests"] or any(
+                counts.get(key, 0) for key in ("fail", "skipped", "todo", "cancelled")):
+            result.update(exit=code or 1, reason="Incomplete Chromium policy tests")
+    elif name == "package" and code == 0:
+        result["bundle_sha256"] = bundle_digest(APP)
+    return result
+
+
+def save(data, folder):
+    data["folder"] = str(folder)
+    temp = folder / "report.tmp"
+    temp.write_text(json.dumps(data, indent=2) + "\n")
+    temp.replace(folder / "report.json")
+    temp.write_text(str(folder))
+    temp.replace(OUT / "latest")
+
+
+def failure_summary(path):
+    # Swift logs include source excerpts and passing tests with "failed" in their names.
+    # Preserve the final tally and one actionable location per failing test first.
+    tail, errors, issues, totals = deque(maxlen=5), {}, {}, {}
+    with path.open(errors="replace") as stream:
+        for raw in stream:
+            line = re.sub(r"\x1b\[[0-9;]*m", "", raw).strip()
+            if not line:
+                continue
+            tail.append(line[:240])
+            if line.startswith(("✘ Test run with ", "✘ Suite ")):
+                totals[line[:240]] = None
+            elif " recorded an issue" in line:
+                name = line.split(" recorded an issue")[0]
+                issues.setdefault(name, line[:320])
+            elif re.search(r"(^|\s)(fatal )?error: |^fatal:|^Traceback|^not ok |^✘ Test ", line, re.I):
+                if len(errors) < 6:
+                    errors[line[:240]] = None
+    if issues or totals:
+        return (list(totals)[-1:] + list(issues.values()) + list(totals)[:-1] + ([] if issues else list(errors)))[:6]
+    return list(errors or tail)
+
+
+def show(data):
+    print(data["state"], data["source"], " ".join(data["args"]), data["folder"])
+    for step in data["steps"]:
+        print(step["step"], "exit", step["exit"], str(step["seconds"])+"s", step["bytes"], "bytes",
+              f"{step['tests']} passed, {step.get('failed', 0)} failed, {step.get('skipped_count', len(step.get('skipped', [])))} skipped"
+              if "tests" in step else "")
+        if step.get("todo") or step.get("cancelled"):
+            print("NOT RUN", step["todo"], "todo,", step["cancelled"], "cancelled")
+        if step.get("reason"):
+            print(step["reason"], *step.get("missing", [])[:8])
+        for test in step.get("skipped", [])[:3]:
+            print("SKIP", test[:120])
+        if step["exit"]:
+            path = Path(data["folder"]) / (step["step"] + ".log")
+            for line in failure_summary(path) if path.exists() else ["Log unavailable"]:
+                print(line)
+    if data.get("pending"):
+        print("NOT RUN", *data["pending"])
+    print("Local checks only. Desktop, account, release and CI evidence separate.")
+    return data["exit"]
+
+
+def execute(args):
+    if os.getenv("NEARPANE_RUN_ID") or os.getenv("NEARPANE_FOUNDATION_ONLY") == "1":
+        raise SystemExit("For custom output paths or foundation builds use the underlying scripts.")
+    OUT.mkdir(parents=True, exist_ok=True)
+    with lock(OUT / "run.lock") as local, contextlib.ExitStack() as gui:
+        locks = [local]
+        source = snapshot()
+        if args.action != "build":
+            common = Path(git("rev-parse", "--git-common-dir"))
+            locks.append(gui.enter_context(lock(common / "nearpane-appkit.lock", args.wait)))
+            if args.wait and snapshot() != source:
+                raise SystemExit("SOURCE_CHANGED while waiting for AppKit. Recheck the target.")
+        folder = Path(tempfile.mkdtemp(dir=str(OUT), prefix=time.strftime("%Y%m%d-%H%M%S-")))
+        steps = plan(args)
+        data = dict(args=sys.argv[1:], source=source, system=platform.platform(),
+                    environment=environment(), pending=[name for name, _ in steps],
+                    runner=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                    state="INCOMPLETE", exit=2, steps=[])
+        save(data, folder)
+        for name, command in steps:
+            step = run_step(name, command, folder, locks, getattr(args, "suite", []))
+            data["pending"].pop(0)
+            if name == "test":
+                # Other worktrees may test during our isolated build and package checks.
+                gui.close()
+                locks = [local]
+            data["steps"].append(step)
+            if step["exit"]:
+                data.update(state="BLOCKED" if step.get("blocked") else "FAIL", exit=step["exit"])
+                break
+            if snapshot() != source:
+                data.update(state="SOURCE_CHANGED", exit=2)
+                break
+            save(data, folder)
+        else:
+            if any(step.get("skipped") for step in data["steps"]):
+                data.update(state="PARTIAL", exit=2)
+            else:
+                data.update(state="PASS", exit=0)
+        save(data, folder)
+        return show(data)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("-C", type=Path, default=ROOT, help="target Nearpane worktree")
+    actions = parser.add_subparsers(dest="action", required=True)
+    actions.add_parser("doctor", help="local worktrees and build tools")
+    actions.add_parser("build", help="debug build and package verification")
+    test = actions.add_parser("test", help="native tests")
+    test.add_argument("--filter")
+    verify = actions.add_parser("verify", help="one or more suites, or all + debug package")
+    verify.add_argument("suite", nargs="+", choices=[*FILTERS, "all"])
+    for action in (test, verify):
+        action.add_argument("--wait", action="store_true", help="wait locally for the AppKit lock")
+    actions.add_parser("report", help="latest result, checked against current sources")
+    args = parser.parse_args()
+    os.chdir(args.C)
+    if not Path("scripts/test-native-appkit.sh").is_file() or Path(git("rev-parse", "--show-toplevel")) != Path.cwd():
+        parser.error("expected a Nearpane worktree root")
+    if getattr(args, "filter", None) == "":
+        parser.error("empty test filter")
+    if args.action == "doctor":
+        return doctor()
+    if args.action == "report":
+        if not (OUT / "latest").exists():
+            raise SystemExit("No local report in this worktree.")
+        folder = Path((OUT / "latest").read_text())
+        data = json.loads((folder / "report.json").read_text())
+        stale = data["source"] != snapshot() or data["runner"] != hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+        stale |= data.get("environment") != environment()
+        for step in data["steps"]:
+            if "bundle_sha256" in step:
+                try:
+                    stale |= step["bundle_sha256"] != bundle_digest(APP)
+                except OSError:
+                    stale = True
+        if stale:
+            data.update(state="STALE (was " + data["state"] + ")", exit=2)
+        return show(data)
+    return execute(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

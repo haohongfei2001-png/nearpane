@@ -4,6 +4,20 @@ import Testing
 
 @Suite("Application update admission")
 struct ApplicationUpdatePolicyTests {
+    @Test func currentStableBuildCanUpgradePublicAndEngineeringPredecessorsButNeverItself() {
+        for (version, build) in [("0.0.7", "127"), ("0.0.9", "129"), ("0.0.10", "130"), ("0.0.11", "131")] {
+            for signed in [true, false] {
+                let accepted = ApplicationUpdatePolicy.accepts(currentVersion: version, currentBuild: build,
+                    candidateVersion: PublicReleasePreset.version, candidateBuild: String(PublicReleasePreset.build),
+                    feedSignatureValid: signed)
+                #expect(accepted == signed)
+            }
+        }
+        #expect(!ApplicationUpdatePolicy.accepts(currentVersion: PublicReleasePreset.version,
+            currentBuild: String(PublicReleasePreset.build), candidateVersion: PublicReleasePreset.version,
+            candidateBuild: String(PublicReleasePreset.build), feedSignatureValid: true))
+    }
+
     private var info: [String: Any] {
         ["CFBundleIdentifier": "com.holdsnow.nearpane.alpha",
          "SUFeedURL": ApplicationUpdatePolicy.feedURL,

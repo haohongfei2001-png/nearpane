@@ -21,7 +21,7 @@ final class PauseRecoveryPermit: @unchecked Sendable {
 }
 
 final class AppleEventClient: @unchecked Sendable {
-    static let revision = "holdsnow-appleevents-v3"
+    static let revision = "holdsnow-appleevents-v4"
     private let queue = DispatchQueue(label: "com.holdsnow.lyrictile.apple-events", qos: .utility)
     func authorize(_ player: PlayerID) async -> Int32 {
         #if os(macOS)
@@ -49,12 +49,9 @@ final class AppleEventClient: @unchecked Sendable {
         let duration = process.player == .spotify
             ? response.duration.flatMap { MediaTime.clampedMilliseconds($0) }
             : MediaTime.seconds(response.duration)
-        var position = MediaTime.seconds(response.positionSeconds)
-        if state == .playing, let sampled = response.sampleEpochMicros, let raw = position {
-            let age = Date().timeIntervalSince1970 - Double(sampled) / 1_000_000
-            if age >= 0, age <= 2 { position = MediaTime.clampedMilliseconds(Double(raw) + age * 1000, duration: duration) }
-            else { position = nil }
-        }
+        let position = AppleEventPositionClock.positionAtReceipt(
+            seconds: response.positionSeconds, sampledUptimeMicros: response.sampleUptimeMicros,
+            received: received, state: state, durationMS: duration)
         let artworkData = response.artworkBase64.flatMap { Data(base64Encoded: $0) }
         // Scripts can declare a route while an individual ad/stream cannot
         // execute it. Keep source restrictions; a delayed acknowledgement alone
@@ -162,6 +159,25 @@ func transportDiagnostic(_ phase: String, process: PlayerProcess? = nil,
     #endif
 }
 
+/// A time-of-day change is not elapsed media time. The Objective-C bridge
+/// and PlaybackClock both sample NSProcessInfo.systemUptime in this process.
+/// Keep the existing two-second freshness limit and coarse qualification.
+enum AppleEventPositionClock {
+    static func positionAtReceipt(seconds: Double?, sampledUptimeMicros: UInt64?,
+                                  received: LyricDomain.MonotonicStamp,
+                                  state: LyricDomain.PlaybackState, durationMS: Int64?) -> Int64? {
+        guard let seconds, seconds.isFinite, seconds >= 0 else { return nil }
+        if state != .playing {
+            return MediaTime.clampedMilliseconds(seconds * 1_000, duration: durationMS)
+        }
+        let receiptMicros = received.nanoseconds / 1_000
+        guard let sampledUptimeMicros, receiptMicros >= sampledUptimeMicros else { return nil }
+        let elapsedMicros = receiptMicros - sampledUptimeMicros
+        guard elapsedMicros <= 2_000_000 else { return nil }
+        return MediaTime.clampedMilliseconds(seconds * 1_000 + Double(elapsedMicros) / 1_000, duration: durationMS)
+    }
+}
+
 private struct BridgeResponse: Decodable, Sendable {
     var errorCode: Int?
     var error: String?
@@ -172,7 +188,7 @@ private struct BridgeResponse: Decodable, Sendable {
     var album: String?
     var duration: Double?
     var positionSeconds: Double?
-    var sampleEpochMicros: Int64?
+    var sampleUptimeMicros: UInt64?
     var persistentID: String?
     var trackID: String?
     var spotifyURL: String?

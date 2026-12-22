@@ -1,5 +1,7 @@
 #if DEBUG && canImport(NearpaneLyricsModule)
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 import LyricCore
 import LyricPlayback
@@ -46,13 +48,31 @@ struct HostLyricsPresentationTests {
         #expect(modules.lyricsVerificationPlaybackState == "paused")
     }
 
-    @Test func presentationEventTracksRealMediaArrivalWithoutMountOrPauseReplay() async throws {
+    @Test func nativePlayerProbeChecksSidebarHeightSeparatelyFromSessionLifetime() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let probe = try SidebarPlaybackProbe(directory: root)
+        defer { probe.stop() }
+        let playing = playingSnapshot()
+        let pause = PlaybackSnapshot(player: playing.player, selection: playing.selection,
+                                     anchor: nil, state: .paused)
+        #expect(probe.matches(playing, hasTrack: true, offersCard: true))
+        #expect(!probe.matches(pause, hasTrack: true, offersCard: true))
+        #expect(probe.matches(pause, hasTrack: true, offersCard: false))
+        #expect(probe.matches(playing, hasTrack: true, offersCard: true))
+        #expect(probe.matches(.empty, hasTrack: false, offersCard: false))
+    }
+
+    @Test func layoutRefreshFollowsPlaybackEvenWithoutAMountedCard() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-lyric-presentation-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let lyrics = HostLyrics(directory: directory, verificationOnly: true)
         defer { lyrics.stop() }
         var beginnings = 0
-        lyrics.presentationBegan = { beginnings += 1 }
+        var releases = 0
+        lyrics.heightDidChange = { [weak lyrics] in
+            if (lyrics?.height ?? 0) > 0 { beginnings += 1 } else { releases += 1 }
+        }
         try lyrics.start()
         #expect(beginnings == 0 && lyrics.height == 0 && !lyrics.hasRenderableTrack)
 
@@ -74,7 +94,8 @@ struct HostLyricsPresentationTests {
         lyrics.setMounted(true, surface: surface)
         lyrics.setHostHidden(false)
         await Task.yield()
-        #expect(beginnings == 1 && lyrics.height > 0)
+        #expect(beginnings == 1 && releases == 1 && lyrics.height == 0 && lyrics.hasRenderableTrack)
+        #expect(!lyrics.module.model.isVisible)
 
         #expect(lyrics.installVerificationSnapshot(.empty))
         #expect(beginnings == 1 && lyrics.height == 0 && !lyrics.hasRenderableTrack)
@@ -84,7 +105,39 @@ struct HostLyricsPresentationTests {
         #expect(lyrics.installVerificationSnapshot(playing))
         lyrics.setMounted(false, surface: surface)
         await Task.yield()
-        #expect(beginnings == 2 && lyrics.height == 0 && !lyrics.hasRenderableTrack)
+        #expect(beginnings == 2 && releases == 2 && lyrics.height == 0 && !lyrics.hasRenderableTrack)
+    }
+
+    @Test func interruptedSeekCannotResumeWithTheNextAutomaticCard() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let lyrics = HostLyrics(directory: directory, verificationOnly: true)
+        defer { lyrics.stop() }
+        try lyrics.start()
+        let playing = playingSnapshot()
+        #expect(lyrics.installVerificationSnapshot(playing))
+        let surface = UUID()
+        lyrics.setHostHidden(false)
+        lyrics.setMounted(true, surface: surface)
+        let model = lyrics.module.model
+        #expect(model.isVisible)
+        #expect(lyrics.showVerificationControls())
+        model.panelInteractionActive = true
+        model.seekPreviewMS = 59_000
+        let paused = PlaybackSnapshot(player: playing.player, selection: playing.selection,
+                                      anchor: playing.anchor, state: .paused)
+        // No view teardown between the two snapshots. Playback itself must
+        // cancel the drag before a second render can see the old preview.
+        #expect(lyrics.installVerificationSnapshot(paused))
+        #expect(!model.isVisible && model.seekPreviewMS == nil)
+        #expect(!model.panelInteractionActive && !model.controlsVisible)
+        #expect(lyrics.installVerificationSnapshot(playing))
+        #expect(model.isVisible && model.seekPreviewMS == nil)
+        model.seekPreviewMS = 77_000
+        lyrics.setHostHidden(true)
+        lyrics.setHostHidden(false)
+        #expect(model.isVisible && model.seekPreviewMS == nil)
+        #expect(model.snapshot.selection == playing.selection && !model.ownsSession)
     }
 
     @Test func hostWiresTheFirstArrivalBeforeViewsAndRespectsLaterManualSelection() async throws {
@@ -102,29 +155,246 @@ struct HostLyricsPresentationTests {
         #expect(lyrics.installVerificationSnapshot(playingSnapshot()))
         #expect(modules.domainSelection.activeModuleID == nil && lyrics.height == 0)
         await host.start()
-        #expect(modules.domainSelection.activeModuleID == BuiltinCatalog.lyrics)
-        #expect(modules.domainSelection.overflowExpanded && !modules.domainSelection.manuallySelected)
+        func source(_ selection: DualSurfaceSelection, _ display: SurfaceDisplay? = nil) -> WorkbenchComposition {
+            WorkbenchComposition(host: host, modules: modules, display: display, selection: selection)
+        }
+        let selection = modules.domainSelection
+        #expect(selection.activeModuleID == nil && !selection.overflowExpanded && !selection.manuallySelected)
+        #expect(source(selection).preferences.map(\.id) == [BuiltinCatalog.memo])
+        #expect(source(selection).activeID == BuiltinCatalog.lyrics)
         #expect(!lyrics.module.model.isVisible)
 
-        // Closing the automatically shown card is durable across later mounts.
-        modules.domainSelection.closeDomain()
-        modules.domainSelection.collapseOverflow()
-        let surface = UUID()
-        lyrics.setMounted(true, surface: surface)
-        lyrics.setHostHidden(false)
-        await Task.yield()
-        #expect(modules.domainSelection.activeModuleID == nil)
-
-        modules.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        selection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        #expect(source(selection).activeID == BuiltinCatalog.memo)
         #expect(lyrics.installVerificationSnapshot(.empty))
         #expect(lyrics.installVerificationSnapshot(playingSnapshot()))
-        #expect(modules.domainSelection.activeModuleID == BuiltinCatalog.memo)
-        #expect(modules.domainSelection.manuallySelected && !modules.domainSelection.overflowExpanded)
+        #expect(source(selection).activeID == BuiltinCatalog.memo)
+        #expect(selection.manuallySelected && !selection.overflowExpanded)
+        selection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        #expect(source(selection).activeID == BuiltinCatalog.lyrics)
+        #expect(selection.activeModuleID == nil)
+
+        // The fullscreen rail has an independent selection. A deliberate
+        // desktop minimization must not be undone by a playback refresh.
+        selection.setMinimized(true)
+        #expect(source(selection).activeID == nil)
+        let rail = SurfaceDisplay()
+        rail.isFullscreenPresentation = true
+        rail.content = .toolsOnly
+        rail.domainSelection.setMinimized(true)
+        #expect(source(rail.domainSelection, rail).activeID == BuiltinCatalog.lyrics)
+        rail.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        #expect(source(rail.domainSelection, rail).activeID == BuiltinCatalog.memo)
+        rail.domainSelection.closeDomain()
+        #expect(source(rail.domainSelection, rail).activeID == BuiltinCatalog.lyrics)
+        // Fullscreen uses a column even when no one requested minimization.
+        // An explicit minimize, by contrast, must survive playback changes.
+        try #require(await host.setSurfaceMinimized(true))
+        #expect(source(rail.domainSelection, rail).activeID == nil)
+        #expect(lyrics.installVerificationSnapshot(playingSnapshot()))
+        #expect(source(rail.domainSelection, rail).activeID == nil)
+        rail.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        #expect(source(rail.domainSelection, rail).activeID == BuiltinCatalog.memo)
+        rail.domainSelection.closeDomain()
+        #expect(source(rail.domainSelection, rail).activeID == nil)
+        try #require(await host.setSurfaceMinimized(false))
+        #expect(source(rail.domainSelection, rail).activeID == BuiltinCatalog.lyrics)
+        selection.setMinimized(false)
+        #expect(modules.installLyricsVerificationState("paused"))
+        #expect(source(selection).activeID == nil && source(rail.domainSelection, rail).activeID == nil)
+        #expect(modules.installLyricsVerificationState("playing"))
+        #expect(source(selection).activeID == BuiltinCatalog.lyrics)
+        selection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
         #expect(await host.handle(.setEnabled(BuiltinCatalog.lyrics, false)) == .accepted)
         #expect(lyrics.installVerificationSnapshot(playingSnapshot()))
         #expect(lyrics.height == 0 && modules.domainSelection.activeModuleID == BuiltinCatalog.memo)
         host.stop()
         await modules.finishStopping()
+    }
+
+    @Test func musicCanOwnTheEntireSurfaceWithoutAHiddenSelectorOrAGap() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-ambient-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let modules = EmbeddedModules(support: directory.appendingPathComponent("Nearpane"), testSession: directory)
+        var configuration = HostConfiguration()
+        configuration.modules = BuiltinCatalog.productManifests.map {
+            .init(id: $0.id, enabled: $0.id == BuiltinCatalog.lyrics)
+        }
+        let host = modules.makeHost(store: MemoryConfigurationStore(configuration))
+        await host.start()
+        defer { host.stop() }
+        let bounds = SurfaceRect(width: 1920, height: 1080)
+        let screen = ScreenGeometry(id: "music-only", frame: bounds, visibleFrame: bounds)
+        for state in ["playing", "paused", "noLyrics", "exited"] {
+            try #require(modules.installLyricsVerificationState(state))
+            let source = WorkbenchComposition(host: host, modules: modules, display: nil, selection: modules.domainSelection)
+            #expect(source.preferences.isEmpty)
+            let placement = WorkbenchPlacement(screen: screen, settings: .init(), edge: .right, source: source,
+                                               obstacles: [], wasCompact: false, floating: false)
+            if state == "playing" || state == "noLyrics" {
+                let layout = try #require(placement?.layout)
+                #expect(layout.activeModuleID == BuiltinCatalog.lyrics && layout.buttonBoard == nil)
+                #expect(layout.height == (state == "playing" ? 192 : 104))
+                #expect(layout.content.frame(for: BuiltinCatalog.lyrics)?.y == 0)
+            } else {
+                #expect(placement == nil)
+            }
+        }
+        host.stop()
+        await modules.finishStopping()
+    }
+
+    @Test func aNativeLyricActionReportsContentUseWithoutTreatingModelRefreshAsInput() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-lyric-use-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let lyrics = HostLyrics(directory: directory, verificationOnly: true)
+        try lyrics.start()
+        let playing = playingSnapshot()
+        let recording = try #require(playing.selection?.recording)
+        #expect(lyrics.installVerificationSnapshot(playing, document: readingDocument(recording)))
+        let model = lyrics.module.model
+        defer { model.returnToCurrent(); model.songMenuIsOpen = false; lyrics.stop() }
+        // Synthetic reading state keeps the existing controls available. This
+        // is neither a real menu opening nor an acquired player session.
+        model.browse(by: 1)
+        model.songMenuIsOpen = true
+        model.setControlsVisible(true)
+        lyrics.setHostHidden(false)
+        var uses = 0
+        let screen = try #require(NSScreen.main ?? NSScreen.screens.first,
+            "The native lyric action requires a real display.")
+        let panel = NSPanel(contentRect: NSRect(x: screen.visibleFrame.midX - 120,
+            y: screen.visibleFrame.midY - 96, width: 240, height: 192),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        let view = NSHostingView(rootView: HostLyricsCard(lyrics: lyrics, onContentUse: { uses += 1 })
+            .frame(width: 240, height: 192).environment(\.accessibilityEnabled, true)
+            .transaction { $0.disablesAnimations = true })
+        view.sizingOptions = []
+        view.frame = NSRect(x: 0, y: 0, width: 240, height: 192)
+        panel.contentView = view
+        panel.orderFront(nil)
+        defer { panel.orderOut(nil); panel.close() }
+        let presentedScreen = try #require(panel.screen,
+            "The native lyric fixture must belong to a display.")
+        try #require(panel.isVisible && presentedScreen.visibleFrame.contains(panel.frame),
+            "The native lyric fixture must be visible inside its display.")
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        var action: NSObject?
+        repeat {
+            view.layoutSubtreeIfNeeded(); view.displayIfNeeded()
+            action = findAction("lyric-return-to-current", labels: ["回到当前句", "Return to current line"], in: panel)
+            if action != nil { break }
+            try await Task.sleep(for: .milliseconds(10))
+        } while ContinuousClock.now < deadline
+        if action == nil {
+            _ = findAction("lyric-return-to-current", labels: ["回到当前句", "Return to current line"],
+                in: panel, reportAccessibility: true)
+        }
+        let button = try #require(action,
+            "Return-to-current button must be exposed: browsed=\(String(describing: model.browsedCueIndex)), controls=\(model.controlsVisible), visible=\(model.isVisible), content=\(model.panelContent), track=\(lyrics.hasRenderableTrack).")
+        try #require(model.browsedCueIndex == 1 && model.controlsVisible)
+        #expect(uses == 0 && !model.ownsSession,
+            "Mounting and programmatic control-state changes are not content actions.")
+        // Exactly one native semantic action. Its own reading-state change is
+        // the delivery witness; no actual playback command is claimed.
+        let receipt = performPress(button)
+        let actionDeadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while model.browsedCueIndex != nil, ContinuousClock.now < actionDeadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(model.browsedCueIndex == nil, "The real return-to-current action must execute.")
+        #expect(uses == 1)
+        #expect(!model.ownsSession && model.snapshot.selection == playing.selection && model.snapshot.state == playing.state)
+        print("LYRIC_CONTENT_USE_AX receipt=\(receipt) uses=\(uses) ownsPlayerSession=\(model.ownsSession)")
+    }
+
+    private func readingDocument(_ recording: LyricDomain.RecordingIdentity) -> LyricDomain.Document {
+        let rights = LyricDomain.RightsEvidence(apiAccess: .localFile, apiEvidenceURL: nil,
+            contentRights: .documentedPermission, contentEvidenceURL: nil,
+            reviewedAt: Date(timeIntervalSince1970: 0), evidenceRevision: "authored-fixture",
+            territories: [], expiry: nil, cacheMaxAgeSeconds: nil, attributionText: nil)
+        let cues = (0..<2).map { index in
+            LyricDomain.Cue(id: String(index), text: "原生操作测试正文 \(index)",
+                sourceStartMS: nil, sourceEndMS: nil, tokens: [], linkedCueID: nil, agentID: nil)
+        }
+        return .init(id: UUID(), schemaVersion: 1, contentHash: "content-use-fixture", recording: recording,
+            source: .init(providerID: "local-test", providerRecordID: nil, sourceURL: nil,
+                fetchedAt: Date(timeIntervalSince1970: 0), revisionOrETag: nil, contributorCredit: nil, rights: rights),
+            originalFormat: .lrc, timingLevel: .none,
+            sourceTiming: .init(sourceAdvanceMS: nil, interpretation: .absent, rawOffset: nil),
+            lanes: [.init(id: "lead", kind: .lead, languageBCP47: nil, cues: cues)], instrumental: false)
+    }
+
+    private func findAction(_ identifier: String, labels: Set<String>, in panel: NSPanel,
+                            reportAccessibility: Bool = false) -> NSObject? {
+        var pending: [AnyObject] = [panel]
+        if let content = panel.contentView { pending.append(content) }
+        var seen = Set<ObjectIdentifier>()
+        var semanticMatches: [NSObject] = []
+        var accessibilityRows: [String] = []
+        while let object = pending.popLast(), seen.count < 800 {
+            guard !(object is NSApplication), seen.insert(ObjectIdentifier(object)).inserted,
+                  let node = object as? NSObject else { continue }
+            if let window = node as? NSWindow, window !== panel { continue }
+            if let owner = value(node, "accessibilityWindow"), owner !== panel { continue }
+            let id = (node as? any NSAccessibilityProtocol)?.accessibilityIdentifier()
+                ?? value(node, "accessibilityIdentifier") as? String
+            let role = (node as? any NSAccessibilityProtocol)?.accessibilityRole()?.rawValue
+                ?? value(node, "accessibilityRole") as? String
+            let label = value(node, "accessibilityLabel") as? String ?? ""
+            let title = value(node, "accessibilityTitle") as? String ?? ""
+            if reportAccessibility, accessibilityRows.count < 60 {
+                accessibilityRows.append("\(NSStringFromClass(type(of: node))) role=\(role ?? "<none>") id=\(id ?? "<none>") label=\(label.debugDescription) title=\(title.debugDescription)")
+            }
+            if role == NSAccessibility.Role.button.rawValue {
+                if id == identifier { return node }
+                if labels.contains(label) || labels.contains(title) { semanticMatches.append(node) }
+            }
+            if let view = node as? NSView {
+                pending.append(contentsOf: view.subviews)
+                if view === panel.contentView || view.accessibilityRole() == .group {
+                    // Like DomainWorkspaceAdoptionTests, materialize SwiftUI's
+                    // lazy semantic children without input. Probe the fixed
+                    // header in either native orientation and the centre;
+                    // these points are never used as click coordinates.
+                    let visible = view.visibleRect.intersection(view.bounds)
+                    let points = [NSPoint(x: visible.maxX - 25, y: visible.minY + 29),
+                                  NSPoint(x: visible.maxX - 25, y: visible.maxY - 29),
+                                  NSPoint(x: visible.midX, y: visible.midY)]
+                    for point in points where visible.contains(point) {
+                        let screenPoint = panel.convertPoint(toScreen: view.convert(point, to: nil))
+                        if let hit = view.accessibilityHitTest(screenPoint) { pending.append(hit as AnyObject) }
+                    }
+                }
+            }
+            if let parent = value(node, "accessibilityParent") { pending.append(parent) }
+            for key in ["accessibilityChildrenInNavigationOrder", "accessibilityChildren", "accessibilityContents", "accessibilityVisibleChildren"] {
+                pending.append(contentsOf: (value(node, key) as? [AnyObject] ?? []).prefix(100))
+            }
+        }
+        if reportAccessibility {
+            print("LYRIC_CONTENT_USE_AX_NODES visited=\(seen.count) matches=\(semanticMatches.count)\n" + accessibilityRows.joined(separator: "\n"))
+        }
+        // A SwiftUI proxy need not carry its source identifier. Its exact public
+        // name and button role still identify this one real native action; the
+        // reading-state change and content-use count below prove its delivery.
+        return semanticMatches.count == 1 ? semanticMatches[0] : nil
+    }
+
+    private func value(_ node: NSObject, _ name: String) -> AnyObject? {
+        let selector = NSSelectorFromString(name)
+        return node.responds(to: selector) ? node.perform(selector)?.takeUnretainedValue() : nil
+    }
+
+    private func performPress(_ node: NSObject) -> Bool {
+        if let native = node as? any NSAccessibilityProtocol { return native.accessibilityPerformPress() }
+        let selector = NSSelectorFromString("accessibilityPerformPress")
+        guard node.responds(to: selector) else { return false }
+        typealias Press = @convention(c) (AnyObject, Selector) -> Bool
+        return unsafeBitCast(node.method(for: selector), to: Press.self)(node, selector)
     }
 }
 #endif

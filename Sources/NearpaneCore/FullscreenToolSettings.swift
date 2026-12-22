@@ -1,14 +1,13 @@
 import Foundation
 
 public enum FullscreenToolKind: String, CaseIterable, Sendable {
-    case workspace, voice, capture, files, lyrics, notes, tasks, clock, restore
+    case workspace, voice, capture, lyrics, notes, tasks, clock, restore
 
     public var moduleID: String? {
         switch self {
         case .workspace, .restore: nil
         case .voice: BuiltinCatalog.voice
         case .capture: BuiltinCatalog.screenshots
-        case .files: BuiltinCatalog.files
         case .lyrics: BuiltinCatalog.lyrics
         case .notes: BuiltinCatalog.memo
         case .tasks: BuiltinCatalog.tasks
@@ -36,11 +35,13 @@ public struct FullscreenToolSettings: Codable, Equatable, Sendable {
     public var capture = true
     /// Retained alignment preference: top/bottom on a side, left/right on a horizontal edge.
     public var corner: FullscreenStripCorner = .topRight
+    /// Nil follows the historical corner until the user drags the column.
+    public var verticalFraction: Double?
     public init(enabled: Bool = true) { self.enabled = enabled }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        enabled = try values.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+        enabled = try values.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
         voice = try values.decodeIfPresent(Bool.self, forKey: .voice) ?? true
         let savedCapture = try values.decodeIfPresent(Bool.self, forKey: .capture)
         capture = savedCapture ?? true
@@ -49,6 +50,9 @@ public struct FullscreenToolSettings: Codable, Equatable, Sendable {
         // tools off. Missing capture and legacy voice=false do not disable them.
         if savedCapture == false { enabled = false }
         corner = try values.decodeIfPresent(FullscreenStripCorner.self, forKey: .corner) ?? .topRight
+        if let fraction = try values.decodeIfPresent(Double.self, forKey: .verticalFraction), fraction.isFinite {
+            verticalFraction = min(1, max(0, fraction))
+        }
     }
     /// An explicit choice of the current unified switch supersedes the retired
     /// capture opt-out. Preserve unrelated historical fields for a rollback.
@@ -65,7 +69,7 @@ public enum FullscreenRailMetrics {
     public static let controlSide = 32.0
     public static let padding = 6.0
     public static let gap = 6.0
-    public static let edgeInset = 6.0
+    public static let edgeInset = WorkbenchVisualPolicy.outerEdgeInset
     public static let cornerRadius = 14.0
     public static let transitionDuration = 0.18
 
@@ -116,13 +120,17 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
         if usesDualSurface {
             var seen = Set<String>()
             let enabled = enabledModuleIDs.filter {
-                $0 != BuiltinCatalog.desktop && seen.insert($0).inserted
+                $0 != BuiltinCatalog.desktop && $0 != BuiltinCatalog.lyrics && $0 != BuiltinCatalog.files &&
+                    seen.insert($0).inserted
             }
-            guard !enabled.isEmpty else { return nil }
+            let selected = activeModuleID.flatMap { enabled.contains($0) ? $0 : nil }
+            let playing = selected == nil && !buttonBoardExpanded && lyricsHeight.isFinite && lyricsHeight > 0
+                && enabledModuleIDs.contains(BuiltinCatalog.lyrics)
+            guard !enabled.isEmpty || playing else { return nil }
             let layout = DualSurfaceLayout(width: referenceWidth, height: referenceHeight,
                 settings: settings, content: .toolsOnly, enabledModuleIDs: enabled,
                 favoriteButtonCount: min(favoriteButtonCount, enabled.count),
-                activeModuleID: activeModuleID, overflowExpanded: buttonBoardExpanded,
+                activeModuleID: playing ? BuiltinCatalog.lyrics : selected, overflowExpanded: buttonBoardExpanded,
                 showsActiveOverflowButton: showsActiveOverflowButton,
                 captureSessionActive: captureSessionActive, voiceCompact: voiceCompact,
                 trayRows: trayRows, trayImageCount: trayImageCount, trayHasHistory: trayHasHistory,
@@ -130,14 +138,14 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
                 fileFeedbackHeight: fileFeedbackHeight, lyricsHeight: lyricsHeight,
                 notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight,
                 voiceMinimumHeight: voiceMinimumHeight, edge: edge, spaceCount: 0)
-            self.visibleModuleIDs = enabled
+            self.visibleModuleIDs = playing ? enabled + [BuiltinCatalog.lyrics] : enabled
             self.width = layout.width
             self.height = layout.height + Self.headerHeight
             self.baseWidth = layout.baseWidth
             self.baseHeight = layout.baseHeight + Self.headerHeight
             self.content = layout.content
         } else {
-            let order = enabledModuleIDs.filter { $0 != BuiltinCatalog.desktop }
+            let order = enabledModuleIDs.filter { $0 != BuiltinCatalog.desktop && $0 != BuiltinCatalog.files }
             func compose(_ length: Double) -> SurfaceLayout {
                 LayoutComposer.compose(width: horizontal ? length : thickness, height: horizontal ? thickness : length,
                     pinnedCount: pinnedCount, expanded: expandedSample, settings: settings, content: .toolsOnly,

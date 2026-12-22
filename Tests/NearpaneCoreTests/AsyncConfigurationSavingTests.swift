@@ -104,6 +104,104 @@ struct AsyncConfigurationSavingTests {
         defer { restarted.stop() }
         #expect(restarted.registry.preferences.first(where: { $0.id == BuiltinCatalog.memo })?.enabled == false)
     }
+    @Test func quitRetriesTheRetainedWorkspaceDraftEvenAfterAnUnrelatedSuccessfulWrite() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("settings-quit-draft-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let control = ConfigurationWriteControl()
+        let store = FileConfigurationStore(url: directory.appendingPathComponent("configuration.json"), beforeWrite: { try control.beforeWrite() })
+        let host = HostSession(store: store)
+        await host.start()
+        defer { host.stop() }
+        control.failNext()
+        #expect(await host.updateWorkspacePreferences { $0.excludedApps.insert("org.example.retained-draft") } == false)
+        await host.setAccent(.teal)
+        #expect(!host.configurationSaveFailed)
+        #expect(host.unsavedWorkspacePreferences?.excludedApps.contains("org.example.retained-draft") == true)
+        #expect(try await store.load().workspaces.excludedApps.contains("org.example.retained-draft") == false)
+        #expect(await host.finishConfigurationSaving() == false)
+        #expect(await host.stopAfterSavingConfiguration())
+        #expect(!host.isRunning && host.unsavedWorkspacePreferences == nil)
+        let restarted = HostSession(store: FileConfigurationStore(url: store.url))
+        await restarted.start()
+        defer { restarted.stop() }
+        #expect(restarted.configuration.accent == .teal)
+        #expect(restarted.configuration.workspaces.excludedApps.contains("org.example.retained-draft"))
+    }
+
+    @Test func aCancelledQuitStillFinishesItsWriteButCannotStopTheHostWhenThatWriteArrivesLate() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("settings-quit-cancel-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let control = ConfigurationWriteControl()
+        let store = FileConfigurationStore(url: directory.appendingPathComponent("configuration.json"), beforeWrite: { try control.beforeWrite() })
+        let host = HostSession(store: store)
+        await host.start()
+        defer { host.stop() }
+        control.failNext()
+        #expect(await host.updateWorkspacePreferences { $0.excludedApps.insert("org.example.accepted") } == false)
+        let beforeRetry = control.writeCount
+        control.holdNext()
+        var stillQuitting = true
+        let quitting = Task { await host.stopAfterSavingConfiguration(shouldStop: { stillQuitting }) }
+        #expect(await control.waitForWrites(beforeRetry + 1))
+        stillQuitting = false
+        control.release()
+        #expect(await quitting.value == false)
+        #expect(host.isRunning && host.unsavedWorkspacePreferences == nil)
+        #expect(try await store.load().workspaces.excludedApps.contains("org.example.accepted"))
+        #expect(await host.stopAfterSavingConfiguration())
+        #expect(!host.isRunning)
+    }
+
+    @Test func quitKeepsAFailedHostRunningAndStopsOnlyAfterTheLatestQueuedChoicesReachDisk() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("settings-quit-order-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let control = ConfigurationWriteControl()
+        let store = FileConfigurationStore(url: directory.appendingPathComponent("configuration.json"), beforeWrite: { try control.beforeWrite() })
+        var initial = HostConfiguration()
+        initial.modules = [.init(id: BuiltinCatalog.memo, enabled: true)]
+        try await store.save(initial)
+        let host = HostSession(store: store)
+        await host.start()
+        defer { host.stop() }
+        control.failNext()
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.memo, false)) == .rejected(.configurationWriteFailed))
+        control.failNext()
+        #expect(await host.updateWorkspacePreferences { $0.excludedApps.insert("org.example.first-choice") } == false)
+        let durable = try Data(contentsOf: store.url)
+        control.failNext()
+        #expect(await host.stopAfterSavingConfiguration() == false)
+        #expect(host.isRunning && host.unsavedWorkspacePreferences != nil)
+        #expect(try Data(contentsOf: store.url) == durable)
+
+        let beforeRetry = control.writeCount
+        control.holdNext()
+        let quitting = Task { await host.stopAfterSavingConfiguration() }
+        #expect(await control.waitForWrites(beforeRetry + 1))
+        let latest = Task {
+            await host.updateWorkspacePreferences {
+                $0.excludedApps.insert("org.example.latest-choice")
+                $0.newWindow = .joinExisting
+            }
+        }
+        await Task.yield()
+        control.release()
+        #expect(await latest.value)
+        #expect(await quitting.value)
+        let saved = try await store.load()
+        #expect(saved.modules.first(where: { $0.id == BuiltinCatalog.memo })?.enabled == false)
+        #expect(saved.workspaces.excludedApps.isSuperset(of: ["org.example.first-choice", "org.example.latest-choice"]))
+        #expect(saved.workspaces.newWindow == .joinExisting)
+        #expect(!host.isRunning && !host.configurationSaveFailed && host.unsavedWorkspacePreferences == nil)
+        let writesAtStop = control.writeCount
+        host.stop()
+        #expect(await host.finishConfigurationSaving())
+        #expect(control.writeCount == writesAtStop)
+        let restarted = HostSession(store: FileConfigurationStore(url: store.url))
+        await restarted.start()
+        defer { restarted.stop() }
+        #expect(restarted.configuration.workspaces == saved.workspaces)
+        #expect(restarted.registry.preferences.first(where: { $0.id == BuiltinCatalog.memo })?.enabled == false)
+    }
 }
 
 /// The pause/error happens inside the production file actor before its real

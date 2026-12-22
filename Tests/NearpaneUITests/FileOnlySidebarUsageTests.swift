@@ -1,4 +1,4 @@
-#if canImport(NearpaneTray)
+#if NEARPANE_LEGACY_FILES && canImport(NearpaneTray)
 import Foundation
 import Testing
 import NearpaneCore

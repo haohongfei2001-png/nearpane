@@ -2,13 +2,25 @@
 // The shared repository's /latest release may belong to standalone LyricTile.
 const repository = "https://github.com/haohongfei2001-png/nearpane";
 const requiredChecks = ["signed", "notarized", "gatekeeper", "cleanInstall", "realMusicPlayback", "realScreenshotAttachment"];
+// One owner-approved release scope, limited to the frozen 0.0.12 artifact.
+// Do not represent deferred business acceptance as a full-gate PASS.
+function updateQualified012(value) {
+  return value.version === "0.0.12" && value.build === 132 &&
+    value.sourceCommit === "8d66e76e8fd306e0ab379a396dff234b88815670" &&
+    value.acceptanceScope?.result === "GO_UPDATE_QUALIFIED" &&
+    typeof value.acceptanceScope?.limitation === "string" &&
+    value.acceptanceScope.limitation.trim().length > 0 &&
+    ["signed", "notarized", "gatekeeper", "cleanInstall", "automaticUpdate",
+     "updateDataPreservation"].every(key => value.verification?.[key] === true);
+}
+
 
 export function qualifiedRelease(value) {
   if (!value || value.schemaVersion !== 1 || value.product !== "Nearpane" || !["READY_FOR_PUBLIC_READBACK", "GO"].includes(value.status)) return null;
   if (!/^\d+\.\d+\.\d+$/.test(value.version || "") || !Number.isSafeInteger(value.build) || value.build < 100) return null;
   if (value.architecture !== "arm64" || !/^\d+\.\d+(?:\.\d+)?$/.test(value.minimumMacOS || "")) return null;
   if (!/^[a-f\d]{40}$/.test(value.sourceCommit || "") || !Number.isFinite(Date.parse(value.publishedAt || ""))) return null;
-  if (!requiredChecks.every(name => value.verification?.[name] === true)) return null;
+  if (!requiredChecks.every(name => value.verification?.[name] === true) && !updateQualified012(value)) return null;
   const tag = `nearpane-v${value.version}`;
   if (value.releaseURL !== `${repository}/releases/tag/${tag}`) return null;
   const asset = value.download;
@@ -52,6 +64,7 @@ export function displayRelease(release, document) {
   document.querySelectorAll("[data-release-only]").forEach(node => { node.hidden = false; });
   // This existing release-notes paragraph claims completed release acceptance.
   document.querySelectorAll(".document-notice [data-release-only]").forEach(node => { node.hidden = !isFinal; });
+  if (updateQualified012(release)) text("[data-release-acceptance]", "本版已验证签名、公证、安装与更新；其余已知问题见发行说明。");
   document.querySelectorAll("[data-hold-only]").forEach(node => { node.hidden = true; });
 }
 

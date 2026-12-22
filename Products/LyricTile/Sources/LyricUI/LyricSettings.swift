@@ -8,6 +8,13 @@ public struct LyricSettings: Codable, Equatable, Sendable {
     public var appearance: Appearance = .automatic
     public var largeText = false
     public var showTranslation = false
+    // Optional on disk so existing settings decode without losing any
+    // preferences. A missing value adopts the owner's simplified default.
+    public var chineseScriptPreference: LyricChineseScript?
+    public var chineseScript: LyricChineseScript {
+        get { chineseScriptPreference ?? .simplified }
+        set { chineseScriptPreference = newValue }
+    }
     public var onlineLyrics = true
     // Retained only to decode existing preferences; visibility now follows playback.
     public var hideWhenIdle = true

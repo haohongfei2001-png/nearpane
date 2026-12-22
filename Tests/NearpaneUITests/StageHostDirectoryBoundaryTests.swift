@@ -123,7 +123,7 @@ import Testing
             topology: "ordinary", home: .init(display: UUID().uuidString, record: "4", uuid: UUID()))
         var policy = StageWindowEngineWitness.BoundOpeningPolicy()
         var probes = [Int](), fullReads = [Int](), received = Set<UUID>()
-        for request in 1...18 {
+        for request in 1...31 {
             let sample = try await StageWindowEngineWitness.readWithFullDirectoryFallback { opening, _ in
                 if opening && !policy.preferFull(for: key) {
                     probes.append(request)
@@ -141,11 +141,11 @@ import Testing
             received.insert(sample.generation)
         }
         // The one private hit breaks the initial miss streak. Later misses
-        // suppress two probes at a time, then check for recovery again.
-        #expect(probes == [1, 2, 3, 4, 7, 8, 11, 12, 15, 16])
-        let expectedFullReads = (1...18).filter { $0 != 2 }
+        // skip 2, then 4, then at most 8 probes. Every full read is fresh.
+        #expect(probes == [1, 2, 3, 4, 7, 12, 21, 30])
+        let expectedFullReads = (1...31).filter { $0 != 2 }
         #expect(fullReads == expectedFullReads)
-        #expect(received.count == 18)
+        #expect(received.count == 31)
     }
 
     @Test func transientSameOwnerRowsRemainInRequestsWithoutChangingTheBoundOriginals() throws {

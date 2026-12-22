@@ -1,2 +1,0 @@
-/private/tmp/nearpane-public-0.0.2-107-c5beef232710/Nearpane.app: accepted
-source=Notarized Developer ID

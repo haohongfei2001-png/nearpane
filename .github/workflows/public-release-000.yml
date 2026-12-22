@@ -60,6 +60,23 @@ on:
       module_packet_sha256:
         description: Optional direct Spaces ZIP SHA-256, required for the historical private packet
         type: string
+      upgrade_zip_asset_id:
+        description: Frozen private Host ZIP asset ID (upgrade only)
+        type: string
+      upgrade_zip_sha256:
+        description: Exact private target ZIP hash (upgrade only)
+        type: string
+      upgrade_feed_asset_id:
+        description: Frozen signed private test appcast asset ID (upgrade only)
+        type: string
+      upgrade_feed_sha256:
+        description: Exact private test appcast hash (upgrade only)
+        type: string
+      upgrade_install_mode:
+        description: Real update action; recovery checks cancel/HTTP503/restart before immediate install
+        type: choice
+        options: [on-quit, immediate, recovery]
+        default: on-quit
 permissions:
   contents: read
 concurrency:
@@ -132,6 +149,8 @@ jobs:
           python3 scripts/test-public-install-smoke.py
           python3 scripts/test-update-appcast.py
           python3 scripts/test-r4-release.py
+          python3 scripts/acceptance/test-private-upgrade-recovery.py
+          python3 scripts/test-private-upgrade.py
       - name: Verify optimized application compilation before the full suite
         run: |
           mkdir -p build/public-000-evidence
@@ -262,6 +281,40 @@ jobs:
         if: ${{ env.NEARPANE_PUBLIC_PRESET != 'spaces-r4' }}
         run: |
           python3 scripts/public-release.py verify ${{ steps.release.outputs.package }}/Nearpane.app > build/public-000-evidence/package-integrity.json
+      - name: Preserve the source-matched local module installer
+        run: |
+          binary_dir="$(cd .build/app-native/release && pwd -P)"
+          helper="build/public-000-module-installer/install-local-module"
+          mkdir -p "${helper%/*}"
+          xcrun swiftc -parse-as-library -swift-version 6 -target arm64-apple-macosx26.0 \
+            -I "$binary_dir/Modules" -I "$binary_dir/CReadOnlySpaces.build" \
+            scripts/acceptance/stable-maturity/install-local-module.swift \
+            "$binary_dir/NearpaneCore.build/"*.o "$binary_dir/WindowGeometryCore.build/"*.o \
+            "$binary_dir/CReadOnlySpaces.build/"*.o \
+            -framework AppKit -framework Carbon -framework Security -framework ApplicationServices \
+            -o "$helper"
+          codesign --verify --strict "$helper"
+          ditto --norsrc --noextattr --noacl -c -k --keepParent "$helper" \
+            build/public-000-native-input/${{ steps.release.outputs.prefix }}-module-installer.zip
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path('build/public-000-native-input')
+          native = json.loads((root / 'native-input.json').read_bytes())
+          helper = pathlib.Path('build/public-000-module-installer/install-local-module')
+          archive = root / native['archive'].replace('-native-input.zip', '-module-installer.zip')
+          def sha(path):
+              return hashlib.file_digest(path.open('rb'), 'sha256').hexdigest()
+          receipt = {
+              'format': 1, 'scope': 'source_matched_local_module_installer_not_distribution',
+              'sourceRevision': native['sourceRevision'], 'configuration': 'release',
+              'nativeInputSHA256': native['sha256'],
+              'helper': helper.name, 'helperSHA256': sha(helper),
+              'helperSourceSHA256': sha(pathlib.Path('scripts/acceptance/stable-maturity/install-local-module.swift')),
+              'linkedTargets': ['NearpaneCore', 'WindowGeometryCore', 'CReadOnlySpaces'],
+              'archive': archive.name, 'byteCount': archive.stat().st_size, 'sha256': sha(archive),
+          }
+          (root / 'module-installer.json').write_text(json.dumps(receipt, indent=2) + '\n')
+          PY
       - name: Preserve engineering artifacts and explicit acceptance boundaries
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -381,4 +434,63 @@ jobs:
         with:
           name: ${{ inputs.validation_mode == 'r4-installation-smoke' && 'Nearpane-R4-clean-install' || 'Nearpane-0.0.0-clean-install' }}-${{ github.run_id }}
           path: build/public-000-install-evidence
+          if-no-files-found: warn
+
+  upgrade-smoke:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'upgrade-smoke' }}
+    runs-on: xcode-27
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Qualify exact signed Sparkle upgrade from public 136 to the checked-out candidate in an ephemeral loopback fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIXED_RELEASE_ID: ${{ inputs.engineering_release_id }}
+          FIXED_ZIP_ID: ${{ inputs.upgrade_zip_asset_id }}
+          FIXED_ZIP_SHA: ${{ inputs.upgrade_zip_sha256 }}
+          FIXED_FEED_ID: ${{ inputs.upgrade_feed_asset_id }}
+          FIXED_FEED_SHA: ${{ inputs.upgrade_feed_sha256 }}
+          FIXED_SOURCE: ${{ inputs.expected_source }}
+          INSTALL_MODE: ${{ inputs.upgrade_install_mode || 'on-quit' }}
+        run: |
+          python3 scripts/acceptance/private-upgrade-smoke.py \
+            --release-id "$FIXED_RELEASE_ID" --zip-asset-id "$FIXED_ZIP_ID" --zip-sha256 "$FIXED_ZIP_SHA" \
+            --feed-asset-id "$FIXED_FEED_ID" --feed-sha256 "$FIXED_FEED_SHA" \
+            --expected-source "$FIXED_SOURCE" --install-mode "$INSTALL_MODE" --output build/private-upgrade-evidence
+      - name: Record actual upgrade verification toolchain
+        if: always()
+        env:
+          FIXED_SOURCE: ${{ inputs.expected_source }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, platform, subprocess
+          def output(*args):
+              return subprocess.check_output(args, text=True, stderr=subprocess.STDOUT).strip()
+          receipt = {
+              "product_source_revision": os.environ["FIXED_SOURCE"],
+              "verifier_revision": os.environ["GITHUB_SHA"],
+              "checkout_revision": output("git", "rev-parse", "HEAD"),
+              "runner_label": "xcode-27",
+              "runner_arch": os.environ.get("RUNNER_ARCH"),
+              "machine_arch": platform.machine(),
+              "macos": output("sw_vers"),
+              "xcode": output("xcodebuild", "-version"),
+              "swift": output("xcrun", "swiftc", "--version"),
+              "macos_sdk": output("xcrun", "--show-sdk-version"),
+          }
+          assert receipt["checkout_revision"] == receipt["verifier_revision"]
+          target = pathlib.Path("build/private-upgrade-evidence/toolchain.json")
+          target.parent.mkdir(parents=True, exist_ok=True)
+          target.write_text(json.dumps(receipt, indent=2) + "\n")
+          PY
+      - name: Preserve isolated upgrade evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-private-upgrade-136-${{ github.run_id }}
+          path: build/private-upgrade-evidence
           if-no-files-found: warn

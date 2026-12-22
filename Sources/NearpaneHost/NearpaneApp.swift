@@ -448,10 +448,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private var sessionUnavailable: Bool { desktopAvailability.unavailable }
     private var surface: EdgeWindowController?
     private let settingsScreens = SettingsScreenInventory()
-    private let settingsNavigation = SettingsNavigation()
+    private let settingsNavigation = SettingsNavigation(defaults: .standard)
     private let settingsPreview = SettingsPreviewExposure()
     private var settingsWindowOpen = false
     private var settingsConstraintPending = false
+    private var settingsFitAfterRelease = false
+    private var settingsPlacement: MainWindowPlacement?
     private var settings: NSWindowController?
     private var statusItem: NSStatusItem?
     private var pendingMainWindow = false
@@ -492,6 +494,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private var passiveShutdownTimer: Timer?
     private var startupTask: Task<Void, Never>?
     private var terminationTask: Task<Void, Never>?
+    private var terminationPreparation: ApplicationTerminationPreparation?
+    private var terminationFailurePanel: WindowRecoveryPanel?
     private var terminationCommitted = false
     private var failedBeforeHostInitialization = false
     private var updater: ApplicationUpdater?
@@ -830,6 +834,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         let session = modules.makeHost(store: store, provider: provider)
         host = session
         session.presentationChanged = { [weak self] in self?.updatePanels() }
+        session.usage.startRelease(exclude: testSession != nil || independent || !activeProfile || passiveDisplayID != nil)
         session.setDesktopPause(.screensAsleep, paused: desktopAvailability.desktopAsleep)
         session.setDesktopPause(.inactiveSession, paused: desktopAvailability.sessionRestricted)
         traceFullscreenStartup("starting-host")
@@ -937,6 +942,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         panels.setSuspended(sessionUnavailable)
         panels.refresh = { [weak self] in self?.updatePanels() }
         panels.primaryPlacementChanged = { [weak self] in self?.constrainSettingsWindow() }
+        panels.sidebarPlacementRecoveryRequested = { [weak self] displayID in
+            guard let self else { return }
+            settingsNavigation.showDisplays(on: displayID)
+            showSettings()
+        }
         panels.topologyChanged = { [weak modules] displays in
             let ids = displays.compactMap { UUID(uuidString: $0)?.uuidString }.sorted()
             modules?.workRect?.send((["topology"] + ids).joined(separator: " "))
@@ -993,7 +1003,6 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 Logger(subsystem: "com.holdsnow.nearpane.alpha", category: "WindowOverview").notice("Shortcut: \(DesktopOverviewShortcut.shared.status, privacy: .public)")
             }
             if PublicReleasePreset.isActive && !UserDefaults.standard.bool(forKey: "NearpanePublicWelcomeShown") {
-                settingsNavigation.showModules()
                 pendingMainWindow = true
                 UserDefaults.standard.set(true, forKey: "NearpanePublicWelcomeShown")
             }
@@ -1023,81 +1032,56 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         // The existing termination owns the drain. A second terminate while AppKit is
         // waiting for our reply can bypass the remaining work.
-        guard terminationTask == nil else { return .terminateLater }
+        guard terminationTask == nil else {
+            if let failure = terminationPreparation?.failure {
+                if let terminationFailurePanel { terminationFailurePanel.present() }
+                else { presentTerminationFailure(failure) }
+                return .terminateCancel
+            }
+            return .terminateLater
+        }
+        terminationFailurePanel?.invalidate()
+        terminationFailurePanel = nil
+        let request = updater?.terminationGeneration
+        let isCurrent: @MainActor () -> Bool = { [weak self] in
+            request == nil || self?.updater?.terminationGeneration == request
+        }
+        let preparation = ApplicationTerminationPreparation(requestIsCurrent: isCurrent) { [weak self, weak sender] failure in
+            guard let self, let sender else { return }
+            let retry = updater?.retryAfterRefusal(of: request, reason: failure.reason)
+            Logger(subsystem: "com.holdsnow.nearpane.alpha", category: "Termination")
+                .error("Quit refused stage=\(failure.stage.rawValue, privacy: .public) timeout=\(failure.timedOut, privacy: .public) reason=\(failure.reason)")
+            sender.reply(toApplicationShouldTerminate: false)
+            presentTerminationFailure(failure, installing: request != nil, retry: retry)
+        }
+        terminationPreparation = preparation
         terminationTask = Task {
+            var stoppedHost: HostSession?
             defer {
-                if !terminationCommitted { updater?.terminationWasCancelled() }
+                terminationTask = nil
+                terminationPreparation = nil
+                terminationFailurePanel?.preparationDidFinish()
                 DesktopOverviewShortcut.shared.refreshOwnership()
             }
-            guard await modules?.finishNotebookSaving() != false else {
-                settingsNavigation.showNotebookLibrary()
-                showSettings()
-                terminationTask = nil
-                sender.reply(toApplicationShouldTerminate: false)
-                return
-            }
-            if let updater, !(await updater.permitsTermination()) {
-                terminationTask = nil
-                sender.reply(toApplicationShouldTerminate: false)
-                return
-            }
-            #if canImport(SaytileKit)
-            if let feedback, !(await feedback.prepareForTermination()) {
-                terminationTask = nil
-                sender.reply(toApplicationShouldTerminate: false)
-                return
-            }
-            #endif
-            if let updater, !(await updater.permitsTermination()) {
+            let ready = await prepareTermination(preparation, installation: request, stoppedHost: &stoppedHost)
+            guard ready, preparation.commit() else {
+                if let stoppedHost {
+                    await modules?.finishStopping(restoreWindows: false, retiringServices: false)
+                    await stoppedHost.waitForDesktopStop()
+                }
                 #if canImport(SaytileKit)
                 await feedback?.resumeAfterDeferredUpdate()
                 #endif
-                terminationTask = nil
-                sender.reply(toApplicationShouldTerminate: false)
-                return
-            }
-            #if canImport(SaytileKit)
-            if let profileSwitch { _ = await profileSwitch.result }
-            #endif
-            // Every awaited preparation above can yield back to an editor.
-            // Check after the last one, then retire all editing surfaces in the
-            // same MainActor turn before any remaining asynchronous cleanup.
-            guard await modules?.finishNotebookSaving() != false else {
-                #if canImport(SaytileKit)
-                await feedback?.resumeAfterDeferredUpdate()
-                #endif
-                settingsNavigation.showNotebookLibrary()
-                showSettings()
-                terminationTask = nil
-                sender.reply(toApplicationShouldTerminate: false)
-                return
-            }
-            guard await modules?.prepareStageWindowShutdown() != false else {
-                #if canImport(SaytileKit)
-                await feedback?.resumeAfterDeferredUpdate()
-                #endif
-                settingsNavigation.showGeneral()
-                showSettings()
-                terminationTask = nil
-                sender.reply(toApplicationShouldTerminate: false)
-                return
-            }
-            _ = await host?.finishConfigurationSaving()
-            // The writer has already drained off-main. Close the final editing
-            // race in this MainActor turn before releasing the profile; normally
-            // this barrier has no remaining disk work.
-            guard modules?.prepareNotebookShutdown() != false else {
-                #if canImport(SaytileKit)
-                await feedback?.resumeAfterDeferredUpdate()
-                #endif
-                settingsNavigation.showNotebookLibrary()
-                showSettings()
-                terminationTask = nil
-                sender.reply(toApplicationShouldTerminate: false)
+                // Keep this attempt owned until its accepted drains finish. A
+                // timed-out old task must not overlap a later quit or reload
+                // the profile while its stores are still closing.
+                await stoppedHost?.start()
+                modules?.boundary?.resumeAfterCancelledQuit()
                 return
             }
             terminationCommitted = true
             modules?.stopPermissionGuidance()
+            modules?.retireServicesAfterShutdown()
             settings?.close()
             settings?.window?.contentView = nil
             settingsWindowOpen = false
@@ -1107,14 +1091,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             passiveShutdownTimer?.invalidate()
             passiveShutdownTimer = nil
             settingsPreview.withdraw()
-            startupTask?.cancel()
-            await startupTask?.value
-            await modules?.prepareStageWindowShutdown()
             panels?.stop()
-            host?.stop()
-            _ = await host?.finishConfigurationSaving()
-            await modules?.finishStopping()
-            await host?.waitForDesktopStop()
             #if canImport(RiftletCore) && canImport(SaytileKit)
             fullscreenFixture?.stop()
             enrolledFullscreen?.stop()
@@ -1125,6 +1102,111 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         DesktopOverviewShortcut.shared.refreshOwnership()
         return .terminateLater
+    }
+
+    private func prepareTermination(_ preparation: ApplicationTerminationPreparation, installation: UInt64?,
+                                    stoppedHost: inout HostSession?) async -> Bool {
+        guard await preparation.check(.startup, reason: { "启动任务尚未结束，请稍后重试。" }, operation: {
+            // A refused quit must leave startup able to finish wiring the same
+            // Host's updater, panels and menu. The preparation deadline bounds
+            // this request without cancelling accepted initialization work.
+            await startupTask?.value
+            return true
+        }) else { return false }
+        guard await preparation.check(.notebook, reason: {
+            "记事本或待办还有未保存的内容。请在仓库中恢复保存后重试。"
+        }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
+        guard await preparation.check(.update, reason: {
+            updater?.status ?? "更新尚未准备完成，请稍后重试。"
+        }, operation: { await updater?.permitsTermination(for: installation) != false }) else { return false }
+        #if canImport(SaytileKit)
+        guard await preparation.check(.feedback, reason: {
+            feedback?.draftSaveIssue ?? feedback?.notice ?? "反馈尚未保存，请完成当前操作后重试。"
+        }, operation: { await feedback?.prepareForTermination() != false }) else { return false }
+        #endif
+        guard await preparation.check(.update, reason: {
+            updater?.status ?? "更新尚未准备完成，请稍后重试。"
+        }, operation: { await updater?.permitsTermination(for: installation) != false }) else { return false }
+        #if canImport(SaytileKit)
+        guard await preparation.check(.profile, reason: { "资料切换尚未完成，请稍后重试。" }, operation: {
+            if let profileSwitch { _ = await profileSwitch.result }
+            return true
+        }) else { return false }
+        #endif
+        // Every awaited step can yield to an editor. Save again before window
+        // restoration, then close the final editing race in the committing turn.
+        guard await preparation.check(.notebook, reason: {
+            "最新的记事本或待办内容尚未保存，请恢复保存后重试。"
+        }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
+        guard await preparation.checkWindows(reason: {
+            modules?.windowShutdownIssue ?? "窗口尚未恢复。已恢复的窗口会保持原位，请稍后重试。"
+        }, boundarySummary: { modules?.boundary?.recoverySummary },
+            operation: { await modules?.prepareStageWindowShutdown() != false }) else { return false }
+        guard await preparation.check(.configuration, reason: {
+            "设置尚未保存。当前选择已保留，请恢复存储条件后重试。"
+        }, operation: {
+            guard let host else { return true }
+            let wasRunning = host.isRunning
+            guard await host.stopAfterSavingConfiguration(shouldStop: {
+                preparation.failure == nil && !preparation.committed
+            }) else { return false }
+            if wasRunning { stoppedHost = host }
+            return true
+        }) else { return false }
+        guard await preparation.check(.modules, reason: { "模块收尾尚未完成，请稍后重试。" }, operation: {
+            await modules?.finishStopping(restoreWindows: false, retiringServices: false)
+            return true
+        }) else { return false }
+        guard await preparation.check(.desktop, reason: { "桌面观察尚未结束，请稍后重试。" }, operation: {
+            await host?.waitForDesktopStop()
+            return true
+        }) else { return false }
+        guard await preparation.check(.notebook, reason: {
+            "最新的记事本或待办内容尚未保存，请恢复保存后重试。"
+        }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
+        return await preparation.check(.notebook, reason: {
+            "最后的编辑尚未保存，请在仓库中恢复保存后重试。"
+        }, operation: { modules?.prepareNotebookShutdown() != false })
+    }
+
+    private func presentTerminationFailure(_ failure: ApplicationTerminationPreparation.Failure,
+                                           installing: Bool = false, retry: (@MainActor () -> Bool)? = nil) {
+        guard passiveDisplayID == nil, !terminationCommitted else { return }
+        terminationFailurePanel?.invalidate()
+        let boundary = modules?.boundary
+        let windowResult = failure.stage == .windows ? terminationPreparation?.windowResult : nil
+        let detailsTitle: String?
+        switch failure.stage {
+        case .notebook: detailsTitle = "查看记事本"
+        case .update, .feedback:
+            // Without an install callback the retry action already opens this page.
+            detailsTitle = installing && retry == nil ? nil : (failure.stage == .update ? "查看更新" : "查看反馈")
+        default: detailsTitle = "查看设置"
+        }
+        let panel = WindowRecoveryPanel(installing: installing, canResumeInstall: retry != nil,
+                                       detailsTitle: detailsTitle, status: {
+            windowResult?.message(or: failure.reason, liveSummary: boundary?.recoverySummary) ?? failure.reason
+        }) { [weak self] choice in
+            guard let self else { return }
+            terminationFailurePanel = nil
+            switch choice {
+            case .keepWorking: break
+            case .settings:
+                switch failure.stage {
+                case .notebook: settingsNavigation.showNotebookLibrary()
+                case .update, .feedback: settingsNavigation.showApplicationServices()
+                case .startup, .profile, .windows, .configuration, .modules, .desktop: settingsNavigation.showGeneral()
+                }
+                showSettings()
+            case .retry:
+                guard terminationTask == nil else { return }
+                if installing {
+                    if retry?() != true { settingsNavigation.showApplicationServices(); showSettings() }
+                } else { NSApp.terminate(nil) }
+            }
+        }
+        terminationFailurePanel = panel
+        panel.present()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -1185,6 +1267,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        if let settings = menu.items.first(where: { $0.action == #selector(showGeneralSettings) }) {
+            let issue = modules?.boundary?.actionableAdjustmentIssue
+            settings.toolTip = issue.map { $0 + " 可在「设置 → 侧栏」中处理。" }
+            settings.image = issue == nil ? nil : NSImage(systemSymbolName: "exclamationmark.triangle",
+                accessibilityDescription: "窗口避让需要处理，请查看侧栏设置")
+        }
         guard let entry = menu.items.first(where: { $0.action == #selector(toggleSurface) }) else { return }
         entry.title = panels?.isSidebarMinimized == true ? "恢复侧栏" : "侧栏最小化"
         entry.isEnabled = host?.isRunning == true
@@ -1200,11 +1288,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 settingsNavigation.showPermissions()
             } else if page == "modules" {
                 settingsNavigation.showModules()
-            } else if id == BuiltinCatalog.files, page == "library" {
-                settingsNavigation.showFileArchive()
             } else if (id == BuiltinCatalog.memo || id == BuiltinCatalog.tasks),
                       page == "library" || page?.hasPrefix("record:") == true {
-                settingsNavigation.showNotebookLibrary(page == "library" ? (id == BuiltinCatalog.tasks ? "tasks" : "all") : (page ?? "all"))
+                if page == "library" {
+                    settingsNavigation.showModuleContent(id)
+                } else {
+                    settingsNavigation.showNotebookLibrary(page ?? "all")
+                }
             } else if page == "library" {
                 switch id {
                 case BuiltinCatalog.voice: settingsNavigation.showVoiceArchive()
@@ -1221,7 +1311,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     @objc private func showModules() { settingsNavigation.showModules(); showSettings() }
-    @objc private func showLibrary() { settingsNavigation.showLibrary(); showSettings() }
+    @objc private func showLibrary() {
+        settingsNavigation.showLibrary(for: modules?.selectedDomainID)
+        showSettings()
+    }
     @objc private func showGeneralSettings() { settingsNavigation.showGeneral(); showSettings() }
 
     @objc private func showWindowManagement() {
@@ -1309,7 +1402,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         switch note.name {
         case NSWorkspace.willSleepNotification: desktopAvailabilityChanged(.willSleep)
-        case NSWorkspace.didWakeNotification: desktopAvailabilityChanged(.didWake, settling: true)
+        case NSWorkspace.didWakeNotification:
+            host?.usage.resumed()
+            desktopAvailabilityChanged(.didWake, settling: true)
         case NSWorkspace.screensDidSleepNotification: desktopAvailabilityChanged(.screensSleep)
         case NSWorkspace.screensDidWakeNotification: desktopAvailabilityChanged(.screensWake, settling: true)
         case NSWorkspace.sessionDidResignActiveNotification: desktopAvailabilityChanged(.resigned)
@@ -1372,20 +1467,25 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     @objc private func showSettings() {
+        settingsNavigation.prepareFirstOpen(currentModuleID: modules?.selectedDomainID)
         guard !terminationCommitted else { return }
         #if canImport(SaytileKit)
         if profileSwitch != nil { constrainSettingsWindow(); settings?.showWindow(nil); return }
         #endif
         guard host != nil, passiveDisplayID == nil else { return }
         if settings == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 660),
-                                  styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
-            window.contentMinSize = NSSize(width: 740, height: 520)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 790, height: 604),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: true)
+            window.contentMinSize = MainWindowGeometry.minimumContentSize
             window.title = "Nearpane"
             window.identifier = .init("nearpane-main-window")
             window.tabbingMode = .disallowed
             window.delegate = self
             window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.titlebarSeparatorStyle = .none
+            window.isOpaque = false
+            window.backgroundColor = .clear
             window.isReleasedWhenClosed = false
             if let screen = surface?.window?.screen {
                 let f = screen.visibleFrame
@@ -1424,6 +1524,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     @objc private func settingsClosing(_ note: Notification) {
+        settingsFitAfterRelease = false
         modules?.permissions.setManagementRequirements(nil)
         modules?.permissions.dismissGuidance()
         #if canImport(SaytileKit)
@@ -1438,6 +1539,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         settings?.window?.contentView = nil
     }
     @objc private func settingsWithdrawing(_ note: Notification) {
+        settingsFitAfterRelease = false
         modules?.permissions.setManagementRequirements(nil)
         modules?.permissions.dismissGuidance()
         #if canImport(SaytileKit)
@@ -1466,21 +1568,30 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
     }
 
+    // A title-bar move can deliver its last didMove while the mouse is
+    // still held. Unlike resizing there is no didEndMove. The first AppKit
+    // update after release must use the user's final frame, never a snapshot.
+    func applicationDidUpdate(_ notification: Notification) {
+        guard settingsFitAfterRelease, NSEvent.pressedMouseButtons == 0 else { return }
+        settingsFitAfterRelease = false
+        if settingsWindowOpen { constrainSettingsWindow() }
+    }
+
     private func constrainSettingsWindow(afterLayout: Bool = true) {
         guard let window = settings?.window else { return }
         if afterLayout {
             guard !settingsConstraintPending else { return }
             settingsConstraintPending = true
-            // An open action can arrive while its initiating mouse button is
-            // still down. Keep one later opportunity without moving a window
-            // while the user is dragging or resizing it. Read the final panel
-            // frame after coalescing its content and placement changes.
+            // Coalesce content, sidebar and window notifications. Defer the
+            // final fit for the whole gesture, even across several event turns.
             DispatchQueue.main.async { [weak self, weak window] in
                 guard let self else { return }
                 self.settingsConstraintPending = false
                 guard let window, self.settings?.window === window,
-                      self.settingsWindowOpen, window.isVisible,
-                      !window.inLiveResize, NSEvent.pressedMouseButtons == 0 else { return }
+                      self.settingsWindowOpen, window.isVisible, !window.isMiniaturized,
+                      !window.inLiveResize, !window.styleMask.contains(.fullScreen) else { return }
+                self.settingsFitAfterRelease = NSEvent.pressedMouseButtons != 0
+                guard !self.settingsFitAfterRelease else { return }
                 window.contentView?.layoutSubtreeIfNeeded()
                 self.constrainSettingsWindow(afterLayout: false)
             }
@@ -1502,11 +1613,20 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         if target == nil { target = screens.first }
         guard let screen = target else { return }
         let workArea = settingsWorkArea(on: screen)
-        guard let fitted = MainWindowGeometry.fitting(window.frame, in: workArea) else { return }
+        let displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+        guard var placement = MainWindowPlacement(current: window.frame, displayID: displayID,
+            in: workArea, previous: settingsPlacement, minimumFrameSize: MainWindowGeometry.minimumFrameSize(of: window))
+        else { return }
         let availableContent = window.contentRect(forFrameRect: workArea).size
-        window.contentMinSize = NSSize(width: min(740, max(0, availableContent.width)),
-                                       height: min(520, max(0, availableContent.height)))
-        if window.frame != fitted { window.setFrame(fitted, display: window.isVisible) }
+        let minimum = MainWindowGeometry.minimumContentSize
+        let limit = NSSize(width: min(minimum.width, max(0, availableContent.width)),
+                           height: min(minimum.height, max(0, availableContent.height)))
+        if window.contentMinSize != limit { window.contentMinSize = limit }
+        placement.apply { fitted in
+            window.setFrame(fitted, display: window.isVisible)
+            return window.frame
+        }
+        settingsPlacement = placement
     }
 
     private func settingsWorkArea(on screen: NSScreen) -> CGRect {
@@ -1521,7 +1641,18 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
 
     func windowWillUseStandardFrame(_ window: NSWindow, defaultFrame newFrame: NSRect) -> NSRect {
         guard window === settings?.window, let screen = window.screen else { return newFrame }
-        return MainWindowGeometry.fitting(newFrame, in: settingsWorkArea(on: screen)) ?? newFrame
+        return MainWindowGeometry.fitting(newFrame, in: settingsWorkArea(on: screen),
+                                          minimumFrameSize: MainWindowGeometry.minimumFrameSize(of: window)) ?? newFrame
+    }
+
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        // Let AppKit retain normal resize/zoom semantics elsewhere. The
+        // ordinary management window should not offer an oversized proposal
+        // only to shrink afterward. Final fitting still handles its origin.
+        guard sender === settings?.window, sender.inLiveResize,
+              !sender.styleMask.contains(.fullScreen), let screen = sender.screen else { return frameSize }
+        return MainWindowGeometry.liveResizeSize(frameSize, current: sender.frame, in: settingsWorkArea(on: screen),
+                                                 minimumFrameSize: MainWindowGeometry.minimumFrameSize(of: sender))
     }
 
     func windowDidResize(_ notification: Notification) {
@@ -1537,6 +1668,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         guard let window = notification.object as? NSWindow, window === settings?.window else { return }
         // Native layout tools can set size and origin in separate calls. The
         // later move must use the same final-frame constraint as the resize.
+        constrainSettingsWindow()
+    }
+
+    func windowDidExitFullScreen(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === settings?.window else { return }
         constrainSettingsWindow()
     }
 
@@ -1571,6 +1707,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         // The native window owns its bounded outer geometry. Match the existing
         // profile-content path instead of allowing a new host view to grow it.
         view.sizingOptions = []
+        // The native titlebar remains draggable; SettingsView reserves its traffic lights.
+        view.safeAreaRegions = []
         view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
         view.autoresizingMask = [.width, .height]
         window.contentView = view
@@ -1643,7 +1781,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         // Construct the window through the same path used by the menu and module
         // deep links, including its retained controller and close notifications.
         session.traceStartup("show-settings-begin")
-        showSettings()
+        let settingsOpenStarted = ContinuousClock().now
+        if settingsExperience { showGeneralSettings() } else { showSettings() }
         session.traceStartup("show-settings-end")
         guard let window = settings?.window else { throw CocoaError(.validationMissingMandatoryProperty) }
         window.appearance = NSAppearance(named: .aqua)
@@ -1653,7 +1792,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 try await BrowserFullscreenAcceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
             } else if settingsExperience {
                 try await SettingsExperienceAcceptance.run(session: session, host: host, modules: embedded,
-                    navigation: settingsNavigation, window: window, openMainWindow: { [self] in
+                    navigation: settingsNavigation, window: window, initialOpenStarted: settingsOpenStarted,
+                    openMainWindow: { [self] in
                         showSettings()
                         return settings?.window
                     })

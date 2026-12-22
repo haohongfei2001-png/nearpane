@@ -9,12 +9,15 @@ public enum ProductFeedbackKind: String, Codable, CaseIterable, Sendable {
 public enum ProductFeedbackArea: String, Codable, CaseIterable, Sendable {
     case general, screenshots, files, music, notebook, tasks, voice, windows, appearance, updates
 
+    // Keep decoding and sending existing outbox records without offering the retired area.
+    public static let allCases: [Self] = [.general, .screenshots, .music, .notebook, .tasks, .voice, .windows, .appearance, .updates]
+
     public var label: String {
         switch self {
         case .general: return "整体体验"
         case .voice: return "语音与文字"
         case .screenshots: return "截图板"
-        case .files: return "文件板"
+        case .files: return "旧版反馈"
         case .music: return "音乐板"
         case .notebook: return "记事本"
         case .tasks: return "待办板"
@@ -49,7 +52,9 @@ public struct ProductFeedbackContent: Equatable, Sendable {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ProductFeedbackError.empty }
         let body = body(systemVersion: systemVersion)
         guard body.unicodeScalars.count <= 4000, body.utf8.count <= 16384 else { throw ProductFeedbackError.tooLong }
-        return ProductFeedbackPreview(body: body, appVersion: Self.numericVersion(appVersion), kind: kind, revision: revision)
+        return ProductFeedbackPreview(body: body, appVersion: Self.numericVersion(appVersion), kind: kind,
+                                      revision: revision, area: area, text: text,
+                                      systemVersion: includeSystemVersion ? Self.numericVersion(systemVersion) : nil)
     }
 
     public static func restore(body: String, kind: ProductFeedbackKind) -> Self {
@@ -78,4 +83,9 @@ public struct ProductFeedbackPreview: Equatable, Sendable {
     public let appVersion: String
     public let kind: ProductFeedbackKind
     public let revision: Int64
+    // These fields are frozen at the same time as the wire body. A preview
+    // must never pick up a live edit or a later system version.
+    public let area: ProductFeedbackArea
+    public let text: String
+    public let systemVersion: String?
 }

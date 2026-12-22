@@ -1,0 +1,72 @@
+import AppKit
+import Testing
+@testable import LyricUI
+
+@MainActor
+struct ResponsiveLyricBoardTests {
+    @Test(arguments: [CGFloat(160), 161, 180, 192])
+    func revealedCueFitsBetweenSummaryAndTransport(height: CGFloat) {
+        for font in [CGFloat(18), 20, 22] {
+            for supplement in [false, true] {
+                let layout = LyricPanelLayout.readingLayout(
+                    for: "第一行\n第二行\n第三行\n第四行", fontSize: font, availableWidth: 212,
+                    hasSupplement: supplement, controlsVisible: true, height: height)
+                let top = (height - layout.viewportHeight) / 2 + layout.centerOffset
+                let bottom = top + layout.viewportHeight
+                let row = LyricPanelLayout.lineHeight(for: font)
+                #expect(layout.contextRadius == 0)
+                #expect(top >= 12 + 34)
+                #expect(bottom <= height - 12 - 14 - 5 - 30)
+                #expect(layout.viewportHeight >= row)
+                #expect(layout.viewportHeight.truncatingRemainder(dividingBy: row) == 0)
+            }
+        }
+    }
+
+    @Test func restingBoardRetainsOnlyContextThatFits() {
+        for height in [CGFloat(160), 180, 192] {
+            for text in ["一句", "一句\n二句", String(repeating: "歌词 ", count: 40)] {
+                for supplement in [false, true] {
+                    let layout = LyricPanelLayout.readingLayout(for: text, fontSize: 22, availableWidth: 190,
+                        hasSupplement: supplement, controlsVisible: false, height: height)
+                    let context: CGFloat = layout.contextRadius == 2 ? 72 : 40
+                    let spacing = layout.spacing * CGFloat(layout.contextRadius * 2)
+                    let consumed = 24 + context + spacing + layout.viewportHeight + (supplement ? 16 : 0)
+                    #expect(layout.contextRadius >= 1)
+                    #expect(consumed <= height)
+                }
+            }
+        }
+    }
+
+    @Test func aLongLineAndItsMomentumOwnTheEntireGesture() {
+        let wheel = LyricWheelSession()
+        #expect(wheel.action(cueID: "A", offset: 0, limit: 42, delta: -30, phase: .began,
+                             momentum: [], time: 1) == .scroll(30))
+        #expect(wheel.action(cueID: "A", offset: 30, limit: 42, delta: -20, phase: .changed,
+                             momentum: [], time: 1.05) == .scroll(42))
+        #expect(wheel.action(cueID: "A", offset: 42, limit: 42, delta: -10, phase: .changed,
+                             momentum: [], time: 1.1) == .none)
+        #expect(wheel.action(cueID: "A", offset: 42, limit: 42, delta: -10, phase: [],
+                             momentum: .changed, time: 1.2) == .none)
+        #expect(wheel.action(cueID: "A", offset: 42, limit: 42, delta: -10, phase: .began,
+                             momentum: [], time: 1.3) == .browse(1))
+        // A newly mounted glyph view must not inherit the old event stream.
+        #expect(wheel.action(cueID: "B", offset: 0, limit: 40, delta: -10, phase: .changed,
+                             momentum: [], time: 1.4) == .none)
+        #expect(wheel.action(cueID: "B", offset: 0, limit: 40, delta: -20, phase: [],
+                             momentum: .began, time: 1.5) == .none)
+        #expect(wheel.action(cueID: "B", offset: 0, limit: 40, delta: 10, phase: .began,
+                             momentum: [], time: 1.6) == .browse(-1))
+    }
+
+    @Test func unphasedMouseWheelDoesNotSkipCuesInOneBurst() {
+        let wheel = LyricWheelSession()
+        #expect(wheel.action(cueID: "A", offset: 0, limit: 0, delta: -20, phase: [],
+                             momentum: [], time: 1) == .browse(1))
+        #expect(wheel.action(cueID: "B", offset: 0, limit: 0, delta: -20, phase: [],
+                             momentum: [], time: 1.05) == .none)
+        #expect(wheel.action(cueID: "B", offset: 0, limit: 0, delta: 20, phase: [],
+                             momentum: [], time: 1.4) == .browse(-1))
+    }
+}

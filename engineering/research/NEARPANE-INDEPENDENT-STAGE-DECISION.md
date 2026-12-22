@@ -572,11 +572,11 @@ executed. Their completed source code is not promoted into a native result.
 
 1. At `9509bd0`, Nearpane's own panel entered hidden Space 5643 and returned to ordinary desktop 4 on
    macOS 27.0 / 26A428, SIP enabled. Dual membership reads, destruction and cleanup were recorded.
-   [Original experiment](../verification/window-engine/single-version-26A428/RESULTS.md),
-   [raw panel cycle](../verification/window-engine/single-version-26A428/11-formal-panel-cycle.json).
+   [Original experiment](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/window-engine/single-version-26A428/RESULTS.md),
+   [raw panel cycle](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/window-engine/single-version-26A428/11-formal-panel-cycle.json).
 2. That run executed **zero third-party window actions**. Its admission/Host restrictions blocked them.
    Subsequent unexecuted trials are not a negative WindowServer result.
-   [External admission](../verification/window-engine/single-version-26A428/11-external-admission.json).
+   [External admission](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/window-engine/single-version-26A428/11-external-admission.json).
 3. Upstream has advanced from the fixed v1.9.1 through v1.9.2 to **v1.10.0**,
    `204d8de1ac2b682d147389c31a07b0a485ef9368`, published2026-11-26 at17:23:02UTC.
    The actual118-file incremental diff has been audited. Hidden bridge/create/destroy/masks,
@@ -881,7 +881,7 @@ daily builds and uncommitted work in other checkouts are preserved.
   failed preparation, whereas a real `NSApplication.run` succeeded at prepare/open/read/close. A subsequent
   main-queue reentrancy issue was corrected by running the controller scenario on a worker and reserving
   the main queue for AppKit. These are harness defects, not negative foreign-window migration results.
-  [A/B receipt](../verification/independent-stage/target-own-panel-runloop-20261126.json).
+  [A/B receipt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-own-panel-runloop-20261126.json).
 - Hosted Actions uses macOS 27.0.1 / 26A434 with SIP disabled. Its source/build and available GUI receipts
   are useful but cannot substitute for the target 27.0 / 26A428 / SIP-on result.
 

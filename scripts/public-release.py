@@ -30,6 +30,7 @@ import r4_release_versions as release_versions
 import r4_measurement_tools
 import r4_notary
 from r4_lifecycle_gate import supported_system_build, verify_lifecycle
+import dot_bundle
 from domain_resources import source_receipt, verify_resources
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -228,6 +229,18 @@ PUBLISHED_MODULES_BY_TAG = {
         },
         "lyricsNotaryID": "2441ef18-4d04-4cb0-8aff-d973f45e1605",
     },
+    # Release 476051224: immutable, independently read back 130 resources.
+    'nearpane-modules-0.0.10-130': {'hostBuild': 130,
+     'moduleTag': 'nearpane-modules-0.0.10-130',
+     'sourceRevision': '0481d85844d4f463cc747de7622e0d68703e8582',
+     'hostExecutableSHA256': '6991bd0734bd88c21731e049adc0a7391a01e68d3d7601d9ce5461a072d69271',
+     'hostBundleTreeSHA256': 'ed867a3af616cf6408f61be890f7f86cb6c980072012ef099347cc8ff98fe85f',
+     'catalogSHA256': 'c340cbaaecc82da3f5f6fc4d5c3e9334998a0157534a6fbb5dd3210e8c82e3f3',
+     'modules': {'com.holdsnow.nearpane.lyrictile': {'sha256': '62d0001f9fcb21a8d9d19e59779a09bf081127c7bf33695ff3ecde8b7942e9b8',
+                                                     'byteCount': 66051},
+                 'com.holdsnow.nearpane.riftlet': {'sha256': '6050049b5cd0cd438c289587f99a7ba4a499c699adb6db6443cc83180f6d4a41',
+                                                   'byteCount': 284765}},
+     'lyricsNotaryID': 'fb5c5639-f81b-4bec-b812-bc40b3b3d4d9'},
 }
 
 
@@ -357,12 +370,14 @@ def signer(identity):
                 "The selected Developer ID certificate belongs to another team")
 
     def seal(path, identifier, entitlements=None):
-        # Hardened library validation requires an Apple or matching Team ID.
-        # An ad-hoc engineering image has no team, including its embedded
-        # Sparkle framework. Explicitly clear inherited runtime flags for that
-        # local-only signature; distribution keeps hardened runtime unchanged.
+        # Match build-app.sh for the developer Host. The ad-hoc Host and
+        # embedded Sparkle have no signing team, so a hardened ad-hoc Host
+        # aborts in dyld before it can even verify the bundled resources.
+        # Preserve the existing options on every distribution seal and on
+        # all helpers. Do not add any exception to the Host entitlements.
+        runtime = ["--options", "runtime"] if distribution or identifier != HOST_ID else (["--options", "0"] if R4 else [])
         args = ["/usr/bin/codesign", "--force", "--sign", identity,
-                "--timestamp" if distribution else "--timestamp=none", "--options", "runtime" if distribution else "0",
+                "--timestamp" if distribution else "--timestamp=none", *runtime,
                 "--identifier", identifier]
         sign = r4_timestamped_codesign if R4 and distribution else cmd
         if entitlements is None:
@@ -931,6 +946,20 @@ def native_qualification_tool(receipt_path, revision):
     return source, dict(tool, file="tools/NearpaneQualificationTool", sourceRevision=revision)
 
 
+def build_distribution_dot(app, identity):
+    subprocess.run([sys.executable, "-B", ROOT / "scripts/dot-chromium/build.py", "--distribution", app],
+                   env=dict(os.environ, NEARPANE_SIGN_IDENTITY=identity), check=True)
+
+
+def usage_eligible(distribution, state):
+    # Shipping alone must never enable collection. Require an explicit, reviewed
+    # deployment receipt for this build and the endpoint compiled into the client.
+    usage = ROOT / "services/usage/verified.json"
+    return distribution and state == "clean" and usage.is_file() and json.loads(usage.read_text()) == {
+        "build": BUILD, "endpoint": "https://nearpane-usage.haohongfei2001.workers.dev/v1/daily"
+    }
+
+
 def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_from=None, qualification_pin=None, upgrade_from=None,
             native_input_receipt=None):
     require(sys.platform == "darwin", "Native public packaging requires macOS")
@@ -962,6 +991,8 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
             "This resource tag is frozen; Developer ID builds require --reuse-riftlet-from with its original signed candidate")
     revision, state = source_state()
     qualification_tool = native_qualification_tool(native_input_receipt, revision) if native_input_receipt else None
+    if identity == "installed-product":
+        identity = signing.product_fingerprint(cmd("/usr/bin/security", "find-identity", "-v", "-p", "codesigning"))
     seal, distribution = signer(identity)
     require(not distribution or state == "clean", "Distribution signing requires an unchanged, committed source tree")
     if R4 and distribution:
@@ -984,6 +1015,12 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
         require(R4_PIN_KEY not in original, "A native input must not preselect the R4 qualification authority")
         require(not R4_FIXTURE_KEYS.intersection(original), "R4 packaging refuses fixture or diagnostic workspaces")
     resources, helpers = app / "Contents/Resources", app / "Contents/Helpers"
+    # Never publish an input that lost the dot panel or contains the test build.
+    dot_bundle.verify(app)
+    if distribution:
+        # Rebuild from the pinned runtime before sealing the outer application.
+        # The helper owns its JIT entitlement and timestamp, not the Swift Host.
+        build_distribution_dot(app, identity)
     # These are host-owned migration and basic boundary helpers, not a downloadable Riftlet dependency.
     (resources / "Profile").mkdir()
     for name in ("profile-migration.py", "profile_domains.py"):
@@ -1009,11 +1046,14 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
             "NSServices", "NearpaneStageEngineABI", "NearpaneSpacesEngineSHA256", "NearpaneSpaceActionSHA256",
             "NearpaneCornerGuardianSHA256", "NearpaneNativeAcceptanceSchema", "NearpaneP0DiagnosticPublicKey"):
             metadata.pop(key)
+    metadata.pop("NearpaneUsageChannel", None)
+    if usage_eligible(distribution, state):
+        metadata["NearpaneUsageChannel"] = "stable"
     metadata.update({"CFBundleIdentifier": HOST_ID, "CFBundleName": "Nearpane", "CFBundleDisplayName": "Nearpane",
         "CFBundleShortVersionString": VERSION, "CFBundleVersion": str(BUILD), "LSMinimumSystemVersion": "26.0",
         "LSMultipleInstancesProhibited": True, "NearpaneReleasePreset": VERSION,
         "NearpaneSourceRevision": revision, "NearpaneSourceState": state,
-        "NSAppleEventsUsageDescription": "音乐板在你连接播放器时读取歌曲和播放状态，并执行你选择的播放控制。截图板和文件板在你点击附加时访问浏览器草稿，不发送消息。"})
+        "NSAppleEventsUsageDescription": "音乐板在你连接播放器时读取歌曲和播放状态，并执行你选择的播放控制。截图板在你点击附加时访问浏览器草稿，不发送消息。"})
     # A development build must already contain the reviewed production channel;
     # packaging validates it instead of silently repairing a different feed/key.
     signing.gate.update_runtime.validate_configuration(metadata,
@@ -1101,11 +1141,10 @@ def verify_app(app, *, distribution):
     require(not any(key in metadata for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription", "NSServices")),
             "Unreleased permissions or Services remain in the public application")
     resources = app / "Contents/Resources"
-    shared_program = resources / "SharedAttachments/chatgpt-web-20261027.js"
-    shared_pin = json.loads((ROOT / "Dependencies/domains.lock.json").read_bytes())["domains"]["riftlet"]
-    require(shared_program.is_file() and not shared_program.is_symlink() and
-            sha(shared_program) == shared_pin["files"]["Sources/RiftletAdapters/Resources/chatgpt-web-20261027.js"],
-            "The Host shared file-attachment runtime is missing or differs from the locked source")
+    # The verified Riftlet adapter belongs in the screenshot package alone.
+    require("NSDownloadsFolderUsageDescription" not in metadata and
+            not os.path.lexists(resources / "SharedAttachments"),
+            "Retired file board permission or attachment runtime remains in the public Host")
     require(not any((app / "Contents/Helpers" / name).exists() for name in FORBIDDEN_HELPERS), "Unreleased helper is present")
     require(not any((resources / name).exists() for name in
                    ("Nearpane_SaytileKit.bundle", "LocalASR", "ConnectionSample.pcm", "MediaRemote", "Riftlet_RiftletAdapters.bundle")),
@@ -1166,6 +1205,8 @@ def verify_app(app, *, distribution):
     bundle_signature(app, HOST_ID, distribution=distribution)
     signed = signing.gate.entitlements(app)
     require(signed == PUBLIC_ENTITLEMENTS, "Public Host entitlements differ from the first-release permission scope")
+    component = dot_bundle.verify(app)
+    bundle_signature(component, dot_bundle.BUNDLE_ID, distribution=distribution)
     architectures = host_architectures(app, distribution=distribution)
     binaries = signed_binary_inventory(app, distribution=distribution, required_architectures=architectures)
     signing.gate.app_icon.verify(app)

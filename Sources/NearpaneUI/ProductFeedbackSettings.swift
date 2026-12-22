@@ -123,15 +123,32 @@ public final class ProductFeedbackController: ObservableObject {
         catch { notice = "内容过长，请缩短后再预览。" }
     }
 
+    func returnToDraft() {
+        guard !busy, !stopping else { return }
+        preview = nil
+    }
+
     public func sendPreview() async {
-        guard ready, networkAllowed, !busy, !stopping, let engine, let preview else { return }
+        guard let preview else { return }
+        await sendPreview(confirming: preview)
+    }
+
+    // The button is confirmed synchronously, before its MainActor task runs.
+    // Never transfer that click to a different preview prepared in the interim.
+    func sendPreview(confirming preview: ProductFeedbackPreview) async {
+        guard ready, networkAllowed, !busy, !stopping, let engine, self.preview == preview else { return }
         do {
             guard preview == (try content.preview(appVersion: appVersion, systemVersion: systemVersion, revision: revision)) else {
                 throw ProductFeedbackError.stalePreview
             }
             busy = true
             defer { busy = false }
-            saveTask?.cancel()
+            // A save already inside the store can outlive cancellation.
+            // Finish it before the outbox clears this revision's local draft.
+            let acceptedSave = saveTask
+            saveTask = nil
+            acceptedSave?.cancel()
+            await acceptedSave?.value
             let draft = FeedbackDraft(kind: FeedbackKind(rawValue: preview.kind.rawValue)!, text: preview.body, revision: preview.revision)
             _ = try await engine.enqueue(draft, appVersion: preview.appVersion)
             let fresh = try await engine.store.draft()
@@ -258,21 +275,23 @@ public final class ProductFeedbackController: ObservableObject {
 public struct ProductFeedbackSettings: View {
     @ObservedObject private var controller: ProductFeedbackController
     @ViewState private var deletionID: String?
+    @ViewState private var revealPreview: UInt64 = 0
+    @ViewState private var revealDraft: UInt64 = 0
+    @FocusState private var editingDraft: Bool
+    @ViewState private var showingRawBody = false
 
     public init(controller: ProductFeedbackController) { self.controller = controller }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            DisclosureGroup(isExpanded: $controller.expanded) {
-                if controller.expanded {
-                    feedbackContent
-                        .task { await controller.start() }
-                        .task(id: controller.ready) {
-                            if controller.ready { await controller.observeVisibleRecords() }
-                        }
-                }
-            } label: {
-                Text("反馈与建议").accessibilityIdentifier("np.feedback.open")
+            FeedbackDisclosure(expanded: $controller.expanded)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if controller.expanded {
+                feedbackContent
+                    .task { await controller.start() }
+                    .task(id: controller.ready) {
+                        if controller.ready { await controller.observeVisibleRecords() }
+                    }
             }
         }
         .confirmationDialog("申请删除这条反馈？已经进入私有反馈中心的副本需要维护者处理，结果以服务回执为准。",
@@ -316,26 +335,29 @@ public struct ProductFeedbackSettings: View {
                 }
             }
             TextEditor(text: Binding(get: { controller.content.text }, set: { value in controller.edit { $0.text = value } }))
+                .focused($editingDraft)
                 .frame(minHeight: 90, maxHeight: 140)
                 .accessibilityLabel("反馈内容").accessibilityIdentifier("np.feedback.text")
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(.separator))
+                .background(FeedbackPreviewReveal(request: revealDraft))
             Toggle("附上 macOS 版本", isOn: Binding(get: { controller.content.includeSystemVersion }, set: { value in controller.edit { $0.includeSystemVersion = value } }))
             Text("只发送预览中的文字、Nearpane 版本及反馈编号。请避免填写私人内容。截图、录音、文档、路径和日志不会自动附上。")
                 .font(.caption).foregroundStyle(.secondary)
-            Button("预览将发送的内容") { controller.preparePreview() }
-                .accessibilityIdentifier("np.feedback.preview")
+            FeedbackAction(title: "预览将发送的内容", identifier: "np.feedback.preview") {
+                showingRawBody = false
+                controller.preparePreview()
+                revealPreview &+= 1
+            }
             if let preview = controller.preview {
-                Text("Nearpane \(preview.appVersion) · \(preview.kind.label)").font(.caption)
-                Text(preview.body).font(.callout).textSelection(.enabled)
-                Button(controller.busy ? "正在处理…" : "确认发送反馈") { Task { await controller.sendPreview() } }
-                    .disabled(!controller.networkAllowed).accessibilityIdentifier("np.feedback.send")
+                previewContent(preview)
+                    .background(FeedbackPreviewReveal(request: revealPreview))
             }
             if !controller.networkAllowed { Text("当前隔离环境只保存本机草稿。反馈发送已停用。").font(.caption) }
-            if let notice = controller.notice { Text(notice).font(.callout).foregroundStyle(.secondary) }
-            if let issue = controller.draftSaveIssue {
-                Text(issue).font(.callout).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("np.feedback.draft-save-issue")
+            if let notice = controller.notice {
+                Text(notice).font(.callout).foregroundStyle(.secondary)
+                    .background(FeedbackPreviewReveal(request: controller.preview == nil ? revealPreview : 0))
             }
+            if controller.preview == nil { draftWarning }
             if !controller.records.isEmpty {
                 DisclosureGroup("反馈记录（\(controller.records.count)）") {
                     ForEach(controller.records, id: \.id) { record in
@@ -361,6 +383,193 @@ public struct ProductFeedbackSettings: View {
                 }
             }
         }.disabled(controller.busy || controller.stopping)
+    }
+
+    @ViewBuilder private var draftWarning: some View {
+        if let issue = controller.draftSaveIssue {
+            Text(issue).font(.callout).foregroundStyle(.secondary)
+                .accessibilityIdentifier("np.feedback.draft-save-issue")
+        }
+    }
+
+    private func previewContent(_ preview: ProductFeedbackPreview) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // Keep confirmation and the beginning of the frozen text together.
+            // Trailing alignment also keeps a second click at the preview
+            // button's original location away from the send action.
+            HStack {
+                Text("发送预览").font(.headline)
+                Spacer()
+                FeedbackAction(title: "继续编辑", identifier: "np.feedback.edit") {
+                    controller.returnToDraft()
+                    showingRawBody = false
+                    revealDraft &+= 1
+                    editingDraft = true
+                }
+                FeedbackAction(title: controller.busy ? "正在处理…" : "确认发送反馈", identifier: "np.feedback.send") {
+                    Task { await controller.sendPreview(confirming: preview) }
+                }.disabled(!controller.networkAllowed)
+            }
+            draftWarning
+            Text("Nearpane \(preview.appVersion) · \(preview.kind.label) · \(preview.area.label) · \(preview.systemVersion.map { "附上 macOS " + $0 } ?? "不附上 macOS 版本")")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Button(showingRawBody ? "返回发送预览" : "查看发送原文") { showingRawBody.toggle() }
+                .buttonStyle(.link).accessibilityIdentifier("np.feedback.raw")
+            FeedbackPreviewText(text: showingRawBody ? preview.body : preview.text, raw: showingRawBody)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A grouped form may merge SwiftUI's nested button and text AX nodes.
+/// Publish the actual operable controls and selectable text, without proxies.
+private struct FeedbackAction: NSViewRepresentable {
+    let title: String
+    let identifier: String
+    let action: () -> Void
+
+    func makeNSView(context: Context) -> NativeActionButton.Button {
+        let button = NativeActionButton.Button(frame: .zero)
+        button.isBordered = true
+        button.bezelStyle = .rounded
+        button.controlSize = .small
+        button.imagePosition = .noImage
+        button.setAccessibilityElement(true)
+        button.setAccessibilityRole(.button)
+        button.setAccessibilityIdentifier(identifier)
+        return button
+    }
+
+    func updateNSView(_ button: NativeActionButton.Button, context: Context) {
+        button.title = title
+        button.setAccessibilityLabel(title)
+        button.isEnabled = context.environment.isEnabled
+        button.operation = { _ in action(); return true }
+    }
+}
+
+private struct FeedbackPreviewText: NSViewRepresentable {
+    let text: String
+    let raw: Bool
+
+    func makeNSView(context: Context) -> NSTextField {
+        let label = NSTextField(wrappingLabelWithString: text)
+        label.isSelectable = true
+        label.maximumNumberOfLines = 0
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        label.setAccessibilityElement(true)
+        label.setAccessibilityRole(.staticText)
+        label.setAccessibilityIdentifier("np.feedback.preview-text")
+        return label
+    }
+
+    func updateNSView(_ label: NSTextField, context: Context) {
+        label.font = raw ? .monospacedSystemFont(ofSize: 11, weight: .regular) : .systemFont(ofSize: 12)
+        if label.stringValue != text { label.stringValue = text }
+        label.setAccessibilityValue(text)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextField, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0, let cell = nsView.cell else { return nil }
+        let bounds = CGRect(x: 0, y: 0, width: width, height: CGFloat.greatestFiniteMagnitude)
+        return CGSize(width: width, height: ceil(cell.cellSize(forBounds: bounds).height))
+    }
+}
+
+/// A native, full-width button gives the chevron, title and remaining space
+/// the same mouse, keyboard and accessibility action inside a grouped Form.
+private struct FeedbackDisclosure: NSViewRepresentable {
+    @Binding var expanded: Bool
+
+    func makeNSView(context: Context) -> Control {
+        let button = Control(frame: .zero)
+        button.setButtonType(.momentaryChange)
+        button.title = "反馈与建议"
+        button.font = .systemFont(ofSize: NSFont.systemFontSize)
+        button.isBordered = false
+        button.imagePosition = .imageLeft
+        button.alignment = .left
+        button.setAccessibilityIdentifier("np.feedback.open")
+        button.setAccessibilityLabel(button.title)
+        button.target = button
+        button.action = #selector(Control.toggle)
+        return button
+    }
+
+    func updateNSView(_ button: Control, context: Context) {
+        button.isEnabled = context.environment.isEnabled
+        button.expansion = $expanded
+        button.image = NSImage(systemSymbolName: expanded ? "chevron.down" : "chevron.right", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 11, weight: .semibold))
+        button.setAccessibilityValue(expanded ? "已展开" : "已收起")
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: Control, context: Context) -> CGSize? {
+        let size = nsView.intrinsicContentSize
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? size.width
+        return CGSize(width: max(size.width, width), height: max(32, size.height))
+    }
+
+    final class Control: NSButton {
+        var expansion: Binding<Bool> = .constant(false)
+        @objc func toggle() { expansion.wrappedValue.toggle() }
+
+        override func keyDown(with event: NSEvent) {
+            guard isEnabled, event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty else {
+                super.keyDown(with: event)
+                return
+            }
+            // Scoped to this responder. Never install a window-wide shortcut
+            // that could intercept a Return or space in the feedback editor.
+            switch event.keyCode {
+            case 36, 49, 76: if !event.isARepeat { performClick(nil) }
+            case 123: expansion.wrappedValue = false
+            case 124: expansion.wrappedValue = true
+            default: super.keyDown(with: event)
+            }
+        }
+    }
+}
+
+/// The scrolling form belongs to the host. Reveal the inserted preview through
+/// its enclosing native clip view, without taking keyboard focus or creating
+/// a nested scroll view. Long previews start with the title and first lines.
+struct FeedbackPreviewReveal: NSViewRepresentable {
+    let request: UInt64
+
+    func makeNSView(context: Context) -> Anchor { Anchor() }
+    func updateNSView(_ view: Anchor, context: Context) {
+        view.request = request
+        view.schedule()
+    }
+
+    final class Anchor: NSView {
+        var request: UInt64 = 0
+        private var revealed: UInt64 = 0
+        private var queued = false
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); schedule() }
+        override func layout() { super.layout(); schedule() }
+
+        func schedule() {
+            guard request != 0, request != revealed, !queued else { return }
+            queued = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                // The grouped form can publish a row before assigning its
+                // final document height. Resolve that layout before scrolling.
+                window?.contentView?.layoutSubtreeIfNeeded()
+                queued = false
+                guard request != 0, request != revealed, window != nil, bounds.height > 0,
+                      let clip = enclosingScrollView?.contentView, clip.bounds.height > 0 else { return }
+                let height = min(bounds.height, max(1, clip.documentVisibleRect.height - 24))
+                let top = isFlipped ? bounds.minY : bounds.maxY - height
+                revealed = request
+                _ = scrollToVisible(NSRect(x: bounds.midX, y: top - 8, width: 1, height: height + 16))
+            }
+        }
     }
 }
 #endif

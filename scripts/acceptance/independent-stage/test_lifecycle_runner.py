@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from evaluate import SYSTEM_CHECKS
 from run import (sampled_owner_surfaces, stable_owner_scope, yellow_run_returned, original_dock_observed, parked_owner_observed, original_raise_observed, home_hide_observed, confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
                  observe_directory_task, runtime_checks, selection_preparation_start, footprint_sample, summarize_footprint,
                  finish_observed_idle, idle_spaces_worker)
@@ -519,11 +520,18 @@ class LifecycleRunnerTests(unittest.TestCase):
                     argv.append("--no-host-sampling")
                 if scenario == "switching": argv += ["--product-scenario", "switching"]
                 if policy == "production": argv += ["--trace-policy", policy]
+                receipt = dict.fromkeys(SYSTEM_CHECKS, "PASS")
+                receipt.update(status="PASS", R4ProductPath="PASS", productReceipt={
+                    "sameProfileRestart": "PASS",
+                    "hostCrashReceipt": {"status": "PASS", "cleanup": True,
+                                         "restartReceipt": {"status": "PASS", "cleanup": True}},
+                    "lifecycleReceipt": {"status": "PRODUCT_LIFECYCLE_PASS", "actualR4Inputs": 9, "cleanup": True}})
+                if scenario == "switching":
+                    receipt = {"status": "PASS", "R4ProductPath": "MEASUREMENT_COMPLETE"}
                 with patch.object(sys, "argv", argv), patch("run.platform.system", return_value="Darwin"), \
                         patch("run.os.umask"), patch("run.select_toolchain", return_value={"status": "AVAILABLE"}), \
                         patch("run.subprocess.check_output", return_value="fixture-revision\n"), \
-                        patch("run.runtime_checks", return_value={"status": "PASS", "R4ProductPath":
-                            "MEASUREMENT_COMPLETE" if scenario == "switching" else "PASS"}) as runtime, \
+                        patch("run.runtime_checks", return_value=receipt) as runtime, \
                         patch("builtins.print"):
                     self.assertEqual(main(), 1 if scenario == "switching" else 0)
                 self.assertEqual(runtime.call_args.kwargs["host_sampling"], not disabled)

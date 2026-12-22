@@ -17,9 +17,9 @@ import Testing
         await host.start()
         #expect(host.registry.states[BuiltinCatalog.memo] == .resident)
         #expect(host.registry.states[BuiltinCatalog.tasks] == .disabled)
-        #expect(host.registry.states[BuiltinCatalog.files] == .disabled)
+        #expect(host.registry.states[BuiltinCatalog.files] == nil)
         #expect(host.registry.preferences.map(\.id) == [BuiltinCatalog.voice, BuiltinCatalog.screenshots,
-            BuiltinCatalog.files, BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.desktop])
+            BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.desktop])
         host.stop()
     }
 
@@ -32,7 +32,7 @@ import Testing
         #expect(host.registry.preferences.prefix(2) == configuration.modules.prefix(2))
         #expect(host.registry.states[BuiltinCatalog.memo] == .resident)
         #expect(host.registry.states[BuiltinCatalog.tasks] == .disabled)
-        #expect(host.registry.states[BuiltinCatalog.files] == .disabled)
+        #expect(host.registry.states[BuiltinCatalog.files] == nil)
         host.stop()
     }
 
@@ -50,36 +50,36 @@ import Testing
         #expect(await host.handle(.setEnabled(BuiltinCatalog.memo, true)) == .accepted)
         #expect(await host.handle(.setEnabled(BuiltinCatalog.tasks, false)) == .accepted)
         #expect(host.registry.states[BuiltinCatalog.memo] == .resident)
-        #expect(host.registry.states[BuiltinCatalog.files] == .resident)
+        #expect(host.registry.states[BuiltinCatalog.files] == nil)
         #expect(host.registry.states[BuiltinCatalog.screenshots] == .disabled)
         host.stop()
         await host.start()
         #expect(host.registry.states[BuiltinCatalog.memo] == .resident)
         #expect(host.registry.states[BuiltinCatalog.tasks] == .disabled)
-        #expect(host.registry.preferences.prefix(4).map(\.id) == configuration.modules.map(\.id))
+        #expect(host.registry.preferences.prefix(3).map(\.id) == configuration.modules.filter { $0.id != BuiltinCatalog.files }.map(\.id))
         host.stop()
     }
 
-    @Test func allFourBoardsHaveIndependentLibraryDestinationsAndGeometry() throws {
-        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.memo, BuiltinCatalog.tasks]
-        #expect(FullscreenToolKind(moduleID: BuiltinCatalog.files) == .files)
+    @Test func remainingBoardsHaveIndependentLibraryDestinationsAndGeometry() throws {
+        let ids = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        #expect(FullscreenToolKind(moduleID: BuiltinCatalog.files) == nil)
         #expect(FullscreenToolKind(moduleID: BuiltinCatalog.tasks) == .tasks)
         let libraries = BuiltinCatalog.manifests.filter { ids.contains($0.id) }.compactMap { $0.capabilities.library }
-        #expect(Set(libraries.map(\.rawValue)) == Set(["screenshots", "files", "notes", "tasks"]))
+        #expect(Set(libraries.map(\.rawValue)) == Set(["screenshots", "notes", "tasks"]))
         for edge in SurfaceEdge.allCases {
             let layout = LayoutComposer.compose(width: edge.isHorizontal ? 1200 : 240,
                 height: edge.isHorizontal ? 200 : 1200, pinnedCount: 0, expanded: false,
                 content: .toolsOnly, voiceEnabled: false, toolOrder: ids, edge: edge, spaceCount: 0)
             let frames = try ids.map { try #require(layout.frame(for: $0)) }
-            #expect(Set(frames.map { edge.isHorizontal ? $0.x : $0.y }).count == 4)
+            #expect(Set(frames.map { edge.isHorizontal ? $0.x : $0.y }).count == 3)
         }
     }
-    @Test func oneFileRowKeepsFullCellsAndDoesNotResizeScreenshotBoard() throws {
+    @Test func retiredFileBoardDoesNotChangeScreenshotGeometry() throws {
         let layout = LayoutComposer.compose(width: 240, height: 1000, pinnedCount: 0, expanded: false,
             content: .toolsOnly, voiceEnabled: false, trayRows: 0, fileRows: 1,
             toolOrder: [BuiltinCatalog.screenshots, BuiltinCatalog.files], spaceCount: 0)
         #expect(layout.screenshots.height == 52)
-        #expect(layout.frame(for: BuiltinCatalog.files)?.height == 76)
+        #expect(layout.frame(for: BuiltinCatalog.files) == nil)
     }
 
 }

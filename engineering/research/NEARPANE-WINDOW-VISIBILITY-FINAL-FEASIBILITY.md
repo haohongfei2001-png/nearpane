@@ -2,7 +2,7 @@
 
 # 第三方窗口逐窗隐藏与恢复的可行性
 
-本次比较针对 Nearpane 5.22（90）的逻辑调度组。合格的机制要让同进程的两扇普通窗口可以分属不同组，并让未参与切换的窗口继续接收原来的输入。Dock、原生 Space、窗口内容、尺寸、位置和所有者都要有独立读回。测试使用真正经 Launch Services 注册的两个签名 App、macOS WindowServer 和 Dock。产品工程的起点为 PR #15 的 `bc991d5`。 [已有架构裁决](NEARPANE-WINDOW-VISIBILITY-FINAL-ARCHITECTURE.md) · [此前的三组窗口验收](../verification/stage-groups/5.22-90/isolation/RESULTS.md)
+本次比较针对 Nearpane 5.22（90）的逻辑调度组。合格的机制要让同进程的两扇普通窗口可以分属不同组，并让未参与切换的窗口继续接收原来的输入。Dock、原生 Space、窗口内容、尺寸、位置和所有者都要有独立读回。测试使用真正经 Launch Services 注册的两个签名 App、macOS WindowServer 和 Dock。产品工程的起点为 PR #15 的 `bc991d5`。 [已有架构裁决](NEARPANE-WINDOW-VISIBILITY-FINAL-ARCHITECTURE.md) · [此前的三组窗口验收](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/stage-groups/5.22-90/isolation/RESULTS.md)
 
 **裁决为 NO-GO。唯一推荐是继续采用现有可见性提供器边界，保持第三方窗口隐藏写入关闭。** 三个候选都触发了产品硬门槛。A 的公开 API 最接近要求，失败点是恢复时抢走真实键盘输入；B 的普通外部连接不能完成隐藏或恢复；C 改变了原生 Space 归属，并允许鼠标事件送达停放窗口。 [macOS 26 原始判定](../verification/stage-groups/visibility-feasibility/runs/44866013086/macos-26/summary.json) · [macOS 27 原始判定](../verification/stage-groups/visibility-feasibility/runs/44866013086/xcode-27/summary.json)
 

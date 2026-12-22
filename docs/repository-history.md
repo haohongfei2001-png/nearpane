@@ -32,4 +32,4 @@
 
 ## 侧栏视觉证据更新（2026-11-29）
 
-[V2.1 当前验收](verification/sidebar-v21/README.md)覆盖原有 15 场景并新增 3 个真实窗口几何场景。PR #24 的 48 个原始证据文件无源码／脚本读取依赖，已移出当前工作目录；[固定历史快照](https://github.com/haohongfei2001-png/nearpane/tree/e8745fb17b6c316d83f7c5cdfa5e5b9a620499c5/docs/verification/sidebar-desktop-polish)保全完整报告及原图。其他专项验收与测试夹具不变。
+[V2.1 当前验收](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/sidebar-v21/README.md)覆盖原有 15 场景并新增 3 个真实窗口几何场景。PR #24 的 48 个原始证据文件无源码／脚本读取依赖，已移出当前工作目录；[固定历史快照](https://github.com/haohongfei2001-png/nearpane/tree/e8745fb17b6c316d83f7c5cdfa5e5b9a620499c5/docs/verification/sidebar-desktop-polish)保全完整报告及原图。其他专项验收与测试夹具不变。

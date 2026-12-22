@@ -1,0 +1,364 @@
+import Testing
+@testable import NearpaneCore
+
+struct AdaptiveWorkbenchTests {
+    private let ids = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.calendar,
+                       BuiltinCatalog.screenshots, BuiltinCatalog.clock]
+
+    @Test func pressureUsesSelectorRowsAndHysteresis() {
+        let prefs = ids.map { ModulePreference(id: $0, enabled: true, pinned: false) }
+        func column(_ height: Double, _ previous: Bool, width: Double = 240) -> Bool {
+            WorkbenchViewport.needsColumn(height: height, width: width,
+                preferences: prefs, wasCompact: previous)
+        }
+        #expect(column(263, false))
+        #expect(!column(264, false))
+        #expect(column(264, true))
+        #expect(!column(288, true))
+        #expect(!column(234, false, width: 320))
+    }
+
+    @Test func playbackDoesNotPushFourManualKeysOntoASecondRow() {
+        let manual = ids.prefix(4).map { ModulePreference(id: $0, enabled: true) }
+        let playing = manual + [ModulePreference(id: BuiltinCatalog.lyrics, enabled: true)]
+        #expect(DualSurfacePolicy.buttons(playing).map(\.id) == Array(ids.prefix(4)))
+        for width in [239.0, 240, 248] {
+            for compact in [true, false] {
+                for height in [203.0, 204, 227, 228, 263, 264] {
+                    let normal = WorkbenchViewport.needsColumn(height: height, width: width,
+                        preferences: manual, wasCompact: compact)
+                    #expect(WorkbenchViewport.needsColumn(height: height, width: width,
+                        preferences: playing, wasCompact: compact) == normal)
+                }
+            }
+        }
+    }
+
+    @Test func boardFillsFourSlotsWithoutShrinkingTheKeysOrChangingThePanelWidth() throws {
+        for width in [220.0, 239, 240, 241, 247, 248, 308, 420] {
+            let three = WorkbenchButtonGrid(count: 3, horizontal: false, thickness: width)
+            let four = WorkbenchButtonGrid(count: 4, horizontal: false, thickness: width)
+            #expect(three.height == 68)
+            #expect(four.height == (width < 240 ? 128 : 68))
+            #expect(three.width <= width && four.width <= width)
+            #expect(four.height == DualSurfacePolicy.buttonBoardExtent(
+                itemCount: 4, horizontal: false, showsOverflow: false, thickness: width))
+            for grid in [three, four] {
+                for key in grid.frames { #expect(key.width == 56 && key.height == 56) }
+                let topRow = grid.frames.filter { $0.y == 6 }
+                #expect(topRow[0].x + topRow[topRow.count - 1].x + 56 == grid.width)
+                let board = DualSurfaceLayout(width: width, height: 700,
+                    enabledModuleIDs: Array(ids.prefix(grid.frames.count)), favoriteButtonCount: 4,
+                    activeModuleID: BuiltinCatalog.memo, viewport: .init(width: width, height: 700))
+                #expect(board.buttonBoard == SurfaceRect(width: width, height: grid.height))
+                #expect(try #require(board.content.frame(for: BuiltinCatalog.memo)).y == grid.height + 8)
+            }
+            if width == 240 { #expect(four.frames.map(\.x) == [5, 63, 121, 179]) }
+            if width < 240 { #expect(four.frames[3].x * 2 + 56 == four.width) }
+        }
+    }
+
+    @Test func pairedKeysBalanceOuterInsetsAndTheSpaceBetweenIcons() {
+        let pair = WorkbenchButtonGrid(count: 2, horizontal: false, thickness: 240)
+        let centred = (240 - pair.width) / 2
+        #expect(pair.frames.map { centred + $0.x + $0.width / 2 } == [60, 180])
+    }
+
+    @Test func coverKeepsTheCameraCentreAndHasThreeFullControls() throws {
+        for horizontal in [false, true] {
+            for thickness in [68.0, 128, 140, 188, 192, 220, 239, 240, 248, 320] {
+                for count in 1...8 {
+                    let idle = WorkbenchButtonGrid(count: count, horizontal: horizontal, thickness: thickness)
+                    for index in 0..<count {
+                        let active = WorkbenchButtonGrid(count: count, horizontal: horizontal,
+                                                        thickness: thickness, captureIndex: index)
+                        let slot = try #require(active.captureSlot)
+                        #expect(active.frames.count == max(3, count))
+                        let idleX = idle.frames[index].x + (horizontal ? 0 : (thickness - idle.width) / 2)
+                        let activeX = active.frames[slot].x + (horizontal ? 0 : (thickness - active.width) / 2)
+                        #expect(activeX == idleX && active.frames[slot].y == idle.frames[index].y)
+                        if count >= 3 {
+                            #expect(active.frames == idle.frames)
+                            #expect(active.width == idle.width && active.height == idle.height)
+                        }
+                        for (i, frame) in active.frames.enumerated() {
+                            #expect(frame.width == 56 && frame.height == 56)
+                            #expect(frame.x >= 0 && frame.x + 56 <= active.width)
+                            #expect(frame.y >= 0 && frame.y + 56 <= active.height)
+                            for other in active.frames.prefix(i) {
+                                #expect(frame.geometry.intersection(other.geometry) == nil)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let bottom = WorkbenchButtonGrid(count: 2, horizontal: false, thickness: 68,
+                                         captureIndex: 1, anchoredAtBottom: true)
+        #expect(bottom.captureSlot == 2)
+        let centre = WorkbenchButtonGrid(count: 1, horizontal: false, thickness: 68,
+                                         captureIndex: 0, centeredVertically: true)
+        #expect(centre.captureSlot == 1)
+        let invalid = WorkbenchButtonGrid(count: 1, horizontal: false, thickness: 68, captureIndex: 1)
+        #expect(invalid.captureSlot == nil && invalid.frames.count == 1)
+    }
+
+    @Test func centeredShortRailGrowsWithoutMovingTheCameraOrReservingAnIdleBlank() throws {
+        var settings = DisplaySettings()
+        settings.anchor = .center
+        for camera in 0...1 {
+            let ids = camera == 0 ? [BuiltinCatalog.screenshots, BuiltinCatalog.memo]
+                                  : [BuiltinCatalog.memo, BuiltinCatalog.screenshots]
+            func layout(_ capturing: Bool) -> DualSurfaceLayout {
+                DualSurfaceLayout(width: 240, height: 800, settings: settings, enabledModuleIDs: ids,
+                    favoriteButtonCount: 2, activeModuleID: capturing ? BuiltinCatalog.screenshots : nil,
+                    captureSessionActive: capturing, viewport: .init(width: 240, height: 800, column: .left))
+            }
+            let idle = layout(false), active = layout(true)
+            #expect(idle.buttonBoard?.height == 128 && active.buttonBoard?.height == 188)
+            let keys = WorkbenchButtonGrid(count: 2, horizontal: false, thickness: 68,
+                                            captureIndex: camera, centeredVertically: true)
+            let slot = try #require(keys.captureSlot)
+            let before = idle.height / 2 - 34 - Double(camera * 60)
+            let after = active.height / 2 - keys.frames[slot].y - 28 + active.centeredCaptureOffset
+            #expect(before == after)
+        }
+    }
+
+    @Test func captureWithOneEntryOffersAllThreeModesOnEveryEdge() throws {
+        for edge in SurfaceEdge.allCases {
+            let width = edge.isHorizontal ? 960.0 : 240.0
+            let height = edge.isHorizontal ? 160.0 : 900.0
+            let layout = DualSurfaceLayout(width: width, height: height,
+                enabledModuleIDs: [BuiltinCatalog.screenshots], favoriteButtonCount: 1,
+                activeModuleID: BuiltinCatalog.screenshots, captureSessionActive: true,
+                edge: edge, viewport: .init(width: width, height: height))
+            let board = try #require(layout.buttonBoard)
+            #expect(edge.isHorizontal ? board.width == 128 : board.height == 68)
+        }
+        let rail = DualSurfaceLayout(width: 240, height: 900,
+            enabledModuleIDs: [BuiltinCatalog.screenshots], favoriteButtonCount: 1,
+            activeModuleID: BuiltinCatalog.screenshots, captureSessionActive: true,
+            viewport: .init(width: 240, height: 900, column: .right))
+        #expect(rail.buttonBoard?.height == 188)
+        #expect(rail.buttonBoard?.width == 68)
+    }
+
+    @Test func cameraFitsTheActualSelectorAndTheImageBoardHasNoHeader() throws {
+        let preferences = ids.map { ModulePreference(id: $0, enabled: true) }
+        // A selector with three or more keys is covered in place.
+        let threshold = WorkbenchButtonGrid(count: preferences.count, horizontal: false, thickness: 240).height
+            + 128 + DualSurfacePolicy.boardGap
+        #expect(WorkbenchViewport.needsColumn(height: threshold - 1, width: 240,
+            preferences: preferences, wasCompact: false, captureActive: true))
+        #expect(!WorkbenchViewport.needsColumn(height: threshold, width: 240,
+            preferences: preferences, wasCompact: false, captureActive: true))
+        for width in [240.0, 247, 248] {
+            var compact = false
+            for capture in [false, true, false] {
+                compact = WorkbenchViewport.needsColumn(height: 338, width: width,
+                    preferences: preferences, wasCompact: compact, captureActive: capture)
+                #expect(!compact)
+            }
+            let minimum = WorkbenchButtonGrid(count: preferences.count, horizontal: false, thickness: width).height
+                + 128 + DualSurfacePolicy.boardGap
+            for previous in [false, true] {
+                let boundary = minimum + (previous ? 24 : 0)
+                #expect(WorkbenchViewport.needsColumn(height: boundary - 1, width: width,
+                    preferences: preferences, wasCompact: previous, captureActive: true))
+                #expect(!WorkbenchViewport.needsColumn(height: boundary, width: width,
+                    preferences: preferences, wasCompact: previous, captureActive: true))
+            }
+        }
+        for column in [SurfaceEdge?.none, .left, .right] {
+            func layout(active: Bool, images: Int) -> DualSurfaceLayout {
+                DualSurfaceLayout(width: 240, height: 460, enabledModuleIDs: ids, favoriteButtonCount: 5,
+                    activeModuleID: BuiltinCatalog.screenshots, captureSessionActive: active,
+                    trayRows: (images + 1) / 2, trayImageCount: images,
+                    viewport: .init(width: 240, height: 460, column: column))
+            }
+            let idle = layout(active: false, images: 0)
+            let active = layout(active: true, images: 4)
+            let selector = try #require(active.buttonBoard)
+            #expect(idle.content.screenshots.height == 76)
+            #expect(active.content.screenshots.height == 144)
+            #expect(active.width == idle.width && active.height <= 460)
+            #expect(selector.height == (column == nil ? 128 : 308))
+            #expect(active.content.screenshots.y == (column == nil ? 136 : 0))
+        }
+    }
+
+    @Test func boundedWorkspaceWithoutChangingStoredWidth() throws {
+        for edge in [SurfaceEdge.left, .right] {
+            for available in [86.0, 220, 490] {
+                func layout(_ id: String?) -> DualSurfaceLayout {
+                    DualSurfaceLayout(width: 256, height: available,
+                        enabledModuleIDs: ids, favoriteButtonCount: 5, activeModuleID: id,
+                        notesHeight: 9000, edge: edge,
+                        viewport: .init(width: 256, height: available, column: edge))
+                }
+                let closed = layout(nil), open = layout(BuiltinCatalog.memo)
+                let rail = try #require(open.buttonBoard)
+                let editor = try #require(open.content.frame(for: BuiltinCatalog.memo))
+                #expect(rail.width == 68 && closed.width == 68)
+                #expect(open.width == 332 && editor.width == 256)
+                #expect(rail.height == editor.height && rail.height <= available)
+                #expect(edge == .left ? rail.x == 0 && editor.x == 76 : rail.x == 264 && editor.x == 0)
+                #expect(open.height == closed.height)
+            }
+        }
+        let normal = DualSurfaceLayout(width: 240, height: 290,
+            enabledModuleIDs: ids, favoriteButtonCount: 5, activeModuleID: BuiltinCatalog.memo,
+            notesHeight: 9000, viewport: .init(width: 240, height: 290))
+        #expect(normal.content.frame(for: BuiltinCatalog.memo)?.height == 154)
+        #expect(normal.height == 290)
+    }
+
+    @Test func groupViewportKeepsOneFullCardWhenPossibleAndScrollsAdditionalGroups() throws {
+        let desktop = BuiltinCatalog.desktop
+        let preferences = [ModulePreference(id: desktop, enabled: true)]
+        let columns: [SurfaceEdge?] = [nil, .left, .right]
+        for width in [240.0, 420.0] {
+            for aspect in [16.0 / 9.0, 9.0 / 16.0] {
+                let card = WorkbenchVisualPolicy.spaceCardSize(thickness: width,
+                    displayAspectRatio: aspect, horizontal: false)
+                let threshold = 68 + DualSurfacePolicy.boardGap + card.height
+                #expect(WorkbenchViewport.needsColumn(height: threshold - 1, width: width,
+                    preferences: preferences, wasCompact: false, displayAspectRatio: aspect))
+                #expect(!WorkbenchViewport.needsColumn(height: threshold, width: width,
+                    preferences: preferences, wasCompact: false, displayAspectRatio: aspect))
+                for groups in [1, 2, 8] {
+                    let total = Double(groups) * card.height + Double(groups - 1) * WorkbenchVisualPolicy.moduleGap
+                    for column in columns {
+                        let budget = column == nil ? threshold + card.height + 8 : card.height + 8
+                        let composition = DualSurfaceLayout(width: width, height: budget,
+                            enabledModuleIDs: [desktop], favoriteButtonCount: 1, activeModuleID: desktop,
+                            spaceCount: groups, displayAspectRatio: aspect,
+                            viewport: .init(width: width, height: budget, column: column))
+                        let region = try #require(composition.content.frame(for: desktop))
+                        let button = try #require(composition.buttonBoard)
+                        #expect(composition.content.spaceCardSize == card)
+                        #expect(composition.height <= budget && region.width == width)
+                        #expect(region.y == (column == nil ? button.height + DualSurfacePolicy.boardGap : 0))
+                        #expect(region.x == (column == .left ? WorkbenchViewport.columnInset : 0))
+                        let expected = min(total, budget - region.y)
+                        #expect(abs(region.height - expected) < 0.0001)
+                        #expect(region.height >= card.height)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test @MainActor func automaticRevealRequiresIdleAndCannotReplayAnOlderDropAfterExplicitSelection() {
+        let state = DualSurfaceSelection()
+        let favorites = Set(ids)
+        let atDrop = state.manualIntentRevision
+        #expect(!state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites, interactionInProgress: true))
+        #expect(state.activeModuleID == nil)
+        state.selectManually(BuiltinCatalog.memo, favoriteIDs: favorites)
+        #expect(!state.presentAutomatically(BuiltinCatalog.calendar, favoriteIDs: favorites))
+        state.closeDomain()
+        #expect(!state.presentAutomatically(BuiltinCatalog.calendar, favoriteIDs: favorites, preservingIntent: atDrop))
+        #expect(state.activeModuleID == nil)
+        #expect(state.presentAutomatically(BuiltinCatalog.calendar, favoriteIDs: favorites,
+                                           preservingIntent: state.manualIntentRevision))
+        #expect(state.activeModuleID == BuiltinCatalog.calendar && !state.manuallySelected)
+        #expect(!state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites, interactionInProgress: true))
+        #expect(state.activeModuleID == BuiltinCatalog.calendar)
+        #expect(state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites))
+    }
+
+    @Test @MainActor func browsingMoreIsAnExplicitInteractionNotAnAutomaticRevealTarget() {
+        let state = DualSurfaceSelection()
+        state.toggleOverflow()
+        #expect(state.overflowExpanded)
+        #expect(!state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: []))
+        #expect(state.activeModuleID == nil && state.overflowExpanded)
+        state.toggleOverflow()
+        #expect(state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: []))
+        #expect(!state.overflowExpanded && state.activeModuleID == BuiltinCatalog.lyrics)
+        // Only a real shortcut can request space in More.
+        #expect(state.presentAutomatically(BuiltinCatalog.calendar, favoriteIDs: []))
+        #expect(state.overflowExpanded)
+        #expect(state.presentAutomatically(BuiltinCatalog.memo, favoriteIDs: []))
+    }
+
+    @Test @MainActor func adoptingAnOverflowArrivalKeepsTheTransientShortcutWithAnUncoveredWorkspace() {
+        let favoriteIDs = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.screenshots]
+        let all = favoriteIDs + [BuiltinCatalog.voice, BuiltinCatalog.calendar]
+        let preferences = all.map { ModulePreference(id: $0, enabled: true, pinned: favoriteIDs.contains($0)) }
+        let state = DualSurfaceSelection()
+        #expect(state.presentAutomatically(BuiltinCatalog.calendar, favoriteIDs: Set(favoriteIDs)))
+        #expect(state.overflowExpanded)
+        state.adoptCurrentDomain(BuiltinCatalog.calendar)
+        state.collapseOverflow()
+
+        let transientKey = DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: state.activeModuleID)
+        #expect(transientKey == BuiltinCatalog.calendar)
+        #expect(!DualSurfacePolicy.favorites(preferences).contains { $0.id == BuiltinCatalog.calendar })
+        let layout = DualSurfaceLayout(width: 248, height: 700, enabledModuleIDs: all,
+            favoriteButtonCount: favoriteIDs.count, activeModuleID: state.activeModuleID,
+            overflowExpanded: state.overflowExpanded, showsActiveOverflowButton: transientKey != nil)
+        #expect(layout.overflowBoard == nil)
+        #expect(layout.content.frame(for: BuiltinCatalog.calendar) != nil)
+        #expect(state.activeModuleID == BuiltinCatalog.calendar && state.manuallySelected)
+    }
+
+    @Test @MainActor func restoringAnAutomaticBoardDoesNotPromoteItToManual() {
+        let state = DualSurfaceSelection()
+        let favorites = Set(ids)
+        #expect(state.presentAutomatically(BuiltinCatalog.calendar, favoriteIDs: favorites))
+        state.setMinimized(true)
+        state.setMinimized(false)
+        #expect(state.activeModuleID == BuiltinCatalog.calendar && !state.manuallySelected)
+        #expect(state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites))
+        #expect(state.activeModuleID == BuiltinCatalog.lyrics)
+    }
+
+    @Test @MainActor func endingAutomaticLyricsWhileMinimizedDoesNotRestoreAnEmptyBoard() {
+        let automatic = DualSurfaceSelection()
+        let favorites = Set(ids)
+        #expect(automatic.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: favorites))
+        automatic.setMinimized(true)
+        automatic.endAutomaticPresentation(BuiltinCatalog.lyrics)
+        automatic.setMinimized(false)
+        #expect(automatic.activeModuleID == nil)
+
+        let manual = DualSurfaceSelection()
+        manual.selectManually(BuiltinCatalog.lyrics, favoriteIDs: favorites)
+        manual.setMinimized(true)
+        manual.endAutomaticPresentation(BuiltinCatalog.lyrics)
+        manual.setMinimized(false)
+        #expect(manual.activeModuleID == BuiltinCatalog.lyrics && manual.manuallySelected)
+        #expect(!manual.presentAutomatically(BuiltinCatalog.calendar, favoriteIDs: favorites))
+    }
+
+    @Test @MainActor func closingANewerBoardFromTheRailDoesNotRestoreTheOldBoard() {
+        let state = DualSurfaceSelection()
+        let favorites = Set(ids)
+        state.selectManually(BuiltinCatalog.memo, favoriteIDs: favorites)
+        state.setMinimized(true)
+        state.toggle(BuiltinCatalog.tasks, favoriteIDs: favorites)
+        state.toggle(BuiltinCatalog.tasks, favoriteIDs: favorites)
+        #expect(state.activeModuleID == nil && state.prefersColumn)
+        state.setMinimized(false)
+        #expect(state.activeModuleID == nil)
+    }
+
+    @Test @MainActor func explicitMinimizationIgnoresBackgroundArrivals() {
+        let state = DualSurfaceSelection(activeModuleID: BuiltinCatalog.memo)
+        state.setMinimized(true)
+        #expect(state.activeModuleID == nil)
+        #expect(!state.presentAutomatically(BuiltinCatalog.lyrics, favoriteIDs: Set(ids)))
+        state.toggle(BuiltinCatalog.memo, favoriteIDs: Set(ids))
+        #expect(state.activeModuleID == BuiltinCatalog.memo)
+        state.toggle(BuiltinCatalog.tasks, favoriteIDs: Set(ids))
+        #expect(state.activeModuleID == BuiltinCatalog.tasks)
+        state.toggle(BuiltinCatalog.tasks, favoriteIDs: Set(ids))
+        #expect(state.prefersColumn && state.activeModuleID == nil)
+        state.reconcile(availableModuleIDs: [BuiltinCatalog.tasks])
+        state.setMinimized(false)
+        #expect(state.activeModuleID == nil)
+    }
+}

@@ -2,7 +2,7 @@
 import AppKit
 import Foundation
 import LyricPlayback
-import LyricUI
+import NearpaneUI
 
 /// Optional cloud probe of the actual production playback adapter. Its audio is
 /// generated locally, but the player process, metadata and command readbacks are
@@ -27,7 +27,6 @@ enum NativeLyricsPlayerProbe {
         var status = "FAIL"
         var reason: String?
         var watcher: Task<Void, Never>?
-        var policy = LyricPanelVisibilityPolicy()
         func snapshotRow() -> [String: Any] {
             let value = observations.snapshot
             return ["state": value.state.rawValue, "player": value.player?.rawValue ?? "",
@@ -71,6 +70,8 @@ enum NativeLyricsPlayerProbe {
                   music.bundleIdentifier == PlayerID.appleMusic.bundleID, !music.isTerminated else {
                 throw Failure("The caller's locally launched Music process was not available.")
             }
+            let sidebar = try SidebarPlaybackProbe(directory: output.appendingPathComponent("sidebar"))
+            defer { sidebar.stop() }
             let launchDate = music.launchDate
             let updates = await controller.updates()
             watcher = Task { @MainActor in
@@ -92,24 +93,26 @@ enum NativeLyricsPlayerProbe {
             }
             try await record("real-local-track-observed", observed && observations.snapshot.state == .playing)
             guard let selection = observations.snapshot.selection else { throw Failure("No valid media session was established.") }
-            try await record("playing-card-policy", policy.shouldPresent(observations.snapshot, wasVisible: false, isInteracting: false))
+            try await record("playing-offers-sidebar-card",
+                sidebar.matches(observations.snapshot, hasTrack: true, offersCard: true))
 
             try await controller.perform(.pause, expected: selection)
             let paused = await wait(10) { observations.snapshot.state == .paused }
             let pauseConfirmed = await confirmed("pause")
             try await record("production-pause-readback", paused && pauseConfirmed)
-            try await record("paused-without-hover-remains-present", policy.shouldPresent(observations.snapshot, wasVisible: false, isInteracting: false))
+            try await record("pause-withdraws-card-and-keeps-track",
+                sidebar.matches(observations.snapshot, hasTrack: true, offersCard: false))
             let pausedAt = observations.snapshot.anchor?.positionMS
             let pausedSelection = observations.snapshot.selection
             let pauseStart = ProcessInfo.processInfo.systemUptime
             try await Task.sleep(for: .seconds(15))
             let stillPaused = observations.snapshot.state == .paused && observations.snapshot.selection == pausedSelection
-            let stillPresent = policy.shouldPresent(observations.snapshot, wasVisible: false, isInteracting: false)
+            let stillHidden = sidebar.matches(observations.snapshot, hasTrack: true, offersCard: false)
             let clockStable: Bool
             if let first = pausedAt, let current = observations.snapshot.anchor?.positionMS {
                 clockStable = abs(current - first) <= 100
             } else { clockStable = false }
-            try await record("pause-survives-fifteen-seconds", stillPaused && stillPresent && clockStable &&
+            try await record("pause-survives-fifteen-seconds", stillPaused && stillHidden && clockStable &&
                              ProcessInfo.processInfo.systemUptime - pauseStart >= 15)
 
             guard let pausedSelection else { throw Failure("The paused media session was lost.") }
@@ -118,6 +121,10 @@ enum NativeLyricsPlayerProbe {
             let playConfirmed = await confirmed("play")
             try await record("production-resume-readback", resumed && playConfirmed)
 
+            try await record("resume-restores-sidebar-card",
+                observations.snapshot.selection?.recording.fingerprint == selection.recording.fingerprint &&
+                sidebar.matches(observations.snapshot, hasTrack: true, offersCard: true))
+
             // Only the process launched for this fixture is terminated. The
             // runner also performs bounded cleanup if the adapter is blocked.
             guard let current = NSRunningApplication(processIdentifier: input.playerPID),
@@ -125,7 +132,7 @@ enum NativeLyricsPlayerProbe {
                   current.launchDate == launchDate, current.terminate() else { throw Failure("Music did not accept normal termination.") }
             let exited = await wait(15) { observations.snapshot.selection == nil && current.isTerminated }
             try await record("player-exit-clears-session", exited)
-            try await record("player-exit-releases-card", !policy.shouldPresent(observations.snapshot, wasVisible: true, isInteracting: true))
+            try await record("player-exit-releases-card", sidebar.matches(observations.snapshot, hasTrack: false, offersCard: false))
             status = "PASS"
         } catch {
             reason = error.localizedDescription
@@ -133,7 +140,7 @@ enum NativeLyricsPlayerProbe {
         watcher?.cancel()
         await controller.stop()
         var receipt: [String: Any] = ["schema": 1, "status": status,
-            "scope": "Production PlaybackController and lyric visibility policy with the real Apple Music process",
+            "scope": "Real Apple Music via PlaybackController, snapshots replayed through the Host sidebar model",
             "audio": "original generated local WAV; no account or commercial music catalog",
             "physicalPointerTest": false, "sidebarRenderingTest": "separate native-workbench receipt",
             "qqMusicAndNetEase": "NOT_RUN", "observedSnapshots": observations.count, "checks": checks]

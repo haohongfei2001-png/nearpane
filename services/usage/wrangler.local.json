@@ -1,0 +1,35 @@
+{
+  "name": "nearpane-usage-local",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-10-29",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false
+  },
+  "vars": {
+    "RELEASES": "140"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "nearpane-usage-local",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "LIMIT",
+      "namespace_id": "190140",
+      "simple": {
+        "limit": 8,
+        "period": 60
+      }
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "21 16 * * *"
+    ]
+  }
+}

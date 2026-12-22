@@ -69,3 +69,20 @@ for (const status of ['GO','READY_FOR_PUBLIC_READBACK']) {
   }
 }
 console.log('PASS: GO and READY fixed downloads, truthful transition copy, HOLD/unknown status rejection, required evidence, stale builds and corrupt metadata.');
+
+// The owner-authorized scope is not a general release gate relaxation.
+const scoped = {
+  ...good, version:"0.0.12", build:132,
+  sourceCommit:"8d66e76e8fd306e0ab379a396dff234b88815670",
+  releaseURL:"https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.12",
+  download:{...good.download,url:"https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.12/Nearpane-0.0.12-132-arm64.dmg"},
+  verification:{signed:true,notarized:true,gatekeeper:true,cleanInstall:true,automaticUpdate:true,updateDataPreservation:true},
+  acceptanceScope:{result:"GO_UPDATE_QUALIFIED",limitation:"Other checks deferred by owner."}
+};
+assert(qualifiedRelease(scoped));
+assert.equal(qualifiedRelease({...scoped,sourceCommit:"b".repeat(40)}),null);
+for (const key of Object.keys(scoped.verification)) {
+  assert.equal(qualifiedRelease({...scoped,verification:{...scoped.verification,[key]:false}}),null);
+}
+assert.equal(qualifiedRelease({...scoped,acceptanceScope:undefined}),null);
+console.log("PASS: pinned 0.0.12 update-qualified publication scope");

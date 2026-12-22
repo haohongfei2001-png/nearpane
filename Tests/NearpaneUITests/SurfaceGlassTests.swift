@@ -46,8 +46,8 @@ import NearpaneCore
     @Test func eachMatureModuleKeepsItsDesignedCornerInsteadOfAnArbitraryOverride() {
         var settings = DisplaySettings()
         settings.measures[.cornerRadius] = Measure(44)
-        for (id, expected) in [(BuiltinCatalog.voice, 20.0), (BuiltinCatalog.screenshots, 16),
-                               (BuiltinCatalog.lyrics, 18), (BuiltinCatalog.memo, 14), (BuiltinCatalog.clock, 12)] {
+        for (id, expected) in [(BuiltinCatalog.voice, 20.0), (BuiltinCatalog.screenshots, 24),
+                               (BuiltinCatalog.lyrics, 24), (BuiltinCatalog.memo, 24), (BuiltinCatalog.tasks, 24), (BuiltinCatalog.clock, 12)] {
             #expect(SurfaceCardGeometry.radius(settings: settings, width: 240, moduleID: id) == expected)
         }
         #expect(SurfaceCardGeometry.shellRadius(settings: settings, size: CGSize(width: 240, height: 960)) == 0)
@@ -65,7 +65,11 @@ import NearpaneCore
             let lightSpace = SurfaceGlassAppearance(settings: settings, role: .space, dark: dark, opaque: false)
             #expect(abs(lightTool.opacity / tool.opacity - 0.5) < 0.00001)
             #expect(abs(lightSpace.opacity / space.opacity - 0.5) < 0.00001)
-            for role in [SurfaceGlassRole.tool, .space] {
+            let control = SurfaceGlassAppearance(settings: .init(), role: .controls, dark: dark, opaque: false)
+            let reading = SurfaceGlassAppearance(settings: .init(), role: .reading, dark: dark, opaque: false)
+            #expect(control.washes.count == 3 && reading.washes.count == 4)
+            #expect(reading.washes[1] > control.washes[1])
+            for role in [SurfaceGlassRole.tool, .space, .controls, .reading] {
                 let opaque = SurfaceGlassAppearance(settings: settings, role: role, dark: dark, opaque: true)
                 #expect(opaque.opacity == 1 && opaque.materialOpacity == 0)
             }
@@ -129,7 +133,7 @@ import NearpaneCore
         // Native screenshots separately validate blur. These pixels check the real
         // fill and alpha, without an unsupported NSViewRepresentable snapshot.
         for scheme in [ColorScheme.light, .dark] {
-            for role in [SurfaceGlassRole.tool, .space] {
+            for role in [SurfaceGlassRole.tool, .space, .controls, .reading] {
                 let appearance = SurfaceGlassAppearance(settings: .init(), role: role, dark: scheme == .dark, opaque: false)
                 let renderer = ImageRenderer(content: Rectangle().fill(appearance.tint.opacity(appearance.opacity))
                     .frame(width: 80, height: 80).environment(\.colorScheme, scheme))

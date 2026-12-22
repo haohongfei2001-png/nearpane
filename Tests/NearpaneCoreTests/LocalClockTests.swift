@@ -7,7 +7,7 @@ import Testing
         let store = MemoryConfigurationStore()
         let host = HostSession(store: store, includeSampleModules: false)
         await host.start()
-        #expect(host.registry.manifests.map(\.id) == [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.files, BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.desktop])
+        #expect(host.registry.manifests.map(\.id) == [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.clock, BuiltinCatalog.desktop])
         #expect(host.registry.states[BuiltinCatalog.memo] == .resident)
         #expect(host.registry.states[BuiltinCatalog.tasks] == .disabled)
         #expect(host.registry.pinnedModules.isEmpty)

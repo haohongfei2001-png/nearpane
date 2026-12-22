@@ -88,7 +88,7 @@ The [v1.10.0 changelog](https://github.com/eugene-tea/stage-manager/blob/204d8de
 
 ## Nearpane evidence classification
 
-The old `9509bd04dbf0178f452a06b690d51896432b05f3` canary mechanism and the own-panel success recorded in the main decision remain valid as **own-process** evidence. The later [first-window report](../verification/window-engine/first-window-26A428/verification.json) records `firstMutationDispatched: false`, `writtenThirdPartyWindows: 0`, and `thirdPartyMembershipRoundTrip: NOT_RUN`. Its single-instance and Host admission problems are engineering blockers, not evidence of a refused WindowServer foreign-window move.
+The old `9509bd04dbf0178f452a06b690d51896432b05f3` canary mechanism and the own-panel success recorded in the main decision remain valid as **own-process** evidence. The later [first-window report](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/window-engine/first-window-26A428/verification.json) records `firstMutationDispatched: false`, `writtenThirdPartyWindows: 0`, and `thirdPartyMembershipRoundTrip: NOT_RUN`. Its single-instance and Host admission problems are engineering blockers, not evidence of a refused WindowServer foreign-window move.
 
 The new candidate therefore exposes an explicit independent-Spaces transport, keeps launch evidence separate from third-party and R4 product results, and supplies a unified external-fixture experiment. Production claims depend on those results, not on symbols, compilation, synthetic tests, or the own-panel probe.
 

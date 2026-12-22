@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import NearpaneCore
 import Testing
@@ -5,6 +6,250 @@ import Testing
 
 @MainActor
 struct PublicBoundaryRecoveryTests {
+    @Test func anUnplaceableSidebarReleasesOnlyItsDisplayUntilAnActualPanelReturns() throws {
+        let first = ScreenGeometry(id: "first", frame: .init(width: 1440, height: 900),
+            visibleFrame: .init(width: 1440, height: 900))
+        let second = ScreenGeometry(id: "second", frame: .init(x: 1440, width: 1024, height: 900),
+            visibleFrame: .init(x: 1440, width: 1024, height: 900))
+        let screens = [first, second]
+        var configuration = HostConfiguration()
+        configuration.preferredDisplayID = first.id
+        let frames: [String: SurfaceRect] = [first.id: .init(x: 1200, width: 240, height: 320),
+            second.id: .init(x: 2224, width: 240, height: 320)]
+        var presentation = PublicBoundaryPresentation()
+        presentation.commit(frames, screens: screens, configuration: configuration, fullscreenDisplays: [])
+        let original = try presentation.reservations(configuration: configuration, screens: screens)
+        #expect(original.count == 2)
+
+        presentation.commit([second.id: frames[second.id]!], screens: screens, configuration: configuration,
+            fullscreenDisplays: [], unavailableDisplays: [first.id])
+        let limited = try presentation.reservations(configuration: configuration, screens: screens)
+        #expect(limited == original.filter { $0.displayID == second.id })
+        presentation.commit(frames, screens: screens, configuration: configuration, fullscreenDisplays: [])
+        #expect(try presentation.reservations(configuration: configuration, screens: screens) == original)
+    }
+
+    @Test func resizePreviewsKeepTheOrdinaryWorkAreaUntilReleaseEvenWhenTheFinalFrameIsUnchanged() async throws {
+        _ = NSApplication.shared
+        let screen = ScreenGeometry(id: "resize-boundary", frame: .init(width: 1440, height: 900),
+            visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840))
+        var configuration = HostConfiguration()
+        configuration.preferredDisplayID = screen.id
+        configuration.modules = [.init(id: BuiltinCatalog.memo, enabled: true, pinned: false)]
+        let host = HostSession(store: MemoryConfigurationStore(configuration), provider: UnavailableDesktopProvider(),
+            includeSampleModules: false)
+        await host.start()
+        let controller = EdgeWindowController(host: host)
+        let panels = DisplayPanels(host: host, primary: controller, present: { _ in })
+        defer { panels.stop(); controller.close(); host.stop() }
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+        var presentation = PublicBoundaryPresentation()
+        var publications = 0
+        panels.primaryPlacementChanged = { [weak panels] in
+            guard let panels else { return }
+            publications += 1
+            presentation.commit(panels.committedPresentationFrames, screens: [screen],
+                configuration: host.configuration, fullscreenDisplays: [])
+        }
+        controller.presentIfNeeded()
+        let window = try #require(controller.window)
+        try #require(window.isVisible && publications == 1)
+        let original = try presentation.reservations(configuration: host.configuration, screens: [screen])
+        let initial = window.frame
+        let content = try #require(window.contentView)
+        content.layoutSubtreeIfNeeded()
+        let hit = CGPoint(x: 2, y: initial.height / 2)
+        let grip = try #require(content.hitTest(hit) as? PanelResizeGrip)
+        let start = window.convertPoint(toScreen: hit)
+        func send(_ type: NSEvent.EventType, _ delta: CGFloat) throws {
+            let point = CGPoint(x: start.x - delta, y: start.y)
+            let event = try #require(NSEvent.mouseEvent(with: type, location: window.convertPoint(fromScreen: point),
+                modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
+            switch type {
+            case .leftMouseDown: grip.mouseDown(with: event)
+            case .leftMouseDragged: grip.mouseDragged(with: event)
+            case .leftMouseUp: grip.mouseUp(with: event)
+            default: Issue.record("Unexpected local resize event")
+            }
+        }
+        try send(.leftMouseDown, 0)
+        for delta: CGFloat in [17, 48, 32] {
+            try send(.leftMouseDragged, delta)
+            #expect(window.frame.width == initial.width + delta && publications == 1)
+            // Sample the same producer as DisplayPanels' periodic refresh.
+            presentation.commit(panels.committedPresentationFrames, screens: [screen],
+                configuration: host.configuration, fullscreenDisplays: [])
+            #expect(try presentation.reservations(configuration: host.configuration, screens: [screen]) == original)
+        }
+        let lastPreview = window.frame
+        try send(.leftMouseUp, 32)
+        #expect(window.frame == lastPreview && publications == 2)
+        let settled = try #require(presentation.reservations(configuration: host.configuration, screens: [screen]).first)
+        #expect(settled.ordinary.x + settled.ordinary.width == lastPreview.minX - DesktopWorkArea.avoidanceClearance)
+        try send(.leftMouseUp, 32)
+        #expect(publications == 2)
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+    }
+
+    @Test func activeAvoidanceRetiresOnlyProvenClosedWindowsOfALiveApplication() {
+        let record = geometryRecord()
+        let missing = PublicBoundaryWindowInventory(launch: record.launch, numbers: [record.window + 1], complete: true)
+        #expect(missing.confirmsClosure(record, accessible: false, lookup: .absent))
+        #expect(missing.confirmsClosure(record, accessible: false, lookup: .present(owner: record.pid + 1)))
+        #expect(!missing.confirmsClosure(record, accessible: false, lookup: .present(owner: record.pid)))
+        #expect(!missing.confirmsClosure(record, accessible: false, lookup: .unavailable))
+        #expect(!missing.confirmsClosure(record, accessible: true, lookup: .absent))
+        #expect(!missing.confirmsClosure(record, accessible: nil, lookup: .present(owner: record.pid + 1)))
+    }
+
+    @Test func liveAndIncompleteInventoriesDoNotTriggerPerWindowQueries() {
+        let record = geometryRecord()
+        var calls = 0
+        func retainedElement() -> Bool? { calls += 1; return false }
+        func lookup() -> PublicBoundaryWindowLookup { calls += 1; return .absent }
+        let inventories: [PublicBoundaryWindowInventory] = [
+            .init(launch: record.launch, numbers: [record.window], complete: true),
+            .init(launch: record.launch, numbers: [], complete: false),
+            .init(launch: record.launch + 1, numbers: [], complete: true)
+        ]
+        for inventory in inventories {
+            let closed = inventory.confirmsClosure(record, accessible: retainedElement(), lookup: lookup())
+            #expect(!closed)
+        }
+        #expect(calls == 0)
+    }
+
+    @Test func migratingTheWorkbenchReleasesItsPreviousDisplayEvenIfTheNewOneIsFullscreen() throws {
+        let main = ScreenGeometry(id: "main", frame: .init(width: 1440, height: 900),
+            visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840), backingScale: 2)
+        let left = ScreenGeometry(id: "other", frame: .init(x: -1200, y: 0, width: 1200, height: 900),
+            visibleFrame: .init(x: -1200, y: 30, width: 1200, height: 840), backingScale: 1)
+        let screens = [main, left]
+        let areas = screens.map(\.visibleFrame)
+        var configuration = HostConfiguration()
+        var presentation = PublicBoundaryPresentation()
+        let first = SurfaceRect(x: 1100, y: 300, width: 340, height: 240)
+        presentation.commit([main.id: first], screens: screens, configuration: configuration, fullscreenDisplays: [])
+        let before = try presentation.reservations(configuration: configuration, screens: screens)
+        #expect(before.map(\.displayID) == [main.id])
+        let applied = try #require(before.first?.ordinary)
+        let journal = PublicBoundaryRecord(pid: 42, launch: 8, window: 7, bundle: "test.app",
+            original: main.visibleFrame, applied: applied)
+        configuration.preferredDisplayID = left.id
+        for fullscreen in [true, false] {
+            let frames = [left.id: SurfaceRect(x: -248, y: 350, width: 248, height: 200)]
+            presentation.commit(frames, screens: screens, configuration: configuration, fullscreenDisplays: fullscreen ? [left.id] : [])
+            let after = try presentation.reservations(configuration: configuration, screens: screens)
+            #expect(after.map(\.displayID) == (fullscreen ? [] : [left.id]))
+            #expect(try PublicBoundaryPolicy.adjustment(applied, record: journal, reservations: after,
+                minimum: .init(width: 300, height: 200), visibleAreas: areas) == main.visibleFrame)
+        }
+        presentation.commit([:], screens: [main], configuration: configuration, fullscreenDisplays: [])
+        #expect(try presentation.reservations(configuration: configuration, screens: [main]).map(\.displayID) == [main.id])
+        #expect(configuration.preferredDisplayID == left.id)
+    }
+
+    @Test func transientWithdrawalAndFullscreenNeverReplaceTheCommittedDesktopFootprint() throws {
+        let screen = ScreenGeometry(id: "screen", frame: .init(width: 1440, height: 900),
+            visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840))
+        let rail = SurfaceRect(x: 1372, y: 300, width: 68, height: 240)
+        let panel = SurfaceRect(x: 1100, y: 300, width: 340, height: 240)
+        var configuration = HostConfiguration()
+        var presentation = PublicBoundaryPresentation()
+        presentation.commit([screen.id: rail], screens: [screen], configuration: configuration, fullscreenDisplays: [])
+        let compact = try presentation.reservations(configuration: configuration, screens: [screen])
+        #expect(compact.first?.ordinary.width == 1364)
+        presentation.commit([:], screens: [screen], configuration: configuration, fullscreenDisplays: [])
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]) == compact)
+        configuration.surfaceHidden = true
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]).isEmpty)
+        configuration.surfaceHidden = false
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]) == compact)
+        presentation.commit([screen.id: panel], screens: [screen], configuration: configuration, fullscreenDisplays: [screen.id])
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]).isEmpty)
+        presentation.commit([:], screens: [screen], configuration: configuration, fullscreenDisplays: [])
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]) == compact)
+        presentation.commit([screen.id: panel], screens: [screen], configuration: configuration, fullscreenDisplays: [])
+        let expanded = try presentation.reservations(configuration: configuration, screens: [screen])
+        #expect(expanded.first?.ordinary.width == 1092)
+
+        // Do not reuse a global frame after the display moves or the edge changes.
+        let moved = ScreenGeometry(id: screen.id, frame: .init(x: 500, y: 0, width: 1440, height: 900),
+            visibleFrame: .init(x: 500, y: 30, width: 1440, height: 840))
+        #expect(try presentation.reservations(configuration: configuration, screens: [moved]) ==
+            PublicBoundaryPolicy.reservations(configuration: configuration, screens: [moved]))
+        configuration.edge = .left
+        presentation.commit([:], screens: [screen], configuration: configuration, fullscreenDisplays: [])
+        #expect(try presentation.reservations(configuration: configuration, screens: [screen]) ==
+            PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen]))
+    }
+
+    @Test func stageTileAndRestoredWindowShareAnIdentityButNeverAnAdjustmentFrame() {
+        let screen = SurfaceRect(width: 1920, height: 1080)
+        let right = PublicBoundaryReservation(displayID: "main", screen: screen, usable: screen,
+            ordinary: .init(width: 1672, height: 1080))
+        let restored = SurfaceRect(x: 246, y: 70, width: 1428, height: 970)
+        let tile = PublicBoundarySurface(pid: 12, number: 34,
+            frame: .init(x: 1757, y: 395, width: 148, height: 149), onScreen: true)
+        #expect(tile.needsDetails(axFrame: restored, reservations: [right], recovering: false))
+        #expect(!tile.presentsWindow(at: restored))
+        #expect(tile.needsDetails(axFrame: restored, reservations: [], recovering: true))
+        let live = PublicBoundarySurface(pid: 12, number: 34, frame: restored, onScreen: true)
+        #expect(live.presentsWindow(at: restored))
+        #expect(live.presentsWindow(at: .init(x: 244, y: 70, width: 1428, height: 970)))
+        #expect(!live.presentsWindow(at: .init(x: 243, y: 70, width: 1428, height: 970)))
+        #expect(!PublicBoundarySurface(pid: 12, number: 34, frame: restored, onScreen: false)
+            .presentsWindow(at: restored))
+    }
+
+    @Test func compositorDelayRequiresTheSameWindowAndAcknowledgedDestination() {
+        let original = SurfaceRect(x: 70, y: 140, width: 1590, height: 810)
+        let target = SurfaceRect(x: 0, y: 140, width: 1540, height: 810)
+        var record = PublicBoundaryRecord(pid: 42, launch: 123, window: 5, bundle: "test.app",
+            original: original, applied: target,
+            pendingFrames: PublicBoundaryPolicy.writePlan(from: original, to: target).frames)
+        func surface(_ frame: SurfaceRect, pid: Int32 = 42, number: UInt32 = 5, visible: Bool = true) -> PublicBoundarySurface {
+            .init(pid: pid, number: number, frame: frame, onScreen: visible)
+        }
+        #expect(surface(original).isPublishing(record, axFrame: target))
+        #expect(surface(record.pendingFrames[1]).isPublishing(record, axFrame: target))
+        #expect(!surface(original).isPublishing(record, axFrame: record.pendingFrames[1]))
+        #expect(!surface(target).isPublishing(record, axFrame: target))
+        #expect(!surface(original, pid: 21).isPublishing(record, axFrame: target))
+        #expect(!surface(original, number: 3).isPublishing(record, axFrame: target))
+        #expect(!surface(original, visible: false).isPublishing(record, axFrame: target))
+        #expect(!surface(.init(width: 159, height: 122)).isPublishing(record, axFrame: target))
+        record.pendingFrames = []
+        #expect(!surface(original).isPublishing(record, axFrame: target))
+    }
+
+    @Test func idleBoundarySkipsUnrelatedWindowsButKeepsEveryRecoveryRoute() {
+        let screen = SurfaceRect(width: 1440, height: 900)
+        let clear = SurfaceRect(width: 1200, height: 900)
+        let right = PublicBoundaryReservation(displayID: "main", screen: screen, usable: screen, ordinary: clear)
+        let front = PublicBoundarySurface(pid: 1, number: 1, frame: clear, onScreen: true)
+        let covered = PublicBoundarySurface(pid: 1, number: 2, frame: screen, onScreen: true)
+        let hidden = PublicBoundarySurface(pid: 1, number: 3, frame: screen, onScreen: false)
+
+        #expect(!PublicBoundarySurface.needsInventory([], adjusting: true, recovering: false))
+        #expect(!PublicBoundarySurface.needsInventory([hidden], adjusting: true, recovering: false))
+        #expect(PublicBoundarySurface.needsInventory([hidden, front], adjusting: true, recovering: false))
+        #expect(!PublicBoundarySurface.needsInventory([front], adjusting: false, recovering: false))
+        #expect(PublicBoundarySurface.needsInventory([], adjusting: false, recovering: true))
+        #expect(PublicBoundarySurface.needsInventory([hidden], adjusting: false, recovering: true))
+
+        #expect(!front.needsDetails(axFrame: clear, reservations: [right], recovering: false))
+        #expect(!hidden.needsDetails(axFrame: screen, reservations: [right], recovering: false))
+        #expect(front.needsDetails(axFrame: screen, reservations: [right], recovering: false))
+        #expect(covered.needsDetails(axFrame: clear, reservations: [right], recovering: false))
+        #expect(hidden.needsDetails(axFrame: screen, reservations: [], recovering: true))
+        #expect(front.needsDetails(axFrame: clear, reservations: [], recovering: true))
+    }
+
     private func temporarySupport() throws -> URL {
         let support = FileManager.default.temporaryDirectory
             .appendingPathComponent("nearpane-recovery-" + UUID().uuidString, isDirectory: true)
@@ -88,6 +333,8 @@ struct PublicBoundaryRecoveryTests {
         #expect(boundary.pendingRecoveryCount == 0 && boundary.recoveringAfterQuit)
         #expect(boundary.status.contains("恢复记录尚未确认保存"))
         #expect(!boundary.status.hasPrefix("窗口已恢复"))
+        #expect(boundary.recoverySummary?.contains("恢复记录尚未确认保存") == true)
+        #expect(boundary.recoverySummary?.contains("重试退出") == false)
         #expect(!(await boundary.finish(processes: [], visibleAreas: [], trusted: true)))
 
         await worker.setJournalBlocked(false)
@@ -95,6 +342,7 @@ struct PublicBoundaryRecoveryTests {
         #expect(boundary.enabled && boundary.recoveringAfterQuit)
         #expect(boundary.pendingRecoveryCount == 0 && !boundary.needsPermission)
         #expect(boundary.status.contains("请重试退出"))
+        #expect(boundary.recoverySummary == "窗口已恢复。")
         #expect(await worker.readback().adjustments == 0)
         #expect(try Data(contentsOf: preference) == saved)
         #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: true))
@@ -237,6 +485,51 @@ struct PublicBoundaryRecoveryTests {
         #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: true))
     }
 
+    @Test func aLaterSaveRefusalReopensAvoidanceSettingsWithoutMovingRestoredWindows() async throws {
+        let support = try temporarySupport()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let configuration = support.appendingPathComponent("host-configuration.json")
+        let store = FileConfigurationStore(url: configuration)
+        try await store.save(HostConfiguration())
+        let host = HostSession(store: store, includeSampleModules: false)
+        await host.start()
+        defer { host.stop() }
+        // A real failed atomic write leaves the current workspace choice in
+        // memory and makes the quit-time retry refuse, after windows restored.
+        try FileManager.default.removeItem(at: configuration)
+        try FileManager.default.createDirectory(at: configuration, withIntermediateDirectories: false)
+        #expect(await host.updateWorkspacePreferences { $0.excludedApps.insert("org.example.retained-choice") } == false)
+        let worker = SimulatedBoundaryRecoveryWorker()
+        await worker.allowSecondWindow()
+        let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
+        boundary.setEnabled(true)
+        let preference = support.appendingPathComponent("PublicBoundary/preferences.json")
+        let savedPreference = try Data(contentsOf: preference)
+        boundary.start(host: host)
+        #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: true))
+        #expect(await host.stopAfterSavingConfiguration() == false)
+        #expect(host.isRunning && host.configurationSaveFailed)
+        #expect(host.unsavedWorkspacePreferences?.excludedApps.contains("org.example.retained-choice") == true)
+
+        // The production rollback calls this only after its finish/drain awaits
+        // have returned. It must unlock controls without reapplying avoidance.
+        boundary.resumeAfterCancelledQuit()
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
+        let recovered = await worker.readback()
+        #expect(boundary.enabled && boundary.recoveringAfterQuit)
+        #expect(recovered.originalWindows == ["first", "second"] && recovered.adjustments == 0)
+        #expect((try? Data(contentsOf: preference)) == savedPreference)
+
+        boundary.setEnabled(false)
+        #expect(!boundary.enabled && !boundary.recoveringAfterQuit && boundary.settingsIssue == nil)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
+        #expect(await worker.readback().adjustments == 0)
+        boundary.setEnabled(true)
+        await boundary.refresh(processes: [], reservations: [], visibleAreas: [], trusted: true)
+        #expect(await worker.readback().adjustments == 2)
+        #expect(await boundary.finish(processes: [], visibleAreas: [], trusted: true))
+    }
+
     @Test func desktopGateRejectsStaleOrFutureOrdinaryObservationsAndChangesGeneration() {
         var gate = PublicBoundaryDesktopGate()
         let accepted = gate.observe((.ordinary, "fixture", 1, 1.01), now: 1.02)
@@ -285,6 +578,29 @@ struct PublicBoundaryRecoveryTests {
         #expect(record.original.width == 1470 && moved.width == 900)
     }
 
+    @Test func quitCanOnlySpendTheRemainingConfirmationIntervalOnAFreshMove() throws {
+        var proof = PublicBoundaryGeometryStability()
+        let record = geometryRecord()
+        let moved = SurfaceRect(x: 20, y: 40, width: 900, height: 700)
+        let token = UUID()
+        func delay(_ now: Double, round: UInt64 = 3, desktop: UInt64 = 5) -> Double? {
+            proof.confirmationDelay(for: record, round: round, desktopGeneration: desktop, now: now)
+        }
+        #expect(delay(1) == nil)
+        let sample = PublicBoundaryRecoverySample(pid: record.pid, launch: record.launch, window: record.window, frame: moved)
+        let first = proof.observe(record: record, sample: sample, axFrame: moved, ordinaryConfirmed: true,
+                                  elementGeneration: token, desktopGeneration: 5, round: 3, uptime: 1)
+        #expect(!first)
+        let remaining = try #require(delay(1.2))
+        #expect(abs(remaining - 0.1) < 0.00001)
+        #expect(delay(1.5) == 0)
+        #expect(delay(1.2, round: 4) == nil && delay(1.2, desktop: 6) == nil)
+        #expect(delay(0.9) == nil && delay(3.1) == nil && delay(.nan) == nil)
+        let changed = proof.observe(record: record, sample: sample, axFrame: record.applied, ordinaryConfirmed: true,
+                                    elementGeneration: token, desktopGeneration: 5, round: 4, uptime: 1.4)
+        #expect(!changed && delay(1.4, round: 4) == nil)
+    }
+
     @Test func userGeometryProofCannotCrossAnOverviewElementOrRecordGeneration() {
         var proof = PublicBoundaryGeometryStability()
         let record = geometryRecord()
@@ -308,6 +624,27 @@ struct PublicBoundaryRecoveryTests {
         let stable = observe(changedRecord, token: secondElement, desktop: 1, round: 10, time: 6.2)
         #expect(!first && !afterOverview && !changedElement && !changedJournal && !missingOrdinary && !recycledPID)
         #expect(!newFirst && !missedRound && stable)
+    }
+
+    @Test func rapidRefreshConfirmsUnchangedGeometryWithoutAcceptingGradualDrift() {
+        let record = geometryRecord(), token = UUID()
+        var stationary = PublicBoundaryGeometryStability()
+        var moving = PublicBoundaryGeometryStability()
+        for i in 0...5 {
+            let frame = SurfaceRect(x: 30, y: 40, width: 900, height: 700)
+            var shifted = frame
+            shifted.x += Double(i) * 0.75
+            func observe(_ proof: inout PublicBoundaryGeometryStability, _ current: SurfaceRect) -> Bool {
+                proof.observe(record: record, sample: .init(pid: record.pid, launch: record.launch,
+                    window: record.window, frame: current), axFrame: current, ordinaryConfirmed: true,
+                    elementGeneration: token, desktopGeneration: 1, round: UInt64(i + 1),
+                    uptime: 1 + Double(i) * 0.08)
+            }
+            let settled = observe(&stationary, frame)
+            let drifting = observe(&moving, shifted)
+            #expect(settled == (i >= 4))
+            #expect(!drifting)
+        }
     }
 
     @Test func alreadyOriginalGeometryAlsoNeedsTwoRoundsAndNeverOverridesAnAXConflict() {

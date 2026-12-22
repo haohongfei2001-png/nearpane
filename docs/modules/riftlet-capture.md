@@ -31,7 +31,7 @@ PNG 合成、编码、完整性读回与原文件发布在 AppKit 之外进行�
 
 ## 构建与可复验测试
 
-上游锁定 Riftlet 1.0.12（69）、提交 `51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f`。与先前 1.0.11 相比，103 份选定原件（含 8 份浏览器资源）逐字节相同，捕获适配、资源路由补丁和各自摘要保持不变；三处独立应用 UI 修复与 Nearpane 现有槽位／取消／历史保护逐项对照，见 [上游核对收据](../verification/public-release-0.0.0/native/2026-11-29/riftlet-1.0.12-upstream-review.json)。适配锁、两个补丁和新增源码由 [依赖流程](../../Dependencies/README.md) 核验。Host 单独记录捕获适配来源；更新上游来源元数据需使用 build 101 的新模块资源，不覆盖已公开 build 100 ZIP。
+上游锁定 Riftlet 1.0.12（69）、提交 `51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f`。与先前 1.0.11 相比，103 份选定原件（含 8 份浏览器资源）逐字节相同，捕获适配、资源路由补丁和各自摘要保持不变；三处独立应用 UI 修复与 Nearpane 现有槽位／取消／历史保护逐项对照，见 [上游核对收据](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/public-release-0.0.0/native/2026-11-29/riftlet-1.0.12-upstream-review.json)。适配锁、两个补丁和新增源码由 [依赖流程](../../Dependencies/README.md) 核验。Host 单独记录捕获适配来源；更新上游来源元数据需使用 build 101 的新模块资源，不覆盖已公开 build 100 ZIP。
 
 `Tests/NearpaneTrayTests/FilteredScreenshotCaptureTests.swift` 使用正式 Swift Testing，覆盖完整跨屏几何、显式倍率策略、间隙、不合法选区、晚回调丢弃、停止回执屏障、失败所有权保留、真实文件发布后的 Task 取消和替换路径保护。测试不启动 SCStream、不捕获屏幕、不打开窗口、不申请 TCC。`TrayCaptureSessionTests` 的正常连续交付与取消后迟到输出用例也使用同一待承认文件记录，验证 Controller 的实际接线及旧会话隔离。
 
@@ -43,7 +43,7 @@ python3 -B scripts/test-public-release.py
 bash scripts/test.sh --filter 'FilteredScreenshotCaptureTests|TrayCaptureSessionTests'
 ```
 
-2026-11-29，新正式测试文件已在 Mac 的独立 SwiftPM 验证包中以相同捕获源码运行，9／9 通过，记录见 [原生 Swift Testing 收据](../verification/public-release-0.0.0/native/2026-11-29/filtered-capture-formal-spm-tests.json)。这不是完整 Nearpane target：增强的 Controller 集成用例、完整 Host suite、正式 App 构建和原生候选仍必须各自复验。先前 scratch CLI 的 9 项探针另存原始收据，不替代这些门槛。
+2026-11-29，新正式测试文件已在 Mac 的独立 SwiftPM 验证包中以相同捕获源码运行，9／9 通过，记录见 [原生 Swift Testing 收据](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/docs/verification/public-release-0.0.0/native/2026-11-29/filtered-capture-formal-spm-tests.json)。这不是完整 Nearpane target：增强的 Controller 集成用例、完整 Host suite、正式 App 构建和原生候选仍必须各自复验。先前 scratch CLI 的 9 项探针另存原始收据，不替代这些门槛。
 
 ## 尚未取得的实际证据
 

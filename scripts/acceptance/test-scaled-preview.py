@@ -1,87 +1,153 @@
 #!/usr/bin/env python3
-"""Exercise the production observation-only replacement in a fresh, offline browser."""
-from pathlib import Path
-import hashlib
+"""Run the current Host's card observer on generated images in an isolated offline Edge.
+Requires the native Debug build, node and Edge. No browser account or draft is opened.
+"""
 import json
+from pathlib import Path
 import re
 import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-swift = (ROOT / "Sources/NearpaneTray/ProductPreviewProgram.swift").read_text()
-digest = re.search(r'originalDigest = "([a-f0-9]{64})"', swift)[1]
-def literal(name):
-    return re.search(r'static let ' + name + r' = """\n(.*?)\n    """', swift, re.S)[1]
 
-anchor, replacement = literal("originalComparison"), literal("resizedComparison")
-paths = list((ROOT / ".build/domain-cache-v1").glob("*/Sources/RiftletAdapters/Resources/chatgpt-web-20261027.js"))
-pinned = next(p for p in paths if hashlib.sha256(p.read_bytes()).hexdigest() == digest)
-original = pinned.read_text()
-assert original.count(anchor) == 1
-adapted = original.replace(anchor, replacement)
-assert len(adapted.encode()) <= 152 * 1024
-marker = "\n  // RIFTLET_CLICK_PIN_END\n"
-assert adapted.split(marker)[0] == original.split(marker)[0]
 
-html = """<!doctype html><meta charset=utf-8><pre id=result>NOT_RUN</pre><script>
+def host_program(temp):
+    # Link the same native resource loader and run the entire Swift adaptation.
+    # The former originalComparison/resizedComparison literals are retired.
+    build = ROOT / ".build/native/debug"
+    if not (build / "description.json").exists():
+        raise RuntimeError("Run scripts/test-native-appkit.sh before this fixture")
+    commands = json.loads((build / "description.json").read_text())["swiftCommands"]
+    targets = {item["moduleName"]: item for item in commands.values()}
+    objects = [path for target in ("RiftletCore", "RiftletAdapters") for path in targets[target]["objects"]]
+    args = targets["RiftletCore"]["otherArguments"]
+    sqlite = next(arg for arg in args if arg.startswith("-fmodule-map-file=")
+                  and arg.endswith("/CSQLite/module.modulemap"))
+    main = temp / "main.swift"
+    main.write_text("""
+import Foundation
+import RiftletAdapters
+let original = try ChatGPTWebPageProgram.load()
+let adapted = ProductPreviewProgram.adapt(original)
+precondition(adapted.functionSource != original.functionSource)
+precondition(adapted.functionSource.utf8.count <= ChatGPTWebPageProgram.maximumSourceBytes)
+precondition(adapted.sourceID == original.sourceID && adapted.pinSource != original.pinSource)
+FileHandle.standardOutput.write(Data(adapted.functionSource.utf8))
+""")
+    executable = temp / "adapter"
+    subprocess.run(["xcrun", "swiftc", "-target", args[args.index("-target") + 1],
+                    "-Xcc", sqlite, "-I", build / "Modules", main,
+                    ROOT / "Sources/NearpaneTray/ProductPreviewProgram.swift",
+                    *objects, "-o", executable], check=True, timeout=90)
+    program = subprocess.check_output([executable], text=True, timeout=15)
+    subprocess.run(["node", "--check"], input="(" + program + "\n)", text=True, check=True)
+    return program
+
+
+def observers(program):
+    # Only lift the read-only functions for this local page. No input or handoff.
+    groups = [
+        ("  const visible = node =>", "\n  };"),
+        ("  const composerSurface =", ";\n"),
+        ("  const MAX_BYTES =", ";\n"),
+        ("  function renderedPreview(", "\n  }"),
+        ("  const fileNamePattern =", "return consistent(card.textContent);\n  }"),
+        ("  function watchEncodedPreview(", "return {inspect, close};\n  }"),
+        ("  function edgeImageCard(", "\n  }"),
+    ]
+    pieces = []
+    for start, end in groups:
+        assert program.count(start) == 1, start
+        begin = program.index(start)
+        pieces.append(program[begin:program.index(end, begin) + len(end)])
+    return "\n".join(pieces)
+
+
+HTML = """<!doctype html><meta charset=utf-8>
+<style>img { width: 72px } span {display:inline-block}</style>
+<pre id=result>NOT_RUN</pre><form><textarea>original draft</textarea></form><form></form>
+<script>
 (async () => {
-  const make = (w,h,wrong=false) => {
+  const registry = {}, checks = {};
+  /* OBSERVERS */
+  const [form, other] = document.forms, editor = form.querySelector('textarea');
+  const name = 'riftlet-01234567-1234-4321-8123-000000000001.png', wrong = name.replace('1.png','2.png');
+  const op = {name, binding:{form, editor}}, filename = fileNamePattern(name);
+  function canvas(w,h) {
     const c = document.createElement('canvas'); c.width=w; c.height=h;
-    const ctx=c.getContext('2d');
-    for (let y=0;y<2;y++) for (let x=0;x<2;x++) {
-      ctx.fillStyle=(wrong?['#111','#222','#333','#444']:['#e34832','#268e54','#2455d0','#e8b423'])[y*2+x];
-      ctx.fillRect(x*w/2,y*h/2,w/2,h/2);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle='#e34832'; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#2455d0'; ctx.fillRect(w/2,0,w/2,h);
+    return c;
+  }
+  async function preview(key, w, h, converted, blob=false) {
+    const original = w > h ? canvas(3584,1904) : canvas(1344,2304);
+    const report = value => document.querySelector('#result').textContent=key+value;
+    report(' file');
+    const png = c => Uint8Array.from(atob(c.toDataURL().split(',')[1]), ch=>ch.charCodeAt(0));
+    const file = new File([png(original)],name,{type:'image/png'});
+    const card = document.createElement('div'), visual = document.createElement('span');
+    const image = new Image(), remove = document.createElement('button');
+    card.title=name; image.alt=name; remove.ariaLabel='Remove '+name;
+    visual.append(image); card.append(visual,remove); form.append(card);
+    const scaled = canvas(w,h);
+    scaled.getContext('2d').drawImage(original,0,0,w,h);
+    const src = blob ? URL.createObjectURL(new Blob([png(scaled)], {type:'image/png'})) : scaled.toDataURL();
+    report(' load');
+    await new Promise((resolve,reject)=>{image.onload=resolve; image.onerror=reject; image.src=src;});
+    report(' loaded');
+    const currentCard=()=>inOriginalCardContainer(card,op.binding) && edgeImageCard(image,op,filename)===card;
+    checks[key+'Identity']=currentCard() && image.naturalWidth===w && image.naturalHeight===h;
+    const watcher=watchEncodedPreview(file,name);
+    const started = await new Promise(done => {
+      const state = watcher.inspect(image,card,()=>done(true),converted);
+      if (state!=='encoding') done(false);
+    });
+    const state=()=>watcher.inspect(image,card,()=>{},converted);
+    checks[key]=started && state()==='matched';
+    if (key==='landscape') {
+      image.src=canvas(128,128).toDataURL();
+      checks.changedSource=state()==='mismatch';
+    } else if (key==='portraitFloor') {
+      const replacement=image.cloneNode(); image.replaceWith(replacement);
+      checks.replaced=watcher.inspect(replacement,card,()=>{},converted)!=='matched' && state()!=='matched';
+    } else if (key==='portraitRound') {
+      other.append(card);
+      checks.changedDraft=!currentCard() && state()!=='matched';
+    } else if (key==='nonconvertedScaled') {
+      card.hidden=true;
+      checks.hiddenCard=!currentCard();
+      watcher.close();
+      checks.closed=state()==='unavailable';
+    } else {
+      remove.ariaLabel='Remove '+wrong;
+      checks.wrongFile=!currentCard() && state()!=='matched';
+      remove.ariaLabel='Remove '+name;
+      image.alt=wrong;
+      checks.wrongImageLabel=!currentCard();
+      image.alt=name;
+      card.append(new Image());
+      checks.ambiguous=!currentCard();
     }
-    return c;
-  };
-  async function observe(bitmap, image, converted, valid=true, same=true) {
-    const size=[bitmap.width, bitmap.height], source=same?image.currentSrc:'changed';
-    const current=()=>valid;
-    const samePixels=async()=> 'original-comparison';
-""" + replacement + """
-    return 'original-nonconverted-path';
+    watcher.close(); card.remove(); if(blob) URL.revokeObjectURL(src);
   }
-  const original=make(3584,1904);
-  async function preview(w,h,wrong=false) {
-    const c=document.createElement('canvas'); c.width=w; c.height=h;
-    const ctx=c.getContext('2d'); ctx.drawImage(wrong?make(3584,1904,true):original,0,0,w,h);
-    Object.defineProperties(c,{naturalWidth:{value:w},naturalHeight:{value:h},currentSrc:{value:'fixture-preview'}}); return c;
-  }
-  const correct=await preview(2048,1088);
-  const wrongSize=await preview(2040,1088);
-  const wrongContent=await preview(2048,1088,true);
-  const sameSize=await preview(3584,1904);
-  const portrait=make(1344,2304);
-  function portraitPreview(w,h,wrong=false) {
-    const c=make(w,h,wrong);
-    if (!wrong) c.getContext('2d').drawImage(portrait,0,0,w,h);
-    Object.defineProperties(c,{naturalWidth:{value:w},naturalHeight:{value:h},currentSrc:{value:'fixture-preview'}});
-    return c;
-  }
-  const checks={
-    actualPortraitFloor:await observe(portrait,portraitPreview(1194,2048),true)===true,
-    actualPortraitRound:await observe(portrait,portraitPreview(1195,2048),true)===true,
-    portraitWrongMinor:await observe(portrait,portraitPreview(1193,2048),true)===false,
-    portraitWrongLong:await observe(portrait,portraitPreview(1194,2047),true)===false,
-    portraitWrongContent:await observe(portrait,portraitPreview(1194,2048,true),true)===false,
-    scaled:await observe(original,correct,true)===true,
-    wrongDimensions:await observe(original,wrongSize,true)===false,
-    wrongImage:await observe(original,wrongContent,true)===false,
-    changedDraft:await observe(original,correct,true,false)===false,
-    changedSource:await observe(original,correct,true,true,false)===false,
-    originalSizeUsesExistingComparison:await observe(original,sameSize,true)==='original-comparison',
-    nonconvertedResizingRejected:await observe(original,correct,false)===false,
-    nonconvertedUnchanged:await observe(original,sameSize,false)==='original-nonconverted-path'
-  };
+  await preview('landscape',2048,1088,true);
+  await preview('portraitFloor',1194,2048,true);
+  await preview('portraitRound',1195,2048,true);
+  await preview('nonconvertedScaled',2048,1088,false,true);
+  await preview('original',3584,1904,false,true);
+  checks.draftIntact=editor.value==='original draft' && form.children.length===1;
   document.querySelector('#result').textContent=JSON.stringify(checks);
 })().catch(e=>document.querySelector('#result').textContent=String(e));
 </script>"""
+
 with tempfile.TemporaryDirectory(prefix="nearpane-scaled-preview-") as td:
     temp = Path(td)
-    js = temp / "adapted.js"
-    js.write_text("(" + adapted + "\n)")
-    subprocess.run(["node", "--check", str(js)], check=True)
+    program = host_program(temp)
     page = temp / "fixture.html"
+    html = HTML.replace("/* OBSERVERS */", observers(program))
+    script = html.split("<script>", 1)[1].split("</script>", 1)[0]
+    subprocess.run(["node", "--check"], input=script, text=True, check=True)
     page.write_text(html)
     edge = "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
     proc = subprocess.run([edge,"--headless=new","--disable-background-networking",
@@ -95,4 +161,4 @@ with tempfile.TemporaryDirectory(prefix="nearpane-scaled-preview-") as td:
     assert match[1].startswith('{'), repr(match[1])
     checks=json.loads(match[1])
     print(json.dumps(checks,ensure_ascii=False))
-    assert all(checks.values()), "scaled preview regression failed"
+    assert len(checks) == 19 and all(v is True for v in checks.values()), "scaled preview regression failed"

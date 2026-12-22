@@ -8,7 +8,10 @@ import SwiftUI
 public enum NativeVerificationAccessibility {
     public static var isEnabled: Bool {
         #if DEBUG
-        (ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" ||
+        let settingsSession = ProcessInfo.processInfo.environment["NEARPANE_SETTINGS_EXPERIENCE"] ?? ""
+        let settingsReadback = UUID(uuidString: settingsSession) != nil &&
+            CommandLine.arguments.suffix(2).elementsEqual(["--native-settings-readback", settingsSession])
+        return (settingsReadback || ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" ||
          UUID(uuidString: ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23"] ?? "") != nil ||
          UUID(uuidString: ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24"] ?? "") != nil ||
          UUID(uuidString: ProcessInfo.processInfo.environment["NEARPANE_BROWSER_FULLSCREEN"] ?? "") != nil) &&

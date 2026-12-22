@@ -47,10 +47,58 @@ public struct ProductPermissionRequirement: Identifiable, Equatable, Sendable {
     public let title: String
     public let purpose: String
     public let modules: Set<String>
+    let guidanceTitle: String?
 
-    public init(_ id: ProductPermission, title: String, purpose: String, modules: Set<String> = []) {
+    public init(_ id: ProductPermission, title: String, purpose: String, modules: Set<String> = [],
+                guidanceTitle: String? = nil) {
         self.id = id; self.title = title; self.purpose = purpose; self.modules = modules
+        self.guidanceTitle = guidanceTitle
     }
+
+    /// Browser access belongs to an attachment click, not local intake,
+    /// dragging, taking a screenshot or opening the workbench.
+    var isAttachmentPermission: Bool {
+        guard case .automation = id else { return false }
+        return modules.contains(BuiltinCatalog.screenshots)
+    }
+}
+
+/// Keep a short, explicit authorization handoff separate from the user's
+/// visibility preference. System Settings owns its own permission interface.
+struct PermissionSettingsHandoff {
+    enum Focus: Equatable { case settings, regularApplication, transient }
+    private enum Phase { case idle, awaitingSettings(until: TimeInterval), settings }
+    private var phase: Phase = .idle
+
+    var yieldsSidebar: Bool {
+        if case .settings = phase { return true }
+        return false
+    }
+
+    mutating func begin(at now: TimeInterval, focus: Focus) {
+        // Another explicit permission request can finish its async state read
+        // while Settings is authenticating the previous one. A system sheet
+        // is not a return to the desktop and must not raise our panel over it.
+        if yieldsSidebar, focus == .transient { return }
+        phase = focus == .settings ? .settings : .awaitingSettings(until: now + 120)
+    }
+
+    mutating func observe(_ focus: Focus, at now: TimeInterval) {
+        switch phase {
+        case .idle:
+            break
+        case .awaitingSettings(let deadline):
+            if now >= deadline { phase = .idle }
+            else if focus == .settings { phase = .settings }
+        case .settings:
+            // Authentication can temporarily present a system agent. Don't
+            // raise the sidebar over that transition; restore on an ordinary
+            // application activation, including a return to Nearpane.
+            if focus == .regularApplication { phase = .idle }
+        }
+    }
+
+    mutating func clear() { phase = .idle }
 }
 
 @Observable @MainActor
@@ -58,13 +106,60 @@ public final class ProductPermissions {
     public private(set) var requirements: [ProductPermissionRequirement] = []
     public private(set) var states: [ProductPermission: ProductPermissionState] = [:]
     public private(set) var requesting = Set<ProductPermission>()
+    public private(set) var applicationOpeningIssues: [ProductPermission: String] = [:]
     public private(set) var isGuidancePresented = false
     @ObservationIgnored public var changed: ((Set<ProductPermission>) -> Void)?
     @ObservationIgnored public var openGuidance: (() -> Void)?
+    @ObservationIgnored var settingsHandoffChanged: ((Bool) -> Void)?
+    @ObservationIgnored private var settingsHandoff = PermissionSettingsHandoff()
+    var yieldsSidebarToSettings: Bool { settingsHandoff.yieldsSidebar }
+
+    private static func permissionFocus() -> PermissionSettingsHandoff.Focus {
+        guard let app = NSWorkspace.shared.frontmostApplication else { return .transient }
+        if app.bundleIdentifier == "com.apple.systempreferences" { return .settings }
+        if app.processIdentifier == ProcessInfo.processInfo.processIdentifier || app.activationPolicy == .regular {
+            return .regularApplication
+        }
+        return .transient
+    }
+
+    private func updateSettingsHandoff(_ update: (inout PermissionSettingsHandoff) -> Void) {
+        let before = settingsHandoff.yieldsSidebar
+        update(&settingsHandoff)
+        if before != settingsHandoff.yieldsSidebar {
+            settingsHandoffChanged?(settingsHandoff.yieldsSidebar)
+        }
+    }
+
+    private func beginSettingsHandoff() {
+        let now = ProcessInfo.processInfo.systemUptime, focus = Self.permissionFocus()
+        updateSettingsHandoff { $0.begin(at: now, focus: focus) }
+    }
+
+    /// Folder access and login approval own their status outside the permission
+    /// list. Share only the sidebar handoff. Sample focus after a synchronous
+    /// open in case Settings is already in front. A failed launch must neither
+    /// arm a later unrelated visit nor undo an earlier permission handoff.
+    @discardableResult
+    func openRelatedSystemSettings(_ open: () -> Bool) -> Bool {
+        let session = lifecycle
+        guard open() else { return false }
+        if source != nil, lifecycle == session, !settingsHandoff.yieldsSidebar {
+            beginSettingsHandoff()
+        }
+        return true
+    }
+
+    func observeSettingsHandoff(_ focus: PermissionSettingsHandoff.Focus) {
+        let now = ProcessInfo.processInfo.systemUptime
+        updateSettingsHandoff { $0.observe(focus, at: now) }
+    }
 
     @ObservationIgnored private let read: @MainActor (ProductPermission) async -> ProductPermissionState
     @ObservationIgnored private let requestAccess: @MainActor (ProductPermission) async -> Void
     @ObservationIgnored private let openSettings: @MainActor (ProductPermission) -> Void
+    @ObservationIgnored private let isApplicationInstalled: @MainActor (String) -> Bool
+    @ObservationIgnored private let launchApplication: @MainActor (String) async -> Bool
     @ObservationIgnored private let initialGuideWasShown: () -> Bool
     @ObservationIgnored private let markInitialGuideShown: () -> Void
     @ObservationIgnored private var source: (() -> [ProductPermissionRequirement])?
@@ -95,9 +190,14 @@ public final class ProductPermissions {
          request: @escaping @MainActor (ProductPermission) async -> Void,
          open: @escaping @MainActor (ProductPermission) -> Void,
          initialGuideWasShown: @escaping () -> Bool = { true },
-         markInitialGuideShown: @escaping () -> Void = {}) {
+         markInitialGuideShown: @escaping () -> Void = {},
+         isApplicationInstalled: @escaping @MainActor (String) -> Bool = {
+             NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil
+         },
+         launchApplication: @escaping @MainActor (String) async -> Bool = ProductPermissions.launchTargetApplication) {
         self.read = read; requestAccess = request; openSettings = open
         self.initialGuideWasShown = initialGuideWasShown; self.markInitialGuideShown = markInitialGuideShown
+        self.isApplicationInstalled = isApplicationInstalled; self.launchApplication = launchApplication
     }
 
     public func state(for permission: ProductPermission) -> ProductPermissionState {
@@ -106,6 +206,27 @@ public final class ProductPermissions {
 
     public func authorizationActionTitle(for permission: ProductPermission) -> String {
         state(for: permission) == .denied || requested.contains(permission) ? "打开系统设置" : "允许…"
+    }
+
+    public func canOpenTargetApplication(for permission: ProductPermission) -> Bool {
+        guard state(for: permission) == .targetNotRunning, case .automation(let bundle) = permission else { return false }
+        return isApplicationInstalled(bundle)
+    }
+
+    /// Opening a stopped target is an explicit recovery action, not a grant or
+    /// a request to execute the pending browser/player operation.
+    public func openTargetApplication(for permission: ProductPermission) async {
+        guard source != nil, case .automation(let bundle) = permission,
+              canOpenTargetApplication(for: permission), !requesting.contains(permission),
+              let requirement = actionableRequirement(permission) else { return }
+        let currentLifecycle = lifecycle
+        requesting.insert(permission)
+        applicationOpeningIssues[permission] = nil
+        defer { if lifecycle == currentLifecycle { requesting.remove(permission) } }
+        let opened = await launchApplication(bundle)
+        guard lifecycle == currentLifecycle else { return }
+        if !opened { applicationOpeningIssues[permission] = "暂时无法打开" + requirement.title + "，请重试。" }
+        await refresh()
     }
 
     public var guidanceRequirements: [ProductPermissionRequirement] {
@@ -126,7 +247,10 @@ public final class ProductPermissions {
                                (workspace, NSWorkspace.didLaunchApplicationNotification),
                                (workspace, NSWorkspace.didTerminateApplicationNotification)] {
             let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor [weak self] in self?.scheduleRefresh() }
+                Task { @MainActor [weak self] in
+                    self?.observeSettingsHandoff(Self.permissionFocus())
+                    self?.scheduleRefresh()
+                }
             }
             observers.append((center, token))
         }
@@ -152,6 +276,7 @@ public final class ProductPermissions {
         generation &+= 1
         lifecycle = UUID()
         source = nil
+        updateSettingsHandoff { $0.clear() }
         managementSource = nil
         managementRequirements = nil
         refreshTask?.cancel(); refreshTask = nil
@@ -161,12 +286,14 @@ public final class ProductPermissions {
         dismissGuidance()
         requirements.removeAll(); states.removeAll()
         requested.removeAll(); requesting.removeAll(); authorizationRequirements.removeAll()
+        applicationOpeningIssues.removeAll()
         runtimeRequirementIDs.removeAll()
     }
 
     /// The module is already installed/enabled when this is called. Its missing
     /// runtime permission cannot roll back that choice or stop other modules.
-    public func guide(moduleID: String, preparing additional: [ProductPermissionRequirement] = []) {
+    public func guide(moduleID: String, preparing additional: [ProductPermissionRequirement] = [],
+                      forAttachment: Bool = false) {
         installationRequirements = additional.filter { $0.modules.contains(moduleID) }
         let currentLifecycle = lifecycle
         let currentGuidance = guidanceGeneration
@@ -174,7 +301,9 @@ public final class ProductPermissions {
             guard let self, source != nil, lifecycle == currentLifecycle, guidanceGeneration == currentGuidance else { return }
             await refresh()
             guard lifecycle == currentLifecycle, guidanceGeneration == currentGuidance else { return }
-            presentMissing(in: requirements.filter { $0.modules.contains(moduleID) }.map(\.id))
+            presentMissing(in: requirements.filter {
+                $0.modules.contains(moduleID) && $0.isAttachmentPermission == forAttachment
+            }.map(\.id))
         }
     }
 
@@ -251,7 +380,7 @@ public final class ProductPermissions {
             if let index = next.firstIndex(where: { $0.id == item.id }) {
                 let previous = next[index]
                 next[index] = .init(previous.id, title: previous.title, purpose: previous.purpose,
-                                    modules: previous.modules.union(item.modules))
+                                    modules: previous.modules.union(item.modules), guidanceTitle: previous.guidanceTitle)
             } else { next.append(item) }
         }
         var snapshot: [ProductPermission: ProductPermissionState] = [:]
@@ -265,6 +394,8 @@ public final class ProductPermissions {
         guidanceKeys.formIntersection(runtimeIDs)
         if requirements != next { requirements = next }
         if states != snapshot { states = snapshot }
+        let openingIssues = applicationOpeningIssues.filter { snapshot[$0.key] == .targetNotRunning }
+        if applicationOpeningIssues != openingIssues { applicationOpeningIssues = openingIssues }
         requested.formIntersection(Set(snapshot.keys))
         requested.subtract(Set(snapshot.filter { $0.value == .granted }.map(\.key)))
         authorizationRequirements = authorizationRequirements.filter { requested.contains($0.key) }
@@ -279,7 +410,7 @@ public final class ProductPermissions {
         if initialGuidancePending {
             initialGuidancePending = false
             markInitialGuideShown()
-            presentMissing(in: runtime.map(\.id))
+            presentMissing(in: runtime.filter { !$0.isAttachmentPermission }.map(\.id))
         }
         // Launching or switching to a browser is not a request to attach a
         // screenshot. These notifications only refresh its permission state.
@@ -307,6 +438,9 @@ public final class ProductPermissions {
         let useSettings = live == .denied || requested.contains(permission)
         requested.insert(permission)
         authorizationRequirements[permission] = requirement
+        // The first native accessibility prompt can itself open Settings.
+        // Arm the handoff before presenting either permission action.
+        beginSettingsHandoff()
         if useSettings {
             openSettings(permission)
         } else {
@@ -318,9 +452,12 @@ public final class ProductPermissions {
     }
 
     public func openSystemSettings(for permission: ProductPermission) {
-        guard let requirement = actionableRequirement(permission) else { return }
+        let state = state(for: permission)
+        guard state != .targetNotRunning, state != .unavailable,
+              let requirement = actionableRequirement(permission) else { return }
         requested.insert(permission)
         authorizationRequirements[permission] = requirement
+        beginSettingsHandoff()
         openSettings(permission)
         observeAuthorizationChange()
     }
@@ -334,6 +471,7 @@ public final class ProductPermissions {
             for _ in 0..<60 {
                 do { try await Task.sleep(for: .seconds(2)) } catch { return }
                 guard let self, source != nil else { return }
+                observeSettingsHandoff(Self.permissionFocus())
                 await refresh()
                 guard !Task.isCancelled else { return }
                 if requested.isEmpty { break }
@@ -342,6 +480,17 @@ public final class ProductPermissions {
             authorizationRequirements.removeAll()
             followup = nil
             scheduleRefresh()
+        }
+    }
+
+    static func launchTargetApplication(_ bundle: String) async -> Bool {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return false }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        return await withCheckedContinuation { continuation in
+            NSWorkspace.shared.openApplication(at: url, configuration: configuration) { application, error in
+                continuation.resume(returning: application != nil && error == nil)
+            }
         }
     }
 

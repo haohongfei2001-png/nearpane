@@ -389,14 +389,25 @@ struct Reader {
     }
 
     nonisolated static func windowNumberSet(_ raw: [NSNumber]?) -> Set<UInt32>? {
-        windowNumberOrder(raw).map { Set($0) }
+        guard let raw, raw.count <= 16_384 else { return nil }
+        var result = Set<UInt32>(minimumCapacity: raw.count)
+        for value in raw {
+            guard let id = SpaceInventory.windowNumber(value), id != 0,
+                  result.insert(id).inserted else { return nil }
+        }
+        return result
     }
 
     nonisolated static func windowNumberOrder(_ raw: [NSNumber]?) -> [UInt32]? {
         guard let raw, raw.count <= 16_384 else { return nil }
-        let numbers = raw.compactMap { SpaceInventory.integer($0).flatMap { UInt32($0.stringValue) } }
-        let active = Set(numbers)
-        guard numbers.count == raw.count, active.count == raw.count, !active.contains(0) else { return nil }
+        var seen = Set<UInt32>(minimumCapacity: raw.count)
+        var numbers = [UInt32]()
+        numbers.reserveCapacity(raw.count)
+        for value in raw {
+            guard let id = SpaceInventory.windowNumber(value), id != 0,
+                  seen.insert(id).inserted else { return nil }
+            numbers.append(id)
+        }
         return numbers
     }
 

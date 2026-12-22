@@ -36,6 +36,7 @@ import RiftletCore
         #expect(ProductPreviewProgram.adapt(changed).functionSource == changed.functionSource)
     }
 
+    #if NEARPANE_LEGACY_FILES
     @Test func sharedFileProgramRetainsTheNativeTargetAndOneShotInputWhileAcceptingDocuments() throws {
         let original = try ChatGPTWebPageProgram.load()
         let file = try SavedFileAttachmentProgram.adapt(original)
@@ -52,6 +53,7 @@ import RiftletCore
         let changed = WebPageProgram(sourceID: original.sourceID, functionSource: original.functionSource + "\n// future resource")
         #expect(throws: WebAdapterError.programUnavailable) { try SavedFileAttachmentProgram.adapt(changed) }
     }
+    #endif
 }
 
 @MainActor

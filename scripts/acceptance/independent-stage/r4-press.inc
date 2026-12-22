@@ -104,10 +104,23 @@ static BOOL r4RectValues(id position,id size,CGRect *frame) {
     *frame=CGRectMake(p.x,p.y,s.width,s.height);return YES;
 }
 static BOOL r4Rect(AXUIElementRef element,CGRect *frame,AXError *error) {
-    AXError a=kAXErrorFailure,b=kAXErrorFailure;
-    id position=r4Attribute(element,kAXPositionAttribute,&a),size=r4Attribute(element,kAXSizeAttribute,&b);
-    if(error)*error=a!=kAXErrorSuccess?a:b;
-    return r4RectValues(position,size,frame);
+    // Read a single layout generation with one cross-process request. A
+    // blocked Host should not receive a second synchronous read for size.
+    NSArray *keys=@[(__bridge NSString *)kAXPositionAttribute,(__bridge NSString *)kAXSizeAttribute];
+    CFArrayRef raw=NULL;
+    AXError status=AXUIElementCopyMultipleAttributeValues(element,(__bridge CFArrayRef)keys,0,&raw);
+    NSArray *fields=CFBridgingRelease(raw);
+    if(status==kAXErrorSuccess && fields.count!=2)status=kAXErrorFailure;
+    if(status==kAXErrorSuccess)for(id item in fields) {
+        CFTypeRef value=(__bridge CFTypeRef)item;
+        if(CFGetTypeID(value)==AXValueGetTypeID() && AXValueGetType((AXValueRef)value)==kAXValueAXErrorType) {
+            if(!AXValueGetValue((AXValueRef)value,kAXValueAXErrorType,&status))status=kAXErrorFailure;
+            break;
+        }
+    }
+    if(status==kAXErrorSuccess && !r4RectValues(fields[0],fields[1],frame))status=kAXErrorFailure;
+    if(error)*error=status;
+    return status==kAXErrorSuccess;
 }
 static NSArray *r4Frame(CGRect frame) { return @[@(frame.origin.x),@(frame.origin.y),@(frame.size.width),@(frame.size.height)]; }
 // A member button is drawn inside its group card. Observe the original AX
@@ -964,7 +977,10 @@ static int runR4Control(NSString *requestPath,NSString *originalConfiguration,BO
                         report[@"reason"]=buttons?@"buttonMissingOrAmbiguous":@"accessibilityTreeIncomplete";
                     } else {
                         report[@"reason"]=@"panelAXGeometryUnconfirmed";
-                        if(error==kAXErrorInvalidUIElement) {
+                        if(error==kAXErrorInvalidUIElement || error==kAXErrorCannotComplete) {
+                            // A restarting host may have replaced its AX proxy. Resolve
+                            // the same PID and canonical window again before any press.
+                            report[@"panelRediscoveries"]=@([report[@"panelRediscoveries"] unsignedIntegerValue]+1);
                             CFRelease(panel);panel=NULL;[report removeObjectForKey:@"discoveredPanelIdentity"];
                         }
                     }

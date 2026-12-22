@@ -9,6 +9,7 @@ private typealias ViewState<Value> = State<Value>
 struct MainWindowGeneralSettings: View {
     let host: HostSession
     let menuVisibilityChanged: (Bool) -> Void
+    let permissions: ProductPermissions?
     @ViewState private var loginStatus: SMAppService.Status?
     @ViewState private var loginRefresh = 0
     @ViewState private var loginChanging = false
@@ -21,9 +22,37 @@ struct MainWindowGeneralSettings: View {
                     .disabled(loginChanging || loginStatus == nil)
                     .accessibilityIdentifier("settings-login-item")
                 if loginStatus == .requiresApproval {
-                    Button("在系统设置中允许…") { SMAppService.openSystemSettingsLoginItems() }
+                    Button("在系统设置中允许…") {
+                        guard let permissions else { SMAppService.openSystemSettingsLoginItems(); return }
+                        permissions.openRelatedSystemSettings {
+                            SMAppService.openSystemSettingsLoginItems()
+                            // This API has no result. Only an observed activation
+                            // of System Settings can actually withdraw the panel.
+                            return true
+                        }
+                    }
+                    .accessibilityIdentifier("settings-login-item-approval")
                 }
                 if let loginIssue { Text(loginIssue).font(.caption).foregroundStyle(.secondary) }
+            }
+            Section("按钮板") {
+                Toggle("显示 dot 按钮", isOn: Binding(get: { host.configuration.showsDotShortcut }, set: { visible in
+                    Task { await host.setShowsDotShortcut(visible) }
+                }))
+                .accessibilityIdentifier("settings-dot-shortcut")
+                if host.configuration.showsDotShortcut {
+                    Text("优先使用 ChatGPT 桌面端。退出桌面端后，在 Nearpane 内打开网页版。首次使用需单独登录。右键点按 dot 可打开本地截图草稿，收起后本次运行仍保留，退出后清空。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if host.usage.available {
+                Section {
+                    Toggle("分享使用统计", isOn: Binding(get: { host.usage.enabled },
+                        set: { host.usage.setEnabled($0) }))
+                        .accessibilityIdentifier("settings-share-usage")
+                } header: { Text("隐私") } footer: {
+                    Text("自愿参与。每天最多向 Nearpane 发送一次随机标识、参与日期、版本及最近 7 天的运行日期和功能使用标记。不会发送笔记、截图、曲名或对话内容。服务器保留明细 90 天。关闭即停止上报并清除本机记录。")
+                }
             }
             Section("菜单栏") {
                 Toggle("显示 Nearpane 图标", isOn: Binding(get: { host.configuration.showsMenuBarIcon }, set: { visible in
@@ -77,11 +106,13 @@ struct PublicBoundarySettings: View {
     var includesFullscreenAccess = false
     var showsBehaviorToggle = true
     var openPermissions: (() -> Void)? = nil
+    var minimizeSidebar: (() -> Void)? = nil
 
     var body: some View {
-        Section("窗口") {
+        VStack(alignment: .leading, spacing: 6) {
             if showsBehaviorToggle {
-                Toggle("让其他窗口避开侧栏", isOn: Binding(get: { boundary.enabled }, set: { boundary.setEnabled($0) }))
+                PlacementSwitch("让其他窗口避开侧栏", isOn: Binding(get: { boundary.enabled }, set: { boundary.setEnabled($0) }))
+                    .frame(minHeight: 55)
                     .accessibilityIdentifier("settings-public-boundary-enabled")
             }
             if let issue = boundary.settingsIssue {
@@ -97,6 +128,21 @@ struct PublicBoundarySettings: View {
                             .accessibilityIdentifier("settings-public-boundary-authorize")
                     } else {
                         Button("打开系统设置…") { boundary.openPermissionSettings() }
+                    }
+                }
+            }
+            if let issue = boundary.actionableAdjustmentIssue {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(issue).font(.caption).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("settings-public-boundary-adjustment-issue")
+                    HStack {
+                        if let minimizeSidebar {
+                            Button("收起侧栏", action: minimizeSidebar)
+                                .help("保留侧栏宽度与资料，让普通窗口有更多空间。")
+                                .accessibilityIdentifier("settings-public-boundary-minimize")
+                        }
+                        Button("重试避让") { Task { await boundary.retryAdjustments() } }
+                            .accessibilityIdentifier("settings-public-boundary-retry")
                     }
                 }
             }

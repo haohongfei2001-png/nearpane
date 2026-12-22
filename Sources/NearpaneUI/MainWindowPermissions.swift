@@ -59,6 +59,11 @@ struct MainWindowPermissions: View {
                 Text(requirement.title)
                 Text(requirement.purpose).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if let issue = permissions.applicationOpeningIssues[requirement.id] {
+                    Text(issue).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier(identifier + "-open-issue")
+                }
             }
             Spacer(minLength: 12)
             Text(state.label).foregroundStyle(.secondary)
@@ -67,6 +72,10 @@ struct MainWindowPermissions: View {
                 .accessibilityIdentifier(identifier)
             if permissions.requesting.contains(requirement.id) {
                 ProgressView().controlSize(.small)
+            } else if permissions.canOpenTargetApplication(for: requirement.id) {
+                Button("打开" + requirement.title) {
+                    Task { await permissions.openTargetApplication(for: requirement.id) }
+                }.accessibilityIdentifier(identifier + "-open-application")
             } else if state.needsAuthorization {
                 Button(permissions.authorizationActionTitle(for: requirement.id)) {
                     Task { await permissions.authorize(requirement.id) }
@@ -74,7 +83,7 @@ struct MainWindowPermissions: View {
             } else if state == .unavailable {
                 Button("重新检查") { Task { await permissions.refresh() } }
                     .accessibilityIdentifier(identifier + "-refresh")
-            } else {
+            } else if state == .granted {
                 Button("系统设置…") { permissions.openSystemSettings(for: requirement.id) }
                     .accessibilityIdentifier(identifier + "-settings")
             }

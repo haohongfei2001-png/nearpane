@@ -9,6 +9,25 @@ class EvidenceTests(unittest.TestCase):
                        "targetEnvironment": {"kernelBuild": "26A428", "sipEnabled": True, "exactTarget": True},
                        "checks": {name: {"status": "PASS"} for name in ENGINE_CHECKS}}
 
+    def test_full_run_rejects_missing_restart_or_partial_lifecycle(self):
+        from evaluate import full_run_passed
+        result = dict.fromkeys(SYSTEM_CHECKS, "PASS")
+        result.update(R4ProductPath="PASS", desktopGestures="NOT_RUN", productReceipt={
+            "sameProfileRestart": "PASS",
+            "hostCrashReceipt": {"status": "PASS", "cleanup": True,
+                                 "restartReceipt": {"status": "PASS", "cleanup": True}},
+            "lifecycleReceipt": {"status": "PRODUCT_LIFECYCLE_PASS", "actualR4Inputs": 9, "cleanup": True}})
+        self.assertTrue(full_run_passed(result))
+        for key in ("hostCrashRecovery", *LIFECYCLE_CHECKS):
+            for value in ("NOT_RUN", "UNKNOWN", "BLOCKED", "FAIL", None):
+                self.assertFalse(full_run_passed(dict(result, **{key: value})))
+        receipt = result["productReceipt"]
+        receipt["lifecycleReceipt"]["actualR4Inputs"] = 0
+        self.assertFalse(full_run_passed(result))
+        receipt["lifecycleReceipt"]["actualR4Inputs"] = 9
+        receipt["sameProfileRestart"] = "UNKNOWN"
+        self.assertFalse(full_run_passed(result))
+
     def test_own_window_and_no_dispatch_never_become_foreign(self):
         for key, value in (("status", "OWN_FIXTURE_PASS"), ("foreignProcesses", False), ("foreignProcesses", 1), ("windowWrites", 0)):
             record = dict(self.engine, **{key: value})

@@ -1,8 +1,26 @@
+import AppKit
 import SwiftUI
 import NearpaneCore
 #if canImport(NearpaneTray)
 import NearpaneTray
 #endif
+
+private typealias BoardState<Value> = SwiftUI.State<Value>
+
+private struct SelectorLayout: Layout {
+    let grid: WorkbenchButtonGrid
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(width: grid.width, height: grid.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (key, frame) in zip(subviews, grid.frames) {
+            key.place(at: CGPoint(x: bounds.minX + frame.x, y: bounds.minY + frame.y),
+                      anchor: .topLeading, proposal: ProposedViewSize(width: frame.width, height: frame.height))
+        }
+    }
+}
 
 /// One compact selector and its same-window overflow use the same button geometry.
 struct DomainButtonBoard: View {
@@ -14,12 +32,14 @@ struct DomainButtonBoard: View {
     let settings: DisplaySettings
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
-    var openManagement: ((String, String?) -> Void)? = nil
+    var showsDotShortcut = false
+    var keyAlignment: Alignment = .top
 
     var body: some View {
         DomainButtons(host: host, selection: selection, preferences: preferences,
             edge: edge, thickness: thickness, settings: settings, modules: modules,
-            captureSessionActive: captureSessionActive, overflow: false, openManagement: openManagement)
+            captureSessionActive: captureSessionActive, overflow: false,
+            showsDotShortcut: showsDotShortcut, keyAlignment: keyAlignment)
     }
 }
 
@@ -32,12 +52,25 @@ struct DomainButtonOverflowBoard: View {
     let settings: DisplaySettings
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
-    var openManagement: ((String, String?) -> Void)? = nil
 
     var body: some View {
         DomainButtons(host: host, selection: selection, preferences: preferences,
             edge: edge, thickness: thickness, settings: settings, modules: modules,
-            captureSessionActive: captureSessionActive, overflow: true, openManagement: openManagement)
+            captureSessionActive: captureSessionActive, overflow: true)
+    }
+}
+
+enum ModuleRecoveryRoute: Equatable {
+    case obtainCompleteApplication
+    case reinstallBundled
+    case retryDownload
+    case restart
+
+    static func resolve(isPublicModule: Bool, isInstalled: Bool,
+                        requiresApplicationReplacement: Bool, hasBundledArchive: Bool) -> Self {
+        guard isPublicModule, !isInstalled else { return .restart }
+        if requiresApplicationReplacement { return .obtainCompleteApplication }
+        return hasBundledArchive ? .reinstallBundled : .retryDownload
     }
 }
 
@@ -51,108 +84,255 @@ private struct DomainButtons: View {
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
     let overflow: Bool
-    let openManagement: ((String, String?) -> Void)?
+    var showsDotShortcut = false
+    @BoardState private var recoveryID: String?
+    var keyAlignment: Alignment = .top
 
-    private var favorites: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
-    private var favoriteIDs: Set<String> { Set(favorites.map(\.id)) }
+    private var buttons: [ModulePreference] { DualSurfacePolicy.buttons(preferences) }
+    private var directEntries: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
+    private var directIDs: Set<String> { Set(directEntries.map(\.id)) }
     private var compactPreferences: [ModulePreference] {
         guard let id = DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: selection.activeModuleID),
-              let current = preferences.first(where: { $0.id == id }) else { return favorites }
-        return favorites + [current]
+              let current = preferences.first(where: { $0.id == id }) else { return directEntries }
+        return directEntries + [current]
     }
     private var manifests: [ModuleManifest] {
-        (overflow ? preferences : compactPreferences).compactMap { preference in
+        (overflow ? buttons : compactPreferences).compactMap { preference in
             host.registry.manifests.first { $0.id == preference.id }
         }
     }
-    private var hasOverflow: Bool { preferences.count > favorites.count }
-    private var showsCancel: Bool {
-        captureSessionActive && (overflow || selection.activeModuleID != BuiltinCatalog.screenshots ||
-            !preferences.contains { $0.id == BuiltinCatalog.screenshots })
+    private var hasOverflow: Bool { buttons.count > directEntries.count }
+    private var showsModes: Bool {
+        captureSessionActive && selection.activeModuleID == BuiltinCatalog.screenshots
     }
 
     var body: some View {
-        Group {
-            if edge.isHorizontal {
-                LazyHGrid(rows: Array(repeating: GridItem(.fixed(56), spacing: 4),
-                    count: DualSurfacePolicy.buttonBoardTracks(horizontal: true, thickness: thickness)), spacing: 4) {
-                    cells
+        let grid = WorkbenchButtonGrid(
+            count: manifests.count + (showsDotShortcut ? 1 : 0) + (overflow || hasOverflow ? 1 : 0),
+            horizontal: edge.isHorizontal, thickness: thickness,
+            captureIndex: showsModes ? manifests.firstIndex { $0.id == BuiltinCatalog.screenshots } : nil,
+            anchoredAtBottom: keyAlignment == .bottom, centeredVertically: keyAlignment == .center)
+        GeometryReader { bounds in
+            ScrollViewReader { proxy in
+                ScrollView(.vertical) {
+                    board(grid)
+                        .frame(maxWidth: .infinity, minHeight: bounds.size.height, alignment: keyAlignment)
                 }
-            } else {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(56), spacing: 4),
-                    count: DualSurfacePolicy.buttonBoardTracks(horizontal: false, thickness: thickness)), spacing: 4) {
-                    cells
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.never)
+                #if canImport(NearpaneTray)
+                .onChange(of: modules?.tray.captureSelection, initial: true) { _, mode in
+                    if let mode, showsModes, grid.height > bounds.size.height {
+                        proxy.scrollTo(mode, anchor: .center)
+                    }
                 }
+                .onChange(of: bounds.size) { _, size in
+                    if let mode = modules?.tray.captureSelection, showsModes, grid.height > size.height {
+                        proxy.scrollTo(mode, anchor: .center)
+                    }
+                }
+                #endif
             }
         }
-        .fixedSize()
-        .padding(6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { SurfaceGlass(radius: 16, settings: settings.glass) }
+        .background { SurfaceGlass(radius: 23, settings: settings.glass, role: .controls) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(overflow ? "全部功能按钮" : "功能按钮板")
+        .background {
+            ModuleRecoveryPopover(id: recoveryID, edge: edge, dismiss: { id in
+                if recoveryID == id { recoveryID = nil }
+            }) {
+            if let id = recoveryID {
+                VStack(alignment: .leading, spacing: 10) {
+                    let installation = modules?.installation
+                    let route = ModuleRecoveryRoute.resolve(
+                        isPublicModule: PublicReleasePreset.moduleIDs.contains(id),
+                        isInstalled: installation?.isInstalled(id) ?? true,
+                        requiresApplicationReplacement: installation?.requiresApplicationReplacement(id) ?? false,
+                        hasBundledArchive: installation?.hasBundledArchive(id) ?? false)
+                    switch route {
+                    case .obtainCompleteApplication:
+                        Text("随附模块未通过验证，不能重复安装这份文件。请重新获取完整应用。")
+                            .font(.callout)
+                        Link("获取完整应用", destination: PublicReleasePreset.downloadPage)
+                            .accessibilityIdentifier("module-recovery-replace-app-" + id)
+                    case .reinstallBundled, .retryDownload:
+                        if let modules, modules.moduleSwitches.changing.contains(id) {
+                            ProgressView("正在恢复模块…").controlSize(.small)
+                        } else {
+                            Text(modules?.moduleSwitches.visibleIssue(id, host: host) ?? "模块尚未安装。")
+                                .font(.callout)
+                            Button(route == .reinstallBundled ? "重新安装" : "重新下载") {
+                                modules?.moduleSwitches.download(id, host: host, modules: modules)
+                            }
+                            .accessibilityIdentifier("module-recovery-reinstall-" + id)
+                        }
+                    case .restart:
+                        Text("模块暂时无法启动。")
+                        Button("重新启动模块") {
+                            Task { @MainActor in
+                                guard recoveryID == id else { return }
+                                let result = await host.handle(.setEnabled(id, true))
+                                guard recoveryID == id, result == .accepted,
+                                      !ModulePresentation.needsRecovery(id, registry: host.registry,
+                                          installation: modules?.installation) else { return }
+                                recoveryID = nil
+                                selection.selectManually(id, favoriteIDs: directIDs)
+                            }
+                        }.accessibilityIdentifier("module-recovery-restart-" + id)
+                    }
+                }.frame(width: 190).padding(14)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .id(id)
+            }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        .onChange(of: selection.overflowExpanded) { _, expanded in
+            if expanded != overflow { recoveryID = nil }
+        }
+        .onChange(of: modules?.moduleSwitches.changing) { previous, current in
+            guard let id = recoveryID, previous?.contains(id) == true, current?.contains(id) == false,
+                  !ModulePresentation.needsRecovery(id, registry: host.registry,
+                      installation: modules?.installation) else { return }
+            recoveryID = nil
+        }
         .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-board" : "nearpane-domain-button-board")
         #if canImport(NearpaneTray)
-        .trayCaptureControlLevel(active: showsCancel)
+        .trayCaptureControlLevel(active: showsModes)
+        #endif
+    }
+
+    @ViewBuilder private func board(_ grid: WorkbenchButtonGrid) -> some View {
+        #if canImport(NearpaneTray)
+        if showsModes, grid.captureSlot != nil, let modules {
+            // Replace rather than overlay the original controls: no hidden keys
+            // can take a click, focus, or accessibility action during capture.
+            TrayCaptureModeBoard(module: modules.tray, grid: grid, accent: host.configuration.accent.color)
+        } else {
+            SelectorLayout(grid: grid) { cells }
+        }
+        #else
+        SelectorLayout(grid: grid) { cells }
         #endif
     }
 
     @ViewBuilder private var cells: some View {
-        // Cancellation stays in the first visible cell even in a short overlay.
-        #if canImport(NearpaneTray)
-        if showsCancel, let modules {
-            VStack(spacing: 0) {
-                TrayCaptureCancelControl(module: modules.tray, size: 32)
-                Text("取消截图").font(.system(size: 10)).foregroundStyle(.secondary)
-            }
-            .frame(width: 56, height: 56)
-        }
-        #endif
         ForEach(manifests) { manifest in
-            let needsRecovery = ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
-                installation: modules?.installation)
-            DomainButtonCell(host: host, manifest: manifest,
-                             selected: selection.activeModuleID == manifest.id && !needsRecovery) {
+            domainButton(manifest)
+        }
+        if showsDotShortcut {
+            DotBoardKey(host: host, edge: edge, modules: modules) {
+                host.usage.used(.dot)
+                recoveryID = nil
                 NotebookTextEditor.finishSidebarEditing()
-                if ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
-                                                    installation: modules?.installation) {
-                    if selection.activeModuleID == manifest.id { selection.closeDomain() }
-                    selection.collapseOverflow()
-                    (modules?.openManagementPage ?? openManagement)?(manifest.id, "modules")
-                    return
-                }
-                // An automatic arrival opens More over its workspace. Its first
-                // choice exposes that workspace; a later manual repeat closes it.
-                let keepsCurrentDomain = selection.activeModuleID == manifest.id &&
-                    ((overflow && !selection.manuallySelected) ||
-                     (manifest.id == BuiltinCatalog.screenshots && captureSessionActive))
-                if keepsCurrentDomain {
-                    selection.selectManually(manifest.id, favoriteIDs: favoriteIDs)
-                } else {
-                    selection.toggle(manifest.id, favoriteIDs: favoriteIDs)
-                }
-                // A choice completes the overlay interaction and exposes the workspace.
-                selection.collapseOverflow()
             }
         }
-        if overflow || hasOverflow {
-            Button {
-                NotebookTextEditor.finishSidebarEditing()
-                if overflow { selection.collapseOverflow() } else { selection.toggleOverflow() }
-            } label: {
-                VStack(spacing: 3) {
-                    Image(systemName: overflow ? "chevron.up" : "ellipsis")
-                        .font(.system(size: 18)).frame(height: 23)
-                    Text(overflow ? "收起" : "更多").font(.system(size: 10)).lineLimit(1)
-                }
-                .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+        if overflow || hasOverflow { moreButton }
+    }
+
+    private func domainButton(_ manifest: ModuleManifest) -> some View {
+        let needsRecovery = ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
+            installation: modules?.installation)
+        return DomainButtonCell(host: host, manifest: manifest,
+                                selected: selection.activeModuleID == manifest.id && !needsRecovery) {
+            recoveryID = nil
+            NotebookTextEditor.finishSidebarEditing()
+            #if canImport(NearpaneTray)
+            if manifest.id != BuiltinCatalog.screenshots { modules?.tray.endBoardCapture() }
+            #endif
+            if ModulePresentation.needsRecovery(manifest.id, registry: host.registry,
+                                                installation: modules?.installation) {
+                if selection.activeModuleID == manifest.id { selection.closeDomain() }
+                recoveryID = manifest.id
+                return
+            }
+            if manifest.id == BuiltinCatalog.screenshots {
+                host.usage.used(.screenshot)
+            } else if selection.activeModuleID != manifest.id {
+                if manifest.id == BuiltinCatalog.memo { host.usage.used(.notebook) }
+                if manifest.id == BuiltinCatalog.tasks { host.usage.used(.tasks) }
+            }
+            if manifest.id == BuiltinCatalog.screenshots {
+                selection.selectManually(manifest.id, favoriteIDs: directIDs)
+                #if canImport(NearpaneTray)
+                modules?.tray.startBoardCapture()
+                #endif
+            } else if overflow && !selection.manuallySelected && selection.activeModuleID == manifest.id {
+                // Adopt the automatic arrival under More on the first explicit press.
+                selection.selectManually(manifest.id, favoriteIDs: directIDs)
+            } else {
+                selection.toggle(manifest.id, favoriteIDs: directIDs)
+            }
+            selection.collapseOverflow()
+        }
+    }
+
+    private var moreButton: some View {
+        BoardKeyButton(id: overflow ? "overflow-close" : "more") {
+            recoveryID = nil
+            NotebookTextEditor.finishSidebarEditing()
+            #if canImport(NearpaneTray)
+            modules?.tray.endBoardCapture()
+            #endif
+            if overflow { selection.collapseOverflow() } else { selection.toggleOverflow() }
+        } label: {
+            Image(systemName: overflow ? "chevron.up" : "ellipsis")
+                .font(.system(size: 20, weight: .regular))
+                .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
                 .frame(width: 56, height: 56)
-                .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .help(overflow ? "收起更多功能" : "显示更多功能")
-            .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-close" : "nearpane-domain-more")
+            .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
+        .buttonStyle(.plain)
+        .boardActivationEvents()
+        .accessibilityLabel(overflow ? "收起更多功能" : "显示更多功能")
+        .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-close" : "nearpane-domain-more")
+    }
+}
+
+private struct DotBoardKey: View {
+    let host: HostSession
+    let edge: SurfaceEdge
+    let modules: EmbeddedModules?
+    let prepare: () -> Void
+    @BoardState private var hovered = false
+    @BoardState private var anchor = DotPanelAnchor()
+
+    var body: some View {
+        BoardKeyButton(id: "dot-shortcut") {
+            prepare()
+            DotPanelBridge.shared.toggle(from: anchor.window, edge: edge)
+        } label: {
+            Image(systemName: "ellipsis.message")
+                .font(.system(size: 20, weight: .regular))
+                .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+                .frame(width: 56, height: 56)
+                .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .background { DotWindowReader(anchor: anchor).allowsHitTesting(false).accessibilityHidden(true) }
+        }
+        .buttonStyle(DomainKeyFinish(selected: false, hovered: hovered))
+        .onHover { hovered = $0 }
+        .boardActivationEvents()
+        .contextMenu {
+            #if canImport(NearpaneTray)
+            if let tray = modules?.tray {
+                Button("打开本地截图草稿") {
+                    prepare()
+                    tray.presentLocalDraft(from: anchor.window, edge: edge) { [weak host] in
+                        host?.configuration.paneAppearance ?? .init()
+                    }
+                }
+            }
+            #endif
+            Button("在 Nearpane 内打开 dot") {
+                prepare()
+                DotPanelBridge.shared.showEmbedded(from: anchor.window, edge: edge)
+            }
+        }
+        .help("打开或收起 dot")
+        .accessibilityLabel("打开或收起 dot")
+        .accessibilityIdentifier("nearpane-dot-shortcut")
     }
 }
 
@@ -161,27 +341,73 @@ private struct DomainButtonCell: View {
     let manifest: ModuleManifest
     let selected: Bool
     let action: () -> Void
+    @BoardState private var hovered = false
 
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 3) {
-                Image(systemName: manifest.id == BuiltinCatalog.screenshots ? "camera" : manifest.symbol)
-                    .font(.system(size: 18)).frame(height: 23)
-                    .foregroundStyle(selected ? host.configuration.accent.color : Color(nsColor: SidebarTextColor.secondary))
-                Text(ModulePresentation.title(manifest))
-                    .font(.system(size: 10, weight: selected ? .semibold : .regular))
-                    .lineLimit(1).minimumScaleFactor(0.8)
-                    .foregroundStyle(Color(nsColor: selected ? SidebarTextColor.primary : SidebarTextColor.secondary))
-            }
-            .frame(width: 56, height: 56)
-            .background(selected ? host.configuration.accent.color.opacity(0.12) : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        BoardKeyButton(id: manifest.id, action: action) {
+            Image(systemName: manifest.id == BuiltinCatalog.screenshots ? "camera" : manifest.symbol)
+                // Optical correction for the wider camera symbol is independent
+                // of button count, board width, and capture state.
+                .font(.system(size: manifest.id == BuiltinCatalog.screenshots ? 19 : 20,
+                              weight: selected ? .medium : .regular))
+                .foregroundStyle(BoardSymbolStyle(accent: selected ? host.configuration.accent.color : nil,
+                                                  fallback: Color(nsColor: SidebarTextColor.primary)))
+                .frame(width: 56, height: 56)
+                .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
-        .buttonStyle(.plain)
-        .help(ModulePresentation.title(manifest))
+        .buttonStyle(DomainKeyFinish(selected: selected, hovered: hovered))
+        .onHover { hovered = $0 }
+        .boardActivationEvents()
         .accessibilityLabel(ModulePresentation.title(manifest))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("nearpane-domain-" + manifest.id)
+    }
+}
+
+/// Only the paint animates. A parent layout change must never interpolate
+/// the button's event target away from the anchored point on the desktop.
+private struct DomainKeyFinish: ButtonStyle {
+    let selected: Bool
+    let hovered: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.displayScale) private var displayScale
+
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var systemSolid
+    @Environment(\.paneAppearance) private var appearance
+
+    func makeBody(configuration: Configuration) -> some View {
+        let dark = scheme == .dark
+        let edge = contrast == .increased || appearance.highContrast
+        let solid = systemSolid || appearance.opaque
+        let down = configuration.isPressed
+        let fill: Color = selected
+            ? (dark ? Color(white: 0.32) : .white).opacity(solid ? 1 : 0.80)
+            : Color.primary.opacity(hovered ? 0.055 : 0)
+        return configuration.label.background {
+            Circle().fill(fill)
+                .overlay { Circle().fill(Color.primary.opacity(down ? 0.10 : 0)) }
+                .overlay {
+                    Circle().strokeBorder(edge ? Color.primary : Color.white.opacity(dark ? 0.21 : 0.72),
+                                          lineWidth: edge ? 1.5 : 1 / max(1, displayScale))
+                        .opacity(selected || (edge && (hovered || down)) ? 1 : 0)
+                }
+                .frame(width: 44, height: 44)
+                .shadow(color: .black.opacity(selected ? 0.11 : 0), radius: 3, y: 1.5)
+                .scaleEffect(down && !reduceMotion ? 0.94 : 1)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.09), value: down)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder func boardActivationEvents() -> some View {
+        if #available(macOS 15.0, *) { allowsWindowActivationEvents() }
+        else { self }
     }
 }

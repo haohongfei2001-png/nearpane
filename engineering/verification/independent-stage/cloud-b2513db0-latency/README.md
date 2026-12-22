@@ -21,13 +21,13 @@ Cloud receipts identify `kernelBuild=26A434`, `sipEnabled=false`, `exactTarget=f
 
 ## Source correction verified
 
-[source/summary.json](source/summary.json) records all source checks passing: Rust, Swift, worker build, worker protocol, evidence, native diagnostic and read-only context. Its actual counts are Rust `passed=180`, Swift `passed=219`, `skipped=1`.
+[source/summary.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/source/summary.json) records all source checks passing: Rust, Swift, worker build, worker protocol, evidence, native diagnostic and read-only context. Its actual counts are Rust `passed=180`, Swift `passed=219`, `skipped=1`.
 
-[source/swift.log](source/swift.log) ends with `Test run with 220 tests in 34 suites passed after 5.177 seconds.` The explicit skip is `observeSignedInactiveSiblingAcrossItsOwnMinimizeAndRestore()`. The early context artifact contained the source summary but omitted raw Rust stdout/stderr. The completed full artifact now supplies [rust.log](source/rust.log), [rust.stderr.log](source/rust.stderr.log) and [rust.json](source/rust.json). The original Rust log confirms `180 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s`.
+[source/swift.log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/source/swift.log) ends with `Test run with 220 tests in 34 suites passed after 5.177 seconds.` The explicit skip is `observeSignedInactiveSiblingAcrossItsOwnMinimizeAndRestore()`. The early context artifact contained the source summary but omitted raw Rust stdout/stderr. The completed full artifact now supplies [rust.log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/source/rust.log), [rust.stderr.log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/source/rust.stderr.log) and [rust.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/source/rust.json). The original Rust log confirms `180 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s`.
 
 ## Fast: actual input followed by failed preparation
 
-The original [product result](fast/product-result.json), [Host stderr](fast/product.stderr.log) and AXPress receipt are preserved. Native uptimes below belong to the same cloud runner; runner monotonic sampler metadata is a separate clock domain.
+The original [product result](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/fast/product-result.json), [Host stderr](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/fast/product.stderr.log) and AXPress receipt are preserved. Native uptimes below belong to the same cloud runner; runner monotonic sampler metadata is a separate clock domain.
 
 | Event | Native uptime | Interpretation |
 | --- | ---: | --- |
@@ -43,7 +43,7 @@ The original [product result](fast/product-result.json), [Host stderr](fast/prod
 
 The preparation trace has `cancelled=false`, but `epochMatches=false`, `appearanceMatches=false`, and no retained group lifetime. The stale Dock observation's own native work took 1.690 ms; it was 3174.259 ms past its native end at the expiration check. That age does not identify when the old observation was first delivered. The separate pending request began at 429.134338. This record does not assign the stall to a specific native API, the main thread, or a QoS policy without corresponding trace evidence.
 
-[fast/timing-analysis.json](fast/timing-analysis.json) contains the exact task and directory trace extraction. The after-action directory call took 4202.147 ms: **4057.079 ms waiting for prior work**, followed by a 145.004 ms fresh phase that returned unavailable. The prior actual task, revision 3, began before the press and completed at 429.133065:
+[fast/timing-analysis.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/fast/timing-analysis.json) contains the exact task and directory trace extraction. The after-action directory call took 4202.147 ms: **4057.079 ms waiting for prior work**, followed by a 145.004 ms fresh phase that returned unavailable. The prior actual task, revision 3, began before the press and completed at 429.133065:
 
 | Revision 3 segment | Duration |
 | --- | ---: |
@@ -65,7 +65,7 @@ The shutdown receipt independently confirms two complete physical reads and a su
 
 ## Full release: preparation succeeded, initial witness rejected
 
-[Full product result](full/product-result.json), [Host stderr](full/product.stderr.log), [worker trace](full/spaces-worker-98542321-cb60-49ab-bca8-e84be8016e3a.jsonl), [sample](full/host-main-thread.sample.txt), and [derived timing analysis](full/timing-analysis.json) preserve this lane separately from fast.
+[Full product result](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/full/product-result.json), [Host stderr](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/full/product.stderr.log), [worker trace](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/full/spaces-worker-98542321-cb60-49ab-bca8-e84be8016e3a.jsonl), [sample](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/full/host-main-thread.sample.txt), and [derived timing analysis](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/full/timing-analysis.json) preserve this lane separately from fast.
 
 Preparation succeeded in 197.389 ms. Its directory call and the opening directory call of the first witness had zero prior wait, with fresh durations of 194.618 and 328.493 ms. For the two actual tasks aligned to these calls, task-queue time summed to 0.535 ms and projection time to 0.715 ms. The long wait for a prior task observed in fast therefore did not repeat at this preparation boundary.
 
@@ -79,11 +79,11 @@ The only later `dispatch-dock-observation-expired` event is at 1255.567311, **2.
 
 The product worker has only `ready` and `closed` receipts, with no launch-canary or HIDE event. The final physical read shows all three windows 54/56/57 visible at home 12. Exact focus was false: expected PID 43138, front PID 375. Shutdown then released in 29.360 ms and confirmed all original home placements and frames with two independent reads. Both engine and product cleanup are positive, but the formal R4 chain remains incomplete.
 
-The omitted full candidate ZIP has 25,694,046 bytes and SHA-256 `480186a5e4519416bff86deb3264a7a9ee1f7e5ec453c8854650f2994a500c84`; [full/candidate.json](full/candidate.json) retains its build metadata.
+The omitted full candidate ZIP has 25,694,046 bytes and SHA-256 `480186a5e4519416bff86deb3264a7a9ee1f7e5ec453c8854650f2994a500c84`; [full/candidate.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/full/candidate.json) retains its build metadata.
 
 ## Sample handling and provenance
 
-[host-main-thread.sample.txt](fast/host-main-thread.sample.txt) retains the actual-press sampling window. Its [physical sampler metadata](fast/host-main-thread-sample.json) and [selection trigger metadata](fast/host-selection-preparation-main-thread-sample.json) preserve each trigger's evidence. The preparation trigger shares the still-running actual-press sample through `sharedWith=host-main-thread`; only one physical process ran for that window. The complete successful AXPress result, not request-file discovery, authorizes the actual-press trigger.
+[host-main-thread.sample.txt](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/fast/host-main-thread.sample.txt) retains the actual-press sampling window. Its [physical sampler metadata](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/fast/host-main-thread-sample.json) and [selection trigger metadata](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/fast/host-selection-preparation-main-thread-sample.json) preserve each trigger's evidence. The preparation trigger shares the still-running actual-press sample through `sharedWith=host-main-thread`; only one physical process ran for that window. The complete successful AXPress result, not request-file discovery, authorizes the actual-press trigger.
 
 `reapedMonotonic` records when the sampler was collected during cleanup; it is not the end of its capture window. The startup sample text is omitted with its original hash and archive entry, while its metadata is retained. Raw files are unchanged; any later derived timing analysis must preserve its source hashes and mark inferred attribution explicitly.
 
@@ -94,7 +94,7 @@ The omitted full candidate ZIP has 25,694,046 bytes and SHA-256 `480186a5e451941
 | Diagnostics | 15213920913 | 1,460,803 | `b80b893f5cba5a60d7e499eb13407c7416d5e4f4828b98e775f8d0f7eb16b635` |
 | Full | 15213788391 | 53,311,108 | `a5c75f36aeb1752a3df60ee5a8bab1e41d9f813329e2b9b480fcc27f65358c67` |
 
-[provenance.json](provenance.json) lists each raw archive entry, artifact ID, byte size and SHA-256. Fixture cleanup and CI workspace cleanup receipts are retained for each completed runtime lane. Archives and application binaries are omitted from the repository.
+[provenance.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/cloud-b2513db0-latency/provenance.json) lists each raw archive entry, artifact ID, byte size and SHA-256. Fixture cleanup and CI workspace cleanup receipts are retained for each completed runtime lane. Archives and application binaries are omitted from the repository.
 
 ## Remaining work
 

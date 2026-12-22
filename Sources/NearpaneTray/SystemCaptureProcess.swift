@@ -13,8 +13,7 @@ import Foundation
     func start(output: URL, ended: @escaping @MainActor @Sendable (Int32) async -> Void) throws {
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         let target = try ownedWindow?()
-        if let target { process.arguments = ["-x", "-o", "-l", String(target), "-t", "png", output.path] }
-        else { process.arguments = ["-i", "-t", "png", output.path] }
+        process.arguments = Self.arguments(output: output, ownedWindow: target)
         process.terminationHandler = { [ownedWindow] child in
             let status = child.terminationStatus
             child.terminationHandler = nil
@@ -27,6 +26,16 @@ import Foundation
         }
         do { try process.run() }
         catch { process.terminationHandler = nil; throw error }
+    }
+
+    /// The interactive system path presents macOS's own Screenshot toolbar
+    /// rather than a bare crosshair. Window-bound review captures remain
+    /// deterministic and non-interactive.
+    static func arguments(output: URL, ownedWindow: UInt32?) -> [String] {
+        if let ownedWindow {
+            return ["-x", "-o", "-l", String(ownedWindow), "-t", "png", output.path]
+        }
+        return ["-i", "-U", "-t", "png", output.path]
     }
 
     func terminate() {

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check fixed-candidate admission without downloading, opening or installing it."""
 import copy
+import json
 import importlib.util
 import json
 import sys
@@ -10,12 +11,82 @@ import uuid
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "acceptance"))
 spec = importlib.util.spec_from_file_location(
     "public_install_smoke", Path(__file__).parent / "acceptance/public-000-install-smoke.py")
 smoke = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(smoke)
+
+
+upgrade_spec = importlib.util.spec_from_file_location(
+    "private_upgrade_smoke", Path(__file__).parent / "acceptance/private-upgrade-smoke.py")
+upgrade = importlib.util.module_from_spec(upgrade_spec)
+upgrade_spec.loader.exec_module(upgrade)
+
+
+class SignedUpgradeCandidateAdmission(unittest.TestCase):
+    def setUp(self):
+        self.args = SimpleNamespace(expected_source="a" * 40, release_id=42, zip_asset_id=10,
+                                    feed_asset_id=11, zip_sha256="b" * 64, feed_sha256="c" * 64)
+        self.verifier = "d" * 40
+        checkout = patch.object(upgrade.subprocess, "check_output", return_value=self.verifier + "\n")
+        self.checkout = checkout.start()
+        self.addCleanup(checkout.stop)
+
+    def test_target_identity_is_independent_of_checked_out_verifier(self):
+        upgrade.validate_target(self.args, self.verifier)
+        self.checkout.assert_called_once_with(["git", "rev-parse", "HEAD"], text=True)
+        self.assertNotEqual(self.args.expected_source, self.verifier)
+        self.assertEqual(upgrade.target_path(self.args.expected_source),
+                         f"/updates/nearpane/qualification-aaaaaaa/Nearpane-{smoke.VERSION}-{smoke.BUILD}-arm64.zip")
+        self.assertEqual(upgrade.FEED_NAME, f"private-upgrade-{upgrade.BASE_BUILD}-to-{smoke.BUILD}-appcast.xml")
+
+    def test_predecessor_matches_public_distribution_record(self):
+        record = Path(__file__).resolve().parents[1] / "docs/release" / upgrade.BASE_VERSION / "UPDATE-RELEASE.json"
+        published = json.loads(record.read_bytes())
+        self.assertEqual((published["sourceRevision"], str(published["build"]), published["version"]),
+                         (upgrade.BASE_SOURCE, upgrade.BASE_BUILD, upgrade.BASE_VERSION))
+        self.assertLess(published["build"], int(smoke.BUILD))
+        self.assertEqual(published["tag"], upgrade.BASE_TAG)
+        self.assertEqual(published["releaseURL"], f"https://github.com/{smoke.REPOSITORY}/releases/tag/{upgrade.BASE_TAG}")
+        asset, = [a for a in published["assets"] if a["name"] == upgrade.BASE_NAME]
+        self.assertEqual((asset["id"], asset["bytes"], asset["sha256"]),
+                         (upgrade.BASE_ASSET, upgrade.BASE_BYTES, upgrade.BASE_SHA))
+        verification = published["verification"]
+        self.assertEqual(verification["executableSHA256"], upgrade.BASE_EXE)
+        self.assertEqual(verification["productionDMGAndFeed"]["result"], "PASS")
+        self.assertEqual(published["productionFeed"]["url"], f"https://{upgrade.HOSTNAME}{upgrade.FEED_PATH}")
+        # Pin the predecessor's public feed, not a moving copy on the website.
+        self.assertEqual(published["productionFeed"]["sha256"],
+                         "dfdcd65ce782ea21e4dfbf32c39918beaca9b261a445fa32ce6b3a9beed43d5c")
+        sparkle = verification["sparkle"]
+        self.assertEqual(sparkle["toBuild"], published["build"])
+        self.assertEqual(sparkle["productionHTTPS"]["immediateInstallAndAutomaticRelaunch"]["result"], "PASS")
+        ordinary = sparkle["isolated"]["automaticDownloadOrdinaryQuitAndManualReopen"]
+        self.assertEqual((ordinary["result"], ordinary["run"]), ("PASS", 50074174019))
+
+    def test_historical_133_production_upgrade_receipts(self):
+        record = Path(__file__).resolve().parents[1] / "docs/release/0.0.13/UPDATE-RELEASE.json"
+        published = json.loads(record.read_bytes())
+        self.assertEqual(published["productionFeed"]["sha256"],
+                         "9acd789c3c380048504488818ba91207aef9a2762277b6387256338106331521")
+        sparkle = published["verification"]["sparkle"]
+        for mode in ("immediateInstallAndAutomaticRelaunch", "automaticDownloadOrdinaryQuitAndManualReopen"):
+            self.assertEqual(sparkle["productionHTTPS"][mode]["result"], "PASS")
+
+    def test_mismatched_verifier_stops_before_install(self):
+        with self.assertRaisesRegex(ValueError, "exact verifier revision"):
+            upgrade.validate_target(self.args, "e" * 40)
+
+    def test_invalid_target_and_incomplete_or_aliased_assets_stop_before_install(self):
+        for key, value in [("expected_source", "c" * 39), ("release_id", 0), ("zip_asset_id", 11),
+                           ("feed_asset_id", -1), ("zip_sha256", "f" * 63), ("feed_sha256", "b" * 64)]:
+            args = copy.copy(self.args)
+            setattr(args, key, value)
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                upgrade.validate_target(args, self.verifier)
 
 
 class InstallationCandidateAdmission(unittest.TestCase):

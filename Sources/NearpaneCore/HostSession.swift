@@ -5,16 +5,19 @@ public enum DesktopObservationPause: Hashable { case screensAsleep, inactiveSess
 
 @Observable @MainActor
 public final class HostSession {
+    @ObservationIgnored public let usage = UsageMeter()
     public private(set) var workspaceMode = WorkspaceModeCoordinator()
     public private(set) var workspaceIssue: WorkspaceFailure?
     @ObservationIgnored private var workspaceGestures = WorkspaceGestureRouter()
     @ObservationIgnored public var presentationChanged: (() -> Void)?
     @ObservationIgnored public var glassPreviewChanged: ((String) -> Void)?
     private var glassPreviews: [String: PanelGlassSettings] = [:]
+    private var notebookHeightPreviews: [String: Double] = [:]
 
     public func panelPresentationSettings(on display: String) -> DisplaySettings {
         var settings = (configuration.displays[display] ?? .init()).applyingWorkbenchVisualPolicy()
         if let preview = glassPreviews[display] { settings.glass = preview }
+        if let height = notebookHeightPreviews[display] { settings.notebookHeight = height }
         return settings
     }
 
@@ -25,11 +28,24 @@ public final class HostSession {
         glassPreviews[display] = value
         glassPreviewChanged?(display)
     }
+    /// A pointer preview is never written to the profile. Only the release commits.
+    public func previewNotebookHeight(_ height: Double?, on display: String) {
+        guard height.map(DisplaySettings.notebookHeightRange.contains) != false,
+              notebookHeightPreviews[display] != height else { return }
+        notebookHeightPreviews[display] = height
+    }
     /// Latest display-local fullscreen finding for Settings. No window identity or contents are persisted.
     public private(set) var fullscreenStatus: [String: String] = [:]
     public func reportFullscreen(_ message: String?, on display: String) {
         guard fullscreenStatus[display] != message else { return }
         fullscreenStatus[display] = message
+    }
+    /// Transient placement feedback for the existing Sidebar settings. Never
+    /// persisted: removing a display or its controller removes its message.
+    public private(set) var sidebarPlacementStatus: [String: String] = [:]
+    public func reportSidebarPlacement(_ message: String?, on display: String) {
+        guard sidebarPlacementStatus[display] != message else { return }
+        sidebarPlacementStatus[display] = message
     }
     public let diagnostics: Diagnostics
     public let bus: SnapshotBus
@@ -82,7 +98,7 @@ public final class HostSession {
                 // Embedded boards never pass through the downloadable-module
                 // installation gate in either supported product preset.
                 if (publicRelease || independentWorkspace) &&
-                    [BuiltinCatalog.memo, BuiltinCatalog.files, BuiltinCatalog.tasks].contains(id) { return true }
+                    [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(id) { return true }
                 return await moduleMayStart(id)
             })
         let permissions = MockPermissionBroker()
@@ -97,7 +113,13 @@ public final class HostSession {
             registry?.permissionRevoked(key.moduleID)
             diagnostics?.record(.permissionChanged, moduleID: key.moduleID)
         }
-        for manifest in includeSampleModules ? BuiltinCatalog.manifests : BuiltinCatalog.productManifests {
+        let catalog = includeSampleModules ? BuiltinCatalog.manifests : BuiltinCatalog.productManifests
+        // Stable gives quick writing the first enabled slot on a clean profile.
+        // ModuleRegistry.restore keeps a saved profile's entire relative order.
+        let manifests = publicRelease ? PublicReleasePreset.hostModuleOrder.compactMap { id in
+            catalog.first { $0.id == id }
+        } : catalog
+        for manifest in manifests {
             guard allowedModules?.contains(manifest.id) ?? true else { continue }
             // The optional lyrics module is never represented by synthetic content.
             guard manifest.id != BuiltinCatalog.lyrics || coreFactories[manifest.id] != nil else { continue }
@@ -182,6 +204,17 @@ public final class HostSession {
     @discardableResult
     public func handle(_ action: HostAction, userInitiated: Bool = true) async -> ActionResult {
         guard isRunning else { return .rejected(.hostStopped) }
+        if configurationProtected, userInitiated {
+            // Do not apply a preference to the runtime if we cannot even
+            // admit a write. Enqueuing such a preference would leave every
+            // subsequent normal quit retrying a deliberately read-only store.
+            switch action {
+            case .setEnabled, .setPinned, .move:
+                lastAction = .rejected(.configurationWriteFailed)
+                return .rejected(.configurationWriteFailed)
+            default: break
+            }
+        }
         var result = await router.route(action, userInitiated: userInitiated)
         guard isRunning else { return .rejected(.hostStopped) }
         if result == .accepted {
@@ -271,6 +304,10 @@ public final class HostSession {
     public func setCandidateTrayConnected(_ connected: Bool) async {
         await persistSettings(change: { $0.candidateTrayConnected = connected })
     }
+    public func updatePaneAppearance(_ change: @escaping @MainActor (inout PaneAppearance) -> Void) async {
+        await persistSettings(updatePresentation: false, change: { change(&$0.paneAppearance) })
+    }
+
     public func setAccent(_ accent: ProductAccent) async {
         await persistSettings(updatePresentation: false, change: { $0.accent = accent })
     }
@@ -295,6 +332,7 @@ public final class HostSession {
     /// control therefore observes the first successful write, and a failed write
     /// cannot publish a configuration that never reached disk.
     @discardableResult private func persistSettings(updatePresentation: Bool = true, clockOnly: Bool = false,
+        forceWrite: Bool = false,
         change: @escaping @MainActor (inout HostConfiguration) -> Void,
         committed: @escaping @MainActor (HostConfiguration, HostConfiguration) -> Void = { _, _ in }) async -> Bool {
         guard isRunning, !configurationProtected else { return false }
@@ -317,7 +355,7 @@ public final class HostSession {
                 var current = modulesToSave.makeIterator()
                 next.modules = next.modules.compactMap { inactive.contains($0.id) ? $0 : current.next() } + Array(current)
             }
-            if next == old, !(clockOnly && clockNeedsAttention) {
+            if next == old, !forceWrite, !(clockOnly && clockNeedsAttention) {
                 if let modulesToSave, pendingModulePreferences == modulesToSave {
                     pendingModulePreferences = nil
                     if modulePreferencesSaveFailed { configurationSaveFailed = false }
@@ -353,13 +391,36 @@ public final class HostSession {
     }
 
     /// Normal termination and profile replacement wait without blocking AppKit.
-    @discardableResult public func finishConfigurationSaving() async -> Bool {
+    @discardableResult public func finishConfigurationSaving(retryFailed: Bool = false) async -> Bool {
         while let task = configurationSave {
             let revision = configurationSaveRevision
             _ = await task.value
             if revision == configurationSaveRevision { configurationSave = nil }
         }
-        return !configurationSaveFailed
+        let needsRetry = configurationSaveFailed || pendingModulePreferences != nil || unsavedWorkspacePreferences != nil
+        guard retryFailed, needsRetry else { return !needsRetry }
+        // Retry once through the same ordered writer. Form the snapshot when
+        // that writer reaches us, including retained runtime module choices and
+        // the latest workspace draft; never replace them with an older snapshot.
+        guard await persistSettings(updatePresentation: false, forceWrite: true, change: { [self] next in
+            if let draft = unsavedWorkspacePreferences { next.workspaces = draft }
+        }, committed: { [weak self] _, saved in
+            if self?.unsavedWorkspacePreferences == saved.workspaces { self?.unsavedWorkspacePreferences = nil }
+        }) else { return false }
+        return await finishConfigurationSaving()
+    }
+
+    /// Retire settings/module producers in the same turn that observes their
+    /// writer empty. No later UI edit can enqueue a setting between the final
+    /// save and stop; stop() itself does not write configuration.
+    @discardableResult public func stopAfterSavingConfiguration(shouldStop: @MainActor () -> Bool = { true }) async -> Bool {
+        repeat {
+            guard await finishConfigurationSaving(retryFailed: true) else { return false }
+        } while configurationSave != nil
+        guard !configurationSaveFailed, pendingModulePreferences == nil, unsavedWorkspacePreferences == nil,
+              shouldStop() else { return false }
+        stop()
+        return true
     }
 
     public func workspaceSnapshot(primary: String?, now: Date, uptime: Double) -> WorkspaceSnapshot? {
@@ -389,6 +450,10 @@ public final class HostSession {
         // The placement caller refreshes the existing panels after success.
         // A failed save must leave their effective placement and the controls unchanged.
         return await persistSettings(updatePresentation: false, change: { $0.edge = edge; $0.preferredDisplayID = displayID })
+    }
+
+    @discardableResult public func setShowsDotShortcut(_ visible: Bool) async -> Bool {
+        await persistSettings(change: { $0.showsDotShortcut = visible })
     }
 
     @discardableResult public func setShowsMenuBarIcon(_ visible: Bool) async -> Bool {

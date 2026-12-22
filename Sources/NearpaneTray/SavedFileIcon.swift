@@ -20,18 +20,18 @@ private actor SavedFileIcons {
 struct SavedFileIcon: View {
     let url: URL
     let size: CGFloat
-    @IconState private var image: NSImage?
+    @IconState private var resolved: (url: URL, image: NSImage)?
 
     var body: some View {
         Group {
-            if let image { Image(nsImage: image).resizable().scaledToFit() }
+            if let resolved, resolved.url == url { Image(nsImage: resolved.image).resizable().scaledToFit() }
             else { Image(systemName: "doc").resizable().scaledToFit().foregroundStyle(.secondary).padding(3) }
         }
         .frame(width: size, height: size)
         .task(id: url) {
             let value = await SavedFileIcons.shared.image(for: url)
             guard !Task.isCancelled else { return }
-            image = value
+            resolved = (url, value)
         }
         .accessibilityHidden(true)
     }

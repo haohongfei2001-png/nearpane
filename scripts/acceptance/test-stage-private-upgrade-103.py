@@ -144,8 +144,13 @@ class CommandPlanTests(unittest.TestCase):
         self.assertEqual(result["releaseQualification"], "HOLD")
         self.assertEqual((result["networkRequests"], result["keychainAccess"], result["applicationStarts"], result["profileWrites"]),
                          (0, False, 0, 0))
-        self.assertIn(str(self.archive), result["feedCommand"])
-        self.assertIn(str(self.legacy / "build100-update-baseline.py"), result["sealOnlyCommand"])
+        # The planner resolves both existing inputs. On macOS, TMPDIR may use
+        # /var while the canonical paths passed to the subprocess use /private/var.
+        command = result["feedCommand"]
+        self.assertEqual(command.count("--target-zip"), 1)
+        self.assertEqual(command[command.index("--target-zip") + 1], str(self.archive.resolve(strict=True)))
+        baseline = (self.legacy / "build100-update-baseline.py").resolve(strict=True)
+        self.assertEqual(result["sealOnlyCommand"][1], str(baseline))
         self.assertEqual(result["sealOnlyCommand"][2:5], ["--seal-only", "--run", "upgrade-001"])
 
     def test_staging_writes_only_two_adapted_copies_and_command_plan(self):

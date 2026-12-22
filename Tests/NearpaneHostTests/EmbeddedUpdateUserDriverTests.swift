@@ -100,6 +100,53 @@ import Testing
         #expect(calls == 0)
     }
 
+    @Test func explicitInstallationRetryWaitsForTheHostsFreshAdmission() throws {
+        let driver = EmbeddedUpdateUserDriver()
+        var admissions = 0
+        var retries = 0
+        var admittedRetry: (() -> Void)?
+        driver.retryInstallation = { retry in
+            admissions += 1
+            admittedRetry = retry
+        }
+        driver.showInstallingUpdate(withApplicationTerminated: false,
+            retryTerminatingApplication: { retries += 1 })
+        #expect(driver.primaryTitle == "继续安装" && admissions == 0 && retries == 0)
+
+        driver.performPrimary(); driver.performPrimary()
+        #expect(admissions == 1 && retries == 0)
+        let retry = try #require(admittedRetry)
+        retry()
+        #expect(retries == 1)
+
+        driver.showInstallingUpdate(withApplicationTerminated: true,
+            retryTerminatingApplication: { retries += 1 })
+        driver.performPrimary()
+        #expect(driver.primaryTitle == nil && admissions == 1 && retries == 1)
+    }
+
+    @Test func unboundRetryRemainsExplicitAndDismissalAllowsANewCycle() {
+        let driver = EmbeddedUpdateUserDriver()
+        var staleRetries = 0
+        var newRetries = 0
+        driver.showInstallingUpdate(withApplicationTerminated: false,
+            retryTerminatingApplication: { staleRetries += 1 })
+        driver.dismissUpdateInstallation()
+        driver.performPrimary()
+        #expect(staleRetries == 0 && driver.phase == .idle)
+
+        driver.showInstallingUpdate(withApplicationTerminated: false,
+            retryTerminatingApplication: { newRetries += 1 })
+        #expect(newRetries == 0)
+        driver.performPrimary(); driver.performPrimary()
+        #expect(staleRetries == 0 && newRetries == 1)
+        driver.showInstallingUpdate(withApplicationTerminated: false,
+            retryTerminatingApplication: { newRetries += 1 })
+        driver.stop()
+        driver.performPrimary()
+        #expect(newRetries == 1)
+    }
+
     @Test func errorAcknowledgementRunsOnceWithoutAnAlert() {
         let existing = Set(NSApplication.shared.windows.map(\.windowNumber))
         let driver = EmbeddedUpdateUserDriver()

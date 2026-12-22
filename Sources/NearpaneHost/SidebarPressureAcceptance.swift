@@ -1,4 +1,4 @@
-#if DEBUG && canImport(SaytileKit) && canImport(RiftletCore)
+#if NEARPANE_LEGACY_FILES && DEBUG && canImport(SaytileKit) && canImport(RiftletCore)
 import AppKit
 import Foundation
 import NearpaneCore

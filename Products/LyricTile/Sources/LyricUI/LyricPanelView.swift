@@ -8,6 +8,7 @@ private typealias ViewState<Value> = State<Value>
 public struct LyricPanelView: View {
     @ObservedObject private var model: LyricAppModel
     private let inheritsHostAppearance: Bool
+    private let onContentUse: () -> Void
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
@@ -16,11 +17,13 @@ public struct LyricPanelView: View {
     @ViewState private var pointerInside = false
     @ViewState private var hoverTask: Task<Void, Never>?
     @ViewState private var isSeeking = false
+    @ViewState private var wheelSession = LyricWheelSession()
     @ViewState private var previousMotionPosition: MotionPosition?
     @FocusState private var controlsFocused: Bool
 
-    public init(model: LyricAppModel, inheritsHostAppearance: Bool = false) {
+    public init(model: LyricAppModel, inheritsHostAppearance: Bool = false, onContentUse: @escaping () -> Void = {}) {
         self.model = model; self.inheritsHostAppearance = inheritsHostAppearance
+        self.onContentUse = onContentUse
     }
     private var dark: Bool { (forcedScheme ?? colorScheme) == .dark }
     private var primary: Color { Color(nsColor: LyricPalette.primary(dark: dark)) }
@@ -64,10 +67,18 @@ public struct LyricPanelView: View {
             if model.snapshot.selection != nil {
                 ZStack {
                     surface
-                    if compact {
+                    // A new song may be resolving while the Host holds the old
+                    // height for a gesture. Keep the actual controls in place.
+                    if geometry.size.height < LyricPanelLayout.minimumReadingHeight
+                        || (compact && !model.controlsVisible) {
                         compactPanel
                     } else {
-                        lyrics(width: geometry.size.width)
+                        if compact {
+                            Text(compactCaption).font(.system(size: 11)).foregroundStyle(secondary)
+                                .lineLimit(1).padding(.horizontal, 14)
+                        } else {
+                            lyrics(width: geometry.size.width, height: geometry.size.height)
+                        }
                         if model.controlsVisible { lyricControls.transition(.opacity) }
                     }
                 }
@@ -84,9 +95,10 @@ public struct LyricPanelView: View {
                 .onChange(of: motionPosition, initial: true) { _, position in
                     previousMotionPosition = position
                 }
-                .onChange(of: voiceOverEnabled, initial: true) { _, enabled in
+                .onChange(of: voiceOverEnabled, initial: true) { wasEnabled, enabled in
+                    // Mounting with VoiceOver off is not an interaction ending.
                     if enabled { revealControls() }
-                    else if !pointerInside { scheduleHide() }
+                    else if wasEnabled && !pointerInside { scheduleHide() }
                 }
                 .onChange(of: controlsFocused) { _, focused in
                     updateInteraction()
@@ -147,17 +159,18 @@ public struct LyricPanelView: View {
         }
     }
 
-    private func lyrics(width: CGFloat) -> some View {
-        let supplement = model.translationText ?? model.backgroundText
+    private func lyrics(width: CGFloat, height: CGFloat) -> some View {
+        let feedback = model.playbackFeedback
+        let supplement = feedback?.summary ?? model.translationText ?? model.backgroundText
             ?? (model.document?.timingLevel == .some(.none) ? LyricLocalization.text("未同步歌词", "Unsynced lyrics") : nil)
         let hasSupplement = supplement != nil
         let font: CGFloat = model.settings.largeText ? 22 : width <= 184 ? 18 : 20
         let layout = LyricPanelLayout.readingLayout(for: model.currentCue?.text,
             fontSize: font, availableWidth: width - 28, hasSupplement: hasSupplement,
-            controlsVisible: model.controlsVisible)
+            controlsVisible: model.controlsVisible, height: height)
         return VStack(alignment: .center, spacing: layout.spacing) {
             if layout.contextRadius == 2 { contextLine(at: -2) }
-            contextLine(at: -1)
+            if layout.contextRadius >= 1 { contextLine(at: -1) }
             VStack(alignment: .center, spacing: 3) {
                 ZStack {
                     currentLine(fontSize: font)
@@ -165,20 +178,24 @@ public struct LyricPanelView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: layout.viewportHeight)
                 .clipped()
-                if let supplement {
+                if let supplement, !model.controlsVisible {
                     Text(supplement).font(.system(size: 11)).foregroundStyle(secondary)
                         .multilineTextAlignment(.center)
                         .lineLimit(1).frame(maxWidth: .infinity, alignment: .center)
-                        .frame(height: 13).help(supplement)
-                        .opacity(model.controlsVisible ? 0 : 1)
-                        .accessibilityHidden(model.controlsVisible)
+                        .frame(height: 13).help(feedback?.detail ?? supplement)
+                        .accessibilityLabel(feedback?.detail ?? supplement)
+                        .accessibilityIdentifier(feedback == nil ? "lyric-reading-supplement" : "lyric-playback-feedback")
+                        .background {
+                            if feedback != nil { LyricAuxiliaryLayoutMarker(id: "lyric-playback-feedback") }
+                        }
                 }
             }
-            contextLine(at: 1)
+            if layout.contextRadius >= 1 { contextLine(at: 1) }
             if layout.contextRadius == 2 { contextLine(at: 2) }
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.vertical, LyricPanelLayout.verticalInset)
+        .offset(y: layout.centerOffset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .animation(flowsUpward ? .easeOut(duration: 0.18) : nil, value: motionPosition)
     }
@@ -209,6 +226,7 @@ public struct LyricPanelView: View {
                            tokenHighlight: model.frame.phase == .syncedToken && model.browsedCueIndex == nil,
                            animate: model.canAnimateTokens, fontSize: fontSize, dark: dark,
                            browse: { model.browse(by: $0) })
+                .sharingWheel(wheelSession)
                 .id(cue.id).transition(cueTransition)
         } else {
             let placeholder = model.snapshot.state == .paused ? LyricLocalization.text("已暂停", "Paused")
@@ -226,7 +244,7 @@ public struct LyricPanelView: View {
         VStack(spacing: 4) {
             trackSummary(interactive: model.controlsVisible, artworkSize: 36)
             if model.controlsVisible {
-                transport
+                transport(compact: true)
                 progress
             } else {
                 Text(compactCaption).font(.system(size: 11)).foregroundStyle(secondary)
@@ -257,43 +275,55 @@ public struct LyricPanelView: View {
 
     private var lyricControls: some View {
         VStack(spacing: 0) {
-            trackSummary(interactive: true, artworkSize: 34)
+            trackSummary(interactive: true, artworkSize: LyricPanelLayout.headerHeight)
             Spacer(minLength: 0)
-            transport
-            progress.padding(.top, 5)
+            transport(compact: false)
+            progress.padding(.top, LyricPanelLayout.progressGap)
         }
-        .padding(.horizontal, 14).padding(.vertical, 12)
+        .padding(.horizontal, 14).padding(.vertical, LyricPanelLayout.verticalInset)
     }
 
     private func trackSummary(interactive: Bool, artworkSize: CGFloat) -> some View {
         HStack(spacing: 8) {
             if interactive, model.snapshot.player != nil {
-                Button { model.openPlayer() } label: { artwork(size: artworkSize) }
+                Button { onContentUse(); model.openPlayer() } label: { artwork(size: artworkSize) }
                     .buttonStyle(.plain)
                     .help(LyricLocalization.text("打开\(model.snapshot.player?.displayName ?? "播放器")", "Open \(model.snapshot.player?.displayName ?? "player")"))
                     .accessibilityLabel(LyricLocalization.text("打开\(model.snapshot.player?.displayName ?? "播放器")", "Open \(model.snapshot.player?.displayName ?? "player")"))
                     .focused($controlsFocused)
             }
             VStack(alignment: .leading, spacing: 2) {
-                if interactive { LyricSongMenu(model: model, dark: dark).frame(height: 16) }
+                if interactive { LyricSongMenu(model: model, dark: dark, allowsManagement: !inheritsHostAppearance, onContentUse: onContentUse).frame(height: 16) }
                 else {
                     Text(model.title).font(.system(size: 12, weight: .medium)).foregroundStyle(primary)
                         .lineLimit(1).help(model.title)
                 }
-                // A missing artist is absent. A player name is never presented as an artist.
-                if !model.artist.isEmpty {
+                if let feedback = model.playbackFeedback {
+                    Text(feedback.summary).font(.system(size: 11)).foregroundStyle(primary)
+                        .lineLimit(1).help(feedback.detail)
+                        .accessibilityLabel(feedback.detail)
+                        .accessibilityIdentifier("lyric-playback-feedback")
+                        .background(LyricAuxiliaryLayoutMarker(id: "lyric-playback-feedback"))
+                // The sidebar owns import. Keep its failure readable in the
+                // existing secondary row even when no artist was supplied.
+                } else if inheritsHostAppearance, let message = model.actionMessage, message == model.lyricFailure {
+                    Text(message).font(.system(size: 11)).foregroundStyle(primary)
+                        .lineLimit(1).help(message)
+                        .accessibilityIdentifier("lyric-action-feedback")
+                } else if !model.artist.isEmpty {
                     Text(model.artist).font(.system(size: 11)).foregroundStyle(secondary)
                         .lineLimit(1).help(model.artist)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if interactive, !compact, model.browsedCueIndex != nil {
-                Button { model.returnToCurrent() } label: {
+                Button { onContentUse(); model.returnToCurrent() } label: {
                     Image(systemName: "arrow.uturn.backward").font(.system(size: 11, weight: .medium))
                         .frame(width: 22, height: 26)
                 }
                 .buttonStyle(.plain).foregroundStyle(secondary)
                 .help(LyricLocalization.text("回到当前句", "Return to current line")).accessibilityLabel(LyricLocalization.text("回到当前句", "Return to current line"))
+                .accessibilityIdentifier("lyric-return-to-current")
                 .focused($controlsFocused)
             }
         }
@@ -313,24 +343,25 @@ public struct LyricPanelView: View {
         .accessibilityHidden(true)
     }
 
-    private var transport: some View {
+    private func transport(compact: Bool) -> some View {
         HStack(spacing: compact ? 14 : 18) {
-            transportButton("backward.end.fill", label: LyricLocalization.text("上一首", "Previous track"), enabled: model.snapshot.capabilities.canPrevious) { model.perform(.previous) }
-            transportButton(model.snapshot.state == .playing ? "pause.fill" : "play.fill",
+            transportButton("backward.end.fill", compact: compact, label: LyricLocalization.text("上一首", "Previous track"), enabled: model.snapshot.capabilities.canPrevious) { model.perform(.previous) }
+            transportButton(model.snapshot.state == .playing ? "pause.fill" : "play.fill", compact: compact,
                             label: model.snapshot.state == .playing ? LyricLocalization.text("暂停", "Pause") : LyricLocalization.text("播放", "Play"),
                             enabled: model.snapshot.state == .playing ? model.snapshot.capabilities.canPause : model.snapshot.capabilities.canPlay,
                             primaryButton: true) { model.togglePlayback() }
                 .accessibilityIdentifier("lyric-playback-toggle")
-            transportButton("forward.end.fill", label: LyricLocalization.text("下一首", "Next track"), enabled: model.snapshot.capabilities.canNext) { model.perform(.next) }
+            transportButton("forward.end.fill", compact: compact, label: LyricLocalization.text("下一首", "Next track"), enabled: model.snapshot.capabilities.canNext) { model.perform(.next) }
         }
         .frame(maxWidth: .infinity)
         .help(model.actionMessage ?? LyricLocalization.text("控制\(model.snapshot.player?.displayName ?? "当前播放器")", "Control \(model.snapshot.player?.displayName ?? "current player")"))
     }
-    private func transportButton(_ symbol: String, label: String, enabled: Bool,
+    private func transportButton(_ symbol: String, compact: Bool, label: String, enabled: Bool,
                                  primaryButton: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button { onContentUse(); action() } label: {
             Image(systemName: symbol).font(.system(size: compact ? 14 : 16, weight: .medium))
-                .frame(width: compact ? 26 : 30, height: compact ? 26 : 30)
+                .frame(width: compact ? 26 : LyricPanelLayout.transportHeight,
+                       height: compact ? 26 : LyricPanelLayout.transportHeight)
                 .contentShape(Rectangle())
                 .background(primaryButton ? (dark ? Color.white.opacity(0.08) : Color.white.opacity(0.6)) : .clear, in: Circle())
         }
@@ -345,11 +376,11 @@ public struct LyricPanelView: View {
             Group {
                 if model.snapshot.capabilities.canSeek, let duration = model.durationMS, model.playbackPositionMS != nil {
                     Slider(value: Binding(get: { Double(model.seekPreviewMS ?? model.playbackPositionMS ?? 0) },
-                                          set: { model.previewSeek(to: $0) }),
+                                          set: { onContentUse(); model.previewSeek(to: $0) }),
                            in: 0...Double(duration), onEditingChanged: { editing in
                         isSeeking = editing
                         updateInteraction()
-                        if editing { model.beginSeek() }
+                        if editing { onContentUse(); model.beginSeek() }
                         else {
                             model.finishSeek()
                             if !pointerInside { releasePointerFocus(); scheduleHide() }
@@ -373,7 +404,7 @@ public struct LyricPanelView: View {
             Text(Self.time(model.durationMS))
         }
         .font(.system(size: 10, design: .monospaced)).foregroundStyle(secondary)
-        .frame(height: 14)
+        .frame(height: LyricPanelLayout.progressHeight)
     }
     public static func time(_ milliseconds: Int64?) -> String {
         guard let milliseconds, milliseconds >= 0 else { return "—:—" }
@@ -381,7 +412,8 @@ public struct LyricPanelView: View {
         return "\(seconds / 60):\(String(format: "%02d", seconds % 60))"
     }
     private func pointerChanged(_ inside: Bool) {
-        pointerInside = inside; hoverTask?.cancel()
+        guard inside != pointerInside else { return }
+        pointerInside = inside
         updateInteraction()
         if inside { revealControls() }
         else { releasePointerFocus(); scheduleHide() }
@@ -395,13 +427,19 @@ public struct LyricPanelView: View {
             || model.songMenuIsOpen
     }
     private func revealControls() {
+        hoverTask?.cancel()
+        hoverTask = nil
         withAnimation(.easeOut(duration: reduceMotion ? 0 : 0.14)) { model.setControlsVisible(true) }
     }
     private func scheduleHide() {
         hoverTask?.cancel()
+        // An idle panel must not arm a timer against a future reveal.
+        guard model.controlsVisible else { hoverTask = nil; return }
+        let generation = model.controlsRevealGeneration
         hoverTask = Task { @MainActor in
             do { try await Task.sleep(for: .milliseconds(280)) } catch { return }
-            guard !voiceOverEnabled, !pointerInside, !isSeeking, !controlsFocused,
+            guard !Task.isCancelled, generation == model.controlsRevealGeneration,
+                  !voiceOverEnabled, !pointerInside, !isSeeking, !controlsFocused,
                   !model.songMenuIsOpen, model.seekPreviewMS == nil else { return }
             withAnimation(.easeOut(duration: reduceMotion ? 0 : 0.16)) { model.setControlsVisible(false) }
         }

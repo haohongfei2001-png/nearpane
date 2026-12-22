@@ -25,17 +25,17 @@ not replaced.
 | package | 0 | 2.643402 |
 | signature | 0 | 0.283526 |
 
-The [original result](source-build/result.json) records the candidate path and
+The [original result](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-f493-build/source-build/result.json) records the candidate path and
 SHA-256/byte lengths of its Host, engine worker, desktop reader and Info.plist.
-The [release log](source-build/release.log), [package log](source-build/package.log),
-and [signature log](source-build/signature.log) retain original bytes. An empty
+The [release log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-f493-build/source-build/release.log), [package log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-f493-build/source-build/package.log),
+and [signature log](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-f493-build/source-build/signature.log) retain original bytes. An empty
 signature log accompanies the recorded successful `codesign --verify --strict --deep`
 exit; its emptiness is not a missing artifact.
 
 ## Provenance
 
 All six target files are unmodified originals, totaling 33620 bytes.
-[provenance.json](provenance.json) maps every published file to its exact target
+[provenance.json](https://github.com/haohongfei2001-png/nearpane/blob/537fa8021d05b43d54a07b55303deb6dc5f3d2fb/engineering/verification/independent-stage/target-f493-build/provenance.json) maps every published file to its exact target
 path, byte length and SHA-256. The gzip/base64 transport was decoded locally and
 its complete export digest plus all six file digests verified before copying.
 There are no window-roster derivatives in this build-only evidence.

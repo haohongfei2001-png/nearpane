@@ -152,8 +152,10 @@ import NearpaneUI
         }
         let displayID = CFUUIDCreateString(nil, uuid) as String
         receipt["window"] = number; receipt["display"] = displayID
+        let boundarySupport = output.appendingPathComponent("ordinary-boundary", isDirectory: true)
+        let boundary = PublicBoundaryAvoidance(support: boundarySupport)
         let primary = EdgeWindowController(host: host, modules: modules)
-        let panels = DisplayPanels(host: host, primary: primary, domains: modules)
+        let panels = DisplayPanels(host: host, primary: primary, domains: modules, boundary: boundary)
         let priorRefresh = host.presentationChanged, pointer = NSEvent.mouseLocation
         func refresh() { panels.update(screens: SystemScreens.geometry(), presentingOnly: displayID) }
         func panel() -> NSWindow? { NSApp.windows.first { $0.isVisible && $0.identifier?.rawValue == "np.fullscreen.panel" } }
@@ -298,8 +300,7 @@ import NearpaneUI
             request["pressAXError"] = result.rawValue
             request["pressReturnedSuccess"] = result == .success
         }
-        let boundarySupport = output.appendingPathComponent("ordinary-boundary", isDirectory: true)
-        let boundary = PublicBoundaryAvoidance(support: boundarySupport)
+        let notebookKey = "nearpane-domain-" + BuiltinCatalog.memo
         var boundaryFinished = false
         var ordinaryStates: [[String: Any]] = []
         func observeOrdinaryEdges() async throws {
@@ -308,6 +309,7 @@ import NearpaneUI
             // performed by the production worker, never by this fixture.
             let visible = display.visibleFrame
             let desktopTop = NSScreen.screens.first?.frame.maxY ?? display.frame.maxY
+            let clearance = CGFloat(DesktopWorkArea.avoidanceClearance)
             let seeded = CGRect(x: visible.minX, y: desktopTop - visible.maxY,
                                 width: visible.width, height: visible.height)
             var position = seeded.origin, size = seeded.size
@@ -328,18 +330,23 @@ import NearpaneUI
             guard let baseline = browserState()?.frame else { throw Failure("Owned browser baseline is unavailable") }
             boundary.setEnabled(false)
             boundary.start(host: host)
+            refresh()
+            // The isolated worker receives geometry through the production
+            // DisplayPanels callbacks. The fixture only reads that committed
+            // result; it must not turn a resize preview into a reservation.
+            func readWorkArea() throws -> CGRect {
+                guard primary.window?.isVisible == true,
+                      let area = boundary.committedWorkArea(on: displayID) else {
+                    throw Failure("No ordinary reservation for the mounted sidebar")
+                }
+                return CGRect(x: area.x, y: area.y, width: area.width, height: area.height)
+            }
             for edge in [SurfaceEdge.left, .top, .bottom, .right] {
                 var next = host.panelPresentationSettings(on: displayID)
                 next.edge = edge
                 await host.setDisplaySettings(next, id: displayID)
-                let screens = SystemScreens.geometry()
-                guard let reservation = try PublicBoundaryPolicy.reservations(configuration: host.configuration, screens: screens)
-                    .first(where: { $0.displayID == displayID }) else {
-                    throw Failure("No actual ordinary reservation exists for " + edge.rawValue)
-                }
-                let work = reservation.ordinary
-                let allowed = CGRect(x: work.x, y: work.y, width: work.width, height: work.height)
-                boundary.configurationChanged(screens: screens)
+                refresh()
+                let allowed = try readWorkArea()
                 boundary.setEnabled(true)
                 try await wait("ordinary-avoid-" + edge.rawValue) {
                     boundary.enabled && boundary.managedCount > 0 && browserState().map {
@@ -360,10 +367,122 @@ import NearpaneUI
                 try require("real-browser-ordinary-" + edge.rawValue + "-avoids-reserved-edge",
                     recordFrame("original").map { near($0, baseline) } == true &&
                     recordFrame("applied").map { near($0, applied) } == true)
+                guard let panelFrame = primary.window?.frame else { throw Failure("Missing ordinary panel frame") }
+                let measuredClearance: CGFloat
+                switch edge {
+                case .left: measuredClearance = allowed.minX - panelFrame.maxX
+                case .right: measuredClearance = panelFrame.minX - allowed.maxX
+                case .top: measuredClearance = allowed.minY - (desktopTop - panelFrame.minY)
+                case .bottom: measuredClearance = desktopTop - panelFrame.maxY - allowed.maxY
+                }
+                try require("ordinary-" + edge.rawValue + "-reservation-keeps-inner-clearance",
+                    abs(measuredClearance - clearance) <= 1)
                 ordinaryStates.append(["edge": edge.rawValue, "original": NSStringFromRect(baseline),
                     "ordinaryWorkArea": NSStringFromRect(allowed), "applied": NSStringFromRect(applied),
+                    "panelFrame": NSStringFromRect(panelFrame), "clearance": measuredClearance,
+                    "expectedClearance": clearance,
                     "productionRecoveryRecord": records[0]])
                 receipt["ordinaryBoundary"] = ordinaryStates
+                if edge == .right, let sidebar = primary.window {
+                    // Keep the same managed window throughout. A fixed full-width
+                    // reservation, cumulative shrink or a stale release all fail.
+                    // The Dock can release vertical space after initial placement.
+                    // This fixture fills the width, but avoidance must not grow
+                    // the browser's original height to fill a taller work area.
+                    // Derive the expected frame independently of the AX worker.
+                    var targets = [String: [String: String]]()
+                    func expectedBrowser(in area: CGRect, phase: String) -> CGRect {
+                        let height = min(baseline.height, area.height)
+                        let y = min(max(baseline.minY, area.minY), area.maxY - height)
+                        let expected = CGRect(x: area.minX, y: y, width: area.width, height: height)
+                        targets[phase] = ["workArea": NSStringFromRect(area),
+                                          "expectedBrowser": NSStringFromRect(expected)]
+                        receipt["ordinaryRightTargets"] = targets
+                        return expected
+                    }
+                    await panels.toggleSidebarMinimization()
+                    try await wait("ordinary-notebook-minimized") {
+                        host.configuration.surfaceMinimized && panels.isSidebarMinimized &&
+                            ExperienceV24Acceptance.hasColumn([notebookKey], in: sidebar, folded: true)
+                    }
+                    let folded = try readWorkArea()
+                    let foldedBrowser = expectedBrowser(in: folded, phase: "folded")
+                    try await wait("ordinary-browser-reclaims-released-width") {
+                        browserState().map { !$0.fullscreen && near($0.frame, foldedBrowser) } == true
+                    }
+                    try require("ordinary-folded-reservation-matches-column",
+                        folded.width > allowed.width && abs(sidebar.frame.minX - folded.maxX - clearance) <= 1)
+                    try await ExperienceV24Acceptance.click(notebookKey, in: sidebar)
+                    try await wait("ordinary-notebook-expanded") {
+                        UnifiedWorkbenchAcceptance.visibleDomainIDs(in: sidebar) == [BuiltinCatalog.memo] &&
+                            ExperienceV24Acceptance.hasColumn([notebookKey], in: sidebar, folded: false)
+                    }
+                    let expanded = try readWorkArea()
+                    let expandedBrowser = expectedBrowser(in: expanded, phase: "expanded")
+                    try await wait("ordinary-browser-avoids-expanded-notebook") {
+                        browserState().map { !$0.fullscreen && near($0.frame, expandedBrowser) } == true
+                    }
+                    try require("ordinary-expanded-reservation-matches-workspace",
+                        expanded.width < folded.width && abs(sidebar.frame.minX - expanded.maxX - clearance) <= 1)
+                    try await ExperienceV24Acceptance.click(notebookKey, in: sidebar)
+                    try await wait("ordinary-notebook-refolded") {
+                        panels.isSidebarMinimized && ExperienceV24Acceptance.hasColumn([notebookKey], in: sidebar, folded: true)
+                    }
+                    try require("ordinary-refold-reservation-unchanged", try readWorkArea() == folded)
+                    try await wait("ordinary-browser-reclaims-same-width") {
+                        browserState().map { !$0.fullscreen && near($0.frame, foldedBrowser) } == true
+                    }
+                    await panels.toggleSidebarMinimization()
+                    try await wait("ordinary-notebook-restored") {
+                        !host.configuration.surfaceMinimized && abs(sidebar.frame.minX - allowed.maxX - clearance) <= 1
+                    }
+                    try require("ordinary-restore-reservation-unchanged", try readWorkArea() == allowed)
+                    try await wait("ordinary-browser-original-avoidance-restored") {
+                        browserState().map { !$0.fullscreen && near($0.frame, applied) } == true
+                    }
+                    let original = sidebar.frame
+                    let grip = CGPoint(x: original.minX + 2, y: original.midY)
+                    let wider = CGPoint(x: grip.x - 32, y: grip.y)
+                    try await ExperienceV23Acceptance.drag(in: sidebar, from: grip, to: wider, trackingPanel: true) {
+                        var samples = [[String: String]]()
+                        // Exercise repeated real presentation refreshes while
+                        // the native mouse gesture is still held. Neither the
+                        // committed area nor the browser may follow the preview.
+                        for _ in 0..<3 {
+                            await host.refreshDesktop(); refresh()
+                            let area = try readWorkArea()
+                            let current = browserState()
+                            samples.append(["preview": NSStringFromRect(sidebar.frame),
+                                "workArea": NSStringFromRect(area),
+                                "browser": current.map { NSStringFromRect($0.frame) } ?? "absent"])
+                            try require("ordinary-resize-preview-keeps-committed-work-area-\(samples.count)",
+                                CGEventSource.buttonState(.combinedSessionState, button: .left) &&
+                                abs(original.maxX - sidebar.frame.maxX) <= 1 &&
+                                abs(sidebar.frame.width - original.width - 32) <= 1 && near(area, allowed) &&
+                                current.map { !$0.fullscreen && near($0.frame, applied) } == true && focusRetained())
+                        }
+                        receipt["heldResize"] = ["initial": NSStringFromRect(original),
+                            "held": NSStringFromRect(sidebar.frame), "samples": samples]
+                    }
+                    try await wait("ordinary-resize-committed") {
+                        guard let area = try? readWorkArea() else { return false }
+                        let target = expectedBrowser(in: area, phase: "released")
+                        return abs(sidebar.frame.width - original.width - 32) <= 1 &&
+                            abs(allowed.width - area.width - 32) <= 1 &&
+                            browserState().map { !$0.fullscreen && near($0.frame, target) } == true
+                    }
+                    receipt["releasedResize"] = ["panel": NSStringFromRect(sidebar.frame),
+                        "workArea": NSStringFromRect(try readWorkArea()),
+                        "browser": browserState().map { NSStringFromRect($0.frame) } ?? "absent"]
+                    try require("ordinary-browser-resizes-after-mouse-up", !CGEventSource.buttonState(.combinedSessionState, button: .left) && focusRetained())
+                    try await ExperienceV23Acceptance.drag(in: sidebar, from: wider, to: grip, trackingPanel: true)
+                    try await wait("ordinary-grip-restored") { near(sidebar.frame, original) }
+                    let reset = try readWorkArea()
+                    try await wait("ordinary-browser-returns-after-drag") {
+                        browserState().map { near($0.frame, applied) } == true
+                    }
+                    try require("ordinary-resize-does-not-compound", near(reset, allowed) && focusRetained())
+                }
                 boundary.setEnabled(false)
                 try await wait("ordinary-restore-" + edge.rawValue) {
                     !boundary.enabled && boundary.pendingRecoveryCount == 0 && boundary.managedCount == 0 &&
@@ -389,6 +508,7 @@ import NearpaneUI
             for preference in host.registry.preferences { _ = await host.handle(.setEnabled(preference.id, preference.id == BuiltinCatalog.memo)) }
             var settings = host.panelPresentationSettings(on: displayID)
             settings.edge = .right; settings.fullscreenTools.enabled = true; settings.fullscreenTools.corner = .topRight
+            settings.fullscreenTools.verticalFraction = nil
             await host.setDisplaySettings(settings, id: displayID)
             mainWindow.orderOut(nil)
             _ = browser.activate(options: .activateIgnoringOtherApps)
@@ -398,25 +518,47 @@ import NearpaneUI
             try await observeOrdinaryEdges()
             try await requestNativeFullscreen(true)
             try await wait("compact-rail") { ownsNativePresentation() && browserState()?.fullscreen == true && panel().map {
-                UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: $0) } == true }
+                panels.isSidebarMinimized && $0.isOnActiveSpace &&
+                    ExperienceV24Acceptance.hasColumn([notebookKey], in: $0, folded: true) } == true }
             try require("browser-reached-native-fullscreen", ownsNativePresentation() && browserState()?.fullscreen == true)
             guard let surface = panel(), let initialFull = browserState()?.frame else { throw Failure("No live browser rail") }
             let railNumber = surface.windowNumber
-            let control = UnifiedWorkbenchAcceptance.nativeControlFrame("nearpane-open-panel", in: surface)
-            try require("44-by-82-rail-and-32pt-hit-target", abs(surface.frame.width - 44) <= 0.5 && abs(surface.frame.height - 82) <= 0.5 &&
-                control.map { abs($0.width - 32) <= 1 && abs($0.height - 32) <= 1 && surface.frame.contains($0) } == true)
+            let initialRail = surface.frame
+            try require("68pt-column-with-full-size-notebook-button", panels.isSidebarMinimized &&
+                ExperienceV24Acceptance.hasColumn([notebookKey], in: surface, folded: true))
             try require("rail-is-actually-onscreen-and-keeps-browser-focus", surface.isOnActiveSpace && focusRetained() &&
                 primary.window?.isVisible != true && NSApp.windows.filter { $0.isVisible && $0.identifier?.rawValue == "np.fullscreen.panel" }.count == 1)
-            try await ExperienceV24Acceptance.click("nearpane-open-panel", in: surface)
-            try await wait("expanded") { panel() === surface && UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.workspace", in: surface) }
-            try require("real-rail-input-expands-the-same-surface", surface.windowNumber == railNumber && focusRetained())
-            try await UnifiedWorkbenchAcceptance.selectDomain(BuiltinCatalog.memo, in: surface)
+            let grip = CGPoint(x: initialRail.maxX - 3, y: initialRail.midY)
+            let lowered = CGPoint(x: grip.x, y: grip.y - 86)
+            try await ExperienceV23Acceptance.drag(in: surface, from: grip, to: lowered, trackingPanel: true)
+            try await wait("fullscreen-position-stored") {
+                host.panelPresentationSettings(on: displayID).fullscreenTools.verticalFraction != nil &&
+                    abs(initialRail.maxY - surface.frame.maxY - 86) <= 1
+            }
+            let rail = surface.frame
+            guard let loweredFraction = host.panelPresentationSettings(on: displayID).fullscreenTools.verticalFraction
+            else { throw Failure("The browser rail drag was not persisted") }
+            receipt["draggedColumn"] = ["initial": NSStringFromRect(initialRail), "moved": NSStringFromRect(rail)]
+            try require("real-fullscreen-drag-keeps-side-and-focus",
+                panel() === surface && surface.windowNumber == railNumber && focusRetained() &&
+                abs(initialRail.maxX - rail.maxX) <= 1 && browserState().map { near($0.frame, initialFull) } == true)
+            // One physical press 21 pt off centre, inside the draggable
+            // padding of the real notebook key. Closing still uses the centre.
+            try await ExperienceV24Acceptance.click(notebookKey, in: surface, inKeyPadding: true, requireTopmost: true)
+            try await wait("expanded") {
+                panel() === surface && !panels.isSidebarMinimized &&
+                    surface.isOnActiveSpace && UnifiedWorkbenchAcceptance.visibleDomainIDs(in: surface) == [BuiltinCatalog.memo] &&
+                    ExperienceV24Acceptance.hasColumn([notebookKey], in: surface, folded: false)
+            }
+            try require("real-rail-padding-tap-expands-the-same-surface", surface.windowNumber == railNumber && focusRetained() &&
+                abs(surface.frame.maxX - rail.maxX) <= 0.5 && abs(surface.frame.maxY - rail.maxY) <= 0.5 &&
+                browserState().map { $0.fullscreen && near($0.frame, initialFull) } == true)
             func notebookViewportReachable() -> Bool {
                 guard let editor = UnifiedWorkbenchAcceptance.nativeTextEditor("quick-notes-editor", in: surface),
                       let viewport = editor.enclosingScrollView, viewport.window === surface,
                       !viewport.isHiddenOrHasHiddenAncestor else { return false }
                 let frame = surface.convertToScreen(viewport.convert(viewport.bounds, to: nil))
-                return frame.width > 20 && frame.height > 20 &&
+                return frame.width > 20 && frame.height > 20 && frame.maxX <= rail.minX &&
                     surface.frame.insetBy(dx: -0.5, dy: -0.5).contains(frame)
             }
             // Observe the embedded editor after the queued native refit. This
@@ -428,14 +570,29 @@ import NearpaneUI
             try require("real-notebook-button-selects-the-only-domain",
                 UnifiedWorkbenchAcceptance.visibleDomainIDs(in: surface) == [BuiltinCatalog.memo] &&
                 notebookViewportReachable() && focusRetained())
-            try await ExperienceV24Acceptance.click("np.fullscreen.close", in: surface)
-            try await wait("collapsed") { panel() === surface && UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: surface) }
+            func restoredColumn() -> Bool {
+                panel() === surface && panels.isSidebarMinimized && surface.frame == rail &&
+                    surface.isOnActiveSpace &&
+                    ExperienceV24Acceptance.hasColumn([notebookKey], in: surface, folded: true)
+            }
+            try await ExperienceV24Acceptance.click(notebookKey, in: surface)
+            try await wait("collapsed", restoredColumn)
             try require("real-close-input-restores-the-same-rail", surface.windowNumber == railNumber && panels.isSidebarMinimized && focusRetained())
             await panels.toggleSidebarMinimization()
-            try await wait("menu-expanded") { panel() === surface && !panels.isSidebarMinimized }
+            try await wait("menu-expanded") { panel() === surface && !panels.isSidebarMinimized && notebookViewportReachable() }
             await panels.toggleSidebarMinimization()
-            try await wait("menu-collapsed") { panel() === surface && panels.isSidebarMinimized }
+            try await wait("menu-collapsed", restoredColumn)
             try require("menu-actions-reuse-panel-without-resizing-browser", surface.windowNumber == railNumber && focusRetained() &&
+                browserState().map { $0.fullscreen && near($0.frame, initialFull) } == true)
+            try await ExperienceV23Acceptance.drag(in: surface, from: lowered, to: grip, trackingPanel: true)
+            try await wait("fullscreen-drag-back") {
+                // Automatic placement leaves room for browser chrome. Dragging
+                // back restores the observed origin, which need not be the top.
+                guard let saved = host.panelPresentationSettings(on: displayID).fullscreenTools.verticalFraction
+                else { return false }
+                return saved >= 0 && saved < loweredFraction && near(surface.frame, initialRail)
+            }
+            try require("real-drag-back-keeps-the-browser-fullscreen", panel() === surface && focusRetained() &&
                 browserState().map { $0.fullscreen && near($0.frame, initialFull) } == true)
             try await requestNativeFullscreen(false)
             try await wait("ordinary-return") { if case .ordinary = observation() { return browserState()?.fullscreen == false && panel() == nil && primary.window?.isVisible == true }; return false }
