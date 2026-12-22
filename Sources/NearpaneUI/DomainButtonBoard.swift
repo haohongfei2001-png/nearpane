@@ -280,14 +280,8 @@ private struct DomainButtons: View {
                 return
             }
             if manifest.id == BuiltinCatalog.screenshots {
-                #if canImport(NearpaneTray)
-                if selection.manuallySelected, selection.activeModuleID == manifest.id,
-                   let tray = modules?.tray, tray.connected, !tray.captureSessionActive {
-                    tray.endBoardCapture()
-                    selection.closeDomain()
-                    return
-                }
-                #endif
+                // Cancel leaves the tray open. Its separate collapse control
+                // closes it, so the camera always starts the saved mode.
                 host.usage.used(.screenshot)
             } else if selection.activeModuleID != manifest.id {
                 if manifest.id == BuiltinCatalog.memo { host.usage.used(.notebook) }
@@ -433,7 +427,8 @@ private struct DomainKeyFinish: ButtonStyle {
             .overlay {
                 if isDot {
                     WorkbenchGlyph(.dot, selected: selected).allowsHitTesting(false)
-                        .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+                        .foregroundStyle(Color(nsColor: SidebarTextColor.primary)
+                            .opacity(selected || hovered || down || edge ? 1 : 0.73))
                 }
             }.background {
             Capsule().fill(fill)
@@ -442,7 +437,10 @@ private struct DomainKeyFinish: ButtonStyle {
                         Capsule().strokeBorder(Color.primary.opacity(0.76), lineWidth: 1.5)
                     }
                 }
-                .frame(width: 58, height: 42)
+                // SwiftUI unions visible decoration into the button's AX frame.
+                // Inherit the key width so hovering never moves the hit boundary.
+                .frame(height: 42)
+                .accessibilityHidden(true)
                 .scaleEffect(down && !reduceMotion ? 0.94 : 1)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)

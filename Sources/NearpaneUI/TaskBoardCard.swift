@@ -53,8 +53,10 @@ struct TaskBoardCard: View {
         GeometryReader { bounds in
             // Preserve a complete 28 pt task and the add/undo controls even
             // in the smallest work area. Trim empty paper before content.
-            board.padding(.horizontal, 17)
-                .padding(.vertical, max(0, min(12, (bounds.size.height - 68) / 2)))
+            let margin = max(0, (bounds.size.height - 70) / 2)
+            board.padding(.horizontal, 13)
+                .padding(.top, min(5, margin))
+                .padding(.bottom, min(9, margin))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityElement(children: .contain)
@@ -85,7 +87,7 @@ struct TaskBoardCard: View {
                 GeometryReader { geometry in
                     ScrollViewReader { reader in
                         ScrollView {
-                            LazyVStack(alignment: .leading, spacing: 6) {
+                            LazyVStack(alignment: .leading, spacing: 0) {
                                 ForEach(current) { task in
                                     TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width,
                                         focusRequest: addedTaskID == task.id ? addRevision : 0,
@@ -184,7 +186,7 @@ struct TaskBoardRow: View {
         HStack(alignment: .top, spacing: 6) {
             NativeActionButton(symbol: task.isCompleted ? "checkmark.circle.fill" : "circle",
                 label: task.isCompleted ? "取消完成" : "完成待办",
-                identifier: "task-board-toggle-" + task.id.uuidString, symbolSize: isSidebar ? 16 : 18,
+                identifier: "task-board-toggle-" + task.id.uuidString, symbolSize: isSidebar ? 17 : 18,
                 windowAction: toggleCompletion)
                 .frame(width: 24, height: 28)
                 .disabled(task.isEmpty)
@@ -205,7 +207,8 @@ struct TaskBoardRow: View {
                 },
                 revision: notebook.taskRevision, session: editorSession,
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
-                .frame(height: layout.height)
+                .frame(height: layout.height, alignment: .top)
+                .offset(y: isSidebar ? 2 : 0)
             NativeActionButton(symbol: "trash", label: "删除待办",
                 identifier: "task-board-delete-" + task.id.uuidString, symbolSize: 12,
                 windowAction: { window in
@@ -222,11 +225,12 @@ struct TaskBoardRow: View {
                 .opacity(hover || accessibilityEnabled || contrast == .increased ? 1 : 0)
                 .allowsHitTesting(hover || accessibilityEnabled || contrast == .increased)
         }
-        .padding(.vertical, isSidebar ? 3 : compact ? 6 : 12)
+        .padding(.vertical, isSidebar ? 7 : compact ? 6 : 12)
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .overlay(alignment: .bottom) {
-            Divider().opacity(0.36).allowsHitTesting(false)
+            Divider().opacity(0.36).padding(.horizontal, isSidebar ? 3 : 0)
+                .allowsHitTesting(false)
         }
         .overlay(alignment: .bottomTrailing) {
             if layout.overflows && !task.isEmpty {

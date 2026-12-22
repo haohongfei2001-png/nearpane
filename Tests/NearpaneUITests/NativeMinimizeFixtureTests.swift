@@ -86,8 +86,17 @@ import Testing
             }
             let line = buffer.prefix(while: { $0 != 10 }); let raw = try JSONSerialization.jsonObject(with: line)
             buffer.removeFirst(line.count + 1)
-            guard let json = raw as? [String:Any], json["nonce"] as? String == nonce, json["phase"] as? String == name else { throw Refusal("fixturePhase-" + name) }
-            timeline.append(json); try checkpoint(name); return json
+            guard let json = raw as? [String:Any], json["nonce"] as? String == nonce,
+                  let phase = json["phase"] as? String else { throw Refusal("fixturePhase-" + name) }
+            // Keep a matching owner's terminal receipt even when a transition failed.
+            timeline.append(json)
+            guard phase == name else {
+                if name == "minimized", phase == "closed", json["miniSeen"] as? Bool == false {
+                    throw Refusal("fixtureClosedWithoutMinimizing")
+                }
+                throw Refusal("fixturePhase-" + name)
+            }
+            try checkpoint(name); return json
         }
         do {
             try verifyFixture(app)

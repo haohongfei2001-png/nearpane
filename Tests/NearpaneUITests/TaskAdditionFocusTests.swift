@@ -321,8 +321,10 @@ struct TaskAdditionFocusTests {
         for (id, body) in added { #expect(reopened.record(id)?.body == body) }
     }
 
-    @Test(arguments: [false, true])
-    func taskFocusSurvivesOneRefusedTransitionUnlessUserMovedOn(moveOn: Bool) async throws {
+    enum Destination: Sendable { case original, peer, otherWindow }
+
+    @Test(arguments: [Destination.original, .peer, .otherWindow])
+    func taskFocusSurvivesOneRefusedTransitionUnlessUserMovedOn(destination: Destination) async throws {
         _ = NSApplication.shared
         let panel = try #require(makePanel(size: CGSize(width: 400, height: 200)) as? TaskFocusPanel)
         defer { panel.close() }
@@ -345,15 +347,26 @@ struct TaskAdditionFocusTests {
         let target = try #require(editor(in: host, id: "task-handoff"))
         try #require(panel.makeFirstResponder(previous))
         panel.refuseOnce = target
+        let other = makePanel(size: panel.frame.size)
+        defer { other.close() }
         panel.afterRefusal = { [weak panel] in
-            if moveOn { panel?.makeFirstResponder(peer) }
+            switch destination {
+            case .original: break
+            case .peer: _ = panel?.makeFirstResponder(peer)
+            case .otherWindow: other.makeKeyAndOrderFront(nil)
+            }
         }
         host.rootView = content(1)
         try await settle(host) { panel.refuseOnce == nil }
         await nextMainTurn()
         await nextMainTurn()
-        try #require(panel.firstResponder === (moveOn ? peer : target))
-        if !moveOn {
+        if destination == .otherWindow {
+            #expect(other.isKeyWindow)
+            #expect(panel.firstResponder === previous)
+        } else {
+            try #require(panel.firstResponder === (destination == .peer ? peer : target))
+        }
+        if destination == .original {
             target.setMarkedText("ni", selectedRange: NSRange(location: 2, length: 0),
                                  replacementRange: NSRange(location: NSNotFound, length: 0))
             #expect(text.isEmpty)

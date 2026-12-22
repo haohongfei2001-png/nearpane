@@ -229,7 +229,7 @@ enum SettingsModuleLifecycleAcceptance {
             }
             if id == BuiltinCatalog.screenshots, selectedScreenshot == nil {
                 selectedScreenshot = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window).flatMap { row in
-                    row["role"] as? String == "AXStaticText" ? ["label", "title", "value"].compactMap { row[$0] as? String } : []
+                    ["AXHeading", "AXStaticText"].contains(row["role"] as? String ?? "") ? ["label", "title", "value"].compactMap { row[$0] as? String } : []
                 }.first { $0.hasPrefix("截图 ") }
             }
             try require("warehouse-open-" + id, has(content))
@@ -524,7 +524,9 @@ enum SettingsModuleLifecycleAcceptance {
         guard controls.allSatisfy({ $0.count == 1 && $0[0]["visible"] as? Bool == true }),
               let opener = UnifiedWorkbenchAcceptance.nativeControlFrame(identifiers[0], in: window, roles: roles),
               let toggle = UnifiedWorkbenchAcceptance.nativeControlFrame(identifiers[1], in: window, roles: roles) else { return nil }
-        let otherOpeners = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: window).compactMap { node -> NSRect? in
+        let nodes = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: window)
+        let cards = nodes.filter { $0.identifier == "module-card-" + id }.compactMap { $0.frame }
+        let otherOpeners = nodes.compactMap { node -> NSRect? in
             node.identifier.hasPrefix("module-open-") && node.identifier != identifiers[0] ? node.frame : nil
         }
         var pending = [content]
@@ -537,7 +539,9 @@ enum SettingsModuleLifecycleAcceptance {
             guard frame.width > 1, frame.height > 1, frame.width.isFinite, frame.height.isFinite else { continue }
             views.append((view, frame))
         }
-        guard let row = views.map({ $0.frame }).filter({ frame in
+        // A SwiftUI grid tile need not have a dedicated NSView. Its semantic
+        // group must still enclose both real controls and no adjacent opener.
+        guard let row = (cards + views.map({ $0.frame })).filter({ frame in
             frame.contains(opener) && frame.contains(toggle)
                 && !otherOpeners.contains { frame.contains(NSPoint(x: $0.midX, y: $0.midY)) }
         }).min(by: { $0.width * $0.height < $1.width * $1.height }) else { return nil }

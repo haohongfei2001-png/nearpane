@@ -37,6 +37,7 @@ struct NotebookLibraryView: View {
     @ViewState private var searchNavigation = SearchNavigation.inactive
     @ViewState private var taskFilter = TaskFilter.all
     @ViewState private var taskScrollID: UUID?
+    @ViewState private var taskViewportRevision: UInt64 = 0
     @ViewState private var addedTaskID: UUID?
     @ViewState private var editingTaskID: UUID?
     @ViewState private var newTaskID: UUID?
@@ -426,8 +427,11 @@ struct NotebookLibraryView: View {
             }.frame(height: compact ? 56 : 88)
             HStack(spacing: 8) {
                 Picker("待办状态", selection: Binding(get: { taskFilter }, set: {
+                    guard taskFilter != $0 else { return }
                     taskFilter = $0
+                    taskViewportRevision &+= 1
                     taskScrollID = nil
+                    targetBlockID = nil
                 })) {
                     ForEach(TaskFilter.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
@@ -512,6 +516,10 @@ struct NotebookLibraryView: View {
                     }
                     .scrollIndicators(.never)
                     .scrollPosition(id: $taskScrollID, anchor: .top)
+                    // A nil scroll target leaves the old clip origin intact.
+                    // Only a different status needs a new viewport. Query changes
+                    // and returning to an archive still use the saved row ID.
+                    .id(taskViewportRevision)
                     .onAppear {
                         DispatchQueue.main.async {
                             if taskScrollID == nil { scrollToSelection(proxy) }

@@ -266,7 +266,10 @@ struct SurfaceGlassRendering: View {
                 // A single even veil, keeping the user's transparency endpoints intact.
                 let alpha = appearance.washes.reduce(0, +) / Double(appearance.washes.count)
                 let veil = dark ? appearance.tint : Color(red: 0.986, green: 0.99, blue: 1)
-                shape.fill(veil.opacity(dark ? alpha : alpha + (1 - alpha) * 0.56 * edgeStrength))
+                // The controls have a thinner base wash. Equalize the two
+                // surfaces on colored desktops without adding a glossy rim.
+                let diffusion = role == .controls ? 0.68 : 0.56
+                shape.fill(veil.opacity(dark ? alpha : alpha + (1 - alpha) * diffusion * edgeStrength))
             } else {
                 shape.fill(appearance.tint.opacity(appearance.opacity))
             }

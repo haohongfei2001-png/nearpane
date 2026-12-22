@@ -462,14 +462,20 @@ struct NotebookTextEditor: NSViewRepresentable {
             guard pendingFocusRequest, let panel = window else { return }
             let generation = requestGeneration
             weak var previous = panel.firstResponder
+            // A non-key sidebar can start an explicit edit. Once the request
+            // is queued, a newly chosen key window supersedes it.
+            weak var initialKeyWindow = NSApp.keyWindow
+            let startedKey = panel.isKeyWindow
             // An attachment and an update can both enqueue work. Only the latest
             // request may run, and a later explicit focus change takes priority.
             func attempt(retry: Bool) {
-                DispatchQueue.main.async { [weak self, weak panel, weak previous] in
+                DispatchQueue.main.async { [weak self, weak panel, weak previous, weak initialKeyWindow] in
                     guard let self, let panel, self.requestGeneration == generation,
                           self.pendingFocusRequest, self.window === panel,
                           let owner = self.delegate as? Coordinator else { return }
-                    guard panel.attachedSheet == nil,
+                    let stillRequested = panel.isKeyWindow ||
+                        (!startedKey && NSApp.keyWindow === initialKeyWindow)
+                    guard stillRequested, panel.attachedSheet == nil,
                           panel.firstResponder === previous || panel.firstResponder === panel ||
                           panel.firstResponder === self || panel.firstResponder == nil else {
                         self.pendingFocusRequest = false

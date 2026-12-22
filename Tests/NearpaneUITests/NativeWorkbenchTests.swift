@@ -1,4 +1,5 @@
 import AppKit
+@preconcurrency import ScreenCaptureKit
 import SwiftUI
 import Testing
 import NearpaneCore
@@ -13,7 +14,8 @@ import CryptoKit
 #endif
 @testable import NearpaneUI
 
-/// Off-screen fixtures. No system capture, activation, real notebook or music session.
+/// Off-screen by default. A local opt-in renders only two owned test windows.
+/// Never activate the app or use a real notebook or music session.
 @MainActor @Suite(.serialized)
 struct NativeWorkbenchTests {
     private func mounted<V: View>(_ content: V, size: CGSize, dark: Bool = false) async throws -> (NSPanel, NSHostingView<AnyView>) {
@@ -187,6 +189,43 @@ struct NativeWorkbenchTests {
     }
     #endif
 
+    private func composite(_ window: NSPanel, to file: URL) async throws {
+        let screen = try #require(NSScreen.screens.first)
+        let rect = NSRect(origin: CGPoint(x: screen.visibleFrame.maxX - window.frame.width - 16,
+                                          y: screen.visibleFrame.minY + 16), size: window.frame.size)
+        let backing = NSPanel(contentRect: rect, styleMask: [.borderless, .nonactivatingPanel],
+                              backing: .buffered, defer: false)
+        backing.isReleasedWhenClosed = false
+        defer { window.orderOut(nil); backing.close() }
+        backing.contentView = NSHostingView(rootView: LinearGradient(stops: [
+            .init(color: Color(red: 0.46, green: 0.61, blue: 0.81), location: 0.29),
+            .init(color: Color(red: 0.97, green: 0.89, blue: 0.9), location: 0.30),
+            .init(color: Color(red: 0.97, green: 0.89, blue: 0.9), location: 0.74),
+            .init(color: Color(red: 0.32, green: 0.35, blue: 0.58), location: 0.75)
+        ], startPoint: UnitPoint(x: 0.36, y: 0), endPoint: UnitPoint(x: 0.55, y: 1)))
+        for panel in [backing, window] {
+            panel.setFrame(rect, display: true)
+            panel.hasShadow = false
+            panel.ignoresMouseEvents = true
+            panel.hidesOnDeactivate = false
+            panel.orderFrontRegardless()
+        }
+        try await Task.sleep(for: .milliseconds(260))
+        let content = try await SCShareableContent.currentProcess
+        let display = try #require(content.displays.first { $0.displayID == CGMainDisplayID() })
+        let owned = content.windows.filter { [backing.windowNumber, window.windowNumber].contains(Int($0.windowID)) }
+        try #require(owned.count == 2)
+        let filter = SCContentFilter(display: display, including: owned)
+        let config = SCStreamConfiguration()
+        config.showsCursor = false
+        config.width = Int(rect.width * 2)
+        config.height = Int(rect.height * 2)
+        config.sourceRect = owned[0].frame.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
+        let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        let data = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+        try data.write(to: file, options: .withoutOverwriting)
+    }
+
     @Test func retainedWorkspace() async throws {
         let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("workbench-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -321,15 +360,20 @@ struct NativeWorkbenchTests {
                            height: column ? 214 : WorkbenchViewport.columnWidth)
             }
             let panel = content.frame(width: 240, height: height).surfaceCard(width: 240, settings: .init(), moduleID: id)
+            let directory = ProcessInfo.processInfo.environment["NEARPANE_LIVE_WORKBENCH_DIR"]
             let layout = Group {
                 if column { HStack(spacing: 8) { panel; board } }
                 else { VStack(spacing: 8) { board; panel } }
-            }.padding(14).background(Color(nsColor: .windowBackgroundColor))
+            }.padding(14).background(directory == nil ? Color(nsColor: .windowBackgroundColor) : Color.clear)
             let (window, surface) = try await mounted(layout, size: CGSize(
                 width: column ? 276 + WorkbenchViewport.columnWidth : 268, height: column ? 242 : 104 + height))
             defer { window.close() }
             try await Task.sleep(for: .milliseconds(200))
-            _ = try bitmap(surface, name: "work-" + name)
+            if let directory {
+                try await composite(window, to: URL(fileURLWithPath: directory).appendingPathComponent(name + ".png"))
+            } else {
+                _ = try bitmap(surface, name: "work-" + name)
+            }
         }
         try await sample("buttons", BuiltinCatalog.tasks, 176, AnyView(TaskBoardCard(notebook: notebook)))
         try await sample("four", BuiltinCatalog.tasks, 176, AnyView(TaskBoardCard(notebook: notebook)), fourth: true)

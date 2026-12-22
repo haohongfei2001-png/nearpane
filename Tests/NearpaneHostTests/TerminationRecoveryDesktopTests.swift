@@ -1,4 +1,5 @@
 import AppKit
+@preconcurrency import ScreenCaptureKit
 import Foundation
 import Testing
 @testable import NearpaneHost
@@ -86,7 +87,16 @@ struct TerminationRecoveryDesktopTests {
                 _ = await wait(seconds: 3) {
                     (try? visibleControls(panel, fixture: fixture, controls: [keep, panel.retryButton])) != nil
                 }
-                let sample = try visibleControls(panel, fixture: fixture, controls: [keep, panel.retryButton])
+                let controls = [keep, panel.retryButton]
+                var verified: [String: [Int]] = [:]
+                if (try? visibleControls(panel, fixture: fixture, controls: controls)) == nil,
+                   #available(macOS 26.0, *), CGPreflightScreenCaptureAccess() {
+                    for control in controls {
+                        let ids = try await verifyPixels(control, panel: panel, fixture: fixture)
+                        verified[control.accessibilityIdentifier()] = ids
+                    }
+                }
+                let sample = try visibleControls(panel, fixture: fixture, controls: controls, verified: verified)
                 try require(fixture.frame == fullscreenFrame, "Presenting recovery changed the fullscreen fixture frame")
                 samples.append(["action": action, "observation": sample])
                 receipt["samples"] = samples
@@ -160,7 +170,60 @@ struct TerminationRecoveryDesktopTests {
     }
     private func values(_ rect: CGRect) -> [Double] { [rect.minX, rect.minY, rect.width, rect.height].map(Double.init) }
 
-    private func visibleControls(_ panel: WindowRecoveryPanel, fixture: NSWindow, controls: [NSButton]) throws -> [String: Any] {
+    /// Some click-through system overlays span the display. Never assume they
+    /// are transparent. Compare only the owned button rectangle with a render
+    /// restricted to our two windows. No pixels are stored in the receipt.
+    @available(macOS 26.0, *)
+    private func verifyPixels(_ control: NSButton, panel: NSWindow, fixture: NSWindow) async throws -> [Int] {
+        let screen = try #require(panel.screen)
+        let top = try #require(NSScreen.screens.first?.frame.maxY)
+        let area = panel.convertToScreen(control.convert(control.bounds, to: nil))
+        let crop = CGRect(x: area.minX, y: top - area.maxY, width: area.width, height: area.height)
+        let rows = windowRows()
+        let index = try #require(rows.firstIndex { number($0) == panel.windowNumber })
+        let front = rows.prefix(index).filter { bounds($0)?.intersects(crop) == true }
+        guard !front.isEmpty else { return [] }
+        try require(front.allSatisfy { ($0[kCGWindowLayer as String] as? Int ?? 0) > 0 },
+                    "An ordinary window intersects the test control")
+        for x in [area.minX + 5, area.midX, area.maxX - 5] {
+            for y in [area.minY + 5, area.midY, area.maxY - 5] {
+                try require(NSWindow.windowNumber(at: CGPoint(x: x, y: y), belowWindowWithWindowNumber: 0)
+                            == panel.windowNumber, "Another window intercepts the button")
+            }
+        }
+        let content = try await SCShareableContent.currentProcess
+        let display = try #require(content.displays.first { $0.frame.contains(crop) })
+        let owned = content.windows.filter { [panel.windowNumber, fixture.windowNumber].contains(Int($0.windowID)) }
+        try require(owned.count == 2, "Both fixture windows must be published")
+        let filter = SCContentFilter(display: display, including: owned)
+        let config = SCStreamConfiguration()
+        config.width = Int(area.width * screen.backingScaleFactor)
+        config.height = Int(area.height * screen.backingScaleFactor)
+        config.showsCursor = false
+        config.sourceRect = crop.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
+        let expected = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        let actual = try await SCScreenshotManager.captureImage(in: crop)
+        func pixels(_ image: CGImage) throws -> [UInt8] {
+            try require(image.width == config.width && image.height == config.height, "Unexpected pixel dimensions")
+            var data = [UInt8](repeating: 0, count: image.width * image.height * 4)
+            try data.withUnsafeMutableBytes { bytes in
+                let ctx = try #require(CGContext(data: bytes.baseAddress, width: image.width, height: image.height,
+                    bitsPerComponent: 8, bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                ctx.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            }
+            return data
+        }
+        let a = try pixels(expected), b = try pixels(actual)
+        let maxDelta = zip(a, b).map { abs(Int($0) - Int($1)) }.max() ?? 255
+        let red = stride(from: 0, to: a.count, by: 4).map { Int(a[$0]) }
+        let range = (red.max() ?? 0) - (red.min() ?? 0)
+        try require(range > 40 && maxDelta <= 3, "Control pixel comparison failed. range=\(range), maxDelta=\(maxDelta)")
+        return front.map(number)
+    }
+
+    private func visibleControls(_ panel: WindowRecoveryPanel, fixture: NSWindow, controls: [NSButton],
+                                 verified: [String: [Int]] = [:]) throws -> [String: Any] {
         let rows = windowRows(), pid = ProcessInfo.processInfo.processIdentifier
         let index = try #require(rows.firstIndex { number($0) == panel.windowNumber && ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid })
         let panelFrame = try #require(bounds(rows[index]))
@@ -176,9 +239,12 @@ struct TerminationRecoveryDesktopTests {
             let blockers = rows.prefix(index).filter { bounds($0)?.intersects(rect) == true }
             let fitted = control.window === panel && !control.isHiddenOrHasHiddenAncestor && control.isEnabled
                 && !rect.isEmpty && panelFrame.contains(rect) && control.visibleRect.contains(control.bounds)
-            try require(fitted && blockers.isEmpty, "Recovery control is clipped, disabled or covered in the actual window stack. fitted=\(fitted) rect=\(rect) frame=\(panelFrame) visible=\(control.visibleRect) bounds=\(control.bounds) blockers=\(blockers.map { ($0[kCGWindowLayer as String] as? Int) ?? -1 })")
+            let hit = NSWindow.windowNumber(at: CGPoint(x: screenRect.midX, y: screenRect.midY),
+                                             belowWindowWithWindowNumber: 0) == panel.windowNumber
+            let clear = blockers.isEmpty || verified[control.accessibilityIdentifier()] == blockers.map(number)
+            try require(fitted && hit && clear, "Recovery control is clipped, disabled or covered in the actual window stack. fitted=\(fitted) hit=\(hit) rect=\(rect) frame=\(panelFrame) visible=\(control.visibleRect) bounds=\(control.bounds) blockers=\(blockers.map { ($0[kCGWindowLayer as String] as? Int) ?? -1 })")
             observations.append(["identifier": control.accessibilityIdentifier(), "bounds": values(rect),
-                                 "fullyVisible": fitted, "windowsInFrontIntersectingControl": blockers.count])
+                                 "fullyVisible": fitted, "hitWindow": hit, "pixelsVerified": !blockers.isEmpty && clear, "windowsInFrontIntersectingControl": blockers.count])
         }
         return ["panelWindow": panel.windowNumber, "panelBounds": values(panelFrame), "fixtureWindow": fixture.windowNumber,
                 "fixtureBounds": values(fixtureFrame), "sameActiveSpace": true, "controls": observations]

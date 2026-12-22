@@ -53,7 +53,8 @@ def main() -> int:
         binary = app / "Contents/MacOS/NearpaneHost"
         receipt["fixtureExecutableSHA256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
         receipt["fixtureBundleID"] = "com.holdsnow.nearpane.alpha"
-        env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(repo))
+        env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(repo),
+                   NEARPANE_WORKBENCH_EXPERIENCE=session_id)
         for mode, name, timeout in [
             ("--native-acceptance-prepare", "native-prepare.log", 45),
             ("--native-settings-readback", "native-workbench.log", 180),

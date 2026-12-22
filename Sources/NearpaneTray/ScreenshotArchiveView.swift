@@ -848,6 +848,7 @@ struct ScreenshotArchiveGridSnapshot {
             Text("截图 \(entry.record.sequence)")
                 .font(.system(size: readOnly ? 15 : 20, weight: .semibold))
                 .lineLimit(1).accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("screenshot-detail-title-" + entry.id.uuidString)
             Spacer(minLength: 2)
             if hasNewCaptures {
                 Button("查看新截图") {

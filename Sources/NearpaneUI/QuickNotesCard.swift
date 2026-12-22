@@ -4,8 +4,8 @@ import NearpaneCore
 
 private enum QuickNotesMetrics {
     static let inset = 19.0
-    static let bodySize: CGFloat = 15
-    static let bodySpacing: CGFloat = 6
+    static let bodySize: CGFloat = 14
+    static let bodySpacing: CGFloat = 7
 
     static func textHeight(_ body: String, width: Double, size: CGFloat, spacing: CGFloat) -> Double {
         let paragraph = NSMutableParagraphStyle()
@@ -29,7 +29,7 @@ extension SidebarNotebook {
     /// The editor and overflow cue must use the same type size. On narrow
     /// sidebars leave enough room for short Chinese phrases before wrapping.
     static func taskFontSize(width: CGFloat, isSidebar: Bool, compact: Bool) -> CGFloat {
-        if isSidebar { return width < 128 ? 13 : 14 }
+        if isSidebar { return width < 128 ? 13 : 13.5 }
         return compact ? 13 : 15
     }
 

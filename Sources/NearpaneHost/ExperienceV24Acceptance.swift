@@ -1391,7 +1391,7 @@ import RiftletCapture
 
     static func click(_ identifier: String, in window: NSWindow,
                       inKeyPadding: Bool = false,
-                      requireTopmost: Bool = false,
+                      requireTopmost: Bool = true,
                       nativeControlResult: (@MainActor () -> Bool)? = nil,
                       afterMouseUp: (@MainActor () async throws -> Void)? = nil) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(5))

@@ -299,7 +299,9 @@ enum SettingsExperienceAcceptance {
             let returnedRows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
             check("same-screenshot-after-return", sampleTitle?.hasPrefix("截图 ") == true
                   && returnedRows.contains { row in
-                      row["role"] as? String == "AXStaticText"
+                      let identity = sampleID?.replacingOccurrences(of: "archive-capture-", with: "screenshot-detail-title-")
+                      return identity != nil && row["identifier"] as? String == identity
+                          && ["AXHeading", "AXStaticText"].contains(row["role"] as? String ?? "")
                           && ["label", "title", "value"].contains { (row[$0] as? String) == sampleTitle }
                   },
                   "The selected screenshot's visible sequence label survives the same-window settings visit.")

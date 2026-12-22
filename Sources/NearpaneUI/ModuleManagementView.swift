@@ -327,6 +327,8 @@ private struct ModuleManagementRow: View {
             Task { await host.moveModule(id, before: manifest.id) }
             return true
         } isTargeted: { targeted = movable && $0 }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("module-card-" + manifest.id)
     }
 
     private var previewBody: some View {

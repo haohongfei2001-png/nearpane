@@ -356,7 +356,10 @@ private struct CaptureModeStyle: ButtonStyle {
             .foregroundStyle(ink.opacity(selected || hovered || contrast == .increased ? 1 : 0.74))
             .background {
                 Capsule().fill(ink.opacity(configuration.isPressed ? 0.11 : hovered ? 0.045 : 0))
-                    .frame(width: 58, height: 42)
+                    // SwiftUI unions visible decoration into the button's AX frame.
+                    // Inherit the key width so hovering never moves the hit boundary.
+                    .frame(height: 42)
+                    .accessibilityHidden(true)
                     .allowsHitTesting(false)
             }
             .onHover { hovered = $0 }

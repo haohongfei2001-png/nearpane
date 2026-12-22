@@ -128,6 +128,7 @@ public struct SettingsView: View {
                             content(for: page)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         }
+                        .accessibilityElement(children: .contain)
                         .onAppear { mountedWork = true }
                         .disabled(inSettings)
                         .allowsHitTesting(!inSettings).accessibilityHidden(inSettings)
@@ -139,6 +140,8 @@ public struct SettingsView: View {
                             content(for: navigation.page)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("preferences-content")
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

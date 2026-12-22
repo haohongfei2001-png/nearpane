@@ -1009,8 +1009,9 @@ enum UnifiedWorkbenchAcceptance {
                 var hitTestRoots: [NSView] = []
                 var nativeControlCenters: [NSPoint] = []
                 while let candidate = views.popLast() {
-                    guard candidate.window === window else { continue }
-                    if candidate === view || candidate.accessibilityRole() == .group {
+                    guard candidate.window === window, !candidate.isHiddenOrHasHiddenAncestor,
+                          candidate.alphaValue > 0 else { continue }
+                    if candidate === view || candidate.accessibilityRole() == .group || candidate is NSScrollView {
                         hitTestRoots.append(candidate)
                     }
                     // A 24pt grid can miss a 20pt switch after a legitimate row
@@ -1663,8 +1664,8 @@ enum UnifiedWorkbenchAcceptance {
             event.post(tap: CGEventTapLocation.cghidEventTap)
             return true
         }
-        var released = false
-        defer { if !released { _ = post(.leftMouseUp) } }
+        var pressed = false
+        defer { if pressed { _ = post(.leftMouseUp) } }
         var delivered = false
         if shown {
             window.orderFront(nil)
@@ -1676,7 +1677,13 @@ enum UnifiedWorkbenchAcceptance {
             }
             diagnostic["pointerReachedEditor"] = true
             try await Task.sleep(for: .milliseconds(60))
+            guard window.isOnActiveSpace, editor.window === window,
+                  !CGEventSource.buttonState(.combinedSessionState, button: .left),
+                  NSWindow.windowNumber(at: screenPoint, belowWindowWithWindowNumber: 0) == window.windowNumber,
+                  hypot(NSEvent.mouseLocation.x - screenPoint.x, NSEvent.mouseLocation.y - screenPoint.y) <= 1
+            else { throw Failure("Editor lost input ownership before mouse-down: " + identifier) }
             guard post(.leftMouseDown) else { throw Failure("Could not post a physical mouse-down to " + identifier) }
+            pressed = true
             let deadline = ContinuousClock.now.advanced(by: .seconds(2))
             while ContinuousClock.now < deadline {
                 delivered = witness.notebookMouseDownCount > mouseDownBefore
@@ -1684,7 +1691,7 @@ enum UnifiedWorkbenchAcceptance {
                 try await Task.sleep(for: .milliseconds(10))
             }
             guard post(.leftMouseUp) else { throw Failure("Could not release the physical mouse button for " + identifier) }
-            released = true
+            pressed = false
             let releaseDeadline = ContinuousClock.now.advanced(by: .seconds(1))
             while CGEventSource.buttonState(.combinedSessionState, button: .left),
                   ContinuousClock.now < releaseDeadline {
