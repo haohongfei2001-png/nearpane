@@ -412,7 +412,7 @@ public struct ProductFeedbackSettings: View {
                     ForEach(ProductFeedbackKind.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
                 Picker("模块", selection: Binding(get: { controller.content.area }, set: { value in controller.edit { $0.area = value } })) {
-                    ForEach(ProductFeedbackArea.allCases, id: \.self) { Text($0.label).tag($0) }
+                    ForEach(controller.content.area.choices, id: \.self) { Text($0.label).tag($0) }
                 }
             }
             TextEditor(text: Binding(get: { controller.content.text }, set: { value in controller.edit { $0.text = value } }))
