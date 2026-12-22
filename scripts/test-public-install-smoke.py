@@ -137,14 +137,19 @@ class InstallationCandidateAdmission(unittest.TestCase):
         modules = [{"id": smoke.LYRICS, "enabled": True},
                    {"id": smoke.RIFTLET, "enabled": False},
                    {"id": smoke.NOTEBOOK, "enabled": True},
-                   {"id": smoke.FILES, "enabled": False},
                    {"id": smoke.TASKS, "enabled": False}]
         smoke.validate_fresh_module_choices(modules)
-        for bad in (modules[:2], modules + [dict(modules[2])],
+        legacy = modules + [{"id": smoke.FILES, "enabled": False}]
+        for build in (136, 139):
+            smoke.validate_fresh_module_choices(legacy, build)
+            with self.assertRaises(ValueError):
+                smoke.validate_fresh_module_choices(modules, build)
+            with self.assertRaises(ValueError):
+                smoke.validate_fresh_module_choices(modules + [{"id": smoke.FILES, "enabled": True}], build)
+        for bad in (modules[:2], legacy, modules + [dict(modules[2])],
                     [dict(entry, enabled=False) if entry["id"] == smoke.NOTEBOOK else entry
                      for entry in modules],
-                    [dict(entry, enabled=True) if entry["id"] == smoke.FILES else entry
-                     for entry in modules],
+                    modules + [{"id": smoke.FILES, "enabled": True}],
                     [dict(entry, enabled=True) if entry["id"] == smoke.TASKS else entry
                      for entry in modules],
                     modules + [{"id": "experimental.spaces", "enabled": True}]):
