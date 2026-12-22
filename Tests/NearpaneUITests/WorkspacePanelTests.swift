@@ -594,7 +594,7 @@ import Testing
             favoriteButtonCount: 2, enabledButtonCount: 2, usesDualSurface: true))
         #expect(twoRows.form == .full && twoRows.frame.height > empty.frame.height)
         #expect(twoRows.surfaceLayout.voice.height == 0 &&
-                twoRows.surfaceLayout.screenshots.height >= WorkbenchVisualPolicy.captureControlsHeight + 144)
+                twoRows.surfaceLayout.screenshots.height == 144)
     }
 
     @Test func shortViewportUsesTheSameVerticalRailAndRetainsTheSelectedDomain() async throws {

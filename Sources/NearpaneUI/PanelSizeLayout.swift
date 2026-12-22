@@ -40,7 +40,10 @@ struct PanelSizeLayout {
                 trayFeedbackHeight: trayFeedbackHeight, fileRows: fileRows,
                 fileFeedbackHeight: fileFeedbackHeight, lyricsHeight: lyricsHeight,
                 notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight,
-                voiceMinimumHeight: voiceMinimumHeight, edge: selectedEdge, spaceCount: spaceCount,
+                voiceMinimumHeight: voiceMinimumHeight,
+                // 0.0.19 swaps the selector buttons in place. A second
+                // capture header would reserve a phantom 44 pt above the tray.
+                captureControlsHeight: 0, edge: selectedEdge, spaceCount: spaceCount,
                 displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height))
             guard composition.buttonBoard != nil else { return nil }
             let extent = horizontal ? composition.width : composition.height

@@ -5,6 +5,21 @@ import Testing
 
 @MainActor @Suite(.serialized)
 struct SidebarNaturalExtentTests {
+    @Test func verticalScreenshotSelectorDoesNotAddASecondCaptureHeader() throws {
+        let frame = SurfaceRect(width: 1920, height: 1080)
+        let screen = ScreenGeometry(id: "capture", frame: frame, visibleFrame: frame)
+        let order = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics,
+                     BuiltinCatalog.memo, BuiltinCatalog.clock, BuiltinCatalog.desktop]
+        var settings = DisplaySettings()
+        settings.edge = .right
+        let layout = try #require(PanelSizeLayout(settings: settings, screen: screen, edge: .right,
+            content: .full, voice: false, tray: true, floating: false, toolOrder: order,
+            trayRows: 2, spaceCount: 0, activeModuleID: BuiltinCatalog.screenshots, trayImageCount: 3,
+            favoriteButtonCount: 5, enabledButtonCount: order.count, usesDualSurface: true))
+        #expect(layout.frame.width == 240)
+        #expect(layout.frame.height == 128 + 8 + 144)
+    }
+
     @Test func horizontalPlaybackReservesFourButtonsAndOneMusicWorkspace() throws {
         let frame = SurfaceRect(width: 1920, height: 1080)
         let screen = ScreenGeometry(id: "playback", frame: frame, visibleFrame: frame)

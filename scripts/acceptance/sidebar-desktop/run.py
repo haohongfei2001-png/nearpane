@@ -53,7 +53,6 @@ def main() -> int:
     parser.add_argument("candidate", type=Path)
     parser.add_argument("--workspace-study", action="store_true",
                         help="Measure 1/3/5 direct entries with long notes and screenshots in light/dark; defaults only")
-    args = parser.parse_args()
     repo = Path(__file__).resolve().parents[3]
     parser.add_argument("--pressure-only", action="store_true", help="Measure native module controls and the owned document groups only")
     args = parser.parse_args()
