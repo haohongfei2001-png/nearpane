@@ -247,6 +247,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-EARLY-RESCUE · [3ab413a8](https://github.com/haohongfei2001-png/nearpane/commit/3ab413a8)**　资料检查后若主设置被替换，配置读取可能等待管道写入者，目录改指另一份资料时也可能误写。Mac 隔离复现 15 处失败。现读写时复核路径、文件类型与身份，异常转只读。97 项中两项依赖开发包，补带包复测 5 项全部通过。未模拟跨设备同步。
+
 **NP-020-ISOLATION · [81a3ba99](https://github.com/haohongfei2001-png/nearpane/commit/81a3ba99)**　dot 状态栏单独失效会丢失停用麦克风入口，网页进程退出后旧提示及授权仍在。分别限次重建本地控件、撤销旧授权并等用户重开。Mac Node 22 项、隔离 Chromium 两种回环均通过，故障事件注入验证选区、附件、模拟音轨保留及收起和锁屏释放。未验证真实服务或系统级崩溃。
 
 **NP-MODULE-REMOVE-001 · [db5ce107](https://github.com/haohongfei2001-png/nearpane/commit/db5ce107)**　[ARM](https://github.com/haohongfei2001-png/nearpane/actions/runs/51169107094) 停用待办时在写入完成前读盘。阻塞写入复现开关领先磁盘，并证实只读配置仍能误删模块。卸载前及停止完成后复核保存状态；原单次操作时限内等待提交，停用和重启用均独立读盘。Mac 先失败 4 处，修后 52 项、全套 2231 项（含 5 跳过）、dot 21 项、隔离开发包设置 145 项（含模块 85 项）通过。待 ARM 复验。
