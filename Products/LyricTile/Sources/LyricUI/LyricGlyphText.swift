@@ -91,6 +91,13 @@ public struct LyricGlyphText: NSViewRepresentable {
     public let dark: Bool
     public let browse: @MainActor (Int) -> Void
     private var session: LyricWheelSession?
+    var alignsWithPanel = false
+
+    func panelAlignment(_ enabled: Bool) -> Self {
+        var copy = self
+        copy.alignsWithPanel = enabled
+        return copy
+    }
 
     func sharingWheel(_ session: LyricWheelSession) -> Self {
         var copy = self
@@ -111,7 +118,7 @@ public struct LyricGlyphText: NSViewRepresentable {
         let sum = sourceAdvanceMS.addingReportingOverflow(userAdvanceMS)
         view.configure(cue: cue, anchor: sum.overflow ? nil : anchor, advance: sum.overflow ? 0 : sum.partialValue,
                        tokenHighlight: tokenHighlight && !sum.overflow, animate: animate && !sum.overflow, fontSize: fontSize,
-                       dark: dark, browse: browse)
+                       dark: dark, alignsWithPanel: alignsWithPanel, browse: browse)
     }
     public static func dismantleNSView(_ view: LyricGlyphView, coordinator: ()) { view.stopClock() }
 }
@@ -136,6 +143,7 @@ public final class LyricGlyphView: NSView {
     private var animate = false
     private var fontSize: CGFloat = 20
     private var dark = false
+    private var alignsWithPanel = false
     private var cachedWidth: CGFloat = -1
     private var cachedHeight: CGFloat = -1
     private var rows: [Row] = []
@@ -162,9 +170,10 @@ public final class LyricGlyphView: NSView {
     public required init?(coder: NSCoder) { return nil }
 
     public func configure(cue: LyricDomain.Cue, anchor: LyricDomain.PlaybackAnchor?, advance: Int64,
-                          tokenHighlight: Bool, animate: Bool, fontSize: CGFloat, dark: Bool,
+                          tokenHighlight: Bool, animate: Bool, fontSize: CGFloat, dark: Bool, alignsWithPanel: Bool = false,
                           browse: @escaping @MainActor (Int) -> Void) {
-        let changed = self.cue != cue || self.fontSize != fontSize
+        let changed = self.cue != cue || self.fontSize != fontSize || self.alignsWithPanel != alignsWithPanel
+        self.alignsWithPanel = alignsWithPanel
         let clockChanged = self.usesTokens != tokenHighlight || self.animate != animate ||
             (tokenHighlight && (self.anchor != anchor || self.advance != advance))
         let redraw = changed || clockChanged || self.dark != dark
@@ -217,7 +226,8 @@ public final class LyricGlyphView: NSView {
         for (rowIndex, line) in lines.enumerated() {
             let origin = origins[rowIndex]
             let baseline = contentHeight - origin.y
-            let x = LyricTextLayout.rowX(origin)
+            // Glyphs and the per-token highlight mask must share one origin.
+            let x = alignsWithPanel ? LyricTextLayout.horizontalGutter : LyricTextLayout.rowX(origin)
             rows.append(Row(line: line, x: x, baseline: baseline))
             let runs = CTLineGetGlyphRuns(line) as! [CTRun]
             for run in runs {

@@ -181,13 +181,15 @@ struct NotebookLibraryView: View {
                         }
                 }
                 NotebookExportButton(notebook: notebook)
-                    .frame(width: 32, height: 32).background(.primary.opacity(0.045), in: Circle())
+                    .frame(width: 32, height: 32).background(Color(nsColor: .textBackgroundColor).opacity(0.78), in: Circle())
+                    .overlay(Circle().strokeBorder(.primary.opacity(0.09), lineWidth: 0.7).allowsHitTesting(false))
                 NativeActionButton(symbol: "calendar", label: "定位日期",
                                    identifier: "notebook-date-jump", symbolSize: 13) {
                     showsDateNavigation.toggle()
                     return true
                 }
-                    .frame(width: 32, height: 32).background(.primary.opacity(0.045), in: Circle())
+                    .frame(width: 32, height: 32).background(Color(nsColor: .textBackgroundColor).opacity(0.78), in: Circle())
+                    .overlay(Circle().strokeBorder(.primary.opacity(0.09), lineWidth: 0.7).allowsHitTesting(false))
                     .popover(isPresented: $showsDateNavigation) {
                         DatePicker("定位日期", selection: Binding(
                             get: { selectedDate ?? Date() },
@@ -225,7 +227,7 @@ struct NotebookLibraryView: View {
                 text: Binding(get: { [notebook] in notebook.continuousText },
                               set: { [notebook] in _ = notebook.updateContinuousText($0, asynchronously: true) }),
                 identifier: "notebook-editor-document",
-                fontSize: 15, lineSpacing: 5, foreground: SidebarTextColor.primary,
+                fontSize: 15, lineSpacing: compact ? 5 : 9, foreground: SidebarTextColor.primary,
                 startsAtEnd: true, revision: notebook.textRevision,
                 dateMarkers: notebook.documentDateMarkers, position: notebook.editingPosition,
                 session: editorSession,
@@ -476,6 +478,14 @@ struct NotebookLibraryView: View {
                                 Text(query.isEmpty ? (taskFilter == .completed ? "还没有已完成的待办" : "没有待办") : "没有匹配的待办")
                                     .foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 48)
                             }
+                            if !compact, !visible.isEmpty {
+                                let pending = visible.count(where: { !$0.isCompleted })
+                                let title = pending == 0 ? "已完成" : pending == visible.count ? "未完成" : "全部"
+                                Text(title + "    " + String(visible.count))
+                                    .font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                                    .padding(.top, 4).padding(.leading, 3)
+                                    .accessibilityAddTraits(.isHeader)
+                            }
                             ForEach(visible) { task in
                                 TaskBoardRow(notebook: notebook, task: task, width: min(760, max(1, geometry.size.width - 32)),
                                     isSidebar: false, compact: geometry.size.height < 400, completedOnly: taskFilter == .completed,
@@ -495,7 +505,7 @@ struct NotebookLibraryView: View {
                         }
                         .scrollTargetLayout()
                         .frame(maxWidth: 760, alignment: .leading)
-                        .padding(.horizontal, 16).padding(.vertical, 9)
+                        .padding(.horizontal, compact ? 16 : 26).padding(.vertical, compact ? 9 : 18)
                         .background(Color(nsColor: .textBackgroundColor).opacity(0.68), in: RoundedRectangle(cornerRadius: 18))
                         .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.primary.opacity(0.055), lineWidth: 0.7))
                         .frame(maxWidth: .infinity, alignment: .center)

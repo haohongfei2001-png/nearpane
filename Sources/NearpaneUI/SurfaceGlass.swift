@@ -255,17 +255,18 @@ struct SurfaceGlassRendering: View {
         let appearance = SurfaceGlassAppearance(settings: settings, role: role, dark: dark, opaque: reduceTransparency)
         let refined = role == .controls || role == .reading
         let edgeStrength = reduceTransparency ? 1 : appearance.materialOpacity
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        let edge = Color.primary.opacity((dark ? 0.17 : 0.105) * edgeStrength)
+        let shape = RoundedRectangle(cornerRadius: radius, style: role == .controls ? .circular : .continuous)
+        let edge = Color.primary.opacity((dark ? 0.15 : 0.075) * edgeStrength)
         ZStack {
             if appearance.materialOpacity > 0 {
-                SurfaceCardMaterial(radius: radius, opacity: appearance.materialOpacity,
-                                    material: refined ? .sidebar : .underWindowBackground)
+                SurfaceCardMaterial(radius: radius, opacity: appearance.materialOpacity * (refined && !dark ? 0.68 : 1),
+                                    material: refined ? .popover : .underWindowBackground)
             }
             if appearance.washes.count > 1 {
                 // A single even veil, keeping the user's transparency endpoints intact.
                 let alpha = appearance.washes.reduce(0, +) / Double(appearance.washes.count)
-                shape.fill(appearance.tint.opacity(alpha))
+                let veil = dark ? appearance.tint : Color(red: 0.986, green: 0.99, blue: 1)
+                shape.fill(veil.opacity(dark ? alpha : alpha + (1 - alpha) * 0.56 * edgeStrength))
             } else {
                 shape.fill(appearance.tint.opacity(appearance.opacity))
             }
@@ -278,7 +279,7 @@ struct SurfaceGlassRendering: View {
                     shape.strokeBorder(edge, lineWidth: max(0.65, 1 / max(1, displayScale)))
                 }
             }
-            .shadow(color: .black.opacity((dark ? 0.10 : 0.045) * edgeStrength), radius: 5, y: 2)
+            .shadow(color: .black.opacity((dark ? 0.10 : 0.052) * edgeStrength), radius: 7, y: 3)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

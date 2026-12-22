@@ -142,7 +142,17 @@ public struct SettingsView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background((colorScheme == .dark ? Color(white: 0.112) : Color(white: 0.99)).opacity(solid ? 1 : 0.7))
+                .background {
+                    if colorScheme == .dark || solid {
+                        (colorScheme == .dark ? Color(white: 0.112) : Color(white: 0.965))
+                            .opacity(solid ? 1 : 0.78)
+                    } else {
+                        LinearGradient(colors: [Color(red: 0.964, green: 0.97, blue: 0.984),
+                                                Color(red: 0.92, green: 0.93, blue: 0.955)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                            .opacity(0.75)
+                    }
+                }
             }
             .environment(\.workbenchCompact, tight)
             .background(WindowReference(navigation: navigation))
@@ -175,7 +185,7 @@ public struct SettingsView: View {
             if !solid {
                 SurfaceCardMaterial(radius: 0, opacity: 1, material: .sidebar)
             }
-            let glass = dark ? Color(white: 0.105) : Color(white: 0.978)
+            let glass = dark ? Color(white: 0.105) : Color(red: 0.97, green: 0.975, blue: 0.988)
             glass.opacity(solid ? 1 : 0.76)
         }
         .paneAppearance(host.configuration.paneAppearance)
@@ -229,7 +239,7 @@ public struct SettingsView: View {
                     HStack(spacing: 9) {
                         BundledApplicationIconView().frame(width: 32, height: 32).accessibilityHidden(true)
                         Text("Nearpane").font(.system(size: 18, weight: .semibold))
-                    }.padding(.leading, 9).padding(.bottom, compact ? 18 : 30)
+                    }.padding(.leading, 9).padding(.bottom, compact ? 18 : 36)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 4) {
                             if navigation.canGoBack && navigation.page.hasLibraryToolbar && !owner.emptyLibrary {
@@ -250,7 +260,7 @@ public struct SettingsView: View {
                                            identifier: "main-nav-settings", glyph: .settings) { navigation.select(.settings) }
                 }
             }
-            .padding(.horizontal, 12).padding(.top, compact ? 38 : 48)
+            .padding(.horizontal, 12).padding(.top, compact ? 38 : 56)
             .padding(.bottom, compact ? 12 : 20).accessibilityLabel("Nearpane 页面导航")
         }
 

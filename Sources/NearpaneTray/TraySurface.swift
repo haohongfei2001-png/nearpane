@@ -49,7 +49,11 @@ public struct TraySurface: View {
             let columns = edge.isHorizontal ? 1 : 2
             let width = TrayLayout.warehouseCellWidth(viewport: warehouseViewport.width, padding: pad,
                                                       gap: gap, displayScale: displayScale, columns: columns)
-            let cell = CGSize(width: width, height: 63)
+            // Match the two-row viewport instead of leaving a fixed-height shelf
+            // at the top of a taller presentation. Preserve short scrolling rows.
+            let usableRow = floor((warehouseViewport.height - 2 * pad - rowGap) * displayScale / 2) / displayScale
+            let rowHeight = imagesOnly && columns == 2 ? min(78, max(63, usableRow)) : 63
+            let cell = CGSize(width: width, height: rowHeight)
             let entryHeight: CGFloat? = !showsCaptureControls && !imagesOnly && module.latestSlots == [.camera]
                 ? (width < 80 ? 57 : 40) : nil
             container {
@@ -127,17 +131,17 @@ public struct TraySurface: View {
     private func thumbnail(_ row: AssetRecord, cell: CGSize, unit: CGFloat) -> some View {
         // Leave only transparent space for the shallow shadow. A filled padded
         // backing turns the screenshot into a second card inside the board.
-        let inset = min(2 * unit, cell.width / 8, cell.height / 8)
+        let inset = min((imagesOnly ? 0.5 : 2) * unit, cell.width / 8, cell.height / 8)
         let size = TrayLayout.fitted(pixels: .init(width: row.image.pixelWidth, height: row.image.pixelHeight),
                                      cell: .init(width: cell.width - 2 * inset, height: cell.height - 2 * inset))
-        let radius = min(size.width * 4 / 114, size.height / 2)
+        let radius = min(size.width * (imagesOnly ? 10 : 4) / 114, size.height / 2)
         let leaving = module.swallowing.contains(row.id)
         return ZStack(alignment: .center) {
             TrayImage(row: row, size: size, module: module)
                 .opacity(module.flyingID == row.id ? 0 : 1)
                 .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
                 .overlay { TrayImageRim(radius: radius).allowsHitTesting(false).accessibilityHidden(true) }
-                .shadow(color: .black.opacity(0.10), radius: 2, y: 1)
+                .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
                 .overlay(alignment: .bottomTrailing) {
                     if let symbol = statusSymbol(row.status) {
                         Image(systemName: symbol).font(.caption2.weight(.medium)).padding(3)

@@ -81,6 +81,11 @@ struct TerminationRecoveryDesktopTests {
                 receipt["placement"] = ["fixture": values(fixture.frame), "panel": values(panel.frame),
                     "activeFullscreen": fixture.isOnActiveSpace && fixture.styleMask.contains(.fullScreen),
                     "activePanel": panel.isOnActiveSpace, "sameDisplay": panel.screen == fixture.screen]
+                // The Space transition may still have a WindowServer overlay
+                // after didEnterFullScreen. Require the real buttons to clear it.
+                _ = await wait(seconds: 3) {
+                    (try? visibleControls(panel, fixture: fixture, controls: [keep, panel.retryButton])) != nil
+                }
                 let sample = try visibleControls(panel, fixture: fixture, controls: [keep, panel.retryButton])
                 try require(fixture.frame == fullscreenFrame, "Presenting recovery changed the fullscreen fixture frame")
                 samples.append(["action": action, "observation": sample])
@@ -171,7 +176,7 @@ struct TerminationRecoveryDesktopTests {
             let blockers = rows.prefix(index).filter { bounds($0)?.intersects(rect) == true }
             let fitted = control.window === panel && !control.isHiddenOrHasHiddenAncestor && control.isEnabled
                 && !rect.isEmpty && panelFrame.contains(rect) && control.visibleRect.contains(control.bounds)
-            try require(fitted && blockers.isEmpty, "Recovery control is clipped, disabled or covered in the actual window stack")
+            try require(fitted && blockers.isEmpty, "Recovery control is clipped, disabled or covered in the actual window stack. fitted=\(fitted) rect=\(rect) frame=\(panelFrame) visible=\(control.visibleRect) bounds=\(control.bounds) blockers=\(blockers.map { ($0[kCGWindowLayer as String] as? Int) ?? -1 })")
             observations.append(["identifier": control.accessibilityIdentifier(), "bounds": values(rect),
                                  "fullyVisible": fitted, "windowsInFrontIntersectingControl": blockers.count])
         }

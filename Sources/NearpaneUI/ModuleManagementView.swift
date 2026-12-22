@@ -313,8 +313,8 @@ private struct ModuleManagementRow: View {
                 }
             }.frame(minHeight: enabled ? 26 : 0)
         }
-        .frame(minHeight: enabled ? 164 : 80, alignment: .top)
-        .padding(17)
+        .frame(minHeight: enabled ? (compact ? 164 : 180) : 80, alignment: .top)
+        .padding(compact ? 17 : 20)
         .background(Color(nsColor: .textBackgroundColor).opacity(0.64), in: RoundedRectangle(cornerRadius: 22))
         .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.primary.opacity(0.075), lineWidth: 0.7))
         .overlay(alignment: .top) {
@@ -342,7 +342,7 @@ private struct ModuleManagementRow: View {
                 if notebook.readable {
                     let excerpt = notebook.continuousText.suffix(240).split(separator: "\n").suffix(3)
                     Text(excerpt.isEmpty ? "还没有记录" : excerpt.joined(separator: "\n"))
-                        .lineSpacing(6).lineLimit(compact ? 3 : 4).font(.system(size: 13))
+                        .lineSpacing(compact ? 6 : 8).lineLimit(compact ? 3 : 4).font(.system(size: compact ? 13 : 14))
                 } else { Text("暂时无法读取").foregroundStyle(.secondary) }
             case BuiltinCatalog.tasks:
                 let notebook = modules.notebook
@@ -433,7 +433,7 @@ private struct ModuleManagementRow: View {
             WorkbenchGlyph(.module(manifest.id), size: 23, fallback: manifest.symbol)
                 .foregroundStyle(enabled ? Color.primary : .secondary)
                 .frame(width: 40, height: 40)
-                .background(.primary.opacity(0.028), in: Circle())
+                .background(Color(nsColor: .textBackgroundColor).opacity(0.75), in: Circle())
                 .overlay(Circle().strokeBorder(.primary.opacity(0.10), lineWidth: 0.6))
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 8) {

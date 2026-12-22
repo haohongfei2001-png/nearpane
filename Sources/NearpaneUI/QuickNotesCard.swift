@@ -5,7 +5,7 @@ import NearpaneCore
 private enum QuickNotesMetrics {
     static let inset = 19.0
     static let bodySize: CGFloat = 15
-    static let bodySpacing: CGFloat = 3
+    static let bodySpacing: CGFloat = 6
 
     static func textHeight(_ body: String, width: Double, size: CGFloat, spacing: CGFloat) -> Double {
         let paragraph = NSMutableParagraphStyle()
