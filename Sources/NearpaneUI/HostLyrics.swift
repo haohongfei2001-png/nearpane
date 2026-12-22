@@ -390,9 +390,22 @@ struct HostLyricsSettings: View {
     var body: some View {
         Form {
             Section("播放") {
-                Picker("跟随播放器", selection: Binding(get: { model.settings.preferredPlayer }, set: {
+                if model.settings.sessionOnly {
+                    Text("原音乐设置无法安全改写，已保留原件。本次修改仅在当前会话有效。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if model.settings.requiresPlayerChoice {
+                    Text("无法确认原播放器选择，已暂停跟随。请重新选择播放器。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Picker("跟随播放器", selection: Binding(get: {
+                    model.settings.requiresPlayerChoice ? "unselected" : model.settings.preferredPlayer
+                }, set: {
                     model.selectPlayer($0.flatMap(PlayerID.init(rawValue:)))
                 })) {
+                    if model.settings.requiresPlayerChoice {
+                        Text("请选择").tag(Optional("unselected")).disabled(true)
+                    }
                     Text("自动").tag(String?.none)
                     ForEach(PlayerID.allCases, id: \.self) { player in
                         Text(player.displayName).tag(Optional(player.rawValue))

@@ -159,7 +159,7 @@ public final class LyricAppModel: ObservableObject {
                     self.receive(update)
                 }
             }
-            await playback.start(preferred: settings.player)
+            if !settings.requiresPlayerChoice { await playback.start(preferred: settings.player) }
             guard !stopping, runID == currentRun, !Task.isCancelled else { return false }
             restartTimeline()
             return ownsSession
@@ -283,7 +283,12 @@ public final class LyricAppModel: ObservableObject {
         isFullLyricsVisible = visible
         restartTimeline(refreshImmediately: visible)
     }
-    public func selectPlayer(_ player: PlayerID?) { settings.preferredPlayer = player?.rawValue }
+    public func selectPlayer(_ player: PlayerID?) {
+        var updated = settings
+        updated.requiresPlayerChoice = false
+        updated.preferredPlayer = player?.rawValue
+        settings = updated
+    }
     public func openPlayer() {
         guard let player = snapshot.player ?? settings.player else { return }
         Task { await playback.openPlayer(player) }
@@ -900,8 +905,14 @@ public final class LyricAppModel: ObservableObject {
                 else { self.refreshFrame() }
             }
         }
-        if settings.preferredPlayer != previous.preferredPlayer, ownsSession {
-            Task { [playback, preferred = settings.player] in await playback.select(preferred) }
+        if ownsSession, !settings.requiresPlayerChoice,
+           previous.requiresPlayerChoice || settings.preferredPlayer != previous.preferredPlayer {
+            let run = runID
+            Task { [weak self] in
+                guard let self, ownsSession, !stopping, runID == run else { return }
+                // start also selects the requested target if already running.
+                await playback.start(preferred: settings.player)
+            }
         }
     }
     private static func format(for url: URL) -> LyricDomain.Format {

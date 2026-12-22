@@ -23,6 +23,9 @@ public struct LyricSettings: Codable, Equatable, Sendable {
     public var preferredPlayer: String?
     public var preferredDisplayUUID: String?
     public var completedWelcome = false
+    // Session state only. Never encode these into the v1 preference file.
+    public private(set) var sessionOnly = false
+    public internal(set) var requiresPlayerChoice = false
     public init() {}
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
@@ -43,6 +46,11 @@ public struct LyricSettings: Codable, Equatable, Sendable {
         showInFullScreen = (try? fields.decode(Bool.self, forKey: .showInFullScreen)) ?? showInFullScreen
         coordinateTiles = (try? fields.decode(Bool.self, forKey: .coordinateTiles)) ?? coordinateTiles
         preferredPlayer = try? fields.decode(String.self, forKey: .preferredPlayer)
+        if fields.contains(.preferredPlayer), player == nil {
+            requiresPlayerChoice = true
+            sessionOnly = true
+            onlineLyrics = false
+        }
         preferredDisplayUUID = try? fields.decode(String.self, forKey: .preferredDisplayUUID)
         completedWelcome = (try? fields.decode(Bool.self, forKey: .completedWelcome)) ?? completedWelcome
     }
@@ -58,15 +66,25 @@ public struct LyricSettings: Codable, Equatable, Sendable {
     public var player: PlayerID? { preferredPlayer.flatMap(PlayerID.init(rawValue:)) }
     public static func load(from defaults: UserDefaults) -> Self {
         guard let value = defaults.object(forKey: key) else { return Self() }
-        guard let data = knownData(value),
-              let settings = try? JSONDecoder().decode(Self.self, from: data) else {
+        guard let data = value as? Data,
+              var settings = try? JSONDecoder().decode(Self.self, from: data) else {
             var offline = Self()
             offline.onlineLyrics = false
+            offline.sessionOnly = true
+            offline.requiresPlayerChoice = true
             return offline
+        }
+        // A known player selection is still a restriction, even if this build
+        // cannot safely rewrite the enclosing settings object.
+        if knownData(value) == nil {
+            settings.sessionOnly = true
+            settings.onlineLyrics = false
+            settings.requiresPlayerChoice = settings.player == nil
         }
         return settings
     }
     public func save(to defaults: UserDefaults) {
+        guard !sessionOnly, !requiresPlayerChoice else { return }
         // Even a font change saves the whole object. Preserve unreadable or
         // newer settings rather than replacing them with fallback values.
         if let existing = defaults.object(forKey: Self.key), Self.knownData(existing) == nil { return }

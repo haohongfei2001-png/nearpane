@@ -132,6 +132,7 @@ public final class TrayModule: HostModule {
     private var damagedCapturePreferences: Data?
     public private(set) var builtInCaptureDisabled = false
     public var canRepairCapturePreferences: Bool { damagedCapturePreferences != nil }
+    public private(set) var captureSettingsUnavailable = false
     private var displayPreferencesIssue: String?
     @ObservationIgnored private var damagedDisplayDocument: Data?
     public var preferencesIssue: String? {
@@ -978,6 +979,7 @@ public final class TrayModule: HostModule {
         do {
             let saved = try ScreenshotEntryPreferences.checked(in: root)
             builtInCaptureDisabled = !saved.builtInScreenshotEnabled
+            captureSettingsUnavailable = false
             damagedCapturePreferences = nil
             owner?.applyCapturePreferences(saved)
             if connected { captureEntry = saved.builtInScreenshotEnabled }
@@ -989,7 +991,10 @@ public final class TrayModule: HostModule {
             else { damagedCapturePreferences = nil }
             captureEntry = false
             builtInCaptureDisabled = false
-            capturePreferencesIssue = "默认截图方式暂时无法读取，已暂停内置截图。原设置已保留。"
+            captureSettingsUnavailable = true
+            capturePreferencesIssue = canRepairCapturePreferences
+                ? "默认截图方式损坏，已暂停内置截图。重新开启时会先保留原件。"
+                : "无法安全读取默认截图方式，已暂停内置截图。请检查读取权限或使用兼容版本。原设置已保留。"
         }
     }
 
@@ -1207,6 +1212,7 @@ public final class TrayModule: HostModule {
                 owner?.applyCapturePreferences(preferences)
                 if connected { captureEntry = preferences.builtInScreenshotEnabled }
                 builtInCaptureDisabled = !preferences.builtInScreenshotEnabled
+                captureSettingsUnavailable = false
                 damagedCapturePreferences = nil
             }
             defaultCapture = action

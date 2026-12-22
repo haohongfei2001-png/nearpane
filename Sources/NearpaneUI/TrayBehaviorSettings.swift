@@ -20,7 +20,7 @@ struct TrayBehaviorSettings: View {
                                                      set: { module.setDefaultCapture($0) })) {
                     ForEach(TrayCapture.menuCases, id: \.self) { Text($0.label).tag($0) }
                 }.accessibilityIdentifier("settings-tray-default-capture")
-                    .disabled(module.canRepairCapturePreferences)
+                    .disabled(module.captureSettingsUnavailable)
                 Picker("截图在侧栏的显示时长", selection: Binding(get: { module.screenshotDisplaySeconds }, set: { module.setScreenshotDisplaySeconds($0) })) {
                     ForEach([30.0, 60, 120, 300, 600, 1800], id: \.self) { seconds in
                         Text(seconds < 60 ? "30 秒" : "\(Int(seconds / 60)) 分钟").tag(Optional(seconds))

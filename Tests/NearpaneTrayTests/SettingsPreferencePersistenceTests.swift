@@ -6,6 +6,28 @@ import RiftletCore
 @Suite(.serialized)
 @MainActor
 struct SettingsPreferencePersistenceTests {
+    @Test(arguments: ["{}", #"{"defaultMode":"region","builtInScreenshotEnabled":false}"#])
+    func missingVersionRequiresExplicitRepairAndPreservesOriginal(_ raw: String) throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let url = root.appendingPathComponent("capture-entry-settings.json")
+        let original = Data(raw.utf8)
+        try original.write(to: url)
+        let module = TrayModule(existingRoot: root, productAttachments: true)
+        #expect(module.canRepairCapturePreferences && module.captureSettingsUnavailable)
+        #expect(!module.captureEntry && !module.collectionEnabled)
+        #expect(try Data(contentsOf: url) == original)
+        module.enableBuiltInCapture()
+        #expect(!module.captureSettingsUnavailable && !module.collectionEnabled)
+        let backup = try #require(FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .first { $0.lastPathComponent.hasPrefix("capture-entry-recovery-") })
+        #expect(try Data(contentsOf: backup) == original)
+        let reopened = TrayModule(existingRoot: root, productAttachments: true)
+        #expect(!reopened.captureSettingsUnavailable && reopened.preferencesIssue == nil)
+        #expect(try ScreenshotEntryPreferences.load(from: url).builtInScreenshotEnabled)
+    }
+
     @Test func brokenCapturePreferenceDoesNotBlockArchiveOrStartCapture() async throws {
         let root = temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -43,7 +65,7 @@ struct SettingsPreferencePersistenceTests {
         let newer = Data(#"{"version":2,"defaultMode":"window","builtInScreenshotEnabled":false}"#.utf8)
         try newer.write(to: url)
         let future = TrayModule(existingRoot: root, localOnly: true)
-        #expect(!future.canRepairCapturePreferences)
+        #expect(!future.canRepairCapturePreferences && future.captureSettingsUnavailable)
         future.enableBuiltInCapture()
         #expect(try Data(contentsOf: url) == newer)
     }

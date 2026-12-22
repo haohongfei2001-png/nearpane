@@ -257,6 +257,7 @@ public final class EmbeddedModules {
         }
         if enabled.contains(BuiltinCatalog.lyrics) {
             #if canImport(NearpaneLyricsModule)
+            if !management, lyrics?.module.model.settings.requiresPlayerChoice == true { return requirements }
             let preferred = lyrics?.module.model.settings.player?.bundleID
             #else
             let preferred: String? = nil

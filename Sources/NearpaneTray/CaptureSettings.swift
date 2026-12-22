@@ -23,8 +23,10 @@ extension ScreenshotEntryPreferences {
         let data = try reader.read(upToCount: 65_537) ?? Data()
         guard data.count == info.st_size else { throw CocoaError(.fileReadUnknown) }
         // A newer format is not authorization to replace it with v1.
-        if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           object["version"] as? Int != 1 { throw CaptureSettingsFailure.unsupported }
+        if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            guard let version = object["version"] else { throw CaptureSettingsFailure.damaged(data) }
+            guard version as? Int == 1 else { throw CaptureSettingsFailure.unsupported }
+        }
         guard let value = try? JSONDecoder().decode(Self.self, from: data) else {
             throw CaptureSettingsFailure.damaged(data)
         }
