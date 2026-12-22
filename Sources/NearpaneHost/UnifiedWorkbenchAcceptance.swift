@@ -1011,7 +1011,13 @@ enum UnifiedWorkbenchAcceptance {
                 while let candidate = views.popLast() {
                     guard candidate.window === window, !candidate.isHiddenOrHasHiddenAncestor,
                           candidate.alphaValue > 0 else { continue }
-                    if candidate === view || candidate.accessibilityRole() == .group || candidate is NSScrollView {
+                    // Scroll areas may return only the viewport. Its document can
+                    // expose virtual controls via its own hit test even with
+                    // AXUnknown and an empty AXChildren. Query the visible part
+                    // only; the owner, role and enabled checks still apply.
+                    let isDocument = (candidate.superview as? NSClipView)?.documentView === candidate
+                    if candidate === view || candidate.accessibilityRole() == .group ||
+                        candidate is NSScrollView || isDocument {
                         hitTestRoots.append(candidate)
                     }
                     // A 24pt grid can miss a 20pt switch after a legitimate row
@@ -1029,12 +1035,14 @@ enum UnifiedWorkbenchAcceptance {
                 }
                 let spacing: CGFloat = 24
                 for root in hitTestRoots {
-                    for point in nativeControlCenters {
+                    let bounds = root.visibleRect.intersection(root.bounds)
+                    guard !bounds.isEmpty else { continue }
+                    for point in nativeControlCenters where bounds.contains(
+                        root.convert(window.convertPoint(fromScreen: point), from: nil)) {
                         if let hit = root.accessibilityHitTest(point) {
                             queue.append((hit as AnyObject, nil, "nativeControlCenterHitTest"))
                         }
                     }
-                    let bounds = root.visibleRect.intersection(root.bounds)
                     for y in stride(from: bounds.minY + spacing / 2, to: bounds.maxY, by: spacing) {
                         for x in stride(from: bounds.minX + spacing / 2, to: bounds.maxX, by: spacing) {
                             let point = window.convertPoint(toScreen: root.convert(NSPoint(x: x, y: y), to: nil))
