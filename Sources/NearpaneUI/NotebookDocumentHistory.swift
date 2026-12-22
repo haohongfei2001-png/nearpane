@@ -80,7 +80,7 @@ import AppKit
         typing = !explicitGroup && (singleCharacterInput || deletion) ? edit : nil
     }
 
-    private func discardHistory() {
+    func discardHistory() {
         generation &+= 1
         typing = nil
         if manager.isUndoing || manager.isRedoing {

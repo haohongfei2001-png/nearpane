@@ -1,4 +1,5 @@
 import CryptoKit
+@testable import NearpaneUI
 import Foundation
 import os
 import SQLite3
@@ -7,6 +8,88 @@ import Testing
 @testable import NearpaneCore
 
 struct ArchiveTransferIntegrityTests {
+#if DEBUG
+    @MainActor @Test(arguments: ["confirm", "tamper", "cancel", "leave", "lateEdit", "quit"])
+    func addingRecoveredWritingRequiresSeparateReview(_ action: String) async throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: base) }
+        let old = base.appendingPathComponent("old/Nearpane")
+        let root = base.appendingPathComponent("live/Nearpane")
+        let target = base.appendingPathComponent("copies")
+        try fm.createDirectory(at: target, withIntermediateDirectories: true)
+        let book = SidebarNotebook(directory: old)
+        try #require(book.updateContinuousText("旧笔记"))
+        let id = try #require(book.appendTaskBlock(body: "旧待办"))
+        try #require(await book.finishSaving())
+        let original = try PersonalArchive(root: old).backup(to: base)
+        let modules = EmbeddedModules(support: root, testSession: base)
+        let live = modules.notebook
+        try #require(live.updateContinuousText("本机笔记"))
+        let panel = NearpaneDataPanel()
+        defer { panel.hide() }
+        let quitting = OSAllocatedUnfairLock(initialState: false)
+        panel.configure(root: root, acceptsWrites: { quitting.withLock { !$0 } }) { true }
+        panel.writingModules = modules
+        panel.testPicker = { destination, finish in finish(destination ? target : original) }
+        func drain() async throws {
+            for _ in 0..<500 where panel.busy { try await Task.sleep(for: .milliseconds(5)) }
+            try #require(!panel.busy)
+        }
+        panel.recover()
+        try await drain()
+        panel.confirmRecovery()
+        try await drain()
+        let copy = try #require(panel.recoveredWriting)
+        let file = copy.appendingPathComponent("Nearpane/sidebar-notebook.json")
+        if action == "tamper" {
+            try Data(contentsOf: root.appendingPathComponent("sidebar-notebook.json")).write(to: file)
+        }
+        panel.reviewRecoveredWriting()
+        try await drain()
+        #expect(live.continuousText == "本机笔记")
+        #expect(live.record(id) == nil)
+        if action == "tamper" {
+            #expect(panel.writingPlan == nil)
+            #expect(panel.transferMessage == PersonalArchive.Failure.writingChanged.localizedDescription)
+            return
+        }
+        let plan = try #require(panel.writingPlan)
+        #expect(plan.notes == 1)
+        #expect(plan.tasks == 1)
+        switch action {
+        case "cancel": panel.dismissWriting()
+        case "leave": panel.concealForPresentation()
+        case "lateEdit": try #require(live.updateContinuousText("本机追加"))
+        case "quit": quitting.withLock { $0 = true }
+        default: break
+        }
+        panel.confirmWriting()
+        panel.confirmWriting()
+        if action == "confirm" {
+            panel.stop()
+            panel.leavePage()
+        }
+        try await drain()
+        let reopened = SidebarNotebook(directory: root)
+        if action == "confirm" {
+            #expect(reopened.continuousText == "旧笔记\n本机笔记")
+            #expect(reopened.record(id)?.body == "旧待办")
+            try #require(reopened.updateRecord(id, body: "续写"))
+            #expect(SidebarNotebook(directory: root).record(id)?.body == "续写")
+            #expect(SidebarNotebook(directory: old).record(id)?.body == "旧待办")
+        } else {
+            #expect(reopened.continuousText == (action == "lateEdit" ? "本机追加" : "本机笔记"))
+            #expect(reopened.record(id) == nil)
+            if action == "lateEdit" {
+                panel.reviewRecoveredWriting()
+                try await drain()
+                #expect(panel.writingPlan?.notes == 1)
+            }
+        }
+    }
+#endif
+
     private func fixture(_ run: (URL, URL) throws -> Void) throws {
         let fm = FileManager.default
         let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)

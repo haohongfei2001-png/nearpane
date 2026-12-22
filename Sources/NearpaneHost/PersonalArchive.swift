@@ -41,6 +41,7 @@ struct PersonalArchive: Sendable {
     }
     enum Failure: String, LocalizedError {
         case invalid = "备份内容不完整、格式不支持或校验失败。请重新选择原始备份文件夹。"
+        case writingChanged = "取回的记录与副本清单不符。请从原备份重新取回。"
         case changed = "复制期间资料发生变化。请暂停编辑或截图，再试一次。"
         case lowSpace = "目标磁盘空间不足。请清理空间或选择其他磁盘。"
         case unsafe = "存在无法安全读取的链接或非普通文件。请检查资料位置。"
@@ -373,6 +374,27 @@ struct PersonalArchive: Sendable {
         try Self.checkSpace(required: report.size, available: report.free)
         return Preview(source: source, target: target, created: index.created, report: report, index: index.index,
                        device: directory.st_dev, inode: directory.st_ino)
+    }
+
+    // A recovered folder is user-owned and may have changed since the
+    // transfer. Only a complete, still verified writing set may enter the editor.
+    func verifiedWriting<T>(in copy: URL, read: (URL) throws -> T) throws -> T {
+        let index = try Self.readIndex(copy)
+        let recovered = Self(root: copy.appendingPathComponent("Nearpane"))
+        let files = try recovered.report().items.filter { $0.group == .notes }
+        let expected = index.files.keys.filter { $0.hasPrefix("Nearpane/sidebar-notebook.") }
+        guard expected.contains("Nearpane/sidebar-notebook.json"), Set(files.map(\.path)) == Set(expected)
+        else { throw Failure.invalid }
+        for entry in files {
+            let input = copy.appendingPathComponent(entry.path)
+            guard let info = try Self.metadata(input), info.st_nlink == 1 else { throw Failure.unsafe }
+            let opened = try Self.digest(input, entry: entry)
+            guard opened.item == entry, opened.hash == index.files[entry.path] else { throw Failure.writingChanged }
+        }
+        let value = try read(recovered.root)
+        guard try recovered.report().items.filter({ $0.group == .notes }) == files,
+              try recovered.matchesIndex(index) else { throw Failure.changed }
+        return value
     }
 
     func recover(_ preview: Preview) throws -> URL {

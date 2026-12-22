@@ -46,6 +46,9 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     @Published fileprivate var report: PersonalArchive.Report?
     @Published private(set) var diskUsage: ProfileFootprint?
     @Published private(set) var recoveryPreview: PersonalArchive.Preview?
+    @Published private(set) var recoveredWriting: URL?
+    @Published private(set) var writingPlan: RecoveredWriting.Plan?
+    @Published private var committingWriting = false
     @Published private(set) var inspectingCopy = false
     @Published private(set) var measuring = false
     @Published private(set) var busy = false
@@ -166,6 +169,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     func leavePage() {
         dismissPicker()
         recoveryPreview = nil
+        writingPlan = nil
 #if canImport(NearpaneVoice)
         // Speech is an explicit one-time choice, not a saved preference.
         if voicePlan != nil { voicePlan = nil; message("") }
@@ -196,6 +200,9 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         dismissPicker()
         report = nil
         recoveryPreview = nil
+        writingPlan = nil
+        recoveredWriting = nil
+        committingWriting = false
         inspectingCopy = false
         diskUsage = nil
         measuring = false
@@ -216,13 +223,14 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 
     fileprivate var canCancelTransfer: Bool {
 #if canImport(NearpaneVoice)
-        isTransferring || planningVoice || measuring || inspectingCopy
+        (isTransferring && !committingWriting) || planningVoice || measuring || inspectingCopy
 #else
-        isTransferring || measuring || inspectingCopy
+        (isTransferring && !committingWriting) || measuring || inspectingCopy
 #endif
     }
 
     func stop() {
+        guard !committingWriting else { return }
         operation?.cancel()
     }
 
@@ -272,13 +280,16 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     }
 
     private func run<T: Sendable>(_ progress: String, transferring: Bool, flush: Bool = false,
-                                  work: @escaping @Sendable () async throws -> T,
+                                  keepResult: Bool = false, work: @escaping @Sendable () async throws -> T,
                                   done: @escaping @MainActor (T) -> Void) {
         // Also check the callback of a sheet opened before termination began.
         guard !busy, !transferring || mayWrite() else { return }
         busy = true
         isTransferring = transferring
-        if !measuring { result = nil; message(progress) }
+        if !measuring {
+            if !keepResult { result = nil; recoveredWriting = nil }
+            message(progress)
+        }
         let generation = epoch
         operation = Task {
             defer {
@@ -288,6 +299,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
                     operation = nil
                     measuring = false
                     inspectingCopy = false
+                    committingWriting = false
 #if canImport(NearpaneVoice)
                     planningVoice = false
 #endif
@@ -438,6 +450,39 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         }
     }
 
+    func reviewRecoveredWriting() {
+        guard !busy, let folder = recoveredWriting, result == folder, let archive, let modules = writingModules else { return }
+        inspectingCopy = true
+        run("正在核对取回的笔记和待办…", transferring: false, keepResult: true, work: {
+            let source = try archive.verifiedWriting(in: folder) { try RecoveredWriting(directory: $0) }
+            return try await modules.reviewWriting(source)
+        }) { plan in
+            self.result = folder
+            self.writingPlan = plan
+            self.message("")
+        }
+    }
+
+    func dismissWriting() { writingPlan = nil }
+
+    func confirmWriting() {
+        guard !busy, let plan = writingPlan, plan.canAdd, let folder = recoveredWriting,
+              result == folder, let modules = writingModules, mayWrite() else { return }
+        writingPlan = nil
+        // The selected data is already in memory. Once admitted, saving must
+        // drain completely, just like keyboard input and pending text exports.
+        committingWriting = true
+        run("正在加入笔记和待办…", transferring: true, keepResult: true, work: {
+            try await modules.addWriting(plan)
+        }) { _ in
+            self.result = folder
+            self.recoveredWriting = nil
+            self.diskUsage = nil
+            self.report = nil
+            self.message("已加入 \(plan.notes) 段笔记和 \(plan.tasks) 项待办。原副本已保留。")
+        }
+    }
+
     func dismissRecovery() { recoveryPreview = nil }
 
     func confirmRecovery() {
@@ -447,6 +492,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
             try archive.recover(preview)
         }) { final in
             self.result = final
+            self.recoveredWriting = preview.report.items.contains { $0.path == "Nearpane/sidebar-notebook.json" } ? final : nil
             let speech = preview.report.count(.speech) > 0
             self.message(speech ? "已取回独立副本。转写与所选原音在 VoiceExport 中，未导入当前资料库。" : "已取回独立副本。当前应用中的内容未改变。")
         }
@@ -461,7 +507,28 @@ private struct DataStorageView: View {
     @StorageState private var confirmingClear = false
 
     @ViewBuilder var body: some View {
-        if let preview = model.recoveryPreview {
+        if let plan = model.writingPlan {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("加入当前笔记和待办").font(.headline)
+                Text(plan.summary)
+                Text("只加入当前资料里没有的记录，包括过去删除的内容。已有记录保持原样。截图、语音、设置和账号不会导入。")
+                    .foregroundStyle(.secondary)
+                if plan.notes > 0 {
+                    Text("取回的笔记排在当前正文之前，保留日期。加入后将重新开始记录正文的撤销历史。")
+                        .foregroundStyle(.secondary)
+                }
+                HStack {
+                    Button("返回") { model.dismissWriting() }
+                    Spacer()
+                    if plan.canAdd {
+                        Button("确认加入") { model.confirmWriting() }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("storage-confirm-writing")
+                    }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 26).padding(.bottom, 22)
+        } else if let preview = model.recoveryPreview {
             VStack(alignment: .leading, spacing: 16) {
                 Text("取回备份副本").font(.headline)
                 Text(preview.created.formatted(date: .abbreviated, time: .shortened))
@@ -605,7 +672,7 @@ private struct DataStorageView: View {
                 }
             }
 #endif
-            Text("默认只备份上方列出的资料。语音可另附为文字和音频，不含草稿与历史修订。取回只生成独立文件夹，不替换当前资料。")
+            Text("默认只备份上方列出的资料。语音可另附为文字和音频，不含草稿与历史修订。取回后先生成独立副本，可再选择加入笔记和待办。")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("打开资料位置") { model.reveal(.notes) }
@@ -613,6 +680,10 @@ private struct DataStorageView: View {
                 Button("从备份取回…") { model.recover() }
                 Button("创建备份…") { model.backup() }.buttonStyle(.borderedProminent)
             }.disabled(model.busy)
+            if let folder = model.recoveredWriting, folder == model.result, model.writingModules != nil, !model.busy {
+                Button("加入当前笔记和待办…") { model.reviewRecoveredWriting() }
+                    .accessibilityIdentifier("storage-review-writing")
+            }
             if model.failure, !model.busy, let modules = model.writingModules {
                 HStack {
                     modules.writingCopyButton

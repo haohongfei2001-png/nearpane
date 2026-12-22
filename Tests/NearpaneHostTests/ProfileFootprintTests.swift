@@ -1,4 +1,5 @@
 import AppKit
+@testable import NearpaneUI
 import SwiftUI
 import Darwin
 import Foundation
@@ -15,7 +16,9 @@ struct ProfileFootprintTests {
         let root = temp.appendingPathComponent("support/Nearpane")
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         try Data("{}".utf8).write(to: root.appendingPathComponent("host-configuration.json"))
+        let modules = EmbeddedModules(support: root, testSession: temp)
         let model = NearpaneDataPanel()
+        model.writingModules = modules
         model.configure(root: root) { true }
         let screens = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let frame = CGRect(x: screens.maxX + 1600, y: screens.maxY + 1600, width: CGFloat(width), height: 780)
@@ -62,7 +65,9 @@ struct ProfileFootprintTests {
         try press("storage-profile-usage")
         for _ in 0..<150 where model.diskUsage == nil { try await Task.sleep(for: .milliseconds(10)) }
         #expect(model.diskUsage?.groups[.other]?.count == 1)
-        let backup = try PersonalArchive(root: root).backup(to: temp)
+        let old = temp.appendingPathComponent("from/Nearpane")
+        try #require(SidebarNotebook(directory: old).updateContinuousText("过去的内容"))
+        let backup = try PersonalArchive(root: old).backup(to: temp)
         let target = temp.appendingPathComponent("selected")
         try fm.createDirectory(at: target, withIntermediateDirectories: false)
         model.testPicker = { destination, finish in finish(destination ? target : backup) }
@@ -76,6 +81,20 @@ struct ProfileFootprintTests {
         for _ in 0..<300 where model.busy { try await Task.sleep(for: .milliseconds(10)) }
         #expect(model.recoveryPreview == nil && model.transferMessage.contains("已取回独立副本"))
         #expect(try fm.contentsOfDirectory(atPath: target.path).count == 1)
+        try await Task.sleep(for: .milliseconds(150))
+        host.layoutSubtreeIfNeeded()
+        host.displayIfNeeded()
+        try press("storage-review-writing")
+        for _ in 0..<300 where model.busy { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(model.writingPlan?.notes == 1)
+        #expect(modules.notebook.continuousText.isEmpty)
+        try await Task.sleep(for: .milliseconds(150))
+        host.layoutSubtreeIfNeeded()
+        host.displayIfNeeded()
+        try press("storage-confirm-writing")
+        for _ in 0..<300 where model.busy { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.transferMessage.contains("已加入 1 段笔记"))
+        #expect(SidebarNotebook(directory: root).continuousText == "过去的内容")
         #expect(panel.isVisible && !panel.isKeyWindow && !panel.isMainWindow && !screens.intersects(panel.frame))
     }
 
