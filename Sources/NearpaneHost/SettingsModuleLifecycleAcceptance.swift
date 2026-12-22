@@ -508,34 +508,41 @@ enum SettingsModuleLifecycleAcceptance {
             return
         }
         let scroll = candidates[0]
-        var target = locate()
-        // LazyVGrid may not create a button until its row enters the viewport.
-        // Scroll only the module document. Never press a substitute control.
-        if target == nil, document.bounds.height > scroll.documentVisibleRect.height {
-            let step = max(1, scroll.documentVisibleRect.height * 0.75)
-            var offset: CGFloat = 0
-            for _ in 0..<16 {
-                let end = max(0, document.bounds.height - scroll.documentVisibleRect.height)
-                let y = min(offset, end)
-                scroll.contentView.scroll(to: NSPoint(x: scroll.documentVisibleRect.minX, y: y))
-                scroll.reflectScrolledClipView(scroll.contentView)
-                try await Task.sleep(for: .milliseconds(100))
-                target = locate()
-                if target != nil || y >= end { break }
-                offset += step
+        // Lazy rows can appear, move and even be recycled after the first
+        // scroll. Measure again after layout instead of trusting that frame.
+        var previous: NSRect?
+        var scan: CGFloat = 0
+        var diagnostic = ""
+        for _ in 0..<40 {
+            let target = locate()
+            let viewport = scroll.documentVisibleRect
+            let end = max(0, document.bounds.height - viewport.height)
+            let y: CGFloat
+            if let target {
+                let rect = document.convert(window.convertFromScreen(target), from: nil)
+                diagnostic = "frame=\(target) rect=\(rect)"
+                if window.frame.contains(target), viewport.contains(rect) {
+                    if previous == target { return }
+                    previous = target
+                    try await Task.sleep(for: .milliseconds(50))
+                    continue
+                }
+                // Keep a margin on both edges even at fractional scale.
+                y = min(end, max(0, rect.midY - viewport.height / 2))
+            } else {
+                diagnostic = "no enabled control"
+                // Materialize the next lazy row without guessing a button.
+                y = min(scan, end)
+                scan = y >= end ? 0 : y + max(1, viewport.height * 0.75)
             }
+            previous = nil
+            if viewport.minY != y {
+                scroll.contentView.scroll(to: NSPoint(x: viewport.minX, y: y))
+                scroll.reflectScrolledClipView(scroll.contentView)
+            }
+            try await Task.sleep(for: .milliseconds(100))
         }
-        if target == nil { _ = await waitUntil { target = locate(); return target != nil } }
-        guard let target else { throw Failure("Missing native module control: " + id) }
-        document.scrollToVisible(document.convert(window.convertFromScreen(target), from: nil))
-        try await Task.sleep(for: .milliseconds(100))
-        let visible = await waitUntil {
-            guard let actual = locate(), window.frame.contains(actual) else { return false }
-            return scroll.documentVisibleRect.contains(document.convert(window.convertFromScreen(actual), from: nil))
-        }
-        guard visible else {
-            throw Failure("Native module control not visible after scrolling: " + id)
-        }
+        throw Failure("Native module control not visible after scrolling: \(id) \(diagnostic) viewport=\(scroll.documentVisibleRect) bounds=\(document.bounds)")
     }
 
     @MainActor private struct ModuleRow {

@@ -70,6 +70,31 @@ import NearpaneCore
             let frame = try #require(UnifiedWorkbenchAcceptance.nativeControlFrame(target, in: panel))
             #expect(panel.frame.contains(frame))
         }
+        if compact && !both {
+            // Exercise a second layout pass after the first frame lookup. It
+            // must not leave a formerly visible target outside the viewport.
+            var queue: [NSView] = [view]
+            var areas = [NSScrollView]()
+            while let child = queue.popLast() {
+                queue.append(contentsOf: child.subviews)
+                if let area = child as? NSScrollView, area.bounds.width > size.width / 2,
+                   !area.isHiddenOrHasHiddenAncestor, area.alphaValue > 0 { areas.append(area) }
+            }
+            try #require(areas.count == 1)
+            let scroll = try #require(areas.first)
+            let document = try #require(scroll.documentView)
+            let displaced = Task { @MainActor in
+                scroll.contentView.scroll(to: .zero)
+                scroll.reflectScrolledClipView(scroll.contentView)
+                view.layoutSubtreeIfNeeded()
+                guard let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(key, in: panel) else { return true }
+                return !scroll.documentVisibleRect.contains(document.convert(panel.convertFromScreen(frame), from: nil))
+            }
+            try await SettingsModuleLifecycleAcceptance.revealControl(key, in: panel)
+            try #require(await displaced.value)
+            let restored = try #require(UnifiedWorkbenchAcceptance.nativeControlFrame(key, in: panel))
+            try #require(scroll.documentVisibleRect.contains(document.convert(panel.convertFromScreen(restored), from: nil)))
+        }
         for (owner, expected, excluded) in [(id, "Retained memo", task), (BuiltinCatalog.tasks, task, "Retained memo")] where disabled.contains(owner) {
             let button = "module-history-" + owner
             if owner != id { try await SettingsModuleLifecycleAcceptance.revealControl(button, in: panel) }
