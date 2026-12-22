@@ -46,6 +46,7 @@ struct PersonalArchive: Sendable {
         case unsafe = "存在无法安全读取的链接或非普通文件。请检查资料位置。"
         case recursive = "请选择当前资料和备份目录以外的位置。"
         case database = "截图索引忙碌或无法读取。请稍后再试。"
+        case missingAssets = "截图索引缺少资料表，未生成副本。请保留原目录，先另存截图原图，或选择另一份完整备份。"
         case previousFolder = "旧版文件板的 files 目录被文件占用。请先在访达中保留并移开该文件，再重试。"
         case empty = "还没有可备份的资料。"
         var errorDescription: String? { rawValue }
@@ -191,6 +192,19 @@ struct PersonalArchive: Sendable {
         guard sqlite3_open_v2(try physical(copy), &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOFOLLOW, nil) == SQLITE_OK
         else { throw Failure.database }
         sqlite3_progress_handler(db, 10_000, { _ in Task.isCancelled ? 1 : 0 }, nil)
+        // A truncated file and a metadata-only database both pass SQLite's
+        // page checks. Every supported queue needs the real assets table;
+        // zero rows is valid and column layouts can differ across releases.
+        var schema: OpaquePointer?
+        defer { sqlite3_finalize(schema) }
+        let table = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='assets' COLLATE NOCASE"
+        guard sqlite3_prepare_v2(db, table, -1, &schema, nil) == SQLITE_OK else { throw Failure.database }
+        let first = sqlite3_step(schema)
+        if first == SQLITE_DONE { throw Failure.missingAssets }
+        guard first == SQLITE_ROW, sqlite3_step(schema) == SQLITE_DONE else {
+            try Task.checkCancellation()
+            throw Failure.database
+        }
         guard sqlite3_prepare_v2(db, "PRAGMA integrity_check(1)", -1, &statement, nil) == SQLITE_OK,
               sqlite3_step(statement) == SQLITE_ROW, let result = sqlite3_column_text(statement, 0),
               String(cString: result) == "ok", sqlite3_step(statement) == SQLITE_DONE else {

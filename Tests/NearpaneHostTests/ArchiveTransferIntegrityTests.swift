@@ -323,8 +323,10 @@ struct ArchiveTransferIntegrityTests {
         }
     }
 
-    @Test(arguments: [false, true])
-    func damagedIndexPagesCannotProduceAHealthyArchive(recovering: Bool) throws {
+    enum IndexDamage: CaseIterable { case page, truncated, metadataOnly, viewInsteadOfTable }
+
+    @Test(arguments: [false, true], IndexDamage.allCases)
+    func damagedIndexPagesCannotProduceAHealthyArchive(recovering: Bool, damage: IndexDamage) throws {
         try fixture { source, target in
             let fm = FileManager.default
             let archive = PersonalArchive(root: source.appendingPathComponent("Nearpane"))
@@ -344,24 +346,61 @@ struct ArchiveTransferIntegrityTests {
             // Preserve the SQLite header, schema and file length. Page two is
             // the assets table; a physical page copy alone still succeeds.
             try #require(damaged.count >= 8192 && damaged[4096] == 0x0d)
-            damaged[4096] = 0
+            switch damage {
+            case .page:
+                damaged[4096] = 0
+            case .truncated:
+                damaged = Data()
+            case .metadataOnly, .viewInsteadOfTable:
+                // These databases pass integrity_check but cannot be opened as a library.
+                var db: OpaquePointer?
+                defer { sqlite3_close(db) }
+                try #require(sqlite3_open(queue.path, &db) == SQLITE_OK)
+                try #require(sqlite3_exec(db, """
+                    PRAGMA user_version=7;
+                    CREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT);
+                    INSERT INTO metadata VALUES ('mode','production');
+                    DROP TABLE assets;
+                    """, nil, nil, nil) == SQLITE_OK)
+                if damage == .viewInsteadOfTable {
+                    try #require(sqlite3_exec(db, "CREATE VIEW assets AS SELECT value FROM metadata", nil, nil, nil) == SQLITE_OK)
+                }
+                damaged = try Data(contentsOf: queue)
+            }
             try damaged.write(to: queue)
+            let expected: PersonalArchive.Failure = damage == .page ? .database : .missingAssets
             if recovering {
                 // Model an old backup that faithfully copied a broken database.
                 let url = input.appendingPathComponent("Nearpane-Backup.json")
                 var manifest = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
                 manifest["files"] = [path: Data(SHA256.hash(data: damaged)).base64EncodedString()]
                 try JSONSerialization.data(withJSONObject: manifest).write(to: url)
-                #expect(throws: PersonalArchive.Failure.database) { try archive.recover(input, to: target) }
+                #expect(throws: expected) { try archive.recover(input, to: target) }
                 #expect(try fm.contentsOfDirectory(atPath: target.path) == [input.lastPathComponent])
             } else {
-                #expect(throws: PersonalArchive.Failure.database) { try archive.backup(to: target) }
+                #expect(throws: expected) { try archive.backup(to: target) }
                 #expect(try fm.contentsOfDirectory(atPath: target.path).isEmpty)
             }
             #expect(try Data(contentsOf: queue) == damaged)
             try good.write(to: original)
             let retry = try archive.backup(to: target)
             _ = try archive.recover(retry, to: target)
+        }
+    }
+
+    @Test func emptyAssetTableIsAValidQueueAcrossBackupAndRecovery() throws {
+        try fixture { source, target in
+            let archive = PersonalArchive(root: source.appendingPathComponent("Nearpane"))
+            let path = "Riftlet/queue.sqlite"
+            var db: OpaquePointer?
+            defer { sqlite3_close(db) }
+            try #require(sqlite3_open(source.appendingPathComponent(path).path, &db) == SQLITE_OK)
+            try #require(sqlite3_exec(db, "PRAGMA journal_mode=WAL; CREATE TABLE assets(id TEXT);", nil, nil, nil) == SQLITE_OK)
+            let backup = try archive.backup(to: target)
+            let restored = try archive.recover(backup, to: target)
+            let copy = try Data(contentsOf: restored.appendingPathComponent(path))
+            #expect(!copy.isEmpty)
+            #expect(try Data(contentsOf: backup.appendingPathComponent(path)) == copy)
         }
     }
 
