@@ -161,7 +161,7 @@ import SaytileKit
         #expect(versions.revisions.contains(where: { $0.origin == .final && $0.text == "原文 102" }))
         #expect(versions.revisions.contains(where: { $0.origin == .userEdit && $0.text == "用户已修订" }))
         #expect(module.transcript == originalPanel && module.capture == .paused)
-        module.archiveLocation.search("待核对")
+        module.archiveLocation.query = "待核对"
         let result = try await module.archivePage(.latest, query: module.archiveLocation.query)
         module.archiveLocation.select(paragraph.id, in: result)
         module.archiveLocation.detail = .starting(at: entry.position + 1)
@@ -176,7 +176,7 @@ import SaytileKit
         module.archiveLocation.reconcile(.init(rows: [], hasOlder: false, hasNewer: false))
         #expect(module.archiveLocation.selectedID == nil && module.archiveLocation.window == .latest)
         module.archiveLocation.select(paragraph.id, in: result)
-        module.archiveLocation.search("")
+        module.archiveLocation.query = ""
         #expect(module.archiveLocation == VoiceArchiveLocation())
         module.stop(); await module.waitForTransition()
         let saved = try await module.archivePage(.latest, query: "")

@@ -1,9 +1,53 @@
-import Foundation
+import AppKit
+import SwiftUI
+import NearpaneCore
 import Testing
 import RiftletCore
 @testable import NearpaneTray
 
 @MainActor struct ScreenshotArchiveBrowsingTests {
+    @Test func archiveCompositionPreservesSelectionAndAnchorUntilCommit() async throws {
+        _ = NSApplication.shared
+        @Bindable var nav = ScreenshotArchiveNavigationState()
+        let id = UUID()
+        nav.selecting = true
+        nav.selection.ids = [id]
+        nav.scrollID = id
+        let original = nav.queryGeneration
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000)
+            : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
+        let panel = NSPanel(contentRect: CGRect(origin: origin, size: .init(width: 250, height: 45)),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.orderOut(nil); panel.close() }
+        let host = NSHostingView(rootView: LibrarySearchField(text: $nav.query, prompt: "搜索截图",
+                                                             identifier: "screenshot-archive-search"))
+        panel.contentView = host
+        panel.orderFront(nil)
+        host.layoutSubtreeIfNeeded()
+        func find(_ view: NSView) -> NSTextField? {
+            if let field = view as? NSTextField { return field }
+            for child in view.subviews { if let field = find(child) { return field } }
+            return nil
+        }
+        let field = try #require(find(host))
+        #expect(field.accessibilityIdentifier() == "screenshot-archive-search" && field.accessibilityLabel() == "搜索截图")
+        try #require(panel.makeFirstResponder(field))
+        let editor = try #require(field.currentEditor() as? NSTextView)
+        editor.setMarkedText("tu", selectedRange: .init(location: 2, length: 0), replacementRange: .init(location: 0, length: 0))
+        try #require(editor.hasMarkedText())
+        field.delegate?.controlTextDidChange?(.init(name: NSControl.textDidChangeNotification, object: field))
+        #expect(nav.queryGeneration == original && nav.query.isEmpty)
+        #expect(nav.selectedID == nil && nav.scrollID == id && nav.selection.ids == [id])
+        editor.insertText("图", replacementRange: editor.markedRange())
+        #expect(nav.query == "图" && nav.queryGeneration != original)
+        #expect(nav.selection.ids.isEmpty && nav.parked == [id])
+        nav.query = ""
+        nav.reconcile([id], hasOlder: false)
+        #expect(nav.scrollID == id && nav.selection.ids == [id] && !panel.isKeyWindow)
+    }
+
     @Test func finishingSelectionAlsoClearsHiddenMatchesWithoutLeavingSearch() {
         let nav = ScreenshotArchiveNavigationState()
         let a = UUID(), b = UUID()

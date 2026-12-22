@@ -351,7 +351,7 @@ struct ScreenshotArchiveGridSnapshot {
             Spacer(minLength: 0)
             HStack(spacing: 7) {
                 LibrarySearchGlyph()
-                ScreenshotArchiveSearchField(text: $navigation.query)
+                LibrarySearchField(text: $navigation.query, prompt: "搜索截图", identifier: "screenshot-archive-search")
                 if !navigation.query.isEmpty {
                     Button { navigation.query = "" } label: {
                         Image(systemName: "xmark.circle.fill")
@@ -1098,49 +1098,6 @@ struct ScreenshotArchiveGridSnapshot {
             renderedAsset = entry.record.image
             renderedPixels = pixels
             loaded = true
-        }
-    }
-}
-
-/// Use the actual AppKit field for native search semantics and keyboard focus.
-@MainActor
-private struct ScreenshotArchiveSearchField: NSViewRepresentable {
-    @Binding var text: String
-
-    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
-
-    func makeNSView(context: Context) -> NSTextField {
-        let field = NSTextField(string: text)
-        field.isBordered = false
-        field.isBezeled = false
-        field.drawsBackground = false
-        field.focusRingType = .none
-        field.font = .systemFont(ofSize: NSFont.systemFontSize)
-        field.cell?.usesSingleLineMode = true
-        field.cell?.isScrollable = true
-        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        field.placeholderString = "搜索截图"
-        field.setAccessibilityIdentifier("screenshot-archive-search")
-        field.setAccessibilityLabel("搜索截图")
-        field.delegate = context.coordinator
-        return field
-    }
-
-    func updateNSView(_ field: NSTextField, context: Context) {
-        context.coordinator.text = $text
-        field.isEnabled = context.environment.isEnabled
-        if (field.currentEditor() as? NSTextView)?.hasMarkedText() != true, field.stringValue != text {
-            field.stringValue = text
-        }
-    }
-
-    @MainActor final class Coordinator: NSObject, NSTextFieldDelegate {
-        var text: Binding<String>
-        init(text: Binding<String>) { self.text = text }
-
-        func controlTextDidChange(_ notification: Notification) {
-            guard let field = notification.object as? NSTextField else { return }
-            text.wrappedValue = field.stringValue
         }
     }
 }

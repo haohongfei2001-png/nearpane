@@ -27,16 +27,12 @@ struct VoiceArchivePage {
 /// Owned by the profile's module, not by the disposable list or detail view.
 /// No row contents, player or database handle survive a navigation change.
 struct VoiceArchiveLocation: Equatable {
-    private(set) var query = ""
+    var query = "" {
+        didSet { if oldValue != query { move(to: .latest) } }
+    }
     private(set) var window: TimelineWindow = .latest
     private(set) var selectedID: Int64?
     var detail: TimelineWindow = .starting(at: 0)
-
-    mutating func search(_ value: String) {
-        guard query != value else { return }
-        query = value
-        move(to: .latest)
-    }
 
     mutating func move(to page: TimelineWindow) {
         window = page
@@ -141,7 +137,7 @@ private struct ArchiveRequest: Equatable {
 }
 
 private struct VoiceArchiveBrowser: View {
-    let module: VoiceModule
+    @Bindable var module: VoiceModule
     let openSettings: () -> Void
     let pasteboard: NSPasteboard
     private var query: String { module.archiveLocation.query }
@@ -162,7 +158,7 @@ private struct VoiceArchiveBrowser: View {
                     if sideBySide { Divider() }
                     VoiceArchiveDetail(module: module, row: selected, pasteboard: pasteboard,
                         leave: { module.archiveLocation.leaveDetail() },
-                        window: Binding(get: { module.archiveLocation.detail }, set: { module.archiveLocation.detail = $0 }))
+                        window: $module.archiveLocation.detail)
                         .id(selected.id)
                         .frame(maxWidth: sideBySide ? min(360, geometry.size.width * 0.43) : .infinity,
                                maxHeight: .infinity, alignment: .topLeading)
@@ -170,6 +166,10 @@ private struct VoiceArchiveBrowser: View {
             }
         }
         .scrollIndicators(.hidden)
+        .onChange(of: query) {
+            page = nil
+            failed = false
+        }
         // The narrow layout removes its list while a detail is open.
         // Keep refresh and restoration on the common parent.
         .task(id: ArchiveRequest(window: window, revision: module.archiveRevision, query: query, attempt: attempt)) {
@@ -189,21 +189,14 @@ private struct VoiceArchiveBrowser: View {
         }
     }
 
-    private func search(_ value: String) {
-        guard value != query else { return }
-        module.archiveLocation.search(value)
-        page = nil
-        failed = false
-    }
-
     private var list: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 7) {
                 LibrarySearchGlyph()
-                TextField("搜索文字、历史修订或草稿", text: Binding(get: { query }, set: search)).textFieldStyle(.plain)
-                    .accessibilityLabel("搜索语音仓库").accessibilityIdentifier("voice-archive-search")
+                LibrarySearchField(text: $module.archiveLocation.query, prompt: "搜索文字、历史修订或草稿",
+                                   identifier: "voice-archive-search")
                 if !query.isEmpty {
-                    Button { search("") } label: {
+                    Button { module.archiveLocation.query = "" } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.secondary)
                             .frame(width: 24, height: 24)

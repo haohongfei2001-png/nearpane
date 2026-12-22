@@ -44,3 +44,58 @@ public extension EnvironmentValues {
         set { self[WorkbenchCompactKey.self] = newValue }
     }
 }
+
+/// Use the actual AppKit field for native search semantics and keyboard focus.
+@MainActor
+package struct LibrarySearchField: NSViewRepresentable {
+    @Binding var text: String
+
+    private let prompt: String
+    private let identifier: String
+
+    package init(text: Binding<String>, prompt: String, identifier: String) {
+        _text = text
+        self.prompt = prompt
+        self.identifier = identifier
+    }
+
+    package func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+
+    package func makeNSView(context: Context) -> NSTextField {
+        let field = NSTextField(string: text)
+        field.isBordered = false
+        field.isBezeled = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.font = .systemFont(ofSize: NSFont.systemFontSize)
+        field.cell?.usesSingleLineMode = true
+        field.cell?.isScrollable = true
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.placeholderString = prompt
+        field.setAccessibilityIdentifier(identifier)
+        field.setAccessibilityLabel(prompt)
+        field.delegate = context.coordinator
+        return field
+    }
+
+    package func updateNSView(_ field: NSTextField, context: Context) {
+        context.coordinator.text = $text
+        field.isEnabled = context.environment.isEnabled
+        if (field.currentEditor() as? NSTextView)?.hasMarkedText() != true, field.stringValue != text {
+            field.stringValue = text
+        }
+    }
+
+    @MainActor package final class Coordinator: NSObject, NSTextFieldDelegate {
+        var text: Binding<String>
+        init(text: Binding<String>) { self.text = text }
+
+        package func controlTextDidChange(_ notification: Notification) {
+            // Provisional pinyin must not clear a selection or change pages.
+            guard let field = notification.object as? NSTextField,
+                  (field.currentEditor() as? NSTextView)?.hasMarkedText() != true,
+                  text.wrappedValue != field.stringValue else { return }
+            text.wrappedValue = field.stringValue
+        }
+    }
+}

@@ -150,7 +150,7 @@ struct SidebarVisualV2RenderTests {
         await module.refresh()
         let paragraph = try #require(module.boardParagraphs.first)
         let position = try #require(paragraph.last)
-        module.archiveLocation.search("看海")
+        module.archiveLocation.query = "看海"
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         let stale = VoiceArchiveCopy(board)
@@ -190,6 +190,24 @@ struct SidebarVisualV2RenderTests {
                     try await Task.sleep(for: .milliseconds(10))
                 }
                 #expect(module.archiveLocation == VoiceArchiveLocation())
+                let content = try #require(window.contentView)
+                let field = try #require(nativeViews(in: content).compactMap { $0 as? NSTextField }
+                    .first { $0.accessibilityIdentifier() == "voice-archive-search" })
+                try #require(field.isEnabled && field.isEditable && !field.visibleRect.isEmpty)
+                try #require(window.makeFirstResponder(field))
+                let editor = try #require(field.currentEditor() as? NSTextView)
+                editor.setMarkedText("jin", selectedRange: .init(location: 3, length: 0), replacementRange: .init(location: 0, length: 0))
+                try #require(editor.hasMarkedText())
+                field.delegate?.controlTextDidChange?(.init(name: NSControl.textDidChangeNotification, object: field))
+                #expect(module.archiveLocation.query == "")
+                editor.insertText("今天", replacementRange: editor.markedRange())
+                for _ in 0..<50 where module.archiveLocation.query != "今天" {
+                    try await Task.sleep(for: .milliseconds(10))
+                }
+                try #require(module.archiveLocation.query == "今天")
+                let key = "voice-archive-row-" + String(paragraph.id)
+                let rows = try await accessibility(in: window, requiring: [key])
+                #expect(rows.contains { $0.accessibilityIdentifier() == key })
             }
             #expect(!window.isKeyWindow)
         }
