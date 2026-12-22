@@ -224,6 +224,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-DOT-SIZE · [13b95691](https://github.com/haohongfei2001-png/nearpane/commit/13b95691)**　收起时登录、加载慢及错误提示曾留住本地提示栏进程。现在 1.2 秒内复用，之后只释放提示栏。Mac 隐藏窗口、模拟切板、真实 Electron 渲染，旧进程仍占 91152 KiB 工作集，修复后两轮均退出，返回 87/100 ms 提示栏就绪，网页进程、选区、草稿及附件字节不变。源码和调试包各 18 项通过，真实账号总内存未测。
+
 **NP-020-ARCHIVES / TASK-FOCUS · [b928202c](https://github.com/haohongfei2001-png/nearpane/commit/b928202c)**　清空搜索至界面刷新之间，旧输入法回调能重新打开截图检索、提交旧歌词命中。共享搜索框只接受与当前模型一致的编辑，正常原位确认和清空后首键保留。Mac 专项 58、3 场景各 8 轮、全量 2193（跳过 5）、dot 17、隔离整包 142 项通过。[系统拼音](https://github.com/haohongfei2001-png/nearpane/actions/runs/51142519019) 未获 ARM64 机器，仍未验。
 
 **NP-020-BACKUP-PREFS · [5f4c5510](https://github.com/haohongfei2001-png/nearpane/commit/5f4c5510)**　停用模块后写盘失败，旧设置仍能被备份为成功。备份现在等待设置保存并重试已生效的更改，失败不生成副本。解除故障后原件和独立副本都保持关闭，未生效的停靠边不重放。专项 44、取消与重试 5 轮、全量 2193（跳过 5）、dot 17。
