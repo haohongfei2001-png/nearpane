@@ -1,0 +1,19 @@
+{
+  "hostBuild": 140,
+  "moduleTag": "nearpane-modules-0.0.19-140",
+  "sourceRevision": "cfe150f996fa2b2c7f73873bdcc29502a4ce1209",
+  "hostExecutableSHA256": "64f70ba78823517065d6f3ed97d7809de951da4dc88b1fc14aed93fbccaf79fd",
+  "hostBundleTreeSHA256": "ea61be1461946786de1a0364752748e2693419e7be64277b4d9432d8867382af",
+  "catalogSHA256": "d68d353ab5b16a93f47f412f8205e6f775f6d7bcefd1455a178198a7cfd2d2b3",
+  "modules": {
+    "com.holdsnow.nearpane.lyrictile": {
+      "sha256": "ad9c91544626999addd616f1969487b5f2c1144cb4228f26045914a379eaac0a",
+      "byteCount": 66060
+    },
+    "com.holdsnow.nearpane.riftlet": {
+      "sha256": "d646bab0c6ff980e404920460b4038eff90bbdd648e154a2d08f937e54864be8",
+      "byteCount": 284769
+    }
+  },
+  "lyricsNotaryID": "d23de911-ae4b-4755-a319-76f2a1c8c7d5"
+}

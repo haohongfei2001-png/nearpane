@@ -459,6 +459,8 @@ public final class OfficialModuleStore {
             // 0.0.18/published-modules-pin.json. Only the Host's file board
             // was retired. Existing signed screenshot resources stay usable.
             (139, "0.0.18", 284_773, "0771db1bb224cad211c15e51718a7a651a39d46a22b5885585e4db18409c62d1"),
+            // Published asset 919686796. Only the signed resource adapter is reusable.
+            (140, "0.0.19", 284_769, "d646bab0c6ff980e404920460b4038eff90bbdd648e154a2d08f937e54864be8"),
         ]
         guard let pin = reviewed.first(where: {
             $0.build < hostBuild && $0.sha256 == receipt.archiveSHA256 && $0.version == receipt.version

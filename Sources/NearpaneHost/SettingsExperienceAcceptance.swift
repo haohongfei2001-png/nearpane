@@ -325,15 +325,21 @@ enum SettingsExperienceAcceptance {
                                 ("general", "settings-login-item")]
             for round in 1...2 {
                 for (page, content) in destinations {
+                    var observationTime = 0.0
                     let action = try await UnifiedWorkbenchAcceptance.performSettingsAction("settings-nav-" + page,
                         in: window, diagnostics: output, expecting: {
-                            navigation.selectedPageIdentifier == page && contentVisible(content)
+                            guard navigation.selectedPageIdentifier == page else { return false }
+                            let start = ProcessInfo.processInfo.systemUptime
+                            defer { observationTime += (ProcessInfo.processInfo.systemUptime - start) * 1000 }
+                            guard let identity = controlIdentity(content) else { return contentVisible(content) }
+                            return UnifiedWorkbenchAcceptance.hasVisibleSettingsControl(content,
+                                named: identity.titles, roles: identity.roles, in: window)
                         })
                     let responsive = action.actionDurationMilliseconds.map { $0 < 1000 } == true
                         && action.resultLatencyMilliseconds.map { $0 < 1000 } == true
                     checks.append(action.diagnostic.merging(["check": "responsive-navigation-\(round)-\(page)",
                         "passed": action.passed && responsive, "destination": page, "contentControl": content,
-                        "responseBudgetMilliseconds": 1000,
+                        "responseBudgetMilliseconds": 1000, "observationMilliseconds": observationTime,
                         "detail": "A real native navigation action reaches its rendered destination without a one-second stall. The raw timings describe this runner; they do not establish frame-rate performance on other Macs."]) { _, new in new })
                 }
             }

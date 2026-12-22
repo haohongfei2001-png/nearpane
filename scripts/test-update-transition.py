@@ -148,6 +148,15 @@ class RolloutTests(unittest.TestCase):
         self.assertEqual(runner.BASE_NAME, 'Nearpane-0.0.18-139-arm64.zip')
         self.assertTrue(runner.FEED_NAME.startswith('private-upgrade-139-to-'))
         self.assertIn('_139_TO_', runner.MARKER)
+        runner.select_baseline('140')
+        pin = json.loads((Path(__file__).resolve().parents[1] / 'docs/release/0.0.19/published-modules-pin.json').read_bytes())
+        self.assertEqual((int(runner.BASE_BUILD), runner.BASE_SOURCE, runner.BASE_EXE),
+                         (pin['hostBuild'], pin['sourceRevision'], pin['hostExecutableSHA256']))
+        self.assertEqual((runner.BASE_ASSET, runner.BASE_BYTES), (919661295, 146012671))
+        self.assertEqual(runner.BASE_SHA, 'ef4593405817bb19b4b01d72c72da862cd69625a807037c61065c928260d0378')
+        self.assertEqual(runner.BASE_NAME, 'Nearpane-0.0.19-140-arm64.zip')
+        self.assertEqual(runner.FEED_NAME, f'private-upgrade-140-to-{release.BUILD}-appcast.xml')
+        self.assertIn('_140_TO_', runner.MARKER)
         with self.assertRaises(ValueError):
             runner.select_baseline('latest')
         runner.select_baseline('136')

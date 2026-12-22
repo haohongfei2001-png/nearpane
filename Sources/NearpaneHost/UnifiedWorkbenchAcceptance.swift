@@ -1248,6 +1248,24 @@ enum UnifiedWorkbenchAcceptance {
         return [.init(index: rowControls[0], route: "form-section-title-row", titleNode: titleIndex, sectionNode: section)]
     }
 
+    /// For timed, read-only navigation use the window's own AX tree first.
+    /// A 24 pt grid over every group can block the main actor during rendering.
+    /// Only an exact identifier, compatible role and visible frame can succeed
+    /// here. Action discovery and the full diagnostics still use the grid.
+    static func hasVisibleSettingsControl(_ identifier: String, named titles: [String],
+                                          roles: Set<String>, in window: NSWindow) -> Bool {
+        guard window.isVisible else { return false }
+        let rows = accessibilityNodes(in: window)
+        let direct = matchingControlNodes(identifier, named: [], roles: roles, rows: rows, in: window)
+        if direct.count == 1, let match = direct.first,
+           let frame = accessibilityFrame(rows[match.index].object),
+           frame.width > 1, frame.height > 1, window.frame.contains(frame) {
+            return true
+        }
+        return nativeControlObservations(identifier, named: titles, roles: roles, in: window)
+            .contains { $0["visible"] as? Bool == true }
+    }
+
     static func nativeControlObservations(_ identifier: String, named titles: [String], roles: Set<String>,
                                            in window: NSWindow) -> [[String: Any]] {
         let rows = accessibilityNodes(in: window, includeHitTests: true)

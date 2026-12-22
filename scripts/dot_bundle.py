@@ -1,0 +1,66 @@
+"""Validate the installed dot component without launching it or opening a user profile."""
+from pathlib import Path
+import hashlib
+import json
+import os
+import plistlib
+import struct
+import subprocess
+
+SOURCE = Path(__file__).resolve().parent / "dot-chromium"
+COMPONENT = Path("Contents/Helpers/Nearpane Dot.app")
+BUNDLE_ID = "com.holdsnow.nearpane.dot-chromium"
+VERSION = "45.8.2"
+SOURCES = ("main.cjs", "controls.cjs", "controls.html", "policy.cjs")
+PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot","version":"0.0.19"}'
+LOCAL_PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot-local","version":"0.0.19"}'
+
+
+def verify_payload(archive, integrity, package=PACKAGE):
+    # Electron ASAR is a length-prefixed JSON file table followed by raw bytes.
+    # Check the exact sources, including the absence of the two fixture modes.
+    data = archive.read_bytes()
+    if len(data) < 16:
+        raise ValueError("Truncated dot ASAR")
+    size, header_size, payload_size, length = struct.unpack_from("<4I", data)
+    start = 8 + header_size
+    if size != 4 or payload_size + 4 != header_size or not 16 + length <= start <= len(data):
+        raise ValueError("Invalid dot ASAR header")
+    header = data[16:16 + length]
+    if integrity != {"algorithm": "SHA256", "hash": hashlib.sha256(header).hexdigest()}:
+        raise ValueError("Invalid dot ASAR integrity")
+    table = json.loads(header)["files"]
+    if set(table) != {*SOURCES, "package.json"}:
+        raise ValueError("Unexpected dot ASAR inventory")
+    for name, item in table.items():
+        expected = package if name == "package.json" else (SOURCE / name).read_bytes()
+        offset = int(item["offset"])
+        if (offset < 0 or item.get("unpacked") or "link" in item or item["size"] != len(expected)
+                or data[start + offset:start + offset + len(expected)] != expected):
+            raise ValueError("Wrong dot resource: " + name)
+
+
+def verify(host):
+    host = Path(host).resolve()
+    flag = plistlib.loads((host / "Contents/Info.plist").read_bytes()).get("NearpaneDotChromium")
+    app = host / COMPONENT
+    exe = app / "Contents/MacOS/Electron"
+    if flag is not True or exe.resolve() != exe or not exe.is_file() or not os.access(exe, os.X_OK):
+        raise ValueError("Expected bundled and enabled Nearpane Dot")
+    meta = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    if (meta.get("CFBundleIdentifier"), meta.get("CFBundleExecutable"), meta.get("CFBundleVersion")) != (
+            BUNDLE_ID, "Electron", VERSION):
+        raise ValueError("Unexpected dot component identity or version")
+    archive = app / "Contents/Resources/app.asar"
+    if archive.resolve() != archive:
+        raise ValueError("Linked dot payload")
+    display = subprocess.check_output(["/usr/bin/codesign", "-dv", "--verbose=2", app],
+                                      text=True, stderr=subprocess.STDOUT)
+    package = LOCAL_PACKAGE if "Signature=adhoc" in display.splitlines() else PACKAGE
+    verify_payload(archive, meta["ElectronAsarIntegrity"]["Resources/app.asar"], package)
+    subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", "-R=identifier \"" + BUNDLE_ID + "\"", app], check=True)
+    def archs(binary):
+        return set(subprocess.check_output(["/usr/bin/lipo", "-archs", binary], text=True).split())
+    if not archs(host / "Contents/MacOS/NearpaneHost") <= archs(exe):
+        raise ValueError("dot lacks a Host architecture")
+    return app

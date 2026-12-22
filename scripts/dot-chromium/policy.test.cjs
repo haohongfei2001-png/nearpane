@@ -40,3 +40,29 @@ test('deny unsupported requests without removing any existing policy or changing
   assert.deepEqual(limited, { ...original, 'pErMiSsIoNs-PoLiCy': [...policy, deny] })
   assert.deepEqual(limitPasskeys({}), { 'Permissions-Policy': [deny] })
 })
+
+const { fitFrame, canDownload } = require('./policy.cjs')
+test('constrain restored and manually resized windows after disconnect or menu bar change', () => {
+  const area = { x: -600, y: -900, width: 600, height: 700 }
+  assert.deepEqual(fitFrame({ x: 1400, y: 100, width: 800, height: 900 }, area), area)
+  const small = { x: -500, y: -850, width: 380, height: 420 }
+  assert.deepEqual(fitFrame(small, area), small)
+  assert.deepEqual(fitFrame({ ...small, x: 50, y: 80 }, area), { ...small, x: -380, y: -620 })
+})
+test('accept only deliberate downloads from the conversation and trusted file redirects', () => {
+  const origin = 'https://chatgpt.com'
+  const url = origin + '/dots'
+  const file = 'https://files.oaiusercontent.com/sample'
+  const allowed = (chain, from = origin, gesture = true, page = url) => canDownload(page, from, gesture, chain)
+  assert.ok(allowed([origin + '/file', file]))
+  assert.ok(allowed(['blob:' + origin + '/sample']))
+  assert.ok(!allowed([file], origin, false))
+  assert.ok(!allowed([file], origin, true, origin + '/auth/login'))
+  for (const from of ['null', '', 'https://appleid.apple.com', 'https://auth.openai.com', 'https://other.invalid'])
+    assert.ok(!allowed([file], from))
+  for (const target of ['file:///tmp/demo', 'http://files.oaiusercontent.com/', 'data:text/plain,demo',
+    'blob:https://other.invalid/1', 'https://files.oaiusercontent.com.invalid/', 'https://user@chatgpt.com/'])
+    assert.ok(!allowed([target]))
+  assert.ok(!allowed([origin, 'https://other.invalid/', file]))
+  assert.ok(!allowed([]))
+})

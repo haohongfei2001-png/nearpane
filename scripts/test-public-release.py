@@ -6,6 +6,8 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+import plistlib
+import struct
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -15,6 +17,52 @@ import zipfile
 spec = importlib.util.spec_from_file_location("public_release", Path(__file__).with_name("public-release.py"))
 release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
+
+
+class DotPackagingTests(unittest.TestCase):
+    def test_both_component_and_explicit_enablement_required(self):
+        with tempfile.TemporaryDirectory() as folder:
+            host = Path(folder)
+            exe = host / release.dot_bundle.COMPONENT / "Contents/MacOS/Electron"
+            exe.parent.mkdir(parents=True)
+            plist = host / "Contents/Info.plist"
+            plist.write_bytes(plistlib.dumps({"NearpaneDotChromium": True}))
+            with self.assertRaisesRegex(ValueError, "bundled"):
+                release.dot_bundle.verify(host)
+            exe.touch(mode=0o755)
+            plist.write_bytes(plistlib.dumps({}))
+            with self.assertRaisesRegex(ValueError, "enabled"):
+                release.dot_bundle.verify(host)
+
+    def test_dot_archive_matches_shipping_sources_only(self):
+        dot = release.dot_bundle
+        with tempfile.TemporaryDirectory() as folder:
+            archive = Path(folder) / "app.asar"
+            payload = bytearray()
+            files = {}
+            for name in (*dot.SOURCES, "package.json"):
+                data = dot.PACKAGE if name == "package.json" else (dot.SOURCE / name).read_bytes()
+                files[name] = {"offset": str(len(payload)), "size": len(data)}
+                payload.extend(data)
+
+            def pack():
+                header = json.dumps({"files": files}).encode()
+                length = len(header)
+                archive.write_bytes(struct.pack("<4I", 4, length + 8, length + 4, length) + header + payload)
+                return {"algorithm": "SHA256", "hash": hashlib.sha256(header).hexdigest()}
+
+            digest = pack()
+            dot.verify_payload(archive, digest)
+            with self.assertRaisesRegex(ValueError, "resource"):
+                dot.verify_payload(archive, digest, dot.LOCAL_PACKAGE)
+            with self.assertRaisesRegex(ValueError, "integrity"):
+                dot.verify_payload(archive, {})
+            payload[0] ^= 1
+            with self.assertRaisesRegex(ValueError, "resource"):
+                dot.verify_payload(archive, pack())
+            files["fixture.cjs"] = {}
+            with self.assertRaisesRegex(ValueError, "inventory"):
+                dot.verify_payload(archive, pack())
 
 
 def catalog():

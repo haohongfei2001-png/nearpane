@@ -4,6 +4,7 @@ from pathlib import Path
 import argparse
 import os
 import subprocess
+import tempfile
 import threading
 import time
 import uuid
@@ -13,6 +14,13 @@ def prepare(code):
     policy.write_text(policy.read_text() + """
 const port = Number(process.argv.at(-1))
 const loginInfo = exports.loginInfo
+const download = exports.canDownload
+exports.canDownload = (page, origin, gesture, chain) => {
+  if (origin !== exports.base || new URL(page).origin !== exports.base ||
+      !chain.every(u => new URL(u).origin === exports.base)) return false
+  const mock = 'https://chatgpt.com'
+  return download(mock + '/dots', mock, gesture, chain.map(u => u.replace(exports.base, mock)))
+}
 exports.loginInfo = u => u.pathname === '/auth/choice' ? { hint: 'Local provider' } : loginInfo(u)
 exports.base = 'http://localhost:' + port
 exports.trusted = url => { try { return new URL(url).origin === exports.base } catch { return false } }
@@ -128,6 +136,14 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
         if (result[0] !== 'NotAllowedError' || result[1] > 500) throw Error('passkey wait: '+result)
         console.log('PASS localhost unsupported request', ...result)
       }
+      const area = screen.getDisplayMatching(panel.getBounds()).workArea
+      const oldX = beforeLogin.x
+      beforeLogin.x = area.x - 10000
+      screen.emit('display-removed')
+      if (beforeLogin.x !== area.x || panel.getBounds().x !== area.x) throw Error('stale screen')
+      beforeLogin.x = oldX
+      screen.emit('display-metrics-changed')
+      console.log('PASS stale login anchor constrained to the remaining display')
       const prior = beforeLogin
       panel.setSize(350, 500)
       layout()
@@ -183,6 +199,29 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
       await slow
       await check(async () => root.getBounds().y === 0 && !await localAction(), 'stale status after load')
       console.log('PASS slow page warning and automatic recovery')
+      // Check an actual download event without saving a file or opening a sheet.
+      panel.showInactive()
+      const policy = require('./policy.cjs')
+      let result
+      store.once('will-download', (event, item, owner) => {
+        try {
+          result = { owner: owner === wc, gesture: item.hasUserGesture(),
+            origin: item.getInitiatorOrigin(), chain: item.getURLChain(),
+            sheet: item.getSaveDialogOptions()?.title, automatic: item.getSavePath() }
+        } finally { event.preventDefault() }
+      })
+      await wc.executeJavaScript(`(() => {
+        const a = document.createElement('a')
+        a.download = 'fixture.txt'
+        a.href = URL.createObjectURL(new Blob(['local fixture']))
+        a.click()
+      })()`, true)
+      await check(() => result, 'no attachment event')
+      panel.hide()
+      if (!result.owner || !result.gesture || result.origin !== policy.base || result.automatic ||
+          result.sheet !== '保存 dot 附件' || !result.chain[0]?.startsWith('blob:' + policy.base + '/'))
+        throw Error('attachment: ' + JSON.stringify(result))
+      console.log('PASS interactive blob selected Save As without setting a path')
       finish()
     }
     qa().catch(e => {console.error(e.message);app.exit(2)})
@@ -190,7 +229,17 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
     marker = '  createPage()\n  loadHome()'
     assert marker in text
     text = text.replace(marker, test+marker)
-    file.write_text(text.replace("'Nearpane Dot'", "'Nearpane Dot QA'"))
+    # Keep the QA name and paths independent of either shipping profile.
+    start = text.index("app.setName('Nearpane Dot')")
+    end = text.index("// DotChromiumPanel understands", start)
+    text = text[:start] + """
+app.setName('Nearpane Dot QA')
+const scratch = process.env.DOT_TEST_SCRATCH
+if (!scratch || !path.isAbsolute(scratch)) throw Error('Missing isolated QA folder')
+app.setPath('userData', scratch)
+app.setPath('sessionData', scratch)
+""" + text[end:]
+    file.write_text(text)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
@@ -266,6 +315,8 @@ if __name__ == '__main__':
     server = ThreadingHTTPServer(('127.0.0.1',0),Page)
     threading.Thread(target=server.serve_forever,daemon=True).start()
     exe = Path(__file__).resolve().parents[2] / '.build/dot/qa/Nearpane Dot QA.app/Contents/MacOS/Electron'
+    scratch = tempfile.TemporaryDirectory(prefix='nearpane-dot-qa-')
+    os.environ['DOT_TEST_SCRATCH'] = scratch.name
     return_test = False
     if args.platform:
         try:

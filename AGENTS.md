@@ -15,6 +15,6 @@
 
 ## 版本边界
 
-- main 是长期集成与正式发行基线。[Stable 0.0.18（139）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.18)保留回退。Beta R4 仅在 PR #16 的 `pro/independent-stage-engine-20261126` 推进。
+- main 是长期集成与正式发行基线。[Stable 0.0.19（140）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.19) 为当前正式版。[Stable 0.0.18（139）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.18)保留回退。Beta R4 仅在 PR #16 的 `pro/independent-stage-engine-20261126` 推进。
 - 发行、日常安装、官网、下载和更新源按所有者授权操作。更新验证绑定准确源码与成品，签名、公证、Gatekeeper、安装升级、取消与失败恢复、资料保留及重启分别验证。
 - 一个主题一个权威。清理前核对引用、验收材料、活动分支和发布依赖，不按文件名删除。不提交临时构建、缓存、个人资料或未经授权的截图。

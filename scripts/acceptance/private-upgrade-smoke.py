@@ -43,6 +43,9 @@ BASELINES = {
     "139": ("0.0.18", "24bb441600b13345165098d745dd059327728ec6", 913491320, 26375008,
             "03bdb1653943d890a6736a118b539c445172b359437a79e9cd79c3364c173ac4",
             "d6967c92302d75c62a82d6de4661bf06ba26f8a69f4a8ee193c108d5e08516c7"),
+    "140": ("0.0.19", "cfe150f996fa2b2c7f73873bdcc29502a4ce1209", 919661295, 146012671,
+            "ef4593405817bb19b4b01d72c72da862cd69625a807037c61065c928260d0378",
+            "64f70ba78823517065d6f3ed97d7809de951da4dc88b1fc14aed93fbccaf79fd"),
 }
 # The predecessor is a frozen public release. Bind the target independently
 # to the expected product revision, checked-in product identity and two caller-
