@@ -13,6 +13,26 @@ struct DotWebPanelTests {
         }
     }
 
+    @Test func oldBrowserSelectionCannotReenableExternalLaunch() throws {
+        var config = HostConfiguration()
+        config.showsDotShortcut = true
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? [String: Any])
+        for old in [true, false] {
+            json["dotUsesDefaultBrowser"] = old
+            let decoded = try JSONDecoder().decode(HostConfiguration.self, from: JSONSerialization.data(withJSONObject: json))
+            #expect(decoded.showsDotShortcut)
+            let saved = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(decoded)) as? [String: Any])
+            #expect(saved["dotUsesDefaultBrowser"] == nil)
+        }
+    }
+
+    @Test(arguments: [188.0, 240, 350, 480, 680])
+    func frameTracksBoardWidthOnDisplaysLeftOfThePrimary(width: CGFloat) {
+        let rect = CGRect(x: -width, y: 120, width: width, height: 540)
+        #expect(DotChromiumPanel.boardCommand(rect, desktopTop: 900)
+                == "board -\(Int(width)) 240 \(Int(width)) 540")
+    }
+
     @Test func boardIsBoundedOnEveryEdgeAndDoesNotSpendAnOverflowSlot() throws {
         let id = DualSurfacePolicy.dot
         for edge in [SurfaceEdge.left, .right, .top, .bottom] {
