@@ -700,7 +700,9 @@ import RiftletCapture
                     host.configuration.surfaceMinimized && !host.configuration.surfaceHidden && !mountedBoards.isHidden &&
                     panels.isSidebarMinimized && hasColumn(buttons(), in: ordinaryWindow, folded: true)
             }
-            let minimizedFrame = ordinaryWindow.frame
+            let defaultFrame = ordinaryWindow.frame
+            var minimizedFrame = defaultFrame
+            var movedDisplay: String?
             try require("ordinary-minimize-command-keeps-visible-68pt-column",
                 Set(buttons()) == [camera, notebook] && hasColumn(buttons(), in: ordinaryWindow, folded: true) &&
                 mountedBoards.superview === ordinaryWindow.contentView && !mountedBoards.isHidden,
@@ -713,6 +715,38 @@ import RiftletCapture
             try await picture("01a-ordinary-minimized-rail", ordinaryWindow)
             for cycle in 1...2 {
                 if cycle == 2 {
+                    // Preserve the default-position round trip. A different process can
+                    // cover the upper key on a hosted desktop. Never click through it,
+                    // work around an owned overlay or send a second mouse-down.
+                    guard let key = physicalControlFrame(camera, in: ordinaryWindow) else {
+                        throw Failure("Missing camera after refold")
+                    }
+                    let center = NSPoint(x: key.midX, y: key.midY)
+                    guard await UnifiedWorkbenchAcceptance.movePointer(to: center) else {
+                        throw Failure("Camera pointer move failed")
+                    }
+                    let top = NSWindow.windowNumber(at: center, belowWindowWithWindowNumber: 0)
+                    if top > 0, top != ordinaryWindow.windowNumber,
+                       let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(top)) as? [[String: Any]],
+                       let pid = (rows.first?[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
+                       pid != getpid(), pid > 0, let display = targetIdentity?.display,
+                       let initial = settingsBeforeMinimize[display], ordinaryWindow.isOnActiveSpace,
+                       !ordinaryWindow.ignoresMouseEvents, ordinaryWindow.frame == defaultFrame,
+                       !CGEventSource.buttonState(.combinedSessionState, button: .left) {
+                        try require("ordinary-camera-foreign-cover", host.configuration.displays == settingsBeforeMinimize,
+                            detail: ["coverWindow": top, "coverPID": pid, "point": NSStringFromPoint(center),
+                                     "owner": NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "unknown"])
+                        var placed = initial
+                        placed.compactRailFraction = 0.30
+                        try require("save-isolated-rail-position", await host.setDisplaySettings(placed, id: display))
+                        try await waitFor("ordinary-repositioned-rail") {
+                            ordinaryWindow.frame != defaultFrame && ordinaryWindow.frame.size == defaultFrame.size &&
+                                ordinaryWindow.frame.maxX == defaultFrame.maxX && panels.isSidebarMinimized &&
+                                hasColumn(buttons(), in: ordinaryWindow, folded: true)
+                        }
+                        minimizedFrame = ordinaryWindow.frame
+                        movedDisplay = display
+                    }
                     try await click(camera, in: ordinaryWindow, requireTopmost: true)
                     try await verifyCapture(.window, in: ordinaryWindow, name: "ordinary-column-camera-start")
                     try await picture("01b-ordinary-camera-from-column", ordinaryWindow)
@@ -744,6 +778,12 @@ import RiftletCapture
                     mountedBoards.superview === ordinaryWindow.contentView && host.configuration.surfaceMinimized &&
                     !host.configuration.surfaceHidden,
                     detail: ["windowNumber": ordinaryWindow.windowNumber, "frame": NSStringFromRect(ordinaryWindow.frame)])
+            }
+            if let id = movedDisplay, let initial = settingsBeforeMinimize[id] {
+                try require("restore-isolated-rail-position", await host.setDisplaySettings(initial, id: id))
+                try await waitFor("ordinary-original-rail-restored") {
+                    ordinaryWindow.frame == defaultFrame && hasColumn(buttons(), in: ordinaryWindow, folded: true)
+                }
             }
             try await picture("01c-ordinary-click-refolded", ordinaryWindow)
             await panels.toggleSidebarMinimization()
@@ -1413,6 +1453,7 @@ import RiftletCapture
                 !CGEventSource.buttonState(.combinedSessionState, button: .left)
         }
         var waitingForInput = false
+        var observedTop = 0
         while ContinuousClock.now < deadline {
             guard window.isVisible, let frame = physicalControlFrame(identifier, in: window),
                   usableHitArea(frame), window.frame.insetBy(dx: -0.5, dy: -0.5).contains(frame) else {
@@ -1424,6 +1465,7 @@ import RiftletCapture
             guard await UnifiedWorkbenchAcceptance.movePointer(to: point) else { throw Failure("Pointer did not reach " + identifier) }
             if requireTopmost && !ownsInput(point) {
                 waitingForInput = true
+                observedTop = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
                 continue
             }
             try await Task.sleep(for: .milliseconds(60))
@@ -1548,7 +1590,9 @@ import RiftletCapture
             succeeded = true
             return
         }
-        if waitingForInput { throw Failure("Could not establish stable input ownership: " + identifier) }
+        if waitingForInput {
+            throw Failure("No input ownership for \(identifier) top=\(observedTop) expected=\(window.windowNumber) active=\(window.isOnActiveSpace) ignores=\(window.ignoresMouseEvents)")
+        }
         throw Failure("The visible control did not stabilize: " + identifier)
     }
 
