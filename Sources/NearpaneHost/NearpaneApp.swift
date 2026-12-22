@@ -1304,6 +1304,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
     }
 
+    private static let surfaceCommandID = NSUserInterfaceItemIdentifier("nearpane.surface")
+
     func makeStatusMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -1315,7 +1317,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         _ = action("打开 Nearpane", #selector(openMainWindow))
         _ = action("设置", #selector(showGeneralSettings))
-        _ = action("侧栏最小化", #selector(toggleSurface))
+        action("侧栏最小化", #selector(minimizeSidebar)).identifier = Self.surfaceCommandID
         presentationPause.changed = { [weak self] in self?.applyDesktopSessionState() }
         menu.addItem(.separator())
         _ = action("检查更新", #selector(checkForUpdates))
@@ -1346,7 +1348,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         for item in menu.items {
-            item.isHidden = presentationPause.isPrivate && item.action != #selector(toggleSurface) && item.action != #selector(quit)
+            item.isHidden = presentationPause.isPrivate && item.identifier != Self.surfaceCommandID && item.action != #selector(quit)
         }
         if let settings = menu.items.first(where: { $0.action == #selector(showGeneralSettings) }) {
             let issue = modules?.boundary?.actionableAdjustmentIssue
@@ -1354,8 +1356,14 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             settings.image = issue == nil ? nil : NSImage(systemSymbolName: "exclamationmark.triangle",
                 accessibilityDescription: "窗口避让需要处理，请查看侧栏设置")
         }
-        guard let entry = menu.items.first(where: { $0.action == #selector(toggleSurface) }) else { return }
-        entry.title = presentationPause.resumeTitle ?? (panels?.isSidebarMinimized == true ? "恢复侧栏" : "侧栏最小化")
+        guard let entry = menu.items.first(where: { $0.identifier == Self.surfaceCommandID }) else { return }
+        // Bind the intent shown when tracking began. A timer, Space change or
+        // presentation transition can invalidate it before AppKit dispatches it.
+        let minimized = panels?.isSidebarMinimized == true
+        entry.title = presentationPause.resumeTitle ?? (minimized ? "恢复侧栏" : "侧栏最小化")
+        if presentationPause.isPrivate { entry.action = #selector(endPresentation) }
+        else if presentationPause.pausesAvoidance { entry.action = #selector(resumeAvoidance) }
+        else { entry.action = minimized ? #selector(restoreSidebar) : #selector(minimizeSidebar) }
         entry.isEnabled = host?.isRunning == true || presentationPause.isActive
     }
 
@@ -1428,17 +1436,6 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             updatePanels()
         }
         return true
-    }
-
-    @objc private func hideStatusIcon() {
-        Task {
-            guard await host?.setShowsMenuBarIcon(false) == true else {
-                settingsNavigation.showGeneral()
-                showSettings()
-                return
-            }
-            statusItem?.isVisible = presentationPause.isActive || (host?.configuration.showsMenuBarIcon ?? true)
-        }
     }
 
     func connectUpdater(_ updater: ApplicationUpdater, modules: EmbeddedModules) {
@@ -1556,14 +1553,30 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
     }
 
-    @objc private func toggleSurface() {
-        if presentationPause.isPrivate { presentationPause.togglePrivacy(); return }
-        if presentationPause.pausesAvoidance { presentationPause.resumeSidebar(); return }
-        #if canImport(SaytileKit)
-        guard profileSwitch == nil else { return }
-        #endif
-        guard let panels else { return }
-        Task { await panels.toggleSidebarMinimization(); updatePanels() }
+    @objc private func endPresentation() {
+        guard presentationPause.isPrivate else { return }
+        presentationPause.togglePrivacy()
+    }
+
+    @objc private func resumeAvoidance() {
+        guard !presentationPause.isPrivate else { return }
+        presentationPause.resumeSidebar()
+    }
+
+    @objc private func minimizeSidebar() { setSidebarMinimized(true) }
+    @objc private func restoreSidebar() { setSidebarMinimized(false) }
+
+    private func setSidebarMinimized(_ minimized: Bool) {
+        guard !presentationPause.isActive, let panels else { return }
+        Task {
+            #if canImport(SaytileKit)
+            guard profileSwitch == nil else { return }
+            #endif
+            guard panels === self.panels, !sessionUnavailable, terminationTask == nil,
+                  panels.isSidebarMinimized != minimized else { return }
+            await panels.toggleSidebarMinimization()
+            updatePanels()
+        }
     }
 
     @objc private func showSettings() {
