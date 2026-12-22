@@ -14,17 +14,22 @@ final class WindowRecoveryPanel: NSPanel {
     let retryButton = NSButton()
     let settingsButton = NSButton()
     private let readStatus: @MainActor () -> String
-    var isPrivatePresentation: @MainActor () -> Bool = { false }
+    var isPrivatePresentation: @MainActor () -> Bool = { false } {
+        didSet { presentationChanged() }
+    }
+    private let privateStatus: String
     var offerCopy: (@MainActor (NSWindow) -> Void)?
     private let retryOpensSettings: Bool
     var displayedStatus: String { detail.stringValue }
 
     init(installing: Bool, canResumeInstall: Bool, detailsTitle: String? = "查看设置",
+         privateStatus: String? = nil,
          status: @escaping @MainActor () -> String,
          completion: @escaping @MainActor (Choice) -> Void) {
         self.completion = completion
         retryOpensSettings = installing && !canResumeInstall
         readStatus = status
+        self.privateStatus = privateStatus ?? "演示模式已隐藏详情。请先结束演示模式，再查看详情或另存文字。"
         super.init(contentRect: NSRect(x: 0, y: 0, width: 420, height: 160),
                    styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: true)
         identifier = .init("np.quit.window-recovery")
@@ -79,6 +84,17 @@ final class WindowRecoveryPanel: NSPanel {
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeStatus() }
         }
+        display(message)
+    }
+
+    func presentationChanged() {
+        guard completion != nil else { return }
+        if isPrivatePresentation() { cancelCopyForPrivacy() }
+        display(readStatus())
+    }
+
+    private func display(_ status: String) {
+        let message = isPrivatePresentation() ? privateStatus : status
         guard detail.stringValue != message else { return }
         // A recovering window or journal can change the message while the user
         // is trying to press Retry. Keep the already displayed message area and
@@ -145,7 +161,7 @@ final class WindowRecoveryPanel: NSPanel {
     private func mayRevealDetails() -> Bool {
         guard completion != nil else { return false }
         guard isPrivatePresentation() else { return true }
-        detail.stringValue = "演示模式已隐藏私人内容。请先结束演示模式，再查看详情或另存文字。"
+        presentationChanged()
         return false
     }
 

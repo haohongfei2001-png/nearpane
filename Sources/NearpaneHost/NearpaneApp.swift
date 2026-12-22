@@ -1053,7 +1053,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             return .terminateLater
         }
         if NearpaneDataPanel.shared.isTransferring {
-            if !presentationPause.isPrivate {
+            if presentationPause.isPrivate {
+                presentTerminationFailure(.init(stage: .transfer,
+                    reason: "复制期间已暂缓退出。请等复制完成后重试，或查看进度。", timedOut: false))
+            } else {
                 showPersonalData()
                 NearpaneDataPanel.shared.presentTransfer()
             }
@@ -1208,6 +1211,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         let windowResult = failure.stage == .windows ? terminationPreparation?.windowResult : nil
         let detailsTitle: String?
         switch failure.stage {
+        case .transfer: detailsTitle = "查看进度"
         case .notebook: detailsTitle = "另存文字副本…"
         case .voiceDraft: detailsTitle = "另存语音草稿…"
         case .update, .feedback:
@@ -1216,7 +1220,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         default: detailsTitle = "查看设置"
         }
         let panel = WindowRecoveryPanel(installing: installing, canResumeInstall: retry != nil,
-                                       detailsTitle: detailsTitle, status: {
+                                       detailsTitle: detailsTitle,
+                                       privateStatus: failure.stage == .transfer
+                                           ? "复制期间已暂缓退出。请稍后重试，或结束演示模式后查看进度。"
+                                           : nil,
+                                       status: {
             windowResult?.message(or: failure.reason) ?? failure.reason
         }) { [weak self] choice in
             guard let self else { return }
@@ -1225,6 +1233,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             case .keepWorking: break
             case .settings:
                 switch failure.stage {
+                case .transfer: showPersonalData(); return
                 case .notebook, .voiceDraft: return // Handled in the recovery panel without navigating.
                 case .update, .feedback: settingsNavigation.showApplicationServices()
                 case .startup, .profile, .windows, .configuration, .modules, .desktop: settingsNavigation.showGeneral()
@@ -1244,6 +1253,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             }
         }
         terminationFailurePanel = panel
+        if terminationTask == nil { panel.preparationDidFinish() }
         panel.present()
     }
 
@@ -1447,8 +1457,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
 
     private func applyDesktopSessionState() {
         statusItem?.isVisible = presentationPause.isActive || (host?.configuration.showsMenuBarIcon ?? true)
+        terminationFailurePanel?.presentationChanged()
         if presentationPause.isPrivate {
-            terminationFailurePanel?.cancelCopyForPrivacy()
             NearpaneDataPanel.shared.concealForPresentation()
             settings?.window?.orderOut(nil)
         }

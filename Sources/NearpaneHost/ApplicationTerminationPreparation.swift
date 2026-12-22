@@ -8,6 +8,7 @@ import Observation
 final class ApplicationTerminationPreparation {
     enum Stage: String {
         case startup = "结束启动任务"
+        case transfer = "完成资料复制"
         case notebook = "保存记事本和待办"
         case voiceDraft = "保存语音草稿"
         case update = "准备安装更新"

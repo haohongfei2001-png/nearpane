@@ -6,6 +6,53 @@ import Testing
 
 @MainActor @Suite(.serialized)
 struct ApplicationTerminationPreparationTests {
+    @Test func privateRecoveryMasksInitialAndLateStatusWithoutLosingTheLatestReason() async throws {
+        _ = NSApplication.shared
+        let status = RecoveryStatusSample()
+        let panel = WindowRecoveryPanel(installing: false, canResumeInstall: false,
+                                        status: { status.message }, completion: { _ in })
+        defer { panel.invalidate() }
+        panel.isPrivatePresentation = { true }
+        #expect(panel.displayedStatus.contains("演示模式") && panel.displayedStatus != status.message)
+        panel.settingsButton.performClick(nil)
+        status.message = "示例：本机文件名"
+        for _ in 0..<20 { await Task.yield() }
+        #expect(panel.displayedStatus.contains("演示模式") && !panel.displayedStatus.contains("文件名"))
+        panel.isPrivatePresentation = { false }
+        #expect(panel.displayedStatus == status.message)
+    }
+
+    #if DEBUG
+    @Test func privateQuitDuringCopyExplainsRefusalWithoutOpeningTheDataPage() throws {
+        let app = NSApplication.shared
+        let host = HostAppDelegate()
+        host.presentationPause.togglePrivacy()
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = base.appendingPathComponent("support/Nearpane")
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: base) }
+        let data = NearpaneDataPanel.shared
+        try #require(!data.busy)
+        data.configure(root: root) { true }
+        data.testDestination = base
+        defer { data.testDestination = nil; data.hide() }
+        let previous = Set(app.windows.map(ObjectIdentifier.init))
+        data.backup()
+        try #require(data.isTransferring)
+        #expect(host.applicationShouldTerminate(app) == .terminateCancel)
+        let prompt = try #require(app.windows.compactMap { $0 as? WindowRecoveryPanel }
+            .first { !previous.contains(ObjectIdentifier($0)) && $0.isVisible })
+        defer { prompt.invalidate() }
+        #expect(prompt.displayedStatus.contains("复制") && prompt.retryButton.isEnabled)
+        prompt.settingsButton.performClick(nil)
+        #expect(!host.pendingMainWindow && host.presentationPause.isPrivate && data.isTransferring)
+        #expect(prompt.isVisible && prompt.displayedStatus.contains("演示模式"))
+        prompt.cancelOperation(nil)
+        #expect(!prompt.isVisible && data.isTransferring)
+    }
+    #endif
+
     @Test func privateRecoveryGuardsClicksBeforeAndAfterDrainWithoutDroppingRetry() {
         _ = NSApplication.shared
         var hidden = true, copies = 0
