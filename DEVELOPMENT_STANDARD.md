@@ -127,7 +127,7 @@
 
 ## 12. AI 执行与上下文连续性
 
-直接推进开发并解决常规阻塞。只读相关规范、当前未结项和变动，按阶段提交。交接保留源码入口、有效证据与剩余问题，不另建台账。
+直接推进开发并解决常规阻塞。按[额度控制中心](EFFICIENCY_CENTER.md)减少重复阅读、开发和验收，按阶段提交。交接保留源码入口、有效证据与剩余问题，不另建台账。
 
 ### 12.1 日常执行
 
@@ -149,14 +149,14 @@
 | 命令 | 实际范围 |
 | --- | --- |
 | `scripts/dev review [--all] [--base 提交]` | 筛查差异、核对 Stable 编号，列出需复核的风险。无需构建 |
-| `scripts/dev doctor` | 本地查看同版工作区和工具。加 `--ci` 查询当前提交的 Stable 运行，分清主回归与候选专项 |
+| `scripts/dev doctor` | 本地查看同版工作区和工具。加 `--ci` 查询当前提交近期 Stable 任务，提示在途和可能重复的运行 |
 | `scripts/dev test --filter 'BoardDragGestureTests'` | 自选 Swift Testing 过滤条件。去掉过滤参数跑全部 |
 | `scripts/dev verify dot` | dot 原生测试，必跑 Chromium 导航策略。真实登录和重启另验 |
 | `scripts/dev verify panel`、`visual`、`screenshot`、`music` | 对应专项，测试选择见 [scripts/dev](scripts/dev) 的 FILTERS 与 REQUIRED_CASES |
 | `scripts/dev verify panel visual` | 合并去重，原生测试仅启动一次。含 dot 保留策略测试，含 all 跑全量 |
 | `scripts/dev build` | 复用工作区缓存打 debug 包并校验，不安装、不发布 |
 | `scripts/dev verify all` | Chromium 策略、未过滤的原生测试、debug 构建和包校验，遇错即停 |
-| `scripts/dev report` | 读取最近结果并复核源码状态。完整步骤及耗时见同目录 report.json |
+| `scripts/dev report` | 核对最近回执的源码、脚本、环境和相关包摘要，提示可复核的专项范围。完整步骤见 report.json |
 | `python3 -B scripts/test-dev.py` | 入口自身的隔离测试，修改工具时运行 |
 
 ## 13. 正式交付与规范自身的约束

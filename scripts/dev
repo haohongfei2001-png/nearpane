@@ -109,19 +109,32 @@ def doctor(ci=False):
         print(label, sha[:10], "PENDING +" + ahead if int(ahead) else "INCLUDED",
               "behind " + behind, "DIRTY" if dirty else "clean")
     if ci:
-        print("Stable workflow for committed HEAD only (check run scope):", flush=True)
+        print("Stable HEAD: latest 5 and active among last 20 (check branch and scope)", flush=True)
         if not shutil.which("gh"):
             print("CI unavailable: gh missing")
             return 2
-        status = subprocess.call(["gh", "run", "list", "--workflow", "stable-006-development.yml",
-                                  "--commit", git("rev-parse", "HEAD"), "--limit", "5",
-                                  "--json", "displayTitle,headBranch,status,conclusion,url"])
-        if status:
-            return status
+        result = subprocess.run(["gh", "run", "list", "--workflow", "stable-006-development.yml",
+                                 "--commit", git("rev-parse", "HEAD"), "--limit", "20",
+                                 "--json", "displayTitle,headBranch,status,conclusion,url"],
+                                stdout=subprocess.PIPE, text=True)
+        if result.returncode:
+            return result.returncode
+        runs = json.loads(result.stdout)
+        active = set()
+        for index, run in enumerate(runs):
+            scope = (run["headBranch"], run["displayTitle"])
+            if run["status"] != "completed":
+                label = "DUPLICATE?" if scope in active else "ACTIVE"
+                active.add(scope)
+                print(label, *scope, run["status"], run["url"])
+            elif index < 5:
+                print(run["conclusion"], *scope, run["url"])
+        if not runs:
+            print("No Stable runs for this commit.")
     missing = [cmd for cmd in ("bash", "xcrun", "swift", "cargo") if not shutil.which(cmd)]
     if "cargo" in missing and os.access("build/window-engine/toolchain/portable/bin/cargo", os.X_OK):
         missing.remove("cargo")
-    print(platform.system(), platform.machine(), "missing:", ", ".join(missing) or "none")
+    print(platform.system(), platform.machine(), "missing:", ", ".join(missing) or "none", flush=True)
     if missing or sys.platform != "darwin":
         return 2
     return subprocess.call(["xcrun", "--find", "swiftc"])
@@ -296,7 +309,10 @@ def failure_summary(path):
 
 
 def show(data):
-    print(data["state"], data["source"], " ".join(data["args"]), data["folder"])
+    command = " ".join(data["args"])
+    if len(command) > 180:
+        command = command[:150] + "… [full args in report.json]"
+    print(data["state"], data["source"], command, data["folder"])
     for step in data["steps"]:
         print(step["step"], "exit", step["exit"], str(step["seconds"])+"s", step["bytes"], "bytes",
               f"{step['tests']} passed, {step.get('failed', 0)} failed, {step.get('skipped_count', len(step.get('skipped', [])))} skipped"
@@ -332,6 +348,7 @@ def execute(args):
         folder = Path(tempfile.mkdtemp(dir=str(OUT), prefix=time.strftime("%Y%m%d-%H%M%S-")))
         steps = plan(args)
         data = dict(args=sys.argv[1:], source=source, system=platform.platform(),
+                    suites=list(dict.fromkeys(getattr(args, "suite", []))),
                     environment=environment(), pending=[name for name, _ in steps],
                     runner=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                     state="INCOMPLETE", exit=2, steps=[])
@@ -401,7 +418,13 @@ def main():
                     stale = True
         if stale:
             data.update(state="STALE (was " + data["state"] + ")", exit=2)
-        return show(data)
+        result = show(data)
+        # Custom filters cannot prove suite coverage. This hint never skips a requested run.
+        if data["state"] == "PASS" and data.get("suites") and "+dirty-" not in data["source"]:
+            suites = data["suites"]
+            print("REUSE? verify", *(["all"] if "all" in suites else suites),
+                  "— confirm unchanged inputs and scenario")
+        return result
     try:
         if args.action == "review":
             return product_review.scan(args.all, args.base, args.target)

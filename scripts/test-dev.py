@@ -147,6 +147,48 @@ class DevTests(unittest.TestCase):
             git("merge", "--ff-only", "future-feature")
             self.assertRegex(status(), r"future-feature .*INCLUDED .*DIRTY")
 
+    def test_ci_hints_separate_branch_and_candidate_without_dispatching(self):
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.root, text=True).strip()
+        def run(branch="dev/a", title="Stable native regression", state="queued"):
+            return dict(headBranch=branch, displayTitle=title, status=state,
+                        conclusion="success" if state == "completed" else "", url="link")
+        rows = [run(), run("dev/b"), run(title="Candidate 5 / pinyin"), run(state="completed"),
+                run(state="completed"), run(state="completed"), run(state="in_progress")]
+        gh = self.root / "gh"
+        gh.write_text("#!/bin/sh\n" + 'echo "$@" >> .calls\n' + "echo '" + json.dumps(rows) + "'\n")
+        gh.chmod(0o755)
+        with patch.dict(os.environ, PATH=str(self.root) + os.pathsep + os.environ["PATH"]):
+            def doctor(*args):
+                return subprocess.run(["scripts/dev", "doctor", *args], cwd=self.root,
+                                      text=True, stdout=subprocess.PIPE).stdout
+            doctor()
+            self.assertFalse((self.root / ".calls").exists())
+            out = doctor("--ci")
+        calls = (self.root / ".calls").read_text().splitlines()
+        self.assertEqual(len(calls), 1)
+        self.assertIn("--commit " + head, calls[0])
+        self.assertEqual(out.count("ACTIVE "), 3)
+        self.assertEqual(out.count("DUPLICATE?"), 1)
+        self.assertIn("DUPLICATE? dev/a Stable native regression in_progress", out)
+
+    def test_reuse_hint_only_for_clean_current_verified_scope(self):
+        self.cli("verify", "panel", "visual", "panel")
+        self.assertIn("REUSE? verify panel visual ", self.cli("report"))
+        first = self.receipt()["folder"]
+        self.cli("verify", "panel", "visual")
+        self.assertNotEqual(self.receipt()["folder"], first)
+        with patch.dict(os.environ, NEARPANE_DEVELOPMENT_APP="other"):
+            self.assertNotIn("REUSE?", self.cli("report", code=2))
+        pattern = "|".join(SUITES)
+        output = self.cli("test", "--filter", pattern)
+        self.assertIn("full args in report.json", output)
+        self.assertNotIn(pattern, output)
+        self.assertEqual(self.receipt()["args"][-1], pattern)
+        self.assertNotIn("REUSE?", self.cli("report"))
+        (self.root / "changed").touch()
+        self.cli("verify", "panel")
+        self.assertNotIn("REUSE?", self.cli("report"))
+
     def test_batch_is_union_and_runs_swift_once(self):
         patterns = set()
         for group in ("panel", "visual", "screenshot"):
@@ -175,7 +217,9 @@ class DevTests(unittest.TestCase):
         steps = self.receipt()["steps"]
         self.assertEqual([s["step"] for s in steps], ["chromium-policy", "test", "build", "package"])
         self.assertNotIn("--filter", steps[1]["command"])
-        self.assertIn("PASS", self.cli("report"))
+        report = self.cli("report")
+        self.assertIn("PASS", report)
+        self.assertIn("REUSE? verify all ", report)
         self.cli("verify", "dot")
         self.assertEqual(self.receipt()["steps"][1]["command"][-2:], ["--filter", "DotWebPanelTests|Dot.*Tests"])
         self.assertEqual(len(self.receipt()["steps"]), 2)
@@ -247,7 +291,9 @@ exit 1
         native = next(s for s in data["steps"] if s["step"] == "test")
         self.assertEqual((native["tests"], native["skipped"]), (TOTAL, ["conditional()"]))
         self.assertEqual(data["steps"][-1]["step"], "package")
-        self.assertIn("PARTIAL", self.cli("report", code=2))
+        report = self.cli("report", code=2)
+        self.assertIn("PARTIAL", report)
+        self.assertNotIn("REUSE?", report)
 
     def test_missing_policy_blocks_and_reports_unrun_steps(self):
         self.policy.unlink()
