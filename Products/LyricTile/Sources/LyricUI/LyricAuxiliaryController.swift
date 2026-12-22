@@ -360,7 +360,10 @@ public struct LyricAuxiliaryView: View {
                     Text(localized("本地绑定与时间调整只应用于当前录音和歌词版本。", "Local bindings and timing adjustments apply only to this recording and lyric version.")).font(.system(size: 11)).foregroundStyle(.secondary)
                 }.font(.system(size: 12)).padding(contentInsets(24)).frame(maxWidth: .infinity, alignment: .leading)
             }.textSelection(.enabled)
-        } else { ContentUnavailableView(localized("还没有歌词来源", "No lyric source yet"), systemImage: "text.badge.questionmark") }
+        } else {
+            // Match the reader when a track changes while Source is open.
+            emptyReader.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
     private func sourceName(_ provider: String) -> String {
         switch provider {

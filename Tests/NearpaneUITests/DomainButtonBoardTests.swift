@@ -24,6 +24,29 @@ struct DomainButtonBoardTests {
         .init(id: BuiltinCatalog.clock, enabled: true, pinned: false)
     ]
 
+    #if canImport(NearpaneLyricsModule)
+    @Test func sourceWithoutPlaybackOffersNoUnusableActions() async throws {
+        let panel = makePanel(selection: DualSurfaceSelection(), width: 360)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "lyrics-empty-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            panel.orderOut(nil); panel.close()
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let model = LyricAppModel(storageURL: root, defaults: defaults)
+        let view = NSHostingView(rootView: LyricAuxiliaryView(model: model, page: .source, embedded: true)
+            .frame(width: 360, height: 220).environment(\.accessibilityEnabled, true))
+        view.sizingOptions = []
+        panel.contentView = view
+        panel.setContentSize(NSSize(width: 360, height: 220))
+        _ = try await requireNode("lyrics-empty-status", in: panel)
+        let actions = Set(Self.nodes(in: panel).compactMap { Self.identifier($0) })
+        #expect(actions.isDisjoint(with: ["lyrics-empty-import", "lyrics-empty-retry", "lyrics-empty-candidates"]))
+    }
+    #endif
+
     @Test(arguments: [420.0, 613.0])
     func placementActionsStayInsideTheCenteredPreview(width: Double) async throws {
         let panel = makePanel(selection: DualSurfaceSelection(), width: width)
