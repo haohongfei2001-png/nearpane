@@ -176,7 +176,7 @@ private actor ConfigurationFileIO {
         let handle: FileHandle
         do { handle = try FileHandle(forReadingFrom: url) }
         catch let error as CocoaError where [.fileNoSuchFile, .fileReadNoSuchFile].contains(error.code) {
-            return Loaded(configuration: .init(), inlineClock: nil, clockNeedsAttention: false)
+            return applyingClock(clockFile, to: .init())
         }
         defer { try? handle.close() }
         let limit = 128 * 1024
@@ -194,6 +194,11 @@ private actor ConfigurationFileIO {
             configuration = try decoder.decode(HostConfiguration.self, from: data).validated()
             try preserveOriginal(data, handle: handle, at: url)
         }
+        return applyingClock(clockFile, to: configuration)
+    }
+
+    private func applyingClock(_ clockFile: URL?, to loaded: HostConfiguration) -> Loaded {
+        var configuration = loaded
         let inlineClock = configuration.clockTimeZoneID
         var clockNeedsAttention = false
         if let clockFile {

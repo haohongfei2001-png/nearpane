@@ -3,6 +3,42 @@ import Testing
 @testable import NearpaneCore
 
 @MainActor struct ProfileClockCompatibilityTests {
+    @Test func standaloneClockSurvivesMissingAndRestoredMainFile() async throws {
+        let dir = try folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let main = dir.appendingPathComponent("host-configuration.json")
+        let clock = dir.appendingPathComponent("clock-time-zone.v1.json")
+        let active = FileConfigurationStore(url: main, activeProfile: true)
+        #expect(try await active.load().clockTimeZoneID == nil)
+        #expect(!active.clockNeedsAttention && !FileManager.default.fileExists(atPath: clock.path))
+        var old = HostConfiguration()
+        old.clockTimeZoneID = "Asia/Shanghai"
+        try await active.saveClock(old)
+        #expect(try await active.load().clockTimeZoneID == "Asia/Shanghai")
+        #expect(!FileManager.default.fileExists(atPath: main.path))
+        let host = HostSession(store: FileConfigurationStore(url: main, activeProfile: true), publicRelease: true)
+        await host.start()
+        #expect(host.configuration.clockTimeZoneID == "Asia/Shanghai")
+        await host.setClockTimeZone(nil)
+        host.stop()
+        try await FileConfigurationStore(url: main).save(old)
+        #expect(try await active.load().clockTimeZoneID == nil)
+        try FileManager.default.removeItem(at: main)
+        let broken = Data("{broken".utf8)
+        try broken.write(to: clock)
+        let retry = HostSession(store: FileConfigurationStore(url: main, activeProfile: true), publicRelease: true)
+        await retry.start()
+        defer { retry.stop() }
+        #expect(retry.clockNeedsAttention && retry.configuration.clockTimeZoneID == nil)
+        #expect(try Data(contentsOf: clock) == broken)
+        await retry.setClockTimeZone("Asia/Shanghai")
+        #expect(!retry.clockNeedsAttention)
+        let saved = try #require(FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+            .first { $0.lastPathComponent.hasPrefix("clock-recovery-") })
+        #expect(try Data(contentsOf: saved) == broken)
+        #expect(try await active.load().clockTimeZoneID == "Asia/Shanghai")
+    }
+
     private func folder() throws -> URL {
         let dir = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)

@@ -110,21 +110,16 @@ struct TrayDisplayPreferences: Codable, Equatable {
             let value = try JSONDecoder().decode(Self.self, from: Data(contentsOf: canonical))
             try value.validate(); return value
         }
-        // Earlier integrations could retain upstream lifecycle preferences under
-        // different settings filenames. Read only the explicit duration key;
-        // do not rewrite the source, reinterpret null as on, or import user media.
-        let candidates = (try? FileManager.default.contentsOfDirectory(at: root,
-            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])) ?? []
-        for url in candidates.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-            let name = url.lastPathComponent.lowercased()
-            guard url.pathExtension == "json", name.contains("settings") || name.contains("preferences") || name.contains("lifecycle"),
-                  let attributes = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
+        // The legacy screenshot lifecycle file is the only migration source.
+        // Other modules may store an unrelated archiveAfterSeconds key.
+        let url = root.appendingPathComponent("lifecycle-settings.json")
+        if let attributes = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
                   attributes.isRegularFile == true, attributes.isSymbolicLink != true,
                   (attributes.fileSize ?? Int.max) <= 65_536,
                   let data = try? Data(contentsOf: url),
-                  let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { continue }
+                  let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
             let settings = object["lifecycle"] as? [String: Any] ?? object
-            guard let raw = settings["archiveAfterSeconds"] else { continue }
+            guard let raw = settings["archiveAfterSeconds"] else { return .init() }
             if raw is NSNull { return .init(screenshotSeconds: nil) }
             if let seconds = raw as? Double, seconds.isFinite, (60...600).contains(seconds) {
                 return .init(screenshotSeconds: seconds)
