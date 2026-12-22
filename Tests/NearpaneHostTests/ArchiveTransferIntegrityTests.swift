@@ -241,6 +241,20 @@ struct ArchiveTransferIntegrityTests {
         }
     }
 
+    @Test func repeatedCapacityChecksIgnoreCachedVolumeValues() throws {
+        try fixture { _, target in
+            // A vanished destination cannot still have the first lookup's
+            // free space. Rename by path to keep the same URL for the copy.
+            let first = try #require(PersonalArchive.available(target))
+            let moved = target.path + "-moved"
+            try FileManager.default.moveItem(atPath: target.path, toPath: moved)
+            #expect(PersonalArchive.available(target) == nil)
+            try FileManager.default.moveItem(atPath: moved, toPath: target.path)
+            #expect(PersonalArchive.available(target) != nil)
+            #expect(first >= 0)
+        }
+    }
+
     @Test func largeCopyRechecksCapacityAndCleansStagingOnBackupAndRecovery() throws {
         try fixture { source, target in
             let fm = FileManager.default

@@ -70,7 +70,11 @@ struct PersonalArchive: Sendable {
     private static let index = "Nearpane-Backup.json"
 
     static func available(_ url: URL) -> Int64? {
-        (try? url.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity).map(Int64.init)
+        // URL caches volumeAvailableCapacity for the lifetime of a transfer.
+        // Ask the filesystem again, including after the last staged write.
+        guard let attributes = try? FileManager.default.attributesOfFileSystem(forPath: url.path),
+              let bytes = attributes[.systemFreeSize] as? NSNumber else { return nil }
+        return bytes.int64Value
     }
 
     static func checkSpace(required: Int64, available: Int64?) throws {
