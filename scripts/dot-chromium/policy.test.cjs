@@ -103,6 +103,7 @@ function shellFixture(flushStore, voice = false, board = false) {
   const vm = require('node:vm')
   const script = require('node:fs').readFileSync(require.resolve('./main.cjs'), 'utf8')
   const calls = [], timers = new Map()
+  const powerMonitor = new (require('node:events').EventEmitter)()
   const app = {
     enableSandbox() {}, setName() {}, requestSingleInstanceLock: () => true,
     commandLine: { getSwitchValue: () => '', appendSwitch() {} },
@@ -121,7 +122,7 @@ function shellFixture(flushStore, voice = false, board = false) {
   }
   const context = vm.createContext({
     __dirname, process: { argv: board ? ['--nearpane-board'] : [] }, setImmediate,
-    require: id => id === 'electron' ? { app, WebContentsView: LocalControls } : id === './package.json' ? {} : require(id),
+    require: id => id === 'electron' ? { app, powerMonitor, WebContentsView: LocalControls } : id === './package.json' ? {} : require(id),
     setTimeout(fn, ms) { timers.set(fn, ms); return fn },
     clearTimeout(fn) { timers.delete(fn) },
     sessionStub: {
@@ -136,8 +137,60 @@ function shellFixture(flushStore, voice = false, board = false) {
     } }, voice
   })
   vm.runInContext(script + '\nstore=sessionStub; root=pageStub; panel=panelStub; micAllowed=voice;', context)
-  return { calls, timers, context, finish: () => vm.runInContext('finish(); finish(); void 0', context) }
+  return { calls, timers, context, powerMonitor, finish: () => vm.runInContext('finish(); finish(); void 0', context) }
 }
+function powerFixture(voice) {
+  const fixture = shellFixture(async () => {}, voice, true)
+  const run = js => require('node:vm').runInContext(js, fixture.context)
+  run(`
+    let visible = true, muted = false, reloads = 0, frames = []
+    panel.isVisible = () => visible
+    panel.hide = () => { visible = false }
+    root.painted = true
+    root.downloads = {}
+    root.webContents.isAudioMuted = () => muted
+    root.webContents.setAudioMuted = value => { muted = value }
+    createPage = () => { reloads++; root = pageStub }
+    loadHome = () => {}
+    observePower()
+  `)
+  return { ...fixture, run, emit: event => fixture.powerMonitor.emit(event) }
+}
+
+test('sleep and lock must both clear before playback or conversation access resumes', () => {
+  for (const order of [['lock-screen', 'suspend', 'unlock-screen', 'resume'],
+                       ['suspend', 'lock-screen', 'resume', 'unlock-screen']]) {
+    const { run, emit, calls } = powerFixture(false)
+    emit(order[0]); emit(order[1])
+    assert.equal(run('muted'), true)
+    assert.equal(!!run('isActiveChat(pageStub.webContents)'), false)
+    emit(order[2]); emit(order[2])
+    run('panelShown()')
+    assert.equal(run('muted'), true)
+    emit(order[3])
+    assert.equal(run('muted'), false)
+    assert.equal(run('isActiveChat(pageStub.webContents)'), true)
+    assert.equal(run('reloads'), 0)
+    assert.ok(!calls.includes('closed'))
+  }
+})
+test('a granted page is closed once, never recreated while locked or after hiding', () => {
+  for (const hide of [true, false]) {
+    const { run, emit, calls } = powerFixture(true)
+    emit('lock-screen'); emit('suspend'); emit('resume')
+    assert.equal(run('reloads'), 0)
+    assert.equal(run('micAllowed'), false)
+    run("command('board 10 10 180 320')")
+    assert.equal(run('reloads'), 0)
+    run('show = frame => frames.push(frame.width)')
+    if (hide) run("command('hide')")
+    emit('unlock-screen'); emit('unlock-screen')
+    assert.equal(run('reloads'), hide ? 0 : 1)
+    assert.equal(run('frames.join()'), hide ? '' : '180')
+    assert.equal(calls.filter(x => x === 'closed').length, 1)
+  }
+})
+
 const turn = () => new Promise(resolve => setImmediate(resolve))
 
 test('quit waits for durable session flush and tears down once', async () => {

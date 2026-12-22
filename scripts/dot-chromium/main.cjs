@@ -67,15 +67,17 @@ function fitLogin() {
 const active = () => popup || root
 
 let voiceEpoch = 0, micAllowed = false, asking = false
+const interruptions = new Set()
+let pendingShow
 function isActiveChat(wc) {
-  return !quitting && root && active() === root && root.painted && !root.login &&
+  return !quitting && !interruptions.size && root && active() === root && root.painted && !root.login &&
     !root.paintingError && root.webContents === wc && !wc.isDestroyed() && panel.isVisible()
 }
 async function approveVoice() {
   const answer = await dialog.showMessageBox(panel, {
     type: 'question', buttons: ['允许本次使用', '取消'], defaultId: 1, cancelId: 1,
     message: '允许 dot 使用麦克风？',
-    detail: '音频会发送给 ChatGPT。收起或切换呈现板会结束语音并重新载入对话，请先保存未发送的内容。'
+    detail: '音频会发送给 ChatGPT。允许后，收起、切板、锁屏或睡眠会关闭本页，即使通话已结束，未发送的内容也可能丢失。可先取消，复制文字并保留附件原件。'
   })
   return answer.response === 0
 }
@@ -136,6 +138,7 @@ function concealed(hiding = false) {
   setPlaybackMuted(true)
   // Only the local status strip can be discarded on collapse. Keep the
   // existing grace period for quick switches, including during sign-in.
+  if (hiding) pendingShow = undefined
   if (hiding && inBoard && !controlsParked) {
     controlsParked = true
     scheduleControlsRelease()
@@ -150,6 +153,30 @@ function concealed(hiding = false) {
   previous.clearDelay()
   panel.contentView.removeChildView(previous)
   if (!previous.webContents.isDestroyed()) previous.webContents.close({ waitForBeforeUnload: false })
+}
+function observePower() {
+  // Waking does not imply the screen is unlocked. Only resume once
+  // every independent interruption has ended, in either order.
+  const pause = reason => {
+    if (quitting || interruptions.has(reason)) return
+    interruptions.add(reason)
+    if (interruptions.size !== 1) return
+    concealed()
+    checkpoint()
+  }
+  const resume = reason => {
+    if (quitting || !interruptions.delete(reason) || interruptions.size) return
+    const request = pendingShow
+    pendingShow = undefined
+    if (request) show(request.frame)
+    if (!panel.isVisible()) return
+    if (!root) { createPage(); loadHome() }
+    panelShown()
+  }
+  powerMonitor.on('suspend', () => pause('sleep'))
+  powerMonitor.on('lock-screen', () => pause('lock'))
+  powerMonitor.on('resume', () => resume('sleep'))
+  powerMonitor.on('unlock-screen', () => resume('lock'))
 }
 function finish() {
   if (quitting) return
@@ -175,10 +202,11 @@ function finish() {
   })
 }
 function focusPage() {
-  if (!quitting && root && panel.isVisible() && !active().webContents.isDestroyed()) active().webContents.focus()
+  if (!quitting && !interruptions.size && root && panel.isVisible() && !active().webContents.isDestroyed()) active().webContents.focus()
 }
 function show(frame) {
   if (quitting) return
+  if (interruptions.size) { pendingShow = { frame }; return }
   const opening = !panel.isVisible()
   if (!root) { createPage(); loadHome() }
   if (frame) {
@@ -354,7 +382,7 @@ function watchDownload(item, wc) {
   })
 }
 function showDownloadResult() {
-  if (quitting || !panel.isVisible() || !root || active() !== root ||
+  if (quitting || interruptions.size || !panel.isVisible() || !root || active() !== root ||
       root.login || !root.painted || root.webContents.isDestroyed()) return
   const result = root.downloads.pending
   if (!result) return
@@ -362,7 +390,7 @@ function showDownloadResult() {
   notify(result === 'completed' ? '附件已保存' : '附件下载中断，请重新下载。')
 }
 function panelShown() {
-  if (!panel.isVisible() || quitting) return
+  if (!panel.isVisible() || quitting || interruptions.size) return
   if (controlsParked) {
     controlsParked = false
     render()
@@ -418,7 +446,7 @@ function createPage(options = {}, child = false) {
       if (!wc.isDestroyed()) wc.setVisualZoomLevelLimits(1, 3).catch(() => {})
     })
   }
-  wc.setAudioMuted(!panel.isVisible())
+  wc.setAudioMuted(!!interruptions.size || !panel.isVisible())
   if (wc.session !== store) throw new Error('Unexpected dot website partition')
   page.painted = false
   page.downloads = {}
@@ -567,7 +595,7 @@ app.whenReady().then(() => {
     grantAudio(wc, permission, details).then(respond, () => respond(false))
   })
   store.on('will-download', (event, item, wc) => {
-    if (quitting || !root || active() !== root || wc !== root.webContents || wc.isDestroyed() ||
+    if (quitting || interruptions.size || !root || active() !== root || wc !== root.webContents || wc.isDestroyed() ||
         !panel.isVisible() || !root.painted || root.login ||
         !canDownload(wc.getURL(), item.getInitiatorOrigin(), item.hasUserGesture(), item.getURLChain())) {
       event.preventDefault()
@@ -608,22 +636,7 @@ app.whenReady().then(() => {
     else if (popup) dismissChild(popup)
     else if (root) loadHome()
   })
-  // Never carry a microphone grant across screen lock or sleep. Recreate
-  // an authorized document only when the user returns to a visible board.
-  const pause = () => {
-    if (micAllowed || asking) concealed()
-    checkpoint()
-  }
-  const resume = () => {
-    if (!quitting && panel.isVisible()) {
-      if (!root) { createPage(); loadHome() }
-      setPlaybackMuted(false)
-    }
-  }
-  powerMonitor.on('suspend', pause)
-  powerMonitor.on('lock-screen', pause)
-  powerMonitor.on('resume', resume)
-  powerMonitor.on('unlock-screen', resume)
+  observePower()
   screen.on('display-removed', refit)
   screen.on('display-metrics-changed', refit)
   panel.on('focus', focusPage)

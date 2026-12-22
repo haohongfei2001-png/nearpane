@@ -202,6 +202,12 @@ async function requestSystemAudio() { return true }
       if (beforeLogin || panel.getSize()[0] !== 350) throw Error('login changed the board width')
       if (!await wc.executeJavaScript("document.images[0].naturalWidth === 32 && document.images[1].complete && !document.images[1].naturalWidth")) throw Error('image loading')
       if (!await wc.executeJavaScript("document.querySelectorAll('button').length === 1 && !window.waiting")) throw Error('unexpected confirmation')
+      // A collapsed board intentionally releases its status renderer.
+      // Verify the hidden case and exercise the visible controls after return.
+      await check(() => !controls, 'login status did not retire on collapse', 3500)
+      if (wc.isDestroyed() || wc !== root.webContents) throw Error('login lost on collapse')
+      panel.showInactive()
+      await check(async () => await localAction() === '重新开始', 'login controls lost on return')
       await wc.executeJavaScript("document.querySelector('button').click()")
       await check(async () => await localAction() === '重新开始', 'missing exit for pending action')
       wc.emit('unresponsive')
@@ -354,8 +360,12 @@ async function requestSystemAudio() { return true }
           box.selectionEnd === 6 && files?.length === 1 && files[0].name === 'draft.txt' &&
           await files[0].text() === '附件内容'
       })()`)
+      powerMonitor.emit('lock-screen')
       powerMonitor.emit('suspend')
       powerMonitor.emit('resume')
+      if (!wc.isAudioMuted() || isActiveChat(wc)) throw Error('reactivated before unlock')
+      powerMonitor.emit('unlock-screen')
+      if (wc.isAudioMuted() || !await sameDraft()) throw Error('draft or playback not restored')
       const renderer = wc.getOSProcessId()
       command('hide')
       if (process.env.DOT_DEVICE_TEST === '1') {
@@ -484,6 +494,9 @@ async function requestSystemAudio() { return true }
         powerMonitor.emit('lock-screen')
         await closed
         if (micAllowed || root || controls) throw Error('capture retained on lock')
+        powerMonitor.emit('suspend')
+        powerMonitor.emit('resume')
+        if (root) throw Error('recreated microphone page before unlock')
         powerMonitor.emit('unlock-screen')
         if (!root || root.webContents === wc || micAllowed) throw Error('grant reused on unlock')
         console.log('PASS simulated lock drops microphone grant; unlock recreates the document')
