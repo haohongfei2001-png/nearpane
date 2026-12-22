@@ -224,6 +224,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-ARCHIVES / SAYTILE · [82872677](https://github.com/haohongfei2001-png/nearpane/commit/82872677dcb60ad65086be1c895db96b21493931)**　同一资料内保留语音检索、列表页、段落和详情页，切换后重读内容。Mac 510 / 850 pt 离屏原生点开、重挂、复制、返回和清空检索通过；独立剪贴板验证迟到复制不覆盖新内容。专项 61 项，全套 2165 项含 5 跳过、0 失败，dot 9 项及开发包通过。
+
 **NP-020-START · [a91605c8](https://github.com/haohongfei2001-png/nearpane/commit/a91605c8aa7693c21fc085ecbbfcdb96b0356229)**　复现权限回读期间点“稍后”或退出再进仍触发旧授权。按页面取消未交给系统的请求，保留已发出的授权回读。Mac 注入未授权、拒绝两种状态，专项 41 项，新场景再跑 5 遍，全套 2164 项含 5 跳过、0 失败。未弹真实授权框，签名升级的权限归属待验。
 
 **NP-020-VOICE-DRAFT · [0e9f6bf8](https://github.com/haohongfei2001-png/nearpane/commit/0e9f6bf88f1ebce63d6a323deb0ee40bf0ea69c7)**　Mac 临时库 130 条转写，先复现编辑行及整段滚出后复制回旧文、无法保存。按录音和段落位置修正，复验含草稿的整段复制、独立重开、拒绝无效编号。专项 72 项，全套 2162 项含 5 跳过、0 失败，dot 9 项与开发包通过。[83da9d78 云端](https://github.com/haohongfei2001-png/nearpane/actions/runs/51075942970) 未获 macOS arm64 执行器，零步骤，设置生命周期仍待云端复核。
