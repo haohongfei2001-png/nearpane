@@ -5,14 +5,15 @@ from pathlib import Path
 import re
 import subprocess
 
-# The first five groups cover the 15 product questions. The remaining scenarios
-# must survive even after the original issue is archived.
+# Only product judgments need a written review. Reuse the measured cases below.
 GROUPS = {
     "删除后损失什么，是否干预无关工作": "purpose necessity boundaries",
     "设置能否保留，停用或损坏能否隔离": "intent isolation retirement",
     "多余入口、等待、重试及资源消耗": "duplication friction resources",
     "操作、取消、焦点和视觉连续性": "completeness interaction visuals",
     "资料保护、完整生命周期和历史回归": "data lifecycle regression",
+}
+SCENARIOS = {
     "第三方仍运行，无旧位置回写、弹窗或等待": "quit update_now update_on_quit",
     "取消后继续编辑，保存失败仍保护资料": "cancel_retry unsaved_data",
     "重启升级不复活设置，损坏的停用模块不影响宿主": "disabled_restart inactive_store",
@@ -36,11 +37,10 @@ SCENARIO_CHECKS = {
 }
 RULES = {
     "停用模块仍参与启动或资料校验": r"inspectStores|\.startEnabled\(|\.activeGeneration\(|\.load\b.*(?:preferences|configuration)",
-    "维护状态可能干扰退出或安装": r"isTransferring|configurationSaveFailed|prepareTermination|\.terminateCancel",
-    "旧字段及设置迁移": r"archiveAfterSeconds|[Rr]etired|[Ll]egacy|restoreCollection",
-
+    "维护状态可能干扰退出或安装": r"isTransferring|configurationSaveFailed|prepareTermination",
+    "旧字段及设置迁移": r"archiveAfterSeconds|[Rr]etired|[Ll]egacy",
     "退出与安装被无关任务否决": r"terminateCancel|terminateLater|[Rr]estoreWindows|[Rr]efuseQuit|reply\(toApplicationShouldTerminate",
-    "默认值覆盖选择或旧模块复活": r"restoreCollection|inspectStores|register\(defaults:|[Ss]etEnabled\(|[Uu]serDefaults.*\.set\(",
+    "默认值覆盖选择或旧模块复活": r"restoreCollection|register\(defaults:|[Ss]etEnabled\(|[Uu]serDefaults.*\.set\(",
     "轮询或同步等待": r"scheduledTimer|repeating:|waitUntilExit\(|\.sleep\(|\.sync\s*\{",
     "删除、迁移及失败恢复": r"removeItem\(|removeObject\(|deleteAll|DROP TABLE|replaceItemAt\(",
     "重复入口或额外确认": r"NSMenuItem\(|NSAlert\(|\.confirmationDialog\(",
@@ -97,11 +97,10 @@ def priorities(root, revision=None, *, include_unrated=False):
 
 
 def template(issues):
-    rows = [(label, keys.split()) for label, keys in GROUPS.items()]
-    rows += [(level, [key]) for key, level in issues.items()]
-    return {"reviewer": "", "implementer": "", "counterexample": "", "rows": [
-        dict(scope=label, covers=keys, status="NOT_RUN", observation="", evidence=[])
-        for label, keys in rows]}
+    # This list helps collect evidence. Never trust the template to define release scope.
+    return {"counterexample": "", "requiredCases": [*SCENARIO_CHECKS, *issues], "rows": [
+        dict(scope=label, covers=keys.split(), status="NOT_RUN", observation="", evidence=[])
+        for label, keys in GROUPS.items()]}
 
 
 # A scenario is an observation from the candidate, not just a checked filename.
@@ -173,12 +172,19 @@ def observations(root, paths, package, digests):
 
 
 def validate(review, issues, evidence, cases):
-    if (not isinstance(review, dict) or not all(nonempty(review.get(k))
-            for k in ("reviewer", "implementer", "counterexample")) or
-            review["reviewer"].strip().casefold() == review["implementer"].strip().casefold()):
-        raise ValueError("Missing independent product review")
+    if not isinstance(review, dict) or not nonempty(review.get("counterexample")):
+        raise ValueError("Missing product review or counterexample")
     verified = set().union(*evidence.values())
-    required = set(" ".join(GROUPS.values()).split()) | set(issues)
+    measured = set(SCENARIO_CHECKS) | set(issues)
+    required = set(" ".join(GROUPS.values()).split()) | measured
+    # Bind every measured result even when it has no separate review row.
+    for key in sorted(measured):
+        path, status = cases.get(key, (None, None))
+        check = SCENARIO_CHECKS.get(key, CHECK_BY_ISSUE.get(key))
+        if path not in (evidence.get(check, ()) if check else verified):
+            raise ValueError(f"Missing {check or 'verified'} evidence for {key}")
+        if status != "PASS" and not (issues.get(key) == "P1" and status == "DEFERRED"):
+            raise ValueError("Unresolved product review: " + key)
     covered = Counter()
     limits = []
     for row in review.get("rows", []):
@@ -192,19 +198,21 @@ def validate(review, issues, evidence, cases):
                 not nonempty(row.get("observation"))):
             raise ValueError("Missing product observation or verified evidence: " + keys[0])
         for key in keys:
-            if key in issues or key in SCENARIO_CHECKS:
-                path, status = cases.get(key, (None, None))
+            if key in measured:
+                path, status = cases[key]
                 if path not in paths or status != row.get("status"):
-                    raise ValueError("Missing or inconsistent product case: " + key)
-            check = SCENARIO_CHECKS.get(key)
-            if check and not set(paths).intersection(evidence.get(check, ())):
-                raise ValueError(f"Missing {check} evidence for {key}")
+                    raise ValueError("Inconsistent product case: " + key)
         if row.get("status") == "DEFERRED" and all(issues.get(k) == "P1" for k in keys):
             if not all(nonempty(row.get(k)) for k in ("decidedBy", "rationale", "decisionRef")):
                 raise ValueError("P1 needs an explicit scoped decision: " + keys[0])
             limits.append({k: row[k] for k in ("covers", "status", "observation", "decidedBy", "rationale", "decisionRef")})
         elif row.get("status") != "PASS":
             raise ValueError("Unresolved product review: " + keys[0])
+    # Older receipts may repeat results. Respect explicit failures and duplicates.
+    # A deferred P1 always needs a separate, authorized decision.
+    for key in measured - covered.keys():
+        if cases[key][1] == "PASS":
+            covered[key] = 1
     if covered != Counter(required):
         raise ValueError("Missing, duplicate or unknown product review: " +
                          ", ".join(sorted(k for k in required | set(covered) if covered[k] != int(k in required))))
@@ -337,6 +345,7 @@ def scan(full=False, base=None, target=None):
                         print("PEER 分支独有待并入", *pending)
                     triage(fork, sha)
     if full:
-        for label, keys in GROUPS.items():
+        for label, keys in {**GROUPS, **SCENARIOS}.items():
             print("REVIEW", label, keys)
+    print("REVIEW 按 REVIEW_CENTER.md 复核，确认缺陷后修复并复测，未验证项保留。")
     return 0

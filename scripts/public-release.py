@@ -750,7 +750,7 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     write_json(output / "package-verification.json", report)
     write_json(output / "acceptance-template.json", {"format": 1, "sourceRevision": revision,
         "executableSHA256": verification["executableSHA256"],
-        "productReview": product_review.template(product_review.priorities(ROOT, revision)),
+        "productReview": product_review.template(product_review.priorities(ROOT, revision, include_unrated=True)),
         "checks": {name: {"status": "NOT_RUN", "evidence": []} for name in REQUIRED_CHECKS}})
     checksum_files(output)
     return report

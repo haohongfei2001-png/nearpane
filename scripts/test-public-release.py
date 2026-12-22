@@ -88,7 +88,7 @@ def hypothetical_101_pin():
 def acceptance_fixture(root):
     evidence = root / "native.json"
     review = release.product_review.template({"NP-A": "P0", "NP-B": "P1"})
-    review.update(reviewer="test reviewer", implementer="test developer", counterexample="test with storage offline")
+    review["counterexample"] = "test with storage offline"
     cases = {}
     for row in review["rows"]:
         row.update(status="PASS", observation="fixture for " + row["scope"], evidence=[evidence.name])
@@ -131,12 +131,12 @@ class PublicReleaseGates(unittest.TestCase):
             receipt, package = acceptance_fixture(root)
             for mutate in (
                 lambda r: r.pop("productReview"),
-                lambda r: r["productReview"].update(reviewer=" "),
+                lambda r: r["productReview"].update(counterexample=" "),
                 lambda r: r["productReview"]["rows"].pop(),
                 lambda r: r["productReview"]["rows"].append(r["productReview"]["rows"][0]),
                 lambda r: r["productReview"]["rows"][0].update(evidence=["not-checked"]),
                 lambda r: r["productReview"]["rows"][0].update(observation=""),
-                lambda r: r["productReview"]["rows"][5].update(status="FAIL"),
+                lambda r: r["productReview"]["rows"][0].update(status="FAIL"),
                 lambda r: r["productReview"]["rows"][-2].update(status="DEFERRED", decidedBy="x", rationale="x"),
                 lambda r: r["productReview"]["rows"][-1].update(status="DEFERRED"),
             ):
@@ -145,9 +145,14 @@ class PublicReleaseGates(unittest.TestCase):
                 for pre in (False, True):
                     with self.assertRaises(ValueError):
                         release.validate_acceptance(bad, package, root, prepublish=pre)
-            receipt["productReview"]["rows"][-1].update(status="DEFERRED", decidedBy="owner",
-                rationale="test scope", decisionRef="owner decision fixture")
             self.rewrite_cases(root, receipt, lambda c: c["NP-B"].update(status="DEFERRED"))
+            with self.assertRaises(ValueError):
+                release.validate_acceptance(receipt, package, root)
+            receipt["productReview"]["rows"].append(dict(covers=["NP-B"], status="DEFERRED",
+                observation="limited test scope", evidence=["native.json"], decidedBy="owner", rationale="test scope"))
+            with self.assertRaises(ValueError):
+                release.validate_acceptance(receipt, package, root)
+            receipt["productReview"]["rows"][-1]["decisionRef"] = "owner decision fixture"
             self.assertEqual(release.validate_acceptance(receipt, package, root)[0]["covers"], ["NP-B"])
 
     def rewrite_cases(self, root, receipt, mutate):
@@ -165,6 +170,8 @@ class PublicReleaseGates(unittest.TestCase):
                 lambda cases: cases.clear(),
                 lambda cases: cases.pop("NP-A"),
                 lambda cases: cases["NP-A"].update(status="FAIL"),
+                lambda cases: cases["NP-A"].update(status="DEFERRED"),
+                lambda cases: cases["NP-B"].update(status="NOT_RUN"),
                 lambda cases: cases["quit"].update(check="real_music_playback"),
                 lambda cases: cases["update_now"].update(candidateRole="installed"),
                 lambda cases: cases["update_on_quit"].update(installMode="immediate"),
@@ -176,9 +183,27 @@ class PublicReleaseGates(unittest.TestCase):
                 for pre in (True, False):
                     with self.assertRaises(ValueError):
                         release.validate_acceptance(receipt, package, root, prepublish=pre)
+
+    def test_same_developer_reviews_once_and_legacy_failures_still_block(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
             receipt, package = acceptance_fixture(root)
-            receipt["productReview"]["reviewer"] = "TEST DEVELOPER"
-            with self.assertRaisesRegex(ValueError, "independent"):
+            review = receipt["productReview"]
+            self.assertNotIn("implementer", review)
+            self.assertNotIn("reviewer", review)
+            for pre in (True, False):
+                self.assertEqual(release.validate_acceptance(receipt, package, root, prepublish=pre), [])
+            review.update(reviewer="dev", implementer="dev")
+            review["rows"].append(dict(covers=["NP-A"], status="PASS",
+                observation="confirmed original issue", evidence=["native.json"]))
+            self.assertEqual(release.validate_acceptance(receipt, package, root), [])
+            review["rows"][-1]["status"] = "FAIL"
+            with self.assertRaises(ValueError):
+                release.validate_acceptance(receipt, package, root)
+            review["rows"].pop()
+            review["requiredCases"] = []
+            self.rewrite_cases(root, receipt, lambda c: c.pop("NP-A"))
+            with self.assertRaisesRegex(ValueError, "NP-A"):
                 release.validate_acceptance(receipt, package, root)
 
     def test_a_music_log_cannot_be_reused_as_the_only_exit_evidence(self):

@@ -89,7 +89,10 @@ class ProductReviewTests(unittest.TestCase):
 
     def test_release_requires_every_scenario_even_after_issue_archived(self):
         receipt = review.template({})
-        receipt.update(reviewer="test reviewer", implementer="test author", counterexample="unplug storage")
+        receipt["counterexample"] = "unplug storage"
+        self.assertEqual(len(receipt["rows"]), 5)
+        self.assertEqual(set(receipt["requiredCases"]), set(review.SCENARIO_CHECKS))
+        self.assertEqual(set(" ".join(review.SCENARIOS.values()).split()), set(review.SCENARIO_CHECKS))
         for row in receipt["rows"]:
             row.update(status="PASS", observation=row["scope"], evidence=["checked.log"])
         evidence = {k: {"checked.log"} for k in review.SCENARIO_CHECKS.values()}
@@ -97,6 +100,9 @@ class ProductReviewTests(unittest.TestCase):
         self.assertEqual(review.validate(receipt, {}, evidence, cases), [])
         with self.assertRaisesRegex(ValueError, "application_automatic_update"):
             review.validate(receipt, {}, dict(evidence, application_automatic_update={"other.log"}), cases)
+        for key in cases:
+            with self.assertRaisesRegex(ValueError, key):
+                review.validate(receipt, {}, evidence, {k: v for k, v in cases.items() if k != key})
         for row in receipt["rows"]:
             key = row["covers"].pop()
             with self.assertRaises(ValueError):
