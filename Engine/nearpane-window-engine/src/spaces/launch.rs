@@ -7,6 +7,9 @@ use super::*;
 // each bounded to 300 ms by np_stage_launch_call, plus Space readback. It is
 // not the 120 ms acknowledgement deadline for an already-issued Space move.
 const HOME_DISCOVERY_BUDGET: Duration = Duration::from_millis(650);
+// Close also requires two independent AppKit reads and Space inventory.
+// Never delay a completed pair or extend the underlying Space write deadline.
+pub(super) const CLOSE_CONFIRMATION_BUDGET: Duration = HOME_DISCOVERY_BUDGET;
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 #[repr(u32)]
@@ -404,7 +407,7 @@ impl<P: Platform> State<P> {
         }
         // A close is never reissued. Prove the exact AppKit window, its CG number
         // and our parking Space disappeared; unrelated raw Spaces are not ours.
-        let end = self.sys.now() + DEADLINE;
+        let end = self.sys.now() + CLOSE_CONFIRMATION_BUDGET;
         let mut streak = 0;
         let mut last_absence_fault = None;
         loop {
@@ -430,7 +433,7 @@ impl<P: Platform> State<P> {
                     Err(fault @ Fault(UNKNOWN, Why::Readback)) => {
                         // The CG description and on-screen list can disagree just
                         // after this one issued close. Unknown is not absence:
-                        // retain the Space and observe within the original budget.
+                        // retain the Space and observe within the same close budget.
                         trace_result("close-cg-readback", &Err(fault), Some(run));
                         last_absence_fault = Some(fault);
                         false

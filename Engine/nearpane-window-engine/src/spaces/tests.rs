@@ -130,6 +130,7 @@ struct Fake {
     initial_empty_memberships: Cell<u32>,
     ambiguous_panel_membership: bool,
     probe_read_costs: VecDeque<Duration>,
+    after_close_read_cost: Duration,
     probe_read_focus: VecDeque<(u32, i32)>,
     probe_gap_windows: VecDeque<u32>,
     probe_read_window: Option<Window>,
@@ -500,6 +501,9 @@ impl Platform for Fake {
     fn canary(&mut self, op: launch::PanelOp, guard: &impl Authority) -> Check<launch::Panel> {
         let n = 77;
         self.probe_operations.push(op);
+        if self.probe_closes > 0 && matches!(op, launch::PanelOp::Read | launch::PanelOp::Identity) {
+            self.advance(self.after_close_read_cost);
+        }
         if op == launch::PanelOp::Read {
             let cost = self.probe_read_costs.pop_front().unwrap_or_default();
             self.advance(cost);
@@ -3584,15 +3588,32 @@ fn canary_close_observes_unsettled_cg_then_two_complete_absence_reads() {
     assert_eq!(s.route, Some(Route::Bridge));
 }
 #[test]
-fn canary_close_unknown_reaches_original_deadline_and_retains_space_for_cleanup() {
+fn canary_close_allows_two_slow_appkit_observations_without_resending_close() {
+    for ms in [0, 155, 295] {
+        let (mut s, mut guard) = setup();
+        guard.approved = Some(Route::Bridge);
+        s.sys.after_close_read_cost = Duration::from_millis(ms);
+        let began = s.sys.now();
+        let result = s.run(&launch_request(LAUNCH), &guard);
+        let elapsed = s.sys.now() - began;
+        assert_eq!((result.status, result.owned), (PASS, 0));
+        assert_eq!(s.sys.probe_absence_reads.get(), 2);
+        assert_eq!(s.sys.probe_closes, 1);
+        assert_eq!(s.sys.destroyed, vec![101]);
+        assert!(elapsed >= s.sys.after_close_read_cost * 2);
+        assert!(elapsed < s.sys.after_close_read_cost * 2 + DEADLINE);
+    }
+}
+#[test]
+fn canary_close_unknown_reaches_fixed_deadline_and_retains_space_for_cleanup() {
     let (mut s, mut guard) = setup();
     guard.approved = Some(Route::Bridge);
     s.sys.probe_absence_failures.set(u32::MAX);
     let began = s.sys.now();
     let result = s.run(&launch_request(LAUNCH), &guard);
     assert_eq!((result.status, result.detail), (UNKNOWN, Why::Readback as u32));
-    assert!(s.sys.now() - began >= DEADLINE);
-    assert!(s.sys.now() - began < DEADLINE * 2);
+    assert!(s.sys.now() - began >= launch::CLOSE_CONFIRMATION_BUDGET);
+    assert!(s.sys.now() - began < launch::CLOSE_CONFIRMATION_BUDGET + DEADLINE);
     assert!(result.owned > 0 && s.route.is_none());
     assert_eq!(s.sys.probe_closes, 1);
     assert_eq!(s.sys.moved.len(), 2);
