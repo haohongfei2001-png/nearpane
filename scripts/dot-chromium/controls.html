@@ -2,14 +2,44 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Nearpane · dot</title>
 <style>
-:root {color-scheme:light dark; font:13px -apple-system,system-ui; background:Canvas; color:CanvasText}
-body {margin:0;overflow:hidden}
-aside {height:40px;display:flex;align-items:center;gap:10px;padding:0 12px;box-shadow:inset 0 -1px #8883}
-span {font-size:12px;flex:auto;line-height:16px}
-button {flex:none;color:LinkText;background:transparent;font:inherit;cursor:pointer;border:0;padding:6px}
-button:hover {background:#8882;border-radius:7px}
-main {height:calc(100vh - 40px);display:grid;place-items:center}
-progress {width:110px; height:5px}
+:root {color-scheme:light dark;font:13px -apple-system,system-ui;color:CanvasText}
+* {box-sizing:border-box}
+body {margin:0;height:100vh;background:Canvas;overflow:hidden;user-select:none}
+aside {display:flex;align-items:center;gap:6px;height:100%;padding:0 8px 0 12px;
+  background:color-mix(in srgb,CanvasText 3%,Canvas);box-shadow:inset 0 -1px #80808024}
+span {font-size:12px;flex:1;min-width:0;line-height:15px;overflow-wrap:anywhere;display:-webkit-box;
+  -webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+button {flex:none;color:light-dark(#155eb9,#8bbcff);background:transparent;font:inherit;
+  cursor:pointer;border:0;padding:6px 8px;border-radius:8px}
+button:hover,button:focus-visible {background:#8882}
+button:active {background:#8883}
+.voice button {color:light-dark(#a02e25,#ff9c90);background:#f4473914}
+.full {display:flex;flex-direction:column}
+.full aside {height:auto;min-height:40px;flex:none}
+main {flex:1;display:grid;place-items:center}
+progress {width:min(42vw,96px);height:4px;accent-color:#3785eb}
+.waiting,.failed {align-items:center;justify-content:center;gap:10px}
+.waiting aside,.failed aside {box-shadow:none;background:none;flex-direction:column;min-height:0;
+  text-align:center;padding:0 12px;max-width:252px}
+.waiting span,.failed span {flex:none;display:block;line-height:18px;color:color-mix(in srgb,CanvasText 72%,Canvas)}
+.waiting main {order:-1;flex:none}
+.failed main {display:none}
+.failed button {background:color-mix(in srgb,LinkText 9%,Canvas);padding:6px 14px}
+.failed button:hover {background:color-mix(in srgb,LinkText 15%,Canvas)}
+@media (max-width:299px) {
+  aside {padding:0 6px 0 9px;gap:3px}
+  span {-webkit-line-clamp:3}
+  button {font-size:12px;padding:6px 4px}
+}
+@media (max-width:185px) {
+  body:not(.compact) aside {flex-direction:column;justify-content:center;gap:2px}
+  span {flex:none;-webkit-line-clamp:2;text-align:center}
+  button {padding:3px 6px}
+  .compact aside {padding:0 4px 0 6px;gap:2px}
+  .compact span {flex:1;font-size:11px;line-height:13px;text-align:left}
+  .compact button {font-size:11px;padding:6px 3px}
+}
+@media (prefers-reduced-motion:reduce) {progress {display:none}}
 [hidden] {display:none}
 </style>
 <aside><span role="status" id="note">正在打开 dot…</span><button id="return" hidden></button></aside>

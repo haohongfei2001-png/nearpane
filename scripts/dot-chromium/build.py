@@ -14,7 +14,7 @@ src = Path(__file__).resolve().parent
 out = src.parents[1] / '.build' / 'dot'
 out.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(src.parent))
-from dot_bundle import VERSION, BUNDLE_ID, COMPONENT, SOURCES, PACKAGE, LOCAL_PACKAGE, verify
+from dot_bundle import VERSION, BUNDLE_ID, COMPONENT, SOURCES, PACKAGE, LOCAL_PACKAGE, MICROPHONE_NOTICE, verify
 
 offline = sys.argv[1:] == ['--fixture']
 first = sys.argv[1:] == ['--first-login']
@@ -37,8 +37,16 @@ arch, digest = {
     'x86_64': ('x64', '5f24b6b10fdc4c40ca1ff4927cc4f7f29a3743f63230a4970d10c282f5b8ab2f')
 }[platform.machine()]
 archive = Path(f'electron-{tag}-darwin-{arch}.zip')
+def archive_digest(file):
+    # Stream the archive instead of allocating its entire 116 MiB at build time.
+    result = hashlib.sha256()
+    with file.open('rb') as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b''):
+            result.update(block)
+    return result.hexdigest()
+
 def matches(file):
-    return file.is_file() and hashlib.sha256(file.read_bytes()).hexdigest() == digest
+    return file.is_file() and archive_digest(file) == digest
 
 if not matches(archive):
     with tempfile.TemporaryDirectory(dir=out) as tmp:
@@ -108,18 +116,34 @@ def update(bundle, changes):
     p.write_bytes(plistlib.dumps(info))
 
 update(app, dict(CFBundleIdentifier=identifier, CFBundleDisplayName=name, LSUIElement=True,
+                 NSMicrophoneUsageDescription=MICROPHONE_NOTICE,
                  CFBundleName=name, ElectronAsarIntegrity={'Resources/app.asar':
                  {'algorithm':'SHA256','hash':hash_value}}))
 ent = target / 'jit.plist'
 ent.write_bytes(plistlib.dumps({'com.apple.security.cs.allow-jit': True}))
 
+voice_ent = target / 'voice.plist'
+voice_ent.write_bytes(plistlib.dumps({'com.apple.security.cs.allow-jit': True,
+                                       'com.apple.security.device.audio-input': True}))
+
 def sign(path, jit=False):
     subprocess.run(['codesign','--sign',identity,'--force',
                     *(['--options','runtime'] if identity != '-' else []),
                     '--timestamp' if distribution else '--timestamp=none',
-                    *(['--entitlements',ent] if jit else []), path], check=True)
+                    *(['--entitlements',voice_ent if path == app or path.name == 'Electron Helper.app' else ent] if jit else []), path], check=True)
 
 frameworks = app / 'Contents/Frameworks'
+# Keep the product languages and Chromium's English fallback. Do not
+# touch ICU, codecs, snapshot, accessibility assets or licensing notices.
+engine = frameworks / 'Electron Framework.framework/Versions/A'
+for locale in (engine / 'Resources').glob('*.lproj'):
+    if locale.stem.split('_')[0] not in ('en', 'zh'):
+        shutil.rmtree(locale)
+# macOS uses native Metal. The software Vulkan fallback is not linked by
+# Chromium and is not needed for this panel on Apple silicon.
+if arch == 'arm64':
+    for extra in ('libvk_swiftshader.dylib', 'vk_swiftshader_icd.json'):
+        (engine / 'Libraries' / extra).unlink()
 for binary in frameworks.rglob('*'):
     if binary.is_file() and (binary.suffix == '.dylib' or binary.name in
                              ('ShipIt','chrome_crashpad_handler','app_shim_loader')):
@@ -127,6 +151,9 @@ for binary in frameworks.rglob('*'):
 for framework in frameworks.glob('*.framework'):
     sign(framework)
 for helper in frameworks.glob('*.app'):
+    # Chromium requests this bundle directory when opening a native menu.
+    # Create it before signing, without adding files or relaxing the sandbox.
+    (helper / 'Contents/Resources').mkdir(exist_ok=True)
     suffix = helper.stem.replace('Electron Helper','').strip(' ()').lower()
     update(helper, {'CFBundleIdentifier': identifier + '.helper' + ('.'+suffix if suffix else '')})
     sign(helper, True)

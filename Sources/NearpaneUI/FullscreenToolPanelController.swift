@@ -149,9 +149,9 @@ private struct ToolPresentation: Equatable {
             if let expanded, expanded != .lyrics {
                 let candidates = [expanded.moduleID, domainSelection.activeModuleID, savedSelection,
                                   domains.selectedDomainID, eligible.first?.id]
-                if let id = candidates.compactMap({ $0 }).first(where: { id in eligible.contains { $0.id == id } }),
+                if let id = candidates.compactMap({ $0 }).first(where: { id in (source.showsDotShortcut && id == DualSurfacePolicy.dot) || eligible.contains { $0.id == id } }),
                    id != domainSelection.activeModuleID {
-                    domainSelection.selectManually(id, favoriteIDs: Set(DualSurfacePolicy.favorites(eligible).map(\.id)))
+                    domainSelection.selectManually(id, favoriteIDs: Set(DualSurfacePolicy.favorites(eligible).map(\.id)).union([DualSurfacePolicy.dot]))
                     domainSelection.collapseOverflow()
                 }
             } else {

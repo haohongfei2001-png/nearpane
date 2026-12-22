@@ -705,6 +705,9 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
             "NSServices", "NearpaneStageEngineABI", "NearpaneSpacesEngineSHA256", "NearpaneSpaceActionSHA256",
             "NearpaneCornerGuardianSHA256", "NearpaneNativeAcceptanceSchema", "NearpaneP0DiagnosticPublicKey"):
             metadata.pop(key)
+    # The host spawns the microphone helper. Keep a purpose string for
+    # host-attributed prompts, without granting the host audio input.
+    metadata["NSMicrophoneUsageDescription"] = dot_bundle.MICROPHONE_NOTICE
     metadata.pop("NearpaneUsageChannel", None)
     if usage_eligible(distribution, state):
         metadata["NearpaneUsageChannel"] = "stable"
@@ -766,7 +769,9 @@ def verify_app(app, *, distribution):
             "Public application languages differ from the native Host")
     signing.gate.update_runtime.validate_configuration(metadata)
     signing.gate.update_runtime.validate_layout(app)
-    require(not any(key in metadata for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription", "NSServices")),
+    require(metadata.get("NSMicrophoneUsageDescription") == dot_bundle.MICROPHONE_NOTICE,
+            "Missing or incorrect dot microphone notice in the public Host")
+    require(not any(key in metadata for key in ("NSSpeechRecognitionUsageDescription", "NSServices", "NSCameraUsageDescription")),
             "Unreleased permissions or Services remain in the public application")
     resources = app / "Contents/Resources"
     # The verified Riftlet adapter belongs in the screenshot package alone.

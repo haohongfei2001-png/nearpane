@@ -41,7 +41,7 @@ struct MainWindowGeneralSettings: View {
                 }))
                 .accessibilityIdentifier("settings-dot-shortcut")
                 if host.configuration.showsDotShortcut {
-                    Text("优先使用 ChatGPT 桌面端。退出桌面端后，在 Nearpane 内打开网页版。首次使用需单独登录。右键点按 dot 可打开本地截图草稿，收起后本次运行仍保留，退出后清空。")
+                    Text("点按打开或收起 dot，首次使用请在板内登录。右键打开本地截图草稿。停用按钮会关闭网页，请先保存未发送的内容。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

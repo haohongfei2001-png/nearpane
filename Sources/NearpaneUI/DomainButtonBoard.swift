@@ -254,7 +254,7 @@ private struct DomainButtons: View {
             domainButton(manifest)
         }
         if showsDotShortcut {
-            DotBoardKey(host: host, edge: edge, modules: modules) {
+            DotBoardKey(host: host, edge: edge, modules: modules, selection: selection) {
                 host.usage.used(.dot)
                 recoveryID = nil
                 NotebookTextEditor.finishSidebarEditing()
@@ -335,23 +335,28 @@ private struct DotBoardKey: View {
     let host: HostSession
     let edge: SurfaceEdge
     let modules: EmbeddedModules?
+    let selection: DualSurfaceSelection
     let prepare: () -> Void
+    private var selected: Bool { selection.activeModuleID == DualSurfacePolicy.dot }
     @BoardState private var hovered = false
     @BoardState private var anchor = DotPanelAnchor()
 
     var body: some View {
-        BoardKeyButton(id: "dot-shortcut") {
+        BoardKeyButton(id: DualSurfacePolicy.dot) {
             prepare()
-            DotPanelBridge.shared.toggle(from: anchor.window, edge: edge)
+            selection.toggle(DualSurfacePolicy.dot, favoriteIDs: [DualSurfacePolicy.dot])
+            selection.collapseOverflow()
         } label: {
             Image(systemName: "ellipsis.message")
-                .font(.system(size: 20, weight: .regular))
-                .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+                .font(.system(size: 20, weight: selected ? .medium : .regular))
+                .foregroundStyle(BoardSymbolStyle(accent: selected ? host.configuration.accent.color : nil,
+                                                  fallback: Color(nsColor: SidebarTextColor.primary)))
                 .frame(width: 56, height: 56)
                 .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .background { DotWindowReader(anchor: anchor).allowsHitTesting(false).accessibilityHidden(true) }
         }
-        .buttonStyle(DomainKeyFinish(selected: false, hovered: hovered))
+        .buttonStyle(DomainKeyFinish(selected: selected, hovered: hovered))
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .onHover { hovered = $0 }
         .boardActivationEvents()
         .contextMenu {
@@ -365,10 +370,6 @@ private struct DotBoardKey: View {
                 }
             }
             #endif
-            Button("在 Nearpane 内打开 dot") {
-                prepare()
-                DotPanelBridge.shared.showEmbedded(from: anchor.window, edge: edge)
-            }
         }
         .help("打开或收起 dot")
         .accessibilityLabel("打开或收起 dot")

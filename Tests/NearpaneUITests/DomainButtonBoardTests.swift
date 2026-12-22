@@ -610,6 +610,16 @@ struct DomainButtonBoardTests {
             return Self.identifier(target) == "nearpane-dot-shortcut"
         }
         #expect(hits == Array(179..<235))
+        try #require(Self.press(dot))
+        #expect(selection.activeModuleID == DualSurfacePolicy.dot)
+        #expect(selection.manuallySelected && !selection.overflowExpanded)
+        #expect(composition().activeID == DualSurfacePolicy.dot)
+        try #require(Self.press(dot))
+        #expect(selection.activeModuleID == nil)
+        try #require(Self.press(dot))
+        let memo = try await requireNode("nearpane-domain-" + BuiltinCatalog.memo, in: panel)
+        try #require(Self.press(memo))
+        #expect(selection.activeModuleID == BuiltinCatalog.memo)
         let disabled = await host.setShowsDotShortcut(false)
         #expect(disabled && !store.value.showsDotShortcut)
         #expect(composition().visibleButtonCount == 3)
@@ -637,29 +647,7 @@ struct DomainButtonBoardTests {
         }
     }
 
-    @Test func dotPlacementUsesTheTriggerScreenAndLeavesTheBoardUsable() throws {
-        let screen = CGRect(x: -1920, y: -200, width: 1920, height: 1050)
-        let size = CGSize(width: 476, height: 743)
-        let board = CGRect(x: -240, y: -200, width: 240, height: 68)
-        let placement = DotPlacement(board: board, visible: screen, edge: .right)
-        #expect(placement.origin(for: size) == CGPoint(x: -476, y: -124))
-        #expect(placement.origin(for: .init(width: 4000, height: 600)) == nil)
-        #expect(placement.origin(for: .zero) == nil)
-        for edge in SurfaceEdge.allCases {
-            let rail = CGRect(x: edge == .left ? -1920 : -240, y: 450, width: 240, height: 248)
-            let current = DotPlacement(board: rail, visible: screen, edge: edge)
-            let origin = try #require(current.origin(for: size))
-            let result = CGRect(origin: origin, size: size)
-            #expect(screen.contains(result))
-            #expect(!result.intersects(rail))
-        }
-    }
-
-    @Test func dotMenuKeepsUnreadStateAndLegacyProfilesOptIn() throws {
-        #expect(DotMenu.matches("Dot"))
-        #expect(DotMenu.matches("Dot, unread messages"))
-        #expect(!DotMenu.matches("Dot Settings"))
-        #expect(!DotMenu.matches(""))
+    @Test func dotKeepsLegacyProfilesOptIn() throws {
         var configuration = HostConfiguration()
         configuration.showsDotShortcut = true
         let data = try JSONEncoder().encode(configuration)

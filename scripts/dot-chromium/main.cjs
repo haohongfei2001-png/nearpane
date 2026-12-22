@@ -1,9 +1,10 @@
 'use strict'
-const { app, BrowserWindow, Menu, screen, session, WebContentsView, ipcMain } = require('electron')
+const { app, dialog, systemPreferences, BaseWindow, Menu, powerMonitor, screen, session, WebContentsView, ipcMain } = require('electron')
 const path = require('node:path')
 const readline = require('node:readline')
-const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, canDownload } = require('./policy.cjs')
+const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, boardZoom, canDownload, voiceAllowed } = require('./policy.cjs')
 
+const inBoard = process.argv.includes('--nearpane-board')
 const home = 'https://chatgpt.com/dots'
 const partition = 'persist:dot'
 const preferences = {
@@ -12,6 +13,16 @@ const preferences = {
   navigateOnDragDrop: false, allowRunningInsecureContent: false
 }
 
+// Ask Chromium to reclaim unused renderer memory once after the board
+// backgrounds. A brief switch can return before that timer fires. Keep the
+// live document, its file inputs and the persistent partition untouched.
+if (inBoard) {
+  const delay = '5s'
+  const purge = 'MemoryPurgeInBackground:memory_purge_background_min_delay/' +
+    delay + '/memory_purge_background_max_delay/' + delay
+  const enabled = app.commandLine.getSwitchValue('enable-features')
+  app.commandLine.appendSwitch('enable-features', [enabled, purge].filter(Boolean).join(','))
+}
 app.enableSandbox()
 app.setName('Nearpane Dot')
 // Locally sealed engineering builds must never open the signed app's profile.
@@ -24,25 +35,29 @@ if (require('./package.json').name === 'nearpane-dot-local') {
 }
 // DotChromiumPanel understands this specific exit as a busy helper.
 if (!app.requestSingleInstanceLock()) app.exit(73)
-let panel, root, popup, store, quitting = false, ready = false, message = ''
+let panel, root, popup, store, quitting = false, message = ''
 let sized = false, beforeLogin
 function onScreen(frame) {
   return fitFrame(frame, screen.getDisplayMatching(frame).workArea)
 }
+function providerBounds(frame, area) {
+  const wide = loginBounds(frame, area)
+  return fitFrame({ ...wide, height: Math.max(wide.height, 650) }, area)
+}
 function refit() {
-  if (quitting || panel.isDestroyed()) return
+  if (quitting || !panel || panel.isDestroyed()) return
   const b = panel.getBounds()
   const area = screen.getDisplayMatching(b).workArea
   if (beforeLogin) beforeLogin = fitFrame(beforeLogin, area)
-  const next = beforeLogin && !sized ? loginBounds(beforeLogin, area) : fitFrame(b, area)
+  const next = beforeLogin && !sized ? providerBounds(beforeLogin, area) : fitFrame(b, area)
   if (Object.keys(next).some(k => next[k] !== b[k])) panel.setBounds(next)
 }
 function fitLogin() {
-  if (sized) return
+  if (inBoard || sized) return
   const login = active().login && !active().paintingError
   if (login && !beforeLogin) {
     beforeLogin = panel.getBounds()
-    panel.setBounds(loginBounds(beforeLogin, screen.getDisplayMatching(beforeLogin).workArea))
+    panel.setBounds(providerBounds(beforeLogin, screen.getDisplayMatching(beforeLogin).workArea))
   } else if (!login && beforeLogin && !popup) {
     const previous = beforeLogin
     beforeLogin = undefined
@@ -51,11 +66,87 @@ function fitLogin() {
 }
 const active = () => popup || root
 
+let voiceEpoch = 0, micAllowed = false, asking = false
+function isActiveChat(wc) {
+  return !quitting && root && active() === root && root.painted && !root.login &&
+    !root.paintingError && root.webContents === wc && !wc.isDestroyed() && panel.isVisible()
+}
+async function approveVoice() {
+  const answer = await dialog.showMessageBox(panel, {
+    type: 'question', buttons: ['允许本次使用', '取消'], defaultId: 1, cancelId: 1,
+    message: '允许 dot 使用麦克风？',
+    detail: '音频会发送给 ChatGPT。收起或切换呈现板会结束语音并重新载入对话，请先保存未发送的内容。'
+  })
+  return answer.response === 0
+}
+async function requestSystemAudio() {
+  const state = systemPreferences.getMediaAccessStatus('microphone')
+  return state === 'granted' || (state === 'not-determined' &&
+    await systemPreferences.askForMediaAccess('microphone'))
+}
+async function grantAudio(wc, permission, details) {
+  const epoch = voiceEpoch
+  const eligible = () => epoch === voiceEpoch && isActiveChat(wc) &&
+    voiceAllowed(wc.getURL(), permission, details)
+  if (!eligible() || asking) return false
+  if (micAllowed) {
+    if (systemPreferences.getMediaAccessStatus('microphone') === 'granted') return true
+    notify('麦克风访问已关闭。请在系统设置中重新允许。')
+    return false
+  }
+  asking = true
+  try {
+    if (!await approveVoice() || !eligible()) return false
+    const authorized = await requestSystemAudio()
+    if (!eligible()) return false
+    if (!authorized) {
+      notify('请在系统设置的“隐私与安全性 → 麦克风”允许访问后重开 dot。')
+      return false
+    }
+    micAllowed = true
+    message = ''
+    render()
+    return true
+  } finally { asking = false }
+}
+function revokeVoice() {
+  voiceEpoch++
+  const wasAllowed = micAllowed
+  micAllowed = false
+  return wasAllowed
+}
+function setPlaybackMuted(mute) {
+  for (const page of [root, popup]) {
+    if (page && !page.webContents.isDestroyed() && page.webContents.isAudioMuted() !== mute) {
+      page.webContents.setAudioMuted(mute)
+    }
+  }
+}
+// Persist only what the website marks as durable in its existing partition.
+// Never export, extend or recreate session cookies.
+function checkpoint() {
+  if (!store || !store.isPersistent()) return Promise.resolve()
+  store.flushStorageData()
+  return store.cookies.flushStore().catch(() => {})
+}
+function concealed() {
+  setPlaybackMuted(true)
+  // Muting playback does not end recording. Tear down an authorized
+  // document, keeping the persistent website partition and the host intact.
+  if (!revokeVoice() || quitting || !root) return
+  dismissChild(popup)
+  releaseControls()
+  const previous = root
+  root = undefined
+  previous.clearDelay()
+  panel.contentView.removeChildView(previous)
+  if (!previous.webContents.isDestroyed()) previous.webContents.close({ waitForBeforeUnload: false })
+}
 function finish() {
   if (quitting) return
   quitting = true
-  store?.flushStorageData()
-  Promise.resolve(store?.cookies.flushStore()).catch(() => {}).finally(() => {
+  releaseControls()
+  checkpoint().finally(() => {
     for (const page of [popup, root]) {
       if (page?.webContents && !page.webContents.isDestroyed()) page.webContents.close()
     }
@@ -64,10 +155,12 @@ function finish() {
   })
 }
 function focusPage() {
-  if (!quitting && panel.isVisible() && !active().webContents.isDestroyed()) active().webContents.focus()
+  if (!quitting && root && panel.isVisible() && !active().webContents.isDestroyed()) active().webContents.focus()
 }
 function show(frame) {
   if (quitting) return
+  const opening = !panel.isVisible()
+  if (!root) { createPage(); loadHome() }
   if (frame) {
     if (sized) {
       const area = screen.getDisplayMatching(frame).workArea
@@ -79,38 +172,108 @@ function show(frame) {
     }
     if (beforeLogin && !sized) {
       beforeLogin = frame
-      frame = loginBounds(frame, screen.getDisplayMatching(frame).workArea)
+      frame = providerBounds(frame, screen.getDisplayMatching(frame).workArea)
     }
     panel.setBounds(onScreen(frame))
   } else refit()
   if (panel.isMinimized()) panel.restore()
-  panel.show()
-  panel.focus()
-  focusPage()
+  layout()
+  setPlaybackMuted(false)
+  if (opening || !inBoard) {
+    panel.show()
+    panel.focus()
+    focusPage()
+  }
 }
 function command(line) {
   if (line === 'quit') return finish()
-  if (line === 'hide') return panel.hide()
+  if (line === 'hide') {
+    concealed()
+    return panel.hide()
+  }
+  if (inBoard) {
+    if (!/^board( -?\d{1,6}){4}$/.test(line)) return
+    const [x, y, width, height] = line.slice(6).split(' ').map(Number)
+    if (width >= 128 && width <= 8192 && height >= 96 && height <= 8192) show({ x, y, width, height })
+    return
+  }
   if (line === 'show') return show()
   if (!/^show( -?\d{1,6}){4}$/.test(line)) return
   const [x, y, width, height] = line.slice(5).split(' ').map(Number)
   if (width >= 320 && width <= 1800 && height >= 260 && height <= 3000) show({ x, y, width, height })
 }
+// The board usually has only one renderer. A short grace period avoids
+// process churn across login redirects and successive status changes.
+let controls, retire
+const shell = require('node:fs').readFileSync(path.join(__dirname, 'controls.html'), 'utf8')
+function releaseControls() {
+  clearTimeout(retire)
+  retire = undefined
+  if (!controls) return
+  const view = controls
+  controls = undefined
+  if (!panel.isDestroyed()) panel.contentView.removeChildView(view)
+  if (!view.webContents.isDestroyed()) view.webContents.close({ waitForBeforeUnload: false })
+}
+function ensureControls() {
+  if (controls) return
+  const view = new WebContentsView({ webPreferences: {
+    ...preferences, partition: 'dot-controls', preload: path.join(__dirname, 'controls.cjs')
+  } })
+  controls = view
+  const wc = view.webContents
+  view.setVisible(false)
+  panel.contentView.addChildView(view, 0)
+  wc.on('will-navigate', e => e.preventDefault())
+  wc.setWindowOpenHandler(() => ({ action: 'deny' }))
+  wc.once('did-finish-load', () => {
+    if (controls !== view) return
+    view.ready = true
+    render()
+  })
+  wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(shell)).catch(() => {})
+}
+function compactBar(page) {
+  return !popup && !page.login && !page.hint && !page.stalled && !page.slow &&
+    (message === '附件已保存' || (!message && micAllowed))
+}
 function layout() {
   if (quitting || !root) return
   const page = active()
   const [width, height] = panel.getContentSize()
-  const top = page.hint || message || page.slow || page.stalled || popup ? 40 : 0
+  const hasBar = (inBoard && page.login) || page.hint || message || page.slow || page.stalled || popup || micAllowed
+  const compact = compactBar(page)
+  const top = !hasBar ? 0 : compact ? 36 : width < 300 ? 56 : 40
+  if (controls) {
+    const needed = !page.painted || top > 0
+    controls.setVisible(needed && !!controls.ready)
+    if (needed) {
+      clearTimeout(retire)
+      retire = undefined
+      controls.setBounds({ x: 0, y: 0, width, height: page.painted ? top : height })
+    } else if (!retire) retire = setTimeout(releaseControls, 1200)
+  }
   page.setBounds({ x: 0, y: top, width, height: Math.max(1, height - top) })
+  if (inBoard && !page.webContents.isDestroyed()) {
+    // Preserve the mobile layout at narrow board widths, without site scripts.
+    const zoom = boardZoom(width, height, !!page.login)
+    if (Math.abs(page.webContents.getZoomFactor() - zoom) > 0.001) page.webContents.setZoomFactor(zoom)
+  }
 }
 function render() {
   if (quitting || !root) return
   const page = active()
   fitLogin()
-  const notice = message || page.stalled || page.slow || page.hint
-  const label = popup ? '返回上一步' : page.paintingError ? '重新打开' : page.hint || page.stalled ? '重新开始' : notice ? '返回 dot' : ''
+  const provider = inBoard && page.login ? [page.host, page.hint].filter(Boolean).join(' · ') : page.hint
+  // A microphone grant outlives a call. It is not a recording indicator.
+  const notice = message || page.stalled || page.slow || provider || (micAllowed ? '本页可用麦克风' : '')
+  const label = message ? '知道了' : micAllowed ? '撤销并重载' : popup ? '返回' : page.paintingError ? '重新打开' : page.hint || page.stalled ? '重新开始' : notice ? '返回 dot' : ''
   panel.setTitle(page.host ? 'dot · ' + page.host : 'Nearpane · dot')
-  if (ready) panel.webContents.send('dot-status', notice || (popup ? '登录' : '正在打开 dot…'), label, !page.painted && !page.paintingError)
+  const action = message ? 'dismiss' : micAllowed ? 'revoke' : 'back'
+  const loading = !page.painted && !page.paintingError
+  if (loading || label) ensureControls()
+  if (controls?.ready) controls.webContents.send('dot-status',
+    notice || (popup ? '登录' : '正在打开 dot…'), label, loading, action, compactBar(page), !page.painted)
   page.setVisible(page.painted)
   layout()
 }
@@ -135,15 +298,42 @@ function dismissChild(child) {
   focusPage()
 }
 function loadHome() {
+  if (!root) return
   dismissChild(popup)
   message = ''
   root.stalled = ''
   root.webContents.loadURL(home).catch(() => {})
 }
 function notify(text) {
+  clearTimeout(notify.timer)
+  const target = active()
+  notify.timer = setTimeout(() => {
+    if (!quitting && target === active() && message === text) {
+      message = ''
+      render()
+    }
+  }, 6000)
   message = text
   render()
 }
+// Edit only in the active conversation. The renderer performs the command
+// itself; the host never reads the selection or the system clipboard.
+function editMenu(wc, { isEditable, editFlags = {}, frameURL }) {
+  const current = () => isActiveChat(wc) && wc.focusedFrame === wc.mainFrame &&
+    wc.getURL() === frameURL && trusted(frameURL) && new URL(frameURL).origin === new URL(home).origin
+  if (!current()) return
+  const items = []
+  for (const [id, label] of [['undo','撤销'], ['redo','重做'], ['cut','剪切'],
+    ['copy','复制'], ['paste','粘贴'], ['selectAll','全选']]) {
+    if (!isEditable && id !== 'copy') continue
+    const enabled = !!editFlags['can' + id[0].toUpperCase() + id.slice(1)]
+    if (!isEditable && !enabled) continue
+    if (isEditable && (id === 'cut' || id === 'selectAll')) items.push({ type: 'separator' })
+    items.push({ id, label, enabled, click() { if (enabled && current()) wc[id]() } })
+  }
+  if (items.some(item => item.enabled)) return Menu.buildFromTemplate(items)
+}
+
 function createPage(options = {}, child = false) {
   // Preserve Chromium's supplied opener and request; a child occupies the
   // existing content area and never creates a second system window.
@@ -153,6 +343,16 @@ function createPage(options = {}, child = false) {
   delete webPreferences.preload
   const page = new WebContentsView(child ? { webPreferences, webContents: options.webContents } : { webPreferences })
   const wc = page.webContents
+  if (inBoard) page.setBorderRadius(15)
+  if (inBoard && !child) {
+    wc.on('context-menu', (_, params) => editMenu(wc, params)?.popup({ window: panel }))
+    // Visual zoom pans inside the same board without changing the layout
+    // viewport or persisting a larger origin-wide text zoom.
+    wc.on('did-finish-load', () => {
+      if (!wc.isDestroyed()) wc.setVisualZoomLevelLimits(1, 3).catch(() => {})
+    })
+  }
+  wc.setAudioMuted(!panel.isVisible())
   if (wc.session !== store) throw new Error('Unexpected dot website partition')
   page.painted = false
   page.login = null
@@ -174,6 +374,7 @@ function createPage(options = {}, child = false) {
   }
   page.clearDelay = clearDelay
   function started() {
+    if (page === root) voiceEpoch++
     clearDelay()
     if (page === active()) message = ''
     if (page.paintingError) {
@@ -188,6 +389,7 @@ function createPage(options = {}, child = false) {
     }, 4000)
   }
   function committed(url, sameDocument = false) {
+    if (page === root && !sameDocument) revokeVoice()
     if (child && url === 'about:blank') {
       page.painted = false
       page.login = null
@@ -200,7 +402,10 @@ function createPage(options = {}, child = false) {
       const u = new URL(url)
       page.stalled = ''
       page.host = u.hostname
+      const wasLogin = page.login
       page.login = loginInfo(u)
+      if (!page.login && u.origin === new URL(home).origin &&
+          (wasLogin || (!sameDocument && page === root))) checkpoint()
       page.hint = page.login?.hint || ''
       if (!sameDocument && page.login) page.painted = false
       if (page === popup) resumeOpener(false)
@@ -265,7 +470,7 @@ function createPage(options = {}, child = false) {
     }
   })
   wc.setWindowOpenHandler(({ url, referrer }) => {
-    if (child || popup || !trusted(wc.getURL()) || (referrer?.url && !trusted(referrer.url)) ||
+    if (child || popup || micAllowed || asking || !trusted(wc.getURL()) || (referrer?.url && !trusted(referrer.url)) ||
         !(url === 'about:blank' || trusted(url))) {
       if (page === active()) notify('此窗口无法打开该链接。')
       return { action: 'deny' }
@@ -287,8 +492,11 @@ app.whenReady().then(() => {
         details.statusCode < 200 || details.statusCode >= 300) return respond({})
     respond({ responseHeaders: limitPasskeys(details.responseHeaders) })
   })
-  store.setPermissionCheckHandler(() => false)
-  store.setPermissionRequestHandler((_, __, respond) => respond(false))
+  store.setPermissionCheckHandler((wc, permission, origin, details) =>
+    !!(micAllowed && isActiveChat(wc) && voiceAllowed(wc.getURL(), permission, details, origin)))
+  store.setPermissionRequestHandler((wc, permission, respond, details) => {
+    grantAudio(wc, permission, details).then(respond, () => respond(false))
+  })
   store.on('will-download', (event, item, wc) => {
     if (quitting || !root || active() !== root || wc !== root.webContents || wc.isDestroyed() ||
         !panel.isVisible() || !root.painted || root.login ||
@@ -298,37 +506,84 @@ app.whenReady().then(() => {
     }
     // Keep Chromium's native Save As sheet. No path is set on the user's behalf.
     item.setSaveDialogOptions({ title: '保存 dot 附件', showsTagField: false })
+    // After Chromium exhausts its retries a resumable transfer can stay
+    // interrupted forever. There is no downloads shelf in the board.
+    let interrupted = false, finished = false
+    item.on('updated', (_, state) => {
+      if (state !== 'interrupted') return
+      // Cancelling synchronously re-enters Chromium's download observers.
+      setImmediate(() => {
+        if (finished || interrupted || item.getState() !== 'interrupted') return
+        interrupted = true
+        item.cancel()
+      })
+    })
     item.once('done', (_, state) => {
-      if (state === 'interrupted' && !quitting && active() === root && panel.isVisible())
-        notify('附件下载中断，请重新下载。')
+      finished = true
+      if (quitting || !root || active() !== root || root.webContents !== wc ||
+          wc.isDestroyed() || !panel.isVisible() || root.login) return
+      if (interrupted || state === 'interrupted') notify('附件下载中断，请重新下载。')
+      if (state === 'completed') notify('附件已保存')
     })
   })
-  panel = new BrowserWindow({
+  panel = new BaseWindow({
     show: false, title: 'Nearpane · dot', width: 420, height: 700,
-    minWidth: 350, minHeight: 320, alwaysOnTop: true, fullscreenable: false,
-    acceptFirstMouse: true, minimizable: false,
-    webPreferences: { ...preferences, partition: 'dot-controls', preload: path.join(__dirname, 'controls.cjs') }
+    minWidth: inBoard ? 128 : 350, minHeight: inBoard ? 96 : 320,
+    transparent: inBoard, backgroundColor: inBoard ? '#00000000' : '#ffffff',
+    frame: !inBoard, movable: !inBoard, resizable: !inBoard, hasShadow: !inBoard,
+    alwaysOnTop: true, fullscreenable: false,
+    acceptFirstMouse: true, minimizable: false
   })
-  // Only signed local controls use a preload. Remote views cannot navigate
-  // the controls or ask the host to load an arbitrary URL.
-  panel.webContents.on('will-navigate', e => e.preventDefault())
-  panel.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  panel.webContents.on('did-finish-load', () => { ready = true; render() })
-  ipcMain.on('dot-return', e => {
-    if (e.sender !== panel.webContents || e.senderFrame !== panel.webContents.mainFrame) return
-    if (popup) dismissChild(popup)
-    else loadHome()
+  if (inBoard) {
+    panel.contentView.setBackgroundColor('#00000000')
+    panel.contentView.setBorderRadius(15)
+    panel.setAlwaysOnTop(true, 'floating', 1)
+    panel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
+  }
+  ipcMain.on('dot-return', (e, action) => {
+    if (!controls || e.sender !== controls.webContents || e.senderFrame !== e.sender.mainFrame || !root) return
+    // A delayed dismiss click must never revoke access or reload a draft.
+    if (action === 'dismiss') {
+      if (!message) return
+      message = ''
+      render()
+      focusPage()
+    } else if (message) return
+    else if (action === 'revoke') {
+      if (!micAllowed) return
+      concealed()
+      if (!root && !quitting) { createPage(); loadHome() }
+    } else if (micAllowed || action !== 'back') return
+    else if (popup) dismissChild(popup)
+    else if (root) loadHome()
   })
-  const controls = require('node:fs').readFileSync(path.join(__dirname, 'controls.html'), 'utf8')
-  panel.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(controls))
+  // Never carry a microphone grant across screen lock or sleep. Recreate
+  // an authorized document only when the user returns to a visible board.
+  const pause = () => {
+    if (micAllowed || asking) concealed()
+    checkpoint()
+  }
+  const resume = () => {
+    if (!quitting && panel.isVisible()) {
+      if (!root) { createPage(); loadHome() }
+      setPlaybackMuted(false)
+    }
+  }
+  powerMonitor.on('suspend', pause)
+  powerMonitor.on('lock-screen', pause)
+  powerMonitor.on('resume', resume)
+  powerMonitor.on('unlock-screen', resume)
   screen.on('display-removed', refit)
   screen.on('display-metrics-changed', refit)
+  panel.on('focus', focusPage)
+  panel.on('hide', () => { concealed(); checkpoint() })
+  panel.on('show', () => { if (panel.isVisible()) setPlaybackMuted(false) })
   panel.on('resize', layout)
   panel.on('will-resize', () => { sized = true; beforeLogin = undefined })
   // Moving the panel is not a resize. Keep the user's new screen and
   // anchor, but still expand the provider and restore the compact width.
   panel.on('moved', () => {
-    if (!beforeLogin || sized) return
+    if (inBoard || !beforeLogin || sized) return
     const b = panel.getBounds()
     const area = screen.getDisplayMatching(b).workArea
     const right = b.x + b.width / 2 >= area.x + area.width / 2
@@ -342,11 +597,12 @@ app.whenReady().then(() => {
     { label: 'dot', submenu: [
       { label: '返回 dot', click: loadHome },
       { label: '后退', click() {
+        if (!active()) return
         const h = active().webContents.navigationHistory
         if (h.canGoBack()) h.goBack()
         else if (popup) dismissChild(popup)
       } },
-      { label: '切换宽度', click() {
+      { label: '切换宽度', visible: !inBoard, click() {
         const b = panel.getBounds(), s = screen.getDisplayMatching(b).workArea
         const width = Math.min(s.width, b.width < 720 ? 960 : 420)
         const x = Math.max(s.x, Math.min(b.x + b.width - width, s.x + s.width - width))
