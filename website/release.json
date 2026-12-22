@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "product": "Nearpane",
-  "version": "0.0.18",
-  "build": 139,
+  "version": "0.0.19",
+  "build": 140,
   "status": "GO",
-  "publishedAt": "2026-12-21T01:57:07Z",
-  "sourceCommit": "24bb441600b13345165098d745dd059327728ec6",
+  "publishedAt": "2026-12-22T05:47:50Z",
+  "sourceCommit": "cfe150f996fa2b2c7f73873bdcc29502a4ce1209",
   "minimumMacOS": "26.0",
   "architecture": "arm64",
-  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.18",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.19",
   "download": {
-    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.18/Nearpane-0.0.18-139-arm64.dmg",
-    "bytes": 30495608,
-    "sha256": "e98792563053c6693a4bb27957917aa8a11bb56de25fb5e32ca985c2140ecaaf"
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.19/Nearpane-0.0.19-140-arm64.dmg",
+    "bytes": 161137695,
+    "sha256": "d2e7338ed1de6b02c8668e41d16d1a667e74782e863343e669404d0de4126de4"
   },
   "verification": {
     "signed": true,
@@ -38,6 +38,6 @@
   },
   "acceptanceScope": {
     "result": "GO",
-    "limitation": "Build 139. Signed clean install, restart, isolated Sparkle upgrade from 136, immediate installation, normal quit, cancellation, HTTP 503 recovery, Apple Music playback and lyrics, screenshot collection and local Chrome drop. Browser versions listed include previous coverage."
+    "limitation": "Build 140. Apple silicon. Test scope and known limitations in the release notes. Browser versions include previous coverage. The optional dot website uses its own sign-in. System passkeys are not supported."
   }
 }
