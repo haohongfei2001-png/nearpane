@@ -81,6 +81,27 @@
 | NP-020-VOICE-RESIDUE | P1 · 旧语音库残留阻断 Nearpane 启动。正式版已跳过 Saytile 内容预检，但仅遗留 Nearpane/Voice/Saytile.sqlite-wal、无主库时，ProfileLease.activeGeneration 报 259，早于 LaunchRecovery。无残留对照通过。与 dot 麦克风无关。 | 保留路径、独占及完整性检查。隔离旧语音资料，不能安全加载时提供未受影响资料的只读救援，明确指出异常来源。复测孤立日志、正常旧库及无旧库，不自动清理或重建。 |
 | NP-020-SHOT-START | P1 · 截图板已关仍校验其数据库。CandidateProfile.open 在模块偏好生效前调用 inspectStores。临时 Riftlet/queue.sqlite 损坏或缺 assets 表分别报 SQLite 26、1，进入应用启动失败路径。缺库和有效库对照通过。 | 停用时异常截图库不妨碍访问其他健康资料。保持主资料锁及路径检查，隔离故障库并保留原件。复测冷启、主动重新启用与重试，确认不会擅自收录或重建数据库。 |
 
+### 0.0.20 补查 · 模块停用、旧字段与故障隔离（2026-12-22）
+
+对照 019（`cfe150f9`）和 020（`a6431d0f`，复核至 `2598ece3`）。前七项用 Mac 临时数据做组件对照，后两项及末尾两条按源码登记。文字历史与资料备份为 020 新路径，同时检查精简分支 `02b0a2a5`。未测签名整包，未连接播放器、收发消息或更改系统权限。
+
+| 编号 | 现象与证据 | 关闭条件 |
+|---|---|---|
+| NP-020-LYRIC-OPTIN | P1 · 已关闭在线查找歌词，仅移除废弃的 hideWhenIdle，LyricSettings.load 就整份回退，在线查找变为开，大字和翻译变为关。缺少 coordinateTiles 或 showInFullScreen 也复现。原件未变，未发网络请求。 | 旧字段独立兼容，保留有效偏好。区分首次使用与已有设置不可读。确认关闭后重启、切歌、改字号均不发生在线查询，未知格式不覆盖。 |
+| NP-020-NOTE-LEGACY | P1 · QuickNoteRecords 仍强制解码旧计算草稿与生词本。正常样本有一段笔记及一条待办，仅缺 calculation 或一条 words 类型错误就使 SidebarNotebook 不可读，且没有独立笔记导出。 | 保留原件及旧数据，支持读取可独立验证的现行记录。复测两个旧字段缺失、异常、合法及重开，不能用空白记录覆盖原件。 |
+| NP-020-NOTE-ISOLATION | P1 · 一条待办 ID 无法解析时，健康笔记也无法打开或单独导出。反向损坏 days 时待办也不可读。对照中，仅待办完成时间不一致已有 isolatedNotes 救援。 | 扩展现有救援，分别验证笔记、待办及关联增量记录。仅对可确认完整的内容提供只读访问或导出，明确缺失范围，不静默回滚或覆盖。 |
+| NP-020-SHOT-ENTRY | P1 · 旧 builtInScreenshotEnabled=false 时，设置可成功从区域改成全屏，重开 TrayOwner 却仍是 captureEntry=false，普通和全屏截图都被拦截。现有设置没有重新开启入口。 | 继续尊重原停用意图。说明当前状态并提供直接恢复入口，不能仅因选择默认模式就擅自开启。复测重开及只收录系统截图的用法。 |
+| NP-020-SHOT-ARCHIVE-PREF | P1 · 截断 capture-entry-settings.json 后，改默认模式失败，停用模块后的只读仓库也在 TrayOwner.existing 加载拍摄偏好时报错。相同资料库换回正常偏好可打开。 | 查看和导出历史截图不依赖拍摄偏好。未知开关状态不得启动拍摄。提供保留原件的重选路径，复测停用、卸载及重装。 |
+| NP-020-HISTORY-OPT-OUT | P1 · 补充精简分支 NP-020-HISTORY。开启文字历史后，目录权限从 0700 变 0755，此时 setHistory(false) 无报错且读为关，实际启用标记残留。恢复 0700 后重开读为开，调用 checkpoint 又生成一份文本。两个分支均复现。 | 区分不可用和已关闭。权限异常仍要可靠记住停用，失败明确告知。不得放宽目录保护。恢复权限、重开、定时检查均不新增副本，清理与停用分开。 |
+| NP-020-BACKUP-ISOLATION | P2 · 旧文件板路径 Riftlet/files 被普通文件占用时，PersonalArchive.report 和整包备份失败。损坏的截图索引也会使整包备份失败。移除临时故障后成功。 | 完整备份必须如实报错，指出受影响的模块。提供健康资料的单独取回路径，明确未包含项。保留原件、路径检查和完整性校验，不能把不完整副本称为完整备份。 |
+| NP-020-PLAYER-GUIDE | P2 · 指定 QQ 音乐或网易云后，PlaybackController 跳过非指定播放器，EmbeddedModules.permissionRequirements 仍将运行中的 Apple Music 和 Spotify 加入运行时权限引导。可能提示授权无关应用。 | 按实际跟随对象生成主动引导，管理页仍可列出权限。验证双播放器、自动与指定切换、拒绝、重新启用，区分引导和系统授权弹窗。 |
+| NP-020-FEEDBACK-AREAS | P2 · ProductFeedbackSettings 直接展示 ProductFeedbackArea.allCases，仍列旧“语音与文字”“窗口与工作空间”，没有 dot 分类。 | 正式版反馈选项对应实际可用功能，能直接报告 dot 及侧栏避让问题。兼容历史待发反馈，不重写旧分类。 |
+
+以下沿用现有编号，不另开开发任务。
+
+- **NP-020-STORAGE-EXIT**（精简分支）已区分只读统计和真实传输。统计时 busy 仍禁用“完成”和 Esc，“取消”又仅在传输时显示。用慢目录核对可随时关面板，取消统计后不影响退出或真正的备份。
+- **NP-020-DOT-BOARD**（dot 分支 `5a8e9d38`）关闭“显示 dot 按钮”会经 DisplayPanels.update 走 dismiss(discard: true)，向 Chromium 发 quit 并释放备用网页。验证隐藏再显示时未发送正文、附件和会话是否保留。停止收音，避免意外发送。若内容无法保留，关闭前明确提示。未实测草稿丢失。
+
 ## 0.0.19（140）正式版及 0.0.20 跟进项
 
 0.0.20 跟进台前调度开启时的最小化与多屏避让、真实输入法跨应用回切、dot 附件下载、系统通行密钥可用性与视觉细节。已有问题编号和优先级继续保留。
