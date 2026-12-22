@@ -28,6 +28,7 @@ struct VoiceArchivePage {
     let rows: [VoiceArchiveRow]
     let hasOlder: Bool
     let hasNewer: Bool
+    var query = ""
 }
 
 /// Owned by the profile's module, not by the disposable list or detail view.
@@ -36,17 +37,25 @@ struct VoiceArchiveLocation: Equatable {
     private struct Bookmark: Equatable {
         let window: TimelineWindow
         let anchor: Int64?
+        let inset: CGFloat
     }
     private var unfiltered: Bookmark?
-    var anchor: Int64?
+    private(set) var anchor: Int64?
+    private(set) var inset: CGFloat = 0
+
+    mutating func remember(_ id: Int64?, inset: CGFloat) {
+        anchor = id
+        self.inset = id == nil ? 0 : inset
+    }
+
     var query = "" {
         didSet {
             guard oldValue != query else { return }
-            if oldValue.isEmpty { unfiltered = Bookmark(window: window, anchor: anchor) }
+            if oldValue.isEmpty { unfiltered = Bookmark(window: window, anchor: anchor, inset: inset) }
             move(to: .latest)
             if query.isEmpty, let saved = unfiltered {
                 window = saved.window
-                anchor = saved.anchor
+                remember(saved.anchor, inset: saved.inset)
                 unfiltered = nil
             }
         }
@@ -57,7 +66,7 @@ struct VoiceArchiveLocation: Equatable {
 
     mutating func move(to page: TimelineWindow) {
         window = page
-        anchor = nil
+        remember(nil, inset: 0)
         leaveDetail()
     }
 
@@ -76,7 +85,7 @@ struct VoiceArchiveLocation: Equatable {
 
     mutating func reconcile(_ page: VoiceArchivePage) {
         if page.rows.isEmpty && window != .latest { move(to: .latest) }
-        if let anchor, !page.rows.contains(where: { $0.id == anchor }) { self.anchor = nil }
+        if let anchor, !page.rows.contains(where: { $0.id == anchor }) { remember(nil, inset: 0) }
         if let selectedID, !page.rows.contains(where: { $0.id == selectedID }) { leaveDetail() }
     }
 }
@@ -109,7 +118,7 @@ extension VoiceModule {
                 let first = try await store.paragraphMembers(paragraphID: paragraph.id, limit: 1)
                 rows.append(.init(paragraph: paragraph, preview: first.entries.first?.recording.text ?? ""))
             }
-            return VoiceArchivePage(rows: rows, hasOlder: page.hasOlder, hasNewer: page.hasNewer)
+            return VoiceArchivePage(rows: rows, hasOlder: page.hasOlder, hasNewer: page.hasNewer, query: query)
         }
     }
 
@@ -294,11 +303,17 @@ private struct VoiceArchiveBrowser: View {
                                     .accessibilityIdentifier("voice-archive-row-" + String(item.id))
                                 }
                                 .id(item.id)
+                                .anchorPreference(key: VoiceRowBounds.self, value: .bounds) { [item.id: $0] }
                             }
                         }
-                        .scrollTargetLayout()
+                        .backgroundPreferenceValue(VoiceRowBounds.self) { rows in
+                            GeometryReader { geometry in
+                                VoiceListPosition(module: module, query: page.query,
+                                    frames: rows.count == page.rows.count ? rows.mapValues { geometry[$0] } : [:])
+                                    .allowsHitTesting(false).accessibilityHidden(true)
+                            }
+                        }
                     }
-                    .modifier(VoiceListPosition(module: module, page: page))
                     if page.hasOlder || page.hasNewer {
                         HStack {
                             Button("较新语音") {
@@ -323,32 +338,96 @@ private struct VoiceArchiveBrowser: View {
     }
 }
 
-// The compact detail removes its list. A new list consumes its bookmark
-// once. Subsequent scroll gestures must not be driven by the stored ID.
-private struct VoiceListPosition: ViewModifier {
-    let module: VoiceModule
-    let page: VoiceArchivePage
-    @ViewState private var position = ScrollPosition()
-    @ViewState private var restored = false
+// The clip can emit partial visibility lists before SwiftUI has resolved
+// all the variable-height rows. Read one complete layout in document space
+// instead. The bookmark identifies the paragraph and the distance into it.
+private struct VoiceRowBounds: PreferenceKey {
+    static var defaultValue: [Int64: Anchor<CGRect>] { [:] }
+    static func reduce(value: inout [Int64: Anchor<CGRect>], nextValue: () -> [Int64: Anchor<CGRect>]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
 
-    func body(content: Content) -> some View {
-        content
-            .scrollPosition($position)
-            .onScrollTargetVisibilityChange(idType: Int64.self, threshold: 0.5) { ids in
-                guard !ids.isEmpty else { return }
-                // The first visibility report describes the initial layout at
-                // document zero. Consume the saved target before tracking it.
-                if !restored {
-                    restored = true
-                    if let saved = module.archiveLocation.anchor {
-                        position.scrollTo(id: saved, anchor: .top)
-                        return
-                    }
-                }
-                guard let first = page.rows.first(where: { ids.contains($0.id) }) else { return }
-                let anchor = first.id == page.rows.first?.id ? nil : first.id
-                if module.archiveLocation.anchor != anchor { module.archiveLocation.anchor = anchor }
+private struct VoiceListPosition: NSViewRepresentable {
+    let module: VoiceModule
+    let query: String
+    let frames: [Int64: CGRect]
+
+    func makeNSView(context: Context) -> Reader { Reader() }
+    func updateNSView(_ reader: Reader, context: Context) {
+        reader.module = module
+        if reader.query != query || reader.frames != frames {
+            reader.query = query
+            reader.frames = frames
+            reader.schedule()
+        }
+    }
+
+    final class Reader: NSView {
+        weak var module: VoiceModule?
+        var query = ""
+        var frames: [Int64: CGRect] = [:] {
+            // Reflowing the left column when a wide detail opens may move
+            // the target. Retain the same paragraph instead of a raw offset.
+            didSet { restored = false }
+        }
+        private weak var clip: NSClipView?
+        private var scheduled = false
+        private var restored = false
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            NotificationCenter.default.removeObserver(self)
+            clip = nil
+            restored = false
+            guard window != nil, let content = enclosingScrollView?.contentView else { return }
+            clip = content
+            content.postsBoundsChangedNotifications = true
+            NotificationCenter.default.addObserver(self, selector: #selector(schedule),
+                name: NSView.boundsDidChangeNotification, object: content)
+            if let document = content.documentView {
+                document.postsFrameChangedNotifications = true
+                NotificationCenter.default.addObserver(self, selector: #selector(schedule),
+                    name: NSView.frameDidChangeNotification, object: document)
             }
+            schedule()
+        }
+
+        @objc func schedule() {
+            guard !scheduled else { return }
+            scheduled = true
+            DispatchQueue.main.async { [weak self] in
+                self?.scheduled = false
+                self?.observePosition()
+            }
+        }
+
+        private func observePosition() {
+            guard let module, module.archiveLocation.query == query, let clip,
+                  let scroll = enclosingScrollView, scroll.contentView === clip,
+                  let document = scroll.documentView, clip.bounds.height > 0,
+                  let end = frames.values.map(\.maxY).max(), end > 0,
+                  document.bounds.height >= end - 1 else { return }
+            if !restored {
+                restored = true
+                if let id = module.archiveLocation.anchor, let row = frames[id] {
+                    let relative = min(module.archiveLocation.inset, max(0, row.height - 1))
+                    let maximum = max(0, document.bounds.height - clip.bounds.height)
+                    let y = min(maximum, row.minY + relative)
+                    clip.scroll(to: CGPoint(x: clip.bounds.minX, y: y))
+                    scroll.reflectScrolledClipView(clip)
+                }
+            }
+            let y = max(0, scroll.documentVisibleRect.minY)
+            guard let row = frames.first(where: { $0.value.minY <= y && y < $0.value.maxY }) else { return }
+            let id = y > 0 ? row.key : nil
+            let inset = max(0, y - row.value.minY)
+            if module.archiveLocation.anchor != id || module.archiveLocation.inset != inset {
+                module.archiveLocation.remember(id, inset: inset)
+            }
+        }
     }
 }
 

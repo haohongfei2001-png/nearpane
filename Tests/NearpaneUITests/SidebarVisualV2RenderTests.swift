@@ -131,14 +131,16 @@ struct SidebarVisualV2RenderTests {
             green: Double(channels[start + 1]) / maximum, blue: Double(channels[start + 2]) / maximum, alpha: alpha)
     }
 
-    @Test func voiceArchiveRestoresTheReadingPositionAfterDetailAndSearch() async throws {
+    @Test(arguments: [510, 850])
+    func voiceArchiveRestoresTheReadingPositionAfterDetailAndSearch(width: Int) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try SaytileStore(directory: root)
         for number in 1...48 {
             let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(number * 120)))
             let ticket = try await store.beginRecognition(recordingID: row.id)
-            _ = try await store.applyRecognition(ticket: ticket, text: "语音样本 \(number)", isFinal: true)
+            let extra = width > 720 && number.isMultiple(of: 4) ? String(repeating: "变宽时保留阅读位置。", count: 5) : ""
+            _ = try await store.applyRecognition(ticket: ticket, text: "语音样本 \(number)" + extra, isFinal: true)
             try await store.finishRecording(id: row.id)
         }
         let module = VoiceModule(openStore: { store }, makeInput: { _, changed in
@@ -157,7 +159,7 @@ struct SidebarVisualV2RenderTests {
         try #require(rows.rows.count == 24)
         module.archiveLocation.move(to: earlier)
         let browser = VoiceArchiveView(module: module, pasteboard: board, openSettings: {})
-        let (panel, host) = try await mounted(browser, size: CGSize(width: 510, height: 400), publishAccessibility: true)
+        let (panel, host) = try await mounted(browser, size: CGSize(width: CGFloat(width), height: 400), publishAccessibility: true)
         defer { panel.close() }
         func list() async throws -> NSScrollView {
             for _ in 0..<60 {
@@ -187,6 +189,9 @@ struct SidebarVisualV2RenderTests {
         try #require(detail.first { $0.accessibilityIdentifier() == "voice-archive-back" }?.accessibilityPerformPress() == true)
         let afterDetail = try await list().documentVisibleRect.minY
         #expect(abs(afterDetail - start) < 50)
+        // Preserve the intra-row offset as well as the paragraph; a
+        // variable-height row must not jump to its leading edge.
+        #expect(abs(afterDetail - start) <= 1)
         #expect(module.archiveLocation.anchor == savedID)
         let bookmark = module.archiveLocation.window
         module.archiveLocation.query = "样本"
@@ -212,6 +217,23 @@ struct SidebarVisualV2RenderTests {
         try await Task.sleep(for: .milliseconds(80))
         let afterRefining = try await list().documentVisibleRect.minY
         #expect(abs(afterRefining - start) < 50)
+        #expect(abs(afterRefining - start) <= 1)
+        // A later gesture wins even when the first visible paragraph stays
+        // the same. Repeat the transition at a different sub-row offset.
+        let reloaded = try await list()
+        reloaded.contentView.scroll(to: NSPoint(x: 0, y: 334))
+        reloaded.reflectScrolledClipView(reloaded.contentView)
+        try await Task.sleep(for: .milliseconds(150))
+        let next = reloaded.documentVisibleRect.minY
+        try #require(next > start + 10)
+        module.archiveLocation.query = "样本"
+        try await Task.sleep(for: .milliseconds(240))
+        let reset = try await list().documentVisibleRect.minY
+        #expect(reset < 1)
+        module.archiveLocation.query = ""
+        try await Task.sleep(for: .milliseconds(80))
+        let again = try await list().documentVisibleRect.minY
+        #expect(abs(again - next) <= 1)
     }
 
     @Test func voiceArchiveDetailPaginationStartsAtTheFirstFragment() async throws {
