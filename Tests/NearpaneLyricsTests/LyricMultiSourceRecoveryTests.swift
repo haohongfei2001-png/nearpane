@@ -141,6 +141,67 @@ actor MultisourceFixtureProvider: ManagedLyricSource {
 }
 
 struct LyricMultiSourceRecoveryTests {
+    @Test @MainActor
+    func missingLegacyFieldsDoNotOptBackInOnTrackChangeOrRelaunch() async throws {
+        let root = temporaryRoot()
+        let suite = "nearpane-lyric-offline-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let key = "LyricTile.settings.v1"
+        #expect(LyricSettings.load(from: defaults).onlineLyrics)
+        var original = LyricSettings()
+        original.onlineLyrics = false
+        original.largeText = true
+        original.showTranslation = true
+        let encoded = try JSONEncoder().encode(original)
+        for field in ["onlineLyrics", "coordinateTiles", "showInFullScreen", "hideWhenIdle"] {
+            var fields = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+            fields.removeValue(forKey: field)
+            let bytes = try JSONSerialization.data(withJSONObject: fields)
+            defaults.set(bytes, forKey: key)
+            let loaded = LyricSettings.load(from: defaults)
+            #expect(loaded.largeText && loaded.showTranslation && !loaded.onlineLyrics)
+            #expect(defaults.data(forKey: key) == bytes)
+        }
+        let source = MultisourceFixtureProvider("fixture.optout")
+        for _ in 0..<2 {
+            let setting = LyricSettings.load(from: defaults)
+            let repository = LyricRepository(storageURL: root, onlineEnabled: setting.onlineLyrics, sources: [source])
+            let model = LyricAppModel(repository: repository, defaults: defaults)
+            defer { model.receive(.empty) }
+            for generation in 1...2 {
+                let song = selection(generation: UInt64(generation), title: "Track \(generation)")
+                let anchor = LyricDomain.PlaybackAnchor(selection: song, positionMS: 500,
+                    observedAt: PlaybackClock.now(), playbackRate: 0, state: .paused,
+                    quality: .verifiedSourceAnchor, expectedErrorMS: 0)
+                model.receive(.init(player: .appleMusic, selection: song, anchor: anchor, state: .paused))
+                await model.lyricTask?.value
+                #expect(model.snapshot.selection == song)
+                model.settings.largeText.toggle()
+                #expect(!LyricSettings.load(from: defaults).onlineLyrics)
+            }
+        }
+        #expect(await source.lookupCalls().isEmpty)
+        let mixed = Data(#"{"onlineLyrics":false,"largeText":true,"hideWhenIdle":"invalid"}"#.utf8)
+        defaults.set(mixed, forKey: key)
+        let valid = LyricSettings.load(from: defaults)
+        #expect(!valid.onlineLyrics && valid.largeText)
+        defaults.set(Data(#"{"onlineLyrics":true,"largeText":true}"#.utf8), forKey: key)
+        #expect(LyricSettings.load(from: defaults).onlineLyrics)
+        for raw in ["{", "[]", #"{"version":2,"onlineLyrics":true}"#] {
+            let data = Data(raw.utf8)
+            defaults.set(data, forKey: key)
+            var settings = LyricSettings.load(from: defaults)
+            #expect(!settings.onlineLyrics)
+            settings.largeText.toggle()
+            settings.save(to: defaults)
+            #expect(defaults.data(forKey: key) == data)
+        }
+    }
+
     private func selection(session: UUID = UUID(), generation: UInt64 = 1,
                            title: String = "Synthetic Multisource Song") -> LyricDomain.Selection {
         .init(playerBundleID: "test.multisource.player", sessionID: session, generation: generation,
