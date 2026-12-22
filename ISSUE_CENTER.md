@@ -247,6 +247,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-ARCHIVES · [664dbbe3](https://github.com/haohongfei2001-png/nearpane/commit/664dbbe3)**　[ARM 回归](https://github.com/haohongfei2001-png/nearpane/actions/runs/51169107094) 语音仓库返回错位 263–320 pt，Mac 复现。改用完整行布局和段内位置，隔离旧查询。Mac 61 项通过，510 / 850 pt 进详情、返回、搜索、清空各复测 6 轮，误差 ≤ 1 pt。待新版云端复验。
+
 **NP-020-TASK-FOCUS · [edcd69cf](https://github.com/haohongfei2001-png/nearpane/commit/edcd69cf)**　复现拒绝聚焦后一轮内切窗往返、行延迟挂载前继续输入或组字、同一轮重挂仍抢焦点。改为请求发起即观察，跨挂载保留失效状态。Mac 定向 88，两组共 13 场景再跑 10 轮，套件报告 2229（跳过 5）、dot 20、调试包、隔离设置 142/生命周期 82 通过。组字为 AppKit 模拟，真实输入法待验。
 
 **NP-020-SUPPORT · [0709dd91](https://github.com/haohongfei2001-png/nearpane/commit/0709dd91)**　复现投递已经开始、旧按钮仍显示取消时误排入服务端删除。现同一存储执行器内复核并取消，服务删除须单独确认对应编号。记录可查编号，020 隐私说明与私有处理一致。Mac 47、竞态与删除 3 例各 8 轮，离线服务 SQLite 16 项通过。未向真实服务发送，处理进度及修复版本仍无回执。
