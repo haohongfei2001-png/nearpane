@@ -869,7 +869,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             return await modules.updateRelaunchBlock()
         }) { [weak self] in
             guard let self, self.host?.isRunning == true else { return "Nearpane 正在启动或停止，请稍后更新。" }
-            if NearpaneDataPanel.shared.isTransferring { return "正在复制资料，请完成或取消后再更新。" }
+            if NearpaneDataPanel.shared.isTransferring {
+                return NearpaneDataPanel.shared.transferWait ?? "正在复制资料，请完成或取消后再更新。"
+            }
             #if canImport(SaytileKit)
             if self.profileSwitch != nil { return "资料切换正在进行，请完成后重新打开 Nearpane 再更新。" }
             if self.feedback?.busy == true { return "反馈操作正在完成，请稍后更新。" }
@@ -1067,7 +1069,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             // A copy can start after installer preflight. Synchronous cancellation
             // skips the async refusal callback, but must retire the same request.
             if request != nil || presentationPause.isPrivate {
-                let reason = "正在复制资料。请等复制完成后重试，或查看进度。"
+                let reason = NearpaneDataPanel.shared.transferWait ?? "正在复制资料。请等复制完成后重试，或查看进度。"
                 let retry = updater?.retryAfterRefusal(of: request, reason: reason)
                 presentTerminationFailure(.init(stage: .transfer, reason: reason, timedOut: false),
                                           installing: request != nil, retry: retry)

@@ -9,6 +9,95 @@ import Testing
 
 struct ArchiveTransferIntegrityTests {
 #if DEBUG
+    @MainActor @Test(arguments: ["link", "missing", "corrupt", "journal", "missingNote", "badNote", "settings", "swap"])
+    func explicitWritingRecoveryIgnoresOnlyUnselectedStores(_ damage: String) async throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: base) }
+        let old = base.appendingPathComponent("old/Nearpane")
+        let target = base.appendingPathComponent("copies")
+        let live = base.appendingPathComponent("live/Nearpane")
+        try fm.createDirectory(at: target, withIntermediateDirectories: true)
+        let oldBook = SidebarNotebook(directory: old)
+        try #require(oldBook.updateContinuousText("可靠文字"))
+        let id = try #require(oldBook.appendTaskBlock(body: "可靠待办"))
+        try #require(await oldBook.finishSaving())
+        let pictures = base.appendingPathComponent("old/Riftlet/media")
+        try fm.createDirectory(at: pictures, withIntermediateDirectories: true)
+        try Data("photo".utf8).write(to: pictures.appendingPathComponent("item"))
+        try Data("{}".utf8).write(to: old.appendingPathComponent("host-configuration.json"))
+        let source = try PersonalArchive(root: old).backup(to: base)
+        let asset = source.appendingPathComponent("Riftlet/media/item")
+        let note = source.appendingPathComponent("Nearpane/sidebar-notebook.json")
+        let config = source.appendingPathComponent("Nearpane/host-configuration.json")
+        let manifest = source.appendingPathComponent("Nearpane-Backup.json")
+        switch damage {
+        case "link":
+            let tray = source.appendingPathComponent("Riftlet")
+            try fm.moveItem(at: tray, to: base.appendingPathComponent("original"))
+            try fm.createSymbolicLink(at: tray, withDestinationURL: base.appendingPathComponent("original"))
+        case "missing": try fm.removeItem(at: asset)
+        case "corrupt": try Data("changed".utf8).write(to: asset)
+        case "journal": try Data("busy".utf8).write(to: source.appendingPathComponent("Riftlet/queue.sqlite-wal"))
+        case "missingNote": try fm.removeItem(at: note)
+        case "badNote": try Data("{}".utf8).write(to: note)
+        case "settings":
+            try fm.removeItem(at: config)
+            try fm.createSymbolicLink(at: config, withDestinationURL: asset)
+        default: break
+        }
+        let modules = EmbeddedModules(support: live, testSession: base)
+        try #require(modules.notebook.updateContinuousText("本机"))
+        let panel = NearpaneDataPanel()
+        defer { panel.hide() }
+        panel.configure(root: live) { true }
+        panel.writingModules = modules
+        panel.testPicker = { destination, finish in finish(destination ? target : source) }
+        func drain() async throws {
+            for _ in 0..<500 where panel.busy { try await Task.sleep(for: .milliseconds(5)) }
+            try #require(!panel.busy)
+        }
+        if damage != "swap" {
+            panel.recover()
+            try await drain()
+            panel.confirmRecovery()
+            try await drain()
+            #expect(try fm.contentsOfDirectory(atPath: target.path).isEmpty)
+            #expect(panel.canRecoverWritingOnly)
+        }
+        panel.recover(writingOnly: true)
+        try await drain()
+        if damage != "missingNote" {
+            let preview = try #require(panel.recoveryPreview)
+            #expect(preview.writingOnly)
+            #expect(preview.report.items.allSatisfy { $0.group == .notes })
+        }
+        if damage == "swap" { try Data(contentsOf: manifest).write(to: manifest, options: .atomic) }
+        panel.confirmRecovery()
+        try await drain()
+        #expect(!panel.canRecoverWritingOnly)
+        let contents = try fm.contentsOfDirectory(atPath: target.path)
+        #expect(modules.notebook.continuousText == "本机")
+        if ["swap", "missingNote", "badNote"].contains(damage) {
+            #expect(contents.isEmpty)
+            #expect(panel.recoveredWriting == nil)
+            return
+        }
+        let copy = try #require(panel.recoveredWriting)
+        #expect(contents == [copy.lastPathComponent])
+        #expect(!fm.fileExists(atPath: copy.appendingPathComponent("Riftlet").path))
+        #expect(!fm.fileExists(atPath: copy.appendingPathComponent("Nearpane/host-configuration.json").path))
+        panel.reviewRecoveredWriting()
+        try await drain()
+        panel.confirmWriting()
+        try await drain()
+        let reopened = SidebarNotebook(directory: live)
+        #expect(reopened.continuousText == "可靠文字\n本机")
+        #expect(reopened.record(id)?.body == "可靠待办")
+    }
+#endif
+
+#if DEBUG
     @MainActor @Test(arguments: ["confirm", "tamper", "cancel", "leave", "lateEdit", "quit"])
     func addingRecoveredWritingRequiresSeparateReview(_ action: String) async throws {
         let fm = FileManager.default
@@ -67,10 +156,12 @@ struct ArchiveTransferIntegrityTests {
         panel.confirmWriting()
         panel.confirmWriting()
         if action == "confirm" {
+            #expect(panel.transferWait?.contains("正在保存") == true)
             panel.stop()
             panel.leavePage()
         }
         try await drain()
+        #expect(panel.transferWait == nil)
         let reopened = SidebarNotebook(directory: root)
         if action == "confirm" {
             #expect(reopened.continuousText == "旧笔记\n本机笔记")

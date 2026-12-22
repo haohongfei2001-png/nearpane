@@ -39,9 +39,13 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     private var scheduler: Task<Void, Never>?
     private var epoch = 0
     private(set) var isTransferring = false
+    var transferWait: String? {
+        committingWriting ? "正在保存已加入的笔记和待办。请等保存完成后再试。" : nil
+    }
+
     func presentTransfer() {
         window?.makeKeyAndOrderFront(nil)
-        message("正在复制资料，请完成或取消后再退出。", warning: true)
+        message(transferWait ?? "正在复制资料，请完成或取消后再退出。", warning: true)
     }
     @Published fileprivate var report: PersonalArchive.Report?
     @Published private(set) var diskUsage: ProfileFootprint?
@@ -54,6 +58,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     @Published private(set) var busy = false
     @Published fileprivate var status = ""
     @Published fileprivate var failure = false
+    @Published private(set) var canRecoverWritingOnly = false
     @Published fileprivate var result: URL?
     weak var writingModules: EmbeddedModules?
 #if canImport(NearpaneVoice)
@@ -210,6 +215,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         status = ""
         busy = false
         failure = false
+        canRecoverWritingOnly = false
     }
 
     fileprivate var selectedBytes: Int64 {
@@ -277,10 +283,12 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     private func message(_ text: String, warning: Bool = false) {
         status = text
         failure = warning
+        canRecoverWritingOnly = false
     }
 
     private func run<T: Sendable>(_ progress: String, transferring: Bool, flush: Bool = false,
-                                  keepResult: Bool = false, work: @escaping @Sendable () async throws -> T,
+                                  keepResult: Bool = false, writingFallback: Bool = false,
+                                  work: @escaping @Sendable () async throws -> T,
                                   done: @escaping @MainActor (T) -> Void) {
         // Also check the callback of a sheet opened before termination began.
         guard !busy, !transferring || mayWrite() else { return }
@@ -335,7 +343,10 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
             } catch is CancellationError {
                 if generation == epoch && !measuring { message("已取消。当前资料保持原样。") }
             } catch {
-                if generation == epoch { message(error.localizedDescription, warning: true) }
+                if generation == epoch {
+                    message(error.localizedDescription, warning: true)
+                    canRecoverWritingOnly = writingFallback
+                }
             }
         }
     }
@@ -431,7 +442,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         }
     }
 
-    func recover() {
+    func recover(writingOnly: Bool = false) {
         guard let archive else { return }
 #if canImport(NearpaneVoice)
         voicePlan = nil
@@ -440,8 +451,8 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
             self.choose("将资料取回到一个新文件夹。不会替换当前资料。", "取回副本", destination: true) { destination in
                 guard !self.busy, self.mayWrite() else { return }
                 self.inspectingCopy = true
-                self.run("正在读取备份清单…", transferring: false, work: {
-                    try archive.preview(source, to: destination)
+                self.run("正在读取备份清单…", transferring: false, writingFallback: !writingOnly, work: {
+                    try archive.preview(source, to: destination, writingOnly: writingOnly)
                 }) { preview in
                     self.recoveryPreview = preview
                     self.message("")
@@ -488,7 +499,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     func confirmRecovery() {
         guard let archive, let preview = recoveryPreview, !busy, mayWrite() else { return }
         recoveryPreview = nil
-        run("正在校验并取回副本…", transferring: true, work: {
+        run("正在校验并取回副本…", transferring: true, writingFallback: !preview.writingOnly, work: {
             try archive.recover(preview)
         }) { final in
             self.result = final
@@ -530,7 +541,7 @@ private struct DataStorageView: View {
             .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 26).padding(.bottom, 22)
         } else if let preview = model.recoveryPreview {
             VStack(alignment: .leading, spacing: 16) {
-                Text("取回备份副本").font(.headline)
+                Text(preview.writingOnly ? "仅取回笔记和待办" : "取回备份副本").font(.headline)
                 Text(preview.created.formatted(date: .abbreviated, time: .shortened))
                     .foregroundStyle(.secondary)
                 GroupBox {
@@ -545,9 +556,13 @@ private struct DataStorageView: View {
                             .monospacedDigit()
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(10)
                 }
-                Text(preview.report.count(.speech) > 0
-                    ? "语音另存为独立文件，不含草稿和历史修订。"
-                    : "这份备份不含语音。")
+                if preview.writingOnly {
+                    Text("只核对并取回记事本和待办，不检查其他模块、设置或语音。")
+                } else {
+                    Text(preview.report.count(.speech) > 0
+                        ? "语音另存为独立文件，不含草稿和历史修订。"
+                        : "这份备份不含语音。")
+                }
                 Text("确认后逐项校验，在目标位置新建独立文件夹。当前笔记、设置和登录状态不变。")
                     .foregroundStyle(.secondary)
                 HStack {
@@ -684,7 +699,11 @@ private struct DataStorageView: View {
                 Button("加入当前笔记和待办…") { model.reviewRecoveredWriting() }
                     .accessibilityIdentifier("storage-review-writing")
             }
-            if model.failure, !model.busy, let modules = model.writingModules {
+            if model.canRecoverWritingOnly, !model.busy {
+                Button("从备份只取回笔记和待办…") { model.recover(writingOnly: true) }
+                    .accessibilityIdentifier("storage-recover-writing-only")
+            }
+            if model.failure, !model.canRecoverWritingOnly, !model.busy, let modules = model.writingModules {
                 HStack {
                     modules.writingCopyButton
                     Text("仅含记事本和待办文字，不含截图、文件、歌词和设置。")
