@@ -17,7 +17,13 @@ private extension View {
 /// Browsing position belongs to the retained main window, not a library session.
 /// Identifiers and scroll anchors survive closing and reopening the archive.
 @MainActor @Observable public final class ScreenshotArchiveNavigationState {
-    public var selectedID: UUID?
+    public var selectedID: UUID? {
+        didSet { if selectedID != oldValue { deletionFailures.removeAll() } }
+    }
+    // Retry scope lives as long as the selection. Recreating the archive
+    // must never turn a retry into a deletion of unrelated selected rows.
+    fileprivate var deletionFailures = Set<UUID>()
+    fileprivate var deleting = false
     var listMode = false
     private var unfiltered: (anchor: UUID?, newest: Bool, limit: Int, ceiling: Int64?)?
     private(set) var parked = Set<UUID>()
@@ -33,6 +39,7 @@ private extension View {
     /// Changing the query preserves choices, but ending selection must clear
     /// both the visible and deferred IDs. This never removes an asset.
     func finishSelection() {
+        deletionFailures.removeAll()
         selection = .init()
         parked.removeAll()
         selecting = false
@@ -51,6 +58,7 @@ private extension View {
             if oldValue.isEmpty { unfiltered = (scrollID, atNewest, loadedCount, throughSequence) }
             parked.formUnion(selection.ids)
             queryGeneration = UUID()
+            deletionFailures.removeAll()
             atNewest = true
             throughSequence = nil
             loadedCount = 200
@@ -192,8 +200,8 @@ struct ScreenshotArchiveGridSnapshot {
     @ViewState private var copyNotice: String?
     @ViewState private var copyID: UUID?
     @ViewState private var restoration: String?
-    @ViewState private var deleting = false
-    @ViewState private var deletionFailures: Set<UUID> = []
+    private var deleting: Bool { navigation.deleting }
+    private var deletionFailures: Set<UUID> { navigation.deletionFailures }
     @ViewState private var openingOriginal = false
     @ViewState private var exporting: ArchiveImageExport?
     @ViewState private var showExport = false
@@ -285,7 +293,7 @@ struct ScreenshotArchiveGridSnapshot {
                 }
             }
         }
-        .task(id: LoadKey(generation: navigation.queryGeneration, revision: module.archiveRevision, retry: retry)) {
+        .task(id: LoadKey(generation: navigation.queryGeneration, revision: module.archiveRevision, retry: retry, deleting: deleting)) {
             // The deletion owns the next coherent read. An intermediate read
             // can temporarily hide a row whose move is about to roll back.
             if !deleting { await reload() }
@@ -296,17 +304,15 @@ struct ScreenshotArchiveGridSnapshot {
         }
         .onChange(of: navigation.selection.ids) { _, ids in
             cancelDelete()
-            deletionFailures.formIntersection(ids)
+            if navigation.selectedID == nil { navigation.deletionFailures.formIntersection(ids) }
         }
         .onChange(of: navigation.queryGeneration) { _, _ in
             cancelDelete()
-            deletionFailures = []
             requestedNewest = false
             copyNotice = nil
         }
         .onChange(of: navigation.selectedID) { _, _ in
             cancelDelete()
-            deletionFailures = []
             copyNotice = nil
             detailPresentation = UUID()
             zoomOffset = nil
@@ -466,6 +472,7 @@ struct ScreenshotArchiveGridSnapshot {
         let generation: UUID
         let revision: UInt64
         let retry: Int
+        let deleting: Bool
     }
 
     private func reload() async {
@@ -779,18 +786,13 @@ struct ScreenshotArchiveGridSnapshot {
         guard requested == allowed else { return }
         let generation = navigation.queryGeneration
         readToken = UUID()
-        deleting = true
+        navigation.deleting = true
         copyNotice = nil
-        deletionFailures = []
+        navigation.deletionFailures = []
         Task { @MainActor in
-            var refreshedRevision: UInt64?
-            defer {
-                deleting = false
-                // Coalesce arrivals and search edits made while the move ran.
-                if refreshedRevision != module.archiveRevision || generation != navigation.queryGeneration || requestedNewest {
-                    retry += 1
-                }
-            }
+            // A newly mounted page also waits for the accepted move before
+            // reading. Ending the operation invalidates that page's load key.
+            defer { navigation.deleting = false }
             let removed = await module.deleteArchiveImages(records, session: session) { id in
                 guard module.archiveSession == session else { return }
                 // A load that began before this commit may still hold the row.
@@ -810,13 +812,12 @@ struct ScreenshotArchiveGridSnapshot {
                 // Rollback restores the record but advances its revision to
                 // fence old clicks. Refresh both the grid and the detail before
                 // offering retry, even when a user clicks it immediately.
-                refreshedRevision = module.archiveRevision
                 await reload()
                 guard module.archiveSession == session, generation == navigation.queryGeneration else { return }
             }
             var current = navigation.selection.ids
             if let detail = navigation.selectedID { current.insert(detail) }
-            deletionFailures = unsuccessful.intersection(current)
+            navigation.deletionFailures = unsuccessful.intersection(current)
             if current.isEmpty && !removed.isEmpty { navigation.selecting = !navigation.parked.isEmpty }
         }
     }

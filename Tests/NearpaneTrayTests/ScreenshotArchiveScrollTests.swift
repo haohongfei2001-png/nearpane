@@ -132,7 +132,7 @@ struct ScreenshotArchiveScrollTests {
         #expect(try await store.asset(id: first.id) != nil)
     }
 
-    enum DeletionPath: CaseIterable, Sendable { case mixed, retry, retryAfterSelectAll, detail, detailRetry, readOnly }
+    enum DeletionPath: CaseIterable, Sendable { case mixed, retry, retryAfterSelectAll, retryAfterReturn, detail, detailRetry, readOnly }
 
     @Test(arguments: DeletionPath.allCases)
     func archiveTrashReviewsOnlyTheCurrentSelection(path: DeletionPath) async throws {
@@ -165,7 +165,7 @@ struct ScreenshotArchiveScrollTests {
         }
         let blocked = last.image.fileName
         module.moveArchiveFileToTrash = { source in
-            if (path == .retry || path == .retryAfterSelectAll || path == .detailRetry) && source.lastPathComponent == blocked { throw CocoaError(.fileWriteNoPermission) }
+            if (path == .retry || path == .retryAfterSelectAll || path == .retryAfterReturn || path == .detailRetry) && source.lastPathComponent == blocked { throw CocoaError(.fileWriteNoPermission) }
             try move(source)
         }
         let navigation = ScreenshotArchiveNavigationState()
@@ -176,8 +176,11 @@ struct ScreenshotArchiveScrollTests {
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.hidesOnDeactivate = false
-        window.contentView = NSHostingView(rootView: archive.frame(width: 680, height: 450)
-            .environment(\.accessibilityEnabled, true).transaction { $0.disablesAnimations = true })
+        func mountPage() {
+            window.contentView = NSHostingView(rootView: archive.frame(width: 680, height: 450)
+                .environment(\.accessibilityEnabled, true).transaction { $0.disablesAnimations = true })
+        }
+        mountPage()
         window.center()
         window.orderFront(nil)
         defer { window.orderOut(nil); window.close(); module.stop(); module.closeArchive() }
@@ -222,20 +225,45 @@ struct ScreenshotArchiveScrollTests {
             }
             #expect(try FileManager.default.contentsOfDirectory(atPath: trash.path) == [last.image.fileName])
             #expect(try await store.isRetiredMedia(last.id))
-        } else if path == .retryAfterSelectAll {
+        } else if path == .retryAfterSelectAll || path == .retryAfterReturn {
             try await pressOnce("screenshot-archive-select")
             try await pressOnce(tile(missing))
             try await pressOnce(tile(last))
             try await until("initial two targets", diagnostics: diagnostics) {
                 navigation.selection.ids == [missing.id, last.id] && present(batch)
             }
-            try await pressOnce(batch)
+            if path == .retryAfterReturn {
+                let session = try #require(module.archiveSession)
+                let use = try #require(module.beginNativeDrag(last, session: session))
+                defer { module.releaseDragOriginal(use) }
+                try await pressOnce(batch)
+                try await until("first move committed while drag still holds second", diagnostics: diagnostics) {
+                    navigation.selection.ids == [last.id] && !present(tile(missing))
+                }
+                mountPage()
+                try await until("new archive waits for the in-flight move", diagnostics: diagnostics) {
+                    present("screenshot-archive-query-loading") && !present(tile(last))
+                }
+            } else {
+                try await pressOnce(batch)
+            }
             try await until("only blocked deletion remains", diagnostics: diagnostics) {
                 navigation.selection.ids == [last.id] && present(notice) && !present(tile(missing))
             }
             try await pressOnce("screenshot-archive-select-all")
             try await until("select all includes unrelated originals", diagnostics: diagnostics) {
                 navigation.selection.ids == [owned.id, replaced.id, last.id] && present(notice)
+            }
+            if path == .retryAfterReturn {
+                // Keep the main window's navigation and recreate the archive page.
+                window.contentView = NSView()
+                await Task.yield()
+                mountPage()
+                try await until("restored multi-selection", diagnostics: diagnostics) {
+                    present(tile(last)) && present(tile(owned)) && present(batch)
+                }
+                #expect(present(notice))
+                #expect(navigation.selection.ids == [owned.id, replaced.id, last.id])
             }
             module.moveArchiveFileToTrash = move
             try await pressOnce(batch)
