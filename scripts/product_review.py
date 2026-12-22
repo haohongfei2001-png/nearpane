@@ -11,11 +11,15 @@ GROUPS = {
     "设置能否保留，停用或损坏能否隔离": "intent isolation retirement",
     "多余入口、等待、重试及资源消耗": "duplication friction resources",
     "操作、取消、焦点和视觉连续性": "completeness interaction visuals",
-    "资料保护、完整生命周期和历史回归": "data lifecycle regression",
+    "资料与生命周期，修复根因、原场景和变式回归": "data lifecycle regression",
 }
 SCENARIOS = {
+    "dot 真实登录和稳定交互，重启升级后原账号可继续使用": "dot_login dot_session",
+    "升级、中断重试后资料完整，非默认设置和关闭项保留": "upgrade_preservation",
+    "首用可完成、可跳过、可补开，老用户不重复引导": "onboarding",
+    "新版实操核对权限归属，有效授权不重问，撤销后可恢复": "permission_continuity",
     "第三方仍运行，无旧位置回写、弹窗或等待": "quit update_now update_on_quit",
-    "取消后继续编辑，保存失败仍保护资料": "cancel_retry unsaved_data",
+    "检查、下载、安装和重启，取消可重试，保存失败仍保护资料": "cancel_retry unsaved_data",
     "重启升级不复活设置，损坏的停用模块不影响宿主": "disabled_restart inactive_store",
     "活动模块单点故障、旧功能残留、主配置丢失": "fault_isolation retired_path missing_settings",
     "同条件对照已发行版的响应、资源与操作变化": "version_delta",
@@ -23,6 +27,11 @@ SCENARIOS = {
 ISSUE = re.compile(r"(?<![A-Z0-9-])NP-[A-Z0-9]+(?:-[A-Z0-9]+)*")
 # A download or music log alone cannot attest to a working quit or update.
 SCENARIO_CHECKS = {
+    "dot_login": "combined_modules",
+    "dot_session": "restart_and_data_preservation",
+    "upgrade_preservation": "restart_and_data_preservation",
+    "onboarding": "first_launch_no_unrelated_permissions",
+    "permission_continuity": "permission_deny_reauthorize_recover",
     "quit": "host_avoidance_disable_and_nonblocking_exit",
     "update_now": "application_automatic_update",
     "update_on_quit": "application_automatic_update",

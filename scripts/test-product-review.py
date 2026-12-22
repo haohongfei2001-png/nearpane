@@ -91,6 +91,8 @@ class ProductReviewTests(unittest.TestCase):
         receipt = review.template({})
         receipt["counterexample"] = "unplug storage"
         self.assertEqual(len(receipt["rows"]), 5)
+        self.assertTrue({"dot_login", "dot_session", "upgrade_preservation",
+                         "onboarding", "permission_continuity"} <= set(receipt["requiredCases"]))
         self.assertEqual(set(receipt["requiredCases"]), set(review.SCENARIO_CHECKS))
         self.assertEqual(set(" ".join(review.SCENARIOS.values()).split()), set(review.SCENARIO_CHECKS))
         for row in receipt["rows"]:
@@ -101,6 +103,8 @@ class ProductReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "application_automatic_update"):
             review.validate(receipt, {}, dict(evidence, application_automatic_update={"other.log"}), cases)
         for key in cases:
+            with self.assertRaisesRegex(ValueError, key):
+                review.validate(receipt, {}, evidence, {**cases, key: ("checked.log", "NOT_RUN")})
             with self.assertRaisesRegex(ValueError, key):
                 review.validate(receipt, {}, evidence, {k: v for k, v in cases.items() if k != key})
         for row in receipt["rows"]:
