@@ -224,6 +224,8 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 
 ## 3. 已验证范围与明确边界
 
+**NP-020-ARCHIVES / TASK · [692ea7f0](https://github.com/haohongfei2001-png/nearpane/commit/692ea7f0)**　80 条待办滚动 640 pt 后搜索，首条曾藏在视口上方 332 pt，切页返回再清空会跳到 1010 pt。分开记住结果和原列表锚点，首条可见、焦点不转移，两次恢复在原行距内。Mac 49 项、3 场景各 5 轮、全量 2189（含 5 跳过）、dot 17 项及开发包设置 142 项通过。[独立拼音](https://github.com/haohongfei2001-png/nearpane/actions/runs/51133310737) 因 ARM 容量未分配机器，零步骤，未验收。
+
 **NP-020-DATA / SHOT-START · [31bd3d1b](https://github.com/haohongfei2001-png/nearpane/commit/31bd3d1b)**　空文件、只剩元数据和同名视图都能通过 SQLite 页校验并误报备份或取回成功。现在隔离副本必须含真实 assets 表，合法空表保留。6 个误报已拦截，原件、清场、重试及 256 MiB 媒体和 10 万行 WAL 三份对照通过。Mac 专项 40、全量 2188（含 5 跳过）、dot 17 项、开发包通过。另复查 [105659cb 台前调度附件](https://github.com/haohongfei2001-png/nearpane/actions/runs/51123120624/artifacts/17577779073)，8 组 16 帧中展开记事本与缩略图最小间隔约 70 px，仅限云端 1024×768 场景。
 
 **NP-020-VISUAL / NP-NOTE-SEARCH-FOCUS-001**　[105659cb 云端 ARM64](https://github.com/haohongfei2001-png/nearpane/actions/runs/51123120624) 已通过，含 2183 项套件（有条件跳过）、双板、记事本、全屏 147、普通避让 8、Chrome、设置 142（含模块 82）及离线恢复。台前调度为观察。独立拼音探针仍有 6 处已删除的仓库总入口，[c575f3db](https://github.com/haohongfei2001-png/nearpane/commit/c575f3db) 只适配 020 路径，保留原始哈希与首击、TextEdit、重开判据。Mac 双探针编译、旧版隔离及改写拒绝通过，待云端实际输入。
