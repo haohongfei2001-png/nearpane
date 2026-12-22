@@ -322,6 +322,58 @@ struct TaskAdditionFocusTests {
         #expect(panel.firstResponder === previous, "A fulfilled request must not recapture focus on a later mount.")
     }
 
+    @Test(arguments: [false, true], [false, true])
+    func delayedAttachmentMustNotStealNewerInputFromTheActiveEditor(marked: Bool, remount: Bool) async throws {
+        _ = NSApplication.shared
+        let panel = makePanel(size: CGSize(width: 400, height: 200))
+        defer { panel.close() }
+        var text = ""
+        var completions = 0
+        func content(_ request: Int) -> some View {
+            NotebookTextEditor(text: Binding(get: { text }, set: { text = $0 }),
+                identifier: "pending-task-input", focusRequest: request,
+                onFocusRequestFinished: { completions += 1 })
+        }
+        let container = NSView(frame: CGRect(x: 0, y: 0, width: 400, height: 200))
+        let previous = NSTextView(frame: CGRect(x: 0, y: 110, width: 300, height: 40))
+        let host = NSHostingView(rootView: content(0))
+        host.frame = CGRect(x: 0, y: 0, width: 300, height: 100)
+        container.addSubview(previous)
+        container.addSubview(host)
+        panel.contentView = container
+        panel.makeKeyAndOrderFront(nil)
+        try await settle(host) { editor(in: host, id: "pending-task-input") != nil }
+        let target = try #require(editor(in: host, id: "pending-task-input"))
+        try #require(panel.makeFirstResponder(previous))
+        host.removeFromSuperview()
+        host.rootView = content(1)
+        try await settle(host) {
+            (target.delegate as? NotebookTextEditor.Coordinator)?.lastFocusRequest == 1
+        }
+        try #require(target.window == nil)
+        try #require(NSApp.keyWindow === panel)
+        let range = NSRange(location: NSNotFound, length: 0)
+        if marked {
+            previous.setMarkedText("ni", selectedRange: NSRange(location: 2, length: 0), replacementRange: range)
+        } else { previous.insertText("继续", replacementRange: range) }
+        if remount {
+            container.addSubview(host)
+            host.removeFromSuperview()
+        }
+        container.addSubview(host)
+        host.layoutSubtreeIfNeeded()
+        await nextMainTurn()
+        await nextMainTurn()
+        #expect(completions == 1)
+        #expect(panel.firstResponder === previous)
+        #expect(previous.hasMarkedText() == marked)
+        #expect(text.isEmpty)
+        if marked { previous.insertText("你", replacementRange: range) }
+        #expect(previous.string == (marked ? "你" : "继续"))
+        host.rootView = content(2)
+        try await settle(host) { panel.firstResponder === target && completions == 2 }
+    }
+
     @Test func coveredTaskRefusesQueuedAndDirectFocusUntilANewRequest() async throws {
         _ = NSApplication.shared
         let panel = makePanel(size: CGSize(width: 400, height: 200))
@@ -410,9 +462,9 @@ struct TaskAdditionFocusTests {
         for (id, body) in added { #expect(reopened.record(id)?.body == body) }
     }
 
-    enum Destination: Sendable { case original, peer, otherWindow, composing, typing, replacing, targetSelection }
+    enum Destination: Sendable { case original, peer, otherWindow, composing, typing, replacing, targetSelection, sameRangeIME, keyRoundTrip }
 
-    @Test(arguments: [Destination.original, .peer, .otherWindow, .composing, .typing, .replacing, .targetSelection])
+    @Test(arguments: [Destination.original, .peer, .otherWindow, .composing, .typing, .replacing, .targetSelection, .sameRangeIME, .keyRoundTrip])
     func taskFocusSurvivesOneRefusedTransitionUnlessUserMovedOn(destination: Destination) async throws {
         _ = NSApplication.shared
         let panel = try #require(makePanel(size: CGSize(width: 400, height: 200)) as? TaskFocusPanel)
@@ -437,6 +489,11 @@ struct TaskAdditionFocusTests {
         try await settle(host) { editor(in: host, id: "task-handoff") != nil }
         let target = try #require(editor(in: host, id: "task-handoff"))
         try #require(panel.makeFirstResponder(previous))
+        if destination == .sameRangeIME {
+            previous.setMarkedText("ni", selectedRange: NSRange(location: 2, length: 0),
+                                   replacementRange: NSRange(location: NSNotFound, length: 0))
+            try #require(previous.hasMarkedText())
+        }
         if destination == .replacing {
             previous.string = "旧"
             previous.setSelectedRange(NSRange(location: 1, length: 0))
@@ -444,8 +501,16 @@ struct TaskAdditionFocusTests {
         panel.refuseOnce = target
         let other = makePanel(size: panel.frame.size)
         defer { other.close() }
+        var keyLeft = false
         panel.afterRefusal = { [weak panel] in
             switch destination {
+            case .keyRoundTrip:
+                other.makeKeyAndOrderFront(nil)
+                keyLeft = other.isKeyWindow && panel?.isKeyWindow == false
+                panel?.makeKey()
+            case .sameRangeIME:
+                previous.setMarkedText("wo", selectedRange: NSRange(location: 2, length: 0),
+                                       replacementRange: NSRange(location: NSNotFound, length: 0))
             case .original: break
             case .peer: _ = panel?.makeFirstResponder(peer)
             case .otherWindow: other.makeKeyAndOrderFront(nil)
@@ -466,6 +531,19 @@ struct TaskAdditionFocusTests {
         await nextMainTurn()
         await nextMainTurn()
         #expect(completions == 1)
+        if destination == .keyRoundTrip {
+            try #require(keyLeft)
+            #expect(panel.isKeyWindow)
+            #expect(panel.firstResponder === previous)
+            return
+        }
+        if destination == .sameRangeIME {
+            #expect(panel.firstResponder === previous)
+            #expect(previous.hasMarkedText())
+            #expect(previous.string == "wo")
+            #expect(text.isEmpty)
+            return
+        }
         if destination == .replacing {
             #expect(panel.firstResponder === previous)
             #expect(previous.string == "新" && text.isEmpty)

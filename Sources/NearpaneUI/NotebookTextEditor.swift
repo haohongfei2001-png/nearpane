@@ -451,12 +451,15 @@ struct NotebookTextEditor: NSViewRepresentable {
         // AppKit can still target an offscreen view directly or via the key loop.
         fileprivate var allowsEditingFocus = true {
             didSet {
-                if !allowsEditingFocus && pendingFocusRequest { focusWasCovered = true }
+                if !allowsEditingFocus && pendingFocusRequest { focusInvalidated = true }
             }
         }
         override var acceptsFirstResponder: Bool { allowsEditingFocus && super.acceptsFirstResponder }
-        private var focusWasCovered = false
-        private var pendingFocusRequest = false
+        private var focusInvalidated = false
+        private var pendingFocusRequest = false {
+            didSet { if !pendingFocusRequest { handoffSource = nil } }
+        }
+        private var handoffSource: FocusSource?
         private var requestGeneration: UInt64 = 0
         private var ownsTaskFocus = false
         fileprivate var taskBeforeEditing: String?
@@ -465,8 +468,14 @@ struct NotebookTextEditor: NSViewRepresentable {
         // Lazy rows can update before their native editor joins a window.
         // Keep only the outstanding request; attachment completes it once.
         fileprivate func requestFocusWhenAttached(_ requested: Bool) {
-            focusWasCovered = !allowsEditingFocus
+            focusInvalidated = !allowsEditingFocus
             pendingFocusRequest = requested
+            // SwiftUI can mount a lazy row after the user has already resumed
+            // editing the previous row. Start watching at request time.
+            handoffSource = nil
+            if requested, window == nil, let active = NSApp?.keyWindow {
+                handoffSource = FocusSource(panel: active, editor: active.firstResponder as? NSTextView)
+            }
             schedulePendingFocus()
         }
 
@@ -476,19 +485,26 @@ struct NotebookTextEditor: NSViewRepresentable {
         @MainActor private final class FocusSource: NSObject {
             private(set) var changed = false
             private weak var editor: NSTextView?
-            private let markedRange: NSRange
+            private let markedRange: NSRange?
 
-            init(_ editor: NSTextView) {
+            init(panel: NSWindow, editor: NSTextView?) {
                 self.editor = editor
-                markedRange = editor.markedRange()
+                markedRange = editor?.markedRange()
                 super.init()
+                // A key-window round trip can finish before the next main
+                // turn. The original click must not survive that interruption.
+                NotificationCenter.default.addObserver(self, selector: #selector(invalidate(_:)),
+                                                       name: NSWindow.didResignKeyNotification, object: panel)
+                NotificationCenter.default.addObserver(self, selector: #selector(invalidate(_:)),
+                                                       name: NSApplication.didResignActiveNotification, object: NSApp)
+                guard let editor else { return }
                 for name in [NSText.didChangeNotification, NSTextView.didChangeSelectionNotification] {
-                    NotificationCenter.default.addObserver(self, selector: #selector(didEdit(_:)),
+                    NotificationCenter.default.addObserver(self, selector: #selector(invalidate(_:)),
                                                            name: name, object: editor)
                 }
             }
 
-            @objc private func didEdit(_ notification: Notification) { changed = true }
+            @objc private func invalidate(_ notification: Notification) { changed = true }
             var hasNewInput: Bool { changed || editor?.markedRange() != markedRange }
             deinit { NotificationCenter.default.removeObserver(self) }
         }
@@ -497,8 +513,10 @@ struct NotebookTextEditor: NSViewRepresentable {
             requestGeneration &+= 1
             guard pendingFocusRequest, let panel = window else { return }
             let generation = requestGeneration
+            if handoffSource?.hasNewInput == true { focusInvalidated = true }
             weak var previous = panel.firstResponder
-            let source = (previous as? NSTextView).map { FocusSource($0) }
+            let source = FocusSource(panel: panel, editor: previous as? NSTextView)
+            handoffSource = source
             // A non-key sidebar can start an explicit edit. Once the request
             // is queued, a newly chosen key window supersedes it.
             weak var initialKeyWindow = NSApp.keyWindow
@@ -521,9 +539,9 @@ struct NotebookTextEditor: NSViewRepresentable {
                     let stillRequested = panel.isKeyWindow ||
                         (!startedKey && NSApp.keyWindow === initialKeyWindow)
                     let alreadyFocused = panel.firstResponder === self
-                    guard !self.focusWasCovered, self.allowsEditingFocus,
+                    guard !self.focusInvalidated, self.allowsEditingFocus,
                           stillRequested, panel.attachedSheet == nil,
-                          alreadyFocused || source?.hasNewInput != true,
+                          alreadyFocused || !source.hasNewInput,
                           panel.firstResponder === previous || panel.firstResponder === panel ||
                           panel.firstResponder === self || panel.firstResponder == nil else {
                         finishRequest()
