@@ -104,7 +104,13 @@ final class WindowRecoveryPanel: NSPanel {
 
     func present() {
         guard completion != nil else { return }
-        if let frame = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })?.visibleFrame {
+        // A refusal can arrive asynchronously after the pointer has moved to
+        // another display. Keep the decision with our active fullscreen window.
+        let activeScreen = [NSApp.keyWindow, NSApp.mainWindow].compactMap { $0 }.first {
+            $0 !== self && $0.isVisible && $0.isOnActiveSpace && $0.styleMask.contains(.fullScreen)
+        }?.screen
+        let pointer = NSEvent.mouseLocation
+        if let frame = (activeScreen ?? NSScreen.screens.first { $0.frame.contains(pointer) })?.visibleFrame {
             setFrameOrigin(NSPoint(x: frame.midX - self.frame.width / 2, y: frame.midY - self.frame.height / 2))
         } else { center() }
         if NSApp.isHidden { NSApp.unhide(nil) }

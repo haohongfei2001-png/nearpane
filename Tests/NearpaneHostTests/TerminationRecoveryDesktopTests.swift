@@ -78,6 +78,9 @@ struct TerminationRecoveryDesktopTests {
                 }, "Recovery panel did not reach WindowServer on the active Space")
                 panel.contentView?.layoutSubtreeIfNeeded()
                 let keep = try #require(button(in: panel.contentView, identifier: "np.quit.window-recovery.keep"))
+                receipt["placement"] = ["fixture": values(fixture.frame), "panel": values(panel.frame),
+                    "activeFullscreen": fixture.isOnActiveSpace && fixture.styleMask.contains(.fullScreen),
+                    "activePanel": panel.isOnActiveSpace, "sameDisplay": panel.screen == fixture.screen]
                 let sample = try visibleControls(panel, fixture: fixture, controls: [keep, panel.retryButton])
                 try require(fixture.frame == fullscreenFrame, "Presenting recovery changed the fullscreen fixture frame")
                 samples.append(["action": action, "observation": sample])
