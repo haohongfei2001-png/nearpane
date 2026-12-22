@@ -259,9 +259,14 @@ struct DomainButtonBoardTests {
         let modules = EmbeddedModules(support: root, testSession: root)
         var config = HostConfiguration()
         config.modules = [BuiltinCatalog.memo, BuiltinCatalog.screenshots].map { .init(id: $0, enabled: true) }
-        let host = modules.makeHost(store: MemoryConfigurationStore(config))
+        let file = root.appendingPathComponent("host-configuration.json")
+        let store = FileConfigurationStore(url: file)
+        try await store.save(config)
+        let host = modules.makeHost(store: store)
         await host.start()
         defer { if host.isRunning { host.stop() } }
+        modules.permissions.start(presentAutomaticGuidance: false) { [] }
+        defer { modules.permissions.stop() }
         let nav = SettingsNavigation()
         nav.showModules()
         let inventory = SettingsScreenInventory()
@@ -299,15 +304,59 @@ struct DomainButtonBoardTests {
         try #require(nav.section == .settings)
         let menuBefore = host.configuration.showsMenuBarIcon
         try await invoke("settings-menu-bar-icon")
-        let saved = ContinuousClock.now.advanced(by: .seconds(2))
-        while host.configuration.showsMenuBarIcon == menuBefore, ContinuousClock.now < saved {
-            try await Task.sleep(for: .milliseconds(20))
+        func settle(_ done: () -> Bool) async throws {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            while !done(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+            try #require(done())
         }
+        try await settle { host.configuration.showsMenuBarIcon != menuBefore }
         #expect(host.configuration.showsMenuBarIcon != menuBefore)
         #expect(menuChanges == [!menuBefore])
+        try await invoke("settings-nav-dimensions")
+        _ = try await requireNode("nearpane-accent", in: panel)
         try await invoke("settings-nav-displays")
         try #require(nav.page == .displays)
-        _ = try await requireNode("sidebar-position", in: panel)
+        let position = try await requireNode("sidebar-position", in: panel)
+        #expect(Self.value(position, "accessibilityLabel") as? String == "停靠位置")
+        let slider = try #require(Self.nativeViews(view).compactMap { $0 as? NSSlider }
+            .first { $0.accessibilityIdentifier() == "sidebar-width" })
+        let widthBefore = slider.doubleValue
+        _ = slider.accessibilityPerformIncrement()
+        try await settle {
+            WorkbenchVisualPolicy.width(in: 1512, settings: host.configuration.displays["example"] ?? .init()) > widthBefore
+        }
+        #expect(slider.doubleValue > widthBefore)
+        let width = WorkbenchVisualPolicy.width(in: 1512, settings: try await store.load().displays["example"] ?? .init())
+        #expect(width == slider.doubleValue)
+        let choices: [(SurfaceEdge, String)] = [(.left, "左侧"), (.top, "上方"), (.bottom, "下方"), (.right, "右侧")]
+        for (edge, label) in choices {
+            let buttons = Self.nodes(in: panel).filter { Self.value($0, "accessibilityRole") as? String == "AXRadioButton" }
+            let choice = try #require(buttons.first {
+                Self.value($0, "accessibilityLabel") as? String == label || Self.value($0, "accessibilityTitle") as? String == label
+            }, "Missing \(label) in \(buttons.count) native choices")
+            _ = Self.press(choice)
+            try await settle { host.configuration.displays["example"]?.edge == edge }
+            #expect(try await store.load().displays["example"]?.edge == edge)
+            view.layoutSubtreeIfNeeded()
+        }
+        let current = (host.configuration.displays["example"] ?? DisplaySettings()).fullscreenTools.enabled
+        // A 20 pt switch can sit between both rows of a 24 pt AX sampling grid.
+        // Require a hit at the center of the visible native control itself.
+        let switches = Self.nativeViews(view).compactMap { $0 as? NSSwitch }
+        let toggleNode = try #require(switches.compactMap { control -> NSObject? in
+            let center = NSPoint(x: control.bounds.midX, y: control.bounds.midY)
+            let local = control.convert(center, to: view)
+            guard view.visibleRect.contains(local), control.visibleRect.contains(center) else { return nil }
+            let point = panel.convertPoint(toScreen: view.convert(local, to: nil))
+            return view.accessibilityHitTest(point) as? NSObject
+        }.first { Self.identifier($0) == "np.fullscreen.enabled" })
+        #expect(Self.value(toggleNode, "accessibilityLabel") as? String == "全屏时显示纵向按钮板")
+        _ = Self.press(toggleNode)
+        try await settle { host.configuration.displays["example"]?.fullscreenTools.enabled == !current }
+        #expect(host.configuration.displays["example"]?.fullscreenTools.enabled == !current)
+        try await invoke("settings-nav-permissions")
+        try #require(nav.page == .permissions)
+        _ = try await requireNode("settings-permission-accessibility", in: panel)
         try await invoke("main-go-back")
         try #require(nav.page == .modules)
         try await invoke(toggle)
@@ -317,6 +366,12 @@ struct DomainButtonBoardTests {
         }
         #expect(host.registry.states[BuiltinCatalog.memo] == .disabled)
         #expect(panel.contentView === view)
+        let reopened = try await FileConfigurationStore(url: file).load()
+        #expect(reopened.showsMenuBarIcon == !menuBefore)
+        #expect(reopened.displays["example"]?.fullscreenTools.enabled == !current)
+        #expect(reopened.displays["example"]?.edge == .right)
+        #expect(WorkbenchVisualPolicy.width(in: 1512, settings: reopened.displays["example"] ?? .init()) == width)
+        #expect(reopened.modules.first(where: { $0.id == BuiltinCatalog.memo })?.enabled == false)
         host.stop()
         await modules.finishStopping(restoreWindows: false)
     }

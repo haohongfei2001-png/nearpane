@@ -102,7 +102,6 @@ struct PlacementMiniature: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .accessibilityLabel("停靠位置")
             }
             .accessibilityIdentifier("sidebar-position")
             // Give the replacement picker the same proposal as the drawing.
