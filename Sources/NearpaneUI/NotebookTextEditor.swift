@@ -229,6 +229,7 @@ struct NotebookTextEditor: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSScrollView {
         if let session, let scroll = session.scroll, let editor = scroll.documentView as? TextView {
+            editor.allowsEditingFocus = context.environment.isEnabled
             editor.useDocumentHistory(documentHistory)
             editor.attachCoordinator(context.coordinator)
             editor.contextMenuOwner = context.coordinator
@@ -245,6 +246,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         scroll.borderType = .noBorder
         scroll.horizontalScrollElasticity = .none
         let editor = TextView(frame: .zero)
+        editor.allowsEditingFocus = context.environment.isEnabled
         editor.editingSession = session
         editor.useDocumentHistory(documentHistory)
         editor.isRichText = false
@@ -289,6 +291,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         context.coordinator.parent = session == nil ? self : coordinatorParent
         guard let editor = scroll.documentView as? NSTextView else { return }
         editor.setAccessibilityIdentifier(identifier)
+        (editor as? TextView)?.allowsEditingFocus = context.environment.isEnabled
         editor.setAccessibilityHelp(accessibilityHelp)
         var replacedText = false
         let alreadyCurrent = revision != nil && context.coordinator.displayedRevision == revision &&
@@ -444,6 +447,15 @@ struct NotebookTextEditor: NSViewRepresentable {
         private var detachedCompositionCoordinator: Coordinator?
         private var nativeInputDepth = 0
         var isProcessingNativeInput: Bool { nativeInputDepth > 0 }
+        // The workspace stays mounted under Settings to retain selection and scroll.
+        // AppKit can still target an offscreen view directly or via the key loop.
+        fileprivate var allowsEditingFocus = true {
+            didSet {
+                if !allowsEditingFocus && pendingFocusRequest { focusWasCovered = true }
+            }
+        }
+        override var acceptsFirstResponder: Bool { allowsEditingFocus && super.acceptsFirstResponder }
+        private var focusWasCovered = false
         private var pendingFocusRequest = false
         private var requestGeneration: UInt64 = 0
         private var ownsTaskFocus = false
@@ -453,6 +465,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         // Lazy rows can update before their native editor joins a window.
         // Keep only the outstanding request; attachment completes it once.
         fileprivate func requestFocusWhenAttached(_ requested: Bool) {
+            focusWasCovered = !allowsEditingFocus
             pendingFocusRequest = requested
             schedulePendingFocus()
         }
@@ -508,7 +521,8 @@ struct NotebookTextEditor: NSViewRepresentable {
                     let stillRequested = panel.isKeyWindow ||
                         (!startedKey && NSApp.keyWindow === initialKeyWindow)
                     let alreadyFocused = panel.firstResponder === self
-                    guard stillRequested, panel.attachedSheet == nil,
+                    guard !self.focusWasCovered, self.allowsEditingFocus,
+                          stillRequested, panel.attachedSheet == nil,
                           alreadyFocused || source?.hasNewInput != true,
                           panel.firstResponder === previous || panel.firstResponder === panel ||
                           panel.firstResponder === self || panel.firstResponder == nil else {
@@ -977,6 +991,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         override func becomeFirstResponder() -> Bool {
+            guard allowsEditingFocus else { return false }
             let accepted = super.becomeFirstResponder()
             if accepted {
                 ownsTaskFocus = (delegate as? Coordinator)?.parent.onEndTaskEditing != nil

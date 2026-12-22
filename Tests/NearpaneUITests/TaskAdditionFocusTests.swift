@@ -266,6 +266,39 @@ struct TaskAdditionFocusTests {
         #expect(panel.firstResponder === previous, "A fulfilled request must not recapture focus on a later mount.")
     }
 
+    @Test func coveredTaskRefusesQueuedAndDirectFocusUntilANewRequest() async throws {
+        _ = NSApplication.shared
+        let panel = makePanel(size: CGSize(width: 400, height: 200))
+        defer { panel.close() }
+        var body = "原来的待办"
+        var completed = 0
+        func content(_ request: Int, covered: Bool) -> some View {
+            NotebookTextEditor(text: Binding(get: { body }, set: { body = $0 }),
+                               identifier: "covered-task", focusRequest: request,
+                               onFocusRequestFinished: { completed += 1 })
+                .disabled(covered)
+        }
+        let host = NSHostingView(rootView: content(0, covered: false))
+        panel.contentView = host
+        panel.makeKeyAndOrderFront(nil)
+        try await settle(host) { editor(in: host, id: "covered-task") != nil }
+        let target = try #require(editor(in: host, id: "covered-task"))
+        _ = panel.makeFirstResponder(nil)
+        host.rootView = content(1, covered: true)
+        try await settle(host) { completed == 1 }
+        #expect(panel.firstResponder !== target)
+        #expect(!target.acceptsFirstResponder)
+        _ = panel.makeFirstResponder(target)
+        #expect(panel.firstResponder !== target)
+        host.rootView = content(1, covered: false)
+        try await settle(host) { target.acceptsFirstResponder }
+        await nextMainTurn()
+        #expect(panel.firstResponder !== target)
+        host.rootView = content(2, covered: false)
+        try await settle(host) { completed == 2 }
+        #expect(panel.firstResponder === target && target.string == body)
+    }
+
     @Test func addingPastTheViewportRoutesTheFirstInputOnlyToEachNewTask() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("task-add-focus-" + UUID().uuidString)

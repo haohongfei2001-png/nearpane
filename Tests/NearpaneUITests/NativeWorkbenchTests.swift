@@ -274,9 +274,13 @@ struct NativeWorkbenchTests {
             return view.subviews.lazy.compactMap { document($0) }.first
         }
         let editor = try #require(document(view))
+        try #require(panel.makeFirstResponder(editor))
         editor.setSelectedRange(NSRange(location: 3, length: 2))
         nav.select(.settings)
         try await capture("settings")
+        #expect(!editor.acceptsFirstResponder)
+        _ = panel.makeFirstResponder(editor)
+        #expect(panel.firstResponder !== editor)
         nav.page = .dimensions
         try await capture("look")
         modules.permissions.start(presentAutomaticGuidance: false) { [] }
@@ -293,6 +297,7 @@ struct NativeWorkbenchTests {
         nav.exitSettings(availablePages: settings.availablePages)
         try await capture("returned")
         #expect(document(view) === editor)
+        #expect(editor.acceptsFirstResponder && panel.firstResponder === editor)
         #expect(editor.selectedRange() == NSRange(location: 3, length: 2))
         nav.page = .tasksArchive
         try await capture("tasks")
