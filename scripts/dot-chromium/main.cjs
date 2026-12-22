@@ -13,6 +13,16 @@ const preferences = {
   navigateOnDragDrop: false, allowRunningInsecureContent: false
 }
 
+// Ask Chromium to reclaim unused renderer memory once after the board
+// backgrounds. A brief switch can return before that timer fires. Keep the
+// live document, its file inputs and the persistent partition untouched.
+if (inBoard) {
+  const delay = '5s'
+  const purge = 'MemoryPurgeInBackground:memory_purge_background_min_delay/' +
+    delay + '/memory_purge_background_max_delay/' + delay
+  const enabled = app.commandLine.getSwitchValue('enable-features')
+  app.commandLine.appendSwitch('enable-features', [enabled, purge].filter(Boolean).join(','))
+}
 app.enableSandbox()
 app.setName('Nearpane Dot')
 // Locally sealed engineering builds must never open the signed app's profile.

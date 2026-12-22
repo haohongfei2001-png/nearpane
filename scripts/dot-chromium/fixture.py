@@ -333,13 +333,42 @@ async function requestSystemAudio() { return true }
       console.log('PASS native right-click selection, frame and edit flags')
       if (!app.commandLine.hasSwitch('use-fake-device-for-media-stream') || wc.getURL() !== base+'/slow')
         throw Error('not isolated')
-      const sameDraft = () => wc.executeJavaScript("document.querySelector('textarea')?.value === 'board'")
+      // Keep unsent state only in the isolated document. Do not serialize a
+      // draft to host storage or touch the user's clipboard or real files.
+      await wc.executeJavaScript(`(() => {
+        const box = document.querySelector('textarea')
+        box.value = '未发送的文字 · board'
+        box.setSelectionRange(2, 6)
+        const file = document.createElement('input')
+        file.type = 'file'
+        const list = new DataTransfer()
+        list.items.add(new File(['附件内容'], 'draft.txt', {type:'text/plain'}))
+        file.files = list.files
+        document.body.append(file)
+        return true
+      })()`)
+      const sameDraft = () => wc.executeJavaScript(`(async () => {
+        const box = document.querySelector('textarea')
+        const files = document.querySelector('input[type=file]')?.files
+        return box?.value === '未发送的文字 · board' && box.selectionStart === 2 &&
+          box.selectionEnd === 6 && files?.length === 1 && files[0].name === 'draft.txt' &&
+          await files[0].text() === '附件内容'
+      })()`)
       powerMonitor.emit('suspend')
       powerMonitor.emit('resume')
+      const renderer = wc.getOSProcessId()
       command('hide')
+      if (process.env.DOT_DEVICE_TEST === '1') {
+        await check(() => wc.executeJavaScript('document.hidden'), 'page not backgrounded')
+        await new Promise(resolve => setTimeout(resolve, 7200))
+      }
+      const reopened = Date.now()
       panel.showInactive()
       command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 185 420')
-      if (wc !== root.webContents || !await sameDraft()) throw Error('draft lost while switching boards')
+      if (wc !== root.webContents || renderer !== wc.getOSProcessId() || !await sameDraft())
+        throw Error('renderer or draft lost while switching boards')
+      await wc.executeJavaScript('new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => ok(true))))')
+      console.log('PASS same renderer, selection and attachment bytes; two frames (ms)',Date.now()-reopened)
       notify('附件已保存')
       await check(async () => await localAction() === '知道了', 'missing compact notice')
       await check(async () => await ui("document.documentElement.scrollWidth <= innerWidth && document.querySelector('aside').scrollHeight <= innerHeight"), 'compact notice overflow')
