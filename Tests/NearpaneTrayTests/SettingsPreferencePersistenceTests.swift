@@ -96,6 +96,61 @@ struct SettingsPreferencePersistenceTests {
         #expect(try TrayDisplayPreferences.load(in: root).screenshotSeconds == 600)
     }
 
+    @Test func retiredValuesCannotBlockDurationOrStartFileCollection() throws {
+        let root = temporaryRoot(), fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        let url = root.appendingPathComponent(TrayDisplayPreferences.filename)
+        for old in ["0", #""invalid""#] {
+            let json = #"{"version":1,"screenshotSeconds":60,"fileSeconds":\#(old),"collectDownloads":true,"extra":"keep"}"#
+            let bytes = Data(json.utf8)
+            try bytes.write(to: url)
+            let module = TrayModule(existingRoot: root, productAttachments: true)
+            #expect(module.screenshotDisplaySeconds == 60 && module.preferencesIssue == nil)
+            #expect(try Data(contentsOf: url) == bytes)
+            for choice: TimeInterval? in [30, 300, nil] {
+                module.setScreenshotDisplaySeconds(choice)
+                let next = TrayModule(existingRoot: root, productAttachments: true)
+                #expect(next.screenshotDisplaySeconds == choice && next.preferencesIssue == nil)
+                let values = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+                #expect(values["extra"] as? String == "keep" && values["collectDownloads"] as? Bool == true)
+                #expect((values["fileSeconds"] as? Int == 0 && old == "0") ||
+                        (values["fileSeconds"] as? String == "invalid" && old != "0"))
+            }
+        }
+        #expect(try fm.contentsOfDirectory(atPath: root.path) == [TrayDisplayPreferences.filename])
+    }
+
+    @Test func repairingTruncatedPreferencesPreservesBytesAndRefusesFutureFormats() throws {
+        let root = temporaryRoot(), fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        let url = root.appendingPathComponent(TrayDisplayPreferences.filename)
+        try Data("{broken".utf8).write(to: url)
+        let tray = TrayModule(existingRoot: root, productAttachments: true)
+        #expect(tray.preferencesIssue?.contains("重新选择") == true)
+        let changed = Data(#"{"version":1,"screenshotSeconds":"#.utf8)
+        try changed.write(to: url)
+        tray.setScreenshotDisplaySeconds(30)
+        #expect(try Data(contentsOf: url) == changed)
+        #expect(tray.preferencesIssue != nil)
+        tray.setScreenshotDisplaySeconds(300)
+        #expect(tray.screenshotDisplaySeconds == 300 && tray.preferencesIssue == nil)
+        let saved = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("tray-display-recovery-") }
+        try #require(saved.count == 1)
+        #expect(try Data(contentsOf: saved[0]) == changed)
+        #expect(TrayModule(existingRoot: root, productAttachments: true).screenshotDisplaySeconds == 300)
+        let future = Data(#"{"version":2,"screenshotSeconds":600}"#.utf8)
+        try future.write(to: url)
+        for choice: TimeInterval? in [nil, 30] {
+            tray.setScreenshotDisplaySeconds(choice)
+            #expect(tray.preferencesIssue?.contains("不支持") == true)
+            #expect(try Data(contentsOf: url) == future)
+        }
+        #expect(!tray.active && !tray.collectionEnabled)
+    }
+
     @Test func failedPreferenceWritesPreserveTheEffectiveChoiceAndCanBeRetried() throws {
         let root = temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }

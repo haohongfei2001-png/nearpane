@@ -130,6 +130,7 @@ public final class TrayModule: HostModule {
     private var displayPreferences = TrayDisplayPreferences()
     private var capturePreferencesIssue: String?
     private var displayPreferencesIssue: String?
+    @ObservationIgnored private var damagedDisplayDocument: Data?
     public var preferencesIssue: String? {
         let issues = [capturePreferencesIssue, displayPreferencesIssue].compactMap { $0 }
         return issues.isEmpty ? nil : issues.joined(separator: "\n")
@@ -922,11 +923,10 @@ public final class TrayModule: HostModule {
         do {
             // Preserve dormant pre-0.0.19 preference values for rollback.
             try editPreferences { root in
-                var next = try TrayDisplayPreferences.load(in: root)
-                next.screenshotSeconds = seconds
-                try next.save(in: root)
-                displayPreferences = next
+                displayPreferences = try TrayDisplayPreferences.saveScreenshotDuration(
+                    seconds, in: root, repair: damagedDisplayDocument)
             }
+            damagedDisplayDocument = nil
             if generalIssue == displayPreferencesIssue { generalIssue = nil }
             displayPreferencesIssue = nil
             if connected {
@@ -934,7 +934,7 @@ public final class TrayModule: HostModule {
                 recomputeVisibleScreenshots()
             }
         } catch {
-            displayPreferencesIssue = "未能保存截图显示时间，原设置保持不变。"
+            showDurationIssue(error, fallback: "未能保存截图显示时间，原设置保持不变。")
             generalIssue = displayPreferencesIssue
         }
     }
@@ -973,12 +973,26 @@ public final class TrayModule: HostModule {
 
     private func loadDisplayPreferences(in root: URL) {
         do {
-            displayPreferences = try TrayDisplayPreferences.load(in: root)
+            displayPreferences = try TrayDisplayPreferences.forScreenshots(in: root)
+            damagedDisplayDocument = nil
             if generalIssue == displayPreferencesIssue { generalIssue = nil }
             displayPreferencesIssue = nil
         }
         catch {
-            displayPreferencesIssue = "截图显示时间暂时无法读取，原设置已保留。"
+            showDurationIssue(error, fallback: "截图显示时间暂时无法读取，原设置已保留。")
+        }
+    }
+
+    private func showDurationIssue(_ error: Error, fallback: String) {
+        damagedDisplayDocument = nil
+        switch error {
+        case TrayDisplayPreferences.DisplayReadError.damaged(let data):
+            damagedDisplayDocument = data
+            displayPreferencesIssue = "截图显示设置损坏。重新选择时长会先保留原文件，再保存新设置。"
+        case TrayDisplayPreferences.DisplayReadError.unsupported:
+            displayPreferencesIssue = "当前版本不支持这份截图显示设置，原文件已保留。"
+        default:
+            displayPreferencesIssue = fallback
         }
     }
 
