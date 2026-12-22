@@ -55,6 +55,10 @@ struct ModuleManagementView: View {
         return ids
     }
 
+    private var buttons: [String] {
+        enabled.map(\.id).filter(DualSurfacePolicy.hasButton)
+    }
+
     var enabled: [ModuleManifest] { manifests(enabled: true) }
     var disabled: [ModuleManifest] { manifests(enabled: false) }
     var available: [ModuleManifest] {
@@ -93,7 +97,7 @@ struct ModuleManagementView: View {
                     switch section {
                     case .enabled:
                         VStack(alignment: .leading, spacing: 7) {
-                            sectionHeader("已启用", count: enabled.count, detail: enabled.count > 1 ? "拖动调整按钮顺序" : nil, resetOrder: enabled.count > 1)
+                            sectionHeader("已启用", count: enabled.count, detail: buttons.count > 1 ? "拖动调整按钮顺序" : nil, resetOrder: buttons.count > 1)
                             if enabled.isEmpty {
                                 MainWindowEmptyState(symbol: "rectangle.righthalf.inset.filled", title: "选择你的第一个工具",
                                                      message: host.isPublicRelease ? "从下方启用需要的模块，侧栏会随内容自然展开。" : "从下方启用语音、截图或歌词，侧栏会随内容自然展开。")
@@ -101,12 +105,12 @@ struct ModuleManagementView: View {
                             } else {
                                 VStack(spacing: 0) {
                                     ForEach(enabled) { manifest in
-                                        row(manifest, enabled: true, movable: true)
+                                        row(manifest, enabled: true, movable: buttons.count > 1 && buttons.contains(manifest.id))
                                     }
                                     Color.clear.frame(height: 12)
                                         .contentShape(Rectangle())
                                         .dropDestination(for: String.self) { ids, _ in
-                                            guard let id = ids.first, enabled.contains(where: { $0.id == id }) else { return false }
+                                            guard let id = ids.first, buttons.count > 1, buttons.contains(id), buttons.last != id else { return false }
                                             Task { await host.moveModule(id, before: nil) }
                                             return true // The drop is accepted; its save result remains asynchronous.
                                         }
@@ -194,7 +198,7 @@ private struct ModuleManagementRow: View {
     }
     private var orderedEnabledIDs: [String] {
         host.registry.preferences.filter {
-            $0.enabled && (!PublicReleasePreset.moduleIDs.contains($0.id) ||
+            $0.enabled && DualSurfacePolicy.hasButton($0.id) && (!PublicReleasePreset.moduleIDs.contains($0.id) ||
                 (modules?.installation?.isInstalled($0.id) ?? true))
         }.map(\.id)
     }
@@ -272,7 +276,7 @@ private struct ModuleManagementRow: View {
         .contentShape(Rectangle())
         .dropDestination(for: String.self) { ids, _ in
             guard movable, let id = ids.first, id != manifest.id,
-                  host.registry.preferences.contains(where: { $0.id == id && $0.enabled }) else { return false }
+                  orderedEnabledIDs.contains(id) else { return false }
             Task { await host.moveModule(id, before: manifest.id) }
             return true
         } isTargeted: { targeted = movable && $0 }

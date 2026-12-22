@@ -263,7 +263,8 @@ struct TrayDomainTests {
 
         #expect(first.hasOlder && !rest.hasOlder)
         #expect(entries.map(\.id) == captures.reversed().map(\.id))
-        #expect(entries.first?.visibility == "已移出托盘")
+        #expect(entries.first?.record.visibility == .removed)
+        #expect(entries.first?.attachment == nil)
         #expect(entries[1].attachment == "结果待核对")
         #expect(try await store.operation(id: operation.id)?.phase == .unknown)
         #expect(!visible.contains(removed.id) && visible == module.visibleIDs)

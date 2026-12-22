@@ -273,7 +273,7 @@ public struct SettingsView: View {
                     .buttonStyle(.plain).modifier(PreferenceCapsule())
                     .accessibilityLabel("侧栏使用说明").help("侧栏使用说明")
                     .popover(isPresented: $showsPlacementHelp) {
-                        Text("点按预览图的四边可以切换停靠位置。拖动滑块预览尺寸，松开后应用。全屏时，从图标周围或按键之间的留白上下拖动按钮板。")
+                        Text("拖动滑块预览尺寸，松开后应用。全屏时，从图标周围或按键之间的留白上下拖动按钮板。")
                             .frame(width: 225, alignment: .leading).lineSpacing(3).padding(16)
                     }
                 } else if !emptyLibrary { headerAction }

@@ -147,7 +147,6 @@ struct ScreenshotArchiveGridSnapshot {
     @ViewState private var copyNotice: String?
     @ViewState private var copyID: UUID?
     @ViewState private var restoration: String?
-    @ViewState private var confirmingRecovery = false
     @ViewState private var deleting = false
     @ViewState private var deletionFailures: Set<UUID> = []
     @ViewState private var openingOriginal = false
@@ -573,26 +572,20 @@ struct ScreenshotArchiveGridSnapshot {
                     }
                 let time = Text(entry.date, format: .dateTime.hour().minute().second())
                     .monospacedDigit().fontWeight(.medium).foregroundStyle(.primary)
-                let status = Text(entry.attachment ?? entry.visibility)
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) {
-                        time
-                        Spacer(minLength: 0)
-                        status
-                    }.fixedSize(horizontal: false, vertical: true)
-                    VStack(alignment: .leading, spacing: 3) {
-                        time
-                        status.fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 6) {
+                    time
+                    Spacer(minLength: 0)
+                    if let notice = entry.attachment {
+                        Text(notice).fixedSize(horizontal: false, vertical: true)
                     }
-                }
-                .padding(.horizontal, 3)
+                }.padding(.horizontal, 3)
             }
             .foregroundStyle(.secondary).font(.caption).contentShape(Rectangle())
         }
         .buttonStyle(.plain).id(entry.id)
         .draggable(containerItemID: entry.id)
         .help(entry.date.formatted(date: .complete, time: .standard))
-        .accessibilityLabel("截图 \(entry.record.sequence)，\(entry.date.formatted())，\(entry.attachment ?? entry.visibility)")
+        .accessibilityLabel("截图 \(entry.record.sequence)，\(entry.date.formatted())\(entry.attachment.map { "，" + $0 } ?? "")")
         .accessibilityIdentifier("archive-capture-\(entry.id.uuidString)")
         .accessibilityAction { select(entry, flags: []) }
     }
@@ -718,7 +711,7 @@ struct ScreenshotArchiveGridSnapshot {
             Text(entry.date.formatted(date: .long, time: .standard)).monospacedDigit()
             Text("\(entry.record.image.pixelWidth) × \(entry.record.image.pixelHeight) px · \(ByteCountFormatter.string(fromByteCount: entry.record.image.byteCount, countStyle: .file))")
                 .foregroundStyle(.secondary)
-            Text([entry.visibility, entry.attachment].compactMap { $0 }.joined(separator: " · "))
+            if let notice = entry.attachment { Text(notice) }
             if !readOnly {
                 Button(role: .destructive) { delete([entry.record]) } label: {
                     Label(deleting ? "正在删除…" : "删除截图", systemImage: "trash")
@@ -728,38 +721,27 @@ struct ScreenshotArchiveGridSnapshot {
                 .accessibilityIdentifier("screenshot-library-delete")
             }
             if !readOnly, let restoration {
-                if confirmingRecovery {
-                    Text("请先检查原草稿里的已有附件，避免重复。核对后仍需再次点击托盘中的原图；到期图片可在托盘历史中找到。")
+                let requiresReview = restoration == "核对后重新附加"
+                if requiresReview {
+                    Text("先检查原草稿，避免重复。确认后回到目标草稿，点托盘里的原图附加。")
                         .font(.caption).foregroundStyle(.secondary)
-                    Button("已核对，准备重新附加") {
-                        let presentation = detailPresentation
-                        Task {
-                            let restored = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: true)
-                            guard isCurrentDetail(entry.id, presentation: presentation) else { return }
-                            copyNotice = restored ? "已准备重新附加，请返回原草稿后再点击原图。" : "未能准备再次附加，原图已保留。"
-                            confirmingRecovery = false
-                        }
-                    }
-                } else {
-                    Button(restoration) {
-                        if restoration == "核对后重新附加" { confirmingRecovery = true }
-                        else {
-                            let presentation = detailPresentation
-                            Task {
-                                let restored = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: false)
-                                guard isCurrentDetail(entry.id, presentation: presentation) else { return }
-                                copyNotice = restored ? "已恢复到托盘" : "未能恢复，原图已保留。"
-                                let nextRestoration = await module.archiveRestoration(entry.record, session: session)
-                                guard isCurrentDetail(entry.id, presentation: presentation) else { return }
-                                self.restoration = nextRestoration
-                            }
-                        }
-                    }.accessibilityIdentifier("screenshot-library-restore")
                 }
+                Button(requiresReview ? "已核对，允许再次附加" : restoration) {
+                    let presentation = detailPresentation
+                    self.restoration = nil
+                    Task {
+                        let restored = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: requiresReview)
+                        guard isCurrentDetail(entry.id, presentation: presentation) else { return }
+                        copyNotice = restored
+                            ? (requiresReview ? "请回到目标草稿，点原图附加。" : "已恢复到托盘")
+                            : "未能恢复，原图已保留。"
+                        if !restored { self.restoration = restoration }
+                    }
+                }.disabled(!currentSnapshot)
+                .accessibilityIdentifier("screenshot-library-restore")
             }
         }.font(.callout).frame(maxWidth: .infinity, alignment: .leading)
             .task(id: entry.record.id.uuidString + "-" + String(entry.record.visibilityRevision)) {
-                confirmingRecovery = false
                 restoration = nil
                 guard !readOnly else { return }
                 let nextRestoration = await module.archiveRestoration(entry.record, session: session)

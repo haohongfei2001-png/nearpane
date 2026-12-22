@@ -248,9 +248,11 @@ final class NearpaneDataPanel: NSObject, NSWindowDelegate, ObservableObject {
     }
 }
 
+private typealias StorageState<Value> = State<Value>
+
 private struct DataStorageView: View {
     @ObservedObject var model: NearpaneDataPanel
-    @State private var confirmingClear = false
+    @StorageState private var confirmingClear = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
