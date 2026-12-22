@@ -352,5 +352,50 @@ test('collapse retires only the local status renderer and resumes the existing l
     assert.equal(run('root'), context.pageStub)
     assert.ok(run('controls') && run('controls') !== initial)
     assert.equal(timers.size, 0)
+    // An already visible panel may get a board command without a show event.
+    run("command('hide')")
+    visible = true
+    context.panelStub.isMinimized = () => false
+    run("refit = () => {}; show()")
+    assert.equal(run('controlsParked'), false)
+    assert.equal(run('root'), context.pageStub)
+    assert.equal(timers.size, 0)
   }
+})
+
+test('status button keeps each press bound to its original action', () => {
+  const events = {}, clicks = []
+  const button = { dataset: {}, addEventListener: (name, fn) => { events[name] = fn } }
+  const ipcRenderer = {
+    on: (name, fn) => { events[name] = fn },
+    send: (...args) => clicks.push(args)
+  }
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('./controls.cjs'), 'utf8'), {
+    require: () => ({ ipcRenderer }),
+    window: { addEventListener: (_, fn) => fn() },
+    document: {
+      body: { classList: { toggle() {} } }, querySelector: () => ({}),
+      getElementById: id => id === 'return' ? button : {}
+    }
+  })
+  const show = (action, revision) => events['dot-status']({}, '状态', '操作', false, action, true, false, revision)
+  for (const event of ['pointerdown', 'keydown']) {
+    clicks.length = 0
+    show('dismiss', 1)
+    events[event]?.({button: 0, key: ' '})
+    show('revoke', 2)
+    events.click()
+    assert.equal(clicks.length, 0)
+    events[event]?.({button: 0, key: ' '})
+    show('revoke', 2)
+    events.click()
+    assert.deepEqual(clicks, [['dot-return', 'revoke', 2]])
+    events[event]?.({button: 0, key: ' '})
+    show('revoke', 3)
+    events.click()
+    assert.equal(clicks.length, 1)
+  }
+  // A fresh assistive action without a pointer gesture still works.
+  events.click()
+  assert.deepEqual(clicks.at(-1), ['dot-return', 'revoke', 3])
 })

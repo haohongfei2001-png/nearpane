@@ -135,6 +135,7 @@ async function checkpoint() {
   try { await store.cookies.flushStore() } catch { /* Best effort before normal Electron shutdown. */ }
 }
 function concealed(hiding = false) {
+  actionIdentity = undefined
   setPlaybackMuted(true)
   // Only the local status strip can be discarded on collapse. Keep the
   // existing grace period for quick switches, including during sign-in.
@@ -232,6 +233,8 @@ function show(frame) {
     panel.focus()
     focusPage()
   }
+  // A rapid hide/show or an already visible panel may omit the show event.
+  if (controlsParked) panelShown()
 }
 function command(line) {
   if (line === 'quit') return finish()
@@ -253,11 +256,13 @@ function command(line) {
 // The board usually has only one renderer. A short grace period avoids
 // process churn across login redirects and successive status changes.
 let controls, retire, controlsParked = false
+let actionIdentity, actionRevision = 0
 const shell = require('node:fs').readFileSync(path.join(__dirname, 'controls.html'), 'utf8')
 function scheduleControlsRelease() {
   if (controls && !retire) retire = setTimeout(releaseControls, 1200)
 }
 function releaseControls() {
+  actionIdentity = undefined
   clearTimeout(retire)
   retire = undefined
   if (!controls) return
@@ -323,8 +328,14 @@ function render() {
   const action = message ? 'dismiss' : micAllowed ? 'revoke' : 'back'
   const loading = !page.painted && !page.paintingError
   if (!controlsParked && (loading || label)) ensureControls()
+  // A queued action only belongs to the document and notice that offered it.
+  const identity = label ? JSON.stringify([page.webContents.id, notice, label, action]) : undefined
+  if (identity !== actionIdentity) {
+    actionIdentity = identity
+    actionRevision++
+  }
   if (controls?.ready) controls.webContents.send('dot-status',
-    notice || (popup ? '登录' : '正在打开 dot…'), label, loading, action, compactBar(page), !page.painted)
+    notice || (popup ? '登录' : '正在打开 dot…'), label, loading, action, compactBar(page), !page.painted, actionRevision)
   page.setVisible(page.painted)
   layout()
 }
@@ -391,7 +402,7 @@ function showDownloadResult() {
 }
 function panelShown() {
   if (!panel.isVisible() || quitting || interruptions.size) return
-  if (controlsParked) {
+  if (controlsParked || (controls && !actionIdentity)) {
     controlsParked = false
     render()
   }
@@ -399,6 +410,7 @@ function panelShown() {
   showDownloadResult()
 }
 function notify(text) {
+  actionIdentity = undefined
   clearTimeout(notify.timer)
   const target = active()
   notify.timer = setTimeout(() => {
@@ -471,11 +483,14 @@ function createPage(options = {}, child = false) {
   function started() {
     if (page === root) voiceEpoch++
     clearDelay()
-    if (page === active()) message = ''
     if (page.paintingError) {
       page.paintingError = false
       page.hint = ''
-      if (page === active()) render()
+    }
+    if (page === active()) {
+      message = ''
+      actionIdentity = undefined
+      render()
     }
     page.timer = setTimeout(() => {
       if (page === popup) resumeOpener(false)
@@ -619,7 +634,9 @@ app.whenReady().then(() => {
     panel.setAlwaysOnTop(true, 'floating', 1)
     panel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
   }
-  ipcMain.on('dot-return', (e, action) => {
+  ipcMain.on('dot-return', (e, action, revision) => {
+    if (!actionIdentity || actionRevision !== revision || quitting ||
+        interruptions.size || controlsParked || !panel.isVisible()) return
     if (!controls || e.sender !== controls.webContents || e.senderFrame !== e.sender.mainFrame || !root) return
     // A delayed dismiss click must never revoke access or reload a draft.
     if (action === 'dismiss') {

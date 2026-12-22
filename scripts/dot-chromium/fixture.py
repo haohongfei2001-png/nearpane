@@ -435,6 +435,18 @@ async function requestSystemAudio() { return true }
           !await wc.executeJavaScript("qaStream.getAudioTracks()[0].readyState === 'live'"))
         throw Error('notice destroyed call')
       console.log('PASS download notice preserves live audio and draft document at 240 pt')
+      notify('附件已保存')
+      await check(async () => await localAction() === '知道了', 'no transient notice')
+      await ui("document.getElementById('return').dispatchEvent(new PointerEvent('pointerdown', {button:0}))")
+      message = ''
+      render()
+      await check(async () => await localAction() === '撤销并重载', 'notice did not expire')
+      await ui("document.getElementById('return').click()")
+      await new Promise(r => setTimeout(r, 140))
+      if (!micAllowed || root?.webContents !== wc ||
+          !await wc.executeJavaScript("qaStream.getAudioTracks()[0].readyState === 'live'"))
+        throw Error('expired dismiss hit the replacement revoke button')
+      console.log('PASS an expired notice cannot revoke voice or reload the conversation')
       // A nonempty Opus container can encode silence. Check the decoded
       // waveform on a second loopback peer, with no signaling service, no
       // external ICE servers, no physical microphone and no speaker output.
