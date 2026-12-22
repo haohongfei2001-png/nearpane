@@ -321,6 +321,81 @@ struct TaskAdditionFocusTests {
         for (id, body) in added { #expect(reopened.record(id)?.body == body) }
     }
 
+    @Test(arguments: [false, true])
+    func taskFocusSurvivesOneRefusedTransitionUnlessUserMovedOn(moveOn: Bool) async throws {
+        _ = NSApplication.shared
+        let panel = try #require(makePanel(size: CGSize(width: 400, height: 200)) as? TaskFocusPanel)
+        defer { panel.close() }
+        var text = ""
+        func content(_ request: Int) -> some View {
+            NotebookTextEditor(text: Binding(get: { text }, set: { text = $0 }),
+                               identifier: "task-handoff", focusRequest: request)
+        }
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
+        let previous = NSTextView(frame: NSRect(x: 0, y: 110, width: 150, height: 40))
+        let peer = NSTextView(frame: NSRect(x: 180, y: 110, width: 150, height: 40))
+        let host = NSHostingView(rootView: content(0))
+        host.frame = NSRect(x: 0, y: 0, width: 300, height: 100)
+        container.addSubview(previous)
+        container.addSubview(peer)
+        container.addSubview(host)
+        panel.contentView = container
+        panel.makeKeyAndOrderFront(nil)
+        try await settle(host) { editor(in: host, id: "task-handoff") != nil }
+        let target = try #require(editor(in: host, id: "task-handoff"))
+        try #require(panel.makeFirstResponder(previous))
+        panel.refuseOnce = target
+        panel.afterRefusal = { [weak panel] in
+            if moveOn { panel?.makeFirstResponder(peer) }
+        }
+        host.rootView = content(1)
+        try await settle(host) { panel.refuseOnce == nil }
+        await nextMainTurn()
+        await nextMainTurn()
+        try #require(panel.firstResponder === (moveOn ? peer : target))
+        if !moveOn {
+            target.setMarkedText("ni", selectedRange: NSRange(location: 2, length: 0),
+                                 replacementRange: NSRange(location: NSNotFound, length: 0))
+            #expect(text.isEmpty)
+            target.insertText("你", replacementRange: NSRange(location: NSNotFound, length: 0))
+            #expect(text == "你")
+        }
+        #expect(previous.string.isEmpty && peer.string.isEmpty)
+    }
+
+    @Test func pressingAddAgainReissuesFocusForTheSameUnstartedDraft() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let panel = try #require(makePanel(size: CGSize(width: 240, height: 180)) as? TaskFocusPanel)
+        defer { panel.close() }
+        let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook)
+            .environment(\.accessibilityEnabled, true))
+        panel.contentView = host
+        panel.makeKeyAndOrderFront(nil)
+        try await settle(host) { accessibilityNode(host, identifier: "task-board-add") != nil }
+        panel.blockTaskFocus = true
+        #expect(performPress(try #require(accessibilityNode(host, identifier: "task-board-add"))))
+        try await settle(host) { panel.blocked > 0 }
+        await nextMainTurn()
+        await nextMainTurn()
+        let id = try #require(notebook.taskDrafts.first?.id)
+        let attempts = panel.blocked
+        await nextMainTurn()
+        #expect(attempts == panel.blocked)
+        panel.blockTaskFocus = false
+        #expect(performPress(try #require(accessibilityNode(host, identifier: "task-board-add"))))
+        try await settle(host) {
+            (panel.firstResponder as? NSTextView)?.accessibilityIdentifier() == "task-board-editor-" + id.uuidString
+        }
+        #expect(notebook.taskDrafts.map(\.id) == [id])
+        let recipient = try #require(panel.firstResponder as? NSTextView)
+        recipient.insertText("确认开会时间", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).record(id)?.body == "确认开会时间")
+    }
+
     @Test func realTeardownDiscardsTheOldHandoffAndTheNextMountCanFocus() async throws {
         _ = NSApplication.shared
         var text = ""
@@ -589,6 +664,22 @@ struct TaskAdditionFocusTests {
 }
 
 @MainActor private final class TaskFocusPanel: NSPanel {
+    var blockTaskFocus = false
+    var blocked = 0
+    weak var refuseOnce: NSResponder?
+    var afterRefusal: (() -> Void)?
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        if blockTaskFocus, responder is NotebookTextEditor.TextView {
+            blocked += 1
+            return false
+        }
+        if let responder, responder === refuseOnce {
+            refuseOnce = nil
+            afterRefusal?()
+            return false
+        }
+        return super.makeFirstResponder(responder)
+    }
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }

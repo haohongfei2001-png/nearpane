@@ -170,6 +170,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     var lineSpacing: CGFloat = 0
     var foreground: NSColor? = nil
     var focusRequest: Int = 0
+    var onFocusAcquired: () -> Void = {}
     var startsAtEnd = false
     var onFocusChanged: (Bool) -> Void = { _ in }
     var onEndTaskEditing: (() -> Void)? = nil
@@ -444,6 +445,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         private var nativeInputDepth = 0
         var isProcessingNativeInput: Bool { nativeInputDepth > 0 }
         private var pendingFocusRequest = false
+        private var requestGeneration: UInt64 = 0
         private var ownsTaskFocus = false
         fileprivate var taskBeforeEditing: String?
         fileprivate var isDismantling = false
@@ -456,13 +458,41 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         private func schedulePendingFocus() {
-            guard pendingFocusRequest else { return }
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.pendingFocusRequest, self.delegate is Coordinator, let window = self.window,
-                      window.focusForEditing(self) else { return }
-                self.pendingFocusRequest = false
-                self.setSelectedRange(NSRange(location: (self.string as NSString).length, length: 0))
+            requestGeneration &+= 1
+            guard pendingFocusRequest, let panel = window else { return }
+            let generation = requestGeneration
+            weak var previous = panel.firstResponder
+            // An attachment and an update can both enqueue work. Only the latest
+            // request may run, and a later explicit focus change takes priority.
+            func attempt(retry: Bool) {
+                DispatchQueue.main.async { [weak self, weak panel, weak previous] in
+                    guard let self, let panel, self.requestGeneration == generation,
+                          self.pendingFocusRequest, self.window === panel,
+                          let owner = self.delegate as? Coordinator else { return }
+                    guard panel.attachedSheet == nil,
+                          panel.firstResponder === previous || panel.firstResponder === panel ||
+                          panel.firstResponder === self || panel.firstResponder == nil else {
+                        self.pendingFocusRequest = false
+                        return
+                    }
+                    guard panel.focusForEditing(self) else {
+                        // AppKit can refuse a transition during the current layout.
+                        // Never poll, bypass a sheet or take focus from another editor.
+                        if retry, panel.canBecomeKey, !self.isHiddenOrHasHiddenAncestor,
+                           panel.firstResponder === previous || panel.firstResponder === self {
+                            attempt(retry: false)
+                        }
+                        return
+                    }
+                    guard self.requestGeneration == generation, self.delegate === owner else { return }
+                    self.pendingFocusRequest = false
+                    if !self.hasMarkedText() {
+                        self.setSelectedRange(NSRange(location: (self.string as NSString).length, length: 0))
+                    }
+                    owner.parent.onFocusAcquired()
+                }
             }
+            attempt(retry: true)
         }
 
         fileprivate func attachCoordinator(_ coordinator: Coordinator) {

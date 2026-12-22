@@ -37,6 +37,7 @@ struct TaskBoardCard: View {
     let notebook: SidebarNotebook
     @TaskBoardState private var session: TaskBoardSession
     @TaskBoardState private var addedTaskID: UUID?
+    @TaskBoardState private var addRevision = 0
     @TaskBoardState private var showsCompleted: Bool
     @TaskBoardState private var scrollID: UUID?
     @TaskBoardState private var draft: String
@@ -87,7 +88,7 @@ struct TaskBoardCard: View {
                             LazyVStack(alignment: .leading, spacing: 6) {
                                 ForEach(current) { task in
                                     TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width,
-                                        focusRequest: addedTaskID == task.id ? 1 : 0,
+                                        focusRequest: addedTaskID == task.id ? addRevision : 0,
                                         onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } },
                                         editorSession: session.editor(for: task.id))
                                         .id(task.id)
@@ -136,6 +137,7 @@ struct TaskBoardCard: View {
                         NotebookTextEditor.finishMarkedText()
                         if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             addedTaskID = notebook.appendTaskBlock(asynchronously: true)
+                            if addedTaskID != nil { addRevision &+= 1 }
                         } else { submitDraft() }
                     } label: {
                         Image(systemName: draft.isEmpty ? "plus" : "arrow.up.circle.fill")
@@ -146,7 +148,8 @@ struct TaskBoardCard: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("添加待办")
                     .accessibilityIdentifier("task-board-add")
-                    TextField("添加待办", text: $draft).textFieldStyle(.plain)
+                    TextField("添加待办", text: $draft)
+                        .textFieldStyle(.plain)
                         .font(.system(size: 13)).onSubmit(submitDraft)
                         .onChange(of: draft) { _, value in session.draft = value }
                         .accessibilityIdentifier("task-board-draft")
@@ -181,7 +184,7 @@ struct TaskBoardRow: View {
         HStack(alignment: .top, spacing: 6) {
             NativeActionButton(symbol: task.isCompleted ? "checkmark.circle.fill" : "circle",
                 label: task.isCompleted ? "取消完成" : "完成待办",
-                identifier: "task-board-toggle-" + task.id.uuidString,
+                identifier: "task-board-toggle-" + task.id.uuidString, symbolSize: isSidebar ? 16 : 18,
                 windowAction: toggleCompletion)
                 .frame(width: 24, height: 28)
                 .disabled(task.isEmpty)
@@ -194,10 +197,8 @@ struct TaskBoardRow: View {
                 fontSize: SidebarNotebook.taskFontSize(width: editorWidth, isSidebar: isSidebar, compact: compact), lineSpacing: 1,
                 foreground: task.isCompleted && !completedOnly ? SidebarTextColor.secondary : SidebarTextColor.primary,
                 focusRequest: focusRequest,
-                onFocusChanged: { [onFocusAcquired, onFocusChanged] editing in
-                    if editing { onFocusAcquired() }
-                    onFocusChanged(editing)
-                },
+                onFocusAcquired: onFocusAcquired,
+                onFocusChanged: onFocusChanged,
                 onEndTaskEditing: { [notebook, id = task.id, onFocusChanged] in
                     notebook.endTaskEditing(id)
                     onFocusChanged(false)
@@ -218,13 +219,14 @@ struct TaskBoardRow: View {
                     return notebook.taskRecovery.delete(task.id)
                 })
                 .frame(width: 24, height: 28)
-                .opacity(hover || accessibilityEnabled || contrast == .increased ? 1 : 0.28)
+                .opacity(hover || accessibilityEnabled || contrast == .increased ? 1 : 0)
+                .allowsHitTesting(hover || accessibilityEnabled || contrast == .increased)
         }
         .padding(.vertical, isSidebar ? 3 : compact ? 6 : 12)
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .overlay(alignment: .bottom) {
-            Divider().padding(.leading, 30).opacity(0.42).allowsHitTesting(false)
+            Divider().opacity(0.36).allowsHitTesting(false)
         }
         .overlay(alignment: .bottomTrailing) {
             if layout.overflows && !task.isEmpty {
