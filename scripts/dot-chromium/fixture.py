@@ -340,6 +340,27 @@ async function requestSystemAudio() { return true }
       if (!await wc.executeJavaScript("!!document.createElement('canvas').getContext('webgl2')"))
         throw Error('missing WebGL2')
       console.log('PASS 240 x 144 returned board, native scale, WebGL2')
+      if (wc.getURL() !== base+'/slow' || !base.startsWith('http://localhost:')) throw Error('not fixture')
+      const usable = await wc.executeJavaScript(`(() => {
+        const main = document.createElement('main')
+        main.style.cssText = 'position:fixed;inset:0;background:white;z-index:999'
+        main.innerHTML = '<div role="log">' + 'Message<br>'.repeat(80) + '</div>' +
+          '<form><div>sample.txt</div><textarea rows="2" style="width:500px">Draft</textarea>' +
+          '<div role="toolbar" style="display:flex"><button>Attach</button><button>Send</button></div></form>'
+        document.body.append(main)
+        try {
+          const log = main.firstChild
+          log.scrollTop = 40
+          return log.clientHeight > 0 && log.scrollTop > 0 && main.scrollHeight <= main.clientHeight &&
+            main.scrollWidth <= main.clientWidth && [...main.querySelectorAll('button,textarea')].every(el => {
+              const r = el.getBoundingClientRect()
+              return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight &&
+                document.elementFromPoint(r.x+r.width/2, r.y+r.height/2) === el
+            })
+        } finally { main.remove() }
+      })()`)
+      if (!usable) throw Error('narrow composer obscured')
+      console.log('PASS narrow history scroll and composer hit targets')
       const options = { frameURL:wc.getURL(), isEditable:true, editFlags:{canPaste:true,canSelectAll:true} }
       const menu = editMenu(wc, options)
       if (!menu?.getMenuItemById('paste').enabled || menu.getMenuItemById('copy').enabled ||

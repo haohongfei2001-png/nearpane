@@ -97,11 +97,16 @@ exports.boardStyle = (url, home) => {
       }
       body { overflow: auto !important; overscroll-behavior: contain }
       main, main [role="log"] { min-block-size: 0 !important; overflow: auto !important }
+      /* Split only a known conversation layout. Other pages retain document scrolling. */
+      main:has(> [role="log"]):has(> :is(form, footer) :is(textarea, [contenteditable="true"])) {
+        display: flex !important; flex-direction: column !important; max-block-size: 100dvh !important
+      }
+      main > [role="log"] { flex: 1 1 auto !important; overscroll-behavior: contain }
       main :is(form, footer):has(:is(textarea, [contenteditable="true"])) {
         padding-inline: 6px !important; margin-inline: 0 !important; flex-shrink: 0 !important
       }
       main :is(form, footer) :is(textarea, [contenteditable="true"]) {
-        min-inline-size: 0 !important; max-block-size: 38dvh !important; overflow: auto !important
+        min-inline-size: 0 !important; max-inline-size: 100% !important; box-sizing: border-box !important; max-block-size: 38dvh !important; overflow: auto !important
       }
       main :is(form, footer) [role="toolbar"] { flex-wrap: wrap !important; gap: 4px !important }
       main :is(form, footer) button { flex-shrink: 0 !important }

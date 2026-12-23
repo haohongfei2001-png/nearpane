@@ -91,6 +91,8 @@ test('compact rules only reflow official conversation pages at native scale', ()
   const home = new URL('https://chatgpt.com/dots')
   const style = boardStyle(new URL('/dots/thread', home), home)
   assert.match(style, /overflow: auto/)
+  assert.ok(style.includes('main:has(> [role="log"]):has(> :is(form, footer)'))
+  assert.match(style, /max-block-size: 100dvh/)
   assert.match(style, /flex-wrap: wrap/)
   assert.doesNotMatch(style, /zoom|scale\(|display:\s*none|visibility:\s*hidden/)
   for (const path of ['/auth', '/dots-other', 'https://example.org/dots']) {
