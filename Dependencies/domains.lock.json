@@ -3,8 +3,8 @@
   "domains": {
     "saytile": {
       "repository": "haohongfei2001-png/saytile",
-      "commit": "7c0df4728b113c17297a0cded20472de4ffc3337",
-      "treeSHA256": "f7879d82fc743c40f87d50992b99e03a5e5215f0947f3935530d56c1eda50c71",
+      "commit": "0aa5efd4f8c14e5fe2bb6279968cdd8f6aee3553",
+      "treeSHA256": "86393bb3c4578aa5e82e8b6e0ec5f81c254ad498bb05cc515f5d218b3be9ec9c",
       "sources": [
         "Sources/SaytileKit",
         "Sources/SaytileVoiceUI",
@@ -73,7 +73,7 @@
         "Sources/SaytileKit/ArchiveCloudRecord.swift": "76f8b5ed828c3897037a28e59d8dd81295baa6240b66ab06508e8b63090210e8",
         "Sources/SaytileKit/ArchiveDraftPersistence.swift": "27d0e8e56385adbbcd596dd40bc8761ac5f42a912ac97dea9f6db4383e3352c6",
         "Sources/SaytileKit/AssemblyStreamingProvider.swift": "7dce71aecd4fbea133a2f80f18bcd0118e53c7dcc71a0d1a92b608517f43cdf3",
-        "Sources/SaytileKit/AudioCapture.swift": "d04d1b004d521bec595841c1656729d9967ee25bbc64a1c49cc0a9b99c4cdb0d",
+        "Sources/SaytileKit/AudioCapture.swift": "9638f94178b2cc795697d810a1f06f0d149e208e227749b1f5a8292517086482",
         "Sources/SaytileKit/AudioDiagnostics.swift": "04e14768c705a1da7cee54f1d0e29eabe1f92be104e65de523a3e44d32365108",
         "Sources/SaytileKit/AudioJournal.swift": "2c254ca07cb6b47fbeb60e842c048f4c0da178c7e88b62c77d3a3912b6cb8c50",
         "Sources/SaytileKit/AudioLifecycle.swift": "b014b265b4d525339b330d615147f5d4f9369c3cc86c338944b033b0a6c20611",
@@ -84,15 +84,16 @@
         "Sources/SaytileKit/ConnectionSetup.swift": "ee7403b7d4cffab88179819566fe55165ba06e6e5dca5ed0e0e8f9b53babf1d6",
         "Sources/SaytileKit/DiagnosticDirectory.swift": "e85e5b04495b825c05739f16648c71a5a53950420294cfa6907a17b93193292a",
         "Sources/SaytileKit/FinalASRProvider.swift": "803097999425c2068544679768743840116bced6b3f6a676398e76ccb5eaba2b",
+        "Sources/SaytileKit/FixturePerformanceTrace.swift": "805c50e3f82e93cd35c7a23a75bd6a964f700be43be8e42c30c6e169df8cd9d2",
         "Sources/SaytileKit/GPTReviewSession.swift": "bafeca65710ba312e29a160491c815bb84ecbf2d7d7960f726051475757b76c2",
         "Sources/SaytileKit/HostedAccount.swift": "80157b1ea9459c4e5df96f7553e903d3c779bad0476d73094989d0c9900cac83",
         "Sources/SaytileKit/HostedTransport.swift": "515429960bc6f88dbc028ddb52cd80a98f4144d38b6c5367e9c324ed8767074e",
-        "Sources/SaytileKit/InputAccessibility.swift": "f0f5c48a8ea0dea15820dce640d3d2a2e73f08a660b4c48ea3806229d6615f39",
+        "Sources/SaytileKit/InputAccessibility.swift": "45e3a28a8e8f70e7c892aacc209e92e69fc39a0f7e8b02043c92ae555af523da",
         "Sources/SaytileKit/InputCoordinator.swift": "ba985cb5f6dd85dfe1a666f8367d90bc70ebaa156579a90f5fffcc3c77a0b1ea",
         "Sources/SaytileKit/JournalRangeReader.swift": "6c4b88b64a13ebe5613d3fd3bd328fe170b43f1440b7e340ca9b77feb179de61",
         "Sources/SaytileKit/LegacyArchiveRecovery.swift": "dbbb471b6786413491bc8249c6b431833116063e09a3d6df784766d08a74cdfa",
-        "Sources/SaytileKit/LocalASRProvider.swift": "2bd86216d1fb9c327217a892f912682c9c3a8059ef771cbe3e4cd9aaf17165a6",
-        "Sources/SaytileKit/LocalCandidateIngress.swift": "0153b27380498f2a2f40433888b036ab5a774500edf9a6d56e05d4f91d4e75e5",
+        "Sources/SaytileKit/LocalASRProvider.swift": "2059f4a64d99ba5c31eb689ebf22050f69b87e5e1576190a8c5f574053493fdc",
+        "Sources/SaytileKit/LocalCandidateIngress.swift": "0f28f255234961b03d9f2a961f16f2fc1d84b9564eb4df90049486ae87f2d1c1",
         "Sources/SaytileKit/LocalModelLibrary.swift": "a88242c1137e4d86b3215fe998ee7c4b7cb8a896f8ee859f197af5a2e85ae28f",
         "Sources/SaytileKit/LocalModelRecommendation.swift": "469b798f620a5e1f94b1eac19a05a371406ef9fdab00d6e0094519a2965906e1",
         "Sources/SaytileKit/LocalTextReview.swift": "9ce423521c09f2cd076f8a0c84d6b95a53c161250935f26a903f2c7e34b97618",
@@ -111,6 +112,7 @@
         "Sources/SaytileKit/PrivateArchiveRestore.swift": "6061d84f9e3768dc33b7efe3e6cd14e1dc5f5be891d6cb1ec0ed4020786130b9",
         "Sources/SaytileKit/PrivateArchiveSync.swift": "7dfeac132150941dc6658e1c909ca7022a4ab511fe22f0943c5b15778fa2e6f7",
         "Sources/SaytileKit/QwenMessageProvider.swift": "4ba058a12c469737cd512906f05fe3e5146a8d19e10cecee56a59d1f32b7dd30",
+        "Sources/SaytileKit/QwenPrefixConfirmation.swift": "fc9088004a41eb3cfff218b08044e6d6e5f326001aac90c09bad51869b47d5d0",
         "Sources/SaytileKit/RecognitionAudioFanout.swift": "436c13b93847bf5686fbfb076af72f5e8a6a6efc750632daabb6fe073b31a891",
         "Sources/SaytileKit/RecognitionCandidates.swift": "f050366f60259c71902a78736323499d5c74c69808419f324996af4728f8f962",
         "Sources/SaytileKit/RecognitionConfiguration.swift": "0ccaa733666a58d6ab03940459217d17a21ed14fac15e0b5bb12d6081cfd68f1",
@@ -132,17 +134,18 @@
         "Sources/SaytileKit/SpeechRecognition.swift": "77adb73f8ddcc61a2264091e09096bb72d428976514c112536ea3254669af3c6",
         "Sources/SaytileKit/SpeechResultAccumulator.swift": "6b9d13e32d8fce3926cca1d688f08898e75be0ab16ee921b4545edcbc307dcfc",
         "Sources/SaytileKit/SpeechTiming.swift": "f2c4c9ccb9dc41de7da9c0f91cd4e049d90c377cc9e59b168c00acdda5664db5",
-        "Sources/SaytileKit/Store.swift": "09b591cfc7a88ba93e6d5a982c9a8fe00b0120af5b3f83a82f9369d89b8ce0f8",
+        "Sources/SaytileKit/Store.swift": "4e6227b2726e069f51b5752533d3efff43f8a42828a0ce499afa39d939d953c2",
         "Sources/SaytileKit/StoreLock.swift": "a09bf12ae39b7bd3779abf93070e545fe70fcd06256dbb4c8e06ff0ba6e39495",
         "Sources/SaytileKit/StoreSQLite.swift": "3b79940d335f13e7d924195b06611ec72a044335e79482d1a4550e2bf23f062e",
         "Sources/SaytileKit/TranscriptTimeline.swift": "9dfcb550d6ff79ca6fdef88f637e4045641a93c742238275a671a299fbc7294a",
         "Sources/SaytileKit/WindowPlacement.swift": "1fdb3f8c8a7d1c732f029ccb063afae5517fd4e74d18c70fa229b5b738a1052c",
-        "Sources/SaytileVoiceUI/CompactTranscriptView.swift": "3f5bb989459a398365dc14ccd22313a2ec8d1047cc75d480f348ef05d3c42cb9",
-        "Sources/SaytileVoiceUI/PanelTimelineDocument.swift": "a50d9d706245872ec532337d7a7860b6231489805bf9e85e3599151d77f4a769",
+        "Sources/SaytileVoiceUI/BrandAppearance.swift": "d2297bc373d4efc1e7d374bb81532071b35928277147919b95f9f9fe200b889a",
+        "Sources/SaytileVoiceUI/CompactTranscriptView.swift": "a2f963e76a6e3153da2c410e01eeeada56e290e9677fa930a2954699a8870c60",
+        "Sources/SaytileVoiceUI/PanelTimelineDocument.swift": "82fde7d8b4855d26887bcf92686d59e06e4b4e89d10727104bc368f98c25a714",
         "Sources/SaytileVoiceUI/ReaderTextContainer.swift": "fc11bc54440d568cb08d9fca379674abdc06887545917d5ff832d639f38cdcc8",
         "Sources/SaytileVoiceUI/ReferencePanelStyle.swift": "2caaf7e7f82c90c8288e247bb40c0381ce81603da51cb4e2691f2fe1913fa767",
         "Sources/SaytileVoiceUI/VoiceCaptureGlyph.swift": "1c24d847c73e67737ceaddca40e38b745ee601a4342451b304313874ea560236",
-        "Sources/SaytileVoiceUI/VoicePanelAppearance.swift": "85e5c45709dbcd84ed9f6c7a1a1163b3693902321a78eb08da2e5961d6fbbcca",
+        "Sources/SaytileVoiceUI/VoicePanelAppearance.swift": "72262a943948b011c953413450f70537f105a83e2192102bee2605bbe097a901",
         "Sources/SaytileVoiceUI/VoiceRailProportions.swift": "6aa3e15edaf48dd811a8057b875045da60ff06d5c5c51ed60ff843897e389ead",
         "Sources/SaytileVoiceUI/VoiceSurfacePanel.swift": "972d5b150e890a36ee6fe3b5ae181ec09dc3767862691f6a875e768242ed2554",
         "Sources/SaytileVoiceUI/VoiceTranscriptFlow.swift": "d38caa7beb81d2ae4f39cda8cffd85dc1754aee0ee31008da601f13a361934f4",
@@ -158,15 +161,22 @@
       },
       "captureReadiness": {
         "patchSHA256": "7d8d62964de91f5c715439bfa7a221350b6976f15e2f17d65cc9227aef6d93d8",
-        "compiledSHA256": "f4b00b113f915a0ec529cda0fe6f22630698b37815a358a32788b6f9bb2a78a8"
+        "compiledSHA256": "a5fb9cb0301d7bf39680f36246c51ebe2ffa708cd1d226de168a2fda3c31dcc1"
       },
       "upstreamBuild": {
-        "version": "0.20",
-        "build": 533,
-        "channel": "internal",
-        "pullRequest": 49
+        "version": "1.0.0",
+        "build": 572,
+        "channel": "release"
       },
-      "latestStableRelease": null
+      "latestStableRelease": {
+        "version": "1.0.0",
+        "tag": "v1.0.0",
+        "build": 572,
+        "commit": "0aa5efd4f8c14e5fe2bb6279968cdd8f6aee3553",
+        "releaseID": 455603869,
+        "prerelease": false
+      },
+      "releaseTag": "v1.0.0"
     },
     "riftlet": {
       "repository": "haohongfei2001-png/Riftlet",

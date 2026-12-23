@@ -16,9 +16,11 @@ public struct VoiceSurface: View {
     @ViewState private var loadingEdit: Task<Void, Never>?
     @ViewState private var draft = ""
     @ViewState private var copied = false
+    @ViewState private var textSelection = TranscriptSelection()
     @ViewState private var copySequence = 0
     @ViewState private var selectedParagraph: Int64?
     @ViewState private var followsTail = true
+    @ViewState private var returnToLatest = 0
     @ViewState private var settling = false
     @ViewState private var releaseEditorFocus: (() -> Void)?
     @FocusState private var copyFocused: Bool
@@ -88,6 +90,7 @@ public struct VoiceSurface: View {
                                         TranscriptLine(text: paragraph.text, fontSize: fontSize,
                                             lineSpacing: lineSpacing,
                                             showsLiveEnd: module.isListening && paragraph.id == module.boardParagraphs.last?.id,
+                                            selection: textSelection,
                                             select: {
                                                 selectedParagraph = paragraph.id
                                                 if paragraph.id != module.boardParagraphs.last?.id { followsTail = false }
@@ -128,6 +131,12 @@ public struct VoiceSurface: View {
                                     loadPreviousPage(proxy)
                                 }
                             }
+                        }
+                        .onChange(of: returnToLatest) {
+                            followsTail = true
+                            selectedParagraph = nil
+                            textSelection.owner = nil
+                            proxy.scrollTo("voice-tail", anchor: .bottom)
                         }
                         .onChange(of: module.boardParagraphs.last, initial: true) { _, _ in
                             if followsTail {
@@ -184,7 +193,8 @@ public struct VoiceSurface: View {
 
     private var copyControl: some View {
         Button {
-            guard let value = module.copiedParagraph(selectedParagraph, editing: editing, draft: draft) else { return }
+            let selected = editing == nil ? textSelection.text : nil
+            guard let value = selected ?? module.copiedParagraph(selectedParagraph, editing: editing, draft: draft) else { return }
             copied = copy(value, to: pasteboard)
             copySequence &+= 1
         } label: {
@@ -205,7 +215,20 @@ public struct VoiceSurface: View {
         .focused($copyFocused)
         .disabled(editing == nil && selectedParagraph == nil && (module.boardParagraphs.last?.text.isEmpty ?? true))
         .accessibilityIdentifier("voice-copy")
-        .accessibilityLabel(copied ? "整段已复制" : "复制完整自然段")
+        .accessibilityLabel(copied ? "已复制" : "复制选中文字或当前自然段")
+        .contextMenu {
+            if editing == nil && !followsTail {
+                Button("回到最新") { returnToLatest &+= 1 }
+            }
+            if editing == nil && !module.boardParagraphs.isEmpty {
+                Button("清空语音板，保留档案") {
+                    selectedParagraph = nil
+                    textSelection.owner = nil
+                    followsTail = true
+                    module.clearReadingSurface()
+                }
+            }
+        }
         .accessibilityHint(module.draftSaveIssue ?? module.insertionNotice ?? "")
         .task(id: copySequence) {
             guard copied else { return }
@@ -237,6 +260,16 @@ public struct VoiceSurface: View {
         .disabled(module.busy || !module.active)
         .accessibilityIdentifier("voice-capture-toggle")
         .accessibilityLabel(title)
+        .contextMenu {
+            if module.offersManualInput && editing == nil {
+                if module.draftBinding != nil {
+                    Button("停止直接输入") { module.unbindDraft() }
+                } else {
+                    Button("绑定当前草稿并直接输入") { Task { await module.bindCurrentDraft() } }
+                        .disabled(module.bindingDraft || module.inserting)
+                }
+            }
+        }
         .accessibilityValue(module.captureStatus)
         .accessibilityHint(module.issue ?? "")
     }
@@ -271,11 +304,24 @@ struct TranscriptEditor: View {
 }
 
 /// AppKit supplies the selection menu for selectable text. Add the row's edit action to that same menu.
+@MainActor final class TranscriptSelection {
+    weak var owner: NSTextView?
+    var text: String? {
+        guard let owner, owner.window != nil else { return nil }
+        let range = owner.selectedRange()
+        let source = owner.string as NSString
+        guard range.location != NSNotFound, range.length > 0,
+              NSMaxRange(range) <= source.length else { return nil }
+        return source.substring(with: range)
+    }
+}
+
 struct TranscriptLine: NSViewRepresentable {
     let text: String
     var fontSize: Double? = nil
     var lineSpacing: Double? = nil
     var showsLiveEnd = false
+    var selection: TranscriptSelection? = nil
     var select: (() -> Void)? = nil
     var resolveEdit: ((Int, NSWindow?) -> Void)? = nil
     let edit: (NSWindow?) -> Void
@@ -304,8 +350,14 @@ struct TranscriptLine: NSViewRepresentable {
         }
 
         var editLine: (() -> Void)?
+        weak var selection: TranscriptSelection?
+        override func setSelectedRange(_ range: NSRange, affinity: NSSelectionAffinity, stillSelecting flag: Bool) {
+            super.setSelectedRange(range, affinity: affinity, stillSelecting: flag)
+            if range.length > 0 { selection?.owner = self }
+        }
         var selectParagraph: (() -> Void)?
         override func mouseDown(with event: NSEvent) {
+            selection?.owner = self
             selectParagraph?()
             super.mouseDown(with: event)
         }
@@ -355,6 +407,7 @@ struct TranscriptLine: NSViewRepresentable {
         let font = transcriptFont(fontSize)
         if view.font != font { view.font = font }
         view.showsLiveEnd = showsLiveEnd
+        view.selection = selection
         view.selectParagraph = select
         view.editLine = { [weak view] in
             if let resolveEdit { resolveEdit(view?.selectedRange().location ?? 0, view?.window) }

@@ -27,7 +27,7 @@ public struct VoiceInputSettings: View {
         Form {
             if let profile = module.recognitionProfile {
                 Section("识别方式") {
-                    LabeledContent("当前", value: profile.enabled ? "API · " + (profile.language?.label ?? "") : "Apple 本机")
+                    LabeledContent("当前", value: profile.enabled ? "API · " + (profile.language?.label ?? "") : "本机")
                     if let issue = profile.issue { Text(issue).foregroundStyle(.secondary) }
                     if profile.needsCleanup {
                         Button(profile.enabled ? "切回本机并清除 API 密钥" : "清除 API 授权") {
@@ -43,15 +43,36 @@ public struct VoiceInputSettings: View {
                     }
                 }
             }
+            if let models = module.localModels, module.recognitionProfile?.enabled != true {
+                Section("本机识别") {
+                    Picker("模型", selection: Binding(get: { models.requested }, set: { choice in
+                        models.requested = choice
+                        Task { _ = await models.resolve(inventory: true) }
+                    })) {
+                        Text("自动").tag(Optional<LocalASRID>.none)
+                        ForEach(LocalASRID.consumer.filter { models.available.contains($0) || models.requested == $0 },
+                                id: \.rawValue) { id in Text(id.title).tag(Optional(id)) }
+                    }.disabled(module.isListening || module.busy || models.preparing)
+                    LabeledContent("下次收音", value: models.current?.title ?? "尚未就绪")
+                    if !models.available.contains(.qwen) {
+                        Button(models.preparing ? "准备中…" : "准备 Qwen 0.6B（约 713 MB）") {
+                            Task { await models.prepare(.qwen) }
+                        }.disabled(models.preparing)
+                    }
+                    if let failure = models.failure { Text(failure).foregroundStyle(.secondary) }
+                }
+            }
             Section("本机输入") {
                 LabeledContent("麦克风权限", value: permissionLabel)
                 LabeledContent("输入设备", value: route.label)
                 if let notice = module.draftSaveIssue ?? module.issue ?? module.insertionNotice {
                     Text(notice).foregroundStyle(.secondary)
                 }
-                Text(availability?.message ?? "正在检查本机中文识别资源…")
+                if module.localModels?.current == nil || module.localModels?.current == .apple {
+                    Text(availability?.message ?? "正在检查 Apple 中文识别资源…")
+                }
                 if let availability, availability.supported && !availability.installed {
-                    Button(preparing ? "正在准备…" : "准备本机中文识别资源") {
+                    Button(preparing ? "正在准备…" : "准备 Apple 中文识别资源") {
                         guard !preparing else { return }
                         preparing = true
                         error = nil
@@ -118,6 +139,7 @@ public struct VoiceInputSettings: View {
 
     private func refresh() async {
         refreshDevice()
+        _ = await module.localModels?.resolve(inventory: true)
         availability = await AppleSpeechService.availability()
     }
 

@@ -49,10 +49,12 @@ private final class DomainInput: VoiceInput {
     private var archivePlayingID: UUID?
     private let requireExistingPermissions: Bool
     private let profile: VoiceRecognitionProfile?
+    private let models: VoiceLocalModels
     private var configuration = RecognitionConfiguration()
     init(store: SaytileStore, requireExistingPermissions: Bool, profile: VoiceRecognitionProfile?,
-         credentials: NearpaneVoiceCredentials?, changed: @escaping (CaptureState, Float, String?) -> Void) {
+         credentials: NearpaneVoiceCredentials?, models: VoiceLocalModels, changed: @escaping (CaptureState, Float, String?) -> Void) {
         self.profile = profile
+        self.models = models
         recordings = store
         self.requireExistingPermissions = requireExistingPermissions
         // A controller first created for replay has no authority to resume recognition jobs.
@@ -93,6 +95,7 @@ private final class DomainInput: VoiceInput {
     }
     private func checkReadiness(_ route: RecognitionConfiguration, generation: UInt64) async throws {
         if !route.cloudEnabled {
+            try await models.apply(to: audio)
             let availability = await audio.nearpaneLocalAvailability()
             guard availability.installed else { throw AudioFailure.message(availability.message) }
         }
@@ -134,6 +137,7 @@ private final class DomainInput: VoiceInput {
         captureGeneration &+= 1
         observation = nil
         await audio.shutdown()
+        await models.release()
     }
 }
 
@@ -165,6 +169,39 @@ public final class VoiceModule: HostModule {
     @ObservationIgnored private var manualInput: NearpaneManualInsertion?
     @ObservationIgnored private var manualTask: Task<Void, Never>?
     var offersManualInput: Bool { makeManualInput != nil }
+    private(set) var draftBinding: VoiceDraftBinding?
+    private(set) var bindingDraft = false
+
+    func bindCurrentDraft() async {
+        guard active, let store, offersManualInput, draftBinding == nil, !inserting, !bindingDraft else { return }
+        let epoch = generation
+        bindingDraft = true
+        defer { bindingDraft = false }
+        let binding = VoiceDraftBinding(store: store, input: NativeInputCoordinator(store: store))
+        draftBinding = binding
+        do {
+            try await withPanelRead { _ in
+                try await binding.bind { [weak self, weak binding] in
+                    guard let self, let binding, draftBinding === binding else { return }
+                    draftBinding = nil
+                    insertionNotice = "草稿绑定已结束，后续文字只保存到语音档案。"
+                }
+            }
+            guard active, generation == epoch, draftBinding === binding else { binding.stop(); return }
+            insertionNotice = nil
+        } catch {
+            binding.stop()
+            guard active, generation == epoch, draftBinding === binding else { return }
+            draftBinding = nil
+            insertionNotice = "请确认辅助功能权限并在目标草稿中放置光标。"
+        }
+    }
+
+    @discardableResult func unbindDraft() -> Task<Void, Never>? {
+        let ending = draftBinding?.stop()
+        draftBinding = nil
+        return ending
+    }
     private(set) var inserting = false
     private(set) var insertionNotice: String?
     private(set) var recognitionProfile: VoiceRecognitionProfile?
@@ -192,6 +229,41 @@ public final class VoiceModule: HostModule {
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var refreshID = 0
     private var limit = 60
+    private var hiddenThrough: Int64 = 0
+    private var lastSeenPosition: Int64 = 0
+
+    func clearReadingSurface() {
+        guard active, !isEditingOnBoard, !inserting else { return }
+        hiddenThrough = lastSeenPosition
+        boardParagraphs = []
+        hasEarlier = false
+        limit = 60
+        refreshID += 1
+    }
+
+    func togglePin(_ id: Int64) async throws {
+        _ = try await withArchiveRead { store in try await store.toggleParagraphPinned(paragraphID: id) }
+        archiveRevision += 1
+        await refresh()
+    }
+
+    func removeAudioOnly(_ id: UUID) async throws {
+        guard canPlayArchive, !isEditingOnBoard, !inserting, archivePlaybackParagraph == nil else {
+            throw StoreError.recordingActive
+        }
+        busy = true
+        defer { busy = false }
+        try await withPanelRead { store in
+            guard let current = try await store.recording(id: id), !current.isRecording,
+                  current.recognitionState != .running, current.audioState == .available else {
+                throw StoreError.recordingActive
+            }
+            try await store.deleteAudio(recordingID: id)
+        }
+        archiveRevision += 1
+        await refresh()
+    }
+
     public private(set) var active = false
     private(set) var busy = false
     public private(set) var capture: CaptureState = .paused
@@ -274,7 +346,7 @@ public final class VoiceModule: HostModule {
             displayed[editing.position] = draft
         }
         do {
-            return try store.paragraphCopy(paragraphID: key, through: tail, displayed: displayed)
+            return try store.paragraphCopy(paragraphID: key, through: tail, after: hiddenThrough, displayed: displayed)
         } catch {
             issue = "未能读取完整段落，剪贴板未更改。"
             return nil
@@ -290,9 +362,12 @@ public final class VoiceModule: HostModule {
     private(set) var issue: String?
     public var transcript: String { rows.map(\.text).filter { !$0.isEmpty }.joined(separator: "\n") }
 
+    private(set) var localModels: VoiceLocalModels?
+
     public convenience init(directory: URL, requireExistingPermissions: Bool = false, allowAPISettings: Bool = false, allowManualInsertion: Bool = false) {
         let credentials = allowAPISettings && !requireExistingPermissions
             ? NearpaneVoiceCredentials(profileID: VoiceRecognitionProfile.identifier(for: directory)) : nil
+        let models = VoiceLocalModels()
         let profile = credentials.map { VoiceRecognitionProfile(directory: directory, credentials: $0) }
         self.init(openStore: {
             let parent = directory.deletingLastPathComponent()
@@ -314,8 +389,9 @@ public final class VoiceModule: HostModule {
             return try SaytileStore(directory: directory)
         },
                   makeInput: { DomainInput(store: $0, requireExistingPermissions: requireExistingPermissions,
-                                           profile: profile, credentials: credentials, changed: $1) })
+                                           profile: profile, credentials: credentials, models: models, changed: $1) })
         recognitionProfile = profile
+        localModels = models
         if allowManualInsertion && !requireExistingPermissions { makeManualInput = { try NearpaneManualInsertion(store: $0) } }
     }
     init(openStore: @escaping () throws -> SaytileStore, recognitionProfile: VoiceRecognitionProfile? = nil,
@@ -398,6 +474,7 @@ public final class VoiceModule: HostModule {
         intent = nil
         awaitingFirstPCM = false
         stopArchivePlayback()
+        let endingDirect = unbindDraft()
         manualInput?.finish()
         manualInput = nil
         manualTask?.cancel()
@@ -412,9 +489,11 @@ public final class VoiceModule: HostModule {
         let previous = transition, oldInput = input, oldStore = store, writes = draftWrite
         input = nil; store = nil; audioRecoveryReady = false; rows = []; boardParagraphs = []; capture = .paused; control = .init(.paused, 0)
         busy = false; hasEarlier = false; issue = nil; limit = 60; archiveRetry = nil
+        hiddenThrough = 0; lastSeenPosition = 0
         transition = Task {
             await previous?.value
             await endingInsertion?.value
+            await endingDirect?.value
             await endingPlayback?.value
             await endingPause?.value
             await oldInput?.shutdown()
@@ -444,6 +523,7 @@ public final class VoiceModule: HostModule {
                 LocalToolStage.firstPCM.emit(intent)
                 awaitingFirstPCM = false
             }
+            if changed, case .interrupted = state { unbindDraft() }
             if changed, case .interrupted = state, let intent {
                 LocalToolStage.voiceInterrupted.emit(intent)
                 awaitingFirstPCM = false
@@ -460,6 +540,7 @@ public final class VoiceModule: HostModule {
     /// A verified boundary on the resident display pauses the existing capture, including a start awaiting assets.
     /// Returning to the ordinary desktop requires another explicit start.
     @discardableResult public func interruptForHost(_ reason: VoiceHostInterruption) -> Task<Void, Never>? {
+        unbindDraft()
         guard active, boundaryPause == nil, let device = input, let intent else { return nil }
         LocalToolStage.voiceInterrupted.emit(intent)
         self.intent = nil
@@ -498,6 +579,10 @@ public final class VoiceModule: HostModule {
                 awaitingFirstPCM = false
                 acceptanceEvent?("userPause")
                 await device.pause()
+                if active, generation == epoch, let draftBinding {
+                    await draftBinding.publish()?.value
+                    if self.draftBinding === draftBinding { unbindDraft() }
+                }
             } else {
                 let id = UUID()
                 intent = id
@@ -520,6 +605,7 @@ public final class VoiceModule: HostModule {
                     device.setCaptureIntent(nil)
                     await device.pause()
                     guard active, generation == epoch else { return }
+                    unbindDraft()
                     issue = message
                 }
             }
@@ -600,7 +686,7 @@ public final class VoiceModule: HostModule {
         return result
     }
 
-    // A completed host pause keeps the interruption reason on screen.
+    // A completed host pause retains the interruption reason for Settings.
     // A transient device interruption can still resume and must stay exclusive.
     private var captureIsStopped: Bool {
         !capture.isRunning && intent == nil && boundaryPause == nil
@@ -652,7 +738,7 @@ public final class VoiceModule: HostModule {
         do {
             let requested = limit
             let tracked = archiveRetry
-            let (entries, older, ordered, retry) = try await withPanelRead { store in
+            let (entries, older, ordered, retry, tail) = try await withPanelRead { store in
                 // Saytile pages by *text* for reading. Audio-only fragments still
                 // participate in capture, archive, recovery and update safety.
                 var page = try await store.panelTimeline(.latest).page
@@ -670,10 +756,12 @@ public final class VoiceModule: HostModule {
                 let rows = (text.prefix { $0.position < start } + recent).map(\.recording)
                 var retry: Recording?
                 if let tracked { retry = try await store.recording(id: tracked.id) }
-                return (text, page.hasOlder || count > requested, rows, retry)
+                return (text, page.hasOlder || count > requested, rows, retry, recent.last?.position ?? 0)
             }
             guard active, generation == epoch, refreshID == request else { return }
-            let paragraphs = BoardParagraph.group(entries)
+            lastSeenPosition = max(lastSeenPosition, tail)
+            let readable = entries.filter { $0.position > hiddenThrough }
+            let paragraphs = BoardParagraph.group(readable)
             let retryChanged = retry != tracked
             if retryChanged {
                 archiveRetry = retry?.recognitionState == .running || retry?.recognitionState == .queued ? retry : nil
@@ -684,12 +772,13 @@ public final class VoiceModule: HostModule {
                 archiveRevision += 1
                 acceptanceEvent?("voiceRows")
             }
-            hasEarlier = older
+            hasEarlier = older && readable.count == entries.count
+            draftBinding?.publish()
         } catch { if generation == epoch { issue = "暂时无法读取文字；保留上次内容。" } }
     }
     /// The gesture captures both the visible revisions and its foreground field before any await.
     @discardableResult func insertDisplayedText() -> Task<Void, Never>? {
-        guard active, !inserting, let store, let makeManualInput else { return nil }
+        guard active, !inserting, draftBinding == nil, let store, let makeManualInput else { return nil }
         let visible = boardParagraphs.flatMap { $0.document.entries.map { $0.value.recording } }
         let revisions = visible.compactMap { row in row.preferredRevisionID.map { (row.id, $0, row.text) } }
         guard !revisions.isEmpty, revisions.count == visible.count else { return nil }

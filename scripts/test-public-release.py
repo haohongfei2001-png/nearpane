@@ -477,6 +477,18 @@ class PublicReleaseGates(unittest.TestCase):
         self.assertEqual(native, approved)
         self.assertEqual(release.PUBLIC_ENTITLEMENTS, approved)
 
+    def test_voice_runtime_rejects_missing_or_substituted_worker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            resources = Path(tmp) / "Resources"
+            resources.mkdir()
+            with self.assertRaisesRegex(ValueError, "Incomplete local voice runtime"):
+                release.verify_voice_runtime(resources)
+            helpers = resources.parent / "Helpers"
+            helpers.mkdir()
+            (helpers / "SaytileSherpa").write_bytes(b"wrong")
+            with self.assertRaisesRegex(ValueError, "Incomplete local voice runtime"):
+                release.verify_voice_runtime(resources)
+
     def test_embedded_saytile_requires_usage_text_and_its_own_verified_resources(self):
         with tempfile.TemporaryDirectory() as tmp:
             resources = Path(tmp).resolve()

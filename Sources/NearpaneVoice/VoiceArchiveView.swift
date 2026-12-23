@@ -40,6 +40,11 @@ struct VoiceArchiveLocation: Equatable {
         let inset: CGFloat
     }
     private var unfiltered: Bookmark?
+    var pinnedOnly = false {
+        didSet {
+            if oldValue != pinnedOnly { unfiltered = nil; move(to: .latest) }
+        }
+    }
     private(set) var anchor: Int64?
     private(set) var inset: CGFloat = 0
 
@@ -109,9 +114,9 @@ struct VoiceArchiveCopy {
 }
 
 extension VoiceModule {
-    func archivePage(_ window: TimelineWindow, query: String, limit: Int = 24) async throws -> VoiceArchivePage {
+    func archivePage(_ window: TimelineWindow, query: String, limit: Int = 24, pinnedOnly: Bool = false) async throws -> VoiceArchivePage {
         try await withArchiveRead { store in
-            let page = try await store.archiveParagraphPage(window, query: query, filter: .all, limit: limit)
+            let page = try await store.archiveParagraphPage(window, query: query, filter: pinnedOnly ? .pinned : .all, limit: limit)
             var rows: [VoiceArchiveRow] = []
             for paragraph in page.paragraphs.reversed() {
                 try Task.checkCancellation()
@@ -165,6 +170,7 @@ private struct ArchiveRequest: Equatable {
     let window: TimelineWindow
     let revision: Int
     var query = ""
+    var pinnedOnly = false
     var attempt = 0
 }
 
@@ -204,13 +210,13 @@ private struct VoiceArchiveBrowser: View {
         }
         // The narrow layout removes its list while a detail is open.
         // Keep refresh and restoration on the common parent.
-        .task(id: ArchiveRequest(window: window, revision: module.archiveRevision, query: query, attempt: attempt)) {
+        .task(id: ArchiveRequest(window: window, revision: module.archiveRevision, query: query, pinnedOnly: module.archiveLocation.pinnedOnly, attempt: attempt)) {
             let location = module.archiveLocation
             do {
                 if !location.query.isEmpty { try await Task.sleep(for: .milliseconds(160)) }
-                let result = try await module.archivePage(location.window, query: location.query)
+                let result = try await module.archivePage(location.window, query: location.query, pinnedOnly: location.pinnedOnly)
                 try Task.checkCancellation()
-                guard location.window == window, location.query == query else { return }
+                guard location.window == window, location.query == query, location.pinnedOnly == module.archiveLocation.pinnedOnly else { return }
                 module.archiveLocation.reconcile(result)
                 page = result
                 failed = false
@@ -224,6 +230,13 @@ private struct VoiceArchiveBrowser: View {
     private var list: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 7) {
+                Button {
+                    page = nil
+                    module.archiveLocation.pinnedOnly.toggle()
+                } label: {
+                    Image(systemName: module.archiveLocation.pinnedOnly ? "star.fill" : "star")
+                }.buttonStyle(.plain)
+                    .accessibilityLabel(module.archiveLocation.pinnedOnly ? "查看全部语音" : "只看收藏")
                 LibrarySearchGlyph()
                 LibrarySearchField(text: $module.archiveLocation.query, prompt: "搜索文字、历史修订或草稿",
                                    identifier: "voice-archive-search")
@@ -252,7 +265,7 @@ private struct VoiceArchiveBrowser: View {
                 }
             } else if let page {
                 if page.rows.isEmpty {
-                    ContentUnavailableView(query.isEmpty ? "还没有语音记录" : "没有匹配的语音", systemImage: "waveform",
+                    ContentUnavailableView(query.isEmpty && !module.archiveLocation.pinnedOnly ? "还没有语音记录" : "没有匹配的语音", systemImage: "waveform",
                         description: query.isEmpty ? Text("完成一次收音后，可以在这里查看文字和修订。") : nil)
                 } else {
                     ScrollView {
@@ -300,6 +313,11 @@ private struct VoiceArchiveBrowser: View {
                                             }
                                         }.contentShape(Rectangle())
                                     }.buttonStyle(.plain)
+                                    .contextMenu {
+                                        Button(item.paragraph.isPinned ? "取消收藏" : "收藏整段") {
+                                            Task { do { try await module.togglePin(item.id) } catch { failed = true } }
+                                        }
+                                    }
                                     .accessibilityIdentifier("voice-archive-row-" + String(item.id))
                                 }
                                 .id(item.id)
@@ -634,6 +652,8 @@ private struct VoiceArchiveFragment: View {
     @ViewState private var versions: [TranscriptRevision]?
     @ViewState private var draft: String?
     @ViewState private var draftGeneration = 0
+    @ViewState private var confirmAudioRemoval = false
+    @ViewState private var removalFailed = false
     @ViewState private var failed = false
 
     var body: some View {
@@ -652,6 +672,22 @@ private struct VoiceArchiveFragment: View {
                     .help(recording.displayedError ?? "重新识别这段录音")
                 }
             }.font(.caption).foregroundStyle(.secondary)
+            .contextMenu {
+                if recording.audioState == .available, !recording.isRecording {
+                    Button("仅删除此条原音…", role: .destructive) { confirmAudioRemoval = true }
+                        .disabled(!module.canPlayArchive || module.archivePlaybackParagraph != nil)
+                }
+            }
+            .confirmationDialog("仅删除此条原音？", isPresented: $confirmAudioRemoval) {
+                Button("删除原音", role: .destructive) {
+                    Task {
+                        do { try await module.removeAudioOnly(recording.id) }
+                        catch { removalFailed = true }
+                    }
+                }
+                Button("取消", role: .cancel) {}
+            } message: { Text("原音无法恢复。转写、修订和草稿将保留。") }
+            .alert("原音未能删除", isPresented: $removalFailed) { Button("好") {} }
             DisclosureGroup("文字修订", isExpanded: $expanded) {
                 if expanded {
                     VStack(alignment: .leading, spacing: 8) {

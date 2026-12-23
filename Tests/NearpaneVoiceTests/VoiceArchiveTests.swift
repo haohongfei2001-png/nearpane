@@ -276,6 +276,69 @@ import SaytileKit
         #expect(try await module.archiveParagraphText(paragraph.id) == "原文 100用户已修订")
     }
 
+    @Test func selectedTextBelongsToTheVisibleViewOnly() {
+        _ = NSApplication.shared
+        let panel = NSPanel(contentRect: NSRect(x: -5000, y: -5000, width: 240, height: 100),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        let selection = TranscriptSelection()
+        let view = TranscriptLine.TextView(frame: .zero)
+        panel.contentView = view
+        view.selection = selection
+        view.string = "🌧️只复制选区，保留其他文字"
+        view.setSelectedRange((view.string as NSString).range(of: "只复制选区"), affinity: .downstream, stillSelecting: false)
+        #expect(selection.text == "只复制选区")
+        panel.contentView = nil
+        #expect(selection.text == nil)
+    }
+
+    @Test func clearingOnlyHidesTextAndAudioRemovalKeepsDraftAndPin() async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in ScriptedInput(notify) })
+        try module.start()
+        await module.waitForTransition()
+        let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: 100))
+        let folder = store.audioDirectory.appendingPathComponent(row.id.uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(repeating: 0, count: 3200).write(to: folder.appendingPathComponent("0001.caf"))
+        try await store.registerAudioChunk(recordingID: row.id, relativePath: row.id.uuidString + "/0001.caf", frames: 1600)
+        let ticket = try await store.beginRecognition(recordingID: row.id)
+        _ = try await store.applyRecognition(ticket: ticket, text: "旧段", isFinal: true)
+        try await store.finishRecording(id: row.id)
+        try await store.saveDraft(recordingID: row.id, text: "保留草稿")
+        await module.refresh()
+        let id = try #require(module.boardParagraphs.first?.id)
+        try await module.togglePin(id)
+        do {
+            try await module.removeAudioOnly(row.id)
+            Issue.record("The running recognizer still owns the audio")
+        } catch StoreError.recordingActive {}
+        #expect(try await store.recording(id: row.id)?.audioState == .available)
+        try await store.finishRecognition(ticket: ticket)
+        try await module.removeAudioOnly(row.id)
+        #expect(try await store.recording(id: row.id)?.audioState == .deleted)
+        #expect(try await store.loadDraft(recordingID: row.id) == "保留草稿")
+        let pinned = try await module.archivePage(.latest, query: "", pinnedOnly: true)
+        #expect(pinned.rows.map(\.id) == [id])
+        #expect(pinned.rows.first?.preview == "旧段")
+        module.clearReadingSurface()
+        await module.refresh()
+        #expect(module.copiedParagraph(nil) == nil)
+        #expect(module.boardParagraphs.isEmpty)
+        let next = try await store.createRecording(createdAt: Date(timeIntervalSince1970: 102))
+        let second = try await store.beginRecognition(recordingID: next.id)
+        _ = try await store.applyRecognition(ticket: second, text: "新段", isFinal: true)
+        try await store.finishRecording(id: next.id)
+        await module.refresh()
+        #expect(module.copiedParagraph(nil) == "新段")
+        #expect(try await store.recording(id: row.id)?.text == "旧段")
+        module.stop()
+        await module.waitForTransition()
+    }
+
     @Test func clearingARefinedVoiceSearchRestoresTheOriginalPageOnlyOnce() {
         var location = VoiceArchiveLocation()
         location.move(to: .ending(at: 123))

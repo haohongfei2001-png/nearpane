@@ -367,12 +367,12 @@ public final class EmbeddedModules {
         } else {
             voice = VoiceModule(directory: support.appendingPathComponent("Voice", isDirectory: true),
                                 requireExistingPermissions: testSession != nil, allowAPISettings: candidate && installation == nil,
-                                allowManualInsertion: candidate && testSession == nil && installation == nil)
+                                allowManualInsertion: testSession == nil)
         }
         #else
         voice = VoiceModule(directory: support.appendingPathComponent("Voice", isDirectory: true),
                             requireExistingPermissions: testSession != nil, allowAPISettings: candidate && installation == nil,
-                            allowManualInsertion: candidate && testSession == nil && installation == nil)
+                            allowManualInsertion: testSession == nil)
         #endif
         #endif
     }

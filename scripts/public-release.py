@@ -770,6 +770,19 @@ def verify_host_voice_usage(metadata):
             "Missing or incorrect speech recognition notice in the public Host")
 
 
+def verify_voice_runtime(resources):
+    import runpy
+    files = runpy.run_path(str(ROOT / "scripts/prepare-saytile-runtime.py"))["FILES"]
+    for relative, digest in files.items():
+        item = resources.parent / relative
+        require(item.is_file() and not item.is_symlink() and sha(item) == digest,
+                "Incomplete local voice runtime: " + relative)
+        if not relative.startswith("Resources/"):
+            require(not relative.startswith("Helpers/") or os.access(item, os.X_OK), "Voice worker not executable")
+            cmd("/usr/bin/codesign", "--verify", "--strict", item)
+    require((resources / "LocalASRLicenses/mlx-swift.txt").is_file(), "Missing voice license")
+
+
 def verify_voice_resources(resources, metadata):
     for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription"):
         require(isinstance(metadata.get(key), str) and metadata[key].strip(), "Missing Saytile usage description")
@@ -806,6 +819,7 @@ def verify_app(app, *, distribution):
                    ("MediaRemote", "Riftlet_RiftletAdapters.bundle")),
             "A module payload remains embedded outside the official module manager")
     verify_voice_resources(resources, metadata)
+    verify_voice_runtime(resources)
     catalog = json.loads((resources / "OfficialModules.json").read_bytes())
     validate_catalog(catalog)
     pin = published_modules_pin()

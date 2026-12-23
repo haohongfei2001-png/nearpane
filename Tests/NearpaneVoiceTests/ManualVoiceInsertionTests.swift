@@ -109,6 +109,33 @@ import Testing
         return (module, field, dir)
     }
 
+    @Test func directBindingExcludesHistoryAndDoesNotReplayAfterFocusChange() async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let field = SelectedField()
+        let coordinator = NativeInputCoordinator(store: store, access: field)
+        let binding = VoiceDraftBinding(store: store, input: coordinator)
+        func finish(_ text: String) async throws {
+            let row = try await store.createRecording()
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecording(id: row.id)
+        }
+        try await finish("以前的草稿")
+        try await binding.bind {}
+        try await finish("新的句子")
+        await binding.publish()?.value
+        await binding.publish()?.value
+        #expect(field.sent == ["新的句子"])
+        field.observed?(.focusOrDocument)
+        try await finish("不应写入")
+        await binding.publish()?.value
+        #expect(!binding.isBound && field.sent == ["新的句子"])
+        await binding.stop()?.value
+        try await store.close()
+    }
+
     @Test func directGestureConfirmsSelectedRevisionsAndReleasesTarget() async throws {
         let (module, field, dir) = try await fixture()
         defer { try? FileManager.default.removeItem(at: dir) }
