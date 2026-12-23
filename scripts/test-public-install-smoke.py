@@ -137,19 +137,25 @@ class InstallationCandidateAdmission(unittest.TestCase):
         modules = [{"id": smoke.LYRICS, "enabled": True},
                    {"id": smoke.RIFTLET, "enabled": False},
                    {"id": smoke.NOTEBOOK, "enabled": True},
-                   {"id": smoke.FILES, "enabled": False},
                    {"id": smoke.TASKS, "enabled": False}]
-        smoke.validate_fresh_module_choices(modules)
-        for bad in (modules[:2], modules + [dict(modules[2])],
-                    [dict(entry, enabled=False) if entry["id"] == smoke.NOTEBOOK else entry
-                     for entry in modules],
-                    [dict(entry, enabled=True) if entry["id"] == smoke.FILES else entry
-                     for entry in modules],
-                    [dict(entry, enabled=True) if entry["id"] == smoke.TASKS else entry
-                     for entry in modules],
-                    modules + [{"id": "experimental.spaces", "enabled": True}]):
-            with self.assertRaises(ValueError):
-                smoke.validate_fresh_module_choices(bad)
+        for build, extra in ((136, smoke.FILES), (139, smoke.FILES), (140, None),
+                             (141, "com.holdsnow.nearpane.saytile")):
+            expected = modules + ([{"id": extra, "enabled": False}] if extra else [])
+            smoke.validate_fresh_module_choices(expected, str(build))
+            if build == int(smoke.BUILD):
+                smoke.validate_fresh_module_choices(expected)
+            for bad in (expected[:-1], expected + [dict(expected[2])],
+                        [dict(e, enabled=not e["enabled"]) if e["id"] == smoke.NOTEBOOK else e for e in expected],
+                        [dict(e, enabled=True) if e["id"] == smoke.TASKS else e for e in expected],
+                        expected + [{"id": "experimental.spaces", "enabled": False}],
+                        expected + [{"id": smoke.FILES, "enabled": False}],
+                        modules + [{"id": "com.holdsnow.nearpane.saytile", "enabled": True}],
+                        [dict(e, enabled=0) if e["id"] == smoke.TASKS else e for e in expected]):
+                with self.subTest(build=build, bad=bad), self.assertRaises(ValueError):
+                    smoke.validate_fresh_module_choices(bad, build)
+            if build >= 140:
+                with self.assertRaises(ValueError):
+                    smoke.validate_fresh_module_choices(modules + [{"id": smoke.FILES, "enabled": False}], build)
 
     def test_native_copy_proof_receives_the_same_fixed_version_and_build(self):
         driver = smoke.Smoke.__new__(smoke.Smoke)

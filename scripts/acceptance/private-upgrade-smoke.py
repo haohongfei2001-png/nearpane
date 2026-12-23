@@ -530,12 +530,22 @@ class Upgrade(install.Smoke):
 
     def notebook(self):
         if not self.node("notebook-editor-document"):
-            if not self.node("main-nav-library"):
-                # A normal reopen can reveal a menu-bar-only existing app, and
-                # does not replace it or alter its profile.
-                self.run("normal_reopen_main_window",["/usr/bin/open",self.app])
-            self.press("main-nav-library")
-            if not self.node("notebook-editor-document"):self.press("settings-nav-memoArchive")
+            archive = "settings-nav-memoArchive"
+            legacy = int(self.build) < 141
+            entry = "main-nav-library" if legacy else archive
+            # 141 exposes archives directly. Only leave settings when the
+            # archive itself is absent, as detail views also have a back button.
+            if not self.node(entry) and (legacy or not self.node("main-go-back")):
+                self.run("normal_reopen_main_window", ["/usr/bin/open", self.app])
+                until(lambda: self.node("notebook-editor-document") or self.node(entry)
+                      or (not legacy and self.node("main-go-back")), 8, "Main window did not reopen")
+            if not self.node("notebook-editor-document"):
+                if legacy:
+                    self.press(entry)
+                elif not self.node(archive) and self.node("main-go-back"):
+                    self.press("main-go-back")
+                if not self.node("notebook-editor-document"):
+                    self.press(archive)
         return until(lambda:self.node("notebook-editor-document"),8,"Notebook editor did not appear")
 
     def write_note(self):
