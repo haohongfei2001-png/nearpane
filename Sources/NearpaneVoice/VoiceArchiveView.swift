@@ -571,6 +571,7 @@ private struct VoiceArchiveDetail: View {
                         ForEach(members.entries) { entry in
                             VoiceArchiveFragment(module: module, recording: entry.recording,
                                                  timestamp: row.detailTimestamp(entry.recording.createdAt, seconds: true))
+                                .accessibilityElement(children: .contain)
                                 .accessibilityIdentifier("voice-archive-fragment-" + String(entry.position))
                             Divider()
                         }
@@ -642,6 +643,14 @@ private struct VoiceArchiveFragment: View {
             HStack {
                 Text(timestamp)
                 Text(state)
+                if recording.canRetryTranscription {
+                    Button("重新识别") {
+                        Task { await module.retry(recording.id) }
+                    }
+                    .disabled(!module.active || module.busy || module.changingRecognition)
+                    .accessibilityIdentifier("voice-archive-retry")
+                    .help(recording.displayedError ?? "重新识别这段录音")
+                }
             }.font(.caption).foregroundStyle(.secondary)
             DisclosureGroup("文字修订", isExpanded: $expanded) {
                 if expanded {

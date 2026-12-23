@@ -91,14 +91,15 @@ struct SurfaceGlassPalette {
 }
 
 struct SurfaceCardGeometry {
+    static let panelRadius = 24.0
     static func frame(in section: SurfaceRect, width: Double, settings: DisplaySettings = .init()) -> CGRect {
         CGRect(x: section.x, y: section.y, width: max(0, section.width), height: max(0, section.height))
     }
 
     static func radius(settings: DisplaySettings, width: Double, moduleID: String? = nil) -> Double {
         switch moduleID {
-        case BuiltinCatalog.voice: 20
-        case BuiltinCatalog.lyrics, BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.screenshots: 24
+        case BuiltinCatalog.voice, BuiltinCatalog.lyrics, BuiltinCatalog.memo,
+             BuiltinCatalog.tasks, BuiltinCatalog.screenshots: min(panelRadius, max(0, width / 2))
         case BuiltinCatalog.clock: 12
         default: 16
         }
@@ -163,8 +164,7 @@ enum SurfaceGlassRole: Equatable {
     // web alpha stops a second time would produce a nearly solid white slab.
     func stops(dark: Bool) -> [Double] {
         switch self {
-        case .controls: return dark ? [0.62, 0.37, 0.46] : [0.54, 0.24, 0.36]
-        case .reading: return dark ? [0.51, 0.72, 0.74, 0.55] : [0.49, 0.71, 0.78, 0.52]
+        case .controls, .reading: return dark ? [0.59, 0.56, 0.60] : [0.84, 0.76, 0.79]
         case .space: return [dark ? 0.24 : 0.18]
         case .tool: return [0.58]
         }
@@ -255,21 +255,16 @@ struct SurfaceGlassRendering: View {
         let appearance = SurfaceGlassAppearance(settings: settings, role: role, dark: dark, opaque: reduceTransparency)
         let refined = role == .controls || role == .reading
         let edgeStrength = reduceTransparency ? 1 : appearance.materialOpacity
-        let shape = RoundedRectangle(cornerRadius: radius, style: role == .controls ? .circular : .continuous)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         let edge = Color.primary.opacity((dark ? 0.15 : 0.075) * edgeStrength)
         ZStack {
             if appearance.materialOpacity > 0 {
-                SurfaceCardMaterial(radius: radius, opacity: appearance.materialOpacity * (refined && !dark ? 0.68 : 1),
+                SurfaceCardMaterial(radius: radius, opacity: appearance.materialOpacity,
                                     material: refined ? .popover : .underWindowBackground)
             }
             if appearance.washes.count > 1 {
-                // A single even veil, keeping the user's transparency endpoints intact.
-                let alpha = appearance.washes.reduce(0, +) / Double(appearance.washes.count)
-                let veil = dark ? appearance.tint : Color(red: 0.986, green: 0.99, blue: 1)
-                // The controls have a thinner base wash. Equalize the two
-                // surfaces on colored desktops without adding a glossy rim.
-                let diffusion = role == .controls ? 0.68 : 0.56
-                shape.fill(veil.opacity(dark ? alpha : alpha + (1 - alpha) * diffusion * edgeStrength))
+                shape.fill(LinearGradient(colors: appearance.washes.map { appearance.tint.opacity($0) },
+                                          startPoint: .topLeading, endPoint: .bottomTrailing))
             } else {
                 shape.fill(appearance.tint.opacity(appearance.opacity))
             }
@@ -291,7 +286,7 @@ struct SurfaceGlassRendering: View {
 extension View {
     func surfaceCard(width: Double, settings: DisplaySettings, moduleID: String? = nil) -> some View {
         self.background {
-            let reading = moduleID == BuiltinCatalog.memo || moduleID == BuiltinCatalog.tasks
+            let reading = moduleID == BuiltinCatalog.voice || moduleID == BuiltinCatalog.memo || moduleID == BuiltinCatalog.tasks
                 || moduleID == BuiltinCatalog.lyrics || moduleID == BuiltinCatalog.screenshots
             SurfaceGlass(radius: SurfaceCardGeometry.radius(settings: settings, width: width, moduleID: moduleID),
                          settings: settings.glass, role: reading ? .reading : .tool)

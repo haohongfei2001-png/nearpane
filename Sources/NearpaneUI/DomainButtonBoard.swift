@@ -142,7 +142,7 @@ private struct DomainButtons: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { SurfaceGlass(radius: 33, settings: settings.glass, role: .controls) }
+        .background { SurfaceGlass(radius: SurfaceCardGeometry.panelRadius, settings: settings.glass, role: .controls) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(overflow ? "全部功能按钮" : "功能按钮板")
         .background {

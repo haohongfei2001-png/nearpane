@@ -46,6 +46,9 @@ public struct VoiceInputSettings: View {
             Section("本机输入") {
                 LabeledContent("麦克风权限", value: permissionLabel)
                 LabeledContent("输入设备", value: route.label)
+                if let notice = module.draftSaveIssue ?? module.issue ?? module.insertionNotice {
+                    Text(notice).foregroundStyle(.secondary)
+                }
                 Text(availability?.message ?? "正在检查本机中文识别资源…")
                 if let availability, availability.supported && !availability.installed {
                     Button(preparing ? "正在准备…" : "准备本机中文识别资源") {

@@ -440,6 +440,118 @@ struct SidebarVisualV2RenderTests {
         #expect(voice.capture == .paused && input?.pauseCount == 1)
     }
 
+    @Test func voiceArchiveCanRetryAnAudioOnlyFragmentWithoutOpeningTheMicrophone() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        var input: V2RenderVoiceInput?
+        let voice = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            let device = V2RenderVoiceInput(changed)
+            input = device
+            return device
+        })
+        try voice.start()
+        await voice.waitForTransition()
+        defer { voice.stop() }
+        let row = try await store.createRecording()
+        let directory = store.audioDirectory.appendingPathComponent(row.id.uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let path = row.id.uuidString + "/0001.caf"
+        try Data(repeating: 0, count: 3200).write(to: store.audioDirectory.appendingPathComponent(path))
+        try await store.registerAudioChunk(recordingID: row.id, relativePath: path, frames: 1600)
+        let ticket = try await store.beginRecognition(recordingID: row.id)
+        try await store.finishRecording(id: row.id)
+        try await store.failRecognition(ticket: ticket, message: "RecogRejected")
+        await voice.refresh()
+        #expect(voice.boardParagraphs.isEmpty && voice.copiedParagraph(nil) == nil)
+        let page = try await voice.archivePage(.latest, query: "")
+        let paragraph = try #require(page.rows.first)
+        voice.archiveLocation.select(paragraph.id, in: page)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let browser = VoiceArchiveView(module: voice, pasteboard: board, openSettings: {})
+        let (window, _) = try await mounted(browser, size: CGSize(width: 510, height: 460), publishAccessibility: true)
+        defer { window.close() }
+        let key = "voice-archive-retry"
+        let nodes = try await accessibility(in: window, requiring: [key])
+        let retry = try #require(nodes.first { $0.accessibilityIdentifier() == key },
+                                 "Available controls: \(nodes.compactMap { $0.accessibilityIdentifier() })")
+        #expect(input == nil)
+        try #require(retry.accessibilityPerformPress())
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while input?.retried == nil && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(input?.retried == row.id && voice.capture == .paused)
+    }
+
+    @Test func voiceSilentHistoryAndFullscreenLeaveTheReadingSurfaceUnchanged() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("voice-history-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        let voice = VoiceModule(openStore: { store }, makeInput: { _, changed in V2RenderVoiceInput(changed) })
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.memo, BuiltinCatalog.screenshots, BuiltinCatalog.tasks]
+        var config = HostConfiguration()
+        config.modules = ids.map { ModulePreference(id: $0, enabled: true) }
+        config.showsDotShortcut = false
+        let host = HostSession(store: MemoryConfigurationStore(config), provider: UnavailableDesktopProvider(),
+            includeSampleModules: false, coreFactories: [BuiltinCatalog.voice: { voice }], publicRelease: true)
+        await host.start()
+        defer { host.stop() }
+        await voice.waitForTransition()
+        let sample = "周五下班前去取照片。下次去海边，记得带上那台旧相机。"
+        let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: 1))
+        let ticket = try await store.beginRecognition(recordingID: row.id)
+        _ = try await store.applyRecognition(ticket: ticket, text: sample, isFinal: true)
+        try await store.finishRecording(id: row.id)
+        await voice.refresh()
+        let selection = DualSurfaceSelection()
+        selection.selectManually(BuiltinCatalog.voice, favoriteIDs: Set(ids))
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        for dark in [false, true] {
+            let panel = HStack(alignment: .top, spacing: 8) {
+                VoiceSurface(voice, pasteboard: board, settings: .init())
+                    .frame(width: 256, height: 207)
+                    .surfaceCard(width: 256, settings: .init(), moduleID: BuiltinCatalog.voice)
+                DomainButtonBoard(host: host, selection: selection, preferences: config.modules,
+                    edge: .right, thickness: 72, settings: .init(), modules: nil, captureSessionActive: false)
+                    .frame(width: 72, height: 264)
+            }.padding(12)
+            let (window, surface) = try await mounted(panel, size: CGSize(width: 360, height: 288),
+                                                       dark: dark, publishAccessibility: true)
+            defer { window.close() }
+            let name = dark ? "Voice-History-Dark" : "Voice-History-Light"
+            let before = try bitmap(surface, name: name + "-before")
+            for t in [180, 186] {
+                let time = Double(t + (dark ? 360 : 0))
+                let failed = try await store.createRecording(createdAt: Date(timeIntervalSince1970: time))
+                let directory = store.audioDirectory.appendingPathComponent(failed.id.uuidString)
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                let path = failed.id.uuidString + "/0001.caf"
+                try Data(repeating: 0, count: 3200).write(to: store.audioDirectory.appendingPathComponent(path))
+                try await store.registerAudioChunk(recordingID: failed.id, relativePath: path, frames: 1600)
+                let attempt = try await store.beginRecognition(recordingID: failed.id)
+                try await store.finishRecording(id: failed.id)
+                try await store.failRecognition(ticket: attempt, message: "RecogRejected")
+            }
+            await voice.toggle(requestPermission: false)
+            await voice.interruptForHost(.fullscreen)?.value
+            await voice.refresh()
+            #expect(voice.issue != nil && !voice.isListening)
+            #expect(voice.rows.filter(\.canRetryTranscription).count == (dark ? 4 : 2))
+            try await Task.sleep(for: .milliseconds(250))
+            surface.layoutSubtreeIfNeeded()
+            let after = try bitmap(surface, name: name)
+            #expect(before.representation(using: .png, properties: [:]) == after.representation(using: .png, properties: [:]))
+            let nodes = try await accessibility(in: window, requiring: ["voice-copy", "voice-capture-toggle"])
+            let copy = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-copy" })
+            board.clearContents()
+            #expect(copy.accessibilityPerformPress())
+            #expect(board.string(forType: .string) == sample)
+        }
+    }
+
     @Test func voiceTargetsStayAlignedAndUnclippedWhenStowedOrExpanded() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-v2-voice-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -753,10 +865,11 @@ struct SidebarVisualV2RenderTests {
 @MainActor private final class V2RenderVoiceInput: VoiceInput {
     let changed: (CaptureState, Float, String?) -> Void
     private(set) var pauseCount = 0
+    private(set) var retried: UUID?
     init(_ changed: @escaping (CaptureState, Float, String?) -> Void) { self.changed = changed }
     func start(requestPermission: Bool) async throws { changed(.listening, 0, nil) }
     func pause() async { pauseCount += 1; changed(.paused, 0, nil) }
-    func retry(_ id: UUID) async throws {}
+    func retry(_ id: UUID) async throws { retried = id }
     func playArchive(_ members: [UUID], id: UUID, ended: @escaping () -> Void) async throws {}
     func stopArchivePlayback() {}
     func revokeCloud() {}

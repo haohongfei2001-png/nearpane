@@ -49,21 +49,6 @@ public struct VoiceSurface: View {
         }
     }
 
-    private var microphonePermissionButton: some View {
-        Button {
-            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
-                NSWorkspace.shared.open(url)
-            }
-        } label: {
-            Text("麦克风不可用").font(.system(size: 11)).lineLimit(1)
-                .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("打开麦克风权限设置")
-        .help("打开麦克风权限设置")
-    }
-
     static func captureButtonSize(in size: CGSize, settings: DisplaySettings) -> CGSize {
         // Old per-element point/percentage overrides are retired. Reflow the
         // transcript within its board; never stretch or shrink a capture target.
@@ -98,16 +83,6 @@ public struct VoiceSurface: View {
                     ScrollViewReader { proxy in
                         ScrollView {
                             VStack(alignment: .leading, spacing: size.height >= 160 ? 10 : 2) {
-                                if module.boardParagraphs.isEmpty && module.issue == nil && !module.microphoneDenied {
-                                    Text(module.isListening ? "正在听…" : "点右下角，开始说话")
-                                        .font(.system(size: 13)).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
-                                }
-                                if module.hasEarlier {
-                                    Button("较早文字") {
-                                        followsTail = false
-                                        Task { await module.loadEarlier() }
-                                    }.font(.caption2)
-                                }
                                 ForEach(module.boardParagraphs) { paragraph in
                                     if !paragraph.text.isEmpty {
                                         TranscriptLine(text: paragraph.text, fontSize: fontSize,
@@ -132,19 +107,26 @@ public struct VoiceSurface: View {
                                             }
                                             .id(paragraph.id)
                                     }
-                                    ForEach(paragraph.retries) { row in
-                                        retryControl(row)
-                                    }
                                 }
                                 Color.clear.frame(height: 1).id("voice-tail")
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .onScrollPhaseChange { _, phase, context in
+                        .scrollIndicators(.hidden)
+                        .accessibilityActions {
+                            if module.hasEarlier {
+                                Button("较早文字") { loadPreviousPage(proxy) }
+                            }
+                        }
+                        .onScrollPhaseChange { previous, phase, context in
                             if phase == .interacting { followsTail = false }
                             if phase == .idle {
                                 let geometry = context.geometry
                                 followsTail = geometry.visibleRect.maxY >= geometry.contentSize.height - 6
                                 if followsTail { selectedParagraph = nil }
+                                if (previous == .interacting || previous == .decelerating),
+                                   geometry.visibleRect.minY <= 1, !followsTail, module.hasEarlier {
+                                    loadPreviousPage(proxy)
+                                }
                             }
                         }
                         .onChange(of: module.boardParagraphs.last, initial: true) { _, _ in
@@ -156,23 +138,7 @@ public struct VoiceSurface: View {
                                 self.selectedParagraph = nil
                             }
                         }
-                        .overlay(alignment: .bottomTrailing) {
-                            if !followsTail {
-                                Button {
-                                    followsTail = true; selectedParagraph = nil
-                                    proxy.scrollTo("voice-tail", anchor: .bottom)
-                                } label: { Image(systemName: "arrow.down.circle.fill").symbolRenderingMode(.hierarchical) }
-                                .buttonStyle(.plain).accessibilityLabel("回到最新一段")
-                            }
-                        }
                     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                }
-                if module.microphoneDenied {
-                    // Permission guidance shares the same board as saved text.
-                    microphonePermissionButton
-                } else if let issue = module.draftSaveIssue ?? module.issue ?? module.insertionNotice {
-                    Text(issue).font(.caption2).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
-                        .lineLimit(2).help(issue)
                 }
             }
             .padding(.horizontal, size.width >= 200 ? 17 : VoiceControlMetrics.transcriptSide)
@@ -190,6 +156,16 @@ public struct VoiceSurface: View {
         .padding(.bottom, size.height >= 160 ? 14 : VoiceControlMetrics.bottom)
     }
 
+    private func loadPreviousPage(_ proxy: ScrollViewProxy) {
+        guard let anchor = module.boardParagraphs.first?.id, module.hasEarlier else { return }
+        followsTail = false
+        Task {
+            await module.loadEarlier()
+            guard !followsTail, editing == nil, module.boardParagraphs.first?.id != anchor else { return }
+            proxy.scrollTo(anchor, anchor: .top)
+        }
+    }
+
     private func beginEdit(_ paragraph: BoardParagraph, offset: Int, window: NSWindow?) {
         guard let owner = paragraph.member(at: offset) else { return }
         selectedParagraph = paragraph.id
@@ -204,26 +180,6 @@ public struct VoiceSurface: View {
             draft = text
             editing = owner
         }
-    }
-
-    private func retryControl(_ row: Recording) -> some View {
-        let time = row.createdAt.formatted(Date.FormatStyle(date: .omitted, time: .standard, locale: Locale(identifier: "en_GB")))
-        return Button {
-            Task { await module.retry(row.id) }
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "arrow.clockwise")
-                Text("重试识别")
-                Text(time).monospacedDigit().foregroundStyle(.secondary)
-            }
-            .font(.caption)
-            .frame(minHeight: 26)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!module.active || module.busy || module.changingRecognition)
-        .accessibilityLabel("重试识别，" + row.createdAt.formatted(date: .abbreviated, time: .standard))
-        .help(row.displayedError ?? "重新识别这段录音")
     }
 
     private var copyControl: some View {
@@ -250,7 +206,7 @@ public struct VoiceSurface: View {
         .disabled(editing == nil && selectedParagraph == nil && (module.boardParagraphs.last?.text.isEmpty ?? true))
         .accessibilityIdentifier("voice-copy")
         .accessibilityLabel(copied ? "整段已复制" : "复制完整自然段")
-        .help(copied ? "整段已复制" : "复制完整自然段")
+        .accessibilityHint(module.draftSaveIssue ?? module.insertionNotice ?? "")
         .task(id: copySequence) {
             guard copied else { return }
             try? await Task.sleep(for: .milliseconds(1100))
@@ -260,7 +216,17 @@ public struct VoiceSurface: View {
 
     private var captureControl: some View {
         let size = Self.captureButtonSize(in: .zero, settings: settings)
-        return Button { Task { await module.toggle() } } label: {
+        let permission = !module.capture.isRunning && module.microphoneDenied
+        let title = permission ? "打开麦克风权限设置" : (module.capture.isRunning ? "暂停收音" : "开始或恢复收音")
+        return Button {
+            if !module.capture.isRunning && module.microphoneDenied {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
+                    NSWorkspace.shared.open(url)
+                }
+            } else {
+                Task { await module.toggle() }
+            }
+        } label: {
             VoiceCaptureGlyph(presentation: module.control)
                 .frame(width: size.width, height: size.height)
                 .contentShape(Rectangle())
@@ -269,10 +235,10 @@ public struct VoiceSurface: View {
         .tint(.saytileInk)
         .focused($captureFocused)
         .disabled(module.busy || !module.active)
-        .help(module.capture.isRunning ? "暂停收音" : "开始或恢复收音")
         .accessibilityIdentifier("voice-capture-toggle")
-        .accessibilityLabel(module.capture.isRunning ? "暂停收音" : "开始或恢复收音")
+        .accessibilityLabel(title)
         .accessibilityValue(module.captureStatus)
+        .accessibilityHint(module.issue ?? "")
     }
 
     func copy(_ text: String, to pasteboard: NSPasteboard) -> Bool {

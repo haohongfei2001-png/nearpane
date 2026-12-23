@@ -200,7 +200,7 @@ public final class VoiceModule: HostModule {
     private var editingBoardSurfaces = Set<UUID>()
     public var isEditingOnBoard: Bool { !editingBoardSurfaces.isEmpty }
     public var sidebarMinimumHeight: Double {
-        isEditingOnBoard || microphoneDenied || issue != nil || insertionNotice != nil ? 144 : 80
+        isEditingOnBoard ? 144 : 80
     }
     func setBoardEditing(_ editing: Bool, surface: UUID) {
         if editing { editingBoardSurfaces.insert(surface) }
@@ -220,7 +220,8 @@ public final class VoiceModule: HostModule {
 
     /// Only activity flags enter the app updater. Audio and transcript stay in the domain.
     public var updateRequiresVoiceToFinish: Bool {
-        if busy || changingRecognition || inserting || archivePlaybackParagraph != nil { return true }
+        if busy || changingRecognition || inserting || archivePlaybackParagraph != nil
+            || archiveRetry?.recognitionState == .running { return true }
         switch capture {
         case .starting, .listening, .speaking: return true
         case .paused, .interrupted:
@@ -229,11 +230,13 @@ public final class VoiceModule: HostModule {
     }
     private(set) var control = PanelCapturePresentation(.paused, 0)
     private(set) var rows: [Recording] = []
+    // An explicit archive retry may be outside both current windows.
+    private var archiveRetry: Recording?
     private(set) var boardParagraphs: [BoardParagraph] = []
     public var isListening: Bool { capture == .speaking || capture == .listening }
     public var latestPreview: String {
         guard let last = boardParagraphs.last else { return "点收音键开始说话" }
-        return last.text.isEmpty ? "有录音待重新识别" : String(last.text.suffix(160))
+        return String(last.text.suffix(160))
     }
 
     // A device can be armed before first PCM or while waiting for a reconnect.
@@ -408,7 +411,7 @@ public final class VoiceModule: HostModule {
         let closingGeneration = generation
         let previous = transition, oldInput = input, oldStore = store, writes = draftWrite
         input = nil; store = nil; audioRecoveryReady = false; rows = []; boardParagraphs = []; capture = .paused; control = .init(.paused, 0)
-        busy = false; hasEarlier = false; issue = nil; limit = 60
+        busy = false; hasEarlier = false; issue = nil; limit = 60; archiveRetry = nil
         transition = Task {
             await previous?.value
             await endingInsertion?.value
@@ -539,7 +542,8 @@ public final class VoiceModule: HostModule {
                 quietReads += 1
                 // Allow the last revision to land, then sleep until actual voice activity.
                 // A permanently queued failure does not keep polling an idle database indefinitely.
-                if quietReads >= 3 && !rows.contains(where: { $0.recognitionState == .running || $0.recognitionState == .queued }) { break }
+                if quietReads >= 3 && archiveRetry?.recognitionState != .running &&
+                    archiveRetry?.recognitionState != .queued && !rows.contains(where: { $0.recognitionState == .running || $0.recognitionState == .queued }) { break }
                 if quietReads >= 28 { break }
             }
         }
@@ -647,22 +651,34 @@ public final class VoiceModule: HostModule {
         let request = refreshID
         do {
             let requested = limit
-            let (entries, older) = try await withPanelRead { store in
-                var page = try await store.timelinePage(.latest)
+            let tracked = archiveRetry
+            let (entries, older, ordered, retry) = try await withPanelRead { store in
+                // Saytile pages by *text* for reading. Audio-only fragments still
+                // participate in capture, archive, recovery and update safety.
+                var page = try await store.panelTimeline(.latest).page
                 var batches = [page.entries]
                 var count = page.entries.count
                 while count < requested, page.hasOlder, let first = page.entries.first {
                     try Task.checkCancellation()
-                    page = try await store.timelinePage(.ending(at: first.position - 1))
+                    page = try await store.panelTimeline(.ending(at: first.position - 1)).page
                     batches.append(page.entries)
                     count += page.entries.count
                 }
-                return (Array(batches.reversed().joined().suffix(requested)), page.hasOlder || count > requested)
+                let text = Array(batches.reversed().joined().suffix(requested))
+                let recent = try await store.timelinePage(.latest).entries.suffix(60)
+                let start = recent.first?.position ?? Int64.max
+                let rows = (text.prefix { $0.position < start } + recent).map(\.recording)
+                var retry: Recording?
+                if let tracked { retry = try await store.recording(id: tracked.id) }
+                return (text, page.hasOlder || count > requested, rows, retry)
             }
             guard active, generation == epoch, refreshID == request else { return }
-            let ordered = entries.map(\.recording)
             let paragraphs = BoardParagraph.group(entries)
-            if rows != ordered || boardParagraphs != paragraphs {
+            let retryChanged = retry != tracked
+            if retryChanged {
+                archiveRetry = retry?.recognitionState == .running || retry?.recognitionState == .queued ? retry : nil
+            }
+            if rows != ordered || boardParagraphs != paragraphs || retryChanged {
                 rows = ordered
                 boardParagraphs = paragraphs
                 archiveRevision += 1
@@ -674,7 +690,7 @@ public final class VoiceModule: HostModule {
     /// The gesture captures both the visible revisions and its foreground field before any await.
     @discardableResult func insertDisplayedText() -> Task<Void, Never>? {
         guard active, !inserting, let store, let makeManualInput else { return nil }
-        let visible = rows.filter { !$0.text.isEmpty }
+        let visible = boardParagraphs.flatMap { $0.document.entries.map { $0.value.recording } }
         let revisions = visible.compactMap { row in row.preferredRevisionID.map { (row.id, $0, row.text) } }
         guard !revisions.isEmpty, revisions.count == visible.count else { return nil }
         let action: NearpaneManualInsertion
@@ -741,8 +757,7 @@ public final class VoiceModule: HostModule {
     }
 
     func retry(_ id: UUID) async {
-        guard active, !busy, !changingRecognition,
-              rows.contains(where: { $0.id == id && $0.canRetryTranscription }) else { return }
+        guard active, !busy, !changingRecognition else { return }
         if recognitionProfile?.enabled == true, capture == .speaking || capture == .starting {
             issue = "请等待本次讲话结束后重试。"
             return
@@ -751,14 +766,15 @@ public final class VoiceModule: HostModule {
         let epoch = generation
         defer { if epoch == generation { busy = false } }
         do {
-            // Re-read before constructing an audio controller. Recovery or cleanup
-            // can invalidate a row between rendering the board and pressing retry.
-            let ready = try await withPanelRead { store in
-                guard let current = try await store.recording(id: id), current.canRetryTranscription else { return false }
-                return try await Self.audioReady(id, store: store)
+            // Archive details can be older than the sidebar. Revalidate the
+            // selected UUID and every audio chunk before constructing input.
+            let source: Recording? = try await withPanelRead { store in
+                guard let current = try await store.recording(id: id), current.canRetryTranscription,
+                      try await Self.audioReady(id, store: store) else { return nil }
+                return current
             }
             guard active, epoch == generation else { return }
-            guard ready else {
+            guard let source else {
                 issue = "录音状态已变化或原音不可读，未重试。"
                 await refresh()
                 return
@@ -767,6 +783,8 @@ public final class VoiceModule: HostModule {
             let device = try currentInput()
             try await device.retry(id)
             guard active, epoch == generation else { return }
+            archiveRetry = source
+            archiveRevision += 1
             trackRevisions(); await refresh()
         } catch { if epoch == generation { issue = error.localizedDescription } }
     }

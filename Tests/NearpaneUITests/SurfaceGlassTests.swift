@@ -43,17 +43,17 @@ import NearpaneCore
         #expect(tiny.width == 2 && tiny.height == 2)
     }
 
-    @Test func eachMatureModuleKeepsItsDesignedCornerInsteadOfAnArbitraryOverride() {
+    @Test func pairedPanelsShareOneCornerAndIgnoreRetiredOverrides() {
         var settings = DisplaySettings()
         settings.measures[.cornerRadius] = Measure(44)
-        for (id, expected) in [(BuiltinCatalog.voice, 20.0), (BuiltinCatalog.screenshots, 24),
+        for (id, expected) in [(BuiltinCatalog.voice, 24.0), (BuiltinCatalog.screenshots, 24),
                                (BuiltinCatalog.lyrics, 24), (BuiltinCatalog.memo, 24), (BuiltinCatalog.tasks, 24), (BuiltinCatalog.clock, 12)] {
             #expect(SurfaceCardGeometry.radius(settings: settings, width: 240, moduleID: id) == expected)
         }
         #expect(SurfaceCardGeometry.shellRadius(settings: settings, size: CGSize(width: 240, height: 960)) == 0)
     }
 
-    @Test func sharedTransparencyPreservesLighterSpacesAndOpaqueAccessibility() {
+    @Test func pairedPanelsShareMaterialAndPreserveLighterSpacesAndOpaqueAccessibility() {
         for dark in [false, true] {
             let tool = SurfaceGlassAppearance(settings: .init(), role: .tool, dark: dark, opaque: false)
             let space = SurfaceGlassAppearance(settings: .init(), role: .space, dark: dark, opaque: false)
@@ -67,8 +67,9 @@ import NearpaneCore
             #expect(abs(lightSpace.opacity / space.opacity - 0.5) < 0.00001)
             let control = SurfaceGlassAppearance(settings: .init(), role: .controls, dark: dark, opaque: false)
             let reading = SurfaceGlassAppearance(settings: .init(), role: .reading, dark: dark, opaque: false)
-            #expect(control.washes.count == 3 && reading.washes.count == 4)
-            #expect(reading.washes[1] > control.washes[1])
+            #expect(control.washes.count == 3 && control.washes == reading.washes)
+            #expect(control.materialOpacity == reading.materialOpacity)
+            #expect(SurfaceCardGeometry.panelRadius == SurfaceCardGeometry.radius(settings: .init(), width: 240, moduleID: BuiltinCatalog.voice))
             for role in [SurfaceGlassRole.tool, .space, .controls, .reading] {
                 let opaque = SurfaceGlassAppearance(settings: settings, role: role, dark: dark, opaque: true)
                 #expect(opaque.opacity == 1 && opaque.materialOpacity == 0)

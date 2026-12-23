@@ -74,7 +74,7 @@ struct VoiceTests {
         module.setBoardEditing(false, surface: editor)
         #expect(module.panelIsCompact && module.capture == .paused)
         // A denied microphone may retain room for its actual permission action.
-        #expect(module.sidebarMinimumHeight == (module.microphoneDenied ? 144 : 80))
+        #expect(module.sidebarMinimumHeight == 80)
     }
 
     func directory() -> URL {

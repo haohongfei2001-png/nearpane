@@ -24,12 +24,6 @@ struct BoardParagraph: Identifiable, Equatable {
     let id: Int64
     let document: PanelTimelineDocument<BoardEntry>
     var text: String { document.text }
-    var retries: [Recording] {
-        document.entries.compactMap { entry in
-            let row = entry.value.recording
-            return row.canRetryTranscription ? row : nil
-        }
-    }
     var last: Int64? { document.lastPosition }
     func member(at offset: Int) -> BoardEntry? {
         document.spans.first(where: { NSMaxRange($0.range) > offset })?.entry
@@ -42,7 +36,7 @@ struct BoardParagraph: Identifiable, Equatable {
             let members = rest.prefix { $0.paragraphID == head.paragraphID }
             let doc = PanelTimelineDocument(entries: members.map(BoardEntry.init))
             let paragraph = Self(id: head.paragraphID, document: doc)
-            if !doc.text.isEmpty || !paragraph.retries.isEmpty { result.append(paragraph) }
+            if !doc.text.isEmpty { result.append(paragraph) }
             rest = rest.dropFirst(members.count)
         }
         return result
