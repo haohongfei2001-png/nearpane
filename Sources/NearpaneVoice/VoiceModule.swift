@@ -228,6 +228,9 @@ public final class VoiceModule: HostModule {
     @ObservationIgnored public var openingFailed: (() -> Void)?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var refreshID = 0
+    // A newer read in flight is not a published snapshot. Let the first
+    // completed read publish, but never overwrite a newer result or a clear.
+    @ObservationIgnored private var publishedRefresh = 0
     private var limit = 60
     private var hiddenThrough: Int64 = 0
     private var lastSeenPosition: Int64 = 0
@@ -239,6 +242,7 @@ public final class VoiceModule: HostModule {
         hasEarlier = false
         limit = 60
         refreshID += 1
+        publishedRefresh = refreshID
     }
 
     func togglePin(_ id: Int64) async throws {
@@ -305,6 +309,9 @@ public final class VoiceModule: HostModule {
     // An explicit archive retry may be outside both current windows.
     private var archiveRetry: Recording?
     private(set) var boardParagraphs: [BoardParagraph] = []
+    public var needsLocalSetup: Bool {
+        active && recognitionProfile?.enabled != true && localModels?.needsSetup == true
+    }
     public var isListening: Bool { capture == .speaking || capture == .listening }
     public var latestPreview: String {
         guard let last = boardParagraphs.last else { return "点收音键开始说话" }
@@ -436,6 +443,9 @@ public final class VoiceModule: HostModule {
             issue = "原音恢复尚未完成，可在语音档案中查看已保存的文字。"
         }
         await refresh()
+        guard active, generation == epoch, recognitionProfile?.enabled != true else { return }
+        // Only inspect installed resources. No download, input or TCC request.
+        _ = await localModels?.resolve()
     }
 
     private func open() throws {
@@ -758,7 +768,8 @@ public final class VoiceModule: HostModule {
                 if let tracked { retry = try await store.recording(id: tracked.id) }
                 return (text, page.hasOlder || count > requested, rows, retry, recent.last?.position ?? 0)
             }
-            guard active, generation == epoch, refreshID == request else { return }
+            guard active, generation == epoch, request > publishedRefresh else { return }
+            publishedRefresh = request
             lastSeenPosition = max(lastSeenPosition, tail)
             let readable = entries.filter { $0.position > hiddenThrough }
             let paragraphs = BoardParagraph.group(readable)
@@ -774,7 +785,11 @@ public final class VoiceModule: HostModule {
             }
             hasEarlier = older && readable.count == entries.count
             draftBinding?.publish()
-        } catch { if generation == epoch { issue = "暂时无法读取文字；保留上次内容。" } }
+        } catch is CancellationError {
+            return
+        } catch {
+            if generation == epoch, request > publishedRefresh { issue = "暂时无法读取文字，请稍后再试。" }
+        }
     }
     /// The gesture captures both the visible revisions and its foreground field before any await.
     @discardableResult func insertDisplayedText() -> Task<Void, Never>? {

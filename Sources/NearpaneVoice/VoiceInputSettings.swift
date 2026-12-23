@@ -32,32 +32,45 @@ public struct VoiceInputSettings: View {
                     if profile.needsCleanup {
                         Button(profile.enabled ? "切回本机并清除 API 密钥" : "清除 API 授权") {
                             Task {
-                                do { try await module.disableAPI(); error = nil }
+                                do { try await module.disableAPI(); error = nil; await refresh() }
                                 catch { self.error = error.localizedDescription }
                             }
                         }.disabled(module.changingRecognition)
                     } else if editingAPI {
                         apiForm
                     } else {
-                        Button("配置 API 识别…") { editingAPI = true; error = nil }
+                        Button("使用在线识别…") { editingAPI = true; error = nil }
                     }
                 }
             }
             if let models = module.localModels, module.recognitionProfile?.enabled != true {
                 Section("本机识别") {
-                    Picker("模型", selection: Binding(get: { models.requested }, set: { choice in
-                        models.requested = choice
-                        Task { _ = await models.resolve(inventory: true) }
-                    })) {
-                        Text("自动").tag(Optional<LocalASRID>.none)
-                        ForEach(LocalASRID.consumer.filter { models.available.contains($0) || models.requested == $0 },
-                                id: \.rawValue) { id in Text(id.title).tag(Optional(id)) }
-                    }.disabled(module.isListening || module.busy || models.preparing)
-                    LabeledContent("下次收音", value: models.current?.title ?? "尚未就绪")
-                    if !models.available.contains(.qwen) {
-                        Button(models.preparing ? "准备中…" : "准备 Qwen 0.6B（约 713 MB）") {
-                            Task { await models.prepare(.qwen) }
-                        }.disabled(models.preparing)
+                    LabeledContent("识别状态", value: models.needsSetup ? "需要准备" : models.checked ? "已就绪" : "检查中…")
+                    if models.needsSetup { prepareLocal(models) }
+                    DisclosureGroup("模型选择") {
+                        Picker("模型", selection: Binding(get: { models.requested }, set: { choice in
+                            models.requested = choice
+                            Task { _ = await models.resolve(inventory: true) }
+                        })) {
+                            Text("自动").tag(Optional<LocalASRID>.none)
+                            ForEach(LocalASRID.consumer.filter { models.available.contains($0) || models.requested == $0 },
+                                    id: \.rawValue) { id in Text(id.title).tag(Optional(id)) }
+                        }.disabled(module.isListening || module.busy || models.preparing)
+                        if let choice = models.current { LabeledContent("当前模型", value: choice.title) }
+                        if models.checked, !models.needsSetup, !models.available.contains(.qwen) { prepareLocal(models) }
+                        if let availability, availability.supported && !availability.installed {
+                            Button(preparing ? "正在准备…" : "准备 Apple 中文识别资源") {
+                                guard !preparing else { return }
+                                preparing = true
+                                error = nil
+                                Task {
+                                    do { try await AppleSpeechService.prepare() }
+                                    catch { self.error = error.localizedDescription }
+                                    await refresh()
+                                    preparing = false
+                                }
+                            }.disabled(preparing)
+                        }
                     }
                     if let failure = models.failure { Text(failure).foregroundStyle(.secondary) }
                 }
@@ -68,21 +81,8 @@ public struct VoiceInputSettings: View {
                 if let notice = module.draftSaveIssue ?? module.issue ?? module.insertionNotice {
                     Text(notice).foregroundStyle(.secondary)
                 }
-                if module.localModels?.current == nil || module.localModels?.current == .apple {
+                if module.recognitionProfile?.enabled != true && (module.localModels?.current == nil || module.localModels?.current == .apple) {
                     Text(availability?.message ?? "正在检查 Apple 中文识别资源…")
-                }
-                if let availability, availability.supported && !availability.installed {
-                    Button(preparing ? "正在准备…" : "准备 Apple 中文识别资源") {
-                        guard !preparing else { return }
-                        preparing = true
-                        error = nil
-                        Task {
-                            do { try await AppleSpeechService.prepare() }
-                            catch { self.error = error.localizedDescription }
-                            await refresh()
-                            preparing = false
-                        }
-                    }.disabled(preparing)
                 }
                 Button("重新检查") { Task { await refresh() } }.disabled(preparing)
             }
@@ -95,6 +95,12 @@ public struct VoiceInputSettings: View {
                                    NotificationCenter.default.publisher(for: AVCaptureDevice.wasDisconnectedNotification))) { _ in refreshDevice() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refreshDevice() }
         .onDisappear { clearDraft() }
+    }
+
+    private func prepareLocal(_ models: VoiceLocalModels) -> some View {
+        Button(models.preparing ? "正在准备…" : "下载中文识别模型（约 713 MB）") {
+            Task { await models.prepare(.qwen) }
+        }.disabled(models.preparing || module.isListening || module.busy)
     }
 
     @ViewBuilder private var apiForm: some View {

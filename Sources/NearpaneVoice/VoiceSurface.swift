@@ -103,7 +103,7 @@ public struct VoiceSurface: View {
                                             .background {
                                                 if selectedParagraph == paragraph.id && paragraph.id != module.boardParagraphs.last?.id {
                                                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                                        .fill(Color.saytileInk.opacity(0.10))
+                                                        .fill(Color.accentColor.opacity(0.10))
                                                         .padding(.horizontal, -5)
                                                         .allowsHitTesting(false)
                                                 }
@@ -154,7 +154,7 @@ public struct VoiceSurface: View {
                     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
-            .padding(.horizontal, size.width >= 200 ? 17 : VoiceControlMetrics.transcriptSide)
+            .padding(.horizontal, size.width >= 200 ? WorkbenchVisualPolicy.readingInset : VoiceControlMetrics.transcriptSide)
             .frame(maxHeight: .infinity, alignment: .topLeading)
 
             HStack(spacing: 8) {
@@ -244,7 +244,11 @@ public struct VoiceSurface: View {
     private var captureControl: some View {
         let size = Self.captureButtonSize(in: .zero, settings: settings)
         let permission = !module.capture.isRunning && module.microphoneDenied
+        let bound = module.draftBinding != nil && !module.bindingDraft
+        let setup = !module.capture.isRunning && module.needsLocalSetup
         let title = permission ? "打开麦克风权限设置" : (module.capture.isRunning ? "暂停收音" : "开始或恢复收音")
+        let hint = setup ? "请在「设置 → 语音板」准备本机识别" :
+            (bound ? title + "，正在直接输入" : (module.insertionNotice ?? title))
         return Button {
             if !module.capture.isRunning && module.microphoneDenied {
                 if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
@@ -258,12 +262,12 @@ public struct VoiceSurface: View {
                 .frame(width: size.width, height: size.height)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(VoiceGlassControlStyle(copy: false))
-        .tint(.saytileInk)
+        .buttonStyle(VoiceGlassControlStyle(copy: false, bound: bound))
+        .help(permission ? title : hint)
         .focused($captureFocused)
         .disabled(module.busy || !module.active)
         .accessibilityIdentifier("voice-capture-toggle")
-        .accessibilityLabel(title)
+        .accessibilityLabel(setup && !permission ? hint : title)
         .contextMenu {
             if module.offersManualInput && editing == nil {
                 if module.draftBinding != nil {
@@ -274,8 +278,8 @@ public struct VoiceSurface: View {
                 }
             }
         }
-        .accessibilityValue(module.captureStatus)
-        .accessibilityHint(module.issue ?? "")
+        .accessibilityValue(module.captureStatus + (bound ? "，已绑定输入框" : ""))
+        .accessibilityHint(module.issue ?? hint)
     }
 
     func copy(_ text: String, to pasteboard: NSPasteboard) -> Bool {
@@ -374,7 +378,7 @@ struct TranscriptLine: NSViewRepresentable {
                               width: 2, height: height)
             guard !line.isEmpty, layout.textContainer(forGlyphAt: glyph, effectiveRange: nil) === container,
                   rect.intersects(dirtyRect) else { return }
-            NSColor(Color.saytileInk).setFill()
+            insertionPointColor.setFill()
             NSBezierPath(roundedRect: rect, xRadius: 1, yRadius: 1).fill()
         }
 
@@ -428,7 +432,7 @@ struct TranscriptLine: NSViewRepresentable {
 
     func updateNSView(_ view: TextView, context: Context) {
         if let ink = NSColor(cgColor: Color.accentColor.resolve(in: context.environment).cgColor) {
-            view.insertionPointColor = ink
+            if view.insertionPointColor != ink { view.insertionPointColor = ink; view.needsDisplay = true }
             let highContrast = context.environment.colorSchemeContrast == .increased
             view.selectedTextAttributes[.backgroundColor] = highContrast
                 ? NSColor.selectedTextBackgroundColor : ink.withAlphaComponent(0.28)

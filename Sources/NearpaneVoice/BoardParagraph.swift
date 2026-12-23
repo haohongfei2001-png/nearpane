@@ -49,15 +49,6 @@ public struct LiveVoiceMark: View {
     public init(_ module: VoiceModule) { self.module = module }
     public var body: some View {
         VoiceCaptureGlyph(presentation: module.control, width: 24)
-            .tint(Color.saytileInk)
             .accessibilityHidden(true)
     }
-}
-
-extension Color {
-    static let saytileInk = Color(nsColor: NSColor(name: nil) { look in
-        look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.76, green: 0.60, blue: 1, alpha: 1)
-            : NSColor(srgbRed: 0.50, green: 0.25, blue: 0.91, alpha: 1)
-    })
 }

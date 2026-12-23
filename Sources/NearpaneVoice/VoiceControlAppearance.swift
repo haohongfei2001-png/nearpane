@@ -56,6 +56,7 @@ struct VoiceCopyMark: Shape {
 /// existing Saytile control. Hover/press change contrast, never its footprint.
 struct VoiceGlassControlStyle: ButtonStyle {
     let copy: Bool
+    var bound = false
     @ViewState private var hovered = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.isFocused) private var focused
@@ -69,7 +70,7 @@ struct VoiceGlassControlStyle: ButtonStyle {
         let increased = contrast == .increased
         let shape = RoundedRectangle(cornerRadius: copy ? 13 * VoiceControlMetrics.glyphScale
                                                        : VoiceControlMetrics.captureCornerRadius, style: .continuous)
-        let top = dark ? 0.16 : (copy ? 0.65 : 0.58)
+        let top = dark ? 0.115 : (copy ? 0.65 : 0.58)
         let bottom = dark ? 0.08 : (copy ? 0.36 : 0.29)
         let pressed = configuration.isPressed && enabled
         configuration.label
@@ -88,8 +89,8 @@ struct VoiceGlassControlStyle: ButtonStyle {
                                        : .white.opacity(hovered && enabled ? (dark ? 0.045 : 0.12) : 0))
                 }
                 .overlay {
-                    shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.28 : 0.95),
-                                                               .white.opacity(dark ? 0.08 : 0.35)],
+                    shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.16 : 0.65),
+                                                               .white.opacity(dark ? 0.04 : 0.22)],
                                                       startPoint: .top, endPoint: .bottom), lineWidth: 0.7)
                 }
                 // Depth belongs to the bezel, not the copy outline or waveform.
@@ -100,8 +101,9 @@ struct VoiceGlassControlStyle: ButtonStyle {
                 .accessibilityHidden(true)
             }
             .overlay {
-                shape.strokeBorder(Color.primary.opacity(focused ? 0.65 : increased ? 0.55 : 0.11),
-                                   lineWidth: focused ? 1.5 : 1)
+                shape.strokeBorder(bound && !increased && !focused ? Color.accentColor :
+                                    Color.primary.opacity(focused ? 0.65 : increased || bound ? 0.65 : 0.055),
+                                   lineWidth: bound || focused ? 1.5 : 1)
                     .allowsHitTesting(false)
             }
             .opacity(enabled ? 1 : 0.46)

@@ -44,6 +44,26 @@ final class ScriptedInput: VoiceInput {
 
 @MainActor @Suite(.serialized)
 struct VoiceTests {
+    @Test func localReadinessDistinguishesUncheckedFromMissingWithoutDownloading() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let name = "nearpane.tests." + UUID().uuidString
+        let prefs = try #require(UserDefaults(suiteName: name))
+        defer {
+            prefs.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let models = VoiceLocalModels(root: root.appending(path: "Models"), previous: nil,
+                                      helpers: root.appending(path: "Helpers"), preference: prefs)
+        #expect(!models.checked && !models.needsSetup)
+        let resolved = await models.resolve(inventory: true)
+        #expect(models.checked)
+        #expect(models.needsSetup == (resolved == nil))
+        #expect(models.current == resolved?.0)
+        #expect(models.available.isSubset(of: [.apple]))
+        #expect(!models.preparing && models.requested == nil)
+        #expect(!FileManager.default.fileExists(atPath: root.appending(path: "Helpers").path))
+    }
+
     @Test func captureTargetKeepsSaytileFootprintWhileLegacyGeometryIsRetired() {
         var settings = DisplaySettings()
         func size(_ width: Double) -> CGSize {

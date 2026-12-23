@@ -12,6 +12,8 @@ final class VoiceLocalModels {
     private let preference: UserDefaults
     private let key = "voice.local.model"
     private(set) var current: LocalASRID?
+    private(set) var checked = false
+    var needsSetup: Bool { checked && current == nil }
     private(set) var available = Set<LocalASRID>()
     private(set) var preparing = false
     private(set) var failure: String?
@@ -70,6 +72,7 @@ final class VoiceLocalModels {
         let id = LocalModelRecommendation.select(preferred: preferred, requested: requested,
             available: Set(choices.keys), unavailable: excluded)
         current = choices[id] == nil ? nil : id
+        checked = true
         guard let service = choices[id] else { return nil }
         return (id, service)
     }
@@ -112,6 +115,7 @@ final class VoiceLocalModels {
 
     func release() async {
         revision += 1
+        checked = false
         await owned.releaseIdle()
         await existing?.releaseIdle()
     }
