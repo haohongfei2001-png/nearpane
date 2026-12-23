@@ -434,6 +434,69 @@ class Retention(Collection):
 
 
 
+class Roundtrip(Business):
+    """Run on a clean hosted user only. No customer profile ever enters these tests."""
+    def profile(self):
+        if not hasattr(self, "baseline"):
+            return super().profile()
+        root = self.support / "Nearpane Alpha Profiles"
+        active = self.read_json(root/"profile-index.json")["active"]
+        require(active == self.baseline["active"], "Profile generation changed")
+        cfg = self.read_json(root/"generations"/active/"Nearpane/host-configuration.json")
+        choices = sorted(cfg["modules"], key=lambda x:x["id"])
+        require(choices == self.baseline["moduleChoices"], "Stored module choices changed")
+        return {"root":str(root), "active":active, "moduleChoices":choices}
+
+    def execute(self):
+        self.prepare()
+        self.receipt.update(scope="Isolated 141-140-141 note and preferences roundtrip",
+                            notTested=["tasks","screenshot index","profile from a customer"])
+        self.baseline=self.launch("start-141",require_window=True)
+        self.write_note()
+        self.terminate("commit-141")
+        gen=Path(self.baseline["root"])/"generations"/self.baseline["active"]/"Nearpane"
+        notebook=gen/"sidebar-notebook.json"
+        config=gen/"host-configuration.json"
+        require(notebook.is_file() and up.MARKER.encode() in notebook.read_bytes(),"Missing synthetic note")
+        before=(digest(notebook),self.read_json(config))
+        self.receipt["beforeNoteSHA256"]=before[0]
+        self.save()
+        marker=up.MARKER
+        up.select_baseline("140")
+        old=self.api("/releases/tags/"+up.BASE_TAG)
+        require(old["tag_name"]==up.BASE_TAG and not old["draft"] and not old["prerelease"] and old["published_at"]
+                and old["target_commitish"]==up.BASE_SOURCE,"Wrong stable version")
+        arch=self.asset(old,up.BASE_ASSET,up.BASE_NAME,up.BASE_SHA,up.BASE_BYTES)
+        other=self.work/"stable-only"
+        other.mkdir(mode=0o700)
+        self.run("extract-140",["/usr/bin/ditto","-x","-k",arch,other],timeout=60)
+        baseline=other/"Nearpane.app"
+        original=self.app
+        for build,v,source,app,exe in [("140",up.BASE_VERSION,up.BASE_SOURCE,baseline,up.BASE_EXE),
+                                        ("141","0.0.20",SOURCE,original,business.transfer.EXE_SHA)]:
+            fact=self.verify_app(app,v,build,source)
+            require(fact["executableSHA256"]==exe,"App changed on disk")
+            self.app=app
+            self.runtime_app=None
+            self.cdhash=fact["cdHash"]
+            self.args.expected_source=source
+            self.version=install.VERSION=v
+            self.build=install.BUILD=build
+            self.catalog=json.loads((self.app/"Contents/Resources/OfficialModules.json").read_bytes())
+            self.launch("normal-return-"+build,require_window=False)
+            require(self.runtime_app==self.app,"Unexpected launch path")
+            self.notebook()
+            require(marker in self.node("notebook-editor-document").get("value",""),"Editor text lost")
+            self.terminate("normal-exit-"+build)
+            after=(digest(notebook),self.read_json(config))
+            self.receipt["after"+build+"NoteSHA256"]=after[0]
+            self.receipt["changedConfigKeys"+build]=sorted(k for k in set(before[1])|set(after[1]) if before[1].get(k)!=after[1].get(k))
+            self.save()
+            require(before==after,"Notebook bytes or settings changed")
+            self.receipt["checks"]["preservedNoteAndSettings"+build]="PASS"
+            self.save()
+
+
 class Music(Business):
     def prepare_audit(self, ref):
         # The exact same pinned native reader already passed the predecessor lyric-reader
@@ -464,12 +527,12 @@ def validate_driver():
 def main():
     up.hosted()
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--mode",choices=("system-collection","music","collection-retention","module-capture","browser-notebook","boundary","file-transfer","notebook","modules"),required=True)
+    p.add_argument("--mode",choices=("roundtrip","system-collection","music","collection-retention","module-capture","browser-notebook","boundary","file-transfer","notebook","modules"),required=True)
     p.add_argument("--output",type=Path,required=True)
     a=p.parse_args()
     a.expected_source=SOURCE
     a.overlay=validate_driver()
-    smoke={"file-transfer":business.transfer.SignedTransfer,"module-capture":Business,"browser-notebook":Business,"boundary":Business,"notebook":Business,"modules":Business,"system-collection":Collection,"music":Music,"collection-retention":Retention}[a.mode](a)
+    smoke={"roundtrip":Roundtrip,"file-transfer":business.transfer.SignedTransfer,"module-capture":Business,"browser-notebook":Business,"boundary":Business,"notebook":Business,"modules":Business,"system-collection":Collection,"music":Music,"collection-retention":Retention}[a.mode](a)
     if a.mode=="system-collection":
         smoke.receipt.update(scope="Exact signed 141 actual OS screenshot folder consent and genuine native local Chrome drop",
                              notTested=["host direct capture after screen recording authorization","external website single-click attachment",
@@ -482,7 +545,7 @@ def main():
     try:
         smoke.execute()
         require(all(v=="PASS" for v in smoke.receipt["checks"].values()),"Incomplete scoped signed experience")
-        smoke.receipt["status"]={**{k:"PASS_SIGNED_"+k for k in ("module-capture","browser-notebook","boundary","file-transfer","notebook","modules")},"system-collection":"PASS_SIGNED_SYSTEM_COLLECTION","music":"PASS_SIGNED_MUSIC","collection-retention":"PASS_SIGNED_COLLECTION_RETENTION"}[a.mode]
+        smoke.receipt["status"]={"roundtrip":"PASS_SIGNED_NOTE_PREFERENCES_ROUNDTRIP",**{k:"PASS_SIGNED_"+k for k in ("module-capture","browser-notebook","boundary","file-transfer","notebook","modules")},"system-collection":"PASS_SIGNED_SYSTEM_COLLECTION","music":"PASS_SIGNED_MUSIC","collection-retention":"PASS_SIGNED_COLLECTION_RETENTION"}[a.mode]
         status=0
     except Exception as error:
         smoke.receipt.update(status="FAIL_OR_BLOCKED",reason=str(error))
