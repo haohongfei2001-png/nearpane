@@ -2,6 +2,18 @@
 
 dev/stable-020 从 a92ac05e 分出，现以正式 0.0.19（140）为基线，开发版本 0.0.20（141）。缺陷状态以[问题中心](../../../ISSUE_CENTER.md)为准。
 
+## 2026-12-23 签名候选对照
+
+在同一台 Apple 芯片 Mac 上，逐件核对 140 和 141 的签名与 SHA-256。应用大小只合计常规文件，排除符号链接，单位为字节。下表不代表运行内存或启动速度。
+
+| 成品 | 0.0.19（140） | 0.0.20（141） |
+|---|---:|---:|
+| 应用 | 352,402,840 | 332,254,978 |
+| DMG | 161,137,695 | 152,197,673 |
+| 更新 ZIP | 146,012,671 | 138,173,464 |
+
+候选源码为 `8d70b9f5cd4596e24b132b10025a7959ce36a592`。本机全量测试通过 2,230 项，跳过 9 项。签名包另验[全新安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/51212370849)、[立即更新](https://github.com/haohongfei2001-png/nearpane/actions/runs/51212390391)、[退出时更新](https://github.com/haohongfei2001-png/nearpane/actions/runs/51212382069)和[取消与失败重试](https://github.com/haohongfei2001-png/nearpane/actions/runs/51212577468)。链接只定位验收任务，须读取其实际结果。
+
 ## 面向公开使用的 20 项核对
 
 下表的 Swift 文件名对应仓库 Sources 下的同名实现，脚本位于 scripts 或 scripts/acceptance。

@@ -145,7 +145,7 @@ async function assertRelease(page, expected) {
       await page.$eval('#custom .np-module-tasks button', b => b.click());
       assert(await page.$('#custom .np-module-tasks button:first-child.np-task-done'));
       const moduleHelp = await page.$$eval('#available a', all => all.map(a => a.getAttribute('href')));
-      assert.deepEqual(moduleHelp, ['music', 'riftlet', 'dot', 'notebook', 'tasks'].map(id => 'help.html#' + id));
+      assert.deepEqual(moduleHelp, ['music', 'riftlet', 'dot', 'voice', 'notebook', 'tasks'].map(id => 'help.html#' + id));
       const localAnchors = await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].map(link => link.getAttribute('href')).filter(href => href.length > 1));
       assert(await page.evaluate(anchors => anchors.every(id => document.getElementById(id.slice(1))), localAnchors), 'All in-page navigation targets must exist');
       const heroImageRequests = [];
@@ -154,7 +154,9 @@ async function assertRelease(page, expected) {
       assert.equal(await page.$eval('#music-scene', img => img.complete && img.naturalWidth === 3840), true, 'Original 4K music capture must load at native dimensions');
       const heroCaption = await page.$eval('.hero-visual .product-caption span', node => node.textContent);
       assert.match(heroCaption, /空间与语音示意/);
-      assert.match(heroCaption, /本版尚未开放/);
+      assert.match(heroCaption, /空间调度尚未开放/);
+      assert.match(moduleOverview, /语音板 Saytile.*内置.*默认关闭/);
+      assert.doesNotMatch(moduleOverview, /优先使用运行中的 ChatGPT 桌面端/);
       assert.match(await page.$eval('#spaces', el => el.innerText), /Spaces 模块正在开发中/, 'The full Spaces section must state that the module is still in development');
       assert.equal(await page.$eval('.hero-visual .product-caption a', node => node.getAttribute('href')), '#spaces');
       await page.$eval('#music', el => el.scrollIntoView());

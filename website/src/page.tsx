@@ -49,7 +49,7 @@ export default function Home() {
           <div className="hero-actions"><a href="#music" className="button button-primary">看看它如何工作<ArrowDown size={18} /></a><span className="availability release-status"><span /><span data-release-status="">当前版本与下载状态见发行说明</span></span></div>
           <div className="hero-note"><span className="hero-note-line" /><p>窗口在变。<br /><strong>这一侧，一直在。</strong></p></div>
         </div>
-        <div className="hero-visual"><div className="hero-product-frame"><ProductDemo view="hero" /></div><div className="product-caption"><span><i />空间与语音示意 · 本版尚未开放</span><a href="#spaces">查看完整桌面<Maximize2 size={13} /></a></div></div>
+        <div className="hero-visual"><div className="hero-product-frame"><ProductDemo view="hero" /></div><div className="product-caption"><span><i />空间与语音示意 · 空间调度尚未开放</span><a href="#spaces">查看完整桌面<Maximize2 size={13} /></a></div></div>
       </div><div className="hero-baseline"><span>你的空间 · 你的窗口 · 你的工作方式</span><span>NEARPANE / FOR YOUR MAC</span></div></section>
 
       <MusicSection />
@@ -75,8 +75,8 @@ export default function Home() {
         <SectionLabel number="03">表达与取用</SectionLabel><div className="flow-intro"><h2 id="flow-title">一句话，一张图。<br />接着做。</h2><p>说出想法，选好素材。<br />接着完成同一份草稿。</p></div>
         <FlowDemoProvider>
         <div className="feature-row voice-row">
-          <div className="feature-copy"><span className="feature-brand">SAYTILE<span>连续语音输入 · 开发预览</span></span><h3>想到哪儿，<br />说到哪儿。</h3><p>自然开口，文字持续出现。停下来想一想，它就安静待命。再次开口，接着同一份文字。</p><div className="feature-fact"><span className="small-edge" /><span>忠实记录你的表达。<br />随时编辑，一键复制。</span></div></div>
-          <div className="feature-stage voice-stage"><VoiceDetail /><div className="stage-caption">语音输入尚未开放 · 网页示例使用预设文字</div></div>
+          <div className="feature-copy"><span className="feature-brand">SAYTILE<span>连续语音输入 · 按需开启</span></span><h3>想到哪儿，<br />说到哪儿。</h3><p>自然开口，文字持续出现。停下来想一想，它就安静待命。再次开口，接着同一份文字。</p><div className="feature-fact"><span className="small-edge" /><span>说完一段，回听原音。<br />随时编辑，一键复制。</span></div></div>
+          <div className="feature-stage voice-stage"><VoiceDetail /><div className="stage-caption">网页示例使用预设文字，不会打开麦克风</div></div>
         </div>
         <div className="feature-row capture-row">
           <div className="feature-stage capture-stage"><CaptureDetail /><div className="stage-caption">网页交互示意 · 正式版点相机直接截图</div></div>
