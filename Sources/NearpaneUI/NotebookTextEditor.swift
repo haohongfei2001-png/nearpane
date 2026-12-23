@@ -1136,14 +1136,24 @@ struct NotebookTextEditor: NSViewRepresentable {
 
         #if DEBUG
         private(set) var notebookMouseDownCount = 0
+        #endif
 
         override func mouseDown(with event: NSEvent) {
+            #if DEBUG
             if NativeVerificationAccessibility.isEnabled, event.window === window {
                 notebookMouseDownCount += 1
             }
+            #endif
+            // A nonactivating sidebar can still own the keyboard even though
+            // AppKit retained this document as its window's first responder.
+            // A direct click transfers ownership before native caret placement.
+            if documentHistory != nil, allowsEditingFocus, isEditable, event.type == .leftMouseDown,
+               let window, event.window === window, !(window is NSPanel), !window.isKeyWindow,
+               window.canBecomeKey, window.attachedSheet == nil, window.isVisible, window.isOnActiveSpace {
+                window.focusForEditing(self)
+            }
             super.mouseDown(with: event)
         }
-        #endif
 
         override func menu(for event: NSEvent) -> NSMenu? {
             synchronizePendingEdit()
