@@ -472,11 +472,21 @@ class Roundtrip(Business):
         self.run("extract-140",["/usr/bin/ditto","-x","-k",arch,other],timeout=60)
         baseline=other/"Nearpane.app"
         original=self.app
+        saved=self.work/"saved-141.app"
         for build,v,source,app,exe in [("140",up.BASE_VERSION,up.BASE_SOURCE,baseline,up.BASE_EXE),
                                         ("141","0.0.20",SOURCE,original,business.transfer.EXE_SHA)]:
+            require(not self.active_identity and not self.writer_held(), "App still writing")
+            if build=="140":
+                original.rename(saved)
+                baseline.rename(original)
+            else:
+                original.rename(baseline)
+                saved.rename(original)
+            app=original
             fact=self.verify_app(app,v,build,source)
             require(fact["executableSHA256"]==exe,"App changed on disk")
             self.app=app
+            self.receipt["executableSHA256"]=exe
             self.runtime_app=None
             self.cdhash=fact["cdHash"]
             self.args.expected_source=source
