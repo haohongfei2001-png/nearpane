@@ -30,21 +30,11 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
     }
 
     public init(count: Int, horizontal: Bool, thickness: Double, captureIndex: Int? = nil,
-                anchoredAtBottom: Bool = false, centeredVertically: Bool = false, transposedLength: Double? = nil, reservesLiveVoice: Bool = false) {
+                anchoredAtBottom: Bool = false, centeredVertically: Bool = false, transposedLength: Double? = nil) {
         let idle = max(0, count)
         let camera = captureIndex.flatMap { (0..<idle).contains($0) ? $0 : nil }
-        // When a live microphone must remain available, align the idle keys
-        // to the four physical capture slots. The camera stays under the pointer.
-        if reservesLiveVoice, (2...3).contains(idle) {
-            let grid = Self(count: 4, horizontal: horizontal, thickness: thickness,
-                            transposedLength: transposedLength)
-            let order = idle == 2 ? [0, 3, 1, 2] : [0, 1, 3, 2]
-            width = grid.width
-            height = grid.height
-            captureSlot = camera
-            frames = order.prefix(camera == nil ? idle : 4).map { grid.frames[$0] }
-            return
-        }
+        // Recording never changes the grid. A fourth live key is possible
+        // only when a fourth target already exists before camera takeover.
         let total = camera == nil ? idle : max(3, idle)
         if let length = transposedLength ?? (Self.isRail(horizontal: horizontal, thickness: thickness)
             ? WorkbenchVisualPolicy.panelWidth : nil), length.isFinite, length > WorkbenchViewport.columnWidth {
@@ -104,6 +94,13 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
             }
             let row = index / columns
             let inRow = min(columns, total - row * columns)
+            // Under three keys, use the same quarter-point rhythm as a pair.
+            // Limit the spread to the row's bounds, including narrow widths.
+            if !horizontal, total == 5, columns == 3, inRow == 2 {
+                let span = min(gridWidth - 56 - 2 * inset, floor(thickness / 4) * 2)
+                return SurfaceRect(x: (gridWidth - 56 - span) / 2 + Double(index % columns) * span,
+                                   y: 6 + Double(row) * 60, width: 56, height: 56)
+            }
             let start = (gridWidth - 56 - Double(inRow - 1) * xStep) / 2
             return SurfaceRect(x: start + Double(index % columns) * xStep,
                                y: 6 + Double(row) * 60, width: 56, height: 56)

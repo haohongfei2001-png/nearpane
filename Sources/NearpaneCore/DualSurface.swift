@@ -252,7 +252,7 @@ public struct DualSurfaceLayout: Equatable, Sendable {
                 favoriteButtonCount: Int, activeModuleID: String?, overflowExpanded: Bool = false,
                 showsActiveOverflowButton: Bool = false, showsDotShortcut: Bool = false,
                 captureSessionActive: Bool = false, captureButtonIndex: Int? = nil,
-                voiceCompact: Bool = false, liveVoiceKey: Bool = false, trayRows: Int = 0, trayImageCount: Int = 0,
+                voiceCompact: Bool = false, trayRows: Int = 0, trayImageCount: Int = 0,
                 trayHasHistory: Bool = false, trayFeedbackHeight: Double = 0,
                 fileRows: Int = 0, fileFeedbackHeight: Double = 0, lyricsHeight: Double = 0,
                 notesHeight: Double = 128, notesMinimumHeight: Double = 80,
@@ -302,7 +302,7 @@ public struct DualSurfaceLayout: Equatable, Sendable {
                 WorkbenchButtonGrid(count: count, horizontal: false, thickness: length,
                                     captureIndex: camera, transposedLength: axis)
             }
-            let keys = strip(liveVoiceKey && camera != nil ? max(4, count) : count, camera: modes ? camera : nil)
+            let keys = strip(count, camera: modes ? camera : nil)
             let menu = strip(overflowExpanded && showsOverflow ? enabled.count + 1 : 0,
                              camera: modes ? enabled.firstIndex(of: BuiltinCatalog.screenshots) : nil)
             let hasKeys = keys.height > 0

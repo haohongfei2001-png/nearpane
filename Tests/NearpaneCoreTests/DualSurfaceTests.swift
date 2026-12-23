@@ -3,6 +3,36 @@ import Testing
 
 @MainActor
 struct DualSurfaceTests {
+    @Test func recordingDoesNotReflowCameraOrResizeTheWorkspace() throws {
+        for width in [220.0, 224, 239, 240, 256, 308] {
+            for count in 2...5 {
+                let ids = Array([BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.memo,
+                                 BuiltinCatalog.tasks, BuiltinCatalog.clock].prefix(count))
+                for column in [false, true] {
+                    let length: Double? = column ? width : nil
+                    let idle = WorkbenchButtonGrid(count: count, horizontal: false, thickness: column ? 68 : width,
+                                                   transposedLength: length)
+                    #expect(idle.frames.count == count)
+                    for camera in 0..<count {
+                        let cover = WorkbenchButtonGrid(count: count, horizontal: false, thickness: column ? 68 : width,
+                            captureIndex: camera, transposedLength: length)
+                        let slot = try #require(cover.captureSlot)
+                        #expect(cover.frames[slot] == idle.frames[camera])
+                        #expect(cover.captureSlots(reserving: count >= 4 ? (camera + 1) % count : nil).count == 3)
+                    }
+                }
+                func layout(_ module: String) -> DualSurfaceLayout {
+                    .init(width: width, height: 700, enabledModuleIDs: ids, favoriteButtonCount: count,
+                          activeModuleID: module, captureSessionActive: module == BuiltinCatalog.screenshots,
+                          viewport: .init(width: width, height: 700))
+                }
+                let board = try #require(layout(BuiltinCatalog.voice).buttonBoard)
+                #expect(board == layout(BuiltinCatalog.screenshots).buttonBoard)
+                if count <= 3 { #expect(board.height == WorkbenchVisualPolicy.keyStripThickness) }
+            }
+        }
+    }
+
     @Test func oneDomainAtATimeAndRepeatedSelectionClosesIt() {
         let state = DualSurfaceSelection()
         let favorites: Set<String> = ["music", "screenshots"]

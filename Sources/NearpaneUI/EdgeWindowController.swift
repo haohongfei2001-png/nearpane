@@ -487,7 +487,7 @@ public final class EdgeWindowController: NSWindowController {
                 panel.boardDrag.configure(board: CGRect(x: board.x, y: frame.height - board.y - board.height,
                                                        width: board.width, height: board.height),
                                           buttons: source.regularButtonCount, captureIndex: source.activeCameraIndex,
-                                          liveVoiceIndex: source.reservesLiveVoice ? source.liveVoiceIndex : nil, alignment: alignment, transposedLength: presentation.viewport.selectorLength, in: panel)
+                                          liveVoiceIndex: source.reservedVoiceIndex, alignment: alignment, transposedLength: presentation.viewport.selectorLength, in: panel)
             } else { panel.boardDrag.configure(board: nil, buttons: 0) }
         }
         temporarilyExpanded = column && layout.activeModuleID != nil

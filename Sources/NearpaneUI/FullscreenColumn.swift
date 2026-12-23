@@ -16,7 +16,7 @@ struct FullscreenColumn {
         // Reserve travel, not a visible placeholder. Starting or pausing audio
         // cannot move the camera under the pointer during a capture session.
         guard selectorIDs.contains(BuiltinCatalog.screenshots) else { return visible }
-        return max(selectorIDs.contains(BuiltinCatalog.voice) ? 4 : 3, visible)
+        return max(3, visible)
     }
 
     init?(screen: ScreenGeometry, settings: DisplaySettings, buttons: Int, obstacles: [SurfaceRect],

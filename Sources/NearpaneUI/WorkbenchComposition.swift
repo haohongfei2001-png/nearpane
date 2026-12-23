@@ -25,22 +25,16 @@ import NearpaneTray
     }
     var regularButtonCount: Int {
         let direct = DualSurfacePolicy.favorites(preferences).count
-        let count = direct + (showsDotShortcut ? 1 : 0) + (direct < preferences.count ? 1 : 0) + (extraShortcut ? 1 : 0)
-        return count
+        return direct + (showsDotShortcut ? 1 : 0) + (direct < preferences.count ? 1 : 0) + (extraShortcut ? 1 : 0)
     }
     var visibleButtonCount: Int {
         let count = regularButtonCount
-        if reservesLiveVoice { return max(4, count) }
         return captureActive ? max(3, count) : count
     }
-    var reservesLiveVoice: Bool {
-        hasLiveVoiceKey && (activeCameraIndex != nil || DualSurfacePolicy.favorites(preferences).contains { $0.id == BuiltinCatalog.screenshots })
-    }
-    var liveVoiceIndex: Int? {
-        guard modules?.voiceKeyLive == true else { return nil }
+    var reservedVoiceIndex: Int? {
+        guard captureActive, regularButtonCount >= 4, modules?.voiceKeyLive == true else { return nil }
         return DualSurfacePolicy.favorites(preferences).firstIndex { $0.id == BuiltinCatalog.voice }
     }
-    private var hasLiveVoiceKey: Bool { liveVoiceIndex != nil }
     var extraShortcut: Bool {
         DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: activeID) != nil
     }
@@ -90,7 +84,7 @@ import NearpaneTray
             captureSessionActive: captureActive,
             captureButtonIndex: activeCameraIndex,
             voiceCompact: modules?.voiceCompact ?? false,
-            liveVoiceKey: reservesLiveVoice, trayRows: modules?.trayRowCount ?? 0,
+            trayRows: modules?.trayRowCount ?? 0,
             trayImageCount: modules?.trayImageCount ?? 0, trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0,
             lyricsHeight: modules?.lyricsHeight ?? 0, notesHeight: notesHeight,
             notesMinimumHeight: 88,

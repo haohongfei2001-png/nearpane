@@ -122,8 +122,7 @@ private struct DomainButtons: View {
             horizontal: edge.isHorizontal, thickness: thickness,
             captureIndex: showsModes ? manifests.firstIndex { $0.id == BuiltinCatalog.screenshots } : nil,
             anchoredAtBottom: keyAlignment == .bottom, centeredVertically: keyAlignment == .center,
-            transposedLength: transposedLength,
-            reservesLiveVoice: voiceSlot != nil && manifests.contains { $0.id == BuiltinCatalog.screenshots })
+            transposedLength: transposedLength)
         GeometryReader { bounds in
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
@@ -223,8 +222,15 @@ private struct DomainButtons: View {
             // can take a click, focus, or accessibility action during capture.
             ZStack(alignment: .topLeading) {
                 TrayCaptureModeBoard(module: modules.tray, grid: grid, accent: host.configuration.accent.color,
-                                     reservedSlot: voiceSlot)
-                if let index = voiceSlot, grid.frames.indices.contains(index) {
+                                     reservedSlot: grid.frames.count >= 4 ? voiceSlot : nil)
+                    #if canImport(NearpaneVoice)
+                    .contextMenu {
+                        if grid.frames.count < 4, voiceSlot != nil, modules.voice.canPauseFromButtonBoard {
+                            Button("暂停收音") { Task { await modules.voice.pauseFromButtonBoard() } }
+                        }
+                    }
+                    #endif
+                if grid.frames.count >= 4, let index = voiceSlot, grid.frames.indices.contains(index) {
                     let frame = grid.frames[index]
                     domainButton(manifests[index])
                         .frame(width: frame.width, height: frame.height)

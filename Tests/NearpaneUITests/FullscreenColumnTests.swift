@@ -150,20 +150,20 @@ struct FullscreenColumnTests {
                 let idle = try #require(FullscreenColumn(screen: screen, settings: settings,
                     buttons: FullscreenColumn.reservedButtonCount(visible: ids.count, selectorIDs: ids), obstacles: []))
                 let active = try #require(FullscreenColumn(screen: screen, settings: settings,
-                    buttons: FullscreenColumn.reservedButtonCount(visible: 4, selectorIDs: ids), obstacles: []))
+                    buttons: 3, obstacles: []))
                 for fraction in [0.0, 0.5, 1.0] {
                     func cameraY(_ column: FullscreenColumn, capturing: Bool) throws -> CGFloat {
                         let viewport = column.viewport(at: fraction)
                         let layout = DualSurfaceLayout(width: viewport.width, height: viewport.height,
                             settings: settings, enabledModuleIDs: ids, favoriteButtonCount: ids.count,
                             activeModuleID: capturing ? camera : nil, captureSessionActive: capturing,
-                            captureButtonIndex: index, liveVoiceKey: true, viewport: viewport)
+                            captureButtonIndex: index, viewport: viewport)
                         let frame = column.frame(for: layout, at: fraction)
                         let board = try #require(layout.buttonBoard)
                         #expect(column.bounds.contains(frame))
                         let grid = WorkbenchButtonGrid(count: ids.count, horizontal: false,
                             thickness: board.width, captureIndex: capturing ? index : nil,
-                                                       transposedLength: viewport.selectorLength, reservesLiveVoice: true)
+                            transposedLength: viewport.selectorLength)
                         let key = grid.frames[grid.captureSlot ?? index]
                         return frame.maxY - board.y - key.y - key.height / 2
                     }
