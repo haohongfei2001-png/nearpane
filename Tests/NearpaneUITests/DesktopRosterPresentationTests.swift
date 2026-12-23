@@ -163,8 +163,10 @@ import NearpaneCore
                 settings: settings, content: content, enabledModuleIDs: preferences.map(\.id),
                 favoriteButtonCount: DualSurfacePolicy.favorites(preferences).count,
                 activeModuleID: BuiltinCatalog.desktop, edge: .right, spaceCount: count,
-                displayAspectRatio: frame.width / frame.height)
+                displayAspectRatio: frame.width / frame.height,
+                viewport: .init(width: fullPanel.width, height: fullPanel.height))
             let layout = composition.content
+            #expect(layout.windowArea.height == WorkbenchVisualPolicy.panelHeight)
             let deadline = ContinuousClock.now.advanced(by: .seconds(3))
             repeat {
                 surface.layoutSubtreeIfNeeded()
@@ -200,18 +202,20 @@ import NearpaneCore
             let visibleImages = imageFrames.prefix { $0.maxY <= viewportBottom }
             let heights = imageFrames.map(\.height)
             let firstImage = try #require(imageFrames.first)
-            func pictureBands(at fraction: Double) throws -> [Range<Int>] {
+            func pictureBands(at fraction: Double, in pixels: NSBitmapImageRep,
+                              top: Double, bottom: Double) throws -> [Range<Int>] {
+                let scale = CGFloat(pixels.pixelsWide) / cardWidth
                 let x = Int(Double(pixels.pixelsWide) * fraction)
                 func tone(_ y: Int) throws -> [Int] {
                     let c = try #require(pixels.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
                     return [c.redComponent, c.greenComponent, c.blueComponent, c.alphaComponent].map { Int(($0 * 255).rounded()) }
                 }
-                let bandTone = try tone(Int(firstImage.midY * scale))
+                let bandTone = try tone(Int((firstImage.midY - layout.windowArea.y + top) * scale))
                 try #require(bandTone[3] == 255)
                 let lightBacking = bandTone[0] > 127
                 var runs: [Range<Int>] = [], start: Int?
-                let end = min(pixels.pixelsHigh, Int(viewportBottom * scale))
-                for y in Int(layout.windowArea.y * scale)..<end {
+                let end = min(pixels.pixelsHigh, Int(bottom * scale))
+                for y in Int(top * scale)..<end {
                     // Count the window's neutral outline as part of its bounds.
                     // Exact fill-color runs omit both 0.5pt borders and their
                     // antialiasing, whose coverage changes at fractional origins.
@@ -228,8 +232,8 @@ import NearpaneCore
                 }
                 return runs
             }
-            let left = try pictureBands(at: 0.23)
-            let right = try pictureBands(at: 0.76)
+            let left = try pictureBands(at: 0.23, in: pixels, top: layout.windowArea.y, bottom: viewportBottom)
+            let right = try pictureBands(at: 0.76, in: pixels, top: layout.windowArea.y, bottom: viewportBottom)
             try #require(left.count == visibleImages.count && right.count == visibleImages.count,
                 "left \(left), right \(right), expected \(visibleImages.count) complete window images in stable \(cardWidth) × \(cardHeight) cards")
             for (index, band) in left.enumerated() {
@@ -243,7 +247,8 @@ import NearpaneCore
             if count > 6 {
                 let last = try #require(left.last)
                 #expect(CGFloat(last.upperBound) / scale < layout.windowArea.y + layout.windowArea.height)
-                #expect(left.count < count && left.count >= 5)
+                #expect(left.count == 1 && left.count < count)
+                #expect(layout.windowArea.height < cardHeight && firstImage.maxY < viewportBottom)
                 func containsScroller(_ view: NSView) -> Bool {
                     view is NSScrollView || view.subviews.contains { containsScroller($0) }
                 }
@@ -254,9 +259,23 @@ import NearpaneCore
                 display.interactionVisible = true
                 let desktopView = NSHostingView(rootView: DesktopSurface(host: host, displayID: screen.id, enabled: true,
                     display: display, settings: settings, cardSize: .init(width: cardWidth, height: cardHeight))
-                    .frame(width: 220, height: 500))
+                    .frame(width: cardWidth, height: 5 * (cardHeight + rowGap)))
+                // The default four-image panel fits only the first window. Also
+                // exercise the multi-card spacing independently in a tall viewport.
+                let tall = CGRect(x: 0, y: 0, width: cardWidth, height: 5 * (cardHeight + rowGap))
+                desktopView.frame = tall
                 desktopView.layoutSubtreeIfNeeded()
                 #expect(containsScroller(desktopView))
+                let sample = try #require(desktopView.bitmapImageRepForCachingDisplay(in: tall))
+                desktopView.cacheDisplay(in: tall, to: sample)
+                for fraction in [0.23, 0.76] {
+                    let bands = try pictureBands(at: fraction, in: sample, top: 0, bottom: tall.height)
+                    try #require(bands.count == 5)
+                    let ratio = CGFloat(sample.pixelsWide) / cardWidth
+                    for (first, second) in zip(bands, bands.dropFirst()) {
+                        #expect(abs(CGFloat(second.lowerBound - first.lowerBound) / ratio - (cardHeight + rowGap)) <= 2)
+                    }
+                }
             }
             controller.hide()
             #expect(!window.isVisible && !window.isKeyWindow)

@@ -479,6 +479,14 @@ struct SidebarVisualV2RenderTests {
                 dark: dark, publishAccessibility: true)
             defer { window.close() }
             _ = try bitmap(surface, name: dark ? "Saytile-Dark" : "Saytile-Light")
+            let tail = try #require(nativeViews(in: surface).compactMap { $0 as? TranscriptLine.TextView }
+                .first { $0.string == sample })
+            let manager = try #require(tail.layoutManager)
+            let container = try #require(tail.textContainer)
+            manager.ensureLayout(for: container)
+            let line = manager.lineFragmentUsedRect(forGlyphAt: manager.numberOfGlyphs - 1, effectiveRange: nil)
+                .offsetBy(dx: tail.textContainerOrigin.x, dy: tail.textContainerOrigin.y)
+            #expect(tail.visibleRect.insetBy(dx: -1, dy: -1).contains(line), "tail \(tail.visibleRect) line \(line)")
             let nodes = try await accessibility(in: window, requiring: ["voice-copy", "nearpane-domain-" + BuiltinCatalog.voice])
             let copy = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-copy" })
             #expect(copy.accessibilityPerformPress())
@@ -637,7 +645,7 @@ struct SidebarVisualV2RenderTests {
             for (name, size) in cases {
                 let view = VoiceSurface(module, pasteboard: board, settings: .init())
                     .frame(width: size.width, height: size.height)
-                    .background { SurfaceGlass(radius: 20) }
+                    .surfaceCard(width: size.width, settings: .init(), moduleID: BuiltinCatalog.voice)
                     .padding(12)
                 let (panel, hosting) = try await mounted(view, size: CGSize(width: size.width + 24, height: size.height + 24),
                     dark: dark, publishAccessibility: true)
@@ -659,16 +667,19 @@ struct SidebarVisualV2RenderTests {
                     let container = try #require(transcript.textContainer)
                     let manager = try #require(transcript.layoutManager)
                     manager.ensureLayout(for: container)
-                    // The compressed 80pt panel may scroll later lines, but the
-                    // first Chinese line must retain its complete native metrics
-                    // above the fixed footer, including descenders/leading.
-                    let line = manager.lineFragmentUsedRect(forGlyphAt: 0, effectiveRange: nil)
-                        .offsetBy(dx: transcript.textContainerOrigin.x, dy: transcript.textContainerOrigin.y)
-                    #expect(line.height > 14)
-                    #expect(transcript.visibleRect.insetBy(dx: -0.5, dy: -0.5).contains(line))
-                    let screenLine = panel.convertToScreen(transcript.convert(line, to: nil))
-                    #expect(screenLine.minY >= right.maxY + 1)
-                    #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(screenLine))
+                    // Follow the last complete line in a short viewport. When
+                    // the document fits, both ends must be visible without scrolling.
+                    let fits = manager.usedRect(for: container).height <= transcript.visibleRect.height
+                    let last = manager.numberOfGlyphs - 1
+                    for glyph in fits ? [0, last] : [last] {
+                        let line = manager.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil)
+                            .offsetBy(dx: transcript.textContainerOrigin.x, dy: transcript.textContainerOrigin.y)
+                        #expect(line.height > 14)
+                        #expect(transcript.visibleRect.insetBy(dx: -0.5, dy: -0.5).contains(line))
+                        let screenLine = panel.convertToScreen(transcript.convert(line, to: nil))
+                        #expect(screenLine.minY >= right.maxY + 1)
+                        #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(screenLine))
+                    }
                 }
                 #expect(copy.accessibilityPerformPress())
                 for _ in 0..<10 where board.string(forType: .string) != text {

@@ -205,7 +205,9 @@ struct HostLyricsPresentationTests {
             if state == "playing" || state == "noLyrics" {
                 let layout = try #require(placement?.layout)
                 #expect(layout.activeModuleID == BuiltinCatalog.lyrics && layout.buttonBoard == nil)
-                #expect(layout.height == (state == "playing" ? 192 : 104))
+                #expect(layout.height == WorkbenchVisualPolicy.panelHeight)
+                #expect(layout.content.frame(for: BuiltinCatalog.lyrics) == SurfaceRect(
+                    width: WorkbenchVisualPolicy.panelWidth, height: WorkbenchVisualPolicy.panelHeight))
                 #expect(layout.content.frame(for: BuiltinCatalog.lyrics)?.y == 0)
             } else {
                 #expect(placement == nil)

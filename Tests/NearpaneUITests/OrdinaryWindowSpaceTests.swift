@@ -24,6 +24,7 @@ struct OrdinaryWindowSpaceTests {
         var settings = DisplaySettings()
         settings.edge = edge
         settings.measures[.panelWidth] = Measure(420)
+        if edge.isHorizontal { settings.measures[.panelHeight] = Measure(192) }
         if floating { settings.placement = .floating }
         configuration.displays[screen.id] = settings
         let store = MemoryConfigurationStore(configuration)
@@ -85,6 +86,7 @@ struct OrdinaryWindowSpaceTests {
         let original = panel.frame, saved = store.value
         func place() { controller.place(on: screen, primary: screen.id, content: .toolsOnly) }
         func anchor(_ frame: CGRect) -> CGFloat { edge == .top ? frame.maxY : frame.minY }
+        #expect(original.height == 192)
         controller.ordinaryWindowThicknessLimit = 150
         for _ in 0..<8 {
             place()
@@ -94,13 +96,17 @@ struct OrdinaryWindowSpaceTests {
         #expect(host.sidebarPlacementStatus[screen.id]?.contains("暂时降低高度") == true)
         controller.ordinaryWindowThicknessLimit = 100
         place()
-        #expect(panel.frame.height == 100 && controller.placementNeedsRecovery)
+        #expect(panel.frame.height == WorkbenchVisualPolicy.keyStripThickness && controller.placementNeedsRecovery)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
-        // The screenshot board can use a complete cell at a height that
-        // cannot provide a readable, editable notebook.
+        // Both tools must collapse to the same intact strip below the shared minimum.
         controller.domainSelection.selectManually(BuiltinCatalog.screenshots, favoriteIDs: [BuiltinCatalog.screenshots])
         place()
-        #expect(panel.frame.height == 100 && !controller.placementNeedsRecovery)
+        #expect(panel.frame.height == WorkbenchVisualPolicy.keyStripThickness && controller.placementNeedsRecovery)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots)
+        controller.ordinaryWindowThicknessLimit = DisplaySettings.notebookHeightRange.lowerBound
+        place()
+        #expect(panel.frame.height == DisplaySettings.notebookHeightRange.lowerBound && !controller.placementNeedsRecovery)
+        #expect(store.value == saved && anchor(panel.frame) == anchor(original))
         controller.ordinaryWindowThicknessLimit = 0
         place()
         #expect(panel.frame.height == WorkbenchViewport.columnWidth && controller.hasPlacement)

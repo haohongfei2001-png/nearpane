@@ -90,7 +90,7 @@ public struct VoiceSurface: View {
                                         TranscriptLine(text: paragraph.text, fontSize: fontSize,
                                             lineSpacing: lineSpacing,
                                             showsLiveEnd: module.isListening && paragraph.id == module.boardParagraphs.last?.id,
-                                            selection: textSelection,
+                                            followsTail: followsTail, selection: textSelection,
                                             select: {
                                                 selectedParagraph = paragraph.id
                                                 if paragraph.id != module.boardParagraphs.last?.id { followsTail = false }
@@ -114,6 +114,10 @@ public struct VoiceSurface: View {
                                 Color.clear.frame(height: 1).id("voice-tail")
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }
+                        // The first layout can finish after the model publishes its
+                        // latest paragraph. Anchor only the initial scroll position.
+                        .defaultScrollAnchor(.bottom, for: .initialOffset)
+                        .defaultScrollAnchor(.top, for: .alignment)
                         .scrollIndicators(.hidden)
                         .accessibilityActions {
                             if module.hasEarlier {
@@ -321,6 +325,7 @@ struct TranscriptLine: NSViewRepresentable {
     var fontSize: Double? = nil
     var lineSpacing: Double? = nil
     var showsLiveEnd = false
+    var followsTail = false
     var selection: TranscriptSelection? = nil
     var select: (() -> Void)? = nil
     var resolveEdit: ((Int, NSWindow?) -> Void)? = nil
@@ -331,9 +336,33 @@ struct TranscriptLine: NSViewRepresentable {
             didSet { if oldValue != showsLiveEnd { needsDisplay = true } }
         }
 
+        var followsTail = false {
+            didSet { if oldValue != followsTail { needsDisplay = true } }
+        }
+
+        // While pinned to the end, the top edge can cross a prior line.
+        // Use the laid-out glyphs, including custom fonts and paragraph spacing.
+        private func drawTranscript(_ rect: NSRect) {
+            let top = visibleRect.minY - textContainerOrigin.y
+            guard followsTail, top > 0.5, let container = textContainer,
+                  let layout = layoutManager, layout.numberOfGlyphs > 0 else {
+                super.draw(rect)
+                return
+            }
+            let glyph = layout.glyphIndex(for: NSPoint(x: 0, y: top), in: container)
+            guard glyph < layout.numberOfGlyphs else { super.draw(rect); return }
+            let line = layout.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil)
+            guard line.minY < top - 0.5, top < line.maxY else { super.draw(rect); return }
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            let start = line.maxY + textContainerOrigin.y
+            NSRect(x: 0, y: start, width: bounds.width, height: max(0, bounds.height - start)).clip()
+            super.draw(rect)
+        }
+
         // Draw outside the text storage. The live end is never selected, saved or copied.
         override func draw(_ dirtyRect: NSRect) {
-            super.draw(dirtyRect)
+            drawTranscript(dirtyRect)
             guard showsLiveEnd, selectedRange().length == 0,
                   let container = textContainer, let layout = layoutManager,
                   let font, layout.numberOfGlyphs > 0 else { return }
@@ -407,6 +436,7 @@ struct TranscriptLine: NSViewRepresentable {
         let font = transcriptFont(fontSize)
         if view.font != font { view.font = font }
         view.showsLiveEnd = showsLiveEnd
+        view.followsTail = followsTail
         view.selection = selection
         view.selectParagraph = select
         view.editLine = { [weak view] in
