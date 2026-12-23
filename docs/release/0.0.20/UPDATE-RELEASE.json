@@ -1,0 +1,94 @@
+{
+  "version": "0.0.20",
+  "build": 141,
+  "sourceRevision": "8d70b9f5cd4596e24b132b10025a7959ce36a592",
+  "executableSHA256": "6e5620598c13668a14a1747ac3abd876ae0ad3004fad76e7486ab040afab876f",
+  "signing": "DEVELOPER_ID",
+  "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+  "gatekeeper": "PASS",
+  "scope": "Signed installation and upgrade. No full product acceptance claimed.",
+  "decision": "GO_UPDATE_QUALIFIED",
+  "fullProductAcceptance": "INCOMPLETE",
+  "artifacts": {
+    "Nearpane-0.0.20-141-arm64.dmg": {
+      "byteCount": 152197673,
+      "sha256": "4d10f1a8af200fb25d7e5cbee35cadda34a7089c9c1147cbc6a4a7eb7a9578a5"
+    },
+    "Nearpane-0.0.20-141-arm64.zip": {
+      "byteCount": 138173464,
+      "sha256": "c957635dbfa1cc504e19170f26bee8aa19c869947cd40f5caf36aef90708880a"
+    },
+    "Nearpane-0.0.20-141-lyrics.zip": {
+      "byteCount": 66064,
+      "sha256": "4d3199f99666c2653f542ee2091af7065dd918cc31e667d0264de8bf53397334"
+    },
+    "Nearpane-0.0.20-141-riftlet.zip": {
+      "byteCount": 284775,
+      "sha256": "e63eba51f948a73df7af9ea57317dbb2e1f8af90d022885fca8dda519322dd4f"
+    }
+  },
+  "ownerDirective": "2026-12-23 发布当前候选界面，推迟非关键改进，跳过 dot 真实登录和麦克风实测。",
+  "evidence": {
+    "on-quit": {
+      "run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/51212382069",
+      "receiptSHA256": "7e8c993b35ebb4de2a33734ee894f5ed003037aeb8f04965c169bba65a93dc13",
+      "observed": [
+        "bothExactSignedNotarizedAppIdentities",
+        "realNotebookEditBeforeUpdate",
+        "actualSparkleDownloadAndPreparedInstallation",
+        "updatedNormalOpenProfileAndNotebookReadback",
+        "updatedNormalExitAndWriterRelease",
+        "oldNormalExitAndWriterRelease",
+        "samePathExactNotarized141ReplacementAndDataPreserved"
+      ]
+    },
+    "recovery": {
+      "run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/51212577468",
+      "receiptSHA256": "03f36ad76de78177c706236acff4d3fad8964db537ca2bb45e01767c3616ed5a",
+      "observed": [
+        "bothExactSignedNotarizedAppIdentities",
+        "realNotebookEditBeforeUpdate",
+        "actualSparkleDownloadAndPreparedInstallation",
+        "updatedNormalOpenProfileAndNotebookReadback",
+        "updatedNormalExitAndWriterRelease",
+        "oldCleanExitAfterInstallNow",
+        "samePathExactNotarized141Replacement",
+        "sparkleAutomaticRelaunchWithoutOpen",
+        "realDownloadCancelPreservesPredecessorAndData",
+        "realHTTP503PreservesPredecessorAndData",
+        "realRetryAfterCancelAndHTTP503CompletesUpgrade"
+      ]
+    },
+    "musicPartial": {
+      "run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/51213484765",
+      "receiptSHA256": "8d804cce1c2d25059891650dc82bb0385a5bb2e418c5b0e24f764ea21ad0ea84",
+      "observed": {
+        "hostObservedBothTracks": true,
+        "realPlayerTrackTransition": true,
+        "hostPauseAndAutoHide": true,
+        "playerResumeAndAutoReturn": true,
+        "fullLyrics": false,
+        "hostNextAndPrevious": true
+      }
+    }
+  },
+  "limitations": [
+    "dot account continuity and voice unverified",
+    "No end-to-end screenshot attachment verification on this build",
+    "Timed lyrics not found in the reader during import test",
+    "Hosted ordinary window avoidance blocked on Accessibility permission",
+    "Full downgrade, outgoing upgrade and all hardware combinations not certified"
+  ],
+  "installation": {
+    "sourceRevision": "8d70b9f5cd4596e24b132b10025a7959ce36a592",
+    "executableSHA256": "6e5620598c13668a14a1747ac3abd876ae0ad3004fad76e7486ab040afab876f",
+    "dmgSHA256": "4d10f1a8af200fb25d7e5cbee35cadda34a7089c9c1147cbc6a4a7eb7a9578a5",
+    "bundleTreeSHA256": "e0183ecd11edf9902adcc7cb3ea9c40172e78eb67ec69de7e35d8b605f02f5c6",
+    "installedContents": 225,
+    "isolatedDMGCopy": "PASS",
+    "gatekeeper": "PASS",
+    "verifiedFreshLaunchOfIdenticalTree": 51213484765,
+    "scope": "Separate DMG installation and verified launch on a clean hosted Mac. Combined quarantine and restart scenario remains separate."
+  },
+  "combinedInstallRestart": "PENDING"
+}

@@ -1,11 +1,11 @@
 # Nearpane
 
-Nearpane 是 macOS 桌面伴随式工作台。侧栏提供截图、音乐、连续记事本、待办和可选的 dot 入口。主窗口管理模块、历史和设置。
+Nearpane 是 macOS 桌面伴随式工作台。侧栏提供截图、音乐、连续记事本、待办、语音板和可选的 dot 入口。主窗口管理模块、历史和设置。
 
 ## 当前开发与发行状态
 
-- 最新正式版为 [0.0.19（140）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.19)，适用于 Apple 芯片 Mac 和 macOS 26 或更高版本。可在应用中检查更新或从[官网](https://nearpane.com/)下载。
-- [PR #112](https://github.com/haohongfei2001-png/nearpane/pull/112) 已合并。[发行源码](https://github.com/haohongfei2001-png/nearpane/commit/cfe150f996fa2b2c7f73873bdcc29502a4ce1209) · [安装与升级](docs/release/0.0.19/INSTALL.md) · [分项验收](docs/release/0.0.19/VERIFIED.md)。
+- 最新正式版为 [0.0.20（141）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.20)，适用于 Apple 芯片 Mac 和 macOS 26 或更高版本。可在应用中检查更新或从[官网](https://nearpane.com/)下载。
+- [PR #114](https://github.com/haohongfei2001-png/nearpane/pull/114) 已合并。[发行源码](https://github.com/haohongfei2001-png/nearpane/commit/8d70b9f5cd4596e24b132b10025a7959ce36a592) · [安装与升级](docs/release/0.0.20/INSTALL.md) · [分项验收](docs/release/0.0.20/UPDATE-RELEASE.json)。
 - **Beta R4：** 由 [PR #16](https://github.com/haohongfei2001-png/nearpane/pull/16) 独立推进，尚未正式发行。R4 的工程候选和未完成能力不属于 Stable 正式版。
 
 候选构建、签名/公证、安装升级验收和公开发行是不同阶段。不得把工程构建或 PR 状态描述成已公开发行。

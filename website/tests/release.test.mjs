@@ -86,3 +86,24 @@ for (const key of Object.keys(scoped.verification)) {
 }
 assert.equal(qualifiedRelease({...scoped,acceptanceScope:undefined}),null);
 console.log("PASS: pinned 0.0.12 update-qualified publication scope");
+
+const currentScope = {
+  ...scoped, version:"0.0.20", build:141,
+  sourceCommit:"8d70b9f5cd4596e24b132b10025a7959ce36a592",
+  releaseURL:"https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.20",
+  download:{bytes:152197673,sha256:"4d10f1a8af200fb25d7e5cbee35cadda34a7089c9c1147cbc6a4a7eb7a9578a5",
+    url:"https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.20/Nearpane-0.0.20-141-arm64.dmg"},
+  verification:{...scoped.verification,updateFailureRecovery:true,realMusicPlayback:true},
+  acceptanceScope:{...scoped.acceptanceScope,fullProductAcceptance:"INCOMPLETE"}
+};
+assert(qualifiedRelease(currentScope));
+for (const key of Object.keys(currentScope.verification)) {
+  assert.equal(qualifiedRelease({...currentScope,verification:{...currentScope.verification,[key]:false}}),null);
+}
+for (const mismatch of [{sourceCommit:"d".repeat(40)}, {build:142},
+    {download:{...currentScope.download,sha256:"f".repeat(64)}},
+    {acceptanceScope:{...currentScope.acceptanceScope,limitation:" "}},
+    {acceptanceScope:{...currentScope.acceptanceScope,fullProductAcceptance:"PASS"}}]) {
+  assert.equal(qualifiedRelease({...currentScope,...mismatch}),null);
+}
+console.log("PASS: 141 scoped release is bound to source, exact DMG and actual update checks");
