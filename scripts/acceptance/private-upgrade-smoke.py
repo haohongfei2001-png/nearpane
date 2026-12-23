@@ -575,10 +575,18 @@ class Upgrade(install.Smoke):
         self.save()
 
     def settings(self):
-        if not self.node("np.update.check") and not self.node("np.update.install-now") and not self.node("np.update.embedded"):
-            self.press("main-nav-settings")
-            self.press("settings-nav-app")
-        until(lambda:self.node("np.update.daily") or self.node("np.update.status"),10,"Update settings unavailable")
+        # Returning from notebook in 141 can reopen the previous Update page.
+        # Wait for the actual view, and never press a selected/disabled row.
+        def visible():
+            rows=self.tree()
+            return any(self.node(k,rows) for k in ("np.update.daily","np.update.status"))
+        if not visible():
+            if not self.node("settings-nav-app"):
+                self.press("main-nav-settings")
+            until(lambda:visible() or self.node("settings-nav-app"),10,"Settings did not open")
+            if not visible():
+                self.press("settings-nav-app")
+        until(visible,10,"Update settings unavailable")
 
     def ready(self):
         rows=self.tree()
