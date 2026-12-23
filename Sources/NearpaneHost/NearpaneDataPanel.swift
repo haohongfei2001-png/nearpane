@@ -513,6 +513,10 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 private typealias StorageState<Value> = State<Value>
 
 private struct DataStorageView: View {
+    private func storageSize(_ bytes: Int64) -> String {
+        bytes == 0 ? "0 KB" : ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
     @ObservedObject var model: NearpaneDataPanel
     @StorageState private var showingDisk = false
     @StorageState private var confirmingClear = false
@@ -550,8 +554,8 @@ private struct DataStorageView: View {
                         Text("保存到 · " + preview.target.path).textSelection(.enabled)
                         Divider()
                         Text("文件数 · " + preview.counts)
-                        let size = ByteCountFormatter.string(fromByteCount: preview.report.size, countStyle: .file)
-                        let free = preview.report.free.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }
+                        let size = storageSize(preview.report.size)
+                        let free = preview.report.free.map { storageSize($0) }
                         Text("副本约 " + size + (free.map { "，目标磁盘可用 " + $0 } ?? ""))
                             .monospacedDigit()
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(10)
@@ -583,14 +587,14 @@ private struct DataStorageView: View {
                 Text("可备份资料").font(.headline)
                 Spacer()
                 if model.report != nil {
-                    Text(ByteCountFormatter.string(fromByteCount: model.selectedBytes, countStyle: .file))
+                    Text(storageSize(model.selectedBytes))
                         .font(.title3.monospacedDigit())
                 }
                 Button("刷新", systemImage: "arrow.clockwise") { model.refresh() }
                     .labelStyle(.iconOnly).disabled(model.busy)
             }
             if let available = model.report?.free {
-                Text("磁盘可用 " + ByteCountFormatter.string(fromByteCount: available, countStyle: .file))
+                Text("磁盘可用 " + storageSize(available))
                     .foregroundStyle(.secondary)
             }
             GroupBox {
@@ -601,7 +605,7 @@ private struct DataStorageView: View {
                                 Text(group.rawValue)
                                 Spacer()
                                 if let report = model.report {
-                                    Text(ByteCountFormatter.string(fromByteCount: report.bytes(group), countStyle: .file))
+                                    Text(storageSize(report.bytes(group)))
                                         .foregroundStyle(.secondary).monospacedDigit()
                                 }
                                 if group == .previous {
@@ -620,7 +624,7 @@ private struct DataStorageView: View {
                                 HStack {
                                     Text(group.rawValue)
                                     Spacer()
-                                    Text(ByteCountFormatter.string(fromByteCount: details.bytes, countStyle: .file))
+                                    Text(storageSize(details.bytes))
                                         .monospacedDigit()
                                 }
                             }
@@ -639,7 +643,7 @@ private struct DataStorageView: View {
                     Text(model.measuring ? "正在统计目录占用…" : "当前资料目录占用")
                     Spacer()
                     if let disk = model.diskUsage {
-                        Text((disk.incomplete ? "已统计 " : "") + ByteCountFormatter.string(fromByteCount: disk.total, countStyle: .file))
+                        Text((disk.incomplete ? "已统计 " : "") + storageSize(disk.total))
                             .foregroundStyle(.secondary).monospacedDigit()
                     }
                 }
@@ -650,7 +654,7 @@ private struct DataStorageView: View {
                 if !show { model.collapseUsage() }
             }
             HStack {
-                Text("本机文字历史（按 UTC 分日）").fontWeight(.medium)
+                Text("本机文字历史").fontWeight(.medium)
                 Spacer()
                 if model.hasHistoryFolder {
                     Button("查看副本") { model.revealHistory() }
@@ -662,7 +666,7 @@ private struct DataStorageView: View {
                 }
                 Button(model.keepHistory ? "关闭" : "开启") { model.changeHistory() }
             }.disabled(model.busy)
-            Text("每日最多保留一份已保存的记事本和待办纯文本，最多三份。可能包含后来删除的文字。开启期间自动清理超过七天的副本。关闭后保留已有副本。")
+            Text("每天最多保存一份记事本和待办纯文本，按世界时零点换日。最多保留三份，可能含后来删除的文字。开启时自动清理七天前的副本，关闭后保留已有副本。")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if model.historyWarning {
                 Text("文字历史暂不可用，请检查空间和资料权限。权限异常时关闭只停用保存，保留已有副本。").foregroundStyle(.red)
@@ -682,7 +686,7 @@ private struct DataStorageView: View {
                     }.labelsHidden().pickerStyle(.menu).fixedSize().disabled(model.busy)
                 }
                 if let plan = model.voicePlan {
-                    Text(plan.summary + " · " + ByteCountFormatter.string(fromByteCount: plan.bytes, countStyle: .file))
+                    Text(plan.summary + " · " + storageSize(plan.bytes))
                         .font(.callout).fixedSize(horizontal: false, vertical: true)
                 }
             }

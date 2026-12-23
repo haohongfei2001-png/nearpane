@@ -548,7 +548,7 @@ public struct SettingsView: View {
             open: { navigation.showModuleContent($0) }, canOpen: { id in
                 let page = SettingsNavigation.contentPage(for: id)
                 return page == .module ? host.registry.manifests.contains { $0.id == id } : availablePages.contains(page)
-            }, initialModuleID: navigation.workspaceModuleID)
+            }, initialModuleID: navigation.workspaceModuleID, prepareVoice: { navigation.showModule(BuiltinCatalog.voice) })
         case .module: genericModule
         case .lyrics, .lyricReader:
             #if canImport(NearpaneLyricsModule)

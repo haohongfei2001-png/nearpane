@@ -22,23 +22,22 @@ import SwiftUI
             let side = min(box.size.width, box.size.height) < 48 ? 36.0 : 44.0
             let dark = scheme == .dark
             let face = RoundedRectangle(cornerRadius: side * 0.38, style: .continuous)
-            let top = dark ? Color(white: 0.365) : Color.white
+            let top = dark ? Color(white: 0.325) : Color.white
             let base = dark ? Color(white: 0.275) : Color(white: 0.989)
-            let weight = dark ? 0.24 : 0.11
+            let weight = dark ? 0.16 : 0.075
             let shade = Color.black.opacity(selected ? weight : 0)
             ZStack {
                 if selected {
                     face.fill(LinearGradient(colors: [top, base], startPoint: .top, endPoint: .bottom))
-                        .shadow(color: shade, radius: 1.3, y: 0.7)
-                        .shadow(color: shade.opacity(0.68), radius: 4, y: 2)
+                        .shadow(color: shade, radius: 1.8, y: 0.8)
                 } else {
                     face.fill(Color.primary.opacity(pressed ? 0.11 : (solid ? 0.09 : 0.052)))
                 }
                 if strong {
                     face.strokeBorder(.primary.opacity(0.75), lineWidth: 1.5)
                 } else if selected {
-                    face.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.28 : 0.96),
-                        .white.opacity(dark ? 0.04 : 0.5)], startPoint: .top, endPoint: .bottom),
+                    face.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.16 : 0.65),
+                        .white.opacity(dark ? 0.025 : 0.26)], startPoint: .top, endPoint: .bottom),
                         lineWidth: 1 / max(1, scale))
                 }
             }
@@ -80,7 +79,7 @@ import SwiftUI
             .accessibilityHidden(true)
     }
 
-    @ViewBuilder private var artwork: some View {
+    @ViewBuilder var artwork: some View {
         switch kind {
         case .voice:
             HStack(spacing: 2.25) {

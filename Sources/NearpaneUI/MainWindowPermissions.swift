@@ -83,9 +83,10 @@ struct MainWindowPermissions: View {
             if permissions.requesting.contains(requirement.id) {
                 ProgressView().controlSize(.small)
             } else if permissions.canOpenTargetApplication(for: requirement.id) {
-                Button("打开" + requirement.title) {
+                Button("打开应用") {
                     Task { await permissions.openTargetApplication(for: requirement.id) }
-                }.accessibilityIdentifier(identifier + "-open-application")
+                }.accessibilityLabel("打开" + requirement.title.replacingOccurrences(of: " 自动化", with: ""))
+                    .accessibilityIdentifier(identifier + "-open-application")
             } else if state.needsAuthorization {
                 Button(permissions.authorizationActionTitle(for: requirement.id)) {
                     permissions.beginAuthorization(requirement.id)
@@ -94,8 +95,14 @@ struct MainWindowPermissions: View {
                 Button("重新检查") { Task { await permissions.refresh() } }
                     .accessibilityIdentifier(identifier + "-refresh")
             } else if state == .granted {
-                Button("系统设置…") { permissions.openSystemSettings(for: requirement.id) }
-                    .accessibilityIdentifier(identifier + "-settings")
+                Button { permissions.openSystemSettings(for: requirement.id) } label: {
+                    Image(systemName: "arrow.up.forward").font(.caption)
+                        .frame(width: 26, height: 26).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).foregroundStyle(.secondary)
+                .help("在系统设置中查看" + requirement.title)
+                .accessibilityLabel("在系统设置中查看" + requirement.title)
+                .accessibilityIdentifier(identifier + "-settings")
             }
         }
     }

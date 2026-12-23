@@ -58,7 +58,7 @@ struct TaskBoardCard: View {
             let margin = max(0, (bounds.size.height - 70) / 2)
             board.padding(.horizontal, 13)
                 .padding(.top, min(8, margin))
-                .padding(.bottom, min(14, margin))
+                .padding(.bottom, min(10, margin))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityElement(children: .contain)
@@ -170,8 +170,8 @@ struct TaskBoardCard: View {
                     TaskRecoveryNotice(notebook: notebook)
                 }
                 .background {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color.primary.opacity(0.035))
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.primary.opacity(draft.isEmpty ? 0.018 : 0.045))
                         .padding(.horizontal, -3)
                         .padding(.vertical, -2)
                         .allowsHitTesting(false)

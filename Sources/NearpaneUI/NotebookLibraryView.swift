@@ -45,12 +45,11 @@ struct NotebookLibraryView: View {
     @ViewState private var filteredAdditionID: UUID?
     @ViewState private var localTaskSession = TaskBoardSession()
     @ViewState private var localEditorSession = NotebookTextEditor.Session()
-    @Environment(\.displayScale) private var displayScale
 
     // Keep the editing measure readable on large displays, and align the
     // document toolbar to the page rather than the enclosing window.
     private let readingColumnWidth: CGFloat = 720
-    private var documentInset: CGFloat { compact ? 20 : 30 }
+    private var documentInset: CGFloat { compact ? 4 : 8 }
 
     private var editorSession: NotebookTextEditor.Session {
         navigation?.notebookEditorSession ?? localEditorSession
@@ -241,14 +240,8 @@ struct NotebookLibraryView: View {
                 isAutomaticSearch: searchNavigation == .automatic,
                 searchFocusRevision: searchFocusRevision,
                 onTextEdit: { [notebook] in notebook.acceptContinuousEdit($0, text: $1) })
-                .padding(.horizontal, documentInset).padding(.vertical, compact ? 18 : 24)
+                .padding(.horizontal, documentInset).padding(.vertical, compact ? 10 : 14)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(Color(nsColor: .textBackgroundColor).opacity(0.90), in: RoundedRectangle(cornerRadius: 18))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 18)
-                        .strokeBorder(Color.primary.opacity(0.065), lineWidth: 1 / max(1, displayScale))
-                        .allowsHitTesting(false)
-                }
                 .accessibilityIdentifier("notebook-continuous-timeline")
                 .onAppear { _ = notebook.activate(asynchronously: true) }
 
@@ -503,14 +496,6 @@ struct NotebookLibraryView: View {
                                 Text(query.isEmpty ? (taskFilter == .completed ? "还没有已完成的待办" : "没有待办") : "没有匹配的待办")
                                     .foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 48)
                             }
-                            if !compact, !visible.isEmpty {
-                                let pending = visible.count(where: { !$0.isCompleted })
-                                let title = pending == 0 ? "已完成" : pending == visible.count ? "未完成" : "全部"
-                                Text(title + "    " + String(visible.count))
-                                    .font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
-                                    .padding(.top, 4).padding(.leading, 3)
-                                    .accessibilityAddTraits(.isHeader)
-                            }
                             ForEach(visible) { task in
                                 TaskBoardRow(notebook: notebook, task: task, width: min(760, max(1, geometry.size.width - 32)),
                                     isSidebar: false, compact: geometry.size.height < 400, completedOnly: taskFilter == .completed,
@@ -530,9 +515,7 @@ struct NotebookLibraryView: View {
                         }
                         .scrollTargetLayout()
                         .frame(maxWidth: 760, alignment: .leading)
-                        .padding(.horizontal, compact ? 16 : 26).padding(.vertical, compact ? 9 : 18)
-                        .background(Color(nsColor: .textBackgroundColor).opacity(0.90), in: RoundedRectangle(cornerRadius: 18))
-                        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.primary.opacity(0.065), lineWidth: 1 / max(1, displayScale)))
+                        .padding(.horizontal, compact ? 4 : 8).padding(.vertical, compact ? 6 : 10)
                         .frame(maxWidth: .infinity, alignment: .center)
                     }
                     .scrollIndicators(.never)

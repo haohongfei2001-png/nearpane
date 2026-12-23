@@ -37,7 +37,7 @@ struct MainWindowGeneralSettings: View {
 
     var body: some View {
         Form {
-            Section("启动") {
+            Section {
                 GeneralSwitch("登录时打开 Nearpane", isOn: Binding(get: { loginStatus == .enabled || loginStatus == .requiresApproval }, set: { updateLogin($0) }))
                     .disabled(loginChanging || loginStatus == nil)
                     .accessibilityIdentifier("settings-login-item")
@@ -54,14 +54,19 @@ struct MainWindowGeneralSettings: View {
                     .accessibilityIdentifier("settings-login-item-approval")
                 }
                 if let loginIssue { Text(loginIssue).font(.caption).foregroundStyle(.secondary) }
-            }
-            Section("按钮板") {
+                GeneralSwitch("在菜单栏显示 Nearpane 图标", isOn: Binding(get: { host.configuration.showsMenuBarIcon }, set: { visible in
+                    Task { if await host.setShowsMenuBarIcon(visible) { menuVisibilityChanged(host.configuration.showsMenuBarIcon) } }
+                })).accessibilityIdentifier("settings-menu-bar-icon")
+                if !host.configuration.showsMenuBarIcon {
+                    Button("退出 Nearpane") { NSApp.terminate(nil) }
+                        .accessibilityIdentifier("settings-quit-nearpane")
+                }
                 GeneralSwitch("显示 dot 按钮", isOn: Binding(get: { host.configuration.showsDotShortcut }, set: { visible in
                     Task { await host.setShowsDotShortcut(visible) }
                 }))
                 .accessibilityIdentifier("settings-dot-shortcut")
                 if host.configuration.showsDotShortcut {
-                    Text("点按开合网页，右键打开本地截图草稿。隐藏按钮会收起网页。已授权麦克风时，收起会结束录音并重新加载页面，请先保存草稿。")
+                    Text("右键可打开本地截图草稿。网页获准使用麦克风后，收起会关闭该页面，请先保存草稿。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -72,15 +77,6 @@ struct MainWindowGeneralSettings: View {
                         .accessibilityIdentifier("settings-share-usage")
                 } header: { Text("隐私") } footer: {
                     Text("自愿参与。按北京时间每天最多尝试发送一次随机标识、参与日期、版本及最近 7 天的运行日期和功能使用标记。不会发送笔记、截图、曲名或对话内容。服务器保留明细 90 天。关闭即停止发送并清除本机标识和使用记录，仅保留下次允许发送的日期。")
-                }
-            }
-            Section("菜单栏") {
-                GeneralSwitch("显示 Nearpane 图标", isOn: Binding(get: { host.configuration.showsMenuBarIcon }, set: { visible in
-                    Task { if await host.setShowsMenuBarIcon(visible) { menuVisibilityChanged(host.configuration.showsMenuBarIcon) } }
-                })).accessibilityIdentifier("settings-menu-bar-icon")
-                if !host.configuration.showsMenuBarIcon {
-                    Button("退出 Nearpane") { NSApp.terminate(nil) }
-                        .accessibilityIdentifier("settings-quit-nearpane")
                 }
             }
         }

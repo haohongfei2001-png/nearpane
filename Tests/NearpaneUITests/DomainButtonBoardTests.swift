@@ -612,7 +612,7 @@ struct DomainButtonBoardTests {
     }
     #endif
 
-    @Test func modulePreviewsOpenTheirLibrariesAndTaskCompletionCanBeUndone() async throws {
+    @Test func moduleCardsProtectPrivateContentAndOnlyTheTaskBoardCompletesAndUndoes() async throws {
         let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let domains = EmbeddedModules(support: root.appendingPathComponent("Nearpane"), testSession: root, candidate: true)
@@ -635,10 +635,17 @@ struct DomainButtonBoardTests {
         panel.contentView = hosting
         panel.setContentSize(NSSize(width: 620, height: 620))
         for key in [BuiltinCatalog.memo, BuiltinCatalog.screenshots] {
-            let button = try await requireNode("module-preview-" + key, in: panel)
+            let button = try await requireNode("module-open-" + key, in: panel)
             #expect(Self.press(button))
         }
-        let complete = try await requireNode("module-complete-" + task.uuidString, in: panel)
+        #expect(!Self.nodes(in: panel).contains {
+            Self.identifier($0) == "module-complete-" + task.uuidString ||
+            (Self.value($0, "accessibilityLabel") as? String)?.contains("整理照片") == true
+        })
+        #expect(notebook.record(task)?.isCompleted == false)
+        panel.contentView = NSHostingView(rootView: TaskBoardCard(notebook: notebook)
+            .frame(width: 300, height: 220).environment(\.accessibilityEnabled, true))
+        let complete = try await requireNode("task-board-toggle-" + task.uuidString, in: panel)
         #expect(Self.press(complete))
         let undo = try await requireNode("tasks-undo-completion", in: panel)
         #expect(notebook.record(task)?.isCompleted == true)

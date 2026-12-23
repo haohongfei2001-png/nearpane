@@ -11,6 +11,7 @@ public enum WorkbenchVisualPolicy {
     public static let outerEdgeInset = 0.0
     public static let menuBarGap = 0.0
     public static let panelWidth = 240.0
+    public static let readingInset = 17.0
     public static let panelRadius = 24.0
     public static let keyStripThickness = 68.0
     public static let trayInset = 6.0

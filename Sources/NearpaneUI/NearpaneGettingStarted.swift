@@ -80,23 +80,23 @@ struct NearpaneGettingStarted: View {
                     Text(language.text("从侧栏开始", "Start in the sidebar"))
                         .font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
                     Spacer()
-                    Button(language.text("跳过", "Skip")) { navigation.dismissGettingStarted() }
+                    Button(language.text("收起帮助", "Hide help")) { navigation.dismissGettingStarted() }
                         .buttonStyle(.plain).foregroundStyle(.secondary)
                         .accessibilityLabel(language.text("收起使用帮助，查看权限", "Skip help and view permissions"))
                         .accessibilityIdentifier("start-guide-dismiss")
                 }
-                Text(language.text("点一下按钮打开，再点一下收起。记事本可以直接写，拖动呈现板边缘可调整大小。",
-                    "Click a tool to open or close it. Write directly in Notes. Drag a board edge to resize."))
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), alignment: .leading, spacing: 8) {
-                    actions
-                }
-                Text(language.text("按需开启下方权限。暂时跳过也能记笔记，以后可从「设置 → 关于与更新」重新打开「使用帮助」。",
-                    "Grant only the permissions you need below. You can write notes without granting access. Reopen this guide from 设置 → 关于与更新 → 使用帮助."))
+                Text(language.text("点记事本就能写，再点一次收起。拖动呈现板边缘可调整大小。",
+                    "Click Notes to write, then click it again to close. Drag a board edge to resize."))
+                action(.notes)
+                Text(language.text("记笔记无需授权。使用其他功能时再按需开启权限。", "Notes needs no permissions. Allow other features as you use them."))
                     .font(.callout).foregroundStyle(.secondary)
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, 8)
             DisclosureGroup(language.text("使用与故障排查", "Tips and troubleshooting")) {
+                HStack(spacing: 10) {
+                    ForEach(Tool.allCases.filter { $0 != .notes }) { action($0) }
+                }
                 help
             }
             .accessibilityIdentifier("start-guide-help")
@@ -108,8 +108,8 @@ struct NearpaneGettingStarted: View {
               language.text("在「模块」中安装并启用截图板，点侧栏相机截图，点 × 取消。播放音乐时，空闲侧栏会显示音乐板。",
                 "Turn tools on or off under 模块. Click a sidebar button to open a tool and click again to collapse it. Click × to cancel capture. Music appears during playback when the sidebar is idle."))
         topic(language.text("语音板", "Voice board"),
-              language.text("打开语音板不会开始录音。点收音键开始，切到其他板时右键点波形即可暂停。点复制可取当前整段文字。",
-                "Opening the voice board does not start recording. Click the microphone to begin. On another board, right-click the waveform to pause. Copy takes the whole current paragraph."))
+              language.text("打开语音板不会开始录音。点收音键开始，切到其他板时右键点波形即可暂停。复制时优先取选中文字，否则复制当前整段。",
+                "Opening the voice board does not start recording. Click the microphone to begin. On another board, right-click the waveform to pause. Copy takes the selection or the current paragraph."))
         topic(language.text("dot 对话", "Chat with dot"),
               language.text("在「设置 → 通用」开启 dot 按钮。登录后会回到原来的板幅。右键点 dot 可打开本地截图草稿。网页使用麦克风后，收起会结束录音并关闭该页面。",
                 "Enable dot under 设置 → 通用. Click to sign in on the web, or right-click for a local screenshot draft. After granting microphone access, hiding the page stops recording and closes it."))
@@ -123,15 +123,11 @@ struct NearpaneGettingStarted: View {
               language.text("共享前从「设置 → 关于与更新」打开「演示模式」，隐藏侧栏和主窗口。请自行检查其他应用和已经共享的画面。",
                 "Before sharing, choose 演示模式 in 设置 → 关于与更新 to hide the sidebar and main window. Check other apps and anything already shared separately."))
         topic(language.text("保存与重装", "Back up, uninstall or reinstall"),
-              language.text("先在「设置 → 关于与更新」的「数据与存储」备份资料。此备份不含语音板录音和转写。正常退出后，在「应用程序」中将 Nearpane 移到废纸篓。移除应用会保留本机资料。重装时把官网安装包中的 Nearpane 拖回「应用程序」。",
-                "Back up under 数据与存储 in 设置 → 关于与更新. Voice recordings and transcripts are excluded. Quit normally and move Nearpane from Applications to the Trash. This leaves local data in place. To reinstall, drag Nearpane from the official download back into Applications."))
+              language.text("请在「设置 → 数据与存储」备份。语音默认不备份，可另选已保存的文字或文字与原音，不含草稿和历史修订。正常退出后，在「应用程序」中将 Nearpane 移到废纸篓。移除应用会保留本机资料。重装时把官网安装包中的 Nearpane 拖回「应用程序」。",
+                "Back up in 设置 → 数据与存储. Saved transcripts and audio are optional. Drafts and previous revisions are excluded. Quit normally and move Nearpane from Applications to the Trash. This leaves local data in place. To reinstall, drag Nearpane from the official download back into Applications."))
         topic(language.text("启动异常", "Trouble starting"),
               language.text("如果能打开「设置 → 关于与更新」，请查看「启动诊断」。无法启动时可从官网重新安装，保留现有数据目录。",
                 "If Settings opens, choose 关于与更新 → 启动诊断. Otherwise reinstall from the official site, leaving your existing data folder intact."))
-    }
-
-    private var actions: some View {
-        ForEach(Tool.allCases) { tool in action(tool) }
     }
 
     private func action(_ tool: Tool) -> some View {
@@ -139,7 +135,7 @@ struct NearpaneGettingStarted: View {
         return Button {
             tool.open(in: navigation, ready: canUseModule(tool.id))
         } label: {
-            Label(label, systemImage: tool.symbol)
+            Label { Text(label) } icon: { WorkbenchGlyph(.module(tool.id), size: 16, fallback: tool.symbol) }
                 .font(.system(size: 13, weight: .medium))
                 .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
                 .padding(.horizontal, 6).contentShape(Rectangle())

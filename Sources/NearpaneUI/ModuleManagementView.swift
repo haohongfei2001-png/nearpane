@@ -42,6 +42,7 @@ struct ModuleManagementView: View {
     let open: (String) -> Void
     let canOpen: (String) -> Bool
     var initialModuleID: String? = nil
+    var prepareVoice: (() -> Void)? = nil
     @ViewState private var historyIDs = Set<String>()
     @ViewState private var history: ModuleManifest?
 
@@ -182,6 +183,13 @@ struct ModuleManagementView: View {
                 enabled: enabled, movable: movable, open: open, canOpen: canOpen,
                 openHistory: !enabled && historyIDs.contains(manifest.id) && historyCandidates.contains(manifest.id)
                     ? { history = manifest } : nil)
+            #if canImport(NearpaneVoice)
+            if enabled, manifest.id == BuiltinCatalog.voice, modules?.voice.needsLocalSetup == true,
+               let prepareVoice {
+                Button("准备本机识别…", action: prepareVoice)
+                    .buttonStyle(.borderless).accessibilityIdentifier("voice-prepare-local")
+            }
+            #endif
             ModuleSwitchNotice(switches: switches, id: manifest.id, host: host, modules: modules)
         }
         .id(manifest.id)
@@ -191,11 +199,9 @@ struct ModuleManagementView: View {
 private struct ModuleManagementRow: View {
     @Environment(\.panelGlass) private var glass
     @Environment(\.workbenchCompact) private var compact
-    private var previewHeight: CGFloat { compact ? 72 : 86 }
     @ViewState private var hovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.colorScheme) private var scheme
     let host: HostSession
     let modules: EmbeddedModules?
     let switches: ModuleSwitchCoordinator
@@ -255,22 +261,6 @@ private struct ModuleManagementRow: View {
                 .accessibilityIdentifier("module-enabled-" + manifest.id)
                 }
             }
-            if enabled {
-                if hasDestination && (manifest.id == BuiltinCatalog.memo || manifest.id == BuiltinCatalog.screenshots) {
-                    Button { if hasDestination { open(manifest.id) } } label: {
-                        previewBody.contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(manifest.id == BuiltinCatalog.memo ? "继续写作" : "查看截图仓库")
-                    .accessibilityIdentifier("module-preview-" + manifest.id)
-                } else {
-                    previewBody.background {
-                        if manifest.id == BuiltinCatalog.tasks, let notebook = modules?.notebook {
-                            TaskUndoContext(history: notebook.taskRecovery)
-                        }
-                    }
-                }
-            }
             HStack(spacing: 6) {
                 if movable {
                     Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
@@ -280,9 +270,6 @@ private struct ModuleManagementRow: View {
                                 .padding(14).background { SurfaceGlass(settings: glass) }
                         }
                         .help("拖动调整按钮顺序").accessibilityLabel("拖动调整按钮顺序")
-                }
-                if enabled, manifest.id == BuiltinCatalog.tasks, let notebook = modules?.notebook {
-                    TaskRecoveryNotice(notebook: notebook)
                 }
                 Spacer(minLength: 0)
                 if let openHistory {
@@ -323,14 +310,11 @@ private struct ModuleManagementRow: View {
                 }
             }.frame(minHeight: enabled ? 26 : 0)
         }
-        .frame(minHeight: enabled ? (compact ? 154 : 174) : 66, alignment: .top)
+        .frame(minHeight: enabled ? 74 : 58, alignment: .center)
         .padding(compact ? 16 : 19)
         .background {
             let shape = RoundedRectangle(cornerRadius: WorkbenchVisualPolicy.panelRadius, style: .continuous)
-            let dark = scheme == .dark
-            let paper = dark ? Color.white.opacity(0.045) : Color.white.opacity(0.46)
-            shape.fill(paper.opacity(enabled || hovered ? 1 : 0.58))
-                .shadow(color: .black.opacity(hovered ? 0.065 : 0.028), radius: hovered ? 7 : 3, y: 2)
+            shape.fill(Color.primary.opacity(hovered ? 0.045 : 0.018))
                 .overlay(shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.6 : (hovered ? 0.115 : 0.065)), lineWidth: 0.75))
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovered)
                 .allowsHitTesting(false)
@@ -348,67 +332,6 @@ private struct ModuleManagementRow: View {
         } isTargeted: { targeted = movable && $0 }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("module-card-" + manifest.id)
-    }
-
-    private var previewBody: some View {
-        preview.frame(maxWidth: .infinity, minHeight: previewHeight, maxHeight: previewHeight, alignment: .leading)
-            .clipped()
-    }
-
-    @ViewBuilder private var preview: some View {
-        if let modules {
-            switch manifest.id {
-            case BuiltinCatalog.memo:
-                let notebook = modules.notebook
-                if notebook.readable {
-                    let excerpt = notebook.continuousText.suffix(240).split(separator: "\n").suffix(3)
-                    Text(excerpt.isEmpty ? "还没有记录" : excerpt.joined(separator: "\n"))
-                        .foregroundStyle(excerpt.isEmpty ? Color.secondary : Color.primary)
-                        .lineSpacing(compact ? 6 : 8).lineLimit(compact ? 3 : 4).font(.system(size: compact ? 13 : 14))
-                } else { Text("暂时无法读取").foregroundStyle(.secondary) }
-            case BuiltinCatalog.tasks:
-                let notebook = modules.notebook
-                let tasks = Array(notebook.currentTasks.lazy.filter { !$0.isEmpty }.prefix(3))
-                if !notebook.readable { Text("暂时无法读取").foregroundStyle(.secondary) }
-                else if tasks.isEmpty { Text("没有未完成的待办").foregroundStyle(.secondary) }
-                else {
-                    VStack(alignment: .leading, spacing: compact ? 0 : 3) {
-                        ForEach(tasks) { task in
-                            HStack(spacing: 6) {
-                                NativeActionButton(symbol: "circle", label: "标为完成，" + task.body,
-                                    identifier: "module-complete-" + task.id.uuidString, symbolSize: 15,
-                                    windowAction: { window in
-                                        // A delayed press must never reopen an already finished task.
-                                        guard let live = notebook.record(task.id), !live.isEmpty,
-                                              !live.isCompleted, hasDestination else { return false }
-                                        NotebookTextEditor.finishMarkedText(matching: { $0 == "task-board-editor-" + task.id.uuidString })
-                                        notebook.taskRecovery.takeFocus(in: window)
-                                        return notebook.taskRecovery.toggleCompletion(task.id)
-                                    })
-                                    .frame(width: 24, height: compact ? 24 : 28)
-                                    .disabled(!hasDestination)
-                                Text(task.body).lineLimit(1).accessibilityHidden(true)
-                            }
-                        }
-                    }
-                }
-            #if canImport(NearpaneVoice)
-            case BuiltinCatalog.voice:
-                Text(modules.voice.latestPreview).lineLimit(4)
-                    .font(.system(size: 14)).lineSpacing(5)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            #endif
-            #if canImport(NearpaneTray)
-            case BuiltinCatalog.screenshots:
-                TrayModulePreview(module: modules.tray)
-            #endif
-            #if canImport(NearpaneLyricsModule)
-            case BuiltinCatalog.lyrics:
-                if let lyrics = modules.lyrics { ModuleSongPreview(model: lyrics.module.model) }
-            #endif
-            default: Text(manifest.summary).font(.callout).foregroundStyle(.secondary).lineLimit(3)
-            }
-        }
     }
 
     private var detail: some View {
@@ -480,7 +403,9 @@ private struct ModuleManagementRow: View {
                 } else if manifest.id == BuiltinCatalog.memo {
                     Text("连续记录").font(.caption).foregroundStyle(.secondary)
                 } else if manifest.id == BuiltinCatalog.screenshots {
-                    Text("最近截图").font(.caption).foregroundStyle(.secondary)
+                    Text("截图与历史").font(.caption).foregroundStyle(.secondary)
+                } else if manifest.id == BuiltinCatalog.voice {
+                    Text("语音转文字").font(.caption).foregroundStyle(.secondary)
                 } else if manifest.id == BuiltinCatalog.lyrics {
                     Text("播放时自动显示").font(.caption).foregroundStyle(.secondary)
                 }

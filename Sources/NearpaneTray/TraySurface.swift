@@ -1208,34 +1208,3 @@ enum TrayPreviewGeometry {
                       width: w, height: h)
     }
 }
-
-/// Thumbnail strip for the module card. Reuse the tray cache, never open an archive.
-public struct TrayModulePreview: View {
-    let module: TrayModule
-    public init(module: TrayModule) { self.module = module }
-    public var body: some View {
-        let rows = Array(module.warehouseRows.prefix(3))
-        if rows.isEmpty { Text("还没有截图").foregroundStyle(.secondary) }
-        else {
-            GeometryReader { bounds in
-                let width = min(128, bounds.size.width * 0.45, bounds.size.height * 1.26)
-                let size = CGSize(width: width, height: width * 0.625)
-                let offset = min(width * 0.62, (bounds.size.width - width) * 0.45)
-                ZStack {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        let side: CGFloat = rows.count == 2 ? (index == 0 ? -0.6 : 0.6)
-                            : (index == 0 ? 0 : index == 1 ? -1 : 1)
-                        TrayImage(row: row, size: size, module: module)
-                            .frame(width: size.width, height: size.height)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.62)))
-                            .shadow(color: .black.opacity(0.09), radius: 3, y: 2)
-                            .rotationEffect(.degrees(8 * side))
-                            .offset(x: side * offset)
-                            .zIndex(index == 0 ? 1 : 0)
-                    }
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            }.accessibilityLabel("最近的 \(rows.count) 张截图")
-        }
-    }
-}

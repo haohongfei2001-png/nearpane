@@ -527,29 +527,6 @@ private struct SongTransport: View {
     }
 }
 
-struct ModuleSongPreview: View {
-    @ObservedObject var model: LyricAppModel
-    var body: some View {
-        if model.snapshot.selection != nil {
-            HStack(spacing: 12) {
-                if let artwork = model.artwork {
-                    Image(nsImage: artwork).resizable().scaledToFill().frame(width: 74, height: 74)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                } else {
-                    WorkbenchGlyph(.music, size: 26).frame(width: 52, height: 52)
-                        .background(.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
-                }
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(model.title).font(.headline).lineLimit(1)
-                    Text(model.artist).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                SongTransport(model: model)
-            }
-        } else { Text("当前没有歌曲").foregroundStyle(.secondary) }
-    }
-}
-
 /// A bookmark outlives the reader, but never stores a second copy of the lyrics.
 @Observable @MainActor final class LyricReadingPosition {
     var query = ""
@@ -654,7 +631,7 @@ struct WorkbenchLyricsReader: View {
                             .foregroundStyle(.secondary).accessibilityLabel("清除歌词搜索")
                     }
                 }.padding(.horizontal, 12).frame(width: compact ? 164 : 205, height: 32).modifier(LibrarySearchChrome())
-            }.buttonStyle(.plain).frame(height: compact ? 56 : 88)
+            }.buttonStyle(.plain).frame(height: compact ? 64 : 80)
             if model.snapshot.selection == nil {
                 HostLyricsIdleCard(lyrics: lyrics, model: model, onContentUse: {})
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -689,10 +666,6 @@ struct WorkbenchLyricsReader: View {
         VStack(alignment: .leading, spacing: 10) {
             if let image = model.artwork {
                 Image(nsImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 14))
-            } else {
-                RoundedRectangle(cornerRadius: 14).fill(.primary.opacity(0.04))
-                    .aspectRatio(1, contentMode: .fit)
-                    .overlay { WorkbenchGlyph(.music, size: 44).foregroundStyle(.secondary) }
             }
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
@@ -710,9 +683,7 @@ struct WorkbenchLyricsReader: View {
                     reveal &+= 1
                 }.accessibilityIdentifier("lyrics-current-line")
             }
-        }.frame(width: compact ? 150 : 212).padding(13)
-            .background(Color(nsColor: .textBackgroundColor).opacity(0.68), in: RoundedRectangle(cornerRadius: 22))
-            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.primary.opacity(0.055), lineWidth: 0.7))
+        }.frame(width: compact ? 150 : 212).padding(.vertical, 10)
     }
 
     private var lines: some View {

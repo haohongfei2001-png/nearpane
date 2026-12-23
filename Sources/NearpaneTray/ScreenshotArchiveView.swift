@@ -730,8 +730,11 @@ struct ScreenshotArchiveGridSnapshot {
                         }
                     }
                 if navigation.listMode {
-                    Text("截图 \(entry.record.sequence)").font(.body).foregroundStyle(.primary)
-                    Text("\(entry.record.image.pixelWidth) × \(entry.record.image.pixelHeight)").monospacedDigit()
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("截图 \(entry.record.sequence)").font(.body).foregroundStyle(.primary)
+                        Text("\(entry.record.image.pixelWidth) × \(entry.record.image.pixelHeight)").monospacedDigit()
+                    }.layoutPriority(1)
+                    Spacer(minLength: 4)
                 }
                 let time = Text(entry.date.formatted(date: .omitted, time: navigation.listMode ? .standard : .shortened))
                     .monospacedDigit().fontWeight(.medium).foregroundStyle(.primary)
@@ -920,11 +923,12 @@ struct ScreenshotArchiveGridSnapshot {
                         case .failure: copyNotice = "导出失败，请检查原图和保存位置。"
                         }
                     } onCancellation: { exporting = nil }
+                    Divider().frame(height: 18).padding(.horizontal, 3)
                     Button(role: .destructive) {
                         guard navigation.selectedID == entry.id else { return }
                         requestDelete([entry.record])
                     } label: {
-                        Label("删除截图", systemImage: "trash").archiveGlyph()
+                        Label("删除截图", systemImage: "trash").archiveGlyph().foregroundStyle(.secondary)
                     }
                     .help("删除这张截图。外部原件和已发送的附件不受影响。")
                     .accessibilityIdentifier("screenshot-library-delete")

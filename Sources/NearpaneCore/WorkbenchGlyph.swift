@@ -32,7 +32,10 @@ public struct WorkbenchGlyph: View {
 
     public var body: some View {
         Group {
-            if let kind, let template = Self.template(kind, size: size, selected: selected) {
+            if kind == .shots || kind == .voice || kind == .dot {
+                SidebarMark(kind, selected: selected, accent: .primary, hovered: false).artwork
+                    .frame(width: 24, height: 24).scaleEffect(size / 24)
+            } else if let kind, let template = Self.template(kind, size: size, selected: selected) {
                 Image(nsImage: template).renderingMode(.template).resizable()
             } else {
                 Image(systemName: fallback).font(.system(size: size * 0.78))

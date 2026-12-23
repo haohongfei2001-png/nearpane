@@ -399,7 +399,7 @@ enum SettingsExperienceAcceptance {
         case "screenshot-archive-search": return (["搜索截图"], ["AXTextField", "AXSearchField"])
         case "notebook-show-search": return (["搜索记事本"], ["AXButton"])
         case "settings-login-item": return (["登录时打开 Nearpane"], toggle)
-        case "settings-menu-bar-icon": return (["显示 Nearpane 图标"], toggle)
+        case "settings-menu-bar-icon": return (["在菜单栏显示 Nearpane 图标"], toggle)
         case "nearpane-accent": return (["强调色"], ["AXPopUpButton"])
         case "sidebar-position": return (["停靠位置"], ["AXRadioGroup", "AXTabGroup"])
         case "sidebar-width": return (["侧栏宽度", "宽度"], ["AXSlider"])
