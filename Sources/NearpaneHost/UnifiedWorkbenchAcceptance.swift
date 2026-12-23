@@ -526,12 +526,18 @@ enum UnifiedWorkbenchAcceptance {
                     case .top: clearance = visible.y + visible.height - frame.maxY
                     case .bottom: clearance = frame.minY - visible.y
                     }
-                    let thickness = side.isHorizontal ? frame.height : frame.width
-                    let expectedThickness = side.isHorizontal ? 192.0 : 240.0
+                    // This fixture has one row of keys and the default two-row tray.
+                    // Check both axes of the actual window, including the inter-board gap.
+                    let width = WorkbenchVisualPolicy.panelWidth
+                    let height = WorkbenchVisualPolicy.panelHeight
+                    let gap = DualSurfacePolicy.boardGap
+                    let expectedWidth = side.isHorizontal ? 2 * width + gap : width
+                    let expectedHeight = side.isHorizontal ? height : height + gap + WorkbenchVisualPolicy.keyStripThickness
                     let topAnchored = side == .bottom || abs(frame.maxY - visible.y - visible.height) <= 1
                     try check("sidebar-native-edge-" + side.rawValue,
-                              panel.isVisible && abs(clearance) <= 1 && topAnchored && abs(thickness - expectedThickness) <= 1,
-                              detail: "Actual NSPanel frame \(frame); docked outer edge touches visibleFrame, top anchors touch its upper boundary, and thickness is \(expectedThickness) pt. Isolated content; no ordinary-window reservation qualification.")
+                              panel.isVisible && abs(clearance) <= 1 && topAnchored &&
+                              abs(frame.width - expectedWidth) <= 1 && abs(frame.height - expectedHeight) <= 1,
+                              detail: "Actual NSPanel frame \(frame); docked outer edge touches visibleFrame, top anchors touch its upper boundary, and expected size is \(expectedWidth) × \(expectedHeight) pt. Isolated content; no ordinary-window reservation qualification.")
                     if side == .left {
                         let originalFrame = window.frame
                         let desktopFrame = NSRect(x: visible.x, y: visible.y, width: visible.width, height: visible.height)
