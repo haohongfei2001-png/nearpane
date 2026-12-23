@@ -99,13 +99,17 @@ test('board scales to compact controls without enlarging the login window', () =
 
 // Exercise the actual shell entry points with a controlled Electron boundary.
 // No window, device, network, keychain or user profile is opened.
-function shellFixture(flushStore, voice = false, board = false) {
+function shellFixture(flushStore, voice = false, board = false, name = 'nearpane-dot') {
+  const paths = {}
+  const worker = new (require('node:events').EventEmitter)()
   const vm = require('node:vm')
   const script = require('node:fs').readFileSync(require.resolve('./main.cjs'), 'utf8')
   const calls = [], timers = new Map()
   const powerMonitor = new (require('node:events').EventEmitter)()
   const app = {
-    enableSandbox() {}, setName() {}, requestSingleInstanceLock: () => true,
+    enableSandbox() {}, setName(value) { this.name = value }, getName() { return this.name },
+    getPath(key) { assert.equal(key, 'appData'); return '/test' },
+    setPath(key, value) { paths[key] = value }, requestSingleInstanceLock: () => true,
     commandLine: { getSwitchValue: () => '', appendSwitch() {} },
     on() {}, whenReady: () => new Promise(() => {}), quit: () => calls.push('quit')
   }
@@ -122,7 +126,10 @@ function shellFixture(flushStore, voice = false, board = false) {
   }
   const context = vm.createContext({
     __dirname, process: { argv: board ? ['--nearpane-board'] : [] }, setImmediate,
-    require: id => id === 'electron' ? { app, powerMonitor, WebContentsView: LocalControls } : id === './package.json' ? {} : require(id),
+    require: id => id === 'electron' ? { app, powerMonitor, WebContentsView: LocalControls } :
+      id === './package.json' ? { name } :
+      id === 'node:worker_threads' ? { Worker: class { constructor() { return worker } } } :
+      id === 'node:fs' ? { readFileSync: require(id).readFileSync, mkdirSync() {} } : require(id),
     setTimeout(fn, ms) { timers.set(fn, ms); return fn },
     clearTimeout(fn) { timers.delete(fn) },
     sessionStub: {
@@ -137,7 +144,7 @@ function shellFixture(flushStore, voice = false, board = false) {
     } }, voice
   })
   vm.runInContext(script + '\nstore=sessionStub; root=pageStub; panel=panelStub; micAllowed=voice;', context)
-  return { calls, timers, context, powerMonitor, finish: () => vm.runInContext('finish(); finish(); void 0', context) }
+  return { app, paths, worker, calls, timers, context, powerMonitor, finish: () => vm.runInContext('finish(); finish(); void 0', context) }
 }
 function powerFixture(voice) {
   const fixture = shellFixture(async () => {}, voice, true)
@@ -425,4 +432,28 @@ test('a crashed local status strip is replaced once without reopening the websit
   assert.deepEqual(calls, ['controls closed', 'controls closed'])
   run("micAllowed = false; root.hint = '登录'; concealed(true); panelShown()")
   assert.ok(run('controls'))
+})
+
+test('only the shipping build uses the 141 login profile and partition', () => {
+  function launch(name) {
+    const { app, paths, context } = shellFixture(async () => {}, false, false, name)
+    return [app.name, paths, require('node:vm').runInContext('partition', context)]
+  }
+  assert.deepEqual(launch('nearpane-dot'), ['Nearpane Dot', {}, 'persist:dot'])
+  for (const [suffix, title, partition] of [
+    ['preview', 'Nearpane Dot Preview', 'persist:dot'],
+    ['local', 'Nearpane Dot Development', 'development-memory']
+  ]) {
+    const dir = '/test/' + title
+    assert.deepEqual(launch('nearpane-dot-' + suffix), [title, {userData: dir, sessionData: dir}, partition])
+  }
+  assert.throws(() => launch('unknown'), /Unknown dot package/)
+})
+
+test('board pipe EOF and quit converge on one storage checkpoint', async () => {
+  const { worker, calls } = shellFixture(async () => {}, false, true)
+  worker.emit('message', 'quit')
+  worker.emit('exit', 0)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(calls, ['storage', 'cookies', 'closed', 'destroy', 'quit'])
 })

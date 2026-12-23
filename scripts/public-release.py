@@ -821,8 +821,9 @@ def verify_app(app, *, distribution):
     bundle_signature(app, HOST_ID, distribution=distribution)
     signed = signing.gate.entitlements(app)
     require(signed == PUBLIC_ENTITLEMENTS, "Public Host entitlements differ from the approved host capabilities")
-    component = dot_bundle.verify(app)
-    bundle_signature(component, dot_bundle.BUNDLE_ID, distribution=distribution)
+    component = dot_bundle.verify(app, distribution=distribution)
+    component_id = info(component)["CFBundleIdentifier"]
+    bundle_signature(component, component_id, distribution=distribution)
     architectures = host_architectures(app, distribution=distribution)
     binaries = signed_binary_inventory(app, distribution=distribution, required_architectures=architectures)
     signing.gate.app_icon.verify(app)

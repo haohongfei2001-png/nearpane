@@ -12,9 +12,20 @@ COMPONENT = Path("Contents/Helpers/Nearpane Dot.app")
 BUNDLE_ID = "com.holdsnow.nearpane.dot-chromium"
 VERSION = "45.8.2"
 MICROPHONE_NOTICE = "仅当你允许 dot 使用语音时，麦克风音频才会发送给 ChatGPT。"
-SOURCES = ("main.cjs", "controls.cjs", "controls.html", "policy.cjs")
+SOURCES = ("main.cjs", "controls.cjs", "controls.html", "policy.cjs", "board-input.cjs")
 PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot","version":"0.0.20"}'
 LOCAL_PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot-local","version":"0.0.20"}'
+PREVIEW_PACKAGE = b'{"main":"main.cjs","name":"nearpane-dot-preview","version":"0.0.20"}'
+PREVIEW_ID = BUNDLE_ID + ".preview"
+LOCAL_ID = BUNDLE_ID + ".development"
+
+
+def profile(distribution, adhoc):
+    if distribution:
+        if adhoc:
+            raise ValueError("Unsigned distribution component")
+        return BUNDLE_ID, PACKAGE
+    return (LOCAL_ID, LOCAL_PACKAGE) if adhoc else (PREVIEW_ID, PREVIEW_PACKAGE)
 
 
 def verify_payload(archive, integrity, package=PACKAGE):
@@ -41,7 +52,7 @@ def verify_payload(archive, integrity, package=PACKAGE):
             raise ValueError("Wrong dot resource: " + name)
 
 
-def verify(host):
+def verify(host, *, distribution=False):
     host = Path(host).resolve()
     flag = plistlib.loads((host / "Contents/Info.plist").read_bytes()).get("NearpaneDotChromium")
     app = host / COMPONENT
@@ -49,8 +60,13 @@ def verify(host):
     if flag is not True or exe.resolve() != exe or not exe.is_file() or not os.access(exe, os.X_OK):
         raise ValueError("Expected bundled and enabled Nearpane Dot")
     meta = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    display = subprocess.check_output(["/usr/bin/codesign", "-dv", "--verbose=2", app],
+                                      text=True, stderr=subprocess.STDOUT)
+    expected_id, package = profile(distribution, "Signature=adhoc" in display.splitlines())
+    if meta.get("CFBundleName") != "Nearpane Dot" or meta.get("CFBundleDisplayName") != "Nearpane Dot":
+        raise ValueError("Changed dot application name")
     if (meta.get("CFBundleIdentifier"), meta.get("CFBundleExecutable"), meta.get("CFBundleVersion")) != (
-            BUNDLE_ID, "Electron", VERSION):
+            expected_id, "Electron", VERSION):
         raise ValueError("Unexpected dot component identity or version")
     if meta.get("NSMicrophoneUsageDescription") != MICROPHONE_NOTICE:
         raise ValueError("Missing dot microphone notice")
@@ -66,11 +82,8 @@ def verify(host):
     archive = app / "Contents/Resources/app.asar"
     if archive.resolve() != archive:
         raise ValueError("Linked dot payload")
-    display = subprocess.check_output(["/usr/bin/codesign", "-dv", "--verbose=2", app],
-                                      text=True, stderr=subprocess.STDOUT)
-    package = LOCAL_PACKAGE if "Signature=adhoc" in display.splitlines() else PACKAGE
     verify_payload(archive, meta["ElectronAsarIntegrity"]["Resources/app.asar"], package)
-    subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", "-R=identifier \"" + BUNDLE_ID + "\"", app], check=True)
+    subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", "-R=identifier \"" + expected_id + "\"", app], check=True)
     def archs(binary):
         return set(subprocess.check_output(["/usr/bin/lipo", "-archs", binary], text=True).split())
     if not archs(host / "Contents/MacOS/NearpaneHost") <= archs(exe):

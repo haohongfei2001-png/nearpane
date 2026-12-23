@@ -57,6 +57,13 @@ async function requestSystemAudio() { return true }
     marker = "  app.dock?.hide()"
     assert text.count(marker) == 1
     text = text.replace(marker, marker + """
+  if (process.env.DOT_FIXTURE === 'lifecycle') {
+    // Synthetic hung native call. The main loop cannot process quit or EOF.
+    const block = process.env.DOT_STALL === '1'
+    require('node:fs').writeSync(1, 'ready' + String.fromCharCode(10))
+    if (block) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000)
+    return
+  }
   if (process.env.DOT_FIXTURE === 'platform') {
     const probe = async () => {
       const isolated = session.fromPartition('platform-check')
@@ -564,16 +571,51 @@ async function requestSystemAudio() { return true }
     start = text.index("app.setName('Nearpane Dot')")
     end = text.index("// DotChromiumPanel understands", start)
     text = text[:start] + """
-app.setName('Nearpane Dot QA')
+app.setName('Nearpane Dot Offline QA')
 const scratch = process.env.DOT_TEST_SCRATCH
-if (!scratch || !path.isAbsolute(scratch)) throw Error('Missing isolated QA folder')
+const real = require('node:fs').realpathSync
+if (!scratch || !path.isAbsolute(scratch) ||
+    path.dirname(real(scratch)) !== real(require('node:os').tmpdir()) ||
+    !path.basename(real(scratch)).startsWith('nearpane-dot-qa-')) {
+  throw Error('Missing isolated QA folder')
+}
 app.setPath('userData', scratch)
 app.setPath('sessionData', scratch)
 """ + text[end:]
     file.write_text(text)
 
+def check_lifecycle(exe):
+    import select
+    import signal
+    for action in ('quit', 'eof', 'stall'):
+        env = dict(os.environ, DOT_FIXTURE='lifecycle', DOT_STALL='1' if action == 'stall' else '0')
+        with subprocess.Popen([exe, '--nearpane-board', '1'], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, env=env) as child:
+            try:
+                if not select.select([child.stdout], [], [], 8)[0] or child.stdout.readline().strip() != b'ready':
+                    raise RuntimeError('Board did not reach lifecycle test')
+                start = time.monotonic()
+                if action == 'quit':
+                    child.stdin.write(b'quit\n')
+                    child.stdin.flush()
+                else:
+                    child.stdin.close()
+                elapsed_limit = 16 if action == 'stall' else 5
+                status = child.wait(timeout=elapsed_limit)
+                elapsed = time.monotonic() - start
+                if action == 'stall':
+                    if status != -signal.SIGKILL or elapsed < 11:
+                        raise RuntimeError(('cleanup grace', status, elapsed))
+                elif status != 0:
+                    raise RuntimeError(('unclean board exit', status))
+                print('PASS board', action, round(elapsed, 2), 's', flush=True)
+            finally:
+                if child.poll() is None: child.kill()
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--lifecycle', action='store_true', help='Only check pipe closure, quit and a blocked main thread')
     parser.add_argument('--device', action='store_true', help='Also require a Chromium fake-device capture event')
     parser.add_argument('--platform', action='store_true', help='Check macOS WebAuthn capability and expected localhost denial only')
     args = parser.parse_args()
@@ -670,6 +712,12 @@ if __name__ == '__main__':
     scratch = tempfile.TemporaryDirectory(prefix='nearpane-dot-qa-')
     os.environ['DOT_TEST_SCRATCH'] = scratch.name
     return_test = False
+    if args.lifecycle:
+        try:
+            check_lifecycle(exe)
+        finally:
+            server.shutdown()
+        raise SystemExit(0)
     if args.platform:
         try:
             proc = subprocess.run([exe, str(server.server_port)], check=True, timeout=12,

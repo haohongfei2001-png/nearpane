@@ -14,7 +14,7 @@ src = Path(__file__).resolve().parent
 out = src.parents[1] / '.build' / 'dot'
 out.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(src.parent))
-from dot_bundle import VERSION, BUNDLE_ID, COMPONENT, SOURCES, PACKAGE, LOCAL_PACKAGE, MICROPHONE_NOTICE, verify
+from dot_bundle import VERSION, BUNDLE_ID, COMPONENT, SOURCES, profile, MICROPHONE_NOTICE, verify
 
 offline = sys.argv[1:] == ['--fixture']
 first = sys.argv[1:] == ['--first-login']
@@ -23,7 +23,10 @@ distribution = host and sys.argv[1] == '--distribution'
 if not (offline or first or host or distribution or not sys.argv[1:]):
     raise SystemExit('usage: build.py [--fixture | --first-login | --embed STAGE | --distribution STAGE]')
 identity = os.environ.get('NEARPANE_SIGN_IDENTITY') or '-'
-if not host and identity == '-':
+if offline:
+    # No developer certificate or signing-key interaction for automated QA.
+    identity = '-'
+if not host and not offline and identity == '-':
     raise SystemExit('Set NEARPANE_SIGN_IDENTITY for standalone or isolated login tests')
 if distribution and identity == '-':
     raise SystemExit('A distribution identity is required')
@@ -68,7 +71,9 @@ if host:
     target = Path(scratch.name)
 target.mkdir(exist_ok=True)
 name = 'Nearpane Dot QA' if offline else 'Nearpane Dot First Login' if first else 'Nearpane Dot'
-identifier = BUNDLE_ID + ('.fixture' if offline else '.first-login' if first else '')
+identifier, package = profile(bool(distribution), identity == '-')
+if offline or first:
+    identifier = BUNDLE_ID + ('.fixture' if offline else '.first-login')
 app = target / (name + '.app')
 for folder in (app, target / 'unpacked', target / 'code'):
     if folder.exists():
@@ -82,7 +87,7 @@ for f in ('LICENSE', 'LICENSES.chromium.html'):
     shutil.copyfile(dist / f, resources / f)
 code = target / 'code'
 code.mkdir()
-(code / 'package.json').write_bytes(LOCAL_PACKAGE if identity == '-' else PACKAGE)
+(code / 'package.json').write_bytes(package)
 for f in SOURCES:
     shutil.copyfile(src / f, code / f)
 if offline:
@@ -93,21 +98,25 @@ if first:
     prepare(code)
 javascript = """
 import { createPackage, getRawHeader } from '@electron/asar'
-import { flipFuses, FuseV1Options as F, FuseVersion } from '@electron/fuses'
+import { flipFuses, getCurrentFuseWire, FuseState, FuseV1Options as F, FuseVersion } from '@electron/fuses'
 import { createHash } from 'node:crypto'
-const [app, code] = process.argv.slice(1)
+const [app, code, mode] = process.argv.slice(1)
 const path = app + '/Contents/Resources/app.asar'
 await createPackage(code,path)
 await flipFuses(app, {
- version: FuseVersion.V1, [F.RunAsNode]: false, [F.EnableCookieEncryption]: true,
+ version: FuseVersion.V1, [F.RunAsNode]: false,
+ // Only the synthetic loopback fixture has no OS cookie key.
+ [F.EnableCookieEncryption]: mode !== 'fixture',
  [F.EnableNodeOptionsEnvironmentVariable]: false, [F.EnableNodeCliInspectArguments]: false,
  [F.EnableEmbeddedAsarIntegrityValidation]: true, [F.OnlyLoadAppFromAsar]: true,
  [F.GrantFileProtocolExtraPrivileges]: false
 })
+const wire = await getCurrentFuseWire(app)
+if (wire[F.EnableCookieEncryption] !== (mode === 'fixture' ? FuseState.DISABLE : FuseState.ENABLE)) throw Error('Unexpected cookie encryption setting')
 console.log(createHash('sha256').update(getRawHeader(path).headerString).digest('hex'))
 """
 hash_value = subprocess.check_output(['node','--input-type=module','-e',javascript,
-                                      app.absolute(), code.absolute()], cwd=tools, text=True).strip()
+                                      app.absolute(), code.absolute(), 'fixture' if offline else 'encrypted'], cwd=tools, text=True).strip()
 assert len(hash_value) == 64
 def update(bundle, changes):
     p = bundle / 'Contents/Info.plist'
@@ -172,5 +181,5 @@ if host:
     subprocess.run(['ditto', app, destination], check=True)
     if not distribution:
         subprocess.run(['plutil', '-insert', 'NearpaneDotChromium', '-bool', 'true', host / 'Contents/Info.plist'], check=True)
-    verify(host)
+    verify(host, distribution=bool(distribution))
     scratch.cleanup()
