@@ -13,6 +13,94 @@ struct PublicBoundaryStorageTests {
         return root.resolvingSymlinksInPath().standardizedFileURL
     }
 
+    @Test(arguments: [false, true])
+    func blockedPreferenceInputCannotHoldLaunchOrOptInToWindowChanges(legacy: Bool) async throws {
+        let root = try temporaryRoot(), fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let support = root.appendingPathComponent("Nearpane")
+        let file = root.appendingPathComponent(legacy ? "WorkRect/management.json" : "Nearpane/PublicBoundary/preferences.json")
+        try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try #require(mkfifo(file.path, 0o600) == 0)
+        let fd = open(file.path, O_RDWR | O_NONBLOCK)
+        try #require(fd >= 0)
+        let closed = DispatchSemaphore(value: 0)
+        DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(750)) {
+            Darwin.close(fd)
+            closed.signal()
+        }
+        let service = PublicBoundaryAvoidance(support: support)
+        func waitingForWriter() -> Bool { closed.wait(timeout: .now()) == .success }
+        #expect(!waitingForWriter())
+        #expect(!service.enabled && service.settingsIssue != nil)
+        service.refreshPermissions()
+        #expect(!service.needsPermission)
+        #expect(await service.finish())
+        var info = stat()
+        #expect(lstat(file.path, &info) == 0 && info.st_mode & S_IFMT == S_IFIFO)
+    }
+
+    @Test(arguments: [false, true])
+    func missingPreferenceBehindRedirectedDirectoryCannotOptIn(legacy: Bool) async throws {
+        let root = try temporaryRoot(), fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let support = root.appendingPathComponent("Nearpane")
+        let folder = root.appendingPathComponent(legacy ? "WorkRect" : "Nearpane/PublicBoundary")
+        try fm.createDirectory(at: support, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: folder, withDestinationURL: root.appendingPathComponent("offline"))
+        let service = PublicBoundaryAvoidance(support: support)
+        #expect(!service.enabled && service.settingsIssue != nil)
+        #expect(!service.needsPermission)
+        #expect(await service.finish())
+        #expect(!fm.fileExists(atPath: root.appendingPathComponent("offline").path))
+    }
+
+    @Test(arguments: ["bad", "future", "link", "dangling", "hard", "oversize"])
+    func unavailablePreferenceNeverFallsBackToAnOldEnabledChoice(kind: String) async throws {
+        let root = try temporaryRoot(), fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let support = root.appendingPathComponent("Nearpane")
+        let file = support.appendingPathComponent("PublicBoundary/preferences.json")
+        let legacy = root.appendingPathComponent("WorkRect/management.json")
+        for url in [file, legacy] {
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        }
+        let prior = Data(#"{"mode":"active"}"#.utf8)
+        try prior.write(to: legacy)
+        let other = root.appendingPathComponent("other.json")
+        let valid = Data(#"{"format":1,"enabled":true}"#.utf8)
+        try valid.write(to: other)
+        switch kind {
+        case "link", "dangling":
+            try fm.createSymbolicLink(at: file, withDestinationURL: kind == "link" ? other : root.appendingPathComponent("missing"))
+        case "hard": try fm.linkItem(at: other, to: file)
+        case "future": try Data(#"{"format":2,"enabled":false}"#.utf8).write(to: file)
+        case "oversize": try Data(repeating: 32, count: 4097).write(to: file)
+        default: try Data("{".utf8).write(to: file)
+        }
+        var initial = stat(), current = stat()
+        try #require(lstat(file.path, &initial) == 0)
+        let service = PublicBoundaryAvoidance(support: support)
+        #expect(!service.enabled && service.settingsIssue != nil)
+        service.setUserPaused(true)
+        service.setUserPaused(false)
+        #expect(!service.enabled && !service.needsPermission)
+        #expect(lstat(file.path, &current) == 0 && current.st_ino == initial.st_ino)
+        if kind == "bad" {
+            service.setEnabled(true)
+            #expect(service.enabled && service.settingsIssue == nil)
+            let names = try fm.contentsOfDirectory(atPath: file.deletingLastPathComponent().path)
+            let backup = try #require(names.first { $0.hasPrefix("preferences-recovery-") })
+            #expect(try Data(contentsOf: file.deletingLastPathComponent().appendingPathComponent(backup)) == Data("{".utf8))
+        } else {
+            service.setEnabled(true)
+            #expect(!service.enabled && service.settingsIssue != nil)
+            #expect(lstat(file.path, &current) == 0 && current.st_ino == initial.st_ino)
+        }
+        #expect(try Data(contentsOf: other) == valid)
+        #expect(try Data(contentsOf: legacy) == prior)
+        #expect(await service.finish())
+    }
+
     private struct Fixture: Codable {
         let format: Int
         let windows: [PublicBoundaryRecord]
@@ -133,8 +221,15 @@ struct PublicBoundaryStorageTests {
         }
         let boundary = PublicBoundaryAvoidance(support: root)
         if linkDirectory {
+            // A redirected preferences directory cannot authorize window moves.
+            #expect(!boundary.enabled && boundary.settingsIssue != nil)
+            boundary.setEnabled(true)
+            #expect(!boundary.enabled && boundary.settingsIssue != nil)
             boundary.setEnabled(false)
-            #expect(boundary.enabled && boundary.settingsIssue != nil)
+            #expect(!boundary.enabled && boundary.settingsIssue != nil)
+        } else {
+            // An unrelated retired journal alone must not change fresh defaults.
+            #expect(boundary.enabled && boundary.settingsIssue == nil)
         }
         #expect(await boundary.finish())
         #expect(!boundary.status.contains("恢复记录"))

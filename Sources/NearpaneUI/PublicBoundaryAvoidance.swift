@@ -111,31 +111,101 @@ public final class PublicBoundaryAvoidance {
         directory = support.appendingPathComponent("PublicBoundary", isDirectory: true)
         self.worker = worker ?? PublicBoundaryWorker()
         let file = directory.appendingPathComponent("preferences.json")
-        if FileManager.default.fileExists(atPath: file.path) {
-            do {
-                let data = try Data(contentsOf: file)
-                guard data.count <= 4096 else { throw CocoaError(.fileReadCorruptFile) }
-                let saved = try JSONDecoder().decode(Preferences.self, from: data)
-                guard saved.format == 1 else { throw CocoaError(.fileReadCorruptFile) }
-                enabled = saved.enabled
-            } catch { preferenceIssue = "无法读取窗口避让设置，原文件已保留。"; status = preferenceIssue! }
+        do {
+            if let data = try Self.readPreference(file, limit: 4096) {
+                if let saved = try? JSONDecoder().decode(Preferences.self, from: data) {
+                    guard saved.format == 1 else { throw CocoaError(.fileReadUnknown) }
+                    enabled = saved.enabled
+                } else {
+                    // Only an explicit choice can replace this exact damaged
+                    // record. Never reinterpret another version as corruption.
+                    if let fields = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                       let format = fields["format"], format as? Int != 1 {
+                        throw CocoaError(.fileReadUnknown)
+                    }
+                    damagedPreference = data
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+                return
+            }
+        } catch {
+            enabled = false
+            preferenceIssue = damagedPreference == nil
+                ? "无法读取窗口避让设置，已停止避让并保留原文件。"
+                : "窗口避让设置已损坏，已停止避让。重新开启时会先保留原文件。"
+            status = preferenceIssue!
+            return
+        }
+        // A verified absence is the only route to migration or fresh defaults.
+        let legacy = support.deletingLastPathComponent().appendingPathComponent("WorkRect/management.json")
+        do {
+            guard let data = try Self.readPreference(legacy, limit: 64 * 1024),
+                  let selected = try PublicBoundaryPolicy.legacyEnabled(from: data) else { return }
+            try savePreference(Preferences(enabled: selected, migratedFrom: "WorkRect/management.json"), migrating: true)
+            enabled = selected
+        } catch {
+            enabled = false
+            preferenceIssue = "旧版避让设置无法迁移，已停止避让。请重新选择。"
+            status = preferenceIssue!
+        }
+    }
+
+    @ObservationIgnored private var damagedPreference: Data?
+
+    private static func readPreference(_ file: URL, limit: Int) throws -> Data? {
+        var expected = stat()
+        guard lstat(file.path, &expected) == 0 else {
+            guard errno == ENOENT else { throw CocoaError(.fileReadNoPermission) }
+            // ENOENT also describes a dangling parent link. Only a genuinely
+            // absent file may select first-run defaults or older preferences.
+            var parent = file.deletingLastPathComponent()
+            while lstat(parent.path, &expected) != 0 {
+                guard errno == ENOENT else { throw CocoaError(.fileReadNoPermission) }
+                let next = parent.deletingLastPathComponent()
+                guard next.path != parent.path else {
+                    throw CocoaError(.fileReadNoPermission)
+                }
+                parent = next
+            }
+            guard expected.st_mode & S_IFMT == S_IFDIR, isUnredirectedBoundaryPath(parent)
+            else { throw CocoaError(.fileReadCorruptFile) }
+            return nil
+        }
+        guard expected.st_mode & S_IFMT == S_IFREG, expected.st_size <= limit,
+              expected.st_nlink == 1, expected.st_uid == getuid(), isUnredirectedBoundaryPath(file)
+        else { throw CocoaError(.fileReadCorruptFile) }
+        let fd = open(file.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_dev == expected.st_dev, info.st_ino == expected.st_ino,
+              info.st_nlink == 1, info.st_mode & S_IFMT == S_IFREG else { throw CocoaError(.fileReadUnknown) }
+        let data = try handle.read(upToCount: limit + 1) ?? Data()
+        guard data.count == expected.st_size else { throw CocoaError(.fileReadCorruptFile) }
+        return data
+    }
+
+    private func savePreference(_ preference: Preferences, migrating: Bool = false) throws {
+        guard isUnredirectedBoundaryPath(directory) else { throw CocoaError(.fileWriteNoPermission) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+        let file = directory.appendingPathComponent("preferences.json")
+        let bytes = try JSONEncoder().encode(preference)
+        guard let current = try Self.readPreference(file, limit: 4096) else {
+            try bytes.write(to: file, options: .withoutOverwriting)
+            return
+        }
+        guard !migrating else { throw CocoaError(.fileWriteFileExists) }
+        if let damagedPreference, current == damagedPreference {
+            let backup = directory.appendingPathComponent("preferences-recovery-" + UUID().uuidString)
+            try current.write(to: backup, options: .withoutOverwriting)
         } else {
-            let legacy = support.deletingLastPathComponent().appendingPathComponent("WorkRect/management.json")
-            if FileManager.default.fileExists(atPath: legacy.path) {
-                do {
-                    guard isUnredirectedBoundaryPath(legacy), isUnredirectedBoundaryPath(directory) else {
-                        throw CocoaError(.fileReadNoPermission)
-                    }
-                    if let selected = try PublicBoundaryPolicy.legacyEnabled(from: Data(contentsOf: legacy)) {
-                        enabled = selected
-                        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
-                                                                attributes: [.posixPermissions: 0o700])
-                        try JSONEncoder().encode(Preferences(enabled: selected, migratedFrom: "WorkRect/management.json"))
-                            .write(to: file, options: .atomic)
-                    }
-                } catch { preferenceIssue = "旧版窗口设置无法迁移，原文件已保留。请在这里重新选择避让设置。"; status = preferenceIssue! }
+            guard try JSONDecoder().decode(Preferences.self, from: current).format == 1 else {
+                throw CocoaError(.fileWriteNoPermission)
             }
         }
+        try bytes.write(to: file, options: .atomic)
     }
 
     public func start(host: HostSession) {
@@ -193,12 +263,8 @@ public final class PublicBoundaryAvoidance {
     public func setEnabled(_ value: Bool) {
         guard !finishing else { return }
         do {
-            guard isUnredirectedBoundaryPath(directory) else {
-                throw CocoaError(.fileWriteNoPermission)
-            }
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
-                                                    attributes: [.posixPermissions: 0o700])
-            try JSONEncoder().encode(Preferences(enabled: value)).write(to: directory.appendingPathComponent("preferences.json"), options: .atomic)
+            try savePreference(Preferences(enabled: value))
+            damagedPreference = nil
             enabled = value; preferenceIssue = nil; preferenceSaveIssue = nil
             adjustmentIssue = nil
             refreshMode()
