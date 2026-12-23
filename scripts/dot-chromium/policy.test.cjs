@@ -99,7 +99,11 @@ test('board scales to compact controls without enlarging the login window', () =
 
 // Exercise the actual shell entry points with a controlled Electron boundary.
 // No window, device, network, keychain or user profile is opened.
-function shellFixture(flushStore, voice = false, board = false, name = 'nearpane-dot') {
+function shellFixture(flushStore, voice = false, board = false) {
+  return profileFixture('nearpane-dot', flushStore, voice, board)
+}
+
+function profileFixture(name, flushStore, voice = false, board = false) {
   const paths = {}
   const worker = new (require('node:events').EventEmitter)()
   const vm = require('node:vm')
@@ -126,10 +130,7 @@ function shellFixture(flushStore, voice = false, board = false, name = 'nearpane
   }
   const context = vm.createContext({
     __dirname, process: { argv: board ? ['--nearpane-board'] : [] }, setImmediate,
-    require: id => id === 'electron' ? { app, powerMonitor, WebContentsView: LocalControls } :
-      id === './package.json' ? { name } :
-      id === 'node:worker_threads' ? { Worker: class { constructor() { return worker } } } :
-      id === 'node:fs' ? { readFileSync: require(id).readFileSync, mkdirSync() {} } : require(id),
+    require: id => id === 'electron' ? { app, powerMonitor, WebContentsView: LocalControls } : id === './package.json' ? {} : require(id),
     setTimeout(fn, ms) { timers.set(fn, ms); return fn },
     clearTimeout(fn) { timers.delete(fn) },
     sessionStub: {
@@ -143,6 +144,13 @@ function shellFixture(flushStore, voice = false, board = false, name = 'nearpane
       isDestroyed: () => calls.includes('closed'), close: () => calls.push('closed')
     } }, voice
   })
+  const load = context.require
+  context.require = id => {
+    if (id === './package.json') return { name }
+    if (id === 'node:worker_threads') return { Worker: class { constructor() { return worker } } }
+    if (id === 'node:fs') return { readFileSync: require(id).readFileSync, mkdirSync() {} }
+    return load(id)
+  }
   vm.runInContext(script + '\nstore=sessionStub; root=pageStub; panel=panelStub; micAllowed=voice;', context)
   return { app, paths, worker, calls, timers, context, powerMonitor, finish: () => vm.runInContext('finish(); finish(); void 0', context) }
 }
@@ -436,7 +444,7 @@ test('a crashed local status strip is replaced once without reopening the websit
 
 test('only the shipping build uses the 141 login profile and partition', () => {
   function launch(name) {
-    const { app, paths, context } = shellFixture(async () => {}, false, false, name)
+    const { app, paths, context } = profileFixture(name, async () => {})
     return [app.name, paths, require('node:vm').runInContext('partition', context)]
   }
   assert.deepEqual(launch('nearpane-dot'), ['Nearpane Dot', {}, 'persist:dot'])
