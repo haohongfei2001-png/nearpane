@@ -21,6 +21,7 @@ import zipfile
 
 import candidate_signing as signing
 import dot_bundle
+import product_review
 from domain_resources import source_receipt, verify_resources
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,14 +43,16 @@ REQUIRED_CHECKS = (
     "riftlet_download_install", "system_screenshot_collection", "real_browser_attachment",
     "multiple_attachments_and_drag", "permission_deny_reauthorize_recover",
     "module_disable_delete_reinstall", "combined_modules", "four_edges_light_dark",
-    "restart_and_data_preservation", "host_avoidance_disable_and_exit_restore",
+    "restart_and_data_preservation", "host_avoidance_disable_and_nonblocking_exit",
     "no_unreleased_services_and_resource_health", "website_download_readback",
     "continuous_notebook_input_and_recovery",
     "application_automatic_update",
 )
 FORBIDDEN_HELPERS = ("NearpaneSpacesEngine", "NearpaneSpaceAction", "NearpaneCornerGuardian",
                      "NearpaneFrameController.app", "NearpaneFixtureWindows.app")
-PUBLIC_ENTITLEMENTS = {"com.apple.security.automation.apple-events": True}
+# The native voice board captures audio in the host, separately from dot.
+PUBLIC_ENTITLEMENTS = {"com.apple.security.automation.apple-events": True,
+                       "com.apple.security.device.audio-input": True}
 # Public resource release 462167680. These bytes have already been downloaded
 # anonymously and verified; a rebuild at the same URL must reuse this exact seal.
 PUBLISHED_RIFTLET = {
@@ -690,7 +693,7 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     shutil.copyfile(ROOT / "scripts/window-management.py", resources / "WorkRect/window-management.py")
     cmd(sys.executable, ROOT / "scripts/build-helper-runtime.py", app)
     catalog = make_modules(app, output, seal, distribution, reuse_riftlet_from, reuse_modules_from)
-    for relative in ("Nearpane_SaytileKit.bundle", "LocalASR", "ConnectionSample.pcm", "NativeSpaceActions"):
+    for relative in ("NativeSpaceActions",):
         path = resources / relative
         if path.is_symlink() or path.is_file(): path.unlink()
         elif path.is_dir(): shutil.rmtree(path)
@@ -700,10 +703,12 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
         elif path.exists(): path.unlink()
     metadata = info(app)
     for key in list(metadata):
-        if key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription",
-            "NSServices", "NearpaneStageEngineABI", "NearpaneSpacesEngineSHA256", "NearpaneSpaceActionSHA256",
+        if key in ("NSServices", "NearpaneStageEngineABI", "NearpaneSpacesEngineSHA256", "NearpaneSpaceActionSHA256",
             "NearpaneCornerGuardianSHA256", "NearpaneNativeAcceptanceSchema", "NearpaneP0DiagnosticPublicKey"):
             metadata.pop(key)
+    # The host records Saytile speech and may receive prompts for the dot helper.
+    # Preserve the shared native purpose strings and verify them before packaging.
+    verify_host_voice_usage(metadata)
     metadata.pop("NearpaneUsageChannel", None)
     if usage_eligible(distribution, state):
         metadata["NearpaneUsageChannel"] = "stable"
@@ -749,9 +754,33 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     write_json(output / "package-verification.json", report)
     write_json(output / "acceptance-template.json", {"format": 1, "sourceRevision": revision,
         "executableSHA256": verification["executableSHA256"],
+        "productReview": product_review.template(product_review.priorities(ROOT, revision, include_unrated=True)),
         "checks": {name: {"status": "NOT_RUN", "evidence": []} for name in REQUIRED_CHECKS}})
     checksum_files(output)
     return report
+
+
+def verify_host_voice_usage(metadata):
+    notice = RELEASE_IDENTITY["NSMicrophoneUsageDescription"]
+    require(metadata.get("NSMicrophoneUsageDescription") == notice and
+            dot_bundle.MICROPHONE_NOTICE in notice and "语音板" in notice,
+            "Missing or incorrect Saytile and dot microphone notice in the public Host")
+    speech = RELEASE_IDENTITY["NSSpeechRecognitionUsageDescription"]
+    require(speech.strip() and metadata.get("NSSpeechRecognitionUsageDescription") == speech,
+            "Missing or incorrect speech recognition notice in the public Host")
+
+
+def verify_voice_resources(resources, metadata):
+    for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription"):
+        require(isinstance(metadata.get(key), str) and metadata[key].strip(), "Missing Saytile usage description")
+    pin = json.loads((ROOT / "Dependencies/domains.lock.json").read_bytes())["domains"]["saytile"]
+    verify_resources(resources, "saytile", pin)
+    payload = resources / "Nearpane_SaytileKit.bundle" / "Contents" / "Resources"
+    for name in ("LocalASR", "ConnectionSample.pcm"):
+        item = resources / name
+        require(item.exists() and item.resolve() == (payload / name).resolve()
+                and resources.resolve() in item.resolve().parents, "Missing or redirected Saytile resource")
+
 
 
 def verify_app(app, *, distribution):
@@ -764,7 +793,8 @@ def verify_app(app, *, distribution):
             "Public application languages differ from the native Host")
     signing.gate.update_runtime.validate_configuration(metadata)
     signing.gate.update_runtime.validate_layout(app)
-    require(not any(key in metadata for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription", "NSServices")),
+    verify_host_voice_usage(metadata)
+    require(not any(key in metadata for key in ("NSServices", "NSCameraUsageDescription")),
             "Unreleased permissions or Services remain in the public application")
     resources = app / "Contents/Resources"
     # The verified Riftlet adapter belongs in the screenshot package alone.
@@ -773,8 +803,9 @@ def verify_app(app, *, distribution):
             "Retired file board permission or attachment runtime remains in the public Host")
     require(not any((app / "Contents/Helpers" / name).exists() for name in FORBIDDEN_HELPERS), "Unreleased helper is present")
     require(not any((resources / name).exists() for name in
-                   ("Nearpane_SaytileKit.bundle", "LocalASR", "ConnectionSample.pcm", "MediaRemote", "Riftlet_RiftletAdapters.bundle")),
+                   ("MediaRemote", "Riftlet_RiftletAdapters.bundle")),
             "A module payload remains embedded outside the official module manager")
+    verify_voice_resources(resources, metadata)
     catalog = json.loads((resources / "OfficialModules.json").read_bytes())
     validate_catalog(catalog)
     pin = published_modules_pin()
@@ -789,7 +820,7 @@ def verify_app(app, *, distribution):
             require(sha(path) == item["sha256"] and path.stat().st_size == item["byteCount"], "Bundled module differs from the signed catalog")
     bundle_signature(app, HOST_ID, distribution=distribution)
     signed = signing.gate.entitlements(app)
-    require(signed == PUBLIC_ENTITLEMENTS, "Public Host entitlements differ from the first-release permission scope")
+    require(signed == PUBLIC_ENTITLEMENTS, "Public Host entitlements differ from the approved host capabilities")
     component = dot_bundle.verify(app)
     bundle_signature(component, dot_bundle.BUNDLE_ID, distribution=distribution)
     architectures = host_architectures(app, distribution=distribution)
@@ -966,6 +997,7 @@ def validate_acceptance(receipt, package, evidence_root, *, prepublish=False):
     checks = receipt.get("checks", {})
     require(set(checks) == set(REQUIRED_CHECKS), "Acceptance checklist is incomplete or contains unknown gates")
     accepted_limitations = []
+    verified_paths, digests = {}, {}
     for name in REQUIRED_CHECKS:
         check = checks[name]
         limitation = None
@@ -990,8 +1022,14 @@ def validate_acceptance(receipt, package, evidence_root, *, prepublish=False):
             path = evidence_root / relative
             require(path.is_file() and not path.is_symlink() and evidence_root.resolve() in path.resolve().parents
                     and sha(path) == evidence.get("sha256"), "Evidence missing or changed: " + str(relative))
+            require(path.stat().st_size > 0, "Empty acceptance evidence: " + name)
+            verified_paths.setdefault(name, set()).add(str(relative))
+            digests[str(relative)] = evidence["sha256"]
         if limitation is not None:
             accepted_limitations.append(limitation)
+    issues = product_review.priorities(ROOT, package["sourceRevision"])
+    cases = product_review.observations(evidence_root, verified_paths, package, digests)
+    accepted_limitations.extend(product_review.validate(receipt.get("productReview"), issues, verified_paths, cases))
     return accepted_limitations
 
 

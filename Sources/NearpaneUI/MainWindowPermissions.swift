@@ -6,9 +6,14 @@ import SwiftUI
 struct MainWindowPermissions: View {
     let host: HostSession
     let domains: EmbeddedModules?
+    let navigation: SettingsNavigation
+    let canUseModule: (String) -> Bool
 
     var body: some View {
         Form {
+            if navigation.showsGettingStarted {
+                NearpaneGettingStarted(navigation: navigation, canUseModule: canUseModule)
+            }
             if let permissions = domains?.permissions {
                 if permissions.requirements.isEmpty {
                     ProgressView("正在读取权限…")
@@ -30,6 +35,7 @@ struct MainWindowPermissions: View {
             }
         }
         .formStyle(.grouped).controlSize(.small)
+        .id(navigation.showsGettingStarted)
         .onAppear {
             guard let domains else { return }
             domains.permissions.setManagementRequirements { [weak domains, weak host] in
@@ -37,7 +43,10 @@ struct MainWindowPermissions: View {
                 return domains.permissionManagementRequirements(host: host)
             }
         }
-        .onDisappear { domains?.permissions.setManagementRequirements(nil) }
+        .onDisappear {
+            navigation.dismissGettingStarted()
+            domains?.permissions.setManagementRequirements(nil)
+        }
     }
 
     @ViewBuilder private func permissionSection(_ title: String, permissions: ProductPermissions,
@@ -78,7 +87,7 @@ struct MainWindowPermissions: View {
                 }.accessibilityIdentifier(identifier + "-open-application")
             } else if state.needsAuthorization {
                 Button(permissions.authorizationActionTitle(for: requirement.id)) {
-                    Task { await permissions.authorize(requirement.id) }
+                    permissions.beginAuthorization(requirement.id)
                 }.accessibilityIdentifier(identifier + "-action")
             } else if state == .unavailable {
                 Button("重新检查") { Task { await permissions.refresh() } }

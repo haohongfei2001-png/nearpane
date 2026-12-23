@@ -125,7 +125,7 @@ def main():
     args = parser.parse_args()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
-    runner = {"schema": 1, "status": "NOT_RUN", "scope": "Actual browser ordinary four-edge avoidance/restoration and native fullscreen; isolated cloud profiles",
+    runner = {"schema": 1, "status": "NOT_RUN", "scope": "Actual browser ordinary four-edge avoidance and retention and native fullscreen; isolated cloud profiles",
               "sourceAppModified": False, "publicReleaseModified": False, "permissionsModified": False,
               "installedBrowserModified": False, "classificationInjected": False}
     stage = None

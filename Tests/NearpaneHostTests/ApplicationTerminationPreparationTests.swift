@@ -2,10 +2,145 @@ import AppKit
 import Observation
 import Foundation
 import Testing
+import NearpaneUI
 @testable import NearpaneHost
 
 @MainActor @Suite(.serialized)
 struct ApplicationTerminationPreparationTests {
+    @Test func privateRecoveryMasksInitialAndLateStatusWithoutLosingTheLatestReason() async throws {
+        _ = NSApplication.shared
+        let status = RecoveryStatusSample()
+        let panel = WindowRecoveryPanel(installing: false, canResumeInstall: false,
+                                        status: { status.message }, completion: { _ in })
+        defer { panel.invalidate() }
+        panel.isPrivatePresentation = { true }
+        #expect(panel.displayedStatus.contains("演示模式") && panel.displayedStatus != status.message)
+        panel.settingsButton.performClick(nil)
+        status.message = "示例：本机文件名"
+        for _ in 0..<20 { await Task.yield() }
+        #expect(panel.displayedStatus.contains("演示模式") && !panel.displayedStatus.contains("文件名"))
+        panel.isPrivatePresentation = { false }
+        #expect(panel.displayedStatus == status.message)
+    }
+
+    #if DEBUG
+    #if canImport(SaytileKit) && canImport(RiftletCore)
+    @Test(arguments: [false, true])
+    func copyRefusalRetiresInstallerAndRequiresAnExplicitRecheckedRetry(isPrivate: Bool) async throws {
+        let app = NSApplication.shared
+        let host = HostAppDelegate()
+        if isPrivate { host.presentationPause.togglePrivacy() }
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = base.appendingPathComponent("support/Nearpane")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let data = NearpaneDataPanel.shared
+        try #require(!data.busy)
+        data.configure(root: root) { true }
+        data.testDestination = base
+        defer { data.testDestination = nil; data.hide() }
+        var installs = 0, checks = 0
+        let updater = ApplicationUpdater(allowNetwork: false, installationBlock: {
+            checks += 1
+            return data.isTransferring ? "资料复制中" : nil
+        })
+        defer { updater.stop() }
+        let modules = EmbeddedModules(support: root, testSession: base)
+        host.connectUpdater(updater, modules: modules)
+        try #require(updater.registerInstallationOnQuit(version: "test") { installs += 1 })
+        updater.willRequestInstallation()
+        let requested = try #require(updater.terminationGeneration)
+        let previous = Set(app.windows.map(ObjectIdentifier.init))
+        data.backup()
+        try #require(data.isTransferring)
+        #expect(host.applicationShouldTerminate(app) == .terminateCancel)
+        let prompt = app.windows.compactMap { $0 as? WindowRecoveryPanel }
+            .first { !previous.contains(ObjectIdentifier($0)) && $0.isVisible }
+        defer { prompt?.invalidate() }
+        #expect(prompt?.retryButton.title == "继续安装")
+        #expect(updater.terminationGeneration == nil && updater.installationDeferred)
+        #expect(updater.status.contains("复制") && installs == 0)
+        try #require(await SettingsModuleLifecycleAcceptance.waitUntil { !data.busy })
+        #expect(installs == 0 && checks == 0)
+        let panel = try #require(prompt)
+        if isPrivate {
+            panel.settingsButton.performClick(nil)
+            #expect(panel.isVisible && !host.pendingMainWindow)
+        }
+        // Never let an unexpected ordinary-quit button terminate the test host.
+        try #require(panel.retryButton.title == "继续安装" && panel.retryButton.isEnabled)
+        panel.retryButton.performClick(nil)
+        try #require(await SettingsModuleLifecycleAcceptance.waitUntil { installs == 1 })
+        #expect(updater.terminationGeneration != nil && updater.terminationGeneration != requested)
+        #expect(checks > 0 && !panel.isVisible && updater.installationRetry() == nil)
+    }
+    #endif
+
+    @Test func privateQuitDuringCopyExplainsRefusalWithoutOpeningTheDataPage() throws {
+        let app = NSApplication.shared
+        let host = HostAppDelegate()
+        host.presentationPause.togglePrivacy()
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = base.appendingPathComponent("support/Nearpane")
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: base) }
+        let data = NearpaneDataPanel.shared
+        try #require(!data.busy)
+        data.configure(root: root) { true }
+        data.testDestination = base
+        defer { data.testDestination = nil; data.hide() }
+        let previous = Set(app.windows.map(ObjectIdentifier.init))
+        data.backup()
+        try #require(data.isTransferring)
+        #expect(host.applicationShouldTerminate(app) == .terminateCancel)
+        let prompt = try #require(app.windows.compactMap { $0 as? WindowRecoveryPanel }
+            .first { !previous.contains(ObjectIdentifier($0)) && $0.isVisible })
+        defer { prompt.invalidate() }
+        #expect(prompt.displayedStatus.contains("复制") && prompt.retryButton.isEnabled)
+        prompt.settingsButton.performClick(nil)
+        #expect(!host.pendingMainWindow && host.presentationPause.isPrivate && data.isTransferring)
+        #expect(prompt.isVisible && prompt.displayedStatus.contains("演示模式"))
+        prompt.cancelOperation(nil)
+        #expect(!prompt.isVisible && data.isTransferring)
+    }
+    #endif
+
+    @Test func privateRecoveryGuardsClicksBeforeAndAfterDrainWithoutDroppingRetry() {
+        _ = NSApplication.shared
+        var hidden = true, copies = 0
+        var choices = [WindowRecoveryPanel.Choice]()
+        let panel = WindowRecoveryPanel(installing: false, canResumeInstall: false,
+                                        detailsTitle: "另存文字副本…", status: { "保存超时" }) { choices.append($0) }
+        panel.isPrivatePresentation = { hidden }
+        panel.offerCopy = { window in
+            #expect(window === panel)
+            copies += 1
+        }
+        defer { panel.offerCopy = nil }
+        panel.settingsButton.performClick(nil)
+        #expect(copies == 0 && choices.isEmpty && panel.displayedStatus.contains("演示模式"))
+        panel.preparationDidFinish()
+        panel.settingsButton.performClick(nil)
+        #expect(copies == 0 && choices.isEmpty && panel.retryButton.isEnabled)
+        hidden = false
+        panel.settingsButton.performClick(nil)
+        #expect(copies == 1 && choices.isEmpty)
+        hidden = true
+        panel.retryButton.performClick(nil)
+        #expect(choices == [.retry])
+
+        let expired = WindowRecoveryPanel(installing: true, canResumeInstall: false,
+                                          detailsTitle: nil, status: { "安装暂缓" }) { choices.append($0) }
+        expired.isPrivatePresentation = { hidden }
+        expired.preparationDidFinish()
+        expired.retryButton.performClick(nil)
+        #expect(choices == [.retry] && expired.displayedStatus.contains("演示模式"))
+        hidden = false
+        expired.retryButton.performClick(nil)
+        #expect(choices == [.retry, .retry])
+    }
+
     @Test func aNoncooperativeSaveGetsABoundedRefusalAndCannotCommitAfterItCompletes() async throws {
         var replies: [ApplicationTerminationPreparation.Failure] = []
         var saving: CheckedContinuation<Bool, Never>?
@@ -71,12 +206,12 @@ extension ApplicationTerminationPreparationTests {
             let outcome = preparation.windowResult
             var prompt: WindowRecoveryPanel?
             let timedOut = "等待恢复窗口超时。"
-            let ready = await preparation.checkWindows(reason: { state.message }, boundarySummary: { state.message }) {
+            let ready = await preparation.checkWindows(reason: { state.message }) {
                 // Complete the AppKit request while the accepted restore is
                 // still running, exactly as the deadline task does.
                 preparation.refuse(reason: timedOut, timedOut: true)
                 let panel = WindowRecoveryPanel(installing: restored, canResumeInstall: restored,
-                    status: { outcome.message(or: timedOut, liveSummary: state.message) },
+                    status: { outcome.message(or: timedOut) },
                     completion: { choices.append($0) })
                 #expect(panel.displayedStatus == timedOut && !panel.retryButton.isEnabled)
                 prompt = panel
@@ -93,8 +228,9 @@ extension ApplicationTerminationPreparationTests {
             #expect(panel.retryButton.isEnabled && choices.isEmpty)
             if !restored {
                 state.message = "窗口已恢复。"
-                for _ in 0..<100 where panel.displayedStatus != state.message { await Task.yield() }
-                #expect(panel.displayedStatus == state.message && choices.isEmpty)
+                // Ordinary boundary changes cannot alter an independent workgroup refusal.
+                await Task.yield()
+                #expect(panel.displayedStatus == expected && choices.isEmpty)
             }
             panel.retryButton.performClick(nil)
             panel.retryButton.performClick(nil)
@@ -105,10 +241,9 @@ extension ApplicationTerminationPreparationTests {
     @Test func independentWindowFailureCannotBeOverwrittenByAnOrdinaryRecovery() async {
         let preparation = ApplicationTerminationPreparation { _ in }
         let independent = "工作组窗口尚未恢复。"
-        let ready = await preparation.checkWindows(reason: { independent },
-            boundarySummary: { "窗口已恢复。" }, operation: { false })
+        let ready = await preparation.checkWindows(reason: { independent }, operation: { false })
         #expect(!ready && preparation.failure?.reason == independent)
-        #expect(preparation.windowResult.message(or: "等待恢复", liveSummary: "窗口已恢复。") == independent)
+        #expect(preparation.windowResult.message(or: "等待恢复") == independent)
     }
 
     @Test func recoveryIsIndependentOfSettingsAndRechecksAfterCleanup() async throws {

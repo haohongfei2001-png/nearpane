@@ -164,12 +164,13 @@ public struct LyricPanelView: View {
         let supplement = feedback?.summary ?? model.translationText ?? model.backgroundText
             ?? (model.document?.timingLevel == .some(.none) ? LyricLocalization.text("未同步歌词", "Unsynced lyrics") : nil)
         let hasSupplement = supplement != nil
-        let font: CGFloat = model.settings.largeText ? 22 : width <= 184 ? 18 : 20
+        let font: CGFloat = model.settings.largeText ? 22 : width <= 184 || inheritsHostAppearance ? 18 : 20
         let layout = LyricPanelLayout.readingLayout(for: model.currentCue?.text,
             fontSize: font, availableWidth: width - 28, hasSupplement: hasSupplement,
             controlsVisible: model.controlsVisible, height: height)
+        let quiet = inheritsHostAppearance && layout.contextRadius == 2
         return VStack(alignment: .center, spacing: layout.spacing) {
-            if layout.contextRadius == 2 { contextLine(at: -2) }
+            if !quiet && layout.contextRadius == 2 { contextLine(at: -2) }
             if layout.contextRadius >= 1 { contextLine(at: -1) }
             VStack(alignment: .center, spacing: 3) {
                 ZStack {
@@ -191,10 +192,23 @@ public struct LyricPanelView: View {
                 }
             }
             if layout.contextRadius >= 1 { contextLine(at: 1) }
-            if layout.contextRadius == 2 { contextLine(at: 2) }
+            if !quiet && layout.contextRadius == 2 { contextLine(at: 2) }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, LyricPanelLayout.verticalInset)
+        .overlay(alignment: .bottom) {
+            if quiet, let position = model.playbackPositionMS, let duration = model.durationMS, duration > 0 {
+                GeometryReader { bounds in
+                    Capsule().fill(primary.opacity(0.10))
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(primary.opacity(0.66))
+                                .frame(width: bounds.size.width * min(1, max(0, CGFloat(position) / CGFloat(duration))))
+                        }
+                }
+                .frame(height: 2).padding(.horizontal, 17)
+                .allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
         .offset(y: layout.centerOffset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .animation(flowsUpward ? .easeOut(duration: 0.18) : nil, value: motionPosition)
@@ -209,7 +223,8 @@ public struct LyricPanelView: View {
                 .foregroundStyle(contrast == .increased ? secondary : primary.opacity(near ? 0.76 : 0.60))
                 .multilineTextAlignment(.center)
                 .lineLimit(1).truncationMode(.tail)
-                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.leading, inheritsHostAppearance ? 3 : 0)
+                .frame(maxWidth: .infinity, alignment: inheritsHostAppearance ? .leading : .center)
                 .id(text)
                 .transition(cueTransition)
         }
@@ -226,6 +241,7 @@ public struct LyricPanelView: View {
                            tokenHighlight: model.frame.phase == .syncedToken && model.browsedCueIndex == nil,
                            animate: model.canAnimateTokens, fontSize: fontSize, dark: dark,
                            browse: { model.browse(by: $0) })
+                .panelAlignment(inheritsHostAppearance)
                 .sharingWheel(wheelSession)
                 .id(cue.id).transition(cueTransition)
         } else {

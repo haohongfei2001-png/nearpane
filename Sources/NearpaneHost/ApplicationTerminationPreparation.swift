@@ -8,7 +8,9 @@ import Observation
 final class ApplicationTerminationPreparation {
     enum Stage: String {
         case startup = "结束启动任务"
+        case transfer = "完成资料复制"
         case notebook = "保存记事本和待办"
+        case voiceDraft = "保存语音草稿"
         case update = "准备安装更新"
         case feedback = "保存反馈"
         case profile = "完成资料切换"
@@ -28,14 +30,13 @@ final class ApplicationTerminationPreparation {
     /// accepted restore separate from AppKit's immutable refusal.
     @Observable @MainActor
     final class WindowResult {
-        fileprivate enum State { case waiting, restored, trackingBoundary, blocked(String) }
+        fileprivate enum State { case waiting, restored, blocked(String) }
         fileprivate var state = State.waiting
 
-        func message(or refusal: String, liveSummary: @autoclosure () -> String?) -> String {
+        func message(or refusal: String) -> String {
             switch state {
             case .waiting: return refusal
             case .restored: return "窗口已恢复。"
-            case .trackingBoundary: return liveSummary() ?? "窗口设置已更改。重试时将重新检查窗口状态。"
             case .blocked(let reason): return reason
             }
         }
@@ -57,7 +58,7 @@ final class ApplicationTerminationPreparation {
         deadline = Task { [weak self] in
             do { try await Task.sleep(for: timeout) } catch { return }
             guard let self else { return }
-            refuse(reason: "等待\(stage.rawValue)超时。保存和恢复任务会继续，完成后可重试。", timedOut: true)
+            refuse(reason: "等待\(stage.rawValue)超时。当前任务会继续，完成后可重试。", timedOut: true)
         }
     }
 
@@ -81,7 +82,7 @@ final class ApplicationTerminationPreparation {
         return ready
     }
 
-    func checkWindows(reason: @MainActor () -> String, boundarySummary: @MainActor () -> String?,
+    func checkWindows(reason: @MainActor () -> String,
                       operation: @MainActor () async -> Bool) async -> Bool {
         var issue = ""
         return await check(.windows, reason: { issue }) {
@@ -92,7 +93,7 @@ final class ApplicationTerminationPreparation {
                 windowResult.state = .restored
             } else {
                 issue = reason()
-                windowResult.state = boundarySummary() == issue ? .trackingBoundary : .blocked(issue)
+                windowResult.state = .blocked(issue)
             }
             return restored
         }

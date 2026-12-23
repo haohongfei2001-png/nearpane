@@ -9,12 +9,16 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
     /// Slot whose centre coincides with the camera before capture began.
     public let captureSlot: Int?
 
-    /// Only these three slots have controls during capture. Other slots
-    /// retain the board size but are entirely available for dragging.
-    package var captureSlots: Range<Int>? {
-        guard let captureSlot, frames.count >= 3 else { return nil }
-        let first = min(max(0, captureSlot - 1), frames.count - 3)
-        return first..<(first + 3)
+    /// The three camera modes and the optional recording control share a
+    /// physical grid. Rendering and drag hit testing must agree on empty slots.
+    package func captureSlots(reserving voice: Int?) -> [Int] {
+        guard let camera = captureSlot, camera != voice else { return [] }
+        let adjacent = frames.indices.filter { $0 != voice && $0 != camera }.sorted {
+            let lhs = abs($0 - camera), rhs = abs($1 - camera)
+            return lhs == rhs ? $0 < $1 : lhs < rhs
+        }
+        guard adjacent.count >= 2 else { return [] }
+        return ([camera] + adjacent.prefix(2)).sorted()
     }
 
     public init(count: Int, horizontal: Bool, thickness: Double, captureIndex: Int? = nil,
@@ -138,7 +142,7 @@ extension SurfaceLayout {
         guard !isHorizontal, let id, let rect = frame(for: id) else { return self }
         let height: Double
         switch id {
-        case BuiltinCatalog.memo, BuiltinCatalog.tasks:
+        case BuiltinCatalog.memo, BuiltinCatalog.tasks, DualSurfacePolicy.dot:
             height = shared ? available : min(available, rect.height)
         case BuiltinCatalog.lyrics, BuiltinCatalog.screenshots:
             height = min(available, rect.height)

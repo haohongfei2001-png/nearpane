@@ -1,9 +1,198 @@
+import AppKit
+import SwiftUI
 import Testing
 import Foundation
 import SaytileKit
 @testable import NearpaneVoice
 
 @MainActor @Suite struct VoiceArchiveTests {
+    @Test(arguments: ["-wal", "-shm", "-journal"])
+    func orphanRecoveryFilesAreNotAnEmptyVoiceStore(_ suffix: String) async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let db = dir.appendingPathComponent("Saytile.sqlite")
+        let recovery = dir.appendingPathComponent("Saytile.sqlite" + suffix)
+        let original = Data("recovery".utf8)
+        try original.write(to: recovery)
+        let module = VoiceModule(directory: dir, requireExistingPermissions: true)
+        #expect(throws: (any Error).self) { try module.start() }
+        #expect(!module.active)
+        #expect(!FileManager.default.fileExists(atPath: db.path))
+        #expect(try Data(contentsOf: recovery) == original)
+    }
+
+    @Test func exportFollowsTheNonKeyArchiveAndStopsWhenItLeaves() async throws {
+        _ = NSApplication.shared
+        let owner = VoiceExportAnchor.Owner()
+        let host = NSHostingView(rootView: VoiceExportAnchor(owner: owner))
+        let frame = NSRect(x: -5000, y: -5000, width: 240, height: 100)
+        let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
+                            backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        panel.contentView = host
+        panel.orderFront(nil)
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(40))
+        #expect(owner.window === panel && NSApp.keyWindow !== panel)
+        panel.orderOut(nil)
+        #expect(owner.window == nil)
+        panel.orderFront(nil)
+        #expect(owner.window === panel)
+        panel.contentView = nil
+        #expect(owner.window == nil)
+    }
+
+    @Test(arguments: ["search", "start", "cancel", "throw"])
+    func inactiveArchiveReadOwnsTheDatabaseUntilItsLastAwait(_ action: String) async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let seed = try SaytileStore(directory: dir)
+        let row = try await seed.createRecording()
+        try await seed.finishRecording(id: row.id)
+        try await seed.close()
+        var opened = 0
+        let module = VoiceModule(openStore: {
+            opened += 1
+            return try SaytileStore(directory: dir)
+        }, makeInput: { _, update in
+            Issue.record("Visiting saved speech never starts the microphone")
+            return ScriptedInput(update)
+        })
+        let entered = AsyncStream<Void>.makeStream()
+        var pending: CheckedContinuation<Void, Never>?
+        let first = Task {
+            defer { entered.continuation.finish() }
+            return try await module.withArchiveRead { store in
+                await withCheckedContinuation { pending = $0; entered.continuation.yield() }
+                if action == "throw" { throw CocoaError(.fileReadUnknown) }
+                return try await store.recording(id: row.id) != nil
+            }
+        }
+        var ready = entered.stream.makeAsyncIterator()
+        _ = await ready.next()
+        try #require(pending != nil)
+        let queued = AsyncStream<Void>.makeStream()
+        let second = Task {
+            queued.continuation.yield()
+            if action == "start" { try module.start(); await module.waitForTransition(); return module.active }
+            return try await module.withArchiveRead { _ in true }
+        }
+        var admitted = queued.stream.makeAsyncIterator()
+        _ = await admitted.next()
+        #expect(opened == 1)
+        if action == "cancel" { first.cancel() }
+        pending?.resume()
+        do {
+            #expect(try await first.value)
+            #expect(action == "search")
+        } catch is CancellationError {
+            #expect(action == "start" || action == "cancel")
+        } catch {
+            #expect(action == "throw" && (error as? CocoaError)?.code == .fileReadUnknown)
+        }
+        #expect(try await second.value)
+        #expect(module.active == (action == "start"))
+        #expect(opened == 2 && !module.isListening)
+        module.stop()
+        await module.waitForTransition()
+        let fresh = try SaytileStore(directory: dir)
+        try await fresh.close()
+    }
+
+    @Test func wholeParagraphCopySpansPagesAndFreezesTheVisibleRevision() async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in
+            Issue.record("Reading and copying never start audio")
+            return ScriptedInput(notify)
+        })
+        try module.start()
+        await module.waitForTransition()
+        let midnight = Calendar.current.startOfDay(for: Date())
+        func add(_ time: Int, _ text: String) async throws -> UUID {
+            let row = try await store.createRecording(createdAt: midnight.addingTimeInterval(Double(time)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecording(id: row.id)
+            return row.id
+        }
+        _ = try await add(-20, "开头")
+        for i in 0..<70 { _ = try await add(i, "字") }
+        let end = try await add(70, "结尾")
+        await module.refresh()
+        let text = "开头" + String(repeating: "字", count: 70)
+        #expect(module.hasEarlier)
+        #expect(module.boardParagraphs.count == 1)
+        #expect(module.copiedParagraph(nil) == text + "结尾")
+        let first = try #require(module.boardParagraphs.first?.id)
+        _ = try await store.saveEdit(recordingID: end, text: "修订")
+        #expect(module.copiedParagraph(first) == text + "结尾")
+        let owner = try #require(module.boardParagraphs.first?.document.entries.last)
+        #expect(owner.id == end)
+        #expect(module.copiedParagraph(first, editing: owner, draft: "草稿") == text + "草稿")
+        _ = try await add(100, "新段落")
+        await module.refresh()
+        #expect(module.boardParagraphs.count == 2)
+        #expect(module.copiedParagraph(nil) == "新段落")
+        #expect(module.copiedParagraph(first) == text + "修订")
+        #expect(module.copiedParagraph(-100) == nil)
+        module.stop()
+        await module.waitForTransition()
+        #expect(module.copiedParagraph(nil) == nil)
+    }
+
+    @Test func editingKeepsItsRecordingWhenLiveSpeechRollsTheBoardForward() async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in
+            Issue.record("An edit never borrows capture")
+            return ScriptedInput(notify)
+        })
+        try module.start()
+        await module.waitForTransition()
+        @discardableResult func append(_ time: Int, _ text: String) async throws -> UUID {
+            let r = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(time)))
+            let ticket = try await store.beginRecognition(recordingID: r.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecording(id: r.id)
+            return r.id
+        }
+        let first = try await append(0, "原文")
+        await module.refresh()
+        let paragraph = try #require(module.boardParagraphs.first)
+        let owner = try #require(paragraph.member(at: 0))
+        #expect(owner.id == first)
+        #expect(await module.editText(first) == "原文")
+        module.stageDraft(first, text: "修改🪴")
+        for i in 1...64 { try await append(i, "字") }
+        await module.refresh()
+        #expect(module.hasEarlier && !module.rows.contains { $0.id == first })
+        let expected = "修改🪴" + String(repeating: "字", count: 64)
+        #expect(module.copiedParagraph(paragraph.id, editing: owner, draft: "修改🪴") == expected)
+        for i in 200...264 { try await append(i, "新") }
+        await module.refresh()
+        #expect(!module.boardParagraphs.contains { $0.id == paragraph.id })
+        #expect(module.copiedParagraph(paragraph.id, editing: owner, draft: "修改🪴") == expected)
+        #expect(module.copiedParagraph(nil) == String(repeating: "新", count: 65))
+        #expect(module.copiedParagraph(nil, editing: owner, draft: "修改🪴") == expected)
+        #expect(module.copiedParagraph(paragraph.id) == nil)
+        #expect(await module.saveEdit(first, text: "修改🪴"))
+        let missing = UUID()
+        #expect(await module.saveEdit(missing, text: "不可新建") == false)
+        #expect(try await store.recording(id: missing) == nil)
+        #expect(!module.rows.contains { $0.id == first })
+        module.stop()
+        await module.waitForTransition()
+        let reopened = try SaytileStore(directory: dir)
+        #expect(try await reopened.recording(id: first)?.text == "修改🪴")
+        #expect(try await reopened.loadDraft(recordingID: first) == nil)
+        try await reopened.close()
+    }
+
     @Test func archiveUsesNaturalParagraphsSearchesOldVersionsAndKeepsThePanelSeparate() async throws {
         let dir = VoiceTests().directory()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -44,20 +233,112 @@ import SaytileKit
         #expect(entry.id == ids[0] && page.hasNewer)
         let following = try await module.archiveMembers(of: paragraph.id, window: .starting(at: entry.position + 1))
         #expect(following.entries.map(\.recording.text) == ["用户已修订"])
-        #expect(try await module.archiveParagraphText(paragraph.id, pageSize: 1) == "原文 100\n用户已修订")
+        #expect(try await module.archiveParagraphText(paragraph.id) == "原文 100用户已修订")
         for term in ["原文 102", "待核对", "已修订"] {
             #expect(try await module.archivePage(.latest, query: term).rows.map(\.id) == [paragraph.id])
         }
         let versions = try await module.archiveVersions(of: ids[1])
         #expect(versions.draft == "待核对的草稿")
-        #expect(versions.revisions.contains(where: { $0.origin == .final && $0.text == "原文 102" }))
-        #expect(versions.revisions.contains(where: { $0.origin == .userEdit && $0.text == "用户已修订" }))
+        let hasOriginal = versions.revisions.contains { (revision: TranscriptRevision) -> Bool in
+            revision.origin == .final && revision.text == "原文 102"
+        }
+        let hasSavedEdit = versions.revisions.contains { (revision: TranscriptRevision) -> Bool in
+            revision.origin == .userEdit && revision.text == "用户已修订"
+        }
+        #expect(hasOriginal)
+        #expect(hasSavedEdit)
         #expect(module.transcript == originalPanel && module.capture == .paused)
+        module.archiveLocation.query = "待核对"
+        let result = try await module.archivePage(.latest, query: module.archiveLocation.query)
+        module.archiveLocation.select(paragraph.id, in: result)
+        module.archiveLocation.detail = .starting(at: entry.position + 1)
+        module.stop(); await module.waitForTransition()
+        try module.start(); await module.waitForTransition()
+        let restored = module.archiveLocation
+        #expect(restored.query == "待核对" && restored.selectedID == paragraph.id)
+        let matching = try await module.archivePage(restored.window, query: restored.query)
+        #expect(matching.rows.map(\.id) == [paragraph.id])
+        let detail = try await module.archiveMembers(of: paragraph.id, window: restored.detail)
+        #expect(detail.entries.map(\.id) == [ids[1]])
+        module.archiveLocation.reconcile(.init(rows: [], hasOlder: false, hasNewer: false))
+        #expect(module.archiveLocation.selectedID == nil && module.archiveLocation.window == .latest)
+        module.archiveLocation.select(paragraph.id, in: result)
+        module.archiveLocation.query = ""
+        #expect(module.archiveLocation == VoiceArchiveLocation())
         module.stop(); await module.waitForTransition()
         let saved = try await module.archivePage(.latest, query: "")
         #expect(saved.rows.count == 3)
         #expect(!module.active && module.capture == .paused)
-        #expect(try await module.archiveParagraphText(paragraph.id, pageSize: 1) == "原文 100\n用户已修订")
+        #expect(try await module.archiveParagraphText(paragraph.id) == "原文 100用户已修订")
+    }
+
+    @Test func clearingARefinedVoiceSearchRestoresTheOriginalPageOnlyOnce() {
+        var location = VoiceArchiveLocation()
+        location.move(to: .ending(at: 123))
+        location.query = "词"
+        #expect(location.window == .latest)
+        location.move(to: .ending(at: 55))
+        location.query = "词条"
+        #expect(location.window == .latest)
+        location.query = ""
+        #expect(location.window == .ending(at: 123))
+        location.move(to: .latest)
+        location.query = "下一次"
+        location.query = ""
+        #expect(location == VoiceArchiveLocation())
+    }
+
+    @Test func retryRequiresAvailableAudioAtClickAndRetainsSilentFailuresInOrder() async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        var input: ScriptedInput?
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in
+            let device = ScriptedInput(notify); input = device; return device
+        })
+        try module.start(); await module.waitForTransition()
+        func fail(_ time: Double, _ text: String, frames: Int64 = 1600) async throws -> UUID {
+            let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: time))
+            let folder = store.audioDirectory.appendingPathComponent(row.id.uuidString)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(repeating: 0, count: Int(frames * 2)).write(to: folder.appendingPathComponent("0001.caf"))
+            try await store.registerAudioChunk(recordingID: row.id, relativePath: row.id.uuidString + "/0001.caf", frames: frames)
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            if !text.isEmpty {
+                _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: false)
+            }
+            try await store.finishRecording(id: row.id)
+            try await store.failRecognition(ticket: ticket, message: "fixture")
+            return row.id
+        }
+        let empty = try await fail(100, "空音频", frames: 0)
+        let lost = try await fail(102, "已保存")
+        let valid = try await fail(104, "保留")
+        let silent = try await fail(190, "")
+        await module.refresh()
+        #expect(module.boardParagraphs.count == 2)
+        #expect(module.boardParagraphs.first?.retries.map(\.id) == [lost, valid])
+        #expect(module.boardParagraphs.last?.retries.map(\.id) == [silent])
+        #expect(module.boardParagraphs.last?.text == "")
+        #expect(module.copiedParagraph(module.boardParagraphs.first?.id) == "空音频已保存保留")
+        await module.retry(empty)
+        #expect(input == nil)
+        try await store.markAudioMissing(recordingID: lost, message: "missing")
+        await module.retry(lost)
+        #expect(input == nil)
+        #expect(module.rows.first { $0.id == lost }?.audioState == .missing)
+        #expect(module.boardParagraphs.first?.retries.map(\.id) == [valid])
+        await module.retry(valid)
+        #expect(input?.retried == valid)
+        await module.retry(silent)
+        #expect(input?.retried == silent)
+        try FileManager.default.removeItem(at: store.audioDirectory.appendingPathComponent(valid.uuidString + "/0001.caf"))
+        await module.retry(valid)
+        #expect(input?.retried == silent)
+        #expect(module.issue?.contains("原音") == true)
+        #expect(module.copiedParagraph(module.boardParagraphs.first?.id) == "空音频已保存保留")
+        #expect(input?.permissionRequests.isEmpty == true)
+        module.stop(); await module.waitForTransition()
     }
 
     @Test func onlyTheExplicitParagraphPlaysAndCaptureIsNeverBorrowed() async throws {
@@ -89,6 +370,14 @@ import SaytileKit
         await module.toggle(requestPermission: false)
         #expect(module.capture == .listening && module.playArchiveParagraph(paragraph) == nil)
         #expect(module.capture == .listening)
+        let pause = try #require(module.interruptForHost(.fullscreen))
+        #expect(module.playArchiveParagraph(paragraph) == nil)
+        await pause.value
+        let resumed = try #require(module.playArchiveParagraph(paragraph))
+        await resumed.value
+        #expect(device.playbackID == paragraph.firstRecordingID && device.permissionRequests == [false])
+        module.stopArchivePlayback()
+        await module.toggle(requestPermission: false)
         await module.toggle(requestPermission: false)
         let immediate = try #require(module.playArchiveParagraph(paragraph))
         module.stop(); await module.waitForTransition()

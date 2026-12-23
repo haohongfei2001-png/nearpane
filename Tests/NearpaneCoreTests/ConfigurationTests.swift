@@ -1,10 +1,96 @@
 import Foundation
+import os
 import Testing
 @testable import NearpaneCore
 
 @MainActor
 @Suite(.serialized)
 struct ConfigurationTests {
+    @Test func replacingTheSettingsDirectoryMustNotAdoptOrEditAnotherProfilesDocument() async throws {
+        let file = temporaryURL(), fm = FileManager.default
+        let original = file.deletingLastPathComponent()
+        let moved = original.appendingPathExtension("moved")
+        let other = temporaryURL()
+        defer {
+            for directory in [original, moved, other.deletingLastPathComponent()] { try? fm.removeItem(at: directory) }
+        }
+        let live = FileConfigurationStore(url: file, activeProfile: true)
+        try await live.save(.init())
+        var setting = try await live.load()
+        setting.showsDotShortcut.toggle()
+        try await FileConfigurationStore(url: other).save(setting)
+        let bytes = try Data(contentsOf: other)
+        try fm.moveItem(at: original, to: moved)
+        try fm.createSymbolicLink(at: original, withDestinationURL: other.deletingLastPathComponent())
+        await #expect(throws: (any Error).self) { try await FileConfigurationStore(url: file, activeProfile: true).load() }
+        await #expect(throws: (any Error).self) { try await live.save(.init()) }
+        #expect(try Data(contentsOf: other) == bytes)
+    }
+
+    @Test func aPipeInPlaceOfSettingsCannotHoldStartupOrAnotherProfilesWrites() async throws {
+        let url = temporaryURL(), other = temporaryURL()
+        let fm = FileManager.default
+        defer {
+            try? fm.removeItem(at: url.deletingLastPathComponent())
+            try? fm.removeItem(at: other.deletingLastPathComponent())
+        }
+        try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try #require(mkfifo(url.path, 0o600) == 0)
+        let fd = open(url.path, O_RDWR | O_NONBLOCK)
+        try #require(fd >= 0)
+        // Release a blocking old reader even if the regression returns.
+        let closed = OSAllocatedUnfairLock(initialState: false)
+        DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(900)) {
+            closed.withLock { $0 = true }
+            Darwin.close(fd)
+        }
+        let host = HostSession(store: FileConfigurationStore(url: url, activeProfile: true), publicRelease: true)
+        await host.start()
+        defer { host.stop() }
+        try await FileConfigurationStore(url: other).save(.init())
+        #expect(!closed.withLock { $0 })
+        #expect(host.configurationProtected && host.registry.preferences.allSatisfy { !$0.enabled })
+        #expect(await host.stopAfterSavingConfiguration())
+        var info = stat()
+        #expect(lstat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFIFO)
+    }
+
+    @Test(arguments: ["symbolic", "dangling", "hard", "pipe"])
+    func linkedOrSpecialSettingsAreNeverAdoptedOrSilentlyReplaced(_ kind: String) async throws {
+        let file = temporaryURL(), fm = FileManager.default
+        let directory = file.deletingLastPathComponent()
+        defer { try? fm.removeItem(at: directory) }
+        let original = directory.appendingPathComponent("other.json")
+        var config = HostConfiguration()
+        config.modules = [.init(id: BuiltinCatalog.memo, enabled: true)]
+        try await FileConfigurationStore(url: original).save(config)
+        let bytes = try Data(contentsOf: original)
+        let store = FileConfigurationStore(url: file, activeProfile: true)
+        try await store.save(config)
+        _ = try await store.load()
+        try fm.removeItem(at: file)
+        switch kind {
+        case "hard": try fm.linkItem(at: original, to: file)
+        case "pipe": try #require(mkfifo(file.path, 0o600) == 0)
+        default: try fm.createSymbolicLink(at: file, withDestinationURL:
+            kind == "symbolic" ? original : directory.appendingPathComponent("missing"))
+        }
+        var initial = stat(), current = stat()
+        try #require(lstat(file.path, &initial) == 0)
+        if kind != "pipe" {
+            let reader = FileConfigurationStore(url: file, activeProfile: true)
+            await #expect(throws: (any Error).self) { try await reader.load() }
+        }
+        config.modules[0].enabled = false
+        await #expect(throws: (any Error).self) { try await store.save(config) }
+        #expect(lstat(file.path, &current) == 0 && current.st_ino == initial.st_ino)
+        #expect(try Data(contentsOf: original) == bytes)
+        try fm.removeItem(at: file)
+        try bytes.write(to: file)
+        try await store.save(config)
+        #expect(try await store.load().modules == config.modules)
+    }
+
     @Test func globalAccentSurvivesRestartWithoutAWorkRectRefresh() async throws {
         let url = temporaryURL()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
@@ -174,6 +260,85 @@ struct ConfigurationTests {
         #expect(try Data(contentsOf: url) == before)
         try JSONEncoder().encode(future).write(to: url)
         await #expect(throws: (any Error).self) { try await store.load() }
+    }
+
+    @Test func retiredValuesRecoverOnlyInTheActiveProfileAndPreserveOriginalBytes() async throws {
+        let url = temporaryURL(), folder = url.deletingLastPathComponent()
+        let fm = FileManager.default
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: folder) }
+        var saved = HostConfiguration(), display = DisplaySettings()
+        saved.modules = PublicReleasePreset.hostModuleOrder.map { ModulePreference(id: $0, enabled: false) }
+        saved.showsMenuBarIcon = false
+        saved.edge = .left
+        display.fullscreenTools.enabled = false
+        display.retiredGlassOverrides = .init()
+        display.retiredGlassOverrides?.innerTransparency = 101
+        display.retiredVisualOverrides = [.sideInset: .init(-1), .textSize: .init(14)]
+        saved.displays["primary"] = display
+        let original = try JSONEncoder().encode(saved)
+        try original.write(to: url)
+        let strict = FileConfigurationStore(url: url)
+        await #expect(throws: ConfigurationError.invalid) { try await strict.load() }
+        let active = FileConfigurationStore(url: url, activeProfile: true)
+        let recovered = try await active.load()
+        #expect(recovered.displays["primary"]?.retiredVisualOverrides == [.textSize: .init(14)])
+        #expect(recovered.displays["primary"]?.retiredGlassOverrides == nil)
+        #expect(try Data(contentsOf: url) == original)
+        let host = HostSession(store: active, includeSampleModules: false, publicRelease: true)
+        await host.start()
+        #expect(!host.configurationProtected && !host.configuration.showsMenuBarIcon)
+        #expect(host.configuration.edge == .left && !host.panelPresentationSettings(on: "primary").fullscreenTools.enabled)
+        #expect(host.registry.preferences.allSatisfy { !$0.enabled })
+        await host.setAccent(.purple)
+        #expect(await host.stopAfterSavingConfiguration())
+        let reopened = try await strict.load()
+        #expect(reopened.accent == .purple && reopened.edge == .left && !reopened.showsMenuBarIcon)
+        #expect(reopened.modules.allSatisfy { !$0.enabled })
+        let copies = try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("host-configuration-recovery-") }
+        try #require(copies.count == 1)
+        #expect(try Data(contentsOf: copies[0]) == original)
+    }
+
+    @Test(arguments: ["truncated", "future", "current-field"])
+    func unreadableStablePreferencesDoNotReapplyInstallDefaults(_ failure: String) async throws {
+        let url = temporaryURL(), folder = url.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var value = HostConfiguration()
+        if failure == "future" { value.version += 1 }
+        if failure == "current-field" {
+            var display = DisplaySettings()
+            display.glass.innerTransparency = 101
+            display.retiredVisualOverrides[.sideInset] = .init(-1)
+            value.displays["primary"] = display
+        }
+        let bytes = try failure == "truncated" ? Data("{".utf8) : JSONEncoder().encode(value)
+        try bytes.write(to: url)
+        var starts = 0
+        let host = HostSession(store: FileConfigurationStore(url: url, activeProfile: true),
+            includeSampleModules: false, coreFactories: [
+                BuiltinCatalog.lyrics: { starts += 1; return SampleModule(message: "music") },
+                BuiltinCatalog.memo: { starts += 1; return SampleModule(message: "memo") }
+            ], publicRelease: true)
+        await host.start()
+        #expect(host.configurationProtected && starts == 0)
+        #expect(!host.configuration.showsMenuBarIcon && !host.panelPresentationSettings(on: "any").fullscreenTools.enabled)
+        #expect(host.registry.preferences.count == 4 && host.registry.preferences.allSatisfy { !$0.enabled })
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.memo, true)) == .rejected(.configurationWriteFailed))
+        #expect(await host.handle(.setEnabled(BuiltinCatalog.memo, false)) == .accepted)
+        #expect(await host.stopAfterSavingConfiguration())
+        #expect(try Data(contentsOf: url) == bytes)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == [url.lastPathComponent])
+        var restored = HostConfiguration()
+        restored.modules = [.init(id: BuiltinCatalog.memo, enabled: true), .init(id: BuiltinCatalog.lyrics, enabled: false)]
+        try await FileConfigurationStore(url: url).save(restored)
+        await host.start()
+        #expect(!host.configurationProtected && starts == 1 && host.configuration.showsMenuBarIcon)
+        #expect(host.registry.states[BuiltinCatalog.memo] == .resident)
+        #expect(host.registry.states[BuiltinCatalog.lyrics] == .disabled)
+        host.stop()
     }
 
     @Test func testCorruptConfigurationIsPreservedThroughHostChanges() async throws {

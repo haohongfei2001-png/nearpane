@@ -92,8 +92,13 @@ private final class UsageTransport: NSObject, URLSessionTaskDelegate, Sendable {
     typealias SendBatch = @Sendable (UsageWindow.Batch) async -> Void
     @ObservationIgnored private var send: SendBatch = { _ in }
     static let key = "consentedUsageWindowV1"
+    // A local rate limit only. Never copy an opted-out batch, identifier,
+    // feature, timestamp or build into the next consent window.
+    static let nextAllowedDayKey = "usageNextAllowedDayV1"
+    @ObservationIgnored private let now: @MainActor () -> Date
 
-    public init() {}
+    public init() { now = { Date() } }
+    init(now: @escaping @MainActor () -> Date) { self.now = now }
     deinit { timer?.cancel(); sending?.cancel() }
 
     static func allowed(distribution: Bool, installed: Bool, test: Bool, environment: [String: String]) -> Bool {
@@ -126,6 +131,9 @@ private final class UsageTransport: NSObject, URLSessionTaskDelegate, Sendable {
         self.delay = delay
         self.send = send
         available = true
+        if store.integer(forKey: Self.nextAllowedDayKey) <= UsageWindow.today(now()) {
+            store.removeObject(forKey: Self.nextAllowedDayKey)
+        }
         if let data = store.data(forKey: Self.key), data.count < 2048,
            let current = try? JSONDecoder().decode(UsageWindow.self, from: data) {
             window = current
@@ -137,14 +145,22 @@ private final class UsageTransport: NSObject, URLSessionTaskDelegate, Sendable {
     public func setEnabled(_ value: Bool) {
         guard available, value != enabled else { return }
         enabled = value
+        let today = UsageWindow.today(now())
         if value {
-            window = UsageWindow(day: UsageWindow.today())
+            window = UsageWindow(day: today)
+            if store?.integer(forKey: Self.nextAllowedDayKey) == today + 1 {
+                window?.lastAttempt = today
+            }
             tick(nil)
+            store?.removeObject(forKey: Self.nextAllowedDayKey)
         } else {
             timer?.cancel()
             timer = nil
             sending?.cancel()
             sending = nil
+            if window?.lastAttempt == today {
+                store?.set(today + 1, forKey: Self.nextAllowedDayKey)
+            }
             window = nil
             store?.removeObject(forKey: Self.key)
         }
@@ -167,7 +183,7 @@ private final class UsageTransport: NSObject, URLSessionTaskDelegate, Sendable {
     }
 
     private func tick(_ feature: UsageFeature?) {
-        let today = UsageWindow.today()
+        let today = UsageWindow.today(now())
         if window?.record(feature, day: today, build: PublicReleasePreset.build) == true { persist() }
         guard timer == nil else { return }
         let wait: Duration
@@ -175,7 +191,7 @@ private final class UsageTransport: NSObject, URLSessionTaskDelegate, Sendable {
             wait = delay
         } else {
             let boundary = Double(today + 1) * 86400 - 28800
-            wait = .seconds(max(1, boundary - Date().timeIntervalSince1970))
+            wait = .seconds(max(1, boundary - now().timeIntervalSince1970))
         }
         timer = Task { [weak self] in
             do { try await Task.sleep(for: wait, tolerance: .seconds(1)) } catch { return }
@@ -187,7 +203,7 @@ private final class UsageTransport: NSObject, URLSessionTaskDelegate, Sendable {
     private func flushOrRollOver() {
         timer = nil
         guard enabled else { return }
-        let day = UsageWindow.today()
+        let day = UsageWindow.today(now())
         if let batch = window?.take(day: day) {
             persist()
             let deliver = send

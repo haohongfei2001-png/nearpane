@@ -1,4 +1,5 @@
 name: Stable development
+run-name: ${{ inputs.candidate_run && format('Candidate {0} / {1}', inputs.candidate_run, inputs.suite) || 'Stable native regression' }}
 on:
   push:
     branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface, fix/stable-009-maturity, feature/stable-010-experience, feature/continuous-workbench, feature/stable-012-continuity, feature/stable-013-adaptive, pro/stable-0.0.14-continuity, pro/stable-0.0.15-workflow]
@@ -20,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       candidate_run:
-        description: "Optional successful 0.0.19 run ID for isolated checks on its exact package"
+        description: "Optional successful same-branch Stable run ID for isolated checks on its exact package"
         type: string
         required: false
         default: ''
@@ -32,10 +33,10 @@ on:
 permissions:
   contents: read
 concurrency:
-  # Manual 019 reruns must not discard the preceding commit's GUI evidence.
-  group: stable-development-${{ startsWith(github.ref_name, 'dev/stable-019-') && github.sha || github.ref }}
+  # Keep manual evidence separate by commit and candidate scenario.
+  group: stable-development-${{ github.event_name == 'workflow_dispatch' && github.sha || github.ref }}-${{ inputs.candidate_run }}-${{ inputs.suite }}
   # Keep exact-revision native evidence in progress while the next 015 candidate queues.
-  cancel-in-progress: ${{ github.ref_name != 'pro/stable-0.0.15-workflow' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && github.ref_name != 'pro/stable-0.0.15-workflow' }}
 jobs:
   qualification:
     strategy:
@@ -92,21 +93,53 @@ jobs:
           subprocess.run(['ditto', '-x', '-k', inner, tmp / 'candidate'], check=True)
           app = tmp / 'candidate/Nearpane.app'
           info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
-          assert (info['NearpaneSourceRevision'], info['NearpaneReleasePreset']) == (sha, '0.0.19')
-          assert str(info['CFBundleVersion']) == '140' and info['CFBundleShortVersionString'] == '0.0.19'
+          # Trust the candidate's committed manifest, never its self-reported version alone.
+          manifest = plistlib.loads(subprocess.check_output(['gh', 'api', '-H', 'Accept: application/vnd.github.raw+json',
+              f"repos/{os.environ['GITHUB_REPOSITORY']}/contents/Resources/Info.plist?ref={sha}"]))
+          version, build = manifest['CFBundleShortVersionString'], str(manifest['CFBundleVersion'])
+          assert version and build.isdecimal()
+          assert (info['NearpaneSourceRevision'], info['NearpaneReleasePreset']) == (sha, version)
+          assert str(info['CFBundleVersion']) == build and info['CFBundleShortVersionString'] == version
           subprocess.run(['codesign', '--verify', '--deep', '--strict', app], check=True)
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               print(f'sha={sha}', file=output)
           script = pathlib.Path('probe-ime.sh')
           if script.exists():
-              script.write_text(script.read_text().replace('("0.0.13", "133")', '("0.0.19", "140")')
-                            .replace('133 candidate', '140 candidate'))
+              probe = script.read_text()
+              if version == '0.0.20':
+                  # Keep the pinned blobs and their startup hash checks intact. Only
+                  # the navigation to the real controls changed in the single-window UI.
+                  import shutil
+                  routed = pathlib.Path('audit-020')
+                  shutil.copytree('audit', routed)
+                  ui = (routed / 'ui.sh').read_text()
+                  ime = (routed / 'ime.sh').read_text()
+                  ui = ui.replace('press(@"main-nav-library"); press(@"settings-nav-tasksArchive")',
+                                  'press(@"main-go-back"); press(@"settings-nav-tasksArchive")')
+                  ui = ui.replace('!cleanClick(@"main-nav-library")||', '')
+                  ui = ui.replace('    if (press(@"main-nav-modules")) {',
+                                  '    press(@"main-go-back");\n    if (press(@"main-nav-modules")) {')
+                  ui = ui.replace('            cleanClick(@"main-nav-modules");',
+                                  '            cleanClick(@"main-go-back");\n            cleanClick(@"main-nav-modules");')
+                  ui = ui.replace('    if (press(@"main-nav-library")) {',
+                                  '    inventory();\n    if (elements[@"settings-nav-memoArchive"]) {')
+                  ime = ime.replace('go(@"main-nav-library");go(@"settings-nav-memoArchive");',
+                                    'go(@"settings-nav-memoArchive");')
+                  for name, source, expected in [('ui.sh', ui, '3e61cce581e924b1c1a216721842a0c81de75e55'), ('ime.sh', ime, '19a6e9df29dc572f3e06c8a4ffef5bd9a3775908')]:
+                      path = routed / name
+                      path.write_text(source)
+                      assert subprocess.check_output(['git', 'hash-object', path], text=True).strip() == expected
+                      assert probe.count('bash audit/' + name) == 1
+                      probe = probe.replace('bash audit/' + name, 'bash audit-020/' + name)
+              assert probe.count('("0.0.13", "133")') == 1
+              script.write_text(probe.replace('("0.0.13", "133")', repr((version, build)))
+                                     .replace('133 candidate', build + ' candidate'))
           out = pathlib.Path.cwd() / 'receipts'
           out.mkdir()
           (out / 'origin.json').write_text(json.dumps(dict(run=run, source=sha, digest=artifact['digest'],
               macOS=subprocess.check_output(['sw_vers', '-productVersion'], text=True).strip())))
           with open(os.environ['GITHUB_ENV'], 'a') as env:
-              for k, v in dict(USAGE_SOURCE=sha, USAGE_VERSION='0.0.19', USAGE_BUILD=140, APP=app, OUT=out).items():
+              for k, v in dict(USAGE_SOURCE=sha, USAGE_VERSION=version, USAGE_BUILD=build, APP=app, OUT=out).items():
                   print(f'{k}={v}', file=env)
           PY
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -151,6 +184,10 @@ jobs:
     # Intel's source suite and independent app build can use the former budget
     # before native UI scenarios begin. Keep each scenario's own timeout below.
     timeout-minutes: 60
+    # Existing push-only legacy scenarios keep their original scopes. Current
+    # Stable runs are dispatched explicitly on integration and feature branches.
+    env:
+      STABLE_FULL_CHECKS: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'dev/') }}
     outputs:
       check_lyrics: ${{ steps.reader_scope.outputs.check }}
       lyric_source_ready: ${{ steps.source_tests.outcome == 'success' && steps.stable_package.outcome == 'success' }}
@@ -159,7 +196,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: ${{ (github.ref_name == 'feature/stable-013-adaptive' || (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow')) && 2 || 1 }}
+          fetch-depth: 2
+      - name: Review integrated product risks
+        run: scripts/dev review --all
       - name: Identify changes to the lyrics reader
         id: reader_scope
         if: (github.ref_name == 'feature/stable-013-adaptive' || (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow'))
@@ -224,7 +263,7 @@ jobs:
           mkdir -p build/stable-development
           set -o pipefail
           # The independent screenshot drop receiver needs an isolated GUI session.
-          if [[ "$GITHUB_REF_NAME" == dev/stable-019-* || "${{ github.ref_name }}" == "feature/continuous-workbench" || "${{ github.ref_name }}" == "feature/stable-012-continuity" || "${{ github.ref_name }}" == "feature/stable-013-adaptive" || "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" || "$GITHUB_REF_NAME" == "pro/stable-0.0.15-workflow" ]]; then
+          if [[ "$STABLE_FULL_CHECKS" == true || "${{ github.ref_name }}" == "feature/continuous-workbench" || "${{ github.ref_name }}" == "feature/stable-012-continuity" || "${{ github.ref_name }}" == "feature/stable-013-adaptive" || "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" || "$GITHUB_REF_NAME" == "pro/stable-0.0.15-workflow" ]]; then
             xcrun swiftc -parse-as-library -swift-version 6 scripts/acceptance/stable-maturity/drop-fixture.swift -o build/stable-development/archive-drop-fixture
             export NEARPANE_ARCHIVE_DRAG_FIXTURE="$PWD/build/stable-development/archive-drop-fixture"
           fi
@@ -246,9 +285,9 @@ jobs:
             exit 1
           fi
       - name: Check coverage against the same suites as local verification
-        if: ${{ !cancelled() && startsWith(github.ref_name, 'dev/stable-019-') && steps.source_tests.outcome == 'success' }}
+        if: ${{ !cancelled() && env.STABLE_FULL_CHECKS == 'true' && steps.source_tests.outcome == 'success' }}
         run: |
-          python3 -B - <<'PY'
+          PYTHONPATH=scripts python3 -B - <<'PY'
           import os, runpy
           from pathlib import Path
           parse = runpy.run_path("scripts/dev")["swift_result"]
@@ -294,7 +333,7 @@ jobs:
         run: |
           set -o pipefail
           source_app=build/debug/Nearpane.app
-          if [[ "$GITHUB_REF_NAME" == dev/stable-019-* || "$GITHUB_REF_NAME" == "feature/stable-013-adaptive" || "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" || "$GITHUB_REF_NAME" == "pro/stable-0.0.15-workflow" ]]; then
+          if [[ "$STABLE_FULL_CHECKS" == true || "$GITHUB_REF_NAME" == "feature/stable-013-adaptive" || "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" || "$GITHUB_REF_NAME" == "pro/stable-0.0.15-workflow" ]]; then
             python3 -B scripts/acceptance/development-modules.py
             source_app=build/stable-development/isolated/Nearpane.app
           fi
@@ -456,9 +495,10 @@ jobs:
         # later GUI fixture click through a residual system selection session.
         run: python3 -B scripts/acceptance/native-screenshot-controls.py --output build/stable-development/native-screenshot-controls
       - name: Check developer tooling and offline Chromium policy
-        if: ${{ !cancelled() && startsWith(github.ref_name, 'dev/stable-019-') }}
+        if: ${{ !cancelled() && env.STABLE_FULL_CHECKS == 'true' }}
         run: |
           set -eo pipefail
+          python3 -B scripts/test-product-review.py
           python3 -B scripts/test-dev.py
           python3 -B scripts/acceptance/public-boundary-107.py --self-test
           node --test --test-reporter=tap scripts/dot-chromium/policy.test.cjs | tee build/stable-development/policy.log
@@ -467,7 +507,7 @@ jobs:
             grep -qx "# $key 0" build/stable-development/policy.log
           done
       - name: Verify signed offline fixtures and both recovery paths
-        if: ${{ !cancelled() && startsWith(github.ref_name, 'dev/stable-019-') && steps.source_tests.outcome == 'success' && steps.stable_package.outcome == 'success' }}
+        if: ${{ !cancelled() && env.STABLE_FULL_CHECKS == 'true' && steps.source_tests.outcome == 'success' && steps.stable_package.outcome == 'success' }}
         run: |
           set -eo pipefail
           binary_dir="$(cd .build/native/debug && pwd -P)"

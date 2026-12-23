@@ -4,6 +4,26 @@ import Testing
 
 @Suite("Nearpane feedback content")
 struct ProductFeedbackTests {
+    @Test func activeChoicesAndFrozenRetiredDraftsStayDistinct() throws {
+        let current = ProductFeedbackArea.general.choices
+        #expect(current.contains(.dot) && current.contains(.avoidance))
+        #expect(current.filter { $0 == .voice }.count == 1)
+        #expect(ProductFeedbackArea.voice.label == "语音板")
+        let legacyVoice = "product=Nearpane\ncomponent=voice\nmacOS=not-included\n\n旧语音草稿"
+        let voice = ProductFeedbackContent.restore(body: legacyVoice, kind: .suggestion)
+        #expect(voice.area == .voice && voice.area.choices == current)
+        #expect(voice.body(systemVersion: "27") == legacyVoice)
+        for old in [ProductFeedbackArea.files, .windows] {
+            #expect(!current.contains(old))
+            let body = "product=Nearpane\ncomponent=\(old.rawValue)\nmacOS=not-included\n\n历史草稿"
+            var restored = ProductFeedbackContent.restore(body: body, kind: .suggestion)
+            #expect(restored.area.choices == [old] + current)
+            #expect(try restored.preview(appVersion: "0.0.20", systemVersion: "27", revision: 1).body == body)
+            restored.area = .dot
+            #expect(restored.area.choices == current)
+        }
+    }
+
     @Test func independentModulesRoundTripWithoutChangingLegacyDraftIdentity() throws {
         for area in ProductFeedbackArea.allCases {
             var content = ProductFeedbackContent()

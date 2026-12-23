@@ -4,8 +4,8 @@ import NearpaneCore
 
 private enum QuickNotesMetrics {
     static let inset = 19.0
-    static let bodySize: CGFloat = 15
-    static let bodySpacing: CGFloat = 3
+    static let bodySize: CGFloat = 14
+    static let bodySpacing: CGFloat = 7
 
     static func textHeight(_ body: String, width: Double, size: CGFloat, spacing: CGFloat) -> Double {
         let paragraph = NSMutableParagraphStyle()
@@ -26,9 +26,16 @@ extension SidebarNotebook {
     }
 
     /// Wrapping is the expensive part while the sidebar is being resized.
-    /// Derive the viewport and overflow cue from the same measurement.
-    static func taskRowLayout(_ body: String, width: Double, isSidebar: Bool) -> (height: Double, overflows: Bool) {
-        let measured = max(28, QuickNotesMetrics.textHeight(body, width: width, size: 13, spacing: 1))
+    /// The editor and overflow cue must use the same type size. On narrow
+    /// sidebars leave enough room for short Chinese phrases before wrapping.
+    static func taskFontSize(width: CGFloat, isSidebar: Bool, compact: Bool) -> CGFloat {
+        if isSidebar { return width < 128 ? 13 : 13.5 }
+        return compact ? 13 : 15
+    }
+
+    static func taskRowLayout(_ body: String, width: Double, isSidebar: Bool, compact: Bool = false) -> (height: Double, overflows: Bool) {
+        let font = taskFontSize(width: width, isSidebar: isSidebar, compact: compact)
+        let measured = max(28, QuickNotesMetrics.textHeight(body, width: width, size: font, spacing: 1))
         let height = isSidebar ? min(80, measured) : measured
         return (height, measured > height)
     }
@@ -82,13 +89,24 @@ struct NotebookSaveStatus: View {
                 Text(issue).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if notebook.isolatedNotes != nil {
-                Text("待办完成状态异常，记事本已单独核验。").font(.caption).foregroundStyle(.secondary)
+            if notebook.isolatedNotes != nil || notebook.isolatedTasks != nil {
+                Text("只可导出下方已核验的内容。未列出的资料不包含在导出中。").font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if notebook.isolatedNotes != nil {
                 NativeActionButton(title: "导出记事本", label: "只读导出已核验的记事本",
                     identifier: "notebook-export-isolated-notes", windowAction: { owner in
                         guard let owner, owner.attachedSheet == nil, notebook.isolatedNotes != nil else { return false }
                         NotebookExport.export(notebook: notebook, window: owner)
+                        return true
+                    })
+                    .frame(width: 88, height: 28)
+            }
+            if notebook.isolatedTasks != nil {
+                NativeActionButton(title: "导出待办", label: "只读导出已核验的待办",
+                    identifier: "notebook-export-isolated-tasks", windowAction: { owner in
+                        guard let owner, owner.attachedSheet == nil, notebook.isolatedTasks != nil else { return false }
+                        NotebookExport.export(notebook: notebook, window: owner, tasks: true)
                         return true
                     })
                     .frame(width: 88, height: 28)

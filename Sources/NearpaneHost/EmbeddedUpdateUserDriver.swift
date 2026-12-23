@@ -41,19 +41,34 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
     private var downloaded: UInt64 = 0
     private var expected: UInt64 = 0
     private var stopped = false
-    private var userInitiatedSession = false
+
+    // The same SwiftUI slot can change from “download” to “install”
+    // while a click is queued. Its authority ends with the rendered offer.
+    private var actionGeneration: UInt64 = 0
+    enum Choice { case primary, secondary }
+    func buttonAction(_ choice: Choice) -> @MainActor () -> Void {
+        let generation = actionGeneration
+        return { [weak self] in
+            guard let self, generation == actionGeneration else { return }
+            switch choice {
+            case .primary: performPrimary()
+            case .secondary: performSecondary()
+            }
+        }
+    }
 
     func performPrimary() {
         guard !stopped, let action = primaryAction else { return }
-        userInitiatedSession = true; clearActions(); action()
+        clearActions(); action()
     }
     func performSecondary() {
         guard !stopped, let action = secondaryAction else { return }
-        userInitiatedSession = true; clearActions(); action()
+        clearActions(); action()
     }
     func stop() { stopped = true; clearActions(); terminationRetry = nil; progress = nil }
 
     private func clearActions() {
+        actionGeneration &+= 1
         primaryAction = nil; secondaryAction = nil
         primaryTitle = nil; secondaryTitle = nil
     }
@@ -69,7 +84,6 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
 
     func show(_ request: SPUUpdatePermissionRequest, reply: @escaping (SUUpdatePermissionResponse) -> Void) {
         guard !stopped else { reply(.init(automaticUpdateChecks: false, sendSystemProfile: false)); return }
-        userInitiatedSession = true
         transition(.permission, "是否每天自动检查并下载 Nearpane 更新，在正常退出时安装？需要系统授权时会请你确认。")
         primaryTitle = "允许自动更新"; secondaryTitle = "仅手动更新"
         primaryAction = { reply(.init(automaticUpdateChecks: true, automaticUpdateDownloading: NSNumber(value: true), sendSystemProfile: false)) }
@@ -79,7 +93,8 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
 
     func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {
         guard !stopped else { cancellation(); return }
-        userInitiatedSession = true
+        releaseNotes = nil
+        informationURL = nil
         transition(.checking, "正在检查 Nearpane 更新…")
         secondaryTitle = "取消检查"; secondaryAction = cancellation
         requestManagement?()
@@ -95,7 +110,6 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
 
     func present(_ offer: Offer, reply: @escaping (SPUUserUpdateChoice) -> Void) {
         guard !stopped else { reply(.dismiss); return }
-        userInitiatedSession = offer.userInitiated
         reportOffer?(offer.label)
         releaseNotes = UpdateReleaseNotesText.plain(offer.notes)
         informationURL = ApplicationUpdatePolicy.isSecureUpdateURL(offer.informationURL) ? offer.informationURL : nil
@@ -141,28 +155,29 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
         }
         // Background authorization/installation states remain visible in the main
         // window without stealing focus; the menu badge lets the user return here.
-        if offer.userInitiated { requestManagement?() }
     }
 
     func showUpdateReleaseNotes(with downloadData: SPUDownloadData) {
-        guard !stopped, downloadData.data.count <= 262_144 else { return }
+        guard !stopped, phase == .available || phase == .ready, downloadData.data.count <= 262_144 else { return }
         releaseNotes = UpdateReleaseNotesText.plain(String(data: downloadData.data, encoding: .utf8))
     }
     func showUpdateReleaseNotesFailedToDownloadWithError(_ error: Error) {
-        guard !stopped else { return }
+        guard !stopped, phase == .available || phase == .ready else { return }
         releaseNotes = "发行说明暂时无法载入。" + error.localizedDescription
     }
     func showUpdateNotFoundWithError(_ error: Error, acknowledgement: @escaping () -> Void) {
         guard !stopped else { acknowledgement(); return }
         transition(.result, error.localizedDescription)
-        primaryTitle = "知道了"; primaryAction = acknowledgement
         reportOffer?(nil)
+        // A normal negative check needs no choice. Clear the old presentation
+        // before returning control: Sparkle may start another cycle immediately.
+        dismissUpdateInstallation()
+        acknowledgement()
     }
     func showUpdaterError(_ error: Error, acknowledgement: @escaping () -> Void) {
         guard !stopped else { acknowledgement(); return }
         transition(.result, "更新未完成。" + error.localizedDescription)
         primaryTitle = "知道了"; primaryAction = acknowledgement
-        if userInitiatedSession { requestManagement?() }
     }
     func showDownloadInitiated(cancellation: @escaping () -> Void) {
         guard !stopped else { cancellation(); return }
@@ -171,12 +186,12 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
         secondaryTitle = "取消下载"; secondaryAction = cancellation
     }
     func showDownloadDidReceiveExpectedContentLength(_ expectedContentLength: UInt64) {
-        guard !stopped else { return }
+        guard !stopped, phase == .downloading else { return }
         expected = expectedContentLength
         updateDownloadProgress()
     }
     func showDownloadDidReceiveData(ofLength length: UInt64) {
-        guard !stopped else { return }
+        guard !stopped, phase == .downloading else { return }
         let total = downloaded.addingReportingOverflow(length)
         downloaded = total.overflow ? UInt64.max : total.partialValue
         updateDownloadProgress()
@@ -189,7 +204,7 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
         transition(.extracting, "正在准备更新…")
     }
     func showExtractionReceivedProgress(_ progress: Double) {
-        guard !stopped else { return }
+        guard !stopped, phase == .extracting else { return }
         self.progress = progress.isFinite ? min(1, max(0, progress)) : nil
     }
     func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
@@ -202,7 +217,6 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
             self?.reportStatus?("更新已准备好，将在正常退出 Nearpane 后安装。")
             reply(.dismiss)
         }
-        if userInitiatedSession { requestManagement?() }
     }
     func showInstallingUpdate(withApplicationTerminated applicationTerminated: Bool,
                               retryTerminatingApplication: @escaping () -> Void) {
@@ -233,7 +247,6 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
         let hadRetry = terminationRetry != nil
         terminationRetry = nil
         clearActions(); phase = .idle; progress = nil; releaseNotes = nil; informationURL = nil
-        userInitiatedSession = false
         if hadRetry { installationPresentationChanged?(.idle) }
     }
     func showUpdateInFocus() { if !stopped { requestManagement?() } }
@@ -281,11 +294,11 @@ struct EmbeddedUpdateProgress: View {
             if driver.primaryTitle != nil || driver.secondaryTitle != nil {
                 HStack {
                     if let title = driver.primaryTitle {
-                        Button(title) { driver.performPrimary() }.buttonStyle(.borderedProminent)
+                        Button(title, action: driver.buttonAction(.primary)).buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("np.update.primary")
                     }
                     if let title = driver.secondaryTitle {
-                        Button(title) { driver.performSecondary() }.accessibilityIdentifier("np.update.secondary")
+                        Button(title, action: driver.buttonAction(.secondary)).accessibilityIdentifier("np.update.secondary")
                     }
                 }
             }

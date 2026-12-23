@@ -29,6 +29,49 @@ private final class FolderGrant: @unchecked Sendable {
     deinit { if scoped { directory.stopAccessingSecurityScopedResource() } }
 }
 
+/// A stopped watcher scans the directory again on restart. Keep private
+/// creation times out of that scan, including after a quit during a presentation.
+struct PresentationExclusions {
+    // Keep each unsaved boundary until the whole replacement succeeds. A later
+    // presentation must neither overwrite a failed one nor cover the gap.
+    private var pending: [DateInterval] = []
+    var hasPending: Bool { !pending.isEmpty }
+
+    mutating func record(privateMode: Bool, in root: URL, now: Date = Date()) throws {
+        if privateMode {
+            pending.append(DateInterval(start: now, end: .distantFuture))
+        } else if let open = pending.last, open.end == .distantFuture {
+            pending[pending.count - 1] = DateInterval(start: open.start, end: max(open.start, now))
+        }
+        try flush(in: root)
+    }
+
+    mutating func flush(in root: URL) throws {
+        guard !pending.isEmpty else { return }
+        _ = try Self.dates(in: root, adding: pending)
+        // Remember that the end must be recorded even if the grant is revoked.
+        if let open = pending.last, open.end == .distantFuture { pending = [open] }
+        else { pending.removeAll() }
+    }
+
+    static func dates(in root: URL, adding updates: [DateInterval] = [], now: Date = Date()) throws -> [DateInterval] {
+        let file = root.appendingPathComponent(".private-capture-periods.json")
+        var periods: [DateInterval]
+        do { periods = try JSONDecoder().decode([DateInterval].self, from: Data(contentsOf: file)) }
+        catch CocoaError.fileReadNoSuchFile { periods = [] }
+        if let last = periods.last, last.end == .distantFuture {
+            // An interrupted session stays excluded through the next resume.
+            let start = min(last.start, updates.first?.start ?? last.start)
+            let end = max(start, updates.first?.end ?? now)
+            periods[periods.count - 1] = DateInterval(start: start, end: end)
+            periods.append(contentsOf: updates.dropFirst())
+        } else if updates.isEmpty { return periods }
+        else { periods.append(contentsOf: updates) }
+        try JSONEncoder().encode(periods).write(to: file, options: .atomic)
+        return periods
+    }
+}
+
 @MainActor
 final class TrayCollection {
     let binding: CaptureSourceBinding
@@ -47,6 +90,7 @@ final class TrayCollection {
         let magnet = owner.magnetEnabled
         let arrival: @MainActor @Sendable (TrayArrival) -> Void = { [weak owner] in owner?.arrived?($0) }
         service = CaptureService(store: owner.store, privateRoot: owner.root, sourceDirectory: selected,
+            excludedDates: try PresentationExclusions.dates(in: owner.root),
             permitsRead: { grant.permits($0) && consent?.resolves($0) != false }, onChange: { await change() },
             onImported: { row, observation in
                 guard magnet else { return }

@@ -62,3 +62,32 @@ exports.canDownload = (page, initiator, gesture, chain) => {
       })
   } catch { return false }
 }
+
+// Treat a media check and an actual request separately. Never infer audio
+// from an empty media list or accept a subframe based on its parent tab.
+exports.voiceAllowed = (page, permission, details, checkOrigin) => {
+  if (permission !== 'media' || !details?.isMainFrame) return false
+  try {
+    const source = new URL(page)
+    if (!exports.trusted(page) || !['chatgpt.com', 'www.chatgpt.com'].includes(source.hostname) ||
+        exports.loginInfo(source)) return false
+    const same = input => exports.trusted(input) && new URL(input).origin === source.origin &&
+      !exports.loginInfo(new URL(input))
+    if (details.embeddingOrigin && !same(details.embeddingOrigin)) return false
+    if (details.securityOrigin && !same(details.securityOrigin)) return false
+    if (details.requestingUrl && !same(details.requestingUrl)) return false
+    if (checkOrigin !== undefined) return same(checkOrigin) &&
+      (details.mediaType === 'audio' || (details.mediaType === undefined && !!details.embeddingOrigin &&
+        !!details.requestingUrl))
+    return same(details.requestingUrl) && Array.isArray(details.mediaTypes) &&
+      details.mediaTypes.length === 1 && details.mediaTypes[0] === 'audio'
+  } catch { return false }
+}
+
+// Board dimensions are native points. Keep the site's compact controls
+// reachable even in a shallow horizontal layout. Login can scroll vertically.
+exports.boardZoom = (width, height, login) => {
+  const horizontal = width / (login ? 360 : 320)
+  const vertical = login ? 1 : height / 340
+  return Math.max(0.5, Math.min(1, horizontal, Math.max(0.75, vertical)))
+}

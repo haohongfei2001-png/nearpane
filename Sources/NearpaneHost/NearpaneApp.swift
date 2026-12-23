@@ -251,7 +251,10 @@ struct NearpaneApp {
                         session.traceStartup("application-create-begin")
                         let application = NSApplication.shared
                         session.traceStartup("application-create-end")
-                        application.setActivationPolicy(.regular)
+                        // Exercise the same activation policy as the shipping menu-bar
+                        // app. A regular app can be placed on a different Space.
+                        let settingsExperience = ProcessInfo.processInfo.environment["NEARPANE_SETTINGS_EXPERIENCE"] == session.directory.lastPathComponent
+                        application.setActivationPolicy(settingsExperience ? .accessory : .regular)
                         session.traceStartup("activation-policy-set")
                         Task { @MainActor in
                             session.traceStartup("task-entered")
@@ -445,7 +448,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private var panels: DisplayPanels?
     private var desktopAvailability = DesktopSessionAvailability()
     private var wakeReadback: Task<Void, Never>?
-    private var sessionUnavailable: Bool { desktopAvailability.unavailable }
+    let presentationPause = DesktopPresentationPause()
+    private var sessionUnavailable: Bool { desktopAvailability.unavailable || presentationPause.isActive }
     private var surface: EdgeWindowController?
     private let settingsScreens = SettingsScreenInventory()
     private let settingsNavigation = SettingsNavigation(defaults: .standard)
@@ -456,7 +460,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     private var settingsPlacement: MainWindowPlacement?
     private var settings: NSWindowController?
     private var statusItem: NSStatusItem?
-    private var pendingMainWindow = false
+    private(set) var pendingMainWindow = false
 
     // Finder can deliver the open or reopen event before the asynchronous profile lease is ready.
     // A background relaunch used for an update must stay out of the foreground.
@@ -482,6 +486,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     @discardableResult private func requestMainWindow() -> Bool {
+        if presentationPause.isPrivate { presentationPause.offerResume(); return true }
         guard passiveDisplayID == nil, terminationTask == nil else { return false }
         #if canImport(SaytileKit)
         guard acceptanceSession == nil else { return false }
@@ -718,6 +723,14 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     private func openHost() async {
+        #if canImport(RiftletCore) && canImport(SaytileKit)
+        if PublicReleasePreset.isActive, acceptanceSession == nil, passiveDisplayID == nil,
+           !IndependentStagePolicy.workspaceRequested, InstallationLocation.requiresCopy(Bundle.main.bundleURL) {
+            InstallationLocation.explain()
+            terminateAfterStartupFailure()
+            return
+        }
+        #endif
         var support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let independent = IndependentStagePolicy.workspaceRequested
         if independent {
@@ -735,9 +748,26 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                     support = try await CandidateProfile.prepareFixture(in: acceptanceSession.directory)
                     traceFullscreenStartup("profile-ready")
                 } else {
-                    let (lease, active) = try await CandidateProfile.open(in: acceptanceSession?.directory ?? support)
+                    let lease: ProfileLease, active: URL
+                    if PublicReleasePreset.isActive, acceptanceSession == nil, !independent, passiveDisplayID == nil {
+                        guard let opened = await LaunchRecovery.openProfile(in: support, publicRelease: true,
+                                retry: LaunchRecovery.retryFailedOpen) else {
+                            terminateAfterStartupFailure()
+                            return
+                        }
+                        (lease, active) = opened
+                    } else {
+                        (lease, active) = try await CandidateProfile.open(in: acceptanceSession?.directory ?? support)
+                    }
                     profileLease = lease
                     support = active
+                    if PublicReleasePreset.isActive, acceptanceSession == nil, !independent, passiveDisplayID == nil {
+                        guard await LaunchRecovery.begin(lease: lease, active: active) else {
+                            profileLease = nil
+                            terminateAfterStartupFailure()
+                            return
+                        }
+                    }
                     if !PublicReleasePreset.isActive {
                         profileOptions = ProfileImportOptions(root: lease.root) { [weak self] action, source, groups, token in
                             guard let self else { throw CancellationError() }
@@ -775,6 +805,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         let modules = EmbeddedModules(support: support.appendingPathComponent("Nearpane"), testSession: testSession,
                                       candidate: candidate, boundDraft: boundDraft, installation: installation)
         self.modules = modules
+        if presentationPause.isActive {
+            modules.setPresentationPause(active: true, privacy: presentationPause.isPrivate,
+                                         pauseAvoidance: presentationPause.pausesAvoidance)
+        }
         connectManagementNavigation(modules)
         if independent { modules.connectIndependentStageObservation() }
         if let selectionService, testSession == nil, candidate, let id = UUID(uuidString: support.lastPathComponent) {
@@ -812,10 +846,19 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         let session = modules.makeHost(store: store, provider: provider)
         host = session
+        NearpaneDataPanel.shared.configure(root: support.appendingPathComponent("Nearpane", isDirectory: true),
+            host: session, acceptsWrites: { [weak self] in
+                guard let self else { return false }
+                return self.terminationTask == nil && !self.terminationCommitted
+            }) { [weak modules] in
+            await modules?.finishNotebookSaving() ?? false
+        }
+        NearpaneDataPanel.shared.writingModules = modules
         session.usage.startRelease(exclude: testSession != nil || independent || !activeProfile || passiveDisplayID != nil)
         session.setDesktopPause(.screensAsleep, paused: desktopAvailability.desktopAsleep)
-        session.setDesktopPause(.inactiveSession, paused: desktopAvailability.sessionRestricted)
+        session.setDesktopPause(.inactiveSession, paused: desktopAvailability.sessionRestricted || presentationPause.isActive)
         traceFullscreenStartup("starting-host")
+        LaunchRecovery.reached(.host)
         await session.start()
         if testSession == nil { modules.boundary?.start(host: session) }
         traceFullscreenStartup("host-started")
@@ -826,17 +869,16 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             return await modules.updateRelaunchBlock()
         }) { [weak self] in
             guard let self, self.host?.isRunning == true else { return "Nearpane 正在启动或停止，请稍后更新。" }
+            if NearpaneDataPanel.shared.isTransferring {
+                return NearpaneDataPanel.shared.transferWait ?? "正在复制资料，请完成或取消后再更新。"
+            }
             #if canImport(SaytileKit)
             if self.profileSwitch != nil { return "资料切换正在进行，请完成后重新打开 Nearpane 再更新。" }
             if self.feedback?.busy == true { return "反馈操作正在完成，请稍后更新。" }
             #endif
             return nil
         }
-        self.updater = updater
-        updater.openManagement = { [weak self] in
-            self?.settingsNavigation.showApplicationServices()
-            self?.showSettings()
-        }
+        connectUpdater(updater, modules: modules)
         updater.start()
         #if canImport(RiftletCore) && canImport(SaytileKit)
         let feedbackRoot = (profileLease?.root ?? testSession ?? support).appendingPathComponent("Feedback", isDirectory: true)
@@ -880,6 +922,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         #endif
         traceFullscreenStartup("creating-edge")
+        LaunchRecovery.reached(.sidebar)
         let controller = EdgeWindowController(host: session, modules: modules)
         surface = controller
         if passiveDisplayID != nil { controller.window?.ignoresMouseEvents = true }
@@ -983,10 +1026,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             }
             if PublicReleasePreset.isActive && !UserDefaults.standard.bool(forKey: "NearpanePublicWelcomeShown") {
                 pendingMainWindow = true
+                settingsNavigation.showGettingStarted()
                 UserDefaults.standard.set(true, forKey: "NearpanePublicWelcomeShown")
             }
             if testSession == nil { modules.startPermissionGuidance(host: session) }
             if pendingMainWindow { pendingMainWindow = false; showSettings() }
+            LaunchRecovery.didOpen()
         }
     }
 
@@ -1019,9 +1064,22 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             }
             return .terminateLater
         }
+        let request = updater?.terminationGeneration
+        if NearpaneDataPanel.shared.isTransferring {
+            // A copy can start after installer preflight. Synchronous cancellation
+            // skips the async refusal callback, but must retire the same request.
+            if request != nil || presentationPause.isPrivate {
+                let reason = NearpaneDataPanel.shared.transferWait ?? "正在复制资料。请等复制完成后重试，或查看进度。"
+                let retry = updater?.retryAfterRefusal(of: request, reason: reason)
+                presentTerminationFailure(.init(stage: .transfer, reason: reason, timedOut: false),
+                                          installing: request != nil, retry: retry)
+            } else {
+                showPersonalData()
+            }
+            return .terminateCancel
+        }
         terminationFailurePanel?.invalidate()
         terminationFailurePanel = nil
-        let request = updater?.terminationGeneration
         let isCurrent: @MainActor () -> Bool = { [weak self] in
             request == nil || self?.updater?.terminationGeneration == request
         }
@@ -1034,6 +1092,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             presentTerminationFailure(failure, installing: request != nil, retry: retry)
         }
         terminationPreparation = preparation
+        // Capture the accepted user write on this same main-actor turn. A
+        // completed operation clears the panel's handle, including on failure.
+        let historyChange = NearpaneDataPanel.shared.historyChange
         terminationTask = Task {
             var stoppedHost: HostSession?
             defer {
@@ -1042,7 +1103,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                 terminationFailurePanel?.preparationDidFinish()
                 DesktopOverviewShortcut.shared.refreshOwnership()
             }
-            let ready = await prepareTermination(preparation, installation: request, stoppedHost: &stoppedHost)
+            let ready = await prepareTermination(preparation, installation: request,
+                                                 historyChange: historyChange, stoppedHost: &stoppedHost)
             guard ready, preparation.commit() else {
                 if let stoppedHost {
                     await modules?.finishStopping(restoreWindows: false, retiringServices: false)
@@ -1084,7 +1146,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     private func prepareTermination(_ preparation: ApplicationTerminationPreparation, installation: UInt64?,
-                                    stoppedHost: inout HostSession?) async -> Bool {
+                                    historyChange: Task<Bool, Never>?, stoppedHost: inout HostSession?) async -> Bool {
+        if let historyChange {
+            guard await preparation.check(.configuration, reason: {
+                "文字历史更改尚未完成。请在数据与存储中确认后重试。"
+            }, operation: { await historyChange.value }) else { return false }
+        }
         guard await preparation.check(.startup, reason: { "启动任务尚未结束，请稍后重试。" }, operation: {
             // A refused quit must leave startup able to finish wiring the same
             // Host's updater, panels and menu. The preparation deadline bounds
@@ -1092,12 +1159,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             await startupTask?.value
             return true
         }) else { return false }
-        guard await preparation.check(.notebook, reason: {
-            "记事本或待办还有未保存的内容。请在仓库中恢复保存后重试。"
-        }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
-        guard await preparation.check(.update, reason: {
-            updater?.status ?? "更新尚未准备完成，请稍后重试。"
-        }, operation: { await updater?.permitsTermination(for: installation) != false }) else { return false }
+        // Stop feedback edits before the single live update check. Every
+        // stage also validates that this is still the same install request.
         #if canImport(SaytileKit)
         guard await preparation.check(.feedback, reason: {
             feedback?.draftSaveIssue ?? feedback?.notice ?? "反馈尚未保存，请完成当前操作后重试。"
@@ -1112,15 +1175,20 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             return true
         }) else { return false }
         #endif
-        // Every awaited step can yield to an editor. Save again before window
-        // restoration, then close the final editing race in the committing turn.
+        // Flush before stopping services, then cover edits made during the drain.
         guard await preparation.check(.notebook, reason: {
             "最新的记事本或待办内容尚未保存，请恢复保存后重试。"
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
-        guard await preparation.checkWindows(reason: {
-            modules?.windowShutdownIssue ?? "窗口尚未恢复。已恢复的窗口会保持原位，请稍后重试。"
-        }, boundarySummary: { modules?.boundary?.recoverySummary },
-            operation: { await modules?.prepareStageWindowShutdown() != false }) else { return false }
+        guard await preparation.check(.voiceDraft, reason: {
+            "语音草稿尚未保存，请恢复写入后重试。"
+        }, operation: { await modules?.finishVoiceDraftSaving() != false }) else { return false }
+        if PublicReleasePreset.isActive {
+            modules?.boundary?.stopForExit()
+        } else {
+            guard await preparation.checkWindows(reason: {
+                modules?.windowShutdownIssue ?? "工作组窗口尚未恢复，请稍后重试。"
+            }, operation: { await modules?.prepareStageWindowShutdown() != false }) else { return false }
+        }
         guard await preparation.check(.configuration, reason: {
             "设置尚未保存。当前选择已保留，请恢复存储条件后重试。"
         }, operation: {
@@ -1143,8 +1211,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         guard await preparation.check(.notebook, reason: {
             "最新的记事本或待办内容尚未保存，请恢复保存后重试。"
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
+        guard await preparation.check(.voiceDraft, reason: {
+            "最后的语音草稿尚未保存，请恢复写入后重试。"
+        }, operation: { await modules?.finishVoiceDraftSaving() != false }) else { return false }
         return await preparation.check(.notebook, reason: {
-            "最后的编辑尚未保存，请在仓库中恢复保存后重试。"
+            "最后的编辑尚未保存。可先另存文字副本，恢复写入后重试。"
         }, operation: { modules?.prepareNotebookShutdown() != false })
     }
 
@@ -1152,19 +1223,24 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                                            installing: Bool = false, retry: (@MainActor () -> Bool)? = nil) {
         guard passiveDisplayID == nil, !terminationCommitted else { return }
         terminationFailurePanel?.invalidate()
-        let boundary = modules?.boundary
         let windowResult = failure.stage == .windows ? terminationPreparation?.windowResult : nil
         let detailsTitle: String?
         switch failure.stage {
-        case .notebook: detailsTitle = "查看记事本"
+        case .transfer: detailsTitle = "查看进度"
+        case .notebook: detailsTitle = "另存文字副本…"
+        case .voiceDraft: detailsTitle = "另存语音草稿…"
         case .update, .feedback:
             // Without an install callback the retry action already opens this page.
             detailsTitle = installing && retry == nil ? nil : (failure.stage == .update ? "查看更新" : "查看反馈")
         default: detailsTitle = "查看设置"
         }
         let panel = WindowRecoveryPanel(installing: installing, canResumeInstall: retry != nil,
-                                       detailsTitle: detailsTitle, status: {
-            windowResult?.message(or: failure.reason, liveSummary: boundary?.recoverySummary) ?? failure.reason
+                                       detailsTitle: detailsTitle,
+                                       privateStatus: failure.stage == .transfer
+                                           ? "复制期间已暂缓退出。请稍后重试，或结束演示模式后查看进度。"
+                                           : nil,
+                                       status: {
+            windowResult?.message(or: failure.reason) ?? failure.reason
         }) { [weak self] choice in
             guard let self else { return }
             terminationFailurePanel = nil
@@ -1172,7 +1248,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             case .keepWorking: break
             case .settings:
                 switch failure.stage {
-                case .notebook: settingsNavigation.showNotebookLibrary()
+                case .transfer: showPersonalData(); return
+                case .notebook, .voiceDraft: return // Handled in the recovery panel without navigating.
                 case .update, .feedback: settingsNavigation.showApplicationServices()
                 case .startup, .profile, .windows, .configuration, .modules, .desktop: settingsNavigation.showGeneral()
                 }
@@ -1180,15 +1257,26 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             case .retry:
                 guard terminationTask == nil else { return }
                 if installing {
-                    if retry?() != true { settingsNavigation.showApplicationServices(); showSettings() }
+                    if retry?() != true && !presentationPause.isPrivate {
+                        settingsNavigation.showApplicationServices()
+                        showSettings()
+                    }
                 } else { NSApp.terminate(nil) }
             }
         }
+        panel.isPrivatePresentation = { [weak self] in self?.presentationPause.isPrivate ?? true }
+        if failure.stage == .notebook || failure.stage == .voiceDraft {
+            panel.offerCopy = { [weak self] window in
+                self?.modules?.offerWritingCopy(in: window, voiceDrafts: failure.stage == .voiceDraft)
+            }
+        }
         terminationFailurePanel = panel
+        if terminationTask == nil { panel.preparationDidFinish() }
         panel.present()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        LaunchRecovery.finish()
         #if DEBUG
         AppleStageMergeFixture.stop()
         #endif
@@ -1217,7 +1305,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         item.button?.setAccessibilityLabel("Nearpane")
         item.menu = menu
         statusItem = item
-        item.isVisible = host?.configuration.showsMenuBarIcon ?? true
+        item.isVisible = presentationPause.isActive || (host?.configuration.showsMenuBarIcon ?? true)
         if let updater {
             updateMenuObservation = updater.$offeredVersion.sink { [weak item] version in
                 item?.length = version == nil ? NSStatusItem.squareLength : 38
@@ -1228,7 +1316,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
     }
 
-    private func makeStatusMenu() -> NSMenu {
+    private static let surfaceCommandID = NSUserInterfaceItemIdentifier("nearpane.surface")
+
+    func makeStatusMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.delegate = self
@@ -1239,22 +1329,54 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
         _ = action("打开 Nearpane", #selector(openMainWindow))
         _ = action("设置", #selector(showGeneralSettings))
-        _ = action("侧栏最小化", #selector(toggleSurface))
+        action("侧栏最小化", #selector(minimizeSidebar)).identifier = Self.surfaceCommandID
+        presentationPause.changed = { [weak self] in self?.applyDesktopSessionState() }
+        menu.addItem(.separator())
         _ = action("检查更新", #selector(checkForUpdates))
+        menu.addItem(.separator())
         _ = action("退出 Nearpane", #selector(quit))
         return menu
     }
 
+    private func showPersonalData() {
+        guard !presentationPause.isPrivate, terminationTask == nil else { return }
+        settingsNavigation.showData()
+        showSettings()
+        if NearpaneDataPanel.shared.isTransferring { NearpaneDataPanel.shared.presentTransfer() }
+    }
+
+    private func showGettingStarted() {
+        guard !presentationPause.isPrivate, terminationTask == nil else { return }
+        settingsNavigation.showGettingStarted()
+        showSettings()
+    }
+
+    private func pauseSidebar(for duration: Duration?, privacy: Bool = false) {
+        guard host?.isRunning == true, terminationTask == nil, !presentationPause.isPrivate,
+              settings?.window?.attachedSheet == nil, NSApp.modalWindow == nil else { return }
+        if privacy { presentationPause.togglePrivacy() }
+        else { presentationPause.pause(for: duration) }
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
+        for item in menu.items {
+            item.isHidden = presentationPause.isPrivate && item.identifier != Self.surfaceCommandID && item.action != #selector(quit)
+        }
         if let settings = menu.items.first(where: { $0.action == #selector(showGeneralSettings) }) {
             let issue = modules?.boundary?.actionableAdjustmentIssue
             settings.toolTip = issue.map { $0 + " 可在「设置 → 侧栏」中处理。" }
             settings.image = issue == nil ? nil : NSImage(systemSymbolName: "exclamationmark.triangle",
                 accessibilityDescription: "窗口避让需要处理，请查看侧栏设置")
         }
-        guard let entry = menu.items.first(where: { $0.action == #selector(toggleSurface) }) else { return }
-        entry.title = panels?.isSidebarMinimized == true ? "恢复侧栏" : "侧栏最小化"
-        entry.isEnabled = host?.isRunning == true
+        guard let entry = menu.items.first(where: { $0.identifier == Self.surfaceCommandID }) else { return }
+        // Bind the intent shown when tracking began. A timer, Space change or
+        // presentation transition can invalidate it before AppKit dispatches it.
+        let minimized = panels?.isSidebarMinimized == true
+        entry.title = presentationPause.resumeTitle ?? (minimized ? "恢复侧栏" : "侧栏最小化")
+        if presentationPause.isPrivate { entry.action = #selector(endPresentation) }
+        else if presentationPause.pausesAvoidance { entry.action = #selector(resumeAvoidance) }
+        else { entry.action = minimized ? #selector(restoreSidebar) : #selector(minimizeSidebar) }
+        entry.isEnabled = host?.isRunning == true || presentationPause.isActive
     }
 
     @objc private func openMainWindow() { requestMainWindow() }
@@ -1328,21 +1450,20 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         return true
     }
 
-    @objc private func hideStatusIcon() {
-        Task {
-            guard await host?.setShowsMenuBarIcon(false) == true else {
-                settingsNavigation.showGeneral()
-                showSettings()
-                return
-            }
-            statusItem?.isVisible = host?.configuration.showsMenuBarIcon ?? true
+    func connectUpdater(_ updater: ApplicationUpdater, modules: EmbeddedModules) {
+        self.updater = updater
+        updater.writingModules = modules
+        updater.openManagement = { [weak self] in
+            guard let self, !presentationPause.isPrivate else { return }
+            settingsNavigation.showApplicationServices()
+            showSettings()
         }
     }
 
     @objc private func checkForUpdates() {
-        settingsNavigation.showApplicationServices()
-        showSettings()
-        updater?.check()
+        guard !presentationPause.isPrivate else { return }
+        if let updater { updater.check() }
+        else { settingsNavigation.showApplicationServices(); showSettings() }
     }
 
     @objc private func lockChanged(_ note: Notification) {
@@ -1351,6 +1472,14 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
     }
 
     private func applyDesktopSessionState() {
+        statusItem?.isVisible = presentationPause.isActive || (host?.configuration.showsMenuBarIcon ?? true)
+        terminationFailurePanel?.presentationChanged()
+        if presentationPause.isPrivate {
+            NearpaneDataPanel.shared.concealForPresentation()
+            settings?.window?.orderOut(nil)
+        }
+        modules?.setPresentationPause(active: presentationPause.isActive, privacy: presentationPause.isPrivate,
+                                      pauseAvoidance: presentationPause.pausesAvoidance)
         if sessionUnavailable { selectionService?.invalidateSelectionContext() }
         if sessionUnavailable { modules?.stopWindowContentPreview(reason: "session-unavailable") }
         #if canImport(SaytileKit)
@@ -1363,7 +1492,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         modules?.workRect?.setOrdinaryHold("session", active: sessionUnavailable)
         panels?.setSuspended(sessionUnavailable)
         host?.setDesktopPause(.screensAsleep, paused: desktopAvailability.desktopAsleep)
-        host?.setDesktopPause(.inactiveSession, paused: desktopAvailability.sessionRestricted)
+        host?.setDesktopPause(.inactiveSession, paused: desktopAvailability.sessionRestricted || presentationPause.isActive)
         updatePanels()
     }
 
@@ -1436,15 +1565,34 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         }
     }
 
-    @objc private func toggleSurface() {
-        #if canImport(SaytileKit)
-        guard profileSwitch == nil else { return }
-        #endif
-        guard let panels else { return }
-        Task { await panels.toggleSidebarMinimization(); updatePanels() }
+    @objc private func endPresentation() {
+        guard presentationPause.isPrivate else { return }
+        presentationPause.togglePrivacy()
+    }
+
+    @objc private func resumeAvoidance() {
+        guard !presentationPause.isPrivate else { return }
+        presentationPause.resumeSidebar()
+    }
+
+    @objc private func minimizeSidebar() { setSidebarMinimized(true) }
+    @objc private func restoreSidebar() { setSidebarMinimized(false) }
+
+    private func setSidebarMinimized(_ minimized: Bool) {
+        guard !presentationPause.isActive, let panels else { return }
+        Task {
+            #if canImport(SaytileKit)
+            guard profileSwitch == nil else { return }
+            #endif
+            guard panels === self.panels, !sessionUnavailable, terminationTask == nil,
+                  panels.isSidebarMinimized != minimized else { return }
+            await panels.toggleSidebarMinimization()
+            updatePanels()
+        }
     }
 
     @objc private func showSettings() {
+        guard !presentationPause.isPrivate else { return }
         settingsNavigation.prepareFirstOpen(currentModuleID: modules?.selectedDomainID)
         guard !terminationCommitted else { return }
         #if canImport(SaytileKit)
@@ -1677,9 +1825,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         #endif
         guard let host, let window = settings?.window else { return }
         let view = NSHostingView(rootView: SettingsView(host:host,inventory:settingsScreens,previewExposure:settingsPreview,navigation:settingsNavigation,domains:modules,profileImport:importer,applicationServices:AnyView(applicationServices),
+            dataStorage: PublicReleasePreset.isActive ? AnyView(NearpaneDataPanel.shared.content(in: window)) : nil,
             requestSecondary: { [weak self] id in self?.panels?.request(id); self?.updatePanels() },
             dismissSpaces: { [weak self] id in self?.panels?.dismiss(id); self?.updatePanels() },
-            menuVisibilityChanged: { [weak self] visible in self?.statusItem?.isVisible = visible },
+            menuVisibilityChanged: { [weak self] visible in self?.statusItem?.isVisible = visible || self?.presentationPause.isActive == true },
             placementChanged: { [weak self] in self?.updatePanels() })
             .modifier(ProductPermissionGuidanceOverlay(permissions: modules?.permissions)))
         // The native window owns its bounded outer geometry. Match the existing
@@ -1698,8 +1847,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         #if DEBUG
         session.traceStartup("render-entered")
         let app = NSApplication.shared
-        app.setActivationPolicy(.regular)
-        session.traceStartup("render-activation-policy-set")
+        session.traceStartup("render-activation-policy-ready")
         session.traceStartup("profile-prepare-begin")
         let desktopVisual = ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_DESKTOP_VISUAL"] == session.directory.lastPathComponent
         if desktopVisual { try await SidebarDesktopAcceptance.prepareAssets(session) }
@@ -1752,7 +1900,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             session.traceStartup("permission-refresh-end")
         }
         session.traceStartup("settings-prepare-begin")
-        updater = ApplicationUpdater(allowNetwork: false)
+        connectUpdater(ApplicationUpdater(allowNetwork: false), modules: embedded)
         settingsScreens.update(SystemScreens.geometry())
         settingsNavigation.showModules()
         session.traceStartup("settings-prepare-end")
@@ -1824,7 +1972,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             let menu = makeStatusMenu()
             let entries = menu.items.filter { !$0.isSeparatorItem }
             guard entries.map(\.title) == ["打开 Nearpane", "设置", "侧栏最小化", "检查更新", "退出 Nearpane"],
-                  entries.allSatisfy({ $0.target === self && $0.action.map { self.responds(to: $0) } == true }) else {
+                  entries.allSatisfy({ item in
+                      item.target === self && item.action.map { self.responds(to: $0) } == true
+                  }) else {
                 throw CocoaError(.featureUnsupported)
             }
             try JSONEncoder().encode(entries.map(\.title)).write(to: session.directory.appendingPathComponent("status-menu.json"), options: .atomic)
@@ -1902,6 +2052,20 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         Form {
             Section { BundledDomainVersions() }
             if let updater { ApplicationUpdateSettings(updater: updater) }
+            Section("临时隐藏") {
+                Menu("暂停侧栏与避让") {
+                    Button("15 分钟") { [weak self] in self?.pauseSidebar(for: .seconds(900)) }
+                    Button("1 小时") { [weak self] in self?.pauseSidebar(for: .seconds(3600)) }
+                    Button("直到重新启动") { [weak self] in self?.pauseSidebar(for: nil) }
+                }
+                Button("演示模式") { [weak self] in self?.pauseSidebar(for: nil, privacy: true) }
+                    .help("隐藏侧栏和主窗口，暂停系统截图收录。请从菜单栏结束演示。")
+            }
+            Section("帮助与恢复") {
+                Button("数据与存储…") { [weak self] in self?.showPersonalData() }
+                Button("使用帮助") { [weak self] in self?.showGettingStarted() }
+                Button("启动诊断…") { LaunchRecovery.showDiagnostics() }
+            }
             #if canImport(RiftletCore) && canImport(SaytileKit)
             if let feedback { Section { ProductFeedbackSettings(controller: feedback) } }
             #endif
@@ -1919,22 +2083,23 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                           userInfo: [NSLocalizedDescriptionKey: "请先完成或取消应用更新，再切换资料。"])
         }
         guard profileSwitch == nil, let root = profileLease?.root, let host, let modules else { throw CancellationError() }
-        guard await modules.finishNotebookSaving() else {
-            settingsNavigation.showNotebookLibrary()
-            showSettings()
-            throw NSError(domain: "com.holdsnow.nearpane.profile", code: 2,
-                          userInfo: [NSLocalizedDescriptionKey: "随手记还有未保存的内容。请在仓库中重试保存后，再切换资料。"])
-        }
+        // Own the switch before the first suspension, including the save phase.
         let operation = Task { @MainActor () throws -> ProfileReply in
-            // Validate the notebook before entering terminal window restoration.
-            // A failed save must leave the current profile fully usable.
-            guard await modules.finishNotebookSaving() else {
+            @MainActor func pendingWriting() -> NSError {
                 profileSwitch = nil
                 settingsNavigation.showNotebookLibrary()
                 showSettings()
-                throw NSError(domain: "com.holdsnow.nearpane.profile", code: 2,
-                              userInfo: [NSLocalizedDescriptionKey: "随手记还有未保存的内容。请在仓库中重试保存后，再切换资料。"])
+                return NSError(domain: "com.holdsnow.nearpane.profile", code: 2,
+                               userInfo: [NSLocalizedDescriptionKey: "随手记或文字副本尚未保存。请完成保存后再切换资料。"])
             }
+            guard await modules.finishNotebookSaving() else { throw pendingWriting() }
+            guard await modules.finishVoiceDraftSaving() else {
+                profileSwitch = nil
+                throw NSError(domain: "com.holdsnow.nearpane.profile", code: 4,
+                              userInfo: [NSLocalizedDescriptionKey: "语音草稿尚未保存，请恢复写入后再切换资料。"])
+            }
+            // Don't release edits accepted while voice storage was draining.
+            guard modules.prepareNotebookShutdown() else { throw pendingWriting() }
             settingsPreview.withdraw()
             replaceProfileContent(ProgressView("正在保存资料并停止模块…").padding())
             panels?.withdrawForTermination()

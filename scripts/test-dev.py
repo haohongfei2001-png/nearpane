@@ -3,6 +3,7 @@ from pathlib import Path
 import fcntl
 import json
 import os
+import plistlib
 import shutil
 import subprocess
 import tempfile
@@ -10,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 
-SUITES = """DotWebPanelTests BoardDragGestureTests CompactRailPlacementTests
+SUITES = """DotWebPanelTests BoardDragGestureTests CompactRailPlacementTests WorkspacePanelTests
 DomainButtonBoardTests FullscreenRailAnchoringTests PanelResizeGripTests
 PreferenceAccessibilityTests PaneAppearanceTests SidebarVisualV2RenderTests
 WorkbenchVisualPolicyTests SettingsPlacementPersistenceTests SettingsPreferencePersistenceTests
@@ -19,6 +20,16 @@ SettingsExperienceTests PanelGlassSettingsTests SurfaceGlassTests RefinedPlaceme
 MainWindowNavigationTests LocalScreenshotDraftTests ScreenshotArchiveBrowsingTests
 FilteredScreenshotCaptureTests TrayLayoutTests ChineseLyricCoverageTests
 HostLyricsPresentationTests FullscreenLyricMountTests""".split()
+CASES = {
+    "WorkspacePanelTests": ["minimizedColumnUsesFullSizeButtonsOnEveryEdge",
+                            "minimizedExpansionKeepsNaturalLengthAndConfiguredAnchorsOnEveryEdge",
+                            "upperMiddleAndLowerColumnButtonsDirectlyChooseTheirDomainsOnEveryEdge"],
+    "CompactRailPlacementTests": ["minimizedSelectorFitsDotAtTopAndBottomWithoutChangingTheSavedStrip",
+                                  "dotByItselfHasANonemptySurfaceOnEachEdge"],
+    "BoardDragGestureTests": ["ordinaryClickInPaddingStillOperatesOneRealSwiftUIButton"],
+    "PreferenceAccessibilityTests": ["actionsSurviveNestedScrollContentWithoutKeyboardFocus"],
+}
+TOTAL = len(SUITES) + sum(map(len, CASES.values()))
 
 
 class DevTests(unittest.TestCase):
@@ -29,6 +40,9 @@ class DevTests(unittest.TestCase):
         self.scripts = self.root / "scripts"
         self.scripts.mkdir()
         shutil.copy(Path(__file__).with_name("dev"), self.scripts)
+        shutil.copy(Path(__file__).with_name("product_review.py"), self.scripts)
+        (self.root / "ISSUE_CENTER.md").write_text(
+            "## 1. 当前未关闭的 Stable 问题\n| P0 | **NP-QUIT** | open |\n## 2. Beta R4\n")
         (self.root / ".gitignore").write_text(".build/\nbuild/\n")
         self.runner = self.scripts / "test-native-appkit.sh"
         self.policy = self.scripts / "dot-chromium/policy.test.cjs"
@@ -36,9 +50,10 @@ class DevTests(unittest.TestCase):
         self.policy.write_text("require('node:test')('fixture', () => {})")
         lines = []
         for name in SUITES:
-            lines.extend([f"◇ Suite {name} started.", f"✔ Test {name}() passed after 0.1 seconds.",
-                          f"✔ Suite {name} passed after 0.1 seconds."])
-        lines.append(f"✔ Test run with {len(SUITES)} tests passed after 0.1 seconds.")
+            lines.append(f"◇ Suite {name} started.")
+            lines.extend(f"✔ Test {case}() passed after 0.1 seconds." for case in [name, *CASES.get(name, [])])
+            lines.append(f"✔ Suite {name} passed after 0.1 seconds.")
+        lines.append(f"✔ Test run with {TOTAL} tests passed after 0.1 seconds.")
         self.runner.write_text("cat <<'END'\n" + "\n".join(lines) + "\nEND\n")
         (self.scripts / "build-app.sh").write_text(
             'd=build/debug/Nearpane.app/Contents/MacOS\nmkdir -p "$d"\ntouch "$d/NearpaneHost"\n')
@@ -60,6 +75,35 @@ class DevTests(unittest.TestCase):
         latest = (self.root / ".build/dev/latest").read_text()
         return json.loads((self.root / latest / "report.json").read_text())
 
+    def test_product_triage(self):
+        (self.root / "Sources").mkdir()
+        (self.root / "Sources/App.swift").write_text("return .terminateCancel")
+        output = self.cli("verify", "panel")
+        self.assertIn("P0 1 NP-QUIT", output)
+        self.assertIn("退出与安装", output)
+        self.assertIn("update_on_quit", self.cli("review", "--all", "--base", "HEAD"))
+        self.assertIn("incomplete", self.cli("review", "--base", "missing-ref", code=1))
+
+    def test_full_review_checks_same_version_peer_without_switching(self):
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
+        (self.root / "Resources").mkdir()
+        (self.root / "Resources/Info.plist").write_bytes(plistlib.dumps({"CFBundleShortVersionString": "0.0.20"}))
+        (self.root / "Sources").mkdir()
+        source = self.root / "Sources/Peer.swift"
+        source.write_text("return .terminateCancel")
+        git("add", "Sources/Peer.swift")
+        peer = git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                   "commit-tree", git("write-tree"), "-p", "HEAD", "-m", "peer")
+        git("update-ref", "refs/remotes/origin/dev/020-fixture", peer)
+        git("restore", "--staged", "Sources/Peer.swift")
+        source.unlink()
+        before = git("status", "--porcelain")
+        result = self.cli("review", "--all")
+        self.assertIn("PEER dev/020-fixture", result)
+        self.assertIn("Sources/Peer.swift:1", result)
+        self.assertEqual(before, git("status", "--porcelain"))
+
     def test_targeted_coverage(self):
         for group, suite in (("visual", "PaneAppearanceTests"), ("panel", "CompactRailPlacementTests"),
                              ("visual", "SettingsPlacementPersistenceTests"),
@@ -68,6 +112,129 @@ class DevTests(unittest.TestCase):
                 self.cli("verify", group)
                 command = self.receipt()["steps"][0]["command"]
                 self.assertIn(suite, command[command.index("--filter") + 1].split("|"))
+
+    def test_missing_case_despite_other_passes_in_same_suite(self):
+        case = CASES["WorkspacePanelTests"][0]
+        self.cli("verify", "panel")
+        self.assertIn("WorkspacePanelTests/" + case, self.receipt()["steps"][0]["command"][-1])
+        original = self.runner.read_text()
+        self.runner.write_text(original.replace(case + "()", "unrelated()"))
+        for suites in [("panel",), ("panel", "visual"), ("all",)]:
+            self.assertIn("panel/WorkspacePanelTests/" + case, self.cli("verify", *suites, code=1))
+        self.runner.write_text(original.replace(f"✔ Test {case}() passed after 0.1 seconds.",
+                                                f"➜ Test {case}() skipped."))
+        self.assertIn("1 skipped", self.cli("verify", "panel", code=1))
+        self.assertIn("PARTIAL", self.cli("verify", "visual", code=2))
+
+    def test_doctor_follows_version_and_commit_ancestry(self):
+        info = self.root / "Resources/Info.plist"
+        info.parent.mkdir()
+        info.write_bytes(plistlib.dumps(dict(CFBundleShortVersionString="0.1.5", CFBundleVersion="200")))
+        def git(*args, cwd=self.root):
+            subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", *args],
+                           cwd=cwd, check=True, capture_output=True)
+        git("add", "Resources")
+        git("commit", "-qm", "manifest")
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "parallel work"
+            git("worktree", "add", "-qb", "future-feature", str(path))
+            git("commit", "--allow-empty", "-qm", "parallel", cwd=path)
+            (path / "untracked").touch()
+            def status(*args):
+                return subprocess.run(["scripts/dev", "doctor", *args], cwd=self.root, text=True,
+                                      stdout=subprocess.PIPE).stdout
+            self.assertRegex(status(), r"future-feature .*PENDING .*DIRTY")
+            git("merge", "--ff-only", "future-feature")
+            self.assertRegex(status(), r"future-feature .*INCLUDED .*DIRTY")
+            (path / "work in progress").touch()
+            git("add", "work in progress", cwd=path)
+            git("commit", "-qm", "in progress", cwd=path)
+            for tree in (self.root, path):
+                (tree / "same.md").write_text("identical")
+                git("add", "same.md", cwd=tree)
+                git("commit", "-qm", "shared change", cwd=tree)
+            (path / "scripts/dev").write_text("# older tool")
+            (self.root / "untracked").touch()
+            out = status("--paths", "work in progress")
+            self.assertIn("OVERLAP 2 untracked | work in progress", out)
+            self.assertIn("TOUCH 1 scripts/dev", out)
+            self.assertNotIn("same.md", out)
+            self.assertIn("TOOLS DIFFER", out)
+            self.assertEqual((path / "scripts/dev").read_text(), "# older tool")
+
+    def test_ci_hints_separate_branch_and_candidate_without_dispatching(self):
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.root, text=True).strip()
+        def run(branch="dev/a", title="Stable native regression", state="queued"):
+            return dict(headSha=head, headBranch=branch, displayTitle=title, status=state,
+                        conclusion="success" if state == "completed" else "", url="link")
+        rows = [run(), run("dev/b"), run(title="Candidate 5 / pinyin"), run(state="completed"),
+                run(state="completed"), run(state="completed"), run(state="in_progress"),
+                dict(run(), headSha="a" * 40), dict(run(state="completed"), headSha="b" * 40)]
+        gh = self.root / "gh"
+        gh.write_text("#!/bin/sh\n" + 'echo "$@" >> .calls\n' + "echo '" + json.dumps(rows) + "'\n")
+        gh.chmod(0o755)
+        with patch.dict(os.environ, PATH=str(self.root) + os.pathsep + os.environ["PATH"]):
+            def doctor(*args):
+                return subprocess.run(["scripts/dev", "doctor", *args], cwd=self.root,
+                                      text=True, stdout=subprocess.PIPE).stdout
+            doctor()
+            self.assertFalse((self.root / ".calls").exists())
+            out = doctor("--ci")
+        calls = (self.root / ".calls").read_text().splitlines()
+        self.assertEqual(len(calls), 1)
+        self.assertIn("headSha", calls[0])
+        self.assertIn(head[:10], out)
+        self.assertIn("a" * 10, out)
+        self.assertNotIn("b" * 10, out)
+        self.assertEqual(out.count("ACTIVE "), 4)
+        self.assertEqual(out.count("DUPLICATE?"), 1)
+        self.assertIn("DUPLICATE? dev/a Stable native regression in_progress", out)
+
+    def test_reuse_hint_only_for_clean_current_verified_scope(self):
+        self.cli("verify", "panel", "visual", "panel")
+        self.assertIn("REUSE? verify panel visual ", self.cli("report"))
+        first = self.receipt()["folder"]
+        self.cli("verify", "panel", "visual")
+        self.assertNotEqual(self.receipt()["folder"], first)
+        with patch.dict(os.environ, NEARPANE_DEVELOPMENT_APP="other"):
+            self.assertNotIn("REUSE?", self.cli("report", code=2))
+        pattern = "|".join(SUITES)
+        output = self.cli("test", "--filter", pattern)
+        self.assertIn("full args in report.json", output)
+        self.assertNotIn(pattern, output)
+        self.assertEqual(self.receipt()["args"][-1], pattern)
+        self.assertNotIn("REUSE?", self.cli("report"))
+        (self.root / "changed").touch()
+        self.cli("verify", "panel")
+        self.assertNotIn("REUSE?", self.cli("report"))
+
+    def test_scoped_history_never_changes_latest_or_expands_a_custom_filter(self):
+        pattern = "WorkspacePanelTests|BoardDragGestureTests"
+        self.cli("test", "--filter", pattern)
+        self.cli("verify", "visual", "music")
+        self.cli("test", "--filter", "Custom")
+        latest = self.receipt()
+        self.assertIn("REUSE? exact filter only", self.cli("report", "--filter", pattern))
+        self.assertIn("REUSE? verify visual music", self.cli("report", "--suite", "music"))
+        self.assertIn("No matching", self.cli("report", "--filter", "WorkspacePanelTests", code=2))
+        self.assertIn("No matching", self.cli("report", "--suite", "visual", "panel", code=2))
+        self.assertEqual(self.receipt(), latest)
+        with patch.dict(os.environ, NEARPANE_DEVELOPMENT_APP="changed"):
+            self.assertIn("STALE", self.cli("report", "--filter", pattern, code=2))
+        (self.root / "modified").touch()
+        self.assertNotIn("REUSE?", self.cli("report", "--suite", "music", code=2))
+
+    def test_history_cannot_resurrect_a_failed_or_partial_run(self):
+        for state, code in (("FAIL", 1), ("PARTIAL", 2), ("INCOMPLETE", 2)):
+            self.cli("verify", "panel")
+            self.cli("verify", "panel")
+            receipt = self.receipt()
+            receipt.update(state=state, exit=code)
+            (self.root / receipt["folder"] / "report.json").write_text(json.dumps(receipt))
+            self.cli("test", "--filter", "Other")
+            out = self.cli("report", "--suite", "panel", code=code)
+            self.assertIn(state, out)
+            self.assertNotIn("REUSE?", out)
 
     def test_batch_is_union_and_runs_swift_once(self):
         patterns = set()
@@ -97,8 +264,13 @@ class DevTests(unittest.TestCase):
         steps = self.receipt()["steps"]
         self.assertEqual([s["step"] for s in steps], ["chromium-policy", "test", "build", "package"])
         self.assertNotIn("--filter", steps[1]["command"])
-        self.assertIn("PASS", self.cli("report"))
+        report = self.cli("report")
+        self.assertIn("PASS", report)
+        self.assertIn("REUSE? verify all ", report)
         self.cli("verify", "dot")
+        self.assertIn("REUSE? verify all ", self.cli("report", "--suite", "panel"))
+        (self.root / "build/debug/Nearpane.app/info").touch()
+        self.assertIn("STALE", self.cli("report", "--suite", "panel", code=2))
         self.assertEqual(self.receipt()["steps"][1]["command"][-2:], ["--filter", "DotWebPanelTests|Dot.*Tests"])
         self.assertEqual(len(self.receipt()["steps"]), 2)
 
@@ -163,13 +335,15 @@ exit 1
     def test_partial_keeps_package_and_counts_cases(self):
         self.runner.write_text(self.runner.read_text().replace(
             "✔ Test run with ", "➜ Test conditional() skipped.\n✔ Test run with ").replace(
-            f"with {len(SUITES)} tests", f"with {len(SUITES)+1} tests"))
+            f"with {TOTAL} tests", f"with {TOTAL+1} tests"))
         self.assertIn("PARTIAL", self.cli("verify", "all", code=2))
         data = self.receipt()
         native = next(s for s in data["steps"] if s["step"] == "test")
-        self.assertEqual((native["tests"], native["skipped"]), (len(SUITES), ["conditional()"]))
+        self.assertEqual((native["tests"], native["skipped"]), (TOTAL, ["conditional()"]))
         self.assertEqual(data["steps"][-1]["step"], "package")
-        self.assertIn("PARTIAL", self.cli("report", code=2))
+        report = self.cli("report", code=2)
+        self.assertIn("PARTIAL", report)
+        self.assertNotIn("REUSE?", report)
 
     def test_missing_policy_blocks_and_reports_unrun_steps(self):
         self.policy.unlink()

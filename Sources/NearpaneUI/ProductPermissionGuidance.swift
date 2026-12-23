@@ -41,7 +41,7 @@ public struct ProductPermissionGuidance: View {
                                     Text(state.label).font(.caption).foregroundStyle(.secondary)
                                 } else {
                                     Button(permissions.authorizationActionTitle(for: requirement.id)) {
-                                        Task { await permissions.authorize(requirement.id) }
+                                        permissions.beginAuthorization(requirement.id)
                                     }.controlSize(.small)
                                 }
                             }

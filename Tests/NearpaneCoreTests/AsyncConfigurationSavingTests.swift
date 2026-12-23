@@ -5,6 +5,83 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct AsyncConfigurationSavingTests {
+    @Test func runtimeToggleIsNotProofOfDurabilityWhileTheWriterIsBusy() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let id = BuiltinCatalog.tasks
+        let control = ConfigurationWriteControl()
+        let store = FileConfigurationStore(url: directory.appendingPathComponent("configuration.json"),
+                                           beforeWrite: { try control.beforeWrite() })
+        var initial = HostConfiguration()
+        initial.modules = [.init(id: id, enabled: true)]
+        try await store.save(initial)
+        let host = HostSession(store: store, publicRelease: true)
+        await host.start()
+        defer { host.stop() }
+        for enabled in [false, true] {
+            let next = control.writeCount + 1
+            control.holdNext()
+            let change = Task { await host.handle(.setEnabled(id, enabled)) }
+            let entered = await control.waitForWrites(next)
+            let runtime = host.registry.preferences.first { $0.id == id }?.enabled
+            let acknowledged = host.hasSavedModuleState(id, enabled: enabled)
+            let before = try? Data(contentsOf: store.url)
+            control.release()
+            try #require(entered)
+            #expect(runtime == enabled)
+            #expect(!acknowledged)
+            let previous = try JSONDecoder().decode(HostConfiguration.self, from: #require(before))
+            #expect(previous.modules.first { $0.id == id }?.enabled == !enabled)
+            #expect(await change.value == .accepted)
+            #expect(host.hasSavedModuleState(id, enabled: enabled))
+            let reloaded = try await FileConfigurationStore(url: store.url).load()
+            #expect(reloaded.modules.first { $0.id == id }?.enabled == enabled)
+        }
+    }
+
+    @Test func rejectedSettingsDoNotForceWritesOnQuitButLiveModuleChangesDo() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let control = ConfigurationWriteControl()
+        let store = FileConfigurationStore(url: directory.appendingPathComponent("configuration.json"),
+                                           activeProfile: true, beforeWrite: { try control.beforeWrite() })
+        var initial = HostConfiguration()
+        initial.modules = [.init(id: BuiltinCatalog.memo, enabled: true)]
+        initial.showsDotShortcut = true
+        initial.showsMenuBarIcon = true
+        initial.edge = .right
+        try await store.save(initial)
+        let host = HostSession(store: store, publicRelease: true)
+        await host.start()
+        defer { host.stop() }
+        let durable = try Data(contentsOf: store.url)
+        let original = host.configuration
+        control.failNext()
+        #expect(await host.setPlacement(edge: .left, displayID: nil) == false)
+        control.failNext()
+        #expect(await host.setShowsDotShortcut(false) == false)
+        control.failNext()
+        #expect(await host.setShowsMenuBarIcon(false) == false)
+        #expect(host.configurationSaveFailed && host.configuration == original)
+        let count = control.writeCount
+        control.failNext()
+        for _ in 0..<2 { #expect(await host.finishConfigurationSaving(retryFailed: true)) }
+        #expect(await host.stopAfterSavingConfiguration())
+        #expect(control.writeCount == count)
+        #expect(try Data(contentsOf: store.url) == durable)
+
+        let next = HostSession(store: store, publicRelease: true)
+        await next.start()
+        defer { next.stop() }
+        control.failNext()
+        #expect(await next.handle(.setEnabled(BuiltinCatalog.memo, false)) == .rejected(.configurationWriteFailed))
+        control.failNext()
+        #expect(await next.stopAfterSavingConfiguration() == false)
+        #expect(next.isRunning)
+        #expect(await next.stopAfterSavingConfiguration())
+        #expect(try await store.load().modules.first(where: { $0.id == BuiltinCatalog.memo })?.enabled == false)
+    }
+
     @Test func slowAtomicWriteLeavesMainActorResponsiveAndPublishesOnlyAfterSuccess() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("settings-async-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

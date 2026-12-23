@@ -10,6 +10,14 @@ import AppKit
 /// One object per domain, shared by the registry and the surface. Content never enters the Host bus.
 @MainActor
 public final class EmbeddedModules {
+    /// Applied alongside, but independently of, system lock/sleep state.
+    public func setPresentationPause(active: Bool, privacy: Bool, pauseAvoidance: Bool) {
+        boundary?.setUserPaused(pauseAvoidance)
+        #if canImport(NearpaneVoice)
+        tray.setPresentationPause(active: active, privacy: privacy)
+        #endif
+    }
+
     let moduleSwitches = ModuleSwitchCoordinator()
     let domainSelection = DualSurfaceSelection()
     public var selectedDomainID: String? { domainSelection.activeModuleID }
@@ -17,10 +25,10 @@ public final class EmbeddedModules {
     public let boundary: PublicBoundaryAvoidance?
     public let permissions = ProductPermissions()
     private let supportDirectory: URL
+    let workbenchPasteboard: NSPasteboard
     #if canImport(NearpaneVoice)
     public let voice: VoiceModule
     public let tray: TrayModule
-    let voicePasteboard: NSPasteboard
     #if DEBUG
     private let desktopVisualVoice: VoiceDesktopVerification?
     /// Only the already-created, non-microphone fixture can answer this request.
@@ -66,6 +74,7 @@ public final class EmbeddedModules {
         #endif
     }
     private var loadedNotebook: SidebarNotebook?
+    public var hasPendingWriting: Bool { loadedNotebook?.hasUnsavedChanges == true }
     private weak var usage: UsageMeter?
     var notebook: SidebarNotebook {
         if let loadedNotebook { return loadedNotebook }
@@ -95,6 +104,13 @@ public final class EmbeddedModules {
     public func bindSelectionService(_ service: SelectionTranslation, generation: UUID) {
         translation = service
         service.bind(notebook: notebook, generation: generation)
+    }
+    var voiceKeyLive: Bool {
+        #if canImport(NearpaneVoice)
+        voice.isListening
+        #else
+        false
+        #endif
     }
     var voiceMinimumHeight: Double {
         #if canImport(NearpaneVoice)
@@ -199,8 +215,14 @@ public final class EmbeddedModules {
         permissionRequirements(host: host, management: true)
     }
 
-    private func permissionRequirements(host: HostSession,
-                                        management: Bool = false) -> [ProductPermissionRequirement] {
+    static func playerAutomationTargets(preferred: String?, management: Bool,
+                                        includes: (String) -> Bool) -> [(String, String)] {
+        [("com.apple.Music", "Apple Music"), ("com.spotify.client", "Spotify")].filter { bundle, _ in
+            (management || preferred == nil || preferred == bundle) && includes(bundle)
+        }
+    }
+
+    func permissionRequirements(host: HostSession, management: Bool = false) -> [ProductPermissionRequirement] {
         let enabled = Set(host.registry.preferences.filter {
             // Embedded notebook/task boards have no downloadable package.
             // Package integrity is checked once by the real module-start path;
@@ -210,7 +232,7 @@ public final class EmbeddedModules {
         }.map(\.id))
         var requirements: [ProductPermissionRequirement] = []
         let fullscreenEnabled = !management && SystemScreens.geometry().contains {
-            (host.configuration.displays[$0.id] ?? DisplaySettings()).fullscreenTools.enabled
+            host.panelPresentationSettings(on: $0.id).fullscreenTools.enabled
         }
         if management || boundary?.enabled == true || fullscreenEnabled {
             requirements.append(.init(.accessibility, title: "辅助功能",
@@ -240,8 +262,13 @@ public final class EmbeddedModules {
             }
         }
         if enabled.contains(BuiltinCatalog.lyrics) {
-            for (bundle, title) in [("com.apple.Music", "Apple Music"), ("com.spotify.client", "Spotify")]
-            where includesTarget(bundle) {
+            #if canImport(NearpaneLyricsModule)
+            if !management, lyrics?.module.model.settings.requiresPlayerChoice == true { return requirements }
+            let preferred = lyrics?.module.model.settings.player?.bundleID
+            #else
+            let preferred: String? = nil
+            #endif
+            for (bundle, title) in Self.playerAutomationTargets(preferred: preferred, management: management, includes: includesTarget) {
                 requirements.append(.init(.automation(bundle), title: title + " 自动化",
                     purpose: "读取当前歌曲，并响应你在音乐板上的播放控制。", modules: [BuiltinCatalog.lyrics]))
             }
@@ -267,19 +294,32 @@ public final class EmbeddedModules {
         return true
     }
 
+    public func finishVoiceDraftSaving() async -> Bool {
+        #if canImport(NearpaneVoice)
+        return await voice.finishDraftSaving()
+        #else
+        return true
+        #endif
+    }
+
     @MainActor public func updateRelaunchBlock() async -> String? {
         guard await finishNotebookSaving() else {
-            return "随手记还有未保存的内容。请在仓库中重试保存后，再继续安装。"
+            return "随手记或待办尚未保存。可先另存文字副本，恢复写入后再继续安装。"
         }
         #if canImport(NearpaneVoice)
         if await tray.updateRequiresTrayToFinish() { return "请等待截图或草稿附加操作结束，再继续安装。" }
-        if installation == nil, !PublicReleasePreset.isActive, voice.updateRequiresVoiceToFinish {
+        guard await finishVoiceDraftSaving() else { return "语音草稿尚未保存，请恢复写入后再继续安装。" }
+        if voice.updateRequiresVoiceToFinish {
             return "请先暂停收音，并等待语音处理或播放结束，再继续安装。"
         }
         #endif
-        // The Stable host still drains real capture work and restores its
-        // ordinary boundary windows. Unshipped Voice/Spaces supervisors are not
-        // part of that product's update or quit readiness.
+        // A notebook edit or copy can start while the other writers drain.
+        // Recheck without yielding between this barrier and the final decision.
+        guard prepareNotebookShutdown() else {
+            return "随手记或待办仍在保存，或文字副本尚未写完。请稍后重试。"
+        }
+        // Embedded capture and voice both participate above. Ordinary avoidance
+        // has no restoration step. Only experimental window sessions continue.
         guard installation == nil, !PublicReleasePreset.isActive else { return nil }
         if windowPreviews.currentDesktop?.stageEngine.holdsDispatch == true {
             return "窗口可见性仍由当前会话持有，恢复读回后才可继续安装。"
@@ -297,6 +337,7 @@ public final class EmbeddedModules {
         self.installation = installation
         boundary = installation == nil ? nil : PublicBoundaryAvoidance(support: support)
         self.supportDirectory = support
+        workbenchPasteboard = testSession.map { NSPasteboard(name: .init("com.holdsnow.nearpane.acceptance." + $0.lastPathComponent)) } ?? .general
         #if canImport(NearpaneLyricsModule)
         #if DEBUG
         lyrics = HostLyrics(directory: support.appendingPathComponent("Lyrics", isDirectory: true), verificationOnly: testSession != nil,
@@ -312,7 +353,6 @@ public final class EmbeddedModules {
         self.candidate = candidate
         workRect = candidate && supportsWindowManagement ? CandidateWorkRect(support: support.deletingLastPathComponent()) : nil
         #if canImport(NearpaneVoice)
-        voicePasteboard = testSession.map { NSPasteboard(name: .init("com.holdsnow.nearpane.acceptance." + $0.lastPathComponent)) } ?? .general
         tray = TrayModule(existingRoot: support.deletingLastPathComponent().appendingPathComponent("Riftlet", isDirectory: true), testSession: testSession, localOnly: testSession != nil && candidate && !boundDraft,
                          productAttachments: candidate && testSession == nil,
                          moduleResources: installation?.resources(for: BuiltinCatalog.screenshots))
@@ -412,10 +452,7 @@ public final class EmbeddedModules {
 
     @discardableResult public func prepareStageWindowShutdown() async -> Bool {
         windowShutdownIssue = nil
-        if let boundary, !(await boundary.finish()) {
-            windowShutdownIssue = boundary.recoverySummary ?? boundary.status
-            return false
-        }
+        boundary?.stopForExit()
         guard let engine = windowPreviews.currentDesktop?.stageEngine else { return true }
         let restored = await engine.prepareForShutdown()
         if !restored { windowShutdownIssue = "工作组窗口尚未恢复，请在窗口管理中完成恢复后重试。" }

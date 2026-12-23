@@ -1105,6 +1105,16 @@ struct TrayWarehouseTests {
         let bytes = Data(#"{"archiveAfterSeconds":90}"#.utf8)
         try bytes.write(to: legacy)
         #expect(try TrayDisplayPreferences.load(in: root).screenshotSeconds == 90)
+        let unrelated = root.appendingPathComponent("file-settings.json")
+        for value in ["480", "null"] {
+            try Data("{\"archiveAfterSeconds\":\(value)}".utf8).write(to: unrelated)
+            #expect(try TrayDisplayPreferences.load(in: root).screenshotSeconds == 90)
+        }
+        try Data(#"{"lifecycle":{"archiveAfterSeconds":null}}"#.utf8).write(to: legacy)
+        #expect(try TrayDisplayPreferences.load(in: root).screenshotSeconds == nil)
+        try FileManager.default.removeItem(at: legacy)
+        #expect(try TrayDisplayPreferences.load(in: root).screenshotSeconds == TrayDisplayPreferences().screenshotSeconds)
+        try bytes.write(to: legacy)
         try TrayDisplayPreferences(screenshotSeconds: nil).save(in: root)
         #expect(try TrayDisplayPreferences.load(in: root).screenshotSeconds == nil)
         #expect(try Data(contentsOf: legacy) == bytes)

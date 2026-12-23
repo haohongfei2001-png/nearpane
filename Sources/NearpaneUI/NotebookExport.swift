@@ -5,41 +5,59 @@ import UniformTypeIdentifiers
 enum NotebookExport {
     // Read only on a failed v6 integrity check. Never loosen Contents'
     // decoder or admit a partial document to the normal editing/saving path.
-    private struct FailedCheckpoint: Decodable {
-        let schemaVersion: Int
-        let notebookID: UUID
-        let days: [SidebarNotebook.Day]
-        let undatedBlocks: [SidebarNotebook.Record]
-        let taskRecords: [SidebarNotebook.Record]
-        let writingSession: SidebarNotebook.WritingSession?
-        let partialJournalRecovery: Bool?
+    struct Isolated {
+        let notes: Snapshot?
+        let tasks: Snapshot?
     }
 
-    static func isolatedNotes(from primary: URL, journals: [URL]) throws -> Snapshot? {
-        guard try NotebookPersistence.regularFileExists(primary) else { return nil }
-        let source = try JSONDecoder().decode(FailedCheckpoint.self, from: Data(contentsOf: primary))
-        guard source.schemaVersion == 6, source.partialJournalRecovery != true,
-              source.taskRecords.allSatisfy({ $0.kind == .task }),
-              source.taskRecords.contains(where: { $0.isCompleted != ($0.completedAt != nil) }) else { return nil }
-
+    private struct FailedCheckpoint: Decodable {
+        private enum Keys: CodingKey {
+            case schemaVersion, notebookID, partialJournalRecovery, days, undatedBlocks, writingSession, taskRecords
+        }
         var checked = SidebarNotebook.Contents()
-        checked.notebookID = source.notebookID
-        checked.days = source.days
-        checked.undatedBlocks = source.undatedBlocks
-        checked.writingSession = source.writingSession
-        try checked.validate()
-        // Keep task records only long enough to check journal ownership.
-        // No skipped entry may hide a newer version of the exported text.
-        checked.taskRecords = source.taskRecords
-        let identifiers = checked.records.map(\.id)
-        guard Set(identifiers).count == identifiers.count else { return nil }
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: Keys.self)
+            guard try fields.decode(Int.self, forKey: .schemaVersion) == 6,
+                  try fields.decodeIfPresent(Bool.self, forKey: .partialJournalRecovery) != true
+            else { throw NotebookStorageError.invalidContents }
+            checked.notebookID = try fields.decode(UUID.self, forKey: .notebookID)
+            // Validate each entire collection. Never drop individual bad rows
+            // to create a plausible-looking but incomplete export.
+            do {
+                var notes = checked
+                notes.days = try fields.decode([SidebarNotebook.Day].self, forKey: .days)
+                notes.undatedBlocks = try fields.decode([SidebarNotebook.Record].self, forKey: .undatedBlocks)
+                notes.writingSession = try fields.decodeIfPresent(SidebarNotebook.WritingSession.self, forKey: .writingSession)
+                try notes.validate()
+                checked = notes
+            } catch { /* Only independently valid tasks may be offered. */ }
+            if let tasks = try? fields.decode([SidebarNotebook.Record].self, forKey: .taskRecords) {
+                let noteIDs = Set(checked.records.map(\.id))
+                guard !tasks.contains(where: { noteIDs.contains($0.id) }) else { throw NotebookStorageError.invalidContents }
+                var group = SidebarNotebook.Contents()
+                group.taskRecords = tasks
+                if (try? group.validate()) != nil { checked.taskRecords = tasks }
+            }
+        }
+    }
+
+    static func isolated(from primary: URL, journals: [URL]) throws -> Isolated? {
+        guard try NotebookPersistence.regularFileExists(primary) else { return nil }
+        var checked = try JSONDecoder().decode(FailedCheckpoint.self, from: NotebookPersistence.read(primary)).checked
+        // Reject ambiguous journal ownership and incomplete edit chains, even
+        // when the base text was valid. Nothing here enters the live notebook.
         for url in journals where try NotebookPersistence.regularFileExists(url) {
-            let result = NotebookPersistence.replay(try Data(contentsOf: url), into: &checked)
+            let result = NotebookPersistence.replay(try NotebookPersistence.read(url), into: &checked)
             guard !result.invalid, !result.missingRecord else { return nil }
         }
-        checked.taskRecords.removeAll()
         try checked.validate()
-        let records = checked.records
+        let tasks = checked.taskRecords.map { ($0.isCompleted ? "[x] " : "[ ] ") + $0.body }
+        checked.taskRecords.removeAll()
+        return Isolated(notes: verifiedNotes(checked.records),
+                        tasks: tasks.isEmpty ? nil : Snapshot(body: tasks.joined(separator: "\n"), dateMarkers: []))
+    }
+
+    private static func verifiedNotes(_ records: [SidebarNotebook.Record]) -> Snapshot? {
         let projection = NotebookTextProjection(records)
         guard !projection.text.isEmpty else { return nil }
         var markers: [Snapshot.DateMarker] = []
@@ -122,20 +140,21 @@ enum NotebookExport {
         }
     }
 
-    @MainActor static func export(notebook: SidebarNotebook, window: NSWindow?) {
-        let isolated = notebook.isolatedNotes
-        guard notebook.readable || isolated != nil else { return }
+    @MainActor static func export(notebook: SidebarNotebook, window: NSWindow?, tasks: Bool = false) {
+        let isolated = tasks ? notebook.isolatedTasks : notebook.isolatedNotes
+        guard isolated != nil || (!tasks && notebook.readable) else { return }
+        let name = tasks ? "待办" : "记事本"
         if isolated == nil { NotebookTextEditor.finishMarkedText() }
         let panel = NSSavePanel()
-        panel.title = "导出记事本"
+        panel.title = "导出" + name
         panel.prompt = "导出"
         panel.allowedContentTypes = [.plainText]
         panel.allowsOtherFileTypes = false
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
-        panel.nameFieldStringValue = "Nearpane 记事本.txt"
+        panel.nameFieldStringValue = "Nearpane " + name + ".txt"
         if isolated != nil {
-            panel.message = "仅导出本次打开时已核验的记事本正文。请选择新文件名，不会覆盖已有文件。"
+            panel.message = "仅导出本次打开时已核验的\(name)，不含其他资料。请选择新文件名，不会覆盖已有文件。"
         }
 
         let completion: @MainActor @Sendable (NSApplication.ModalResponse) -> Void = { response in

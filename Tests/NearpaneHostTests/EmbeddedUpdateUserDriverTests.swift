@@ -5,6 +5,91 @@ import Testing
 @testable import NearpaneHost
 
 @MainActor @Suite struct EmbeddedUpdateUserDriverTests {
+    @Test func actionsFromAnOldOfferCannotApproveOrDismissANewerBuild() {
+        let driver = EmbeddedUpdateUserDriver()
+        var choices = [SPUUserUpdateChoice]()
+        driver.present(.init(version: "A", build: "1", stage: .notDownloaded, userInitiated: true)) { _ in }
+        let download = driver.buttonAction(.primary)
+        let later = driver.buttonAction(.secondary)
+        driver.showReady(toInstallAndRelaunch: { choices.append($0) })
+        download()
+        #expect(choices.isEmpty)
+        driver.showReady(toInstallAndRelaunch: { choices.append($0) })
+        later()
+        #expect(choices.isEmpty)
+        let current = driver.buttonAction(.primary)
+        current()
+        current()
+        #expect(choices == [.install])
+    }
+
+    @Test func lateProgressAndReleaseNotesCannotOverwriteTheNewPhase() {
+        let driver = EmbeddedUpdateUserDriver()
+        driver.showDownloadInitiated {}
+        driver.showDownloadDidReceiveExpectedContentLength(100)
+        driver.showDownloadDidStartExtractingUpdate()
+        driver.showExtractionReceivedProgress(0.75)
+        driver.showDownloadDidReceiveData(ofLength: 10)
+        #expect(driver.progress == 0.75)
+        driver.dismissUpdateInstallation()
+        driver.showUserInitiatedUpdateCheck {}
+        driver.showExtractionReceivedProgress(0.99)
+        driver.showUpdateReleaseNotesFailedToDownloadWithError(CocoaError(.fileReadUnknown))
+        #expect(driver.progress == nil)
+        #expect(driver.releaseNotes == nil)
+        #expect(driver.phase == .checking)
+    }
+
+    @Test func noUpdateCompletesImmediatelyWithoutConsumingTheNextCheck() {
+        let updater = ApplicationUpdater(allowNetwork: false)
+        let driver = updater.userDriver
+        let noUpdate = NSError(domain: SUSparkleErrorDomain, code: Int(SUError.noUpdateError.rawValue),
+                               userInfo: [NSLocalizedDescriptionKey: "当前已经是可用的最新版本。"])
+        var replies = 0, cancellations = 0
+        driver.showUserInitiatedUpdateCheck { cancellations += 1 }
+        driver.showUpdateNotFoundWithError(noUpdate) { replies += 1 }
+        #expect(replies == 1 && driver.phase == .idle)
+        #expect(updater.status == noUpdate.localizedDescription)
+        #expect(!EmbeddedUpdateProgress.hasContent(driver))
+        driver.performPrimary()
+        driver.performSecondary()
+        #expect(replies == 1 && cancellations == 0)
+        driver.showUserInitiatedUpdateCheck { cancellations += 1 }
+        driver.showUpdateNotFoundWithError(noUpdate) {
+            replies += 1
+            driver.showUserInitiatedUpdateCheck { cancellations += 1 }
+        }
+        #expect(replies == 2 && driver.phase == .checking)
+        driver.performSecondary()
+        #expect(cancellations == 1)
+        driver.showUpdaterError(CocoaError(.fileReadUnknown)) { replies += 1 }
+        #expect(driver.phase == .result && replies == 2 && driver.primaryTitle == "知道了")
+        driver.performPrimary()
+        #expect(replies == 3)
+        driver.stop()
+        driver.showUpdateNotFoundWithError(noUpdate) { replies += 1 }
+        #expect(replies == 4)
+    }
+
+    @Test func manualCheckNavigatesOnlyOnceEvenIfResultsArriveAfterLeaving() {
+        let driver = EmbeddedUpdateUserDriver()
+        var opens = 0
+        driver.requestManagement = { opens += 1 }
+        driver.showUserInitiatedUpdateCheck {}
+        #expect(opens == 1)
+        driver.present(.init(version: "0.0.20", build: "141", stage: .notDownloaded,
+                             userInitiated: true)) { _ in }
+        #expect(opens == 1 && driver.phase == .available)
+        driver.showReady(toInstallAndRelaunch: { _ in })
+        #expect(opens == 1 && driver.phase == .ready)
+        driver.dismissUpdateInstallation()
+        driver.showUserInitiatedUpdateCheck {}
+        driver.showUpdaterError(CocoaError(.fileReadUnknown), acknowledgement: {})
+        #expect(opens == 2 && driver.phase == .result)
+        driver.showUpdateInFocus()
+        #expect(opens == 3)
+    }
+
     @Test func automaticDownloadStatesStayQuietAndNeverChooseInstallForTheUser() {
         let existing = Set(NSApplication.shared.windows.map(\.windowNumber))
         let driver = EmbeddedUpdateUserDriver()

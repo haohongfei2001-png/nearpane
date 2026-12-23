@@ -131,6 +131,315 @@ struct SidebarVisualV2RenderTests {
             green: Double(channels[start + 1]) / maximum, blue: Double(channels[start + 2]) / maximum, alpha: alpha)
     }
 
+    @Test(arguments: [510, 850])
+    func voiceArchiveRestoresTheReadingPositionAfterDetailAndSearch(width: Int) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        for number in 1...48 {
+            let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(number * 120)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            let extra = width > 720 && number.isMultiple(of: 4) ? String(repeating: "变宽时保留阅读位置。", count: 5) : ""
+            _ = try await store.applyRecognition(ticket: ticket, text: "语音样本 \(number)" + extra, isFinal: true)
+            try await store.finishRecording(id: row.id)
+        }
+        let module = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            Issue.record("Archive reading must never activate the microphone")
+            return V2RenderVoiceInput(changed)
+        })
+        try module.start()
+        await module.waitForTransition()
+        defer { module.stop() }
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let latest = try await module.archivePage(.latest, query: "")
+        let oldest = try #require(latest.rows.last)
+        let earlier = TimelineWindow.ending(at: oldest.id - 1)
+        let rows = try await module.archivePage(earlier, query: "")
+        try #require(rows.rows.count == 24)
+        module.archiveLocation.move(to: earlier)
+        let browser = VoiceArchiveView(module: module, pasteboard: board, openSettings: {})
+        let (panel, host) = try await mounted(browser, size: CGSize(width: CGFloat(width), height: 400), publishAccessibility: true)
+        defer { panel.close() }
+        func list() async throws -> NSScrollView {
+            for _ in 0..<60 {
+                if let scroll = nativeViews(in: host).compactMap({ $0 as? NSScrollView })
+                    .first(where: { ($0.documentView?.frame.height ?? 0) > 650 }) {
+                    try await Task.sleep(for: .milliseconds(120))
+                    return scroll
+                }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            throw CocoaError(.fileReadUnknown)
+        }
+        let scroll = try await list()
+        // Drive the real clip directly. These panels are deliberately outside
+        // the desktop and do not participate in WindowServer wheel routing.
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: 320))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        try await Task.sleep(for: .milliseconds(150))
+        let start = scroll.documentVisibleRect.minY
+        try #require(start > 250)
+        let savedID = try #require(module.archiveLocation.anchor)
+        let key = "voice-archive-row-" + String(rows.rows[10].id)
+        let nodes = try await accessibility(in: panel, requiring: [key])
+        try #require(nodes.first { $0.accessibilityIdentifier() == key }?.accessibilityPerformPress() == true)
+        let detail = try await accessibility(in: panel, requiring: ["voice-archive-back"])
+        #expect(module.archiveLocation.anchor == savedID)
+        try #require(detail.first { $0.accessibilityIdentifier() == "voice-archive-back" }?.accessibilityPerformPress() == true)
+        let afterDetail = try await list().documentVisibleRect.minY
+        #expect(abs(afterDetail - start) < 50)
+        // Preserve the intra-row offset as well as the paragraph; a
+        // variable-height row must not jump to its leading edge.
+        #expect(abs(afterDetail - start) <= 1)
+        #expect(module.archiveLocation.anchor == savedID)
+        let bookmark = module.archiveLocation.window
+        module.archiveLocation.query = "样本"
+        try await Task.sleep(for: .milliseconds(240))
+        let afterQuery = try await list().documentVisibleRect.minY
+        #expect(afterQuery < 1)
+        module.archiveLocation.query = ""
+        #expect(module.archiveLocation.window == bookmark)
+        try await Task.sleep(for: .milliseconds(80))
+        let restored = try await list().documentVisibleRect.minY
+        #expect(abs(restored - start) < 50)
+        module.archiveLocation.query = "样本 1"
+        try await Task.sleep(for: .milliseconds(250))
+        module.archiveLocation.query = "语音样本"
+        try await Task.sleep(for: .milliseconds(240))
+        let refined = try await list()
+        #expect(refined.documentVisibleRect.minY < 1)
+        refined.contentView.scroll(to: NSPoint(x: 0, y: 550))
+        refined.reflectScrolledClipView(refined.contentView)
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(refined.documentVisibleRect.minY > 500)
+        module.archiveLocation.query = ""
+        try await Task.sleep(for: .milliseconds(80))
+        let afterRefining = try await list().documentVisibleRect.minY
+        #expect(abs(afterRefining - start) < 50)
+        #expect(abs(afterRefining - start) <= 1)
+        // A later gesture wins even when the first visible paragraph stays
+        // the same. Repeat the transition at a different sub-row offset.
+        let reloaded = try await list()
+        reloaded.contentView.scroll(to: NSPoint(x: 0, y: 334))
+        reloaded.reflectScrolledClipView(reloaded.contentView)
+        try await Task.sleep(for: .milliseconds(150))
+        let next = reloaded.documentVisibleRect.minY
+        try #require(next > start + 10)
+        module.archiveLocation.query = "样本"
+        try await Task.sleep(for: .milliseconds(240))
+        let reset = try await list().documentVisibleRect.minY
+        #expect(reset < 1)
+        module.archiveLocation.query = ""
+        try await Task.sleep(for: .milliseconds(80))
+        let again = try await list().documentVisibleRect.minY
+        #expect(abs(again - next) <= 1)
+    }
+
+    @Test func voiceArchiveDetailPaginationStartsAtTheFirstFragment() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        for number in 1...92 {
+            let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(number)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: "第 \(number) 个片段", isFinal: true)
+            try await store.finishRecording(id: row.id)
+        }
+        let module = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            Issue.record("Archive navigation must not capture audio")
+            return V2RenderVoiceInput(changed)
+        })
+        try module.start()
+        await module.waitForTransition()
+        defer { module.stop() }
+        let page = try await module.archivePage(.latest, query: "")
+        let paragraph = try #require(page.rows.first)
+        try #require(paragraph.paragraph.memberCount == 92)
+        module.archiveLocation.select(paragraph.id, in: page)
+        let browser = VoiceArchiveView(module: module, openSettings: {})
+        let (panel, host) = try await mounted(browser, size: CGSize(width: 510, height: 400), publishAccessibility: true)
+        defer { panel.close() }
+        func scroller() throws -> NSScrollView {
+            try #require(nativeViews(in: host).compactMap { $0 as? NSScrollView }
+                .first { ($0.documentView?.frame.height ?? 0) > 850 })
+        }
+        for direction in ["next", "previous"] {
+            let key = "voice-detail-" + direction
+            let nodes = try await accessibility(in: panel, requiring: [key, "voice-library-export"])
+            try #require(nodes.contains { $0.accessibilityIdentifier() == "voice-library-export" })
+            let scroll = try scroller()
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: 520))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            try await Task.sleep(for: .milliseconds(100))
+            try #require(scroll.documentVisibleRect.minY > 400)
+            let before = module.archiveLocation.detail
+            try #require(nodes.first { $0.accessibilityIdentifier() == key }?.accessibilityPerformPress() == true)
+            try await Task.sleep(for: .milliseconds(210))
+            #expect(module.archiveLocation.detail != before)
+            let offset = try scroller().documentVisibleRect.minY
+            #expect(offset < 1)
+        }
+    }
+
+    @Test func voiceArchiveRestoresTheDetailAcrossWidthsAndHonorsClipboardOwnership() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            Issue.record("Archive navigation must never activate the microphone")
+            return V2RenderVoiceInput(changed)
+        })
+        try module.start()
+        await module.waitForTransition()
+        defer { module.stop() }
+        let sample = "今天去看海。"
+        let row = try await store.createRecording()
+        let ticket = try await store.beginRecognition(recordingID: row.id)
+        _ = try await store.applyRecognition(ticket: ticket, text: sample, isFinal: true)
+        try await store.finishRecording(id: row.id)
+        await module.refresh()
+        let paragraph = try #require(module.boardParagraphs.first)
+        let position = try #require(paragraph.last)
+        module.archiveLocation.query = "看海"
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let stale = VoiceArchiveCopy(board)
+        board.clearContents()
+        #expect(board.setString("第二次复制", forType: .string))
+        _ = stale.finish(sample)
+        _ = VoiceArchiveCopy(board).finish("")
+        #expect(board.string(forType: .string) == "第二次复制")
+        for width in [510, 850] {
+            let browser = VoiceArchiveView(module: module, pasteboard: board, openSettings: {
+                Issue.record("Opening the archive should not jump to Settings")
+            })
+            let (window, _) = try await mounted(browser, size: CGSize(width: width, height: 460), publishAccessibility: true)
+            defer { window.close() }
+            if width == 510 {
+                let key = "voice-archive-row-" + String(paragraph.id)
+                let list = try await accessibility(in: window, requiring: [key])
+                let item = try #require(list.first { $0.accessibilityIdentifier() == key })
+                try #require(item.accessibilityPerformPress())
+            }
+            let fragment = "voice-archive-fragment-" + String(position)
+            let detail = try await accessibility(in: window, requiring: [fragment, "voice-library-copy-paragraph", "voice-library-export"])
+            let export = try #require(detail.first { $0.accessibilityIdentifier() == "voice-library-export" })
+            #expect(export.accessibilityFrame().width > 12)
+            try #require(detail.contains { $0.accessibilityIdentifier() == fragment })
+            #expect(module.archiveLocation.query == "看海" && module.archiveLocation.selectedID == paragraph.id)
+            let button = try #require(detail.first { $0.accessibilityIdentifier() == "voice-library-copy-paragraph" })
+            let count = board.changeCount
+            try #require(button.accessibilityPerformPress())
+            for _ in 0..<100 where board.changeCount == count { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(board.changeCount != count && board.string(forType: .string) == sample)
+            if width == 850 {
+                let back = try #require(detail.first { $0.accessibilityIdentifier() == "voice-archive-back" })
+                try #require(back.accessibilityPerformPress())
+                let list = try await accessibility(in: window, requiring: ["voice-archive-clear-search"])
+                let clear = try #require(list.first { $0.accessibilityIdentifier() == "voice-archive-clear-search" })
+                let content = try #require(window.contentView)
+                let field = try #require(nativeViews(in: content).compactMap { $0 as? NSTextField }
+                    .first { $0.accessibilityIdentifier() == "voice-archive-search" })
+                try #require(field.isEnabled && field.isEditable && !field.visibleRect.isEmpty)
+                try #require(window.makeFirstResponder(field))
+                let editor = try #require(field.currentEditor() as? NSTextView)
+                try #require(editor.string == "看海")
+                editor.setMarkedText("lang", selectedRange: .init(location: 4, length: 0),
+                                     replacementRange: .init(location: 2, length: 0))
+                try #require(editor.hasMarkedText() && module.archiveLocation.query == "看海")
+                try #require(clear.accessibilityPerformPress())
+                for _ in 0..<50 where module.archiveLocation != VoiceArchiveLocation() || !editor.string.isEmpty {
+                    try await Task.sleep(for: .milliseconds(10))
+                }
+                #expect(module.archiveLocation == VoiceArchiveLocation())
+                #expect(field.currentEditor() === editor && !editor.hasMarkedText() && editor.string.isEmpty)
+                editor.setMarkedText("jin", selectedRange: .init(location: 3, length: 0), replacementRange: .init(location: 0, length: 0))
+                try #require(editor.hasMarkedText())
+                field.delegate?.controlTextDidChange?(.init(name: NSControl.textDidChangeNotification, object: field))
+                #expect(module.archiveLocation.query == "")
+                editor.insertText("今天", replacementRange: editor.markedRange())
+                for _ in 0..<50 where module.archiveLocation.query != "今天" {
+                    try await Task.sleep(for: .milliseconds(10))
+                }
+                try #require(module.archiveLocation.query == "今天")
+                let key = "voice-archive-row-" + String(paragraph.id)
+                let rows = try await accessibility(in: window, requiring: [key])
+                #expect(rows.contains { $0.accessibilityIdentifier() == key })
+            }
+            #expect(!window.isKeyWindow)
+        }
+        module.stop()
+        await module.waitForTransition()
+    }
+
+    @Test func saytileTwoBoardsUseTheNativeSelectorAndCopyOnlyTheCurrentParagraph() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("voice-boards-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root.appendingPathComponent("Voice"))
+        let sample = "下次去海边，想住在码头附近。清早推开窗，就能听见汽笛声。要记得带上那台旧相机，再多带一卷胶片"
+        var input: V2RenderVoiceInput?
+        let voice = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            let device = V2RenderVoiceInput(changed)
+            input = device
+            return device
+        })
+        let ids = [BuiltinCatalog.memo, BuiltinCatalog.screenshots, BuiltinCatalog.tasks, BuiltinCatalog.voice]
+        var config = HostConfiguration()
+        config.modules = ids.map { ModulePreference(id: $0, enabled: true) }
+        config.showsDotShortcut = false
+        let host = HostSession(store: MemoryConfigurationStore(config), provider: UnavailableDesktopProvider(),
+            includeSampleModules: false, coreFactories: [BuiltinCatalog.voice: { voice }], publicRelease: true)
+        await host.start()
+        defer { host.stop() }
+        await voice.waitForTransition()
+        for (index, text) in ["周五下班前去取照片。", sample].enumerated() {
+            let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(index * 90)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecording(id: row.id)
+        }
+        await voice.refresh()
+        #expect(input == nil && voice.capture == .paused)
+        let selection = DualSurfaceSelection()
+        selection.selectManually(BuiltinCatalog.voice, favoriteIDs: Set(ids))
+        let composition = WorkbenchComposition(host: host, modules: nil, display: nil, selection: selection)
+        let (layout, _) = composition.measure(in: .init(width: 240, height: 800), settings: .init(), edge: .right)
+        let frame = try #require(layout.content.frame(for: BuiltinCatalog.voice))
+        #expect(frame.height == 194)
+        let control = try #require(layout.buttonBoard)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        await voice.toggle(requestPermission: false)
+        input?.changed(.speaking, 0.82, nil)
+        for dark in [false, true] {
+            let selector = DomainButtonBoard(host: host, selection: selection,
+                preferences: config.modules, edge: .right, thickness: 240, settings: .init(),
+                modules: nil, captureSessionActive: false)
+            let panel = VStack(spacing: 8) {
+                selector.frame(width: 240, height: control.height)
+                VoiceSurface(voice, pasteboard: board, settings: .init())
+                    .frame(width: frame.width, height: frame.height)
+                    .surfaceCard(width: frame.width, settings: .init(), moduleID: BuiltinCatalog.voice)
+            }.padding(12)
+            let (window, surface) = try await mounted(panel,
+                size: CGSize(width: 264, height: control.height + 32 + frame.height),
+                dark: dark, publishAccessibility: true)
+            defer { window.close() }
+            _ = try bitmap(surface, name: dark ? "Saytile-Dark" : "Saytile-Light")
+            let nodes = try await accessibility(in: window, requiring: ["voice-copy", "nearpane-domain-" + BuiltinCatalog.voice])
+            let copy = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-copy" })
+            #expect(copy.accessibilityPerformPress())
+            #expect(board.string(forType: .string) == sample)
+            #expect(voice.isListening)
+        }
+        selection.selectManually(BuiltinCatalog.memo, favoriteIDs: Set(ids))
+        #expect(voice.isListening)
+        await voice.pauseFromButtonBoard()
+        await voice.pauseFromButtonBoard()
+        #expect(voice.capture == .paused && input?.pauseCount == 1)
+    }
+
     @Test func voiceTargetsStayAlignedAndUnclippedWhenStowedOrExpanded() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-v2-voice-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -154,6 +463,7 @@ struct SidebarVisualV2RenderTests {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         let cases: [(String, CGSize)] = [
+            ("reading", CGSize(width: 240, height: 194)),
             ("full", CGSize(width: 240, height: 144)),
             ("compressed", CGSize(width: 240, height: 80)),
             ("horizontal", CGSize(width: 192, height: 192)),

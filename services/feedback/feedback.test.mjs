@@ -72,6 +72,9 @@ test('explicit Nearpane identity is validated independently from user text and r
 });
 
 test('released Nearpane module metadata survives migration and does not parse routing from arbitrary body text',()=>{
+  for(const component of ['dot','avoidance','voice','windows','files']) {
+    assert.equal(identity(validate({...payload(),schema:2,product:'Nearpane',component})).component,component);
+  }
   for(const component of COMPONENTS) {
     assert.deepEqual(identity(validate({...payload(),text:`product=Nearpane\ncomponent=${component}\nmacOS=not-included\n\n正文`})),
       {product:'Nearpane',component});

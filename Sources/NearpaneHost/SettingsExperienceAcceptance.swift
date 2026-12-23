@@ -112,6 +112,7 @@ enum SettingsExperienceAcceptance {
                 "elapsedMilliseconds": milliseconds, "observationLimitMilliseconds": 2_000,
                 "samples": samples, "windowNumber": window.windowNumber, "ownerPID": pid,
                 "windowServerOnScreen": inWindowServer, "identifier": control, "controlMatches": controls,
+                "activeSpace": window.isOnActiveSpace, "appActive": NSApp.isActive, "windowVisible": window.isVisible,
                 "detail": "Time from production showSettings entry to the same on-screen native window and a visible, enabled control. Includes observation cost; not process cold start or menu event delivery."])
         }
         func receipt(_ status: String, error: String? = nil) {
@@ -133,6 +134,8 @@ enum SettingsExperienceAcceptance {
                                   control: "settings-menu-bar-icon", expectedContext: {
                                       singleWindow() && navigation.selectedPageIdentifier == "general"
                                   })
+            check("settings-host-activation-policy", NSApp.activationPolicy() == .accessory,
+                  "The settings session must use the production accessory application policy.")
             check("stable-catalog", host.isPublicRelease && Set(host.registry.manifests.map(\.id)).isSubset(of: PublicReleasePreset.hostModuleIDs),
                   "This fixture uses the Stable product catalog and does not qualify or display Beta modules.")
             // New Stable profiles intentionally leave these modules disabled.
@@ -280,25 +283,26 @@ enum SettingsExperienceAcceptance {
             } else {
                 check("screenshot-fixture-visible", false, "The generated archive fixture did not expose a selectable screenshot.")
             }
-            try await input("archive-tray-settings", "archive-to-settings", expected: {
+            try await input("main-nav-settings", "archive-to-settings", expected: {
+                navigation.selectedSectionIdentifier == "settings"
+                    && !contentVisible("screenshot-library-copy") && !contentVisible("main-nav-modules")
+            }, fallback: navigation.showGeneral)
+            try await input("main-module-nav-" + BuiltinCatalog.screenshots, "screenshot-preferences", expected: {
                 navigation.selectedPageIdentifier == "tray" && navigation.selectedSectionIdentifier == "settings"
             }, fallback: { navigation.showModule(BuiltinCatalog.screenshots) })
             try await picture("11-screenshot-settings-light")
             visible("settings-tray-default-capture", "screenshot-default-loaded")
             visible("settings-tray-duration", "screenshot-duration-loaded")
-            check("screenshot-back-origin", navigation.canGoBack, "The archive origin is retained while editing screenshot settings.")
+            check("screenshot-back-origin", navigation.hasSettingsOrigin, "The archive origin is retained while editing screenshot settings.")
             try await input("main-go-back", "settings-return-to-archive", expected: {
                 navigation.selectedPageIdentifier == "screenshotArchive"
             }, fallback: navigation.showScreenshotArchive)
             try await picture("11-returned-screenshot")
             visible("screenshot-library-copy", "archive-selection-survives-settings")
             let returnedRows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
-            check("same-screenshot-after-return", sampleTitle?.hasPrefix("截图 ") == true
-                  && returnedRows.contains { row in
-                      row["role"] as? String == "AXStaticText"
-                          && ["label", "title", "value"].contains { (row[$0] as? String) == sampleTitle }
-                  },
-                  "The selected screenshot's visible sequence label survives archive session teardown and recreation.")
+            let bookmark = SettingsModuleLifecycleAcceptance.ScreenshotBookmark(tile: sampleID, title: sampleTitle)
+            check("same-screenshot-after-return", bookmark?.matches(returnedRows) == true,
+                  "The selected screenshot's visible sequence label survives the same-window settings visit.")
 
             navigation.showModule(BuiltinCatalog.lyrics)
             try await picture("13-music-settings-light")
@@ -366,10 +370,11 @@ enum SettingsExperienceAcceptance {
             try await picture("17-reopened-screenshot-settings")
             let noDeveloperNavigation = !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("settings-nav-diagnostics", in: window)
                 && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.desktop, in: window)
-                && !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.voice, in: window)
-            check("consumer-navigation", noDeveloperNavigation, "Stable settings have no diagnostics, Spaces or voice destination.")
+                && UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("main-module-nav-" + BuiltinCatalog.voice, in: window)
+            check("consumer-navigation", noDeveloperNavigation, "Stable settings include voice preferences and keep diagnostics and Spaces hidden.")
+            guard let bookmark else { throw Failure("Missing native screenshot bookmark.") }
             let lifecycle = try await SettingsModuleLifecycleAcceptance.run(session: session, host: host,
-                modules: modules, navigation: navigation, window: window, output: output)
+                modules: modules, navigation: navigation, window: window, output: output, screenshot: bookmark)
             checks.append(contentsOf: lifecycle.checks)
             pictures.append(contentsOf: lifecycle.pictures)
             let passed = checks.allSatisfy { $0["passed"] as? Bool == true }

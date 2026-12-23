@@ -87,7 +87,18 @@ def hypothetical_101_pin():
 
 def acceptance_fixture(root):
     evidence = root / "native.json"
-    evidence.write_text('{"scope":"test-only acceptance evidence"}')
+    review = release.product_review.template({"NP-A": "P0", "NP-B": "P1"})
+    review["counterexample"] = "test with storage offline"
+    cases = {}
+    for row in review["rows"]:
+        row.update(status="PASS", observation="fixture for " + row["scope"], evidence=[evidence.name])
+    for key, check in dict(release.product_review.SCENARIO_CHECKS, **{"NP-A":"combined_modules", "NP-B":"combined_modules"}).items():
+        cases[key] = dict(check=check, status="PASS", observed="tested " + key)
+        if key in release.product_review.MODES:
+            cases[key].update(candidateRole="exiting", installMode=release.product_review.MODES[key])
+    cases["version_delta"].update(baseline="prior release", conditions="test setup")
+    evidence.write_text(json.dumps(dict(sourceRevision="a"*40, executableSHA256="b"*64, productCases=cases,
+                                        checks=dict.fromkeys(release.REQUIRED_CHECKS, "PASS"))))
     entry = {"path": evidence.name, "sha256": release.sha(evidence)}
     archive = root / "candidate.zip"
     archive.write_bytes(b"test-only candidate artifact")
@@ -98,6 +109,7 @@ def acceptance_fixture(root):
     receipt = {"format": 1, "sourceRevision": package["sourceRevision"],
                "executableSHA256": package["app"]["executableSHA256"],
                "checks": {key: {"status": "PASS", "evidence": [entry]} for key in release.REQUIRED_CHECKS}}
+    receipt["productReview"] = review
     return receipt, package
 
 
@@ -108,6 +120,110 @@ def accept_scroll_feel(receipt):
 
 
 class PublicReleaseGates(unittest.TestCase):
+    def setUp(self):
+        mock = patch.object(release.product_review, "priorities", return_value={"NP-A": "P0", "NP-B": "P1"})
+        mock.start()
+        self.addCleanup(mock.stop)
+
+    def test_product_review_required_before_and_after_publication(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            receipt, package = acceptance_fixture(root)
+            for mutate in (
+                lambda r: r.pop("productReview"),
+                lambda r: r["productReview"].update(counterexample=" "),
+                lambda r: r["productReview"]["rows"].pop(),
+                lambda r: r["productReview"]["rows"].append(r["productReview"]["rows"][0]),
+                lambda r: r["productReview"]["rows"][0].update(evidence=["not-checked"]),
+                lambda r: r["productReview"]["rows"][0].update(observation=""),
+                lambda r: r["productReview"]["rows"][0].update(status="FAIL"),
+                lambda r: r["productReview"]["rows"][-2].update(status="DEFERRED", decidedBy="x", rationale="x"),
+                lambda r: r["productReview"]["rows"][-1].update(status="DEFERRED"),
+            ):
+                bad = copy.deepcopy(receipt)
+                mutate(bad)
+                for pre in (False, True):
+                    with self.assertRaises(ValueError):
+                        release.validate_acceptance(bad, package, root, prepublish=pre)
+            self.rewrite_cases(root, receipt, lambda c: c["NP-B"].update(status="DEFERRED"))
+            with self.assertRaises(ValueError):
+                release.validate_acceptance(receipt, package, root)
+            receipt["productReview"]["rows"].append(dict(covers=["NP-B"], status="DEFERRED",
+                observation="limited test scope", evidence=["native.json"], decidedBy="owner", rationale="test scope"))
+            with self.assertRaises(ValueError):
+                release.validate_acceptance(receipt, package, root)
+            receipt["productReview"]["rows"][-1]["decisionRef"] = "owner decision fixture"
+            self.assertEqual(release.validate_acceptance(receipt, package, root)[0]["covers"], ["NP-B"])
+
+    def rewrite_cases(self, root, receipt, mutate):
+        evidence = root / "native.json"
+        data = json.loads(evidence.read_bytes())
+        mutate(data["productCases"])
+        evidence.write_text(json.dumps(data))
+        for check in receipt["checks"].values():
+            check["evidence"][0]["sha256"] = release.sha(evidence)
+
+    def test_reject_unrelated_wrong_direction_and_missing_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for change in (
+                lambda cases: cases.clear(),
+                lambda cases: cases.pop("NP-A"),
+                lambda cases: cases["NP-A"].update(status="FAIL"),
+                lambda cases: cases["NP-A"].update(status="DEFERRED"),
+                lambda cases: cases["NP-B"].update(status="NOT_RUN"),
+                lambda cases: cases["quit"].update(check="real_music_playback"),
+                lambda cases: cases["update_now"].update(candidateRole="installed"),
+                lambda cases: cases["update_on_quit"].update(installMode="immediate"),
+                lambda cases: cases["cancel_retry"].update(installMode="on-quit"),
+                lambda cases: cases["version_delta"].pop("baseline"),
+            ):
+                receipt, package = acceptance_fixture(root)
+                self.rewrite_cases(root, receipt, change)
+                for pre in (True, False):
+                    with self.assertRaises(ValueError):
+                        release.validate_acceptance(receipt, package, root, prepublish=pre)
+
+    def test_same_developer_reviews_once_and_legacy_failures_still_block(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            receipt, package = acceptance_fixture(root)
+            review = receipt["productReview"]
+            self.assertNotIn("implementer", review)
+            self.assertNotIn("reviewer", review)
+            for pre in (True, False):
+                self.assertEqual(release.validate_acceptance(receipt, package, root, prepublish=pre), [])
+            review.update(reviewer="dev", implementer="dev")
+            review["rows"].append(dict(covers=["NP-A"], status="PASS",
+                observation="confirmed original issue", evidence=["native.json"]))
+            self.assertEqual(release.validate_acceptance(receipt, package, root), [])
+            review["rows"][-1]["status"] = "FAIL"
+            with self.assertRaises(ValueError):
+                release.validate_acceptance(receipt, package, root)
+            review["rows"].pop()
+            review["requiredCases"] = []
+            self.rewrite_cases(root, receipt, lambda c: c.pop("NP-A"))
+            with self.assertRaisesRegex(ValueError, "NP-A"):
+                release.validate_acceptance(receipt, package, root)
+
+    def test_a_music_log_cannot_be_reused_as_the_only_exit_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            receipt, package = acceptance_fixture(root)
+            for check in ("real_music_playback", "host_avoidance_disable_and_nonblocking_exit"):
+                path = root / (check + ".txt")
+                path.write_text("music played")
+                receipt["checks"][check]["evidence"] = [{"path": path.name, "sha256": release.sha(path)}]
+            with self.assertRaises(ValueError):
+                release.validate_acceptance(receipt, package, root, prepublish=True)
+            receipt, package = acceptance_fixture(root)
+            data = json.loads((root / "native.json").read_bytes())
+            data["checks"].pop("real_music_playback")
+            (root / "native.json").write_text(json.dumps(data))
+            self.rewrite_cases(root, receipt, lambda cases: None)
+            with self.assertRaisesRegex(ValueError, "Unscoped shared evidence"):
+                release.validate_acceptance(receipt, package, root)
+
     def test_usage_requires_verified_build_and_distribution(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(release, "ROOT", Path(tmp)):
             gate = Path(tmp) / "services/usage/verified.json"
@@ -326,6 +442,35 @@ class PublicReleaseGates(unittest.TestCase):
             for module in ("截图板", "记事本", "待办板", "音乐板"):
                 self.assertIn(module, path.read_text())
 
+    def test_voice_input_is_available_to_the_host_without_other_new_capabilities(self):
+        approved = {"com.apple.security.automation.apple-events": True,
+                    "com.apple.security.device.audio-input": True}
+        native = plistlib.loads((release.ROOT / "Resources/NearpaneHost.entitlements").read_bytes())
+        self.assertEqual(native, approved)
+        self.assertEqual(release.PUBLIC_ENTITLEMENTS, approved)
+
+    def test_embedded_saytile_requires_usage_text_and_its_own_verified_resources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            resources = Path(tmp).resolve()
+            folder = resources / "Nearpane_SaytileKit.bundle/Contents/Resources"
+            (folder / "LocalASR").mkdir(parents=True)
+            (folder / "ConnectionSample.pcm").write_bytes(b"sample")
+            for name in ("LocalASR", "ConnectionSample.pcm"):
+                (resources / name).symlink_to((folder / name).relative_to(resources))
+            info = dict(NSMicrophoneUsageDescription="语音收音", NSSpeechRecognitionUsageDescription="转写")
+            with self.assertRaisesRegex(ValueError, "inventory"):
+                release.verify_voice_resources(resources, info)
+            with patch.object(release, "verify_resources") as check:
+                release.verify_voice_resources(resources, info)
+                check.assert_called_once()
+                for key in info:
+                    with self.assertRaisesRegex(ValueError, "usage description"):
+                        release.verify_voice_resources(resources, dict(info, **{key: ""}))
+                (resources / "LocalASR").unlink()
+                (resources / "LocalASR").mkdir()
+                with self.assertRaisesRegex(ValueError, "redirected"):
+                    release.verify_voice_resources(resources, info)
+
     def test_retired_file_board_cannot_leave_a_host_runtime_or_download_permission(self):
         with tempfile.TemporaryDirectory() as tmp, \
                 patch.object(release.signing.gate.update_runtime, "validate_configuration"), \
@@ -337,6 +482,21 @@ class PublicReleaseGates(unittest.TestCase):
                             NearpaneReleasePreset=release.VERSION)
             for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription", "NSServices"):
                 metadata.pop(key, None)
+            for notice in (None, "unrelated speech module", release.dot_bundle.MICROPHONE_NOTICE):
+                if notice is not None:
+                    metadata["NSMicrophoneUsageDescription"] = notice
+                release.write_plist(app / "Contents/Info.plist", metadata)
+                with self.subTest(notice=notice), self.assertRaisesRegex(ValueError, "dot microphone notice"):
+                    release.verify_app(app, distribution=False)
+            metadata["NSMicrophoneUsageDescription"] = release.RELEASE_IDENTITY["NSMicrophoneUsageDescription"]
+            with self.assertRaisesRegex(ValueError, "speech recognition notice"):
+                release.verify_host_voice_usage(metadata)
+            metadata["NSSpeechRecognitionUsageDescription"] = release.RELEASE_IDENTITY["NSSpeechRecognitionUsageDescription"]
+            release.verify_host_voice_usage(metadata)
+            for key in ("NSServices", "NSCameraUsageDescription"):
+                release.write_plist(app / "Contents/Info.plist", dict(metadata, **{key: "unused"}))
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, "Unreleased permissions"):
+                    release.verify_app(app, distribution=False)
             self.assertNotIn("NSDownloadsFolderUsageDescription", metadata)
             for stale in ("runtime", "permission"):
                 if stale == "permission":
@@ -422,12 +582,7 @@ class PublicReleaseGates(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             evidence = root / "native.json"
-            evidence.write_text('{"observation":"real receipt supplied by verifier"}')
-            entry = {"path": evidence.name, "sha256": release.sha(evidence)}
-            package = {"sourceRevision": "a" * 40, "app": {"executableSHA256": "b" * 64}}
-            receipt = {"format": 1, "sourceRevision": package["sourceRevision"],
-                "executableSHA256": package["app"]["executableSHA256"],
-                "checks": {key: {"status": "PASS", "evidence": [entry]} for key in release.REQUIRED_CHECKS}}
+            receipt, package = acceptance_fixture(root)
             release.validate_acceptance(receipt, package, root)
             for mutate in (
                 lambda r: r.update(sourceRevision="c" * 40),
@@ -497,7 +652,7 @@ class PublicReleaseGates(unittest.TestCase):
                 lambda r: r["checks"]["system_screenshot_collection"].update(evidence=[]),
                 lambda r: r["checks"]["system_screenshot_collection"].update(evidence=[{"path": "native.json", "sha256": "e" * 64}]),
                 lambda r: r["checks"]["system_screenshot_collection"].update(evidence=[{"path": "../native.json", "sha256": "e" * 64}]),
-                lambda r: r["checks"]["host_avoidance_disable_and_exit_restore"].update(status="FAIL"),
+                lambda r: r["checks"]["host_avoidance_disable_and_nonblocking_exit"].update(status="FAIL"),
                 lambda r: r["checks"]["application_automatic_update"].update(status="NOT_RUN"),
             ):
                 bad = copy.deepcopy(receipt); mutate(bad)

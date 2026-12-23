@@ -115,6 +115,8 @@ public final class DualSurfaceSelection {
 /// Up to five available domains fit the same board as four favorites and More.
 /// Larger sets retain the user's saved shortcuts and an expanded button board.
 public enum DualSurfacePolicy {
+    /// A host-owned workspace. It does not consume a registry favorite.
+    public static let dot = "dot-shortcut"
     public static let directEntryLimit = 5
 
     /// Playing music is eligible content, never a selector or a saved shortcut.
@@ -201,6 +203,10 @@ public enum DualSurfacePolicy {
     public static func buttonBoardColumns(count: Int, horizontal: Bool, thickness: Double) -> Int {
         let tracks = buttonBoardTracks(horizontal: horizontal, thickness: thickness)
         let total = max(1, count)
+        if !horizontal && total == 5 {
+            if tracks >= 5 { return 5 }
+            return min(3, tracks)
+        }
         return horizontal ? (total - 1) / tracks + 1 : min(total, tracks)
     }
 
@@ -243,7 +249,7 @@ public struct DualSurfaceLayout: Equatable, Sendable {
                 favoriteButtonCount: Int, activeModuleID: String?, overflowExpanded: Bool = false,
                 showsActiveOverflowButton: Bool = false, showsDotShortcut: Bool = false,
                 captureSessionActive: Bool = false, captureButtonIndex: Int? = nil,
-                voiceCompact: Bool = false, trayRows: Int = 0, trayImageCount: Int = 0,
+                voiceCompact: Bool = false, liveVoiceKey: Bool = false, trayRows: Int = 0, trayImageCount: Int = 0,
                 trayHasHistory: Bool = false, trayFeedbackHeight: Double = 0,
                 fileRows: Int = 0, fileFeedbackHeight: Double = 0, lyricsHeight: Double = 0,
                 notesHeight: Double = 128, notesMinimumHeight: Double = 80,
@@ -266,7 +272,9 @@ public struct DualSurfaceLayout: Equatable, Sendable {
         // Playback is an automatic workspace, independent of selector entries.
         let playing = activeModuleID == BuiltinCatalog.lyrics && lyricsHeight.isFinite && lyricsHeight > 0
             && DualSurfacePolicy.allows(BuiltinCatalog.lyrics, content: content)
-        let selected = activeModuleID.flatMap { enabled.contains($0) || playing ? $0 : nil }
+        let dot = showsDotShortcut && activeModuleID == DualSurfacePolicy.dot
+            && [.full, .toolsOnly, .compact].contains(content)
+        let selected = activeModuleID.flatMap { enabled.contains($0) || playing || dot ? $0 : nil }
         let active = viewport?.workspaceSuppressed == true ? nil : selected
         self.activeModuleID = active
         let favoriteCount = enabled.count <= DualSurfacePolicy.directEntryLimit ? enabled.count
@@ -277,12 +285,12 @@ public struct DualSurfaceLayout: Equatable, Sendable {
         let modes = viewport != nil && captureSessionActive && selected == BuiltinCatalog.screenshots
         let camera = captureButtonIndex ?? (currentButtonCount > 0 ? favoriteCount : enabled.firstIndex(of: BuiltinCatalog.screenshots))
         let boardThickness = column == nil ? thickness : WorkbenchViewport.columnWidth
-        // An external action never participates in module selection or pinning.
+        // The optional dot key has its own slot regardless of selection.
         self.showsDotShortcut = showsDotShortcut
         let persistentCount = favoriteCount + (showsDotShortcut ? 1 : 0)
         let count = persistentCount + currentButtonCount + (showsOverflow ? 1 : 0) + (showsCancel ? 1 : 0)
         let centered = column != nil && settings.anchor == .center
-        let keys = WorkbenchButtonGrid(count: count, horizontal: horizontal, thickness: boardThickness,
+        let keys = WorkbenchButtonGrid(count: modes && liveVoiceKey ? max(4, count) : count, horizontal: horizontal, thickness: boardThickness,
                                        captureIndex: modes ? camera : nil, centeredVertically: centered)
         if centered, count == 2, let camera, let slot = keys.captureSlot {
             let idle = WorkbenchButtonGrid(count: count, horizontal: false, thickness: boardThickness)
@@ -316,11 +324,17 @@ public struct DualSurfaceLayout: Equatable, Sendable {
             lyricsHeight: active == BuiltinCatalog.lyrics ? max(104, lyricsHeight.isFinite ? lyricsHeight : 0) : 0,
             notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight,
             voiceMinimumHeight: voiceMinimumHeight,
+            voiceReadingHeight: viewport == nil ? 144 : max(184, (thickness * 0.81).rounded()),
             captureControlsHeight: viewport == nil && active == BuiltinCatalog.screenshots ? captureControlsHeight : 0,
             trayImageCount: imageCount, toolOrder: active.map { [$0] } ?? [],
             edge: selectedEdge, spaceCount: active == BuiltinCatalog.desktop ? max(1, spaceCount) : 0,
             displayAspectRatio: displayAspectRatio)
-        if let active, !BuiltinCatalog.sidebarTools.contains(active), active != BuiltinCatalog.desktop {
+        if active == DualSurfacePolicy.dot {
+            let frame = horizontal ? SurfaceRect(width: min(480, domainAvailable), height: thickness)
+                : SurfaceRect(width: thickness, height: min(680, domainAvailable))
+            base = base.withAdditionalTool(DualSurfacePolicy.dot, frame: frame)
+                .withContentExtent(width: frame.width, height: frame.height)
+        } else if let active, !BuiltinCatalog.sidebarTools.contains(active), active != BuiltinCatalog.desktop {
             // Registered sample adapters still have a directly usable domain;
             // enabling the button board does not turn them into blank entries.
             let frame = horizontal ? SurfaceRect(width: 240, height: thickness)

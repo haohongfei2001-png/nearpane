@@ -53,9 +53,6 @@ public struct AccentSettings: View {
         HStack {
             Text("强调色").accessibilityHidden(true)
             Spacer(minLength: 12)
-            Circle().fill(host.configuration.accent.color).frame(width: 12, height: 12)
-                .overlay(Circle().strokeBorder(.primary.opacity(0.15), lineWidth: 0.6))
-                .accessibilityHidden(true)
             AccentPicker(selection: host.configuration.accent) { value in
                 Task { await host.setAccent(value) }
             }.fixedSize()
@@ -79,7 +76,19 @@ struct AccentPicker: NSViewRepresentable {
 
     func makeNSView(context: Context) -> Control {
         let popup = Control(frame: .zero, pullsDown: false)
-        popup.addItems(withTitles: ProductAccent.allCases.map(\.label))
+        for accent in ProductAccent.allCases {
+            popup.addItem(withTitle: accent.label)
+            let color = NSColor(accent.color)
+            popup.lastItem?.image = NSImage(size: NSSize(width: 18, height: 16), flipped: false) { _ in
+                let path = NSBezierPath(ovalIn: NSRect(x: 2, y: 1, width: 14, height: 14))
+                color.setFill()
+                path.fill()
+                NSColor.labelColor.withAlphaComponent(0.16).setStroke()
+                path.lineWidth = 0.6
+                path.stroke()
+                return true
+            }
+        }
         popup.target = popup
         popup.action = #selector(Control.changed)
         popup.setAccessibilityLabel("强调色")

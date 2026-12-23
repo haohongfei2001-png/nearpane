@@ -282,6 +282,74 @@ struct HostLyricsPresentationTests {
         print("LYRIC_CONTENT_USE_AX receipt=\(receipt) uses=\(uses) ownsPlayerSession=\(model.ownsSession)")
     }
 
+    @Test func composingInLyricSearchDoesNotResetTheMatchOrConsumeReturn() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let lyrics = HostLyrics(directory: directory, verificationOnly: true)
+        try lyrics.start()
+        defer { lyrics.stop() }
+        let playing = playingSnapshot()
+        let recording = try #require(playing.selection?.recording)
+        try #require(lyrics.installVerificationSnapshot(playing, document: readingDocument(recording)))
+        let position = LyricReadingPosition()
+        position.update(query: "原生")
+        let root = WorkbenchLyricsReader(lyrics: lyrics, model: lyrics.module.model, position: position)
+        let panel = NSPanel(contentRect: NSRect(x: 30000, y: 30000, width: 740, height: 520),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        defer { panel.orderOut(nil); panel.close() }
+        panel.isReleasedWhenClosed = false
+        let host = NSHostingView(rootView: root.frame(width: 740, height: 520)
+            .environment(\.accessibilityEnabled, true))
+        panel.contentView = host
+        panel.orderFront(nil)
+        func search(_ view: NSView) -> NSTextField? {
+            if let field = view as? NSTextField, field.placeholderString == "搜索歌词" { return field }
+            for child in view.subviews { if let field = search(child) { return field } }
+            return nil
+        }
+        for _ in 0..<80 where position.song == nil || search(host) == nil {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let field = try #require(search(host))
+        try #require(panel.makeFirstResponder(field))
+        let editor = try #require(field.currentEditor() as? NSTextView)
+        position.index = 1
+        editor.setMarkedText("cao", selectedRange: .init(location: 3, length: 0),
+                             replacementRange: .init(location: 2, length: 0))
+        field.delegate?.controlTextDidChange?(.init(name: NSControl.textDidChangeNotification, object: field))
+        await Task.yield()
+        host.layoutSubtreeIfNeeded()
+        #expect(field.delegate?.control?(field, textView: editor,
+            doCommandBy: #selector(NSResponder.insertNewline(_:))) == false)
+        #expect(position.query == "原生" && position.index == 1 && editor.hasMarkedText())
+        editor.insertText("操作", replacementRange: editor.markedRange())
+        for _ in 0..<80 where position.query != "原生操作" { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(position.query == "原生操作" && position.index == 0)
+        host.layoutSubtreeIfNeeded()
+        editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        for _ in 0..<80 where position.index == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(position.index == 1 && field.currentEditor() === editor)
+
+        editor.setMarkedText("ge", selectedRange: .init(location: 2, length: 0),
+                             replacementRange: .init(location: 4, length: 0))
+        try #require(editor.hasMarkedText())
+        position.update(query: "")
+        editor.unmarkText()
+        editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        #expect(position.query.isEmpty && position.index == 0)
+        for _ in 0..<50 where !editor.string.isEmpty {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(position.query.isEmpty && editor.string.isEmpty)
+        editor.insertText("歌", replacementRange: editor.selectedRange())
+        #expect(position.query == "歌" && editor.string == "歌")
+        editor.insertText("曲", replacementRange: editor.selectedRange())
+        #expect(position.query == "歌曲" && editor.string == "歌曲")
+    }
+
     private func readingDocument(_ recording: LyricDomain.RecordingIdentity) -> LyricDomain.Document {
         let rights = LyricDomain.RightsEvidence(apiAccess: .localFile, apiEvidenceURL: nil,
             contentRights: .documentedPermission, contentEvidenceURL: nil,

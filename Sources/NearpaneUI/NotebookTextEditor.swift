@@ -59,6 +59,20 @@ struct NotebookTextEditor: NSViewRepresentable {
     struct DateMarker: Equatable {
         var offset: Int
         var title: String
+
+        // The persisted day is a local calendar component, not a UTC timestamp.
+        // Keep IDs and text offsets unchanged and retain the year for older notes.
+        func displayTitle(year: Int) -> String {
+            let parts = title.split(separator: "-")
+            guard parts.count == 3, let y = Int(parts[0]), let m = Int(parts[1]), let d = Int(parts[2]),
+                  (1...12).contains(m), (1...31).contains(d) else { return title }
+            let calendar = Calendar(identifier: .gregorian)
+            guard let day = calendar.date(from: DateComponents(year: y, month: m, day: d, hour: 12)),
+                  calendar.component(.day, from: day) == d else { return title }
+            let weekday = ["日", "一", "二", "三", "四", "五", "六"][calendar.component(.weekday, from: day) - 1]
+            let prefix = y == year ? "" : "\(y) 年 "
+            return "\(prefix)\(m) 月 \(d) 日  周\(weekday)"
+        }
     }
 
     /// One notebook shares its insertion point across sidebar and main window.
@@ -77,6 +91,10 @@ struct NotebookTextEditor: NSViewRepresentable {
         fileprivate var scroll: PaperScrollView?
         fileprivate var editorCoordinator: Coordinator?
         fileprivate var scrollOrigin = CGPoint.zero
+
+        // Focus can return to the search field before its earlier results arrive.
+        // Remember the intervening visit instead of sampling only the current responder.
+        fileprivate(set) var documentFocusRevision: UInt64 = 0
 
         var editingDocument: Bool {
             guard let editor = scroll?.documentView as? NSTextView else { return false }
@@ -156,6 +174,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     var lineSpacing: CGFloat = 0
     var foreground: NSColor? = nil
     var focusRequest: Int = 0
+    var onFocusRequestFinished: () -> Void = {}
     var startsAtEnd = false
     var onFocusChanged: (Bool) -> Void = { _ in }
     var onEndTaskEditing: (() -> Void)? = nil
@@ -168,6 +187,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     var scrollRequest: UInt64 = 0
     var scrollRange: NSRange? = nil
     var isAutomaticSearch = false
+    var searchFocusRevision: UInt64? = nil
     var onTextEdit: ((NotebookTextChange, String) -> NotebookTextAcceptance?)? = nil
 
     @MainActor static func finishMarkedText(matching acceptsIdentifier: (String) -> Bool = { _ in true }) {
@@ -214,6 +234,7 @@ struct NotebookTextEditor: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSScrollView {
         if let session, let scroll = session.scroll, let editor = scroll.documentView as? TextView {
+            editor.allowsEditingFocus = context.environment.isEnabled
             editor.useDocumentHistory(documentHistory)
             editor.attachCoordinator(context.coordinator)
             editor.contextMenuOwner = context.coordinator
@@ -230,6 +251,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         scroll.borderType = .noBorder
         scroll.horizontalScrollElasticity = .none
         let editor = TextView(frame: .zero)
+        editor.allowsEditingFocus = context.environment.isEnabled
         editor.editingSession = session
         editor.useDocumentHistory(documentHistory)
         editor.isRichText = false
@@ -274,6 +296,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         context.coordinator.parent = session == nil ? self : coordinatorParent
         guard let editor = scroll.documentView as? NSTextView else { return }
         editor.setAccessibilityIdentifier(identifier)
+        (editor as? TextView)?.allowsEditingFocus = context.environment.isEnabled
         editor.setAccessibilityHelp(accessibilityHelp)
         var replacedText = false
         let alreadyCurrent = revision != nil && context.coordinator.displayedRevision == revision &&
@@ -429,7 +452,20 @@ struct NotebookTextEditor: NSViewRepresentable {
         private var detachedCompositionCoordinator: Coordinator?
         private var nativeInputDepth = 0
         var isProcessingNativeInput: Bool { nativeInputDepth > 0 }
-        private var pendingFocusRequest = false
+        // The workspace stays mounted under Settings to retain selection and scroll.
+        // AppKit can still target an offscreen view directly or via the key loop.
+        fileprivate var allowsEditingFocus = true {
+            didSet {
+                if !allowsEditingFocus && pendingFocusRequest { focusInvalidated = true }
+            }
+        }
+        override var acceptsFirstResponder: Bool { allowsEditingFocus && super.acceptsFirstResponder }
+        private var focusInvalidated = false
+        private var pendingFocusRequest = false {
+            didSet { if !pendingFocusRequest { handoffSource = nil } }
+        }
+        private var handoffSource: FocusSource?
+        private var requestGeneration: UInt64 = 0
         private var ownsTaskFocus = false
         fileprivate var taskBeforeEditing: String?
         fileprivate var isDismantling = false
@@ -437,18 +473,104 @@ struct NotebookTextEditor: NSViewRepresentable {
         // Lazy rows can update before their native editor joins a window.
         // Keep only the outstanding request; attachment completes it once.
         fileprivate func requestFocusWhenAttached(_ requested: Bool) {
+            focusInvalidated = !allowsEditingFocus
             pendingFocusRequest = requested
+            // SwiftUI can mount a lazy row after the user has already resumed
+            // editing the previous row. Start watching at request time.
+            handoffSource = nil
+            if requested, window == nil, let active = NSApp?.keyWindow {
+                handoffSource = FocusSource(panel: active, editor: active.firstResponder as? NSTextView)
+            }
             schedulePendingFocus()
         }
 
-        private func schedulePendingFocus() {
-            guard pendingFocusRequest else { return }
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.pendingFocusRequest, self.delegate is Coordinator, let window = self.window,
-                      window.focusForEditing(self) else { return }
-                self.pendingFocusRequest = false
-                self.setSelectedRange(NSRange(location: (self.string as NSString).length, length: 0))
+        // A responder can receive more input without changing identity, text
+        // length or caret offset. Observe just the queued handoff, never copy
+        // the entire notebook to decide whether a retry is still wanted.
+        @MainActor private final class FocusSource: NSObject {
+            private(set) var changed = false
+            private weak var editor: NSTextView?
+            private let markedRange: NSRange?
+
+            init(panel: NSWindow, editor: NSTextView?) {
+                self.editor = editor
+                markedRange = editor?.markedRange()
+                super.init()
+                // A key-window round trip can finish before the next main
+                // turn. The original click must not survive that interruption.
+                NotificationCenter.default.addObserver(self, selector: #selector(invalidate(_:)),
+                                                       name: NSWindow.didResignKeyNotification, object: panel)
+                NotificationCenter.default.addObserver(self, selector: #selector(invalidate(_:)),
+                                                       name: NSApplication.didResignActiveNotification, object: NSApp)
+                guard let editor else { return }
+                for name in [NSText.didChangeNotification, NSTextView.didChangeSelectionNotification] {
+                    NotificationCenter.default.addObserver(self, selector: #selector(invalidate(_:)),
+                                                           name: name, object: editor)
+                }
             }
+
+            @objc private func invalidate(_ notification: Notification) { changed = true }
+            var hasNewInput: Bool { changed || editor?.markedRange() != markedRange }
+            deinit { NotificationCenter.default.removeObserver(self) }
+        }
+
+        private func schedulePendingFocus() {
+            requestGeneration &+= 1
+            guard pendingFocusRequest, let panel = window else { return }
+            let generation = requestGeneration
+            if handoffSource?.hasNewInput == true { focusInvalidated = true }
+            weak var previous = panel.firstResponder
+            let source = FocusSource(panel: panel, editor: previous as? NSTextView)
+            handoffSource = source
+            // A non-key sidebar can start an explicit edit. Once the request
+            // is queued, a newly chosen key window supersedes it.
+            weak var initialKeyWindow = NSApp.keyWindow
+            let startedKey = panel.isKeyWindow
+            // An attachment and an update can both enqueue work. Only the latest
+            // request may run, and a later explicit focus change takes priority.
+            func attempt(retry: Bool) {
+                DispatchQueue.main.async { [weak self, weak panel, weak previous, weak initialKeyWindow] in
+                    guard let self, let panel, self.requestGeneration == generation,
+                          self.pendingFocusRequest, self.window === panel,
+                          let owner = self.delegate as? Coordinator else { return }
+                    // Consume cancelled requests in the board as well. A lazy
+                    // row remount must not resurrect an abandoned handoff.
+                    @MainActor func finishRequest() {
+                        guard self.requestGeneration == generation, self.delegate === owner,
+                              self.pendingFocusRequest else { return }
+                        self.pendingFocusRequest = false
+                        owner.parent.onFocusRequestFinished()
+                    }
+                    let stillRequested = panel.isKeyWindow ||
+                        (!startedKey && NSApp.keyWindow === initialKeyWindow)
+                    let alreadyFocused = panel.firstResponder === self
+                    guard !self.focusInvalidated, self.allowsEditingFocus,
+                          stillRequested, panel.attachedSheet == nil,
+                          alreadyFocused || !source.hasNewInput,
+                          panel.firstResponder === previous || panel.firstResponder === panel ||
+                          panel.firstResponder === self || panel.firstResponder == nil else {
+                        finishRequest()
+                        return
+                    }
+                    guard panel.focusForEditing(self) else {
+                        // AppKit can refuse a transition during the current layout.
+                        // Never poll, bypass a sheet or take focus from another editor.
+                        if retry, panel.canBecomeKey, !self.isHiddenOrHasHiddenAncestor,
+                           panel.firstResponder === previous || panel.firstResponder === self {
+                            attempt(retry: false)
+                        } else {
+                            finishRequest()
+                        }
+                        return
+                    }
+                    guard self.requestGeneration == generation, self.delegate === owner else { return }
+                    if !alreadyFocused && !self.hasMarkedText() {
+                        self.setSelectedRange(NSRange(location: (self.string as NSString).length, length: 0))
+                    }
+                    finishRequest()
+                }
+            }
+            attempt(retry: true)
         }
 
         fileprivate func attachCoordinator(_ coordinator: Coordinator) {
@@ -836,6 +958,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             let glyphs = layoutManager.glyphRange(forBoundingRect: visible, in: textContainer)
             let characters = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
             var lineCounts: [Int: Int] = [:]
+            let year = Calendar(identifier: .gregorian).component(.year, from: Date())
             for marker in markers(in: characters) where marker.offset < storage.length {
                 let glyph = layoutManager.glyphIndexForCharacter(at: marker.offset)
                 var range = NSRange()
@@ -843,9 +966,9 @@ struct NotebookTextEditor: NSViewRepresentable {
                 let index = lineCounts[range.location, default: 0]
                 lineCounts[range.location] = index + 1
                 let point = layoutManager.location(forGlyphAt: glyph)
-                let title = marker.title as NSString
+                let title = marker.displayTitle(year: year) as NSString
                 let attributes: [NSAttributedString.Key: Any] = [
-                    .font: NSFont.systemFont(ofSize: 11, weight: .medium),
+                    .font: NSFont.systemFont(ofSize: 12, weight: .medium),
                     .foregroundColor: NSColor.secondaryLabelColor]
                 let labelWidth = title.size(withAttributes: attributes).width
                 let x = min(origin.x + line.minX + point.x, max(origin.x, bounds.width - labelWidth - 8))
@@ -891,10 +1014,12 @@ struct NotebookTextEditor: NSViewRepresentable {
         }
 
         override func becomeFirstResponder() -> Bool {
+            guard allowsEditingFocus else { return false }
             let accepted = super.becomeFirstResponder()
             if accepted {
                 ownsTaskFocus = (delegate as? Coordinator)?.parent.onEndTaskEditing != nil
                 if ownsTaskFocus { editingSession?.onTaskFocus?() }
+                else { editingSession?.documentFocusRevision &+= 1 }
                 if window?.isKeyWindow == true { documentHistory?.endTyping() }
                 synchronizeBeforeInput()
                 taskBeforeEditing = ownsTaskFocus && !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -1100,7 +1225,11 @@ struct NotebookTextEditor: NSViewRepresentable {
                 // Editing can resume between publishing the match count,
                 // updating SwiftUI and this native selection. Retire the
                 // automatic jump, but honor explicit next/previous and dates.
-                if self.parent.isAutomaticSearch, editor.window?.firstResponder === editor { return }
+                if self.parent.isAutomaticSearch {
+                    guard editor.window?.firstResponder !== editor,
+                          self.parent.searchFocusRevision == (editor as? TextView)?.editingSession?.documentFocusRevision
+                    else { return }
+                }
                 let count = (editor.string as NSString).length
                 let start = min(max(0, target.location), count)
                 let range = NSRange(location: start, length: min(max(0, target.length), count - start))

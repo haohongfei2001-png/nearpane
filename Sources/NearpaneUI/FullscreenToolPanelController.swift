@@ -149,9 +149,9 @@ private struct ToolPresentation: Equatable {
             if let expanded, expanded != .lyrics {
                 let candidates = [expanded.moduleID, domainSelection.activeModuleID, savedSelection,
                                   domains.selectedDomainID, eligible.first?.id]
-                if let id = candidates.compactMap({ $0 }).first(where: { id in eligible.contains { $0.id == id } }),
+                if let id = candidates.compactMap({ $0 }).first(where: { id in (source.showsDotShortcut && id == DualSurfacePolicy.dot) || eligible.contains { $0.id == id } }),
                    id != domainSelection.activeModuleID {
-                    domainSelection.selectManually(id, favoriteIDs: Set(DualSurfacePolicy.favorites(eligible).map(\.id)))
+                    domainSelection.selectManually(id, favoriteIDs: Set(DualSurfacePolicy.favorites(eligible).map(\.id)).union([DualSurfacePolicy.dot]))
                     domainSelection.collapseOverflow()
                 }
             } else {
@@ -232,9 +232,7 @@ private struct ToolPresentation: Equatable {
         let settings = settings(on: screen.id)
         let source = WorkbenchComposition(host: host, modules: domains, display: display, selection: domainSelection)
         let buttons = source.visibleButtonCount
-        // Switching a one- or two-key rail to three capture modes must not
-        // change its travel or move the default mode out from under the pointer.
-        let reserved = source.preferences.contains { $0.id == BuiltinCatalog.screenshots } ? max(3, buttons) : buttons
+        let reserved = FullscreenColumn.reservedButtonCount(visible: buttons, selectorIDs: source.selectorIDs)
         guard buttons > 0 || source.activeID == BuiltinCatalog.lyrics,
               let column = FullscreenColumn(screen: screen, settings: settings, buttons: reserved, obstacles: cutouts,
                                              musicOnly: buttons == 0) else { return false }
@@ -270,7 +268,7 @@ private struct ToolPresentation: Equatable {
         if let board = layout.buttonBoard, layout.overflowBoard == nil, !concealedForCapture {
             gesture?.configure(board: CGRect(x: board.x, y: frame.height - board.y - board.height,
                                              width: board.width, height: board.height), buttons: buttons,
-                               captureIndex: source.activeCameraIndex, in: window)
+                               captureIndex: source.activeCameraIndex, liveVoiceIndex: source.liveVoiceIndex, in: window)
         } else {
             gesture?.configure(board: nil, buttons: 0)
         }
@@ -359,7 +357,7 @@ private struct ToolPresentation: Equatable {
         guard binding == generation, window?.isVisible == true, !concealedForCapture,
               host.isRunning, !host.configuration.surfaceHidden,
               let state, permitted?() == true else { return false }
-        return (host.configuration.displays[state.display]?.fullscreenTools ?? .init()).enabled
+        return host.panelPresentationSettings(on: state.display).fullscreenTools.enabled
     }
 
     public func hide() {

@@ -7,6 +7,35 @@ import LyricPlayback
 
 @MainActor
 struct LyricScriptModelIntegrationTests {
+    @Test func newerSettingsRetainKnownPlayerWithoutReplacingTheOriginal() throws {
+        let suite = "lyrics-newer-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let key = "LyricTile.settings.v1"
+        let bytes = Data(#"{"preferredPlayer":"netease","onlineLyrics":true,"largeText":true,"future":1}"#.utf8)
+        defaults.set(bytes, forKey: key)
+        let model = LyricAppModel(storageURL: root, defaults: defaults)
+        #expect(model.settings.sessionOnly && model.settings.player == .netease)
+        #expect(model.settings.largeText && !model.settings.onlineLyrics && !model.settings.requiresPlayerChoice)
+        model.selectPlayer(.qqMusic)
+        model.settings.largeText = false
+        #expect(model.settings.player == .qqMusic && model.settings.sessionOnly)
+        #expect(defaults.data(forKey: key) == bytes)
+        let reopened = LyricSettings.load(from: defaults)
+        #expect(reopened.player == .netease && reopened.largeText && !reopened.onlineLyrics)
+        for raw in ["{", #"{"version":2}"#, #"{"preferredPlayer":"unknown"}"#] {
+            defaults.set(Data(raw.utf8), forKey: key)
+            let waiting = LyricAppModel(storageURL: root, defaults: defaults)
+            #expect(waiting.settings.requiresPlayerChoice && !waiting.settings.onlineLyrics)
+            waiting.selectPlayer(nil)
+            #expect(!waiting.settings.requiresPlayerChoice && waiting.settings.player == nil)
+        }
+    }
+
     @Test func oldSettingsAdoptSimplifiedWithoutResettingOtherPreferences() throws {
         let suite = "nearpane-script-settings-" + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))

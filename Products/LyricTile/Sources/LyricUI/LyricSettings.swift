@@ -23,16 +23,72 @@ public struct LyricSettings: Codable, Equatable, Sendable {
     public var preferredPlayer: String?
     public var preferredDisplayUUID: String?
     public var completedWelcome = false
+    // Session state only. Never encode these into the v1 preference file.
+    public private(set) var sessionOnly = false
+    public internal(set) var requiresPlayerChoice = false
     public init() {}
+
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case appearance, largeText, showTranslation, chineseScriptPreference, onlineLyrics
+        case hideWhenIdle, showInFullScreen, coordinateTiles, preferredPlayer, preferredDisplayUUID, completedWelcome
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        // A missing legacy presentation field must not reset an independent
+        // network choice. Only a fresh installation uses the online default.
+        appearance = (try? fields.decode(Appearance.self, forKey: .appearance)) ?? appearance
+        largeText = (try? fields.decode(Bool.self, forKey: .largeText)) ?? largeText
+        showTranslation = (try? fields.decode(Bool.self, forKey: .showTranslation)) ?? showTranslation
+        chineseScriptPreference = try? fields.decode(LyricChineseScript.self, forKey: .chineseScriptPreference)
+        onlineLyrics = (try? fields.decode(Bool.self, forKey: .onlineLyrics)) ?? false
+        hideWhenIdle = (try? fields.decode(Bool.self, forKey: .hideWhenIdle)) ?? hideWhenIdle
+        showInFullScreen = (try? fields.decode(Bool.self, forKey: .showInFullScreen)) ?? showInFullScreen
+        coordinateTiles = (try? fields.decode(Bool.self, forKey: .coordinateTiles)) ?? coordinateTiles
+        preferredPlayer = try? fields.decode(String.self, forKey: .preferredPlayer)
+        if fields.contains(.preferredPlayer), player == nil {
+            requiresPlayerChoice = true
+            sessionOnly = true
+            onlineLyrics = false
+        }
+        preferredDisplayUUID = try? fields.decode(String.self, forKey: .preferredDisplayUUID)
+        completedWelcome = (try? fields.decode(Bool.self, forKey: .completedWelcome)) ?? completedWelcome
+    }
+
+    private static let key = "LyricTile.settings.v1"
+    private static func knownData(_ value: Any) -> Data? {
+        guard let data = value as? Data,
+              let fields = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              Set(fields.keys).isSubset(of: CodingKeys.allCases.map(\.rawValue)) else { return nil }
+        return data
+    }
 
     public var player: PlayerID? { preferredPlayer.flatMap(PlayerID.init(rawValue:)) }
     public static func load(from defaults: UserDefaults) -> Self {
-        guard let data = defaults.data(forKey: "LyricTile.settings.v1"),
-              let settings = try? JSONDecoder().decode(Self.self, from: data) else { return Self() }
+        guard let value = defaults.object(forKey: key) else { return Self() }
+        guard let data = value as? Data,
+              var settings = try? JSONDecoder().decode(Self.self, from: data) else {
+            var offline = Self()
+            offline.onlineLyrics = false
+            offline.sessionOnly = true
+            offline.requiresPlayerChoice = true
+            return offline
+        }
+        // A known player selection is still a restriction, even if this build
+        // cannot safely rewrite the enclosing settings object.
+        if knownData(value) == nil {
+            settings.sessionOnly = true
+            settings.onlineLyrics = false
+            settings.requiresPlayerChoice = settings.player == nil
+        }
         return settings
     }
     public func save(to defaults: UserDefaults) {
-        if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: "LyricTile.settings.v1") }
+        guard !sessionOnly, !requiresPlayerChoice else { return }
+        // Even a font change saves the whole object. Preserve unreadable or
+        // newer settings rather than replacing them with fallback values.
+        if let existing = defaults.object(forKey: Self.key), Self.knownData(existing) == nil { return }
+        if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key) }
     }
 }
 

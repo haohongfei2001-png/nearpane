@@ -112,6 +112,7 @@ public struct PanelPosition: Codable, Equatable, Sendable {
     }
 }
 public struct DisplaySettings: Codable, Equatable, Sendable {
+    static let recoverRetiredValues = CodingUserInfoKey(rawValue: "Nearpane.recoverRetiredValues")!
     /// Internal migration state; retired values remain recoverable, never as
     /// hidden advanced controls or active layout overrides.
     // New display profiles start with current geometry. Decoder fallback stays
@@ -139,8 +140,18 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         visualStyleRevision = try values.decodeIfPresent(Int.self, forKey: .visualStyleRevision) ?? 0
-        retiredVisualOverrides = try values.decodeIfPresent([DisplayMetric: Measure].self, forKey: .retiredVisualOverrides) ?? [:]
-        retiredGlassOverrides = try values.decodeIfPresent(PanelGlassSettings.self, forKey: .retiredGlassOverrides)
+        if decoder.userInfo[Self.recoverRetiredValues] as? Bool == true {
+            let legacy = try? values.decode([DisplayMetric: Measure].self, forKey: .retiredVisualOverrides)
+            retiredVisualOverrides = (legacy ?? [:]).filter { metric, measure in
+                metric == .panelWidth || metric == .panelHeight ? measure.validPanelExtent : measure.valid
+            }
+            if let glass = try? values.decode(PanelGlassSettings.self, forKey: .retiredGlassOverrides), glass.valid {
+                retiredGlassOverrides = glass
+            }
+        } else {
+            retiredVisualOverrides = try values.decodeIfPresent([DisplayMetric: Measure].self, forKey: .retiredVisualOverrides) ?? [:]
+            retiredGlassOverrides = try values.decodeIfPresent(PanelGlassSettings.self, forKey: .retiredGlassOverrides)
+        }
         floatingPosition = try values.decodeIfPresent(PanelPosition.self, forKey: .floatingPosition)
         if let saved = try values.decodeIfPresent(Double.self, forKey: .compactRailFraction), saved.isFinite {
             compactRailFraction = min(1, max(0, saved))

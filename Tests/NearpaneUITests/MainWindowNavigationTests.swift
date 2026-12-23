@@ -1,9 +1,86 @@
+import AppKit
 import Foundation
 import Testing
 import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct MainWindowNavigationTests {
+    @Test func delayedSettingsReturnRespectsNewerEditorAndCaret() async throws {
+        _ = NSApplication.shared
+        let nav = SettingsNavigation()
+        let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 320, height: 160),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        nav.workWindow = panel
+        let note = NSTextView(frame: CGRect(x: 0, y: 0, width: 300, height: 60))
+        let search = NSTextView(frame: CGRect(x: 0, y: 80, width: 300, height: 60))
+        panel.contentView?.addSubview(note)
+        panel.contentView?.addSubview(search)
+        note.string = "编辑笔记正文"
+        search.string = "搜索"
+        for target in [nil, search, note] as [NSTextView?] {
+            try #require(panel.makeFirstResponder(note))
+            note.setSelectedRange(NSRange(location: 1, length: 2))
+            nav.showGeneral()
+            nav.exitSettings(availablePages: [.memoArchive, .general])
+            if let target {
+                try #require(panel.makeFirstResponder(target))
+                target.setSelectedRange(NSRange(location: 0, length: 0))
+            }
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+            let expected = target ?? note
+            #expect(panel.firstResponder === expected)
+            #expect(expected.selectedRange() == (target == nil ? NSRange(location: 1, length: 2) : NSRange(location: 0, length: 0)))
+        }
+
+        // Reopening and leaving settings before the first callback runs
+        // invalidates it, even though the destination is the same again.
+        try #require(panel.makeFirstResponder(note))
+        for _ in 0..<2 {
+            nav.showGeneral()
+            nav.exitSettings(availablePages: [.memoArchive, .general])
+        }
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        #expect(panel.firstResponder !== note)
+    }
+
+    @Test func openingContentFromSettingsResumesTheWorkspaceBackStack() {
+        let navigation = SettingsNavigation()
+        navigation.select(.modules)
+        let id = UUID()
+        navigation.showNotebookLibrary("tasks", recordID: id)
+        navigation.select(.settings)
+        navigation.showPermissions()
+        navigation.showApplicationServices()
+        navigation.showLibrary()
+        #expect(navigation.page == .tasksArchive && navigation.selectedNotebookRecordID == id)
+        #expect(!navigation.hasSettingsOrigin)
+        navigation.goBack()
+        #expect(navigation.page == .modules && !navigation.canGoBack)
+    }
+
+    @Test func aDifferentArchiveLinkDismissesSettingsWithoutReopeningItOnBack() {
+        let navigation = SettingsNavigation()
+        let id = UUID()
+        navigation.showNotebookRecord(id)
+        navigation.showGeneral()
+        navigation.showModule(BuiltinCatalog.lyrics)
+        navigation.showScreenshotArchive()
+        #expect(navigation.page == .screenshotArchive && !navigation.hasSettingsOrigin)
+        navigation.goBack()
+        #expect(navigation.page == .memoArchive && navigation.selectedNotebookRecordID == id)
+        navigation.goBack()
+        #expect(navigation.page == .memoArchive && navigation.selectedNotebookRecordID == nil)
+        #expect(!navigation.canGoBack)
+        navigation.select(.settings)
+        #expect(navigation.page == .lyrics)
+    }
+
     @Test func sidebarRecoveryTargetsItsDisplayAndBackKeepsThePreviousSettingsLocation() {
         let navigation = SettingsNavigation()
         navigation.showAppearance()

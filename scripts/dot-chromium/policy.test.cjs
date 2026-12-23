@@ -66,3 +66,363 @@ test('accept only deliberate downloads from the conversation and trusted file re
   assert.ok(!allowed([origin, 'https://other.invalid/', file]))
   assert.ok(!allowed([]))
 })
+
+const { voiceAllowed } = require('./policy.cjs')
+test('microphone is limited to a top-level official conversation, never a sign-in or camera', () => {
+  const page = 'https://chatgpt.com/dots'
+  const input = { isMainFrame: true, requestingUrl: page, securityOrigin: 'https://chatgpt.com', mediaTypes: ['audio'] }
+  assert.ok(voiceAllowed(page, 'media', input))
+  for (const type of ['video', 'unknown', undefined])
+    assert.ok(!voiceAllowed(page, 'media', { ...input, mediaType: type }, input.securityOrigin))
+  assert.ok(voiceAllowed(page, 'media', { ...input, mediaType: 'audio' }, input.securityOrigin))
+  for (const patch of [{ isMainFrame: false }, { mediaTypes: [] }, { mediaTypes: ['audio','video'] },
+    { mediaTypes: ['video'] }, { requestingUrl: '' }, { requestingUrl: 'https://chatgpt.com/auth/login' },
+    { securityOrigin: 'https://other.invalid' }, { embeddingOrigin: 'https://other.invalid' }])
+    assert.ok(!voiceAllowed(page, 'media', { ...input, ...patch }))
+  for (const url of ['https://auth.openai.com', 'https://appleid.apple.com', 'http://chatgpt.com',
+    'https://chatgpt.com/auth/login', 'https://chatgpt.com.evil.invalid'])
+    assert.ok(!voiceAllowed(url, 'media', { ...input, requestingUrl: url, securityOrigin: url }))
+  for (const permission of ['display-capture', 'clipboard-read', 'camera', 'fullscreen'])
+    assert.ok(!voiceAllowed(page, permission, input))
+})
+
+test('board scales to compact controls without enlarging the login window', () => {
+  const { boardZoom } = require('./policy.cjs')
+  for (const w of [160, 192, 208, 240, 268, 320, 420, 720]) {
+    const zoom = boardZoom(w, 600, false)
+    assert.ok(zoom <= 1 && zoom >= 0.5 && w / zoom >= 320)
+    if (w >= 180) assert.ok(w / boardZoom(w, 550, true) >= 360)
+  }
+  assert.equal(boardZoom(480, 224, false), 0.75)
+  assert.equal(boardZoom(480, 480, false), 1)
+})
+
+// Exercise the actual shell entry points with a controlled Electron boundary.
+// No window, device, network, keychain or user profile is opened.
+function shellFixture(flushStore, voice = false, board = false) {
+  const vm = require('node:vm')
+  const script = require('node:fs').readFileSync(require.resolve('./main.cjs'), 'utf8')
+  const calls = [], timers = new Map()
+  const powerMonitor = new (require('node:events').EventEmitter)()
+  const app = {
+    enableSandbox() {}, setName() {}, requestSingleInstanceLock: () => true,
+    commandLine: { getSwitchValue: () => '', appendSwitch() {} },
+    on() {}, whenReady: () => new Promise(() => {}), quit: () => calls.push('quit')
+  }
+  class LocalControls {
+    constructor() {
+      const wc = new (require('node:events').EventEmitter)()
+      this.webContents = Object.assign(wc, {
+        loadURL: async () => {}, setWindowOpenHandler() {}, send() {},
+        isDestroyed: () => false, close: () => calls.push('controls closed')
+      })
+    }
+    setVisible() {}
+    setBounds() {}
+  }
+  const context = vm.createContext({
+    __dirname, process: { argv: board ? ['--nearpane-board'] : [] }, setImmediate,
+    require: id => id === 'electron' ? { app, powerMonitor, WebContentsView: LocalControls } : id === './package.json' ? {} : require(id),
+    setTimeout(fn, ms) { timers.set(fn, ms); return fn },
+    clearTimeout(fn) { timers.delete(fn) },
+    sessionStub: {
+      isPersistent: () => true, flushStorageData: () => calls.push('storage'),
+      cookies: { flushStore() { calls.push('cookies'); return flushStore() } }
+    },
+    panelStub: { isDestroyed: () => false, destroy: () => calls.push('destroy'),
+      hide() {}, contentView: { removeChildView() {} } },
+    pageStub: { clearDelay() {}, webContents: {
+      isAudioMuted: () => false, setAudioMuted() {},
+      isDestroyed: () => calls.includes('closed'), close: () => calls.push('closed')
+    } }, voice
+  })
+  vm.runInContext(script + '\nstore=sessionStub; root=pageStub; panel=panelStub; micAllowed=voice;', context)
+  return { calls, timers, context, powerMonitor, finish: () => vm.runInContext('finish(); finish(); void 0', context) }
+}
+function powerFixture(voice) {
+  const fixture = shellFixture(async () => {}, voice, true)
+  const run = js => require('node:vm').runInContext(js, fixture.context)
+  run(`
+    let visible = true, muted = false, reloads = 0, frames = []
+    panel.isVisible = () => visible
+    panel.hide = () => { visible = false }
+    root.painted = true
+    root.downloads = {}
+    root.webContents.isAudioMuted = () => muted
+    root.webContents.setAudioMuted = value => { muted = value }
+    createPage = () => { reloads++; root = pageStub }
+    loadHome = () => {}
+    observePower()
+  `)
+  return { ...fixture, run, emit: event => fixture.powerMonitor.emit(event) }
+}
+
+test('sleep and lock must both clear before playback or conversation access resumes', () => {
+  for (const order of [['lock-screen', 'suspend', 'unlock-screen', 'resume'],
+                       ['suspend', 'lock-screen', 'resume', 'unlock-screen']]) {
+    const { run, emit, calls } = powerFixture(false)
+    emit(order[0]); emit(order[1])
+    assert.equal(run('muted'), true)
+    assert.equal(!!run('isActiveChat(pageStub.webContents)'), false)
+    emit(order[2]); emit(order[2])
+    run('panelShown()')
+    assert.equal(run('muted'), true)
+    emit(order[3])
+    assert.equal(run('muted'), false)
+    assert.equal(run('isActiveChat(pageStub.webContents)'), true)
+    assert.equal(run('reloads'), 0)
+    assert.ok(!calls.includes('closed'))
+  }
+})
+test('a granted page is closed once, never recreated while locked or after hiding', () => {
+  for (const hide of [true, false]) {
+    const { run, emit, calls } = powerFixture(true)
+    emit('lock-screen'); emit('suspend'); emit('resume')
+    assert.equal(run('reloads'), 0)
+    assert.equal(run('micAllowed'), false)
+    run("command('board 10 10 180 320')")
+    assert.equal(run('reloads'), 0)
+    run('show = frame => frames.push(frame.width)')
+    if (hide) run("command('hide')")
+    emit('unlock-screen'); emit('unlock-screen')
+    assert.equal(run('reloads'), hide ? 0 : 1)
+    assert.equal(run('frames.join()'), hide ? '' : '180')
+    assert.equal(calls.filter(x => x === 'closed').length, 1)
+  }
+})
+
+const turn = () => new Promise(resolve => setImmediate(resolve))
+
+test('quit waits for durable session flush and tears down once', async () => {
+  let complete
+  const fixture = shellFixture(() => new Promise(resolve => { complete = resolve }))
+  fixture.finish()
+  await turn()
+  assert.deepEqual(fixture.calls, ['storage', 'cookies'])
+  complete()
+  await turn()
+  assert.deepEqual(fixture.calls, ['storage', 'cookies', 'closed', 'destroy', 'quit'])
+  assert.equal(fixture.timers.size, 0)
+})
+test('a stuck cookie flush cannot keep recording or hold the helper open', async () => {
+  let complete
+  const fixture = shellFixture(() => new Promise(resolve => { complete = resolve }), true)
+  fixture.finish()
+  await turn()
+  assert.ok(fixture.calls.includes('closed'), 'capture document still open')
+  assert.equal(fixture.timers.size, 1)
+  for (const [expire, ms] of fixture.timers) {
+    assert.ok(ms > 0 && ms <= 3000)
+    expire()
+  }
+  await turn()
+  assert.equal(fixture.calls.at(-1), 'quit')
+  complete()
+  await turn()
+  assert.equal(fixture.calls.filter(x => x === 'quit').length, 1)
+})
+test('a closing partition that throws synchronously still allows normal quit', async () => {
+  const fixture = shellFixture(() => { throw new Error('closing') })
+  fixture.finish()
+  await turn()
+  assert.equal(fixture.calls.at(-1), 'quit')
+  assert.equal(fixture.timers.size, 0)
+})
+
+// Only exercise a download already admitted by the existing gesture and origin
+// policy. No file, conversation or persistent browser state is involved.
+function downloadFixture() {
+  const { context, timers } = shellFixture(() => Promise.resolve())
+  const run = script => require('node:vm').runInContext(script, context)
+  const seen = []
+  context.visible = true
+  context.panelStub.isVisible = () => context.visible
+  context.pageStub.painted = true
+  context.pageStub.downloads = {}
+  context.record = value => seen.push(value)
+  run('render = () => record(message)')
+  function start() {
+    const item = new (require('node:events').EventEmitter)()
+    context.item = item
+    run('watchDownload(item, root.webContents)')
+    return item
+  }
+  return { start, seen, timers, hide() { context.visible = false },
+    show() { context.visible = true; run('panelShown()') },
+    navigate() { context.pageStub.downloads = {} },
+    login() { context.pageStub.login = true } }
+}
+
+test('a hidden download reports on return once, with no timer or controls while hidden', () => {
+  for (const [state, expected] of [['completed', '附件已保存'], ['interrupted', '附件下载中断，请重新下载。']]) {
+    const f = downloadFixture()
+    const file = f.start()
+    f.hide()
+    file.emit('done', null, state)
+    assert.deepEqual(f.seen, [])
+    assert.equal(f.timers.size, 0)
+    f.show()
+    f.show()
+    assert.deepEqual(f.seen, [expected])
+    assert.equal(f.timers.size, 1)
+  }
+})
+
+test('old download results never cross a document change, sign-in, or user cancellation', () => {
+  for (const end of ['navigate', 'login', 'cancel']) {
+    const f = downloadFixture()
+    const file = f.start()
+    f.hide()
+    if (end !== 'cancel') f[end]()
+    file.emit('done', null, end === 'cancel' ? 'cancelled' : 'completed')
+    f.show()
+    assert.deepEqual(f.seen, [])
+  }
+})
+
+test('a later success does not mask a hidden interruption', () => {
+  const f = downloadFixture()
+  const first = f.start(), second = f.start()
+  f.hide()
+  first.emit('done', null, 'interrupted')
+  second.emit('done', null, 'completed')
+  f.show()
+  assert.deepEqual(f.seen, ['附件下载中断，请重新下载。'])
+})
+
+test('a resumed transfer survives a stale interruption and a confirmed interruption is cancelled once', async () => {
+  for (const resumes of [false, true]) {
+    const f = downloadFixture(), item = f.start()
+    let cancelled = 0
+    item.getState = () => resumes ? 'progressing' : 'interrupted'
+    item.cancel = () => { cancelled++; item.emit('done', null, 'cancelled') }
+    f.hide()
+    item.emit('updated', null, 'interrupted')
+    item.emit('updated', null, 'interrupted')
+    await turn()
+    assert.equal(cancelled, resumes ? 0 : 1)
+    if (resumes) item.emit('done', null, 'completed')
+    assert.deepEqual(f.seen, [])
+    f.show()
+    assert.deepEqual(f.seen, [resumes ? '附件已保存' : '附件下载中断，请重新下载。'])
+  }
+})
+
+test('visible results stay immediate and a queued result is dropped on navigation', () => {
+  const f = downloadFixture()
+  f.start().emit('done', null, 'completed')
+  assert.deepEqual(f.seen, ['附件已保存'])
+  const second = f.start()
+  f.hide()
+  second.emit('done', null, 'interrupted')
+  f.navigate()
+  f.show()
+  assert.deepEqual(f.seen, ['附件已保存'])
+})
+
+test('collapse retires only the local status renderer and resumes the existing login or error page', () => {
+  for (const state of [{ login: {}, hint: '登录' }, { paintingError: true, hint: '请重试' }, { slow: '正在加载' }]) {
+    const { context, timers, calls } = shellFixture(() => Promise.resolve(), false, true)
+    const run = code => require('node:vm').runInContext(code, context)
+    let visible = true
+    Object.assign(context.panelStub, {
+      setTitle() {}, isVisible: () => visible, hide() { visible = false },
+      getContentSize: () => [240, 510]
+    })
+    context.panelStub.contentView.addChildView = () => {}
+    Object.assign(context.pageStub, state, { painted: !state.paintingError, downloads: {}, setBounds() {}, setVisible() {} })
+    Object.assign(context.pageStub.webContents, { getZoomFactor: () => 1, setZoomFactor() {} })
+    const initial = run('render(); controls')
+    assert.ok(initial)
+    run("command('hide')")
+    visible = true
+    run('panelShown()')
+    assert.equal(run('controls'), initial)
+    assert.equal(timers.size, 0)
+    run("command('hide'); render(); layout()")
+    assert.equal(timers.size, 1)
+    const [release, delay] = timers.entries().next().value
+    assert.equal(delay, 1200)
+    release()
+    initial.webContents.emit('did-finish-load')
+    assert.equal(run('render(); controls'), undefined)
+    assert.deepEqual(calls, ['controls closed'])
+    visible = true
+    run('panelShown()')
+    assert.equal(run('root'), context.pageStub)
+    assert.ok(run('controls') && run('controls') !== initial)
+    assert.equal(timers.size, 0)
+    // An already visible panel may get a board command without a show event.
+    run("command('hide')")
+    visible = true
+    context.panelStub.isMinimized = () => false
+    run("refit = () => {}; show()")
+    assert.equal(run('controlsParked'), false)
+    assert.equal(run('root'), context.pageStub)
+    assert.equal(timers.size, 0)
+  }
+})
+
+test('status button keeps each press bound to its original action', () => {
+  const events = {}, clicks = []
+  const button = { dataset: {}, addEventListener: (name, fn) => { events[name] = fn } }
+  const ipcRenderer = {
+    on: (name, fn) => { events[name] = fn },
+    send: (...args) => clicks.push(args)
+  }
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('./controls.cjs'), 'utf8'), {
+    require: () => ({ ipcRenderer }),
+    window: { addEventListener: (_, fn) => fn() },
+    document: {
+      body: { classList: { toggle() {} } }, querySelector: () => ({}),
+      getElementById: id => id === 'return' ? button : {}
+    }
+  })
+  const show = (action, revision) => events['dot-status']({}, '状态', '操作', false, action, true, false, revision)
+  for (const event of ['pointerdown', 'keydown']) {
+    clicks.length = 0
+    show('dismiss', 1)
+    events[event]?.({button: 0, key: ' '})
+    show('revoke', 2)
+    events.click()
+    assert.equal(clicks.length, 0)
+    events[event]?.({button: 0, key: ' '})
+    show('revoke', 2)
+    events.click()
+    assert.deepEqual(clicks, [['dot-return', 'revoke', 2]])
+    events[event]?.({button: 0, key: ' '})
+    show('revoke', 3)
+    events.click()
+    assert.equal(clicks.length, 1)
+  }
+  // A fresh assistive action without a pointer gesture still works.
+  events.click()
+  assert.deepEqual(clicks.at(-1), ['dot-return', 'revoke', 3])
+})
+
+test('a crashed local status strip is replaced once without reopening the website', () => {
+  const { context, calls } = shellFixture(() => Promise.resolve(), true, true)
+  const run = code => require('node:vm').runInContext(code, context)
+  Object.assign(context.panelStub, {
+    setTitle() {}, isVisible: () => true, getContentSize: () => [240, 510]
+  })
+  context.panelStub.contentView.addChildView = () => {}
+  Object.assign(context.pageStub, { painted: true, downloads: {}, setBounds() {}, setVisible() {} })
+  Object.assign(context.pageStub.webContents, { getZoomFactor: () => 1, setZoomFactor() {} })
+  const first = run('render(); controls')
+  const revision = run('actionRevision')
+  first.webContents.emit('render-process-gone', {}, { reason: 'crashed' })
+  const second = run('controls')
+  assert.ok(second && second !== first)
+  assert.ok(run('actionRevision') > revision)
+  first.webContents.emit('destroyed')
+  assert.equal(run('controls'), second)
+  assert.equal(run('root'), context.pageStub)
+  assert.equal(run('micAllowed'), true)
+  // No infinite respawn if the replacement cannot start.
+  second.webContents.emit('render-process-gone', {}, { reason: 'launch-failed' })
+  assert.equal(run('controls'), undefined)
+  assert.deepEqual(calls, ['controls closed', 'controls closed'])
+  run("micAllowed = false; root.hint = '登录'; concealed(true); panelShown()")
+  assert.ok(run('controls'))
+})

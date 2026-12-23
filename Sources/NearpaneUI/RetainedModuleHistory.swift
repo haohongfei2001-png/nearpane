@@ -90,7 +90,7 @@ private struct RetainedWritingHistory: View {
                 if incomplete {
                     Text("部分记录暂时无法读取。").font(.caption).foregroundStyle(.secondary)
                 }
-                RetainedTextReader(text: text, tasks: tasks)
+                RetainedTextReader(text: text, tasks: tasks, pasteboard: modules.workbenchPasteboard)
             } else if failed {
                 ContentUnavailableView {
                     Label("暂时无法读取资料", systemImage: "doc.questionmark")
@@ -130,6 +130,8 @@ private struct RetainedWritingHistory: View {
 private struct RetainedTextReader: View {
     let text: String
     let tasks: Bool
+    let pasteboard: NSPasteboard
+    @HistoryState private var copied = false
     @HistoryState private var query = ""
     @HistoryState private var matches: [NSRange] = []
     @HistoryState private var current = 0
@@ -159,11 +161,18 @@ private struct RetainedTextReader: View {
                     }
                 }
                 Spacer()
-                Button("复制全文") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(text, forType: .string)
+                Button(copied ? "已复制" : "复制全文") {
+                    guard !text.isEmpty else { return }
+                    pasteboard.clearContents()
+                    copied = pasteboard.setString(text, forType: .string)
                 }
+                .disabled(text.isEmpty)
                 .accessibilityIdentifier("history-copy")
+                .task(id: copied) {
+                    guard copied else { return }
+                    do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
+                    copied = false
+                }
             }
             RetainedTextView(text: text, match: matches.indices.contains(current) ? matches[current] : nil)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))

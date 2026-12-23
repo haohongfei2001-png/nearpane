@@ -8,6 +8,10 @@ private typealias TaskBoardState<Value> = State<Value>
 /// per-surface history lets a group of tasks survive a trip to another board
 /// without retaining an editor for every item in a long list.
 @MainActor final class TaskBoardSession {
+    // Drafts are private to this display, never written into the notebook until submission.
+    var draft = ""
+    let composer = NativeSearchField.Reference()
+    var isComposing: Bool { (composer.field?.currentEditor() as? NSTextView)?.hasMarkedText() == true }
     var showsCompleted = false
     var scrollID: UUID?
     private var recent: [(id: UUID, session: NotebookTextEditor.Session)] = []
@@ -35,12 +39,15 @@ struct TaskBoardCard: View {
     let notebook: SidebarNotebook
     @TaskBoardState private var session: TaskBoardSession
     @TaskBoardState private var addedTaskID: UUID?
+    @TaskBoardState private var addRevision = 0
     @TaskBoardState private var showsCompleted: Bool
     @TaskBoardState private var scrollID: UUID?
+    @TaskBoardState private var draft: String
 
     init(notebook: SidebarNotebook, session: TaskBoardSession = TaskBoardSession()) {
         self.notebook = notebook
         _session = State(initialValue: session)
+        _draft = State(initialValue: session.draft)
         _showsCompleted = State(initialValue: session.showsCompleted)
     }
 
@@ -48,8 +55,10 @@ struct TaskBoardCard: View {
         GeometryReader { bounds in
             // Preserve a complete 28 pt task and the add/undo controls even
             // in the smallest work area. Trim empty paper before content.
-            board.padding(.horizontal, 17)
-                .padding(.vertical, max(0, min(12, (bounds.size.height - 60) / 2)))
+            let margin = max(0, (bounds.size.height - 70) / 2)
+            board.padding(.horizontal, 13)
+                .padding(.top, min(5, margin))
+                .padding(.bottom, min(9, margin))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityElement(children: .contain)
@@ -57,28 +66,42 @@ struct TaskBoardCard: View {
         .background(TaskUndoContext(history: notebook.taskRecovery))
         .onAppear { _ = notebook.activate(asynchronously: true) }
         .onDisappear {
+            session.draft = draft
             session.showsCompleted = showsCompleted
             session.scrollID = scrollID
             session.discardMissing(in: notebook)
         }
     }
 
-    // The empty board changes only the existing add action, not its paper
-    // or its controls. The label contracts when the first draft appears.
+    private func submitDraft() {
+        guard !session.isComposing else { return }
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let id = notebook.appendTaskBlock(body: text, asynchronously: true) else { return }
+        // Reveal the accepted row without issuing the empty-row focus request.
+        // The user can keep typing the next task in this same composer.
+        addedTaskID = nil
+        scrollID = id
+        draft = ""
+        session.draft = ""
+        // Clear the live native editor in the same turn, before the next key.
+        session.composer.field?.currentEditor()?.string = ""
+        session.composer.field?.stringValue = ""
+        showsCompleted = false
+    }
+
     private var board: some View {
         let current = notebook.currentTasks
         let completed = notebook.completedTasks
-        let isEmpty = current.isEmpty && completed.isEmpty
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 2) {
             if notebook.readable {
                 GeometryReader { geometry in
                     ScrollViewReader { reader in
                         ScrollView {
-                            LazyVStack(alignment: .leading, spacing: 6) {
+                            LazyVStack(alignment: .leading, spacing: 0) {
                                 ForEach(current) { task in
                                     TaskBoardRow(notebook: notebook, task: task, width: geometry.size.width,
-                                        focusRequest: addedTaskID == task.id ? 1 : 0,
-                                        onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } },
+                                        focusRequest: addedTaskID == task.id ? addRevision : 0,
+                                        onFocusRequestFinished: { if addedTaskID == task.id { addedTaskID = nil } },
                                         editorSession: session.editor(for: task.id))
                                         .id(task.id)
                                 }
@@ -121,29 +144,30 @@ struct TaskBoardCard: View {
                         }
                     }
                 }
-                HStack {
-                    Spacer(minLength: 0)
-                    TaskRecoveryNotice(notebook: notebook)
+                HStack(spacing: 6) {
                     Button {
-                        NotebookTextEditor.finishMarkedText()
-                        addedTaskID = notebook.appendTaskBlock(asynchronously: true)
+                        guard !session.isComposing else { return }
+                        NotebookTextEditor.finishMarkedText { $0.hasPrefix("task-board-editor-") }
+                        if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            addedTaskID = notebook.appendTaskBlock(asynchronously: true)
+                            if addedTaskID != nil { addRevision &+= 1 }
+                        } else { submitDraft() }
                     } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "plus").font(.system(size: 13, weight: .medium))
-                            if isEmpty {
-                                Text("添加待办").font(.callout.weight(.medium)).lineLimit(1)
-                            }
-                        }
-                        .padding(.horizontal, isEmpty ? 9 : 0)
-                        .frame(minWidth: 28, minHeight: 28)
-                        .background {
-                            if isEmpty { Capsule().fill(.primary.opacity(0.08)) }
-                        }
-                        .contentShape(Rectangle())
+                        Image(systemName: draft.isEmpty ? "plus" : "arrow.up.circle.fill")
+                            .font(.system(size: draft.isEmpty ? 14 : 18, weight: .medium))
+                            .foregroundStyle(draft.isEmpty ? Color.secondary : .accentColor)
+                            .frame(width: 24, height: 28).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("添加待办")
                     .accessibilityIdentifier("task-board-add")
+                    NativeSearchField(text: Binding(get: { draft }, set: { value in
+                        draft = value
+                        session.draft = value
+                    }), prompt: "添加待办", identifier: "task-board-draft",
+                        reference: session.composer, onSubmit: submitDraft)
+                        .frame(height: 20)
+                    TaskRecoveryNotice(notebook: notebook)
                 }
                 if notebook.issue != nil { NotebookSaveStatus(notebook: notebook) }
             } else {
@@ -158,19 +182,23 @@ struct TaskBoardRow: View {
     let task: SidebarNotebook.Record
     let width: Double
     var isSidebar = true
+    var compact = false
     var completedOnly = false
     var focusRequest = 0
-    var onFocusAcquired: () -> Void = {}
+    var onFocusRequestFinished: () -> Void = {}
     var onFocusChanged: (Bool) -> Void = { _ in }
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityEnabled) private var accessibilityEnabled
+    @TaskBoardState private var hover = false
     @TaskBoardState var editorSession = NotebookTextEditor.Session()
 
     var body: some View {
         let editorWidth = max(1, width - 60)
-        let layout = SidebarNotebook.taskRowLayout(task.body, width: editorWidth, isSidebar: isSidebar)
+        let layout = SidebarNotebook.taskRowLayout(task.body, width: editorWidth, isSidebar: isSidebar, compact: compact)
         HStack(alignment: .top, spacing: 6) {
-            NativeActionButton(symbol: task.isCompleted ? "checkmark.circle" : "circle",
+            NativeActionButton(symbol: task.isCompleted ? "checkmark.circle.fill" : "circle",
                 label: task.isCompleted ? "取消完成" : "完成待办",
-                identifier: "task-board-toggle-" + task.id.uuidString,
+                identifier: "task-board-toggle-" + task.id.uuidString, symbolSize: isSidebar ? 17 : 18,
                 windowAction: toggleCompletion)
                 .frame(width: 24, height: 28)
                 .disabled(task.isEmpty)
@@ -180,20 +208,19 @@ struct TaskBoardRow: View {
                 identifier: "task-board-editor-" + task.id.uuidString,
                 accessibilityHelp: isSidebar ? nil : (task.localDayKey ?? "日期不详"),
                 isSidebarEditor: isSidebar,
-                fontSize: 13, lineSpacing: 1,
+                fontSize: SidebarNotebook.taskFontSize(width: editorWidth, isSidebar: isSidebar, compact: compact), lineSpacing: 1,
                 foreground: task.isCompleted && !completedOnly ? SidebarTextColor.secondary : SidebarTextColor.primary,
                 focusRequest: focusRequest,
-                onFocusChanged: { [onFocusAcquired, onFocusChanged] editing in
-                    if editing { onFocusAcquired() }
-                    onFocusChanged(editing)
-                },
+                onFocusRequestFinished: onFocusRequestFinished,
+                onFocusChanged: onFocusChanged,
                 onEndTaskEditing: { [notebook, id = task.id, onFocusChanged] in
                     notebook.endTaskEditing(id)
                     onFocusChanged(false)
                 },
                 revision: notebook.taskRevision, session: editorSession,
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
-                .frame(height: layout.height)
+                .frame(height: layout.height, alignment: .top)
+                .offset(y: isSidebar ? 2 : 0)
             NativeActionButton(symbol: "trash", label: "删除待办",
                 identifier: "task-board-delete-" + task.id.uuidString, symbolSize: 12,
                 windowAction: { window in
@@ -207,6 +234,15 @@ struct TaskBoardRow: View {
                     return notebook.taskRecovery.delete(task.id)
                 })
                 .frame(width: 24, height: 28)
+                .opacity(hover || accessibilityEnabled || contrast == .increased ? 1 : 0)
+                .allowsHitTesting(hover || accessibilityEnabled || contrast == .increased)
+        }
+        .padding(.vertical, isSidebar ? 7 : compact ? 6 : 12)
+        .contentShape(Rectangle())
+        .onHover { hover = $0 }
+        .overlay(alignment: .bottom) {
+            Divider().opacity(0.36).padding(.horizontal, isSidebar ? 3 : 0)
+                .allowsHitTesting(false)
         }
         .overlay(alignment: .bottomTrailing) {
             if layout.overflows && !task.isEmpty {

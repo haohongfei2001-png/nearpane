@@ -16,6 +16,7 @@ public final class HostSession {
 
     public func panelPresentationSettings(on display: String) -> DisplaySettings {
         var settings = (configuration.displays[display] ?? .init()).applyingWorkbenchVisualPolicy()
+        if isPublicRelease && configurationProtected { settings.fullscreenTools.enabled = false }
         if let preview = glassPreviews[display] { settings.glass = preview }
         if let height = notebookHeightPreviews[display] { settings.notebookHeight = height }
         return settings
@@ -88,9 +89,8 @@ public final class HostSession {
         let registry = ModuleRegistry(bus: bus, diagnostics: diagnostics,
             defaultEnabled: publicRelease ? PublicReleasePreset.initiallyEnabled : nil,
             mayStart: { id in
-                // The notebook is embedded in the Host and never passes through
-                // the downloadable-module installation/signature gate.
-                if publicRelease && [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(id) { return true }
+                // Embedded tools have no separately downloadable package.
+                if publicRelease && PublicReleasePreset.hostModuleIDs.contains(id) && !PublicReleasePreset.moduleIDs.contains(id) { return true }
                 return await moduleMayStart(id)
             })
         let permissions = MockPermissionBroker()
@@ -113,6 +113,7 @@ public final class HostSession {
         for manifest in manifests {
             // The optional lyrics module is never represented by synthetic content.
             guard manifest.id != BuiltinCatalog.lyrics || coreFactories[manifest.id] != nil else { continue }
+            if publicRelease && manifest.id == BuiltinCatalog.voice && coreFactories[manifest.id] == nil { continue }
             // Static catalog registration failures are programmer errors caught by the catalog tests.
             do {
                 try registry.register(manifest) {
@@ -136,11 +137,23 @@ public final class HostSession {
             configuration = loaded
             configuration.displays = configuration.displays.mapValues { $0.applyingWorkbenchVisualPolicy() }
             clockNeedsAttention = store.clockNeedsAttention
-            configurationProtected = false
+            configurationProtected = isPublicRelease && store.activeConfigurationMissing
         } catch {
             guard starting == refreshGeneration, !Task.isCancelled else { return }
             configuration = HostConfiguration()
+            clockNeedsAttention = false
             configurationProtected = true
+        }
+        if configurationProtected {
+            if isPublicRelease {
+                // A read failure is not first launch. An empty preference list
+                // would opt this existing profile back into the install preset.
+                configuration.modules = registry.manifests.map { ModulePreference(id: $0.id, enabled: false) }
+                configuration.candidateTrayConnected = false
+                configuration.showsMenuBarIcon = false
+                configuration.overviewShortcut = .off
+                configuration.showsWindowThumbnails = false
+            }
             diagnostics.record(.configurationReadFailed)
         }
         pendingModulePreferences = nil
@@ -197,6 +210,14 @@ public final class HostSession {
             // admit a write. Enqueuing such a preference would leave every
             // subsequent normal quit retrying a deliberately read-only store.
             switch action {
+            case .setEnabled(_, false) where isPublicRelease:
+                let result = await router.route(action, userInitiated: true)
+                if result == .accepted {
+                    configuration.modules = registry.preferences
+                    presentationChanged?()
+                }
+                lastAction = result
+                return result
             case .setEnabled, .setPinned, .move:
                 lastAction = .rejected(.configurationWriteFailed)
                 return .rejected(.configurationWriteFailed)
@@ -320,10 +341,10 @@ public final class HostSession {
     /// control therefore observes the first successful write, and a failed write
     /// cannot publish a configuration that never reached disk.
     @discardableResult private func persistSettings(updatePresentation: Bool = true, clockOnly: Bool = false,
-        forceWrite: Bool = false,
         change: @escaping @MainActor (inout HostConfiguration) -> Void,
         committed: @escaping @MainActor (HostConfiguration, HostConfiguration) -> Void = { _, _ in }) async -> Bool {
-        guard isRunning, !configurationProtected else { return false }
+        // A standalone clock edit cannot replace the missing main document.
+        guard isRunning, !configurationProtected || (clockOnly && store.activeConfigurationMissing) else { return false }
         let previous = configurationSave
         configurationSaveRevision += 1
         let revision = configurationSaveRevision
@@ -343,7 +364,7 @@ public final class HostSession {
                 var current = modulesToSave.makeIterator()
                 next.modules = next.modules.compactMap { inactive.contains($0.id) ? $0 : current.next() } + Array(current)
             }
-            if next == old, !forceWrite, !(clockOnly && clockNeedsAttention) {
+            if next == old, !(clockOnly && clockNeedsAttention) {
                 if let modulesToSave, pendingModulePreferences == modulesToSave {
                     pendingModulePreferences = nil
                     if modulePreferencesSaveFailed { configurationSaveFailed = false }
@@ -385,12 +406,14 @@ public final class HostSession {
             _ = await task.value
             if revision == configurationSaveRevision { configurationSave = nil }
         }
-        let needsRetry = configurationSaveFailed || pendingModulePreferences != nil || unsavedWorkspacePreferences != nil
+        // A rejected setting never became live. Only retained edits need a
+        // write before quit, even if the UI still shows a previous failure.
+        let needsRetry = pendingModulePreferences != nil || unsavedWorkspacePreferences != nil
         guard retryFailed, needsRetry else { return !needsRetry }
         // Retry once through the same ordered writer. Form the snapshot when
         // that writer reaches us, including retained runtime module choices and
         // the latest workspace draft; never replace them with an older snapshot.
-        guard await persistSettings(updatePresentation: false, forceWrite: true, change: { [self] next in
+        guard await persistSettings(updatePresentation: false, change: { [self] next in
             if let draft = unsavedWorkspacePreferences { next.workspaces = draft }
         }, committed: { [weak self] _, saved in
             if self?.unsavedWorkspacePreferences == saved.workspaces { self?.unsavedWorkspacePreferences = nil }
@@ -405,7 +428,7 @@ public final class HostSession {
         repeat {
             guard await finishConfigurationSaving(retryFailed: true) else { return false }
         } while configurationSave != nil
-        guard !configurationSaveFailed, pendingModulePreferences == nil, unsavedWorkspacePreferences == nil,
+        guard pendingModulePreferences == nil, unsavedWorkspacePreferences == nil,
               shouldStop() else { return false }
         stop()
         return true
@@ -609,6 +632,15 @@ public final class HostSession {
         guard !configurationProtected else { return }
         do { try await store.save(configuration); configurationSaveFailed = false }
         catch { configurationSaveFailed = true; diagnostics.record(.configurationWriteFailed) }
+    }
+
+    /// Runtime changes precede the asynchronous write. A protected profile can
+    /// even stop a module for this session without changing its saved settings.
+    public func hasSavedModuleState(_ id: String, enabled: Bool) -> Bool {
+        guard isRunning, !configurationProtected, !configurationSaveFailed,
+              pendingModulePreferences == nil, registry.states[id] != .enabling else { return false }
+        return registry.preferences.first { $0.id == id }?.enabled == enabled
+            && configuration.modules.first { $0.id == id }?.enabled == enabled
     }
 
     private func persistModulePreferences() async -> Bool {

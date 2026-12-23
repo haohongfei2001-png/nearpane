@@ -11,15 +11,6 @@ struct ScreenshotArchiveEntry: Identifiable, Equatable {
     var id: UUID { record.id }
     var date: Date { record.image.capturedAt ?? record.image.firstSeenAt }
 
-    var visibility: String {
-        switch record.visibility {
-        case .visible: "在托盘中"
-        case .removed: "已移出托盘"
-        case .archived: "已归档"
-        case .swallowed: "已离开托盘"
-        }
-    }
-
     init(_ row: QueueHistoryRecord, policy: ReceiptPolicy, mode: StoreMode) {
         record = row.record
         switch row.attachmentState {
@@ -32,7 +23,7 @@ struct ScreenshotArchiveEntry: Identifiable, Equatable {
         case .handedOff: attachment = "已交给草稿，请在草稿中查看。"
         case .originalCardFailed: attachment = "原草稿中的附件显示失败"
         case .confirmedFailure: attachment = "附加失败"
-        case .notAttached: attachment = "未附加"
+        case .notAttached: attachment = nil
         case .attached:
             if let op = row.operation, let receipt = row.receipt,
                record.status == .used, record.activeOperationID == op.id,
@@ -40,7 +31,7 @@ struct ScreenshotArchiveEntry: Identifiable, Equatable {
                op.assetID == record.id, receipt.attempt == op.attempt, receipt.target == op.target,
                receipt.assetSHA256 == record.image.sha256,
                policy.allowsConsumption(receipt: receipt, asset: record.image, mode: mode) {
-                attachment = "已附加到草稿"
+                attachment = nil
             } else {
                 attachment = "结果待核对"
             }
@@ -89,8 +80,8 @@ struct ScreenshotArchivePage {
     }
 }
 
-/// Keep the history usable while giving the selected screenshot the remaining
-/// width. A compact detail covers the retained list instead of rebuilding it.
+/// Preserve the grid in place beneath the reader. Only add a filmstrip if
+/// there is room for the entire standard reader and a usable thumbnail rail.
 struct ScreenshotArchiveLayout {
     static let paneSpacing: CGFloat = 12
     static let dividerWidth: CGFloat = 1
@@ -102,9 +93,9 @@ struct ScreenshotArchiveLayout {
 
     init(width: CGFloat, showingDetail: Bool) {
         let width = max(0, width)
-        showsDivider = showingDetail && width >= 600
+        showsDivider = showingDetail && width >= 900
         showsLibrary = !showingDetail || showsDivider
-        libraryWidth = showsDivider ? min(360, floor(width * 0.32)) : width
+        libraryWidth = showsDivider ? min(272, floor(width * 0.23)) : width
         detailWidth = showingDetail ? (showsDivider ? width - libraryWidth - Self.splitSpacing : width) : 0
     }
 }
@@ -156,23 +147,27 @@ actor ScreenshotArchiveMedia {
         }
     }
 
-    private static func openOriginal(_ image: ImportedAsset, root: URL) -> Int32? {
+    // A missing or replaced leaf is definitive only inside a trusted directory.
+    // An unavailable directory or transient I/O failure must not prune a draft.
+    private static func openOriginal(_ image: ImportedAsset, root: URL) throws -> Int32? {
         guard image.byteCount > 0, image.byteCount <= ScreenshotImportLimits.bytes,
               !image.fileName.isEmpty, image.fileName != ".", image.fileName != "..",
               !image.fileName.contains("/"), !image.fileName.utf8.contains(0) else { return nil }
         let directoryFlags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
         let rootFD = open(root.path, directoryFlags)
-        guard rootFD >= 0 else { return nil }
+        guard rootFD >= 0 else { throw CocoaError(.fileReadUnknown) }
         defer { close(rootFD) }
         let mediaFD = openat(rootFD, "media", directoryFlags)
-        guard mediaFD >= 0 else { return nil }
+        guard mediaFD >= 0 else { throw CocoaError(.fileReadUnknown) }
         defer { close(mediaFD) }
         let file = openat(mediaFD, image.fileName, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
-        return file >= 0 ? file : nil
+        if file >= 0 { return file }
+        if errno == ENOENT || errno == ELOOP { return nil }
+        throw CocoaError(.fileReadUnknown)
     }
 
     private static func readOriginalBytes(_ image: ImportedAsset, root: URL) -> Data? {
-        readVerifiedOriginal(image, root: root)?.bytes
+        try? readVerifiedOriginal(image, root: root)?.bytes
     }
 
     /// Bind a cached URL to the exact descriptor whose bytes passed SHA-256.
@@ -185,7 +180,7 @@ actor ScreenshotArchiveMedia {
         var url: URL { root.appendingPathComponent("media", isDirectory: true).appendingPathComponent(image.fileName) }
 
         var isCurrent: Bool {
-            guard let fd = ScreenshotArchiveMedia.openOriginal(image, root: root) else { return false }
+            guard let fd = try? ScreenshotArchiveMedia.openOriginal(image, root: root) else { return false }
             defer { close(fd) }
             var info = stat()
             return fstat(fd, &info) == 0 && info.st_mode & S_IFMT == S_IFREG
@@ -194,12 +189,18 @@ actor ScreenshotArchiveMedia {
     }
 
     func dragOriginal(_ image: ImportedAsset, root: URL) async -> DragOriginal? {
-        guard !Task.isCancelled else { return nil }
+        try? await checkedOriginal(image, root: root)
+    }
+
+    func checkedOriginal(_ image: ImportedAsset, root: URL) async throws -> DragOriginal? {
+        try Task.checkCancellation()
         let reading = Task.detached(priority: .userInitiated) {
-            Self.readVerifiedOriginal(image, root: root)?.stamp
+            try Self.readVerifiedOriginal(image, root: root)?.stamp
         }
-        return await withTaskCancellationHandler {
-            guard let verified = await reading.value, !Task.isCancelled else { return nil }
+        return try await withTaskCancellationHandler {
+            let result = try await reading.value
+            try Task.checkCancellation()
+            guard let verified = result else { return nil }
             return DragOriginal(root: root, image: image, verified: verified)
         } onCancel: {
             reading.cancel()
@@ -209,22 +210,23 @@ actor ScreenshotArchiveMedia {
     /// Only an actual deletion overlapping a live export needs an open
     /// descriptor. A rename to Trash must not invalidate the recipient.
     func holdOriginal(_ image: ImportedAsset, root: URL) -> FileHandle? {
-        guard let fd = Self.openOriginal(image, root: root) else { return nil }
+        guard let fd = try? Self.openOriginal(image, root: root) else { return nil }
         return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
     }
 
-    private static func readVerifiedOriginal(_ image: ImportedAsset, root: URL) -> (bytes: Data, stamp: TrayFileFingerprint)? {
-        guard !Task.isCancelled, let file = openOriginal(image, root: root) else { return nil }
-        return verify(image, handle: FileHandle(fileDescriptor: file, closeOnDealloc: true))
+    private static func readVerifiedOriginal(_ image: ImportedAsset, root: URL) throws -> (bytes: Data, stamp: TrayFileFingerprint)? {
+        guard !Task.isCancelled, let file = try openOriginal(image, root: root) else { return nil }
+        return try verify(image, handle: FileHandle(fileDescriptor: file, closeOnDealloc: true))
     }
 
-    private static func verify(_ image: ImportedAsset, handle: FileHandle, held: Bool = false) -> (bytes: Data, stamp: TrayFileFingerprint)? {
+    private static func verify(_ image: ImportedAsset, handle: FileHandle, held: Bool = false) throws -> (bytes: Data, stamp: TrayFileFingerprint)? {
         var info = stat()
-        guard fstat(handle.fileDescriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
-              info.st_size == image.byteCount, (info.st_nlink == 1 || (held && info.st_nlink == 0)),
-              let bytes = try? handle.read(upToCount: Int(info.st_size)),
-              bytes.count == info.st_size,
-              !Task.isCancelled,
+        guard fstat(handle.fileDescriptor, &info) == 0 else { throw CocoaError(.fileReadUnknown) }
+        guard info.st_mode & S_IFMT == S_IFREG, info.st_size == image.byteCount,
+              info.st_nlink == 1 || (held && info.st_nlink == 0) else { return nil }
+        guard let bytes = try handle.read(upToCount: Int(info.st_size)),
+              bytes.count == info.st_size else { throw CocoaError(.fileReadUnknown) }
+        guard !Task.isCancelled,
               SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == image.sha256,
               !Task.isCancelled else { return nil }
         return (bytes, stamp(info))
@@ -249,7 +251,7 @@ actor ScreenshotArchiveMedia {
             let data: Data?
             if let held {
                 do { try held.seek(toOffset: 0) } catch { return nil }
-                data = ScreenshotArchiveMedia.verify(image, handle: held, held: true)?.bytes
+                data = try? ScreenshotArchiveMedia.verify(image, handle: held, held: true)?.bytes
             } else {
                 data = ScreenshotArchiveMedia.readOriginalBytes(image, root: root)
             }
@@ -261,7 +263,7 @@ actor ScreenshotArchiveMedia {
     }
 
     private static func fingerprint(_ image: ImportedAsset, root: URL) -> String? {
-        guard let fd = openOriginal(image, root: root) else { return nil }
+        guard let fd = try? openOriginal(image, root: root) else { return nil }
         defer { close(fd) }
         var info = stat()
         guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG,

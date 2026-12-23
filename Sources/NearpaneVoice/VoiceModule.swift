@@ -4,6 +4,7 @@ import Combine
 import NearpaneCore
 import Observation
 import SaytileKit
+import SaytileVoiceUI
 
 /// A presentation of Saytile's capture state, never an independent recognition state machine.
 enum PanelCaptureVisualState { case paused, standby, recognizing }
@@ -82,12 +83,7 @@ private final class DomainInput: VoiceInput {
         // Do not trigger engine asset installation as a side effect of trying the voice button.
         if VoiceInputRoute.current() == .disconnected { throw AudioFailure.message(VoiceInputRoute.disconnected.label) }
         try await prepareConfiguration()
-        if !configuration.cloudEnabled {
-            let availability = await audio.nearpaneLocalAvailability()
-            guard availability.installed else { throw AudioFailure.message(availability.message) }
-        }
-        try Task.checkCancellation()
-        guard generation == captureGeneration else { throw CancellationError() }
+        try await checkReadiness(configuration, generation: generation)
         audio.completeStartupRecovery()
         await audio.start(requestPermission: requestPermission && !requireExistingPermissions)
     }
@@ -95,10 +91,21 @@ private final class DomainInput: VoiceInput {
         captureGeneration &+= 1
         await audio.pause()
     }
+    private func checkReadiness(_ route: RecognitionConfiguration, generation: UInt64) async throws {
+        if !route.cloudEnabled {
+            let availability = await audio.nearpaneLocalAvailability()
+            guard availability.installed else { throw AudioFailure.message(availability.message) }
+        }
+        try Task.checkCancellation()
+        guard generation == captureGeneration else { throw CancellationError() }
+    }
     func retry(_ id: UUID) async throws {
+        let generation = captureGeneration
         let selected = try profile?.configurationForInput() ?? RecognitionConfiguration()
         await configure(selected)
         let expected = try await VoiceRecognitionProfile.retryConfiguration(selected, for: id, in: recordings)
+        // Old audio may remain local even when new recordings can use the API.
+        try await checkReadiness(expected, generation: generation)
         audio.completeStartupRecovery()
         await audio.retry(recordingID: id, expectedConfiguration: expected)
     }
@@ -150,9 +157,9 @@ public final class VoiceModule: HostModule {
     @ObservationIgnored private var waitingForPanelReads: CheckedContinuation<Void, Never>?
     @ObservationIgnored private var audioRecoveryReady = false
     @ObservationIgnored private var input: (any VoiceInput)?
-    @ObservationIgnored private var intent: UUID?
+    private var intent: UUID?
     @ObservationIgnored private var awaitingFirstPCM = false
-    @ObservationIgnored private var boundaryPause: Task<Void, Never>?
+    private var boundaryPause: Task<Void, Never>?
     typealias ManualInputFactory = (SaytileStore) throws -> NearpaneManualInsertion
     @ObservationIgnored private var makeManualInput: ManualInputFactory?
     @ObservationIgnored private var manualInput: NearpaneManualInsertion?
@@ -165,6 +172,17 @@ public final class VoiceModule: HostModule {
     @ObservationIgnored private var transition: Task<Void, Never>?
     @ObservationIgnored private var updates: Task<Void, Never>?
     @ObservationIgnored private var draftWrite: Task<Bool, Never>?
+    // Only failed autosaves live here. The serial writer is the sole owner of
+    // settlement, so a later edit can clear only its own recording's failure.
+    private var failedDrafts: [UUID: String] = [:]
+    public var pendingDraftCopy: String? {
+        guard !failedDrafts.isEmpty else { return nil }
+        return failedDrafts.sorted { $0.key.uuidString < $1.key.uuidString }
+            .map(\.value).joined(separator: "\n\n")
+    }
+    var draftSaveIssue: String? {
+        failedDrafts.isEmpty ? nil : "语音草稿未保存。请恢复写入后重试。"
+    }
     @ObservationIgnored private var revisionObserver: NSObjectProtocol?
     @ObservationIgnored private var notifiedRefresh: Task<Void, Never>?
     // Observed only in a dedicated acceptance session; text never leaves the domain.
@@ -211,6 +229,55 @@ public final class VoiceModule: HostModule {
     }
     private(set) var control = PanelCapturePresentation(.paused, 0)
     private(set) var rows: [Recording] = []
+    private(set) var boardParagraphs: [BoardParagraph] = []
+    public var isListening: Bool { capture == .speaking || capture == .listening }
+    public var latestPreview: String {
+        guard let last = boardParagraphs.last else { return "点收音键开始说话" }
+        return last.text.isEmpty ? "有录音待重新识别" : String(last.text.suffix(160))
+    }
+
+    // A device can be armed before first PCM or while waiting for a reconnect.
+    // Only isListening permits a live waveform or a recording announcement.
+    public var canPauseFromButtonBoard: Bool {
+        active && intent != nil && !busy && !changingRecognition && boundaryPause == nil
+    }
+
+    var captureStatus: String {
+        switch capture {
+        case .starting: "正在启动收音"
+        case .listening: "待命"
+        case .speaking: "正在识别"
+        case .interrupted: intent == nil ? "暂停" : "收音中断"
+        case .paused: "暂停"
+        }
+    }
+
+    /// A stale context menu can only pause, never restart a later session.
+    public func pauseFromButtonBoard() async {
+        guard canPauseFromButtonBoard else { return }
+        await toggle(requestPermission: false, pauseOnly: true)
+    }
+
+    func copiedParagraph(_ id: Int64?, editing: BoardEntry? = nil, draft: String = "") -> String? {
+        // The rolling timeline may evict the edited recording, or even its entire
+        // paragraph. Hold one stable position, never an unbounded recording list.
+        guard active, let store, let tail = boardParagraphs.last?.last,
+              let key = editing?.paragraphID ?? id ?? boardParagraphs.last?.id else { return nil }
+        let visible = boardParagraphs.first { $0.id == key }
+        guard editing != nil || visible != nil else { return nil }
+        var displayed = visible?.document.displayed ?? [:]
+        if let editing {
+            guard editing.position <= tail else { return nil }
+            displayed[editing.position] = draft
+        }
+        do {
+            return try store.paragraphCopy(paragraphID: key, through: tail, displayed: displayed)
+        } catch {
+            issue = "未能读取完整段落，剪贴板未更改。"
+            return nil
+        }
+    }
+    var archiveLocation = VoiceArchiveLocation()
     private(set) var archiveRevision = 0
     private(set) var archivePlaybackParagraph: Int64?
     private(set) var archivePlaybackIssue: String?
@@ -228,6 +295,18 @@ public final class VoiceModule: HostModule {
             let parent = directory.deletingLastPathComponent()
             if (try? parent.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true {
                 throw CocoaError(.fileReadNoPermission)
+            }
+            // A missing main file with a surviving recovery journal is not an
+            // empty profile. Opening SQLite here could overwrite recoverable data.
+            let database = directory.appendingPathComponent("Saytile.sqlite").path
+            var info = stat()
+            if lstat(database, &info) != 0 {
+                guard errno == ENOENT else { throw CocoaError(.fileReadNoPermission) }
+                for suffix in ["-wal", "-shm", "-journal"] {
+                    guard lstat(database + suffix, &info) != 0, errno == ENOENT else {
+                        throw StoreError.database("语音主库缺失，已保留恢复文件。")
+                    }
+                }
             }
             return try SaytileStore(directory: directory)
         },
@@ -251,6 +330,7 @@ public final class VoiceModule: HostModule {
                 await previous.value
                 guard let self, active, generation == epoch else { return }
                 do { try open() } catch {
+                    active = false
                     issue = "无法打开语音资料库；原有文字已保留。"
                     openingFailed?()
                     return
@@ -258,7 +338,10 @@ public final class VoiceModule: HostModule {
                 await recoverOnOpen(epoch)
             }
         } else {
-            try open()
+            do { try open() } catch {
+                active = false
+                throw error
+            }
             transition = Task { [weak self] in await self?.recoverOnOpen(epoch) }
         }
     }
@@ -324,8 +407,7 @@ public final class VoiceModule: HostModule {
         notifiedRefresh?.cancel(); notifiedRefresh = nil
         let closingGeneration = generation
         let previous = transition, oldInput = input, oldStore = store, writes = draftWrite
-        draftWrite = nil
-        input = nil; store = nil; audioRecoveryReady = false; rows = []; capture = .paused; control = .init(.paused, 0)
+        input = nil; store = nil; audioRecoveryReady = false; rows = []; boardParagraphs = []; capture = .paused; control = .init(.paused, 0)
         busy = false; hasEarlier = false; issue = nil; limit = 60
         transition = Task {
             await previous?.value
@@ -394,7 +476,7 @@ public final class VoiceModule: HostModule {
         return boundaryPause
     }
 
-    func toggle(requestPermission: Bool = true) async {
+    func toggle(requestPermission: Bool = true, pauseOnly: Bool = false) async {
         guard active, !busy, !changingRecognition, boundaryPause == nil else { return }
         stopArchivePlayback()
         busy = true
@@ -402,10 +484,11 @@ public final class VoiceModule: HostModule {
         defer { if generation == epoch { busy = false } }
         await waitForTransition()
         guard active, generation == epoch else { return }
+        if pauseOnly && intent == nil { return }
         issue = nil
         do {
             let device = try currentInput()
-            if capture.isRunning {
+            if pauseOnly || capture.isRunning {
                 if let intent { LocalToolStage.voicePaused.emit(intent) }
                 device.setCaptureIntent(nil)
                 intent = nil
@@ -419,18 +502,28 @@ public final class VoiceModule: HostModule {
                 device.setCaptureIntent(id)
                 LocalToolStage.voiceStarted.emit(id)
                 acceptanceEvent?("userStart")
-                try await device.start(requestPermission: requestPermission)
-                if active, generation == epoch, intent == id, !capture.isRunning { intent = nil; awaitingFirstPCM = false }
+                var failure: Error?
+                do { try await device.start(requestPermission: requestPermission) }
+                catch { failure = error }
+                // A host pause owns the outcome once it has revoked this start.
+                guard active, generation == epoch, intent == id else { return }
+                if failure != nil || !capture.isRunning {
+                    // A failed engine start can still be armed for a device reconnect.
+                    // Disarm it before making playback or a fresh user start available.
+                    if failure != nil || capture == .paused { LocalToolStage.voiceInterrupted.emit(id) }
+                    let message = failure is CancellationError ? nil : (failure?.localizedDescription ?? issue)
+                    intent = nil
+                    awaitingFirstPCM = false
+                    device.setCaptureIntent(nil)
+                    await device.pause()
+                    guard active, generation == epoch else { return }
+                    issue = message
+                }
             }
             guard active, generation == epoch else { return }
             trackRevisions(); await refresh()
         } catch {
-            if generation == epoch {
-                if let intent { LocalToolStage.voiceInterrupted.emit(intent) }
-                intent = nil
-                awaitingFirstPCM = false
-                if !(error is CancellationError) { issue = error.localizedDescription }
-            }
+            if generation == epoch { issue = error.localizedDescription }
         }
     }
 
@@ -471,24 +564,31 @@ public final class VoiceModule: HostModule {
         let epoch = generation
         // A cancelled playback may be one of the jobs the next transition must join.
         let opening = transition
-        await opening?.value
-        try Task.checkCancellation()
-        guard generation == epoch else { throw CancellationError() }
         if !active {
-            // A library visit opens only the saved text database. It never creates
-            // an audio controller, starts recovery, or enables microphone capture.
+            // Even a passive visit takes the store's exclusive lease. Reserve
+            // our place before yielding, so searches, restart, draft retry and
+            // profile release all wait through the final close. Never start audio.
+            let closed = AsyncStream<Void>.makeStream()
+            transition = Task { for await _ in closed.stream {} }
+            defer { closed.continuation.finish() }
+            await opening?.value
+            try Task.checkCancellation()
+            guard !active, generation == epoch else { throw CancellationError() }
             let archive = try openStore()
-            do {
-                let result = try await operation(archive)
-                try await archive.close()
-                try Task.checkCancellation()
-                guard generation == epoch else { throw CancellationError() }
-                return result
-            } catch {
+            let result: T
+            do { result = try await operation(archive) }
+            catch {
                 try? await archive.close()
                 throw error
             }
+            try await archive.close()
+            try Task.checkCancellation()
+            guard !active, generation == epoch else { throw CancellationError() }
+            return result
         }
+        await opening?.value
+        try Task.checkCancellation()
+        guard active, generation == epoch else { throw CancellationError() }
         guard store != nil else { throw StoreError.database("语音资料库未打开。") }
         let result = try await withPanelRead(operation)
         try Task.checkCancellation()
@@ -496,7 +596,13 @@ public final class VoiceModule: HostModule {
         return result
     }
 
-    var canPlayArchive: Bool { active && capture == .paused && !busy && !changingRecognition }
+    // A completed host pause keeps the interruption reason on screen.
+    // A transient device interruption can still resume and must stay exclusive.
+    private var captureIsStopped: Bool {
+        !capture.isRunning && intent == nil && boundaryPause == nil
+    }
+
+    var canPlayArchive: Bool { active && captureIsStopped && !busy && !changingRecognition }
 
     @discardableResult func playArchiveParagraph(_ paragraph: TimelineParagraph) -> Task<Void, Never>? {
         guard canPlayArchive, paragraph.hasAudio else { return nil }
@@ -541,22 +647,28 @@ public final class VoiceModule: HostModule {
         let request = refreshID
         do {
             let requested = limit
-            let (result, count) = try await withPanelRead { store in
-                var result: [Recording] = []
-                while result.count < requested {
-                    let batch = min(1_000, requested - result.count)
-                    let page = try await store.listPanelRecordings(createdSince: .distantPast, includingIDs: [],
-                                                                  limit: batch, offset: result.count)
-                    result += page
-                    if page.count < batch { break }
+            let (entries, older) = try await withPanelRead { store in
+                var page = try await store.timelinePage(.latest)
+                var batches = [page.entries]
+                var count = page.entries.count
+                while count < requested, page.hasOlder, let first = page.entries.first {
+                    try Task.checkCancellation()
+                    page = try await store.timelinePage(.ending(at: first.position - 1))
+                    batches.append(page.entries)
+                    count += page.entries.count
                 }
-                let count = try await store.panelRecordingCount(createdSince: .distantPast, includingIDs: [])
-                return (result, count)
+                return (Array(batches.reversed().joined().suffix(requested)), page.hasOlder || count > requested)
             }
             guard active, generation == epoch, refreshID == request else { return }
-            let ordered = Array(result.reversed())
-            if ordered != rows { rows = ordered; archiveRevision += 1; acceptanceEvent?("voiceRows") }
-            hasEarlier = count > result.count
+            let ordered = entries.map(\.recording)
+            let paragraphs = BoardParagraph.group(entries)
+            if rows != ordered || boardParagraphs != paragraphs {
+                rows = ordered
+                boardParagraphs = paragraphs
+                archiveRevision += 1
+                acceptanceEvent?("voiceRows")
+            }
+            hasEarlier = older
         } catch { if generation == epoch { issue = "暂时无法读取文字；保留上次内容。" } }
     }
     /// The gesture captures both the visible revisions and its foreground field before any await.
@@ -614,8 +726,23 @@ public final class VoiceModule: HostModule {
     func loadEarlier() async {
         limit += 60; await refresh()
     }
+    // A file may have disappeared since startup recovery. Do not change the
+    // stored state or reset retries on a transient read failure.
+    nonisolated private static func audioReady(_ id: UUID, store: SaytileStore) async throws -> Bool {
+        let chunks = try await store.audioChunks(recordingID: id).filter { $0.frames > 0 }
+        guard !chunks.isEmpty else { return false }
+        for chunk in chunks {
+            try Task.checkCancellation()
+            let url = try await store.audioURL(for: chunk)
+            guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isReadableKey, .fileSizeKey]),
+                  values.isRegularFile == true, values.isReadable == true, (values.fileSize ?? 0) > 0 else { return false }
+        }
+        return true
+    }
+
     func retry(_ id: UUID) async {
-        guard active, !busy, !changingRecognition, rows.contains(where: { $0.id == id && $0.recognitionState == .failed }) else { return }
+        guard active, !busy, !changingRecognition,
+              rows.contains(where: { $0.id == id && $0.canRetryTranscription }) else { return }
         if recognitionProfile?.enabled == true, capture == .speaking || capture == .starting {
             issue = "请等待本次讲话结束后重试。"
             return
@@ -624,6 +751,19 @@ public final class VoiceModule: HostModule {
         let epoch = generation
         defer { if epoch == generation { busy = false } }
         do {
+            // Re-read before constructing an audio controller. Recovery or cleanup
+            // can invalidate a row between rendering the board and pressing retry.
+            let ready = try await withPanelRead { store in
+                guard let current = try await store.recording(id: id), current.canRetryTranscription else { return false }
+                return try await Self.audioReady(id, store: store)
+            }
+            guard active, epoch == generation else { return }
+            guard ready else {
+                issue = "录音状态已变化或原音不可读，未重试。"
+                await refresh()
+                return
+            }
+            issue = nil
             let device = try currentInput()
             try await device.retry(id)
             guard active, epoch == generation else { return }
@@ -633,7 +773,7 @@ public final class VoiceModule: HostModule {
 
     func enableAPI(language: LanguagePreference, workspace: String, region: String, expertKey: String,
                    fusionKey: String, consent: Bool) async throws {
-        guard let recognitionProfile, !busy, !changingRecognition, capture == .paused else {
+        guard let recognitionProfile, !busy, !changingRecognition, captureIsStopped else {
             throw AudioFailure.message("请先暂停收音，再启用 API。")
         }
         changingRecognition = true
@@ -653,13 +793,22 @@ public final class VoiceModule: HostModule {
         await current?.configure(RecognitionConfiguration())
         try result.get()
     }
+    // A live detail row follows its own draft without reloading the archive
+    // on every keystroke. No additional transcript cache survives the row.
+    let draftChanges = PassthroughSubject<(id: UUID, text: String?), Never>()
+
+    func currentDraft(_ id: UUID, in store: SaytileStore) async throws -> String? {
+        _ = await draftWrite?.value
+        if let retained = failedDrafts[id] { return retained }
+        return try await store.loadDraft(recordingID: id)
+    }
+
     func editText(_ id: UUID) async -> String? {
         guard active, let row = rows.first(where: { $0.id == id }) else { return nil }
-        let epoch = generation, previous = draftWrite
+        let epoch = generation
         do {
             let text = try await withPanelRead { store in
-                _ = await previous?.value
-                return try await store.loadDraft(recordingID: id) ?? row.text
+                try await currentDraft(id, in: store) ?? row.text
             }
             return generation == epoch ? text : nil
         } catch { if generation == epoch { issue = "暂时无法读取修改草稿。" }; return nil }
@@ -669,34 +818,98 @@ public final class VoiceModule: HostModule {
     func stageDraft(_ id: UUID, text: String) {
         guard active, store != nil else { return }
         acceptanceEvent?("userEdit")
-        _ = queueEdit(failure: "修改草稿未能保存。") { try await $0.saveDraft(recordingID: id, text: text) }
+        _ = queueEdit(failure: nil) { [self] store in
+            defer { draftChanges.send((id, text)) }
+            do {
+                try await store.saveDraft(recordingID: id, text: text)
+                settleDraft(id)
+            } catch {
+                failedDrafts[id] = text
+                throw error
+            }
+        }
     }
 
     func discardDraft(_ id: UUID) async -> Bool {
         let epoch = generation
-        guard let change = queueEdit(failure: "无法取消修改草稿。", { try await $0.clearDraft(recordingID: id) }) else { return false }
+        guard let change = queueEdit(failure: "无法取消修改草稿。", { [self] store in
+            try await store.clearDraft(recordingID: id)
+            settleDraft(id)
+            draftChanges.send((id, nil))
+        }) else { return false }
         let saved = await change.value
         return saved && epoch == generation
     }
 
     @discardableResult func saveEdit(_ id: UUID, text: String) async -> Bool {
-        guard active, rows.contains(where: { $0.id == id }) else { return false }
+        // SaytileStore checks the live, non-deleted recording in the same
+        // transaction as the revision. The latest page is not a membership test.
         let epoch = generation
-        guard let change = queueEdit(failure: "修改尚未保存，请重试。", { _ = try await $0.saveEdit(recordingID: id, text: text) }),
+        guard let change = queueEdit(failure: "修改尚未保存，请重试。", { [self] store in
+            _ = try await store.saveEdit(recordingID: id, text: text)
+            settleDraft(id)
+            draftChanges.send((id, nil))
+        }),
               await change.value, epoch == generation else { return false }
         await refresh()
         return epoch == generation
     }
 
+    private func settleDraft(_ id: UUID) {
+        failedDrafts[id] = nil
+    }
+
+    private func retryFailedDrafts(in store: SaytileStore) async {
+        for (id, text) in failedDrafts {
+            do {
+                try await store.saveDraft(recordingID: id, text: text)
+                settleDraft(id)
+            } catch { continue } // Keep this draft and still try other recordings.
+        }
+    }
+
+    private func drainEdits() async {
+        while let tail = draftWrite {
+            _ = await tail.value
+            if draftWrite == tail { draftWrite = nil }
+        }
+    }
+
+    /// No store access for an idle module. A failed edit survives board changes,
+    /// module retirement and a refused quit. Never restart capture to save it.
+    public func finishDraftSaving() async -> Bool {
+        await drainEdits()
+        guard !failedDrafts.isEmpty else { return true }
+        if active {
+            guard let write = queueEdit(failure: nil, { [self] store in
+                await retryFailedDrafts(in: store)
+            }) else { return false }
+            _ = await write.value
+        } else {
+            // Serialize with both the retiring writer and a concurrent restart.
+            let previous = transition
+            let retry = Task { [self] in
+                await previous?.value
+                guard !failedDrafts.isEmpty, let archive = try? openStore() else { return }
+                await retryFailedDrafts(in: archive)
+                try? await archive.close()
+            }
+            transition = retry
+            await retry.value
+        }
+        await drainEdits()
+        return failedDrafts.isEmpty
+    }
+
     /// Every admitted edit participates in both user ordering and the store-close barrier.
-    func queueEdit(failure: String, _ operation: @escaping @MainActor (SaytileStore) async throws -> Void) -> Task<Bool, Never>? {
+    func queueEdit(failure: String?, _ operation: @escaping @MainActor (SaytileStore) async throws -> Void) -> Task<Bool, Never>? {
         guard active, let store else { return nil }
         let previous = draftWrite, epoch = generation
         let change = Task { [weak self] in
             _ = await previous?.value
             do { try await operation(store); return true }
             catch {
-                if self?.generation == epoch { self?.issue = failure }
+                if self?.generation == epoch, let failure { self?.issue = failure }
                 return false
             }
         }

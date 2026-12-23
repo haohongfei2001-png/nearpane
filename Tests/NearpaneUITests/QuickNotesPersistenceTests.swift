@@ -3,6 +3,55 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct QuickNotesPersistenceTests {
+    @Test(arguments: ["calculation", "words", "badWords", "badCalculation", "taskID", "days"])
+    func isolatedExportKeepsOnlyCompleteCollectionsAndTheirEdits(_ damage: String) async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let writer = SidebarNotebook(directory: root)
+        try #require(writer.updateContinuousText("原始笔记"))
+        let note = try #require(writer.notebookRecords.first?.id)
+        let task = try #require(writer.appendTaskBlock(body: "原始待办"))
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        var object = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: primary)) as? [String: Any])
+        switch damage {
+        case "taskID":
+            var tasks = try #require(object["taskRecords"] as? [[String: Any]])
+            tasks[0]["id"] = "invalid"
+            object["taskRecords"] = tasks
+        case "days": object["days"] = "invalid"
+        case "badWords": object["words"] = [42]
+        case "badCalculation": object["calculation"] = false
+        default: object.removeValue(forKey: damage)
+        }
+        if damage != "days" { try #require(writer.updateRecord(note, body: "笔记增量")) }
+        if damage != "taskID" { try #require(writer.updateRecord(task, body: "待办增量")) }
+        try #require(await writer.finishSaving())
+        let original = try JSONSerialization.data(withJSONObject: object)
+        try original.write(to: primary, options: .atomic)
+        let log = try Data(contentsOf: journal)
+        for _ in 0..<2 {
+            let opened = SidebarNotebook(directory: root)
+            #expect(!opened.readable && !opened.hasUnsavedChanges)
+            #expect(opened.appendTaskBlock(body: "不可写") == nil)
+            if damage == "days" { #expect(opened.isolatedNotes == nil) }
+            else { #expect(opened.isolatedNotes?.body == "笔记增量") }
+            if damage == "taskID" { #expect(opened.isolatedTasks == nil) }
+            else {
+                let snapshot = try #require(opened.isolatedTasks)
+                let destination = root.appendingPathComponent(UUID().uuidString + ".txt")
+                opened.exportWriter.enqueue(snapshot, to: destination, newFileOnly: true) { _ in Issue.record("Export failed") }
+                await opened.exportWriter.finish()
+                #expect(try String(contentsOf: destination, encoding: .utf8) == "[ ] 待办增量")
+            }
+            #expect(try Data(contentsOf: primary) == original)
+            #expect(try Data(contentsOf: journal) == log)
+        }
+        try (log + Data("\nbroken".utf8)).write(to: journal)
+        let blocked = SidebarNotebook(directory: root)
+        #expect(blocked.isolatedNotes == nil && blocked.isolatedTasks == nil)
+    }
+
     private func directory() -> URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-continuous-notebook-" + UUID().uuidString)
     }

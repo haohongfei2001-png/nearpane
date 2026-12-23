@@ -20,7 +20,7 @@ enum CandidateProfile {
         IndependentStagePolicy.workspaceRequested ? "Nearpane Independent Stage Profiles" : "Nearpane Alpha Profiles"
     }
 
-    @MainActor static func open(in parent: URL) async throws -> (ProfileLease, URL) {
+    @MainActor static func open(in parent: URL, publicRelease: Bool = PublicReleasePreset.isActive) async throws -> (ProfileLease, URL) {
         let fm = FileManager.default
         let root = parent.appendingPathComponent(containerName, isDirectory: true)
         try ProfileLease.checkPath(root)
@@ -33,7 +33,7 @@ enum CandidateProfile {
             try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
             defer { try? fm.removeItem(at: stage) }
             try fm.createDirectory(at: generation, withIntermediateDirectories: true)
-            try await seed(at: generation, examples: false)
+            try await seed(at: generation, examples: false, publicRelease: publicRelease)
             let index: [String: Any] = ["format": 1, "active": id, "previous": NSNull(), "imports": [String: String]()]
             try JSONSerialization.data(withJSONObject: index, options: .sortedKeys)
                 .write(to: stage.appendingPathComponent("profile-index.json"), options: .withoutOverwriting)
@@ -47,13 +47,11 @@ enum CandidateProfile {
         // probing lease before the helper takes the same exclusive writer lock.
         do {
             let lease = try ProfileLease(root: root)
-            let active = try lease.activeGeneration()
-            if PublicReleasePreset.isActive {
-                // Unshipped voice databases do not gate a music/screenshot installation.
-                // Existing files remain untouched for later compatible module releases.
-                _ = try inspectStores(in: active)
-                return (lease, active)
-            }
+            let active = try lease.activeGeneration(publicRelease: publicRelease)
+            // The lease validates profile identity and paths. ExistingLibrary
+            // checks the screenshot schema under its own lock before any writer
+            // opens. An inactive optional store cannot veto the whole host.
+            if publicRelease { return (lease, active) }
             if try inspectStores(in: active)["voiceSchema"] == 6 { return (lease, active) }
         }
         _ = try await ProfileHelper.run("upgrade-voice", root: root)
@@ -141,13 +139,13 @@ enum CandidateProfile {
         return root
     }
 
-    @MainActor private static func seed(at stage: URL, examples: Bool) async throws {
+    @MainActor private static func seed(at stage: URL, examples: Bool, publicRelease: Bool = PublicReleasePreset.isActive) async throws {
         let fm = FileManager.default
         let support = stage.appendingPathComponent("Nearpane")
         let library = stage.appendingPathComponent("Riftlet")
         try fm.createDirectory(at: library, withIntermediateDirectories: true)
         try Data().write(to: library.appendingPathComponent("instance.lock"), options: .withoutOverwriting)
-        if !PublicReleasePreset.isActive {
+        if !publicRelease {
             try await seedGallery(library, includeExamples: examples)
             let voice = try SaytileStore(directory: support.appendingPathComponent("Voice"))
             if examples {
@@ -159,7 +157,7 @@ enum CandidateProfile {
         }
         var config = HostConfiguration()
         let screens = SystemScreens.geometry()
-        config.preferredDisplayID = (PublicReleasePreset.isActive ? screens.first : (screens.dropFirst().first ?? screens.first))?.id
+        config.preferredDisplayID = (publicRelease ? screens.first : (screens.dropFirst().first ?? screens.first))?.id
         try await FileConfigurationStore(url: support.appendingPathComponent("host-configuration.json")).save(config)
         try ProfileLease.marker.write(to: stage.appendingPathComponent("profile.version"))
     }

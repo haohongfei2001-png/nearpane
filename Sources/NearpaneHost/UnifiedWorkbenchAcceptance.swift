@@ -152,7 +152,7 @@ enum UnifiedWorkbenchAcceptance {
             try await input("main-go-back", name: "module-content-return",
                             expected: { navigation.selectedPageIdentifier == "modules" }, fallback: navigation.showModules)
 
-            try await input("main-nav-library", name: "library-navigation",
+            try await input("settings-nav-screenshotArchive", name: "library-navigation",
                             expected: { navigation.selectedSectionIdentifier == "library" }, fallback: navigation.showLibrary)
             navigation.showVoiceArchive()
             try await picture("05-voice-library")
@@ -598,7 +598,7 @@ enum UnifiedWorkbenchAcceptance {
                         try await ExperienceV24Acceptance.click("main-nav-settings", in: window)
                         try check("main-window-resize-navigation-hit", navigation.selectedSectionIdentifier == "settings",
                                   detail: "A physical HID click reached the retained main window's Settings control and changed its navigation after geometry had already passed.", required: true)
-                        try await ExperienceV24Acceptance.click("main-nav-modules", in: window)
+                        try await ExperienceV24Acceptance.click("main-go-back", in: window)
                         let navigationConverged = try await waitForMainWindow("after-physical-navigation")
                         try check("main-window-resize-navigation-restored", navigation.selectedSectionIdentifier == "modules" && navigationConverged,
                                   detail: "A second physical click restores the existing module page, with the same main window still clear of the sidebar after its navigation layout settles.", required: true)
@@ -1009,8 +1009,15 @@ enum UnifiedWorkbenchAcceptance {
                 var hitTestRoots: [NSView] = []
                 var nativeControlCenters: [NSPoint] = []
                 while let candidate = views.popLast() {
-                    guard candidate.window === window else { continue }
-                    if candidate === view || candidate.accessibilityRole() == .group {
+                    guard candidate.window === window, !candidate.isHiddenOrHasHiddenAncestor,
+                          candidate.alphaValue > 0 else { continue }
+                    // Scroll areas may return only the viewport. Its document can
+                    // expose virtual controls via its own hit test even with
+                    // AXUnknown and an empty AXChildren. Query the visible part
+                    // only; the owner, role and enabled checks still apply.
+                    let isDocument = (candidate.superview as? NSClipView)?.documentView === candidate
+                    if candidate === view || candidate.accessibilityRole() == .group ||
+                        candidate is NSScrollView || isDocument {
                         hitTestRoots.append(candidate)
                     }
                     // A 24pt grid can miss a 20pt switch after a legitimate row
@@ -1028,12 +1035,14 @@ enum UnifiedWorkbenchAcceptance {
                 }
                 let spacing: CGFloat = 24
                 for root in hitTestRoots {
-                    for point in nativeControlCenters {
+                    let bounds = root.visibleRect.intersection(root.bounds)
+                    guard !bounds.isEmpty else { continue }
+                    for point in nativeControlCenters where bounds.contains(
+                        root.convert(window.convertPoint(fromScreen: point), from: nil)) {
                         if let hit = root.accessibilityHitTest(point) {
                             queue.append((hit as AnyObject, nil, "nativeControlCenterHitTest"))
                         }
                     }
-                    let bounds = root.visibleRect.intersection(root.bounds)
                     for y in stride(from: bounds.minY + spacing / 2, to: bounds.maxY, by: spacing) {
                         for x in stride(from: bounds.minX + spacing / 2, to: bounds.maxX, by: spacing) {
                             let point = window.convertPoint(toScreen: root.convert(NSPoint(x: x, y: y), to: nil))
@@ -1663,8 +1672,8 @@ enum UnifiedWorkbenchAcceptance {
             event.post(tap: CGEventTapLocation.cghidEventTap)
             return true
         }
-        var released = false
-        defer { if !released { _ = post(.leftMouseUp) } }
+        var pressed = false
+        defer { if pressed { _ = post(.leftMouseUp) } }
         var delivered = false
         if shown {
             window.orderFront(nil)
@@ -1676,7 +1685,13 @@ enum UnifiedWorkbenchAcceptance {
             }
             diagnostic["pointerReachedEditor"] = true
             try await Task.sleep(for: .milliseconds(60))
+            guard window.isOnActiveSpace, editor.window === window,
+                  !CGEventSource.buttonState(.combinedSessionState, button: .left),
+                  NSWindow.windowNumber(at: screenPoint, belowWindowWithWindowNumber: 0) == window.windowNumber,
+                  hypot(NSEvent.mouseLocation.x - screenPoint.x, NSEvent.mouseLocation.y - screenPoint.y) <= 1
+            else { throw Failure("Editor lost input ownership before mouse-down: " + identifier) }
             guard post(.leftMouseDown) else { throw Failure("Could not post a physical mouse-down to " + identifier) }
+            pressed = true
             let deadline = ContinuousClock.now.advanced(by: .seconds(2))
             while ContinuousClock.now < deadline {
                 delivered = witness.notebookMouseDownCount > mouseDownBefore
@@ -1684,7 +1699,7 @@ enum UnifiedWorkbenchAcceptance {
                 try await Task.sleep(for: .milliseconds(10))
             }
             guard post(.leftMouseUp) else { throw Failure("Could not release the physical mouse button for " + identifier) }
-            released = true
+            pressed = false
             let releaseDeadline = ContinuousClock.now.advanced(by: .seconds(1))
             while CGEventSource.buttonState(.combinedSessionState, button: .left),
                   ContinuousClock.now < releaseDeadline {

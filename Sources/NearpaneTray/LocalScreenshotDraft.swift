@@ -99,6 +99,11 @@ enum DraftPlacement {
     private(set) var route: UUID?
     private(set) var selection = ScreenshotSelectionHistory()
     private(set) var items: [UUID: ImportedAsset] = [:]
+    private var library: URL?
+    private(set) var warning: String?
+    private(set) var checking = false
+    private(set) var needsRetry = false
+    @ObservationIgnored private var checkTask: Task<Void, Never>?
     var text = ""
     var feedback: String?
     @ObservationIgnored private var window: NSPanel?
@@ -146,7 +151,61 @@ enum DraftPlacement {
         self.window = nil
     }
 
+    func disconnect() {
+        hide()
+        checkTask?.cancel()
+        checkTask = nil
+        checking = false
+    }
+
+    // Keep only references in memory, including references needed for Undo.
+    // Never block the tray connection on reading or hashing originals.
+    func bind(_ owner: TrayOwner) {
+        checkTask?.cancel()
+        checking = false
+        needsRetry = false
+        let root = owner.root.standardizedFileURL
+        if let library, library != root {
+            hide()
+            clear()
+        }
+        library = root
+        guard !items.isEmpty else { return }
+        warning = nil
+        checking = true
+        let snapshot = items
+        checkTask = Task { [weak self, weak owner] in
+            guard let owner else { return }
+            var missing = Set<UUID>()
+            for (id, image) in snapshot {
+                guard !Task.isCancelled else { return }
+                do {
+                    guard let record = try await owner.store.asset(id: id),
+                          record.image == image, record.status != .missing,
+                          try await !owner.store.isRetiredMedia(id),
+                          try await ScreenshotArchiveMedia.shared.checkedOriginal(image, root: root) != nil
+                    else { missing.insert(id); continue }
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    self?.needsRetry = true
+                    self?.checking = false
+                    self?.warning = "暂时无法核对附件"
+                    return
+                }
+            }
+            guard !Task.isCancelled, let self else { return }
+            let lost = missing.intersection(selection.ids)
+            invalidate(missing)
+            if !lost.isEmpty { warning = "有 "+String(lost.count)+" 张原图不可用，已移除" }
+            checking = false
+        }
+    }
+
     func clear() {
+        checkTask?.cancel()
+        checking = false
+        warning = nil
+        needsRetry = false
         // A press begun before confirmation must not repopulate a cleared draft.
         if route != nil { route = UUID() }
         selection = .init()
@@ -167,6 +226,11 @@ enum DraftPlacement {
             notify("找不到原图，请重新选择")
             return
         }
+        guard !needsRetry, !checking else { notify("请先完成原图核对"); return }
+        insert(record)
+    }
+
+    func insert(_ record: AssetRecord) {
         items[record.id] = record.image
         notify(selection.insert(record.id) ? "已加入本地草稿" : "这张截图已在草稿中")
     }
@@ -267,7 +331,12 @@ private struct LocalDraftView: View {
                 action("收起本地草稿", "xmark", draft.hide)
             }.padding(.horizontal, 5)
             VStack(spacing: 7) {
-                if draft.selection.ids.isEmpty {
+                if draft.needsRetry {
+                    Button("重新核对附件") { module.retryLocalDraft() }
+                        .frame(maxWidth: .infinity).frame(height: 68)
+                } else if draft.checking {
+                    Text("正在核对原图…").frame(maxWidth: .infinity).frame(height: 68)
+                } else if draft.selection.ids.isEmpty {
                     Label("点按截图板里的图片添加", systemImage: "photo.badge.plus")
                         .foregroundStyle(strong ? Color.primary : .secondary).frame(maxWidth: .infinity).frame(height: 68)
                         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.secondary.opacity(0.4),
@@ -305,10 +374,10 @@ private struct LocalDraftView: View {
             .overlay(paper.strokeBorder(.primary.opacity(strong ? 0.50 : 0.10), lineWidth: strong ? 1 : 0.6)
                 .allowsHitTesting(false))
             HStack {
-                Text(draft.feedback ?? (draft.selection.ids.isEmpty ? "仅保留到本次退出" : "\(draft.selection.ids.count) 张截图，可拖出原图"))
+                Text(draft.feedback ?? draft.warning ?? (draft.selection.ids.isEmpty ? "本地草稿" : "\(draft.selection.ids.count) 张，可拖出原图"))
                     .lineLimit(1)
                 Spacer(minLength: 4)
-                Text("未发送")
+                Text("未发送 · 退出清空").fixedSize()
                 action("复制正文", "doc.on.doc") {
                     let board = NSPasteboard.general
                     board.clearContents()

@@ -44,7 +44,10 @@ public struct NearpaneVoiceReadback: Sendable {
                       header == PCMJournal.header(frames: chunk.frames) else { return result(.unverified) }
                 hash.update(data: header)
                 var bytes: Int64 = 0
-                while let data = try handle.read(upToCount: 64 * 1024), !data.isEmpty {
+                // Long recordings can span thousands of bridged FileHandle reads.
+                while true {
+                    guard let data = try autoreleasepool(invoking: { try handle.read(upToCount: 64 * 1024) }),
+                          !data.isEmpty else { break }
                     bytes += Int64(data.count)
                     hash.update(data: data)
                 }

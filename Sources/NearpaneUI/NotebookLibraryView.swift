@@ -14,6 +14,8 @@ struct NotebookLibraryView: View {
     let kind: NotebookLibraryKind
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var navigation: SettingsNavigation?
+    @Environment(\.workbenchCompact) private var compact
+    @ViewState private var unfilteredTask: UUID?
     @ViewState private var query = ""
     @ViewState private var selectedDate: Date?
     @ViewState private var targetBlockID: UUID?
@@ -26,6 +28,7 @@ struct NotebookLibraryView: View {
     // A result count can arrive after a date jump. Only a new edit of the
     // query grants permission to reposition the paper automatically.
     @ViewState private var pendingFindTerm: String?
+    @ViewState private var searchFocusRevision: UInt64?
     @ViewState private var showsDateNavigation = false
     @ViewState private var matchingRanges: [NSRange] = []
     @ViewState private var searchedQuery = ""
@@ -35,6 +38,7 @@ struct NotebookLibraryView: View {
     @ViewState private var searchNavigation = SearchNavigation.inactive
     @ViewState private var taskFilter = TaskFilter.all
     @ViewState private var taskScrollID: UUID?
+    @ViewState private var taskViewportRevision: UInt64 = 0
     @ViewState private var addedTaskID: UUID?
     @ViewState private var editingTaskID: UUID?
     @ViewState private var newTaskID: UUID?
@@ -46,7 +50,7 @@ struct NotebookLibraryView: View {
     // Keep the editing measure readable on large displays, and align the
     // document toolbar to the page rather than the enclosing window.
     private let readingColumnWidth: CGFloat = 720
-    private let documentInset: CGFloat = 20
+    private var documentInset: CGFloat { compact ? 20 : 30 }
 
     private var editorSession: NotebookTextEditor.Session {
         navigation?.notebookEditorSession ?? localEditorSession
@@ -74,7 +78,10 @@ struct NotebookLibraryView: View {
         Binding(get: { query }, set: { value in
             guard openingSearch else { return }
             let term = NotebookTextSearch.normalizedQuery(value)
-            if term != searchRequest.query { pendingFindTerm = term.isEmpty ? nil : term }
+            if term != searchRequest.query {
+                pendingFindTerm = term.isEmpty ? nil : term
+                searchFocusRevision = editorSession.documentFocusRevision
+            }
             query = value
         })
     }
@@ -91,8 +98,8 @@ struct NotebookLibraryView: View {
                 timeline
             }
         }
-        .padding(.horizontal, 28)
-        .padding(.bottom, 24)
+        .padding(.horizontal, compact ? 22 : 34)
+        .padding(.bottom, compact ? 16 : 26)
         .onAppear(perform: restoreNavigation)
         .onDisappear(perform: rememberNavigation)
         .onChange(of: navigation?.notebookNavigationRevision) { _, _ in applyNavigation() }
@@ -105,7 +112,8 @@ struct NotebookLibraryView: View {
         case .vocabulary: "暂时无法打开生词本"
         }
         return VStack(spacing: 12) {
-            Image(systemName: "exclamationmark.doc").font(.system(size: 28, weight: .light)).foregroundStyle(.tertiary)
+            WorkbenchGlyph(kind == .tasks ? .todo : .note, size: 28)
+                .foregroundStyle(.secondary).accessibilityHidden(true)
             Text(title).font(.system(size: 14, weight: .medium))
             if notebook.issue == nil {
                 Text("原有资料已保留，请稍后重试。").font(.system(size: 12)).foregroundStyle(.secondary)
@@ -120,8 +128,11 @@ struct NotebookLibraryView: View {
 
     private var timeline: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 5) {
+            HStack(spacing: 8) {
+                Text("记事本").font(.system(size: 23, weight: .semibold)).fixedSize().accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 4)
                 if showsSearch {
+                    if !compact && !searchRequest.query.isEmpty { searchResults }
                     HStack(spacing: 8) {
                         LibrarySearchGlyph()
                         if openingSearch {
@@ -161,20 +172,29 @@ struct NotebookLibraryView: View {
                     .padding(.leading, 10).padding(.trailing, 2).padding(.vertical, 2)
                     .frame(maxWidth: 218)
                     .modifier(LibrarySearchChrome())
+                } else {
+                    NativeActionButton(label: "搜索记事本", identifier: "notebook-show-search",
+                                       windowAction: { _ in beginSearch() })
+                        .frame(width: compact ? 164 : 205, height: 32)
+                        .modifier(LibrarySearchChrome())
+                        .overlay {
+                            HStack(spacing: 7) {
+                                LibrarySearchGlyph()
+                                Text("搜索记事本").foregroundStyle(.secondary)
+                                Spacer(minLength: 0)
+                            }.padding(.horizontal, 12).allowsHitTesting(false).accessibilityHidden(true)
+                        }
                 }
-                Spacer(minLength: 0)
                 NotebookExportButton(notebook: notebook)
-                if !showsSearch {
-                    NativeActionButton(symbol: "magnifyingglass", label: "搜索记事本",
-                                       identifier: "notebook-show-search", symbolSize: 13) { beginSearch() }
-                    .frame(width: 28, height: 28)
-                }
+                    .frame(width: 32, height: 32).background(Color(nsColor: .textBackgroundColor).opacity(0.78), in: Circle())
+                    .overlay(Circle().strokeBorder(.primary.opacity(0.09), lineWidth: 0.7).allowsHitTesting(false))
                 NativeActionButton(symbol: "calendar", label: "定位日期",
                                    identifier: "notebook-date-jump", symbolSize: 13) {
                     showsDateNavigation.toggle()
                     return true
                 }
-                    .frame(width: 28, height: 28)
+                    .frame(width: 32, height: 32).background(Color(nsColor: .textBackgroundColor).opacity(0.78), in: Circle())
+                    .overlay(Circle().strokeBorder(.primary.opacity(0.09), lineWidth: 0.7).allowsHitTesting(false))
                     .popover(isPresented: $showsDateNavigation) {
                         DatePicker("定位日期", selection: Binding(
                             get: { selectedDate ?? Date() },
@@ -200,10 +220,9 @@ struct NotebookLibraryView: View {
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("notebook-jump-today")
             }
-            .frame(height: 34)
-            .padding(.horizontal, documentInset)
+            .frame(height: compact ? 56 : 88)
 
-            if !searchRequest.query.isEmpty { searchResults.padding(.horizontal, documentInset) }
+            if compact && !searchRequest.query.isEmpty { searchResults.frame(maxWidth: .infinity, alignment: .trailing) }
             if selectedDate != nil, searchNavigation == .inactive, documentNavigationRange == nil {
                 Text("这一天没有记录").font(.caption).foregroundStyle(.secondary)
                     .padding(.horizontal, documentInset)
@@ -213,20 +232,21 @@ struct NotebookLibraryView: View {
                 text: Binding(get: { [notebook] in notebook.continuousText },
                               set: { [notebook] in _ = notebook.updateContinuousText($0, asynchronously: true) }),
                 identifier: "notebook-editor-document",
-                fontSize: 15, lineSpacing: 3, foreground: SidebarTextColor.primary,
+                fontSize: 15, lineSpacing: compact ? 5 : 9, foreground: SidebarTextColor.primary,
                 startsAtEnd: true, revision: notebook.textRevision,
                 dateMarkers: notebook.documentDateMarkers, position: notebook.editingPosition,
                 session: editorSession,
                 documentHistory: notebook.documentHistory,
                 scrollRequest: focusRevision, scrollRange: documentNavigationRange,
                 isAutomaticSearch: searchNavigation == .automatic,
+                searchFocusRevision: searchFocusRevision,
                 onTextEdit: { [notebook] in notebook.acceptContinuousEdit($0, text: $1) })
-                .padding(.horizontal, documentInset).padding(.vertical, 14)
+                .padding(.horizontal, documentInset).padding(.vertical, compact ? 14 : 22)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+                .background(Color(nsColor: .textBackgroundColor).opacity(0.65), in: RoundedRectangle(cornerRadius: 18))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 12)
-                        .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1 / max(1, displayScale))
+                    RoundedRectangle(cornerRadius: 18)
+                        .strokeBorder(Color.primary.opacity(0.065), lineWidth: 1 / max(1, displayScale))
                         .allowsHitTesting(false)
                 }
                 .accessibilityIdentifier("notebook-continuous-timeline")
@@ -324,7 +344,7 @@ struct NotebookLibraryView: View {
         // a match over a newer insertion point or marked range.
         let shouldNavigate = openingSearch && pendingFindTerm == request.query
         pendingFindTerm = nil
-        if editorSession.editingDocument {
+        if editorSession.editingDocument || searchFocusRevision != editorSession.documentFocusRevision {
             searchNavigation = .inactive
         } else if result.isEmpty {
             editorSession.clearSearchSelection()
@@ -363,6 +383,26 @@ struct NotebookLibraryView: View {
         return { filter.includes($0) && (term.isEmpty || $0.body.localizedStandardContains(term)) }
     }
 
+    // Only an edit from the native field starts a new search. Restoring a
+    // bookmark must not overwrite either list position with the other one.
+    private func editTaskQuery(_ value: String) {
+        let previous = NotebookTextSearch.normalizedQuery(query)
+        let next = NotebookTextSearch.normalizedQuery(value)
+        query = value
+        guard previous != next else { return }
+        filteredAdditionID = nil
+        targetBlockID = nil
+        if previous.isEmpty { unfilteredTask = taskScrollID }
+        if next.isEmpty {
+            taskScrollID = nil
+            if unfilteredTask == nil { taskViewportRevision &+= 1 }
+        } else {
+            let matches = matchesTaskFilter
+            taskScrollID = notebook.currentTasks.first(where: matches)?.id
+                ?? notebook.completedTasks.first(where: matches)?.id
+        }
+    }
+
     private func finishTask(_ id: UUID) {
         if editingTaskID == id { editingTaskID = nil }
         if addedTaskID == id { addedTaskID = nil }
@@ -376,9 +416,22 @@ struct NotebookLibraryView: View {
     private var tasks: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("搜索待办", text: $query).textFieldStyle(.plain)
-                    .accessibilityIdentifier("tasks-search")
+                Text("待办").font(.system(size: 23, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                Text("\(notebook.currentTasks.count) 项未完成").font(.system(size: 12)).fixedSize().monospacedDigit()
+                    .foregroundStyle(.secondary).accessibilityLabel("未完成 \(notebook.currentTasks.count) 项")
+                Spacer(minLength: 6)
+                HStack(spacing: 7) {
+                    LibrarySearchGlyph()
+                    LibrarySearchField(text: Binding(get: { query }, set: { editTaskQuery($0) }),
+                                       prompt: "搜索待办", identifier: "tasks-search")
+                    if !query.isEmpty {
+                        Button { editTaskQuery("") } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        }.buttonStyle(.plain).accessibilityLabel("清除待办搜索")
+                            .accessibilityIdentifier("tasks-search-clear")
+                    }
+                }.padding(.horizontal, 12).frame(width: compact ? 164 : 205, height: 32)
+                    .modifier(LibrarySearchChrome())
                 Button {
                     NotebookTextEditor.finishMarkedText()
                     guard let id = notebook.appendTaskBlock(asynchronously: true) else { return }
@@ -391,19 +444,26 @@ struct NotebookLibraryView: View {
                     addedTaskID = id
                     focusRevision &+= 1
                 } label: {
-                    Image(systemName: "plus").frame(width: 28, height: 28).contentShape(Rectangle())
+                    Label("添加", systemImage: "plus").font(.system(size: 13, weight: .medium))
+                        .frame(height: 34).padding(.horizontal, 15).foregroundStyle(.white)
+                        .background(Color.accentColor, in: Capsule()).contentShape(Capsule())
                 }
-                .buttonStyle(.borderless).accessibilityLabel("添加待办")
+                .buttonStyle(.plain).accessibilityLabel("添加待办")
                 .accessibilityIdentifier("tasks-add")
-            }
+            }.frame(height: compact ? 56 : 88)
             HStack(spacing: 8) {
                 Picker("待办状态", selection: Binding(get: { taskFilter }, set: {
+                    guard taskFilter != $0 else { return }
                     taskFilter = $0
+                    filteredAdditionID = nil
+                    unfilteredTask = nil
+                    taskViewportRevision &+= 1
                     taskScrollID = nil
+                    targetBlockID = nil
                 })) {
                     ForEach(TaskFilter.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 240)
+                .pickerStyle(.segmented).labelsHidden().controlSize(.large).frame(maxWidth: 212)
                 .accessibilityLabel("待办状态")
                 .accessibilityIdentifier("tasks-status-filter")
                 Spacer(minLength: 0)
@@ -431,8 +491,6 @@ struct NotebookLibraryView: View {
                 TaskRecoveryNotice(notebook: notebook)
             }
             .frame(minHeight: 28)
-            .onChange(of: query) { _, _ in filteredAdditionID = nil }
-            .onChange(of: taskFilter) { _, _ in filteredAdditionID = nil }
             GeometryReader { geometry in
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -440,14 +498,26 @@ struct NotebookLibraryView: View {
                         let visible = (notebook.currentTasks + notebook.completedTasks).filter {
                             editingTaskID == $0.id || addedTaskID == $0.id || matches($0)
                         }
-                        LazyVStack(alignment: .leading, spacing: 14) {
+                        LazyVStack(alignment: .leading, spacing: 4) {
+                            if visible.isEmpty {
+                                Text(query.isEmpty ? (taskFilter == .completed ? "还没有已完成的待办" : "没有待办") : "没有匹配的待办")
+                                    .foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 48)
+                            }
+                            if !compact, !visible.isEmpty {
+                                let pending = visible.count(where: { !$0.isCompleted })
+                                let title = pending == 0 ? "已完成" : pending == visible.count ? "未完成" : "全部"
+                                Text(title + "    " + String(visible.count))
+                                    .font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                                    .padding(.top, 4).padding(.leading, 3)
+                                    .accessibilityAddTraits(.isHeader)
+                            }
                             ForEach(visible) { task in
-                                TaskBoardRow(notebook: notebook, task: task, width: min(760, geometry.size.width),
-                                    isSidebar: false, completedOnly: taskFilter == .completed,
+                                TaskBoardRow(notebook: notebook, task: task, width: min(760, max(1, geometry.size.width - 32)),
+                                    isSidebar: false, compact: geometry.size.height < 400, completedOnly: taskFilter == .completed,
                                     // The same native row may still be cached
                                     // after it stopped matching the filter.
                                     focusRequest: addedTaskID == task.id ? Int(clamping: focusRevision) : 0,
-                                    onFocusAcquired: { if addedTaskID == task.id { addedTaskID = nil } },
+                                    onFocusRequestFinished: { if addedTaskID == task.id { addedTaskID = nil } },
                                     onFocusChanged: { editing in
                                         // A search result remains an editor until its native
                                         // session ends, even if the replacement no longer matches.
@@ -460,13 +530,32 @@ struct NotebookLibraryView: View {
                         }
                         .scrollTargetLayout()
                         .frame(maxWidth: 760, alignment: .leading)
+                        .padding(.horizontal, compact ? 16 : 26).padding(.vertical, compact ? 9 : 18)
+                        .background(Color(nsColor: .textBackgroundColor).opacity(0.68), in: RoundedRectangle(cornerRadius: 18))
+                        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.primary.opacity(0.055), lineWidth: 0.7))
                         .frame(maxWidth: .infinity, alignment: .center)
                     }
                     .scrollIndicators(.never)
                     .scrollPosition(id: $taskScrollID, anchor: .top)
+                    // Only a status change needs a new list.
+                    .id(taskViewportRevision)
                     .onAppear {
                         DispatchQueue.main.async {
                             if taskScrollID == nil { scrollToSelection(proxy) }
+                        }
+                    }
+                    .task(id: query) {
+                        // Wait for the unfiltered rows to replace the search
+                        // results before requesting a row in their coordinate space.
+                        guard NotebookTextSearch.normalizedQuery(query).isEmpty, let saved = unfilteredTask else { return }
+                        await Task.yield()
+                        guard !Task.isCancelled, saved == unfilteredTask,
+                              NotebookTextSearch.normalizedQuery(query).isEmpty else { return }
+                        unfilteredTask = nil
+                        if let row = notebook.record(saved), matchesTaskFilter(row) {
+                            taskScrollID = saved
+                        } else {
+                            taskViewportRevision &+= 1
                         }
                     }
                     .onChange(of: focusRevision) { _, _ in
@@ -486,8 +575,7 @@ struct NotebookLibraryView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("搜索原文或译文", text: $query)
-                    .textFieldStyle(.plain).accessibilityIdentifier("wordbook-search")
+                LibrarySearchField(text: $query, prompt: "搜索原文或译文", identifier: "wordbook-search")
             }
             let words = notebook.words(matching: query)
             if words.isEmpty {
@@ -549,6 +637,7 @@ struct NotebookLibraryView: View {
             selectedMatchIndex = bookmark.searchMatchIndex
             taskFilter = TaskFilter(rawValue: bookmark.taskFilter) ?? .all
             taskScrollID = bookmark.taskScrollID
+            unfilteredTask = bookmark.unfilteredTaskID
             // A date jump is a one-shot action. The retained native paper
             // already owns the reader's subsequent scrolling and selection.
             if kind == .tasks, taskScrollID == nil, targetBlockID != nil {
@@ -565,7 +654,7 @@ struct NotebookLibraryView: View {
         navigation?.rememberNotebookBookmark(.init(query: query, selectedDate: selectedDate,
             targetBlockID: targetBlockID, handledLinkRevision: handledLinkRevision,
             searchMatchIndex: selectedMatchIndex, taskFilter: taskFilter.rawValue,
-            taskScrollID: taskScrollID), for: archivePage)
+            taskScrollID: taskScrollID, unfilteredTaskID: unfilteredTask), for: archivePage)
     }
 
     private func applyNavigation() {
@@ -575,6 +664,8 @@ struct NotebookLibraryView: View {
         if kind == .tasks {
             taskFilter = TaskFilter(rawValue: navigation.notebookFilter) ?? .all
             taskScrollID = nil
+            unfilteredTask = nil
+            filteredAdditionID = nil
         }
         guard let id = navigation.selectedNotebookRecordID, let record = notebook.record(id) else { return }
         pendingFindTerm = nil

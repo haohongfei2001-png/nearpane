@@ -152,6 +152,10 @@
         "Sources/SaytileKit/VoiceRailProportions.swift": "Sources/SaytileVoiceUI/VoiceRailProportions.swift",
         "Sources/SaytileKit/VoiceTranscriptFlow.swift": "Sources/SaytileVoiceUI/VoiceTranscriptFlow.swift"
       },
+      "naturalParagraph": {
+        "patchSHA256": "0ca491086b3fe1ecb8962343389a0c7fe5ef2c3e89d9479e9ca95632e3f759fa",
+        "compiledSHA256": "c99abbb471d7e4a1f003625672865c5918dd5a9f04e9cd3d473c3409dffbfd39"
+      },
       "captureReadiness": {
         "patchSHA256": "7d8d62964de91f5c715439bfa7a221350b6976f15e2f17d65cc9227aef6d93d8",
         "compiledSHA256": "f4b00b113f915a0ec529cda0fe6f22630698b37815a358a32788b6f9bb2a78a8"
@@ -363,9 +367,14 @@
             "patch": "riftlet-filtered-InteractiveScreenshotSystemCapture.patch",
             "patchSHA256": "a4fb8bd568e1018526c5e808a1bee054c92b318fdb350cf2a49b64ab686feb27",
             "compiledSHA256": "83ced5a5e1e4a002e8b9549a425dd02c5d1f9c941eb6dfe7a79351e5b9289e92"
+          },
+          "CaptureService.swift": {
+            "patch": "riftlet-presentation-privacy.patch",
+            "patchSHA256": "a50514a28463fe97e2e8a17c19c20416ed697f58230d2b56ae8172fd6740b41d",
+            "compiledSHA256": "37009bb8397caf02add134445c2a2d7bce56906f6fb08b24379d2cfb6496f0f9"
           }
         },
-        "compiledSHA256": "3cfc5200818088d2b8858ffa7ab3a8e068bc85fcfdc9801051eca676b5337104"
+        "compiledSHA256": "6b1bc0c5cbf3287d00db56841b12c0162c9aab76dab08a770f5c0f646055c111"
       },
       "warehouseCore": {
         "patchSHA256": "e1033405e599344650b8249ce357d31d0e2490501bc90b408148be2908f1fe6e",

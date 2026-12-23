@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Testing
 @testable import NearpaneUI
@@ -5,6 +6,214 @@ import Testing
 @MainActor struct NotebookIncrementalPersistenceTests {
     private func directory() -> URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("notebook-incremental-" + UUID().uuidString)
+    }
+
+    @Test(arguments: [false, true])
+    func linkedNotebookDoesNotBecomeAnEditableCopy(hard: Bool) throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        let id = try #require(notebook.ensureCurrentWritingBlock())
+        try #require(notebook.updateRecord(id, body: "已有正文"))
+        try #require(notebook.retrySave())
+        let file = root.appendingPathComponent("sidebar-notebook.json")
+        let other = root.appendingPathComponent("kept.json")
+        let bytes = try Data(contentsOf: file)
+        let fm = FileManager.default
+        try fm.moveItem(at: file, to: other)
+        if hard { try fm.linkItem(at: other, to: file) }
+        else { try fm.createSymbolicLink(at: file, withDestinationURL: other) }
+        let reopened = SidebarNotebook(directory: root)
+        #expect(!reopened.readable)
+        #expect(!reopened.recoveryAvailable)
+        #expect(reopened.isolatedNotes == nil)
+        #expect(throws: (any Error).self) { try SidebarNotebook.retainedContents(in: root) }
+        #expect(try Data(contentsOf: other) == bytes)
+        try fm.removeItem(at: file)
+        try fm.moveItem(at: other, to: file)
+        #expect(SidebarNotebook(directory: root).continuousText == "已有正文")
+    }
+
+    @Test func aSharedJournalCannotReceiveNewEditsOrBeRetiredOnRetry() async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        let id = try #require(notebook.ensureCurrentWritingBlock())
+        try #require(notebook.updateRecord(id, body: "已有正文"))
+        try #require(notebook.retrySave())
+        let file = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        let other = root.appendingPathComponent("kept.jsonl")
+        try Data().write(to: other)
+        try FileManager.default.linkItem(at: other, to: file)
+        try #require(notebook.acceptContinuousEdit(.init(range: NSRange(location: 0, length: 4),
+            replacement: "新正文"), text: "新正文") != nil)
+        #expect(!(await notebook.finishSaving()))
+        #expect(try Data(contentsOf: other).isEmpty)
+        #expect(notebook.hasUnsavedChanges)
+        try FileManager.default.removeItem(at: file)
+        #expect(notebook.retrySave())
+        #expect(SidebarNotebook(directory: root).continuousText == "新正文")
+    }
+
+    @Test(arguments: ["sidebar-notebook.json", "sidebar-notebook.v1-backup.json"])
+    func unreadableSpecialFileCannotHoldLaunchUntilAnotherProcessResponds(_ name: String) throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original = SidebarNotebook(directory: root)
+        try #require(original.updateContinuousText("文字"))
+        try #require(original.retrySave())
+        let file = root.appendingPathComponent(name)
+        if name == "sidebar-notebook.json" { try FileManager.default.removeItem(at: file) }
+        try #require(mkfifo(file.path, 0o600) == 0)
+        let fd = open(file.path, O_RDWR | O_NONBLOCK)
+        try #require(fd >= 0)
+        // Guarantee EOF even on an old reader that would otherwise wait forever.
+        let closed = DispatchSemaphore(value: 0)
+        DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(650)) {
+            Darwin.close(fd)
+            closed.signal()
+        }
+        let reopened = SidebarNotebook(directory: root)
+        #expect(closed.wait(timeout: .now()) == .timedOut)
+        if name == "sidebar-notebook.json" { #expect(!reopened.readable) }
+        else { #expect(reopened.readable && reopened.continuousText == "文字") }
+    }
+
+    @Test(arguments: ["missing", "truncated", "same-size", "replaced"])
+    func changedJournalCannotSilentlyDropAnEarlierAcceptedEdit(_ damage: String) async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        try #require(notebook.updateContinuousText("旧稿"))
+        try #require(notebook.acceptContinuousEdit(.init(range: NSRange(location: 0, length: 1),
+            replacement: "甲"), text: "甲稿") != nil)
+        try #require(await notebook.finishSaving())
+        let file = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        let original = try Data(contentsOf: file)
+        let fm = FileManager.default
+        let date = try #require(fm.attributesOfItem(atPath: file.path)[.modificationDate] as? Date)
+        var damaged: Data?
+        switch damage {
+        case "missing": try fm.removeItem(at: file)
+        case "truncated":
+            damaged = Data()
+            try Data().write(to: file)
+        default:
+            let text = String(decoding: original, as: UTF8.self)
+            let changed = Data(text.replacingOccurrences(of: "甲", with: "丙").utf8)
+            try #require(changed != original && changed.count == original.count)
+            damaged = changed
+            try changed.write(to: file, options: damage == "replaced" ? .atomic : [])
+            try fm.setAttributes([.modificationDate: date], ofItemAtPath: file.path)
+        }
+        try #require(notebook.acceptContinuousEdit(.init(range: NSRange(location: 1, length: 1),
+            replacement: "乙"), text: "甲乙") != nil)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while notebook.hasUnsavedChanges, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(!notebook.hasUnsavedChanges)
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.continuousText == "甲乙")
+        if let damaged {
+            let copies = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+                .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.journal-preserved-") }
+            #expect(try copies.contains { try Data(contentsOf: $0) == damaged })
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func missingJournalAtShutdownRestoresTheLatestText(sync: Bool) async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let book = SidebarNotebook(directory: root)
+        try #require(book.updateContinuousText("初稿"))
+        try #require(book.updateContinuousText("定稿"))
+        try #require(await book.finishSaving())
+        try FileManager.default.removeItem(at: root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl"))
+        if sync { #expect(book.finishSavingSynchronously()) }
+        else { #expect(await book.finishSaving()) }
+        #expect(SidebarNotebook(directory: root).continuousText == "定稿")
+    }
+
+    @Test(arguments: ["append", "snapshot", "journal"])
+    func missingPrimaryCannotStrandTheSavedDocument(_ when: String) async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let book = SidebarNotebook(directory: root)
+        try #require(book.updateContinuousText("甲"))
+        let task = try #require(book.appendTaskBlock(body: "仍在"))
+        try #require(await book.finishSaving())
+        let file = root.appendingPathComponent("sidebar-notebook.json")
+        if when == "append" { try FileManager.default.removeItem(at: file) }
+        if when != "snapshot" {
+            try #require(book.acceptContinuousEdit(.init(range: NSRange(location: 1, length: 0),
+                replacement: "乙"), text: "甲乙") != nil)
+            try #require(await book.finishSaving())
+        }
+        if when != "append" { try FileManager.default.removeItem(at: file) }
+        if when == "snapshot" { #expect(book.finishSavingSynchronously()) }
+        else { #expect(await book.finishSaving()) }
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.continuousText == (when == "snapshot" ? "甲" : "甲乙"))
+        #expect(reopened.record(task)?.body == "仍在")
+    }
+
+    @Test(arguments: ["append", "retry", "drain", "future"])
+    func rangesCannotBeSavedAgainstAReplacedPrimary(_ when: String) async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try #require(SidebarNotebook(directory: root).updateContinuousText("甲"))
+        let book = SidebarNotebook(directory: root)
+        let file = root.appendingPathComponent("sidebar-notebook.json")
+        let log = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        let original = try Data(contentsOf: file)
+        var foreign = Data(String(decoding: original, as: UTF8.self).replacingOccurrences(of: "甲", with: "丙").utf8)
+        try #require(foreign != original && foreign.count == original.count)
+        if when == "future" { foreign = Data(#"{"schemaVersion":999}"#.utf8) }
+        if when == "drain" {
+            try #require(book.acceptContinuousEdit(.init(range: NSRange(location: 1, length: 0),
+                replacement: "乙"), text: "甲乙") != nil)
+            try #require(await book.finishSaving())
+        }
+        let saved = try? Data(contentsOf: log)
+        try foreign.write(to: file, options: when == "append" ? [] : .atomic)
+        if when == "retry" {
+            #expect(!book.retrySave())
+        } else if when != "drain" {
+            try #require(book.acceptContinuousEdit(.init(range: NSRange(location: 1, length: 0),
+                replacement: "乙"), text: "甲乙") != nil)
+        }
+        #expect(!(await book.finishSaving()))
+        #expect(book.hasUnsavedChanges && book.issue != nil)
+        #expect(try Data(contentsOf: file) == foreign)
+        #expect((try? Data(contentsOf: log)) == saved)
+        try original.write(to: file, options: .atomic)
+        #expect(await book.finishSaving())
+        #expect(SidebarNotebook(directory: root).continuousText == (when == "retry" ? "甲" : "甲乙"))
+    }
+
+    @Test(arguments: [false, true])
+    func retiredJournalRequiresAnExactReplayOfNotesAndTasks(otherWriterEdited: Bool) async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let book = SidebarNotebook(directory: root)
+        try #require(book.updateContinuousText("甲"))
+        let task = try #require(book.appendTaskBlock(body: "初始"))
+        try #require(book.acceptContinuousEdit(.init(range: NSRange(location: 1, length: 0),
+            replacement: "乙"), text: "甲乙") != nil)
+        try #require(await book.finishSaving())
+        let reader = SidebarNotebook(directory: root)
+        try #require(reader.continuousText == "甲乙")
+        if otherWriterEdited { try #require(reader.updateRecord(task, body: "修改") && reader.retrySave()) }
+        try #require(book.acceptContinuousEdit(.init(range: NSRange(location: 2, length: 0),
+            replacement: "丙"), text: "甲乙丙") != nil)
+        let saved = await book.finishSaving()
+        #expect(saved == !otherWriterEdited)
+        #expect(book.hasUnsavedChanges == otherWriterEdited)
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.continuousText == (otherWriterEdited ? "甲乙" : "甲乙丙"))
+        #expect(reopened.record(task)?.body == (otherWriterEdited ? "修改" : "初始"))
     }
 
     @Test func longTextWritesOnlyReplacementBytesAndDrainsBeforeRelease() async throws {

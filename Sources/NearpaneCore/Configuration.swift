@@ -116,9 +116,12 @@ public protocol ConfigurationStore {
     func save(_ configuration: HostConfiguration) async throws
     func saveClock(_ configuration: HostConfiguration) async throws
     var clockNeedsAttention: Bool { get }
+    /// Only stores with an independent clock sidecar may report this state.
+    var activeConfigurationMissing: Bool { get }
 }
 extension ConfigurationStore {
     public var clockNeedsAttention: Bool { false }
+    public var activeConfigurationMissing: Bool { false }
     public func saveClock(_ configuration: HostConfiguration) async throws { try await save(configuration) }
 }
 
@@ -127,6 +130,7 @@ public final class FileConfigurationStore: ConfigurationStore {
     public let url: URL
     private let clockFile: URL?
     public private(set) var clockNeedsAttention = false
+    public private(set) var activeConfigurationMissing = false
     private var inlineClock: String?
     private let beforeWrite: (@Sendable () throws -> Void)?
     public init(url: URL, activeProfile: Bool = false) {
@@ -142,7 +146,9 @@ public final class FileConfigurationStore: ConfigurationStore {
     }
 
     public func load() async throws -> HostConfiguration {
+        activeConfigurationMissing = false
         let loaded = try await ConfigurationFileIO.shared.load(url: url, clockFile: clockFile)
+        activeConfigurationMissing = loaded.activeConfigurationMissing
         inlineClock = loaded.inlineClock
         clockNeedsAttention = loaded.clockNeedsAttention
         return loaded.configuration
@@ -157,7 +163,8 @@ public final class FileConfigurationStore: ConfigurationStore {
 
     public func save(_ configuration: HostConfiguration) async throws {
         try await ConfigurationFileIO.shared.save(configuration, to: url,
-            clockNeedsAttention: clockNeedsAttention, inlineClock: inlineClock, beforeWrite: beforeWrite)
+            activeProfile: clockFile != nil, clockNeedsAttention: clockNeedsAttention,
+            inlineClock: inlineClock, beforeWrite: beforeWrite)
     }
 }
 
@@ -170,19 +177,70 @@ private actor ConfigurationFileIO {
         var configuration: HostConfiguration
         var inlineClock: String?
         var clockNeedsAttention: Bool
+        var activeConfigurationMissing = false
+    }
+
+    private let limit = 128 * 1024
+
+    // Only ENOENT is a new document. Following an alias here can import
+    // another profile, and opening a FIFO can block this shared writer.
+    private func document(at url: URL) throws -> stat? {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else {
+            if errno == ENOENT { return nil }
+            throw CocoaError(.fileReadNoPermission)
+        }
+        guard info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1,
+              info.st_uid == getuid(), info.st_size <= limit else { throw ConfigurationError.invalid }
+        return info
     }
 
     func load(url: URL, clockFile: URL?) throws -> Loaded {
-        let handle: FileHandle
-        do { handle = try FileHandle(forReadingFrom: url) }
-        catch let error as CocoaError where [.fileNoSuchFile, .fileReadNoSuchFile].contains(error.code) {
-            return Loaded(configuration: .init(), inlineClock: nil, clockNeedsAttention: false)
+        if clockFile != nil { try ProfileLease.checkPath(url.deletingLastPathComponent()) }
+        guard let original = try document(at: url) else {
+            var result = applyingClock(clockFile, to: .init())
+            // Stable seeds the main file before publishing a generation. A
+            // missing document after validation is not an empty install preset.
+            // Also recognize standalone profiles carrying older local data.
+            if let clockFile {
+                let root = url.deletingLastPathComponent()
+                let evidence = [clockFile, root.appendingPathComponent("sidebar-notebook.json"),
+                                root.deletingLastPathComponent().appendingPathComponent("profile.version")]
+                result.activeConfigurationMissing = evidence.contains { file in
+                    var info = stat()
+                    return lstat(file.path, &info) == 0 || errno != ENOENT
+                }
+            }
+            return result
         }
+        let fd = open(url.path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         defer { try? handle.close() }
-        let limit = 128 * 1024
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_dev == original.st_dev, info.st_ino == original.st_ino,
+              info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else { throw ConfigurationError.invalid }
         let data = try handle.read(upToCount: limit + 1) ?? Data()
-        guard data.count <= limit else { throw ConfigurationError.invalid }
-        var configuration = try JSONDecoder().decode(HostConfiguration.self, from: data).validated()
+        guard data.count == original.st_size, let current = try document(at: url),
+              current.st_dev == original.st_dev, current.st_ino == original.st_ino,
+              current.st_size == data.count else { throw ConfigurationError.invalid }
+        let decoder = JSONDecoder()
+        var configuration: HostConfiguration
+        do {
+            configuration = try decoder.decode(HostConfiguration.self, from: data).validated()
+        } catch {
+            // Only a live profile may recover retired appearance fields. Import
+            // verification and normal writes still use the strict decoder.
+            guard clockFile != nil else { throw error }
+            decoder.userInfo[DisplaySettings.recoverRetiredValues] = true
+            configuration = try decoder.decode(HostConfiguration.self, from: data).validated()
+            try preserveOriginal(data, handle: handle, at: url)
+        }
+        return applyingClock(clockFile, to: configuration)
+    }
+
+    private func applyingClock(_ clockFile: URL?, to loaded: HostConfiguration) -> Loaded {
+        var configuration = loaded
         let inlineClock = configuration.clockTimeZoneID
         var clockNeedsAttention = false
         if let clockFile {
@@ -193,6 +251,26 @@ private actor ConfigurationFileIO {
             }
         }
         return Loaded(configuration: configuration, inlineClock: inlineClock, clockNeedsAttention: clockNeedsAttention)
+    }
+
+    private func preserveOriginal(_ bytes: Data, handle: FileHandle, at url: URL) throws {
+        var info = stat()
+        guard fstat(handle.fileDescriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_size == bytes.count else { throw ConfigurationError.invalid }
+        let backup = url.deletingLastPathComponent()
+            .appendingPathComponent("host-configuration-recovery-\(info.st_dev)-\(info.st_ino)")
+        do {
+            try bytes.write(to: backup, options: .withoutOverwriting)
+        } catch CocoaError.fileWriteFileExists {
+            let fd = open(backup.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+            let saved = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            defer { try? saved.close() }
+            var existing = stat()
+            guard fstat(fd, &existing) == 0, existing.st_mode & S_IFMT == S_IFREG,
+                  existing.st_size == bytes.count,
+                  try saved.read(upToCount: bytes.count + 1) == bytes else { throw ConfigurationError.invalid }
+        }
     }
 
     private func readClock(at file: URL, configuration: HostConfiguration) throws -> String? {
@@ -241,15 +319,18 @@ private actor ConfigurationFileIO {
     }
 
     func save(_ configuration: HostConfiguration, to url: URL,
-              clockNeedsAttention: Bool, inlineClock: String?, beforeWrite: (@Sendable () throws -> Void)?) throws {
+              activeProfile: Bool, clockNeedsAttention: Bool, inlineClock: String?, beforeWrite: (@Sendable () throws -> Void)?) throws {
         try beforeWrite?()
         var value = try configuration.validated()
         if clockNeedsAttention { value.clockTimeZoneID = inlineClock }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(value)
-        guard data.count <= 128 * 1024 else { throw ConfigurationError.invalid }
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        guard data.count <= limit else { throw ConfigurationError.invalid }
+        let parent = url.deletingLastPathComponent()
+        if activeProfile { try ProfileLease.ensureProfileParent(parent) }
+        else { try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true) }
+        _ = try document(at: url)
         try data.write(to: url, options: .atomic)
     }
 }

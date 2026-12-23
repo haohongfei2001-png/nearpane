@@ -121,8 +121,32 @@ enum SettingsModuleLifecycleAcceptance {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
+    struct ScreenshotBookmark {
+        let heading: String
+        let title: String
+
+        init?(tile: String?, title: String?) {
+            let prefix = "archive-capture-"
+            guard let tile, tile.hasPrefix(prefix),
+                  let id = UUID(uuidString: String(tile.dropFirst(prefix.count))),
+                  let title, title.hasPrefix("截图 ") else { return nil }
+            heading = "screenshot-detail-title-" + id.uuidString
+            self.title = title
+        }
+
+        func matches(_ nodes: [Facts]) -> Bool {
+            nodes.contains { $0["identifier"] as? String == "screenshot-library-copy" } &&
+            nodes.contains { row in
+                row["identifier"] as? String == heading &&
+                ["AXHeading", "AXStaticText"].contains(row["role"] as? String ?? "") &&
+                ["label", "title", "value"].contains { row[$0] as? String == title }
+            }
+        }
+    }
+
     static func run(session: NativeAcceptanceSession, host: HostSession, modules: EmbeddedModules,
-                    navigation: SettingsNavigation, window: NSWindow, output: URL) async throws -> Report {
+                    navigation: SettingsNavigation, window: NSWindow, output: URL,
+                    screenshot: ScreenshotBookmark) async throws -> Report {
         var checks: [Facts] = []
         var pictures: [Facts] = []
         var finished = false
@@ -162,8 +186,8 @@ enum SettingsModuleLifecycleAcceptance {
             pictures.append(try await UnifiedWorkbenchAcceptance.capture(target ?? window, name: name, to: output))
         }
         func openArchive(_ page: String) async throws {
-            if navigation.selectedSectionIdentifier != "library" {
-                try await action("main-nav-library", "open-library-for-" + page) { navigation.selectedSectionIdentifier == "library" }
+            if navigation.selectedSectionIdentifier == "settings" {
+                try await action("main-go-back", "exit-settings-for-" + page) { navigation.selectedSectionIdentifier != "settings" }
             }
             if navigation.selectedPageIdentifier != page {
                 try await action("settings-nav-" + page, "open-archive-" + page) { navigation.selectedPageIdentifier == page }
@@ -199,7 +223,6 @@ enum SettingsModuleLifecycleAcceptance {
         try require("nonempty-user-payload-baseline", payloads.keys.contains { $0.hasSuffix(".png") }
             && payloads.keys.contains { $0.hasSuffix("sidebar-notebook.json") }
             && payloads.keys.contains { $0.hasSuffix("Lifecycle-document.txt") }, ["sha256": payloads])
-        var selectedScreenshot: String?
 
         for (id, page, content, search) in [
             (BuiltinCatalog.memo, "memoArchive", "notebook-editor-document", "notebook-search"),
@@ -220,17 +243,22 @@ enum SettingsModuleLifecycleAcceptance {
             if !search.isEmpty {
                 let typed = try await enterSearch("Lifecycle", identifier: search, in: window, output: output)
                 try require("native-bookmark-set-" + id, typed && fieldValue(search) == "Lifecycle")
-            } else if !has(content) {
-                let rows = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
-                guard let entry = rows.first(where: { ($0["identifier"] as? String)?.hasPrefix("archive-capture-") == true }),
-                      let identifier = entry["identifier"] as? String else { throw Failure("No screenshot fixture can be selected.") }
-                selectedScreenshot = (entry["label"] as? String)?.components(separatedBy: "，").first
-                try await action(identifier, "select-screenshot-lifecycle-bookmark") { has(content) }
-            }
-            if id == BuiltinCatalog.screenshots, selectedScreenshot == nil {
-                selectedScreenshot = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window).flatMap { row in
-                    row["role"] as? String == "AXStaticText" ? ["label", "title", "value"].compactMap { row[$0] as? String } : []
-                }.first { $0.hasPrefix("截图 ") }
+            } else {
+                // Navigation commits before the async archive read. Re-selecting a
+                // tile here would conceal a lost bookmark on a slow machine.
+                var samples = 0
+                var nodes: [Facts] = []
+                let ready = await waitUntil {
+                    samples += 1
+                    nodes = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
+                    return screenshot.matches(nodes)
+                }
+                if !ready { try await image("lifecycle-screenshot-not-restored") }
+                try require("same-screenshot-on-archive-reentry", ready,
+                    ["samples": samples, "expected": screenshot.heading,
+                     "observed": nodes.compactMap { $0["identifier"] as? String }.filter {
+                         $0.hasPrefix("screenshot-detail-title-") || $0.hasPrefix("archive-capture-") || $0 == content
+                     }])
             }
             try require("warehouse-open-" + id, has(content))
             try await image("lifecycle-" + page + "-before")
@@ -242,10 +270,15 @@ enum SettingsModuleLifecycleAcceptance {
                 try require("builtin-has-no-delete-" + id, row?.menus.isEmpty == true
                     && !has("module-uninstall-" + id), row?.diagnostic ?? ["moduleRowFound": false])
             }
-            try await action("module-enabled-" + id, "native-disable-" + id) { !enabled(id) }
+            // Observe completion in the original single-action deadline, then
+            // re-open the file independently. Never flush, retry or replay here.
+            try await action("module-enabled-" + id, "native-disable-" + id) {
+                !enabled(id) && host.hasSavedModuleState(id, enabled: false)
+            }
             let disabled = try await FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json")).load()
             try require("disabled-state-persisted-" + id, disabled.modules.contains { $0.id == id && !$0.enabled })
-            try await action("main-nav-library", "disabled-warehouse-recovers-" + id) {
+            let remaining = page == "memoArchive" ? "tasksArchive" : "memoArchive"
+            try await action("settings-nav-" + remaining, "disabled-warehouse-recovers-" + id) {
                 navigation.selectedSectionIdentifier == "library" && navigation.selectedPageIdentifier != page
             }
             try require("disabled-warehouse-entry-and-page-closed-" + id,
@@ -270,8 +303,10 @@ enum SettingsModuleLifecycleAcceptance {
                 ["accepted": closed, "sheetDismissed": dismissed, "moduleEnabled": enabled(id)])
             try require("history-browsing-did-not-write-" + id, try userPayloads(in: session.support, files: files) == payloads)
             try await action("module-enabled-" + id, "native-reenable-" + id) {
-                enabled(id) && host.registry.states[id] == .resident
+                enabled(id) && host.registry.states[id] == .resident && host.hasSavedModuleState(id, enabled: true)
             }
+            let restored = try await FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json")).load()
+            try require("reenabled-state-persisted-" + id, restored.modules.contains { $0.id == id && $0.enabled })
             try await openArchive(page)
             if id == BuiltinCatalog.memo {
                 let samples = try await UnifiedWorkbenchAcceptance.observeUnforcedFrames(window, name: "saved-search", to: output)
@@ -327,12 +362,10 @@ enum SettingsModuleLifecycleAcceptance {
                     contentFacts = ["originalEditorVisibleCount": target.count, "originalEditorTextMatches": originalText,
                         "unrelatedEditorNotVisible": unrelatedAbsent, "nativeEditors": editors]
                 } else {
-                    let selected = selectedScreenshot != nil && restoredNodes.contains { row in
-                        ["label", "title", "value"].contains { row[$0] as? String == selectedScreenshot }
-                    }
+                    let selected = screenshot.matches(restoredNodes)
                     contentCheck = "same-screenshot-bookmark-after-reenable"
                     contentRestored = selected
-                    contentFacts = ["selectedTitle": selectedScreenshot ?? "unavailable", "selectedTitleRestored": selected]
+                    contentFacts = ["selectedTitle": screenshot.title, "expected": screenshot.heading, "selectedTitleRestored": selected]
                 }
                 return bookmarkRestored && contentRestored
             }
@@ -425,10 +458,10 @@ enum SettingsModuleLifecycleAcceptance {
                 && !modules.tray.active && !modules.tray.connected
                 && removalSaved.modules.contains { $0.id == BuiltinCatalog.screenshots && !$0.enabled },
             ["userPayloadSHA256": remainingPayloads, "installedContainerRemoved": removed])
-        try require("removed-module-offers-install-control", await waitUntil {
-            has("module-download-" + BuiltinCatalog.screenshots) && !has("module-actions-" + BuiltinCatalog.screenshots)
-        })
-        try await action("main-nav-library", "uninstalled-warehouse-recovers") {
+        let offered = try await offersReinstall(BuiltinCatalog.screenshots, in: window)
+        try require("removed-module-offers-install-control", offered)
+        try await image("lifecycle-available-after-removal")
+        try await action("settings-nav-memoArchive", "uninstalled-warehouse-recovers") {
             navigation.selectedSectionIdentifier == "library" && navigation.selectedPageIdentifier != "screenshotArchive"
         }
         try require("uninstalled-warehouse-entry-closed", !has("settings-nav-screenshotArchive") && !has("screenshot-library-copy"))
@@ -482,24 +515,77 @@ enum SettingsModuleLifecycleAcceptance {
         return values
     }
 
-    private static func revealControl(_ id: String, in window: NSWindow) async throws {
+    static func offersReinstall(_ id: String, in window: NSWindow) async throws -> Bool {
+        // Uninstall moves this item from Enabled into a different lazy grid.
+        // Inspect the real action in its new row without triggering a download.
+        let button = "module-download-" + id
+        try await revealControl(button, in: window)
+        return await waitUntil {
+            UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier(button, in: window) &&
+            !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("module-actions-" + id, in: window)
+        }
+    }
+
+    static func revealControl(_ id: String, in window: NSWindow) async throws {
         let roles: Set<String> = ["AXButton", "AXCheckBox", "AXSwitch", "AXPopUpButton", "AXMenuButton"]
-        _ = await waitUntil { UnifiedWorkbenchAcceptance.nativeControlFrame(id, in: window, roles: roles) != nil }
-        guard let target = UnifiedWorkbenchAcceptance.nativeControlFrame(id, in: window, roles: roles),
-              let content = window.contentView else { throw Failure("Missing native module control: " + id) }
+        guard let content = window.contentView else { throw Failure("Missing module window content") }
+        func locate() -> NSRect? {
+            content.layoutSubtreeIfNeeded()
+            return UnifiedWorkbenchAcceptance.nativeControlFrame(id, in: window, roles: roles)
+        }
         var pending = [content]
         var candidates: [NSScrollView] = []
+        content.layoutSubtreeIfNeeded()
         while let view = pending.popLast() {
             if let scroll = view as? NSScrollView, scroll.bounds.width > content.bounds.width / 2,
-               !scroll.isHiddenOrHasHiddenAncestor { candidates.append(scroll) }
+               !scroll.isHiddenOrHasHiddenAncestor, scroll.alphaValue > 0,
+               content.bounds.intersects(scroll.convert(scroll.visibleRect, to: content)) {
+                candidates.append(scroll)
+            }
             pending.append(contentsOf: view.subviews)
         }
         guard candidates.count == 1, let document = candidates[0].documentView else {
-            if window.frame.contains(target) { return }
-            throw Failure("The module control has no unique native content scroll area: " + id)
+            guard await waitUntil({ locate().map { window.frame.contains($0) } == true }) else {
+                throw Failure("The module control has no unique native content scroll area: " + id)
+            }
+            return
         }
-        document.scrollToVisible(document.convert(window.convertFromScreen(target), from: nil))
-        try await Task.sleep(for: .milliseconds(100))
+        let scroll = candidates[0]
+        // Lazy rows can appear, move and even be recycled after the first
+        // scroll. Measure again after layout instead of trusting that frame.
+        var previous: NSRect?
+        var scan: CGFloat = 0
+        var diagnostic = ""
+        for _ in 0..<40 {
+            let target = locate()
+            let viewport = scroll.documentVisibleRect
+            let end = max(0, document.bounds.height - viewport.height)
+            let y: CGFloat
+            if let target {
+                let rect = document.convert(window.convertFromScreen(target), from: nil)
+                diagnostic = "frame=\(target) rect=\(rect)"
+                if window.frame.contains(target), viewport.contains(rect) {
+                    if previous == target { return }
+                    previous = target
+                    try await Task.sleep(for: .milliseconds(50))
+                    continue
+                }
+                // Keep a margin on both edges even at fractional scale.
+                y = min(end, max(0, rect.midY - viewport.height / 2))
+            } else {
+                diagnostic = "no enabled control"
+                // Materialize the next lazy row without guessing a button.
+                y = min(scan, end)
+                scan = y >= end ? 0 : y + max(1, viewport.height * 0.75)
+            }
+            previous = nil
+            if viewport.minY != y {
+                scroll.contentView.scroll(to: NSPoint(x: viewport.minX, y: y))
+                scroll.reflectScrolledClipView(scroll.contentView)
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        throw Failure("Native module control not visible after scrolling: \(id) \(diagnostic) viewport=\(scroll.documentVisibleRect) bounds=\(document.bounds)")
     }
 
     @MainActor private struct ModuleRow {
@@ -523,7 +609,9 @@ enum SettingsModuleLifecycleAcceptance {
         guard controls.allSatisfy({ $0.count == 1 && $0[0]["visible"] as? Bool == true }),
               let opener = UnifiedWorkbenchAcceptance.nativeControlFrame(identifiers[0], in: window, roles: roles),
               let toggle = UnifiedWorkbenchAcceptance.nativeControlFrame(identifiers[1], in: window, roles: roles) else { return nil }
-        let otherOpeners = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: window).compactMap { node -> NSRect? in
+        let nodes = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: window)
+        let cards = nodes.filter { $0.identifier == "module-card-" + id }.compactMap { $0.frame }
+        let otherOpeners = nodes.compactMap { node -> NSRect? in
             node.identifier.hasPrefix("module-open-") && node.identifier != identifiers[0] ? node.frame : nil
         }
         var pending = [content]
@@ -536,7 +624,9 @@ enum SettingsModuleLifecycleAcceptance {
             guard frame.width > 1, frame.height > 1, frame.width.isFinite, frame.height.isFinite else { continue }
             views.append((view, frame))
         }
-        guard let row = views.map({ $0.frame }).filter({ frame in
+        // A SwiftUI grid tile need not have a dedicated NSView. Its semantic
+        // group must still enclose both real controls and no adjacent opener.
+        guard let row = (cards + views.map({ $0.frame })).filter({ frame in
             frame.contains(opener) && frame.contains(toggle)
                 && !otherOpeners.contains { frame.contains(NSPoint(x: $0.midX, y: $0.midY)) }
         }).min(by: { $0.width * $0.height < $1.width * $1.height }) else { return nil }

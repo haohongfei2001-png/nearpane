@@ -263,7 +263,8 @@ struct TrayDomainTests {
 
         #expect(first.hasOlder && !rest.hasOlder)
         #expect(entries.map(\.id) == captures.reversed().map(\.id))
-        #expect(entries.first?.visibility == "已移出托盘")
+        #expect(entries.first?.record.visibility == .removed)
+        #expect(entries.first?.attachment == nil)
         #expect(entries[1].attachment == "结果待核对")
         #expect(try await store.operation(id: operation.id)?.phase == .unknown)
         #expect(!visible.contains(removed.id) && visible == module.visibleIDs)
@@ -753,6 +754,109 @@ struct TrayDomainTests {
         #expect(drained)
     }
 
+    @Test func presentationSkipsPrivateCapturesAfterResumeAndReconnect() async throws {
+        try await checkPresentation(.resume)
+    }
+
+    enum PresentationExit { case resume, interrupted, unreadable, revoked }
+
+    @Test(arguments: [PresentationExit.interrupted, .unreadable, .revoked])
+    func presentationBoundariesSurviveCollectionChanges(_ exit: PresentationExit) async throws {
+        try await checkPresentation(exit)
+    }
+
+    private func checkPresentation(_ exit: PresentationExit) async throws {
+        let base = root()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let library = base.appendingPathComponent("library")
+        let source = base.appendingPathComponent("source")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        let store = try QueueStore(databaseURL: library.appendingPathComponent("queue.sqlite"))
+        func makeTray() -> TrayModule {
+            let tray = TrayModule(productAttachments: true) { change, error in
+                TrayOwner(store: store, root: library, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                          pin: { throw LibraryError.incompatible }, permission: { _,_ in .denied }, notify: change, report: error)
+            }
+            tray.captureLocation = { Location(source) }
+            return tray
+        }
+        var tray = makeTray()
+        func capture(_ name: String) throws {
+            let file = source.appendingPathComponent(name)
+            try makePNG(file)
+            let tag = try PropertyListSerialization.data(fromPropertyList: true, format: .binary, options: 0)
+            try #require(tag.withUnsafeBytes { setxattr(file.path, "com.apple.metadata:kMDItemIsScreenCapture", $0.baseAddress, $0.count, 0, 0) } == 0)
+        }
+        try tray.start()
+        defer { tray.stop() }
+        await tray.connect()
+        await tray.collect(from: source)
+        try #require(tray.collectionEnabled)
+        let fm = FileManager.default
+        let periods = library.appendingPathComponent(".private-capture-periods.json")
+        if exit == .unreadable { try fm.createDirectory(at: periods, withIntermediateDirectories: false) }
+        tray.setPresentationPause(active: true, privacy: true)
+        try await Task.sleep(for: .milliseconds(40))
+        try capture("private.png")
+        try await Task.sleep(for: .milliseconds(40))
+        if exit == .interrupted {
+            // Discard all in-memory state without delivering the end-of-presentation event.
+            tray.stop()
+            await tray.finishStopping()
+            try capture("while-away.png")
+            tray = makeTray()
+            try tray.start()
+            await tray.connect()
+        } else {
+            if exit == .revoked { tray.stopCollecting() }
+            tray.setPresentationPause(active: false, privacy: false)
+            if exit == .unreadable {
+                try #require(!tray.collectionEnabled && tray.issue != nil)
+                try fm.removeItem(at: periods)
+            }
+            if exit == .unreadable || exit == .revoked {
+                try await Task.sleep(for: .milliseconds(40))
+                try capture("between.png")
+                if exit == .unreadable {
+                    tray.setPresentationPause(active: true, privacy: true)
+                    try await Task.sleep(for: .milliseconds(40))
+                    try capture("second-private.png")
+                    tray.setPresentationPause(active: false, privacy: false)
+                } else {
+                    try #require(!tray.hasSavedCollection && !tray.collectionEnabled)
+                    await tray.collect(from: source)
+                }
+                let ranges = try JSONDecoder().decode([DateInterval].self, from: Data(contentsOf: periods))
+                let date = try #require(try fm.attributesOfItem(atPath: source.appendingPathComponent("between.png").path)[.creationDate] as? Date)
+                #expect(!ranges.contains { $0.contains(date) })
+            }
+        }
+        try fm.setAttributes([.modificationDate: Date()], ofItemAtPath: source.appendingPathComponent("private.png").path)
+        let between = exit == .unreadable || exit == .revoked
+        for i in 1...2 {
+            let limit = ContinuousClock.now.advanced(by: .seconds(6))
+            while !tray.collectionEnabled && ContinuousClock.now < limit { try await Task.sleep(for: .milliseconds(20)) }
+            try #require(tray.collectionEnabled)
+            try capture("ordinary-\(i).png")
+            var expected = Set((1...i).map { "ordinary-\($0).png" })
+            if between { expected.insert("between.png") }
+            while tray.rows.count < expected.count && ContinuousClock.now < limit { try await Task.sleep(for: .milliseconds(50)) }
+            try await Task.sleep(for: .milliseconds(250))
+            let records = try await store.assets()
+            #expect(records.count == expected.count)
+            // Imported filenames are UUIDs. Verify the identities of the actual originals.
+            let keys = try Set(expected.map { try FileSignature.read(at: source.appendingPathComponent($0)).sourceKey })
+            #expect(Set(records.map(\.image.sourceKey)) == keys)
+            if i == 1 {
+                tray.stop()
+                await tray.finishStopping()
+                try tray.start()
+                await tray.connect()
+            }
+        }
+        #expect(FileManager.default.fileExists(atPath: source.appendingPathComponent("private.png").path))
+    }
+
     @Test func actualFolderWatcherImportsOnlyTaggedNewScreenshotIntoTheOriginalStore() async throws {
         let base = root(); defer { try? FileManager.default.removeItem(at: base) }
         let dir = base.appendingPathComponent("library"), source = base.appendingPathComponent("source")
@@ -768,6 +872,8 @@ struct TrayDomainTests {
         let location = Location(source)
         await module.collect(from: source, provider: location)
         try #require(module.collectionEnabled)
+        module.setBuiltInCaptureEnabled(false)
+        #expect(!module.captureEntry && module.builtInCaptureDisabled && module.collectionEnabled)
         let starts = await location.starts, stops = await location.stops
         #expect(starts == 1)
         module.surfaceHidden(true)

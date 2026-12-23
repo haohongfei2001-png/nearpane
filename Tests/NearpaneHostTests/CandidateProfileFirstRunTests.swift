@@ -5,7 +5,165 @@ import Testing
 @testable import NearpaneCore
 
 #if canImport(SaytileKit)
+import SQLite3
+import NearpaneTray
+@testable import NearpaneUI
+
 @MainActor struct CandidateProfileFirstRunTests {
+    @Test(arguments: ["settings", "library", "voice"])
+    func failedEarlyOpenCanSaveWritingWithoutActivatingTheDamagedProfile(_ fault: String) async throws {
+        let parent = try emptyHome()
+        defer { try? FileManager.default.removeItem(at: parent) }
+        var initial: (ProfileLease, URL)? = try await CandidateProfile.open(in: parent, publicRelease: true)
+        let root = try #require(initial?.0.root)
+        let generation = try #require(initial?.1)
+        let directory = generation.appendingPathComponent("Nearpane")
+        let book = SidebarNotebook(directory: directory)
+        try #require(book.updateContinuousText("笔记"))
+        _ = try #require(book.appendTaskBlock(body: "待办样本"))
+        try #require(book.retrySave())
+        let change = NotebookTextChange(range: NSRange(location: 2, length: 0), replacement: "续写")
+        try #require(book.acceptContinuousEdit(change, text: "笔记续写") != nil)
+        try #require(await book.finishSaving())
+        let fm = FileManager.default
+        let output = parent.appendingPathComponent("救援.txt")
+        let journal = directory.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        let bytes = try Data(contentsOf: journal)
+        #expect(throws: (any Error).self) { try StartupWritingCopy.save(profileRoot: root, to: output) }
+        #expect(!fm.fileExists(atPath: output.path))
+        let transaction = root.appendingPathComponent("transaction.json")
+        try fm.createSymbolicLink(atPath: transaction.path, withDestinationPath: "missing")
+        #expect(throws: (any Error).self) {
+            try StartupWritingCopy.save(profileRoot: root, holding: initial?.0, to: output)
+        }
+        try fm.removeItem(at: transaction)
+        let marker = generation.appendingPathComponent("profile.version")
+        try Data("unknown".utf8).write(to: marker)
+        #expect(throws: (any Error).self) {
+            try StartupWritingCopy.save(profileRoot: root, holding: initial?.0, to: output)
+        }
+        try ProfileLease.marker.write(to: marker)
+        try StartupWritingCopy.save(profileRoot: root, holding: initial?.0, to: output)
+        let text = try String(contentsOf: output, encoding: .utf8)
+        #expect(text.contains("笔记续写") && text.contains("[ ] 待办样本"))
+        try fm.removeItem(at: output)
+        initial = nil
+        let file = fault == "settings" ? directory.appendingPathComponent("host-configuration.json") :
+            generation.appendingPathComponent(fault == "library" ? "Riftlet/instance.lock" : "Nearpane/Voice/Saytile.sqlite")
+        let backup = parent.appendingPathComponent("original")
+        if fault != "voice" { try fm.moveItem(at: file, to: backup) }
+        else { try fm.createDirectory(at: file, withIntermediateDirectories: true) }
+        var attempts = 0
+        let aborted = await LaunchRecovery.openProfile(in: parent, publicRelease: true) { url, _ in
+            #expect(url.path == root.path)
+            attempts += 1
+            return attempts == 1
+        }
+        #expect(aborted == nil && attempts == 2)
+        #expect(throws: (any Error).self) {
+            try StartupWritingCopy.save(profileRoot: root, to: directory.appendingPathComponent("wrong.txt"))
+        }
+        try StartupWritingCopy.save(profileRoot: root, to: output)
+        #expect(try String(contentsOf: output, encoding: .utf8) == text)
+        try Data("保留".utf8).write(to: output)
+        #expect(throws: (any Error).self) { try StartupWritingCopy.save(profileRoot: root, to: output) }
+        #expect(try String(contentsOf: output, encoding: .utf8) == "保留")
+        #expect(try Data(contentsOf: journal) == bytes)
+        if fault != "voice" { try fm.moveItem(at: backup, to: file) }
+        else { try fm.removeItem(at: file) }
+        let retried = await LaunchRecovery.openProfile(in: parent, publicRelease: true) { _, _ in
+            Issue.record("The restored generation should open"); return false
+        }
+        #expect(retried?.1.path == generation.path)
+    }
+
+    @Test func losingOnlyStableSettingsDoesNotReinstallTheFirstRunPreset() async throws {
+        let home = try emptyHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let profile = try await CandidateProfile.open(in: home, publicRelease: true)
+        let generation = profile.1
+        let file = generation.appendingPathComponent("Nearpane/host-configuration.json")
+        var starts = 0
+        func session() -> HostSession {
+            HostSession(store: FileConfigurationStore(url: file, activeProfile: true),
+                        includeSampleModules: false, coreFactories: [
+                            BuiltinCatalog.lyrics: { starts += 1; return SampleModule(message: "music") },
+                            BuiltinCatalog.memo: { starts += 1; return SampleModule(message: "memo") }
+                        ], publicRelease: true)
+        }
+        let fresh = session()
+        await fresh.start()
+        #expect(!fresh.configurationProtected && starts == 2)
+        #expect(await fresh.handle(.setEnabled(BuiltinCatalog.lyrics, false)) == .accepted)
+        #expect(await fresh.stopAfterSavingConfiguration())
+        let saved = try Data(contentsOf: file)
+        try FileManager.default.removeItem(at: file)
+        starts = 0
+        // A cold open still has to reject an incomplete generation. Also cover
+        // loss AFTER lease validation, before the host's asynchronous read.
+        #expect(throws: (any Error).self) { try profile.0.activeGeneration(publicRelease: true) }
+        for _ in 0..<2 {
+            let existing = session()
+            await existing.start()
+            #expect(existing.configurationProtected && starts == 0)
+            #expect(!existing.configuration.showsMenuBarIcon)
+            #expect(!existing.panelPresentationSettings(on: "primary").fullscreenTools.enabled)
+            #expect(existing.registry.preferences.allSatisfy { !$0.enabled })
+            #expect(await existing.stopAfterSavingConfiguration())
+            #expect(!FileManager.default.fileExists(atPath: file.path))
+        }
+        try saved.write(to: file, options: .atomic)
+        #expect(try profile.0.activeGeneration(publicRelease: true).path == generation.path)
+        starts = 0
+        let restored = session()
+        await restored.start()
+        #expect(!restored.configurationProtected && starts == 1)
+        #expect(restored.registry.states[BuiltinCatalog.lyrics] == .disabled)
+        #expect(await restored.stopAfterSavingConfiguration())
+        withExtendedLifetime(profile) {}
+    }
+
+    @Test(arguments: ["corrupt", "missing-assets"])
+    func publicLaunchIsIndependentOfAnUnusableScreenshotStore(_ failure: String) async throws {
+        let home = try emptyHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        var first: (ProfileLease, URL)? = try await CandidateProfile.open(in: home, publicRelease: true)
+        let generation = try #require(first?.1)
+        let library = generation.appendingPathComponent("Riftlet")
+        let db = library.appendingPathComponent("queue.sqlite")
+        let config = generation.appendingPathComponent("Nearpane/host-configuration.json")
+        let original = try Data(contentsOf: config)
+        first = nil
+        if failure == "corrupt" {
+            try Data("damaged index".utf8).write(to: db)
+        } else {
+            var handle: OpaquePointer?
+            try #require(sqlite3_open(db.path, &handle) == SQLITE_OK)
+            defer { sqlite3_close(handle) }
+            try #require(sqlite3_exec(handle, """
+                PRAGMA user_version=7;
+                CREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT);
+                INSERT INTO metadata VALUES ('mode','production');
+                """, nil, nil, nil) == SQLITE_OK)
+        }
+        let damaged = try Data(contentsOf: db)
+        let reopened = try await CandidateProfile.open(in: home, publicRelease: true)
+        defer { withExtendedLifetime(reopened.0) {} }
+        #expect(reopened.1.path == generation.path)
+        #expect(try Data(contentsOf: config) == original)
+        #expect(throws: (any Error).self) { try ProfileLease(root: reopened.0.root) }
+        let tray = TrayModule(existingRoot: library, localOnly: true)
+        try tray.start()
+        for _ in 0..<2 {
+            await tray.connect()
+            #expect(!tray.connected && !tray.collectionEnabled && tray.issue != nil)
+            #expect(try Data(contentsOf: db) == damaged)
+        }
+        tray.stop()
+        await tray.finishStopping()
+        #expect(try Data(contentsOf: config) == original)
+    }
+
     private func emptyHome() throws -> URL {
         // Canonicalize only the trusted system temp base. Foundation can retain
         // /var's system alias; the real factory's SQLite NOFOLLOW reads must not
@@ -46,6 +204,33 @@ import Testing
         #expect(try fm.contentsOfDirectory(atPath: root.appendingPathComponent("generations").path) == [generation.lastPathComponent])
         #expect(try fm.contentsOfDirectory(atPath: support.path) == [CandidateProfile.containerName])
         withExtendedLifetime(reopened.0) {}
+    }
+
+    @Test func damagedConfigurationIsPreservedAcrossContentionAndReopen() async throws {
+        let home = try emptyHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let support = home.appendingPathComponent("Library/Application Support")
+        var first: (ProfileLease, URL)? = try await CandidateProfile.open(in: support)
+        let generation = try #require(first?.1)
+        let file = generation.appendingPathComponent("Nearpane/host-configuration.json")
+        let bytes = Data("{truncated".utf8)
+        try bytes.write(to: file, options: .atomic)
+        do {
+            _ = try await CandidateProfile.open(in: support)
+            Issue.record("A second writer must be refused before loading settings")
+        } catch {
+            #expect((error as NSError).domain == "Nearpane.Profile")
+        }
+        #expect(try Data(contentsOf: file) == bytes)
+        first = nil
+        let reopened = try await CandidateProfile.open(in: support)
+        defer { withExtendedLifetime(reopened.0) {} }
+        #expect(reopened.1.path == generation.path)
+        let host = HostSession(store: FileConfigurationStore(url: file, activeProfile: true))
+        await host.start()
+        #expect(host.configurationProtected)
+        #expect(await host.stopAfterSavingConfiguration())
+        #expect(try Data(contentsOf: file) == bytes)
     }
 
     @Test(arguments: ["regular-file", "directory-link", "dangling-link"])

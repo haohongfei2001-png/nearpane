@@ -12,10 +12,10 @@ struct ScreenshotArchivePreviewTests {
         // margins. Its image must not remain a fixed 252 pt thumbnail.
         let width: CGFloat = 920 - 184 - 56
         let normal = ScreenshotArchiveLayout(width: width, showingDetail: true)
-        #expect(normal.showsLibrary && normal.showsDivider)
-        #expect(normal.detailWidth > 400 && normal.libraryWidth >= 148)
-        #expect(normal.libraryWidth + ScreenshotArchiveLayout.splitSpacing + normal.detailWidth == width)
+        #expect(!normal.showsLibrary && !normal.showsDivider)
+        #expect(normal.detailWidth == width && normal.libraryWidth == width)
         let wide = ScreenshotArchiveLayout(width: 1200, showingDetail: true)
+        #expect(wide.showsLibrary && wide.showsDivider && wide.libraryWidth >= 148)
         #expect(wide.detailWidth >= 800)
         #expect(wide.libraryWidth + ScreenshotArchiveLayout.splitSpacing + wide.detailWidth == 1200)
 

@@ -28,7 +28,8 @@ import NearpaneCore
 
     /// AppKit window coordinates, excluding the workspace and the gutter.
     /// The visible board can be taller than the keys, or a shorter scroller.
-    func configure(board rect: CGRect?, buttons: Int, captureIndex: Int? = nil, alignment: PanelAnchor = .top,
+    func configure(board rect: CGRect?, buttons: Int, captureIndex: Int? = nil,
+                   liveVoiceIndex: Int? = nil, alignment: PanelAnchor = .top,
                    column: Bool = true, thickness: Double? = nil, in panel: NSWindow? = nil) {
         guard let rect, !rect.isEmpty, buttons > 0 else {
             board = .null
@@ -43,8 +44,10 @@ import NearpaneCore
         let inset = alignment == .top ? 0 : (alignment == .center ? spare / 2 : spare)
         let top = rect.maxY - inset
         let left = rect.midX - grid.width / 2
-        let occupied = grid.captureSlots ?? grid.frames.indices
-        let regions = grid.frames[occupied].map { key -> CGRect in
+        let modes = grid.captureSlots(reserving: liveVoiceIndex)
+        let occupied = grid.frames.indices.filter { grid.captureSlot == nil || $0 == liveVoiceIndex || modes.contains($0) }
+        let regions = occupied.map { index -> CGRect in
+            let key = grid.frames[index]
             let x = left + key.x + key.width / 2 - 16
             if grid.height > rect.height {
                 // Unknown scroll offset. Keep each icon lane native even

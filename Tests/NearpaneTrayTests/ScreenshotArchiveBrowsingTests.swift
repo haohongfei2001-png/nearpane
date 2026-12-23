@@ -1,9 +1,149 @@
-import Foundation
+import AppKit
+import SwiftUI
+import NearpaneCore
 import Testing
 import RiftletCore
 @testable import NearpaneTray
 
 @MainActor struct ScreenshotArchiveBrowsingTests {
+    @Test func archiveCompositionPreservesSelectionAndAnchorUntilCommit() async throws {
+        _ = NSApplication.shared
+        @Bindable var nav = ScreenshotArchiveNavigationState()
+        let id = UUID()
+        nav.selecting = true
+        nav.selection.ids = [id]
+        nav.scrollID = id
+        let original = nav.queryGeneration
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000)
+            : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
+        let panel = NSPanel(contentRect: CGRect(origin: origin, size: .init(width: 250, height: 45)),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.orderOut(nil); panel.close() }
+        let host = NSHostingView(rootView: LibrarySearchField(text: $nav.query, prompt: "搜索截图",
+                                                             identifier: "screenshot-archive-search"))
+        panel.contentView = host
+        panel.orderFront(nil)
+        host.layoutSubtreeIfNeeded()
+        func find(_ view: NSView) -> NSTextField? {
+            if let field = view as? NSTextField { return field }
+            for child in view.subviews { if let field = find(child) { return field } }
+            return nil
+        }
+        let field = try #require(find(host))
+        #expect(field.accessibilityIdentifier() == "screenshot-archive-search" && field.accessibilityLabel() == "搜索截图")
+        try #require(panel.makeFirstResponder(field))
+        let editor = try #require(field.currentEditor() as? NSTextView)
+        editor.setMarkedText("tu", selectedRange: .init(location: 2, length: 0), replacementRange: .init(location: 0, length: 0))
+        try #require(editor.hasMarkedText())
+        field.delegate?.controlTextDidChange?(.init(name: NSControl.textDidChangeNotification, object: field))
+        #expect(nav.queryGeneration == original && nav.query.isEmpty)
+        #expect(nav.selectedID == nil && nav.scrollID == id && nav.selection.ids == [id])
+        editor.insertText("图", replacementRange: editor.markedRange())
+        #expect(nav.query == "图" && nav.queryGeneration != original)
+        #expect(nav.selection.ids.isEmpty && nav.parked == [id])
+        func refresh() {
+            host.rootView = LibrarySearchField(text: $nav.query, prompt: "搜索截图",
+                                               identifier: "screenshot-archive-search")
+            host.layoutSubtreeIfNeeded()
+        }
+        refresh()
+        editor.setMarkedText("pian", selectedRange: .init(location: 4, length: 0),
+                             replacementRange: .init(location: 1, length: 0))
+        refresh()
+        try #require(editor.hasMarkedText() && nav.query == "图")
+        // The clear button, or “查看全部”, changes the model while a
+        // candidate is still in the field editor. It must cancel that candidate.
+        nav.query = ""
+        refresh()
+        nav.reconcile([id], hasOlder: false)
+        #expect(nav.scrollID == id && nav.selection.ids == [id] && !panel.isKeyWindow)
+        #expect(!editor.hasMarkedText() && editor.string.isEmpty && field.stringValue.isEmpty)
+        #expect(field.currentEditor() === editor && editor.selectedRange().location == 0)
+        editor.insertText("新", replacementRange: editor.selectedRange())
+        #expect(nav.query == "新" && editor.string == "新")
+
+        // Some input methods finalize the marked span in place without a
+        // replacement insert. Leaving the search field accepts that value.
+        editor.setMarkedText("图", selectedRange: .init(location: 1, length: 0),
+                             replacementRange: .init(location: 1, length: 0))
+        try #require(editor.hasMarkedText() && nav.query == "新")
+        editor.unmarkText()
+        try #require(!editor.hasMarkedText() && editor.string == "新图")
+        try #require(panel.makeFirstResponder(nil))
+        try #require(field.stringValue == "新图")
+        #expect(nav.query == "新图")
+        refresh()
+        #expect(field.stringValue == "新图" && nav.query == "新图")
+
+        // The model can be cleared before SwiftUI updates the field editor.
+        // Ending the old composition in that interval must not reopen search.
+        try #require(panel.makeFirstResponder(field))
+        let last = try #require(field.currentEditor() as? NSTextView)
+        last.setMarkedText("pian", selectedRange: .init(location: 4, length: 0),
+                           replacementRange: .init(location: 2, length: 0))
+        try #require(last.hasMarkedText() && nav.query == "新图")
+        nav.query = ""
+        let cleared = nav.queryGeneration
+        last.unmarkText()
+        try #require(panel.makeFirstResponder(nil))
+        refresh()
+        #expect(nav.query.isEmpty && field.stringValue.isEmpty)
+        #expect(nav.queryGeneration == cleared)
+    }
+
+    @Test func finishingSelectionAlsoClearsHiddenMatchesWithoutLeavingSearch() {
+        let nav = ScreenshotArchiveNavigationState()
+        let a = UUID(), b = UUID()
+        nav.selecting = true
+        nav.selection.ids = [a, b]
+        nav.selection.anchor = a
+        nav.query = "桌面"
+        nav.reconcile([b], hasOlder: true)
+        #expect(nav.parked == [a] && nav.selection.ids == [b])
+        nav.finishSelection()
+        #expect(!nav.selecting && nav.selection.anchor == nil && nav.query == "桌面")
+        nav.query = ""
+        nav.reconcile([a, b], hasOlder: false)
+        #expect(nav.selection.ids.isEmpty && nav.parked.isEmpty && nav.followsArrivals)
+    }
+
+    @Test func previewFitsInsideEachWorkAreaAndNeverBlocksTheBoard() throws {
+        let work = CGRect(x: -1400, y: 50, width: 1300, height: 820)
+        for source in [CGRect(x: -1400, y: 50, width: 240, height: 820),
+                       CGRect(x: -340, y: 50, width: 240, height: 820),
+                       CGRect(x: -1400, y: 50, width: 1300, height: 240),
+                       CGRect(x: -1400, y: 630, width: 1300, height: 240)] {
+            let rect = try #require(TrayPreviewGeometry.frame(source: source, anchor: source,
+                work: work, pixels: CGSize(width: 300, height: 200)))
+            #expect(work.contains(rect) && !rect.intersects(source))
+            #expect(abs(rect.width / rect.height - 1.5) < 0.001)
+        }
+    }
+
+    @Test func filteredSelectionAndAnchorSurviveRoundTripWithoutExpandingDeleteScope() {
+        let nav = ScreenshotArchiveNavigationState()
+        let a = UUID(), b = UUID(), c = UUID()
+        nav.selecting = true
+        nav.selection.ids = [a, b]
+        nav.scrollID = b
+        nav.throughSequence = 900
+        nav.atNewest = false
+        nav.loadedCount = 600
+        nav.query = "昨天"
+        #expect(nav.selection.ids.isEmpty)
+        nav.reconcile([b, c], hasOlder: false)
+        #expect(nav.selection.ids == [b] && nav.parked == [a])
+        nav.selection.ids = [c]
+        nav.listMode = true
+        nav.query = ""
+        nav.reconcile([a, b, c], hasOlder: false)
+        #expect(nav.selection.ids == [a, c] && nav.parked.isEmpty)
+        #expect(nav.scrollID == b && !nav.atNewest && nav.loadedCount == 600)
+        #expect(nav.throughSequence == 900 && nav.listMode)
+    }
+
     @Test func continuousHistoryKeepsItsCursorAndSelectedIdentityWhenNewCapturesArrive() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

@@ -13,6 +13,22 @@ def prepare(code):
     policy = code/'policy.cjs'
     policy.write_text(policy.read_text() + """
 const port = Number(process.argv.at(-1))
+const voice = exports.voiceAllowed
+const acceptURL = exports.trusted
+exports.voiceAllowed = (url, type, details, origin) => {
+  const mock = 'https://chatgpt.com'
+  const translate = s => {
+    try { return new URL(s).origin === exports.base ? s.replace(exports.base, mock) : s }
+    catch { return s }
+  }
+  if (!url.startsWith(exports.base + '/')) return false
+  const original = exports.trusted
+  try {
+    exports.trusted = acceptURL
+    return voice(translate(url), type, { ...details, requestingUrl: translate(details.requestingUrl),
+      embeddingOrigin: translate(details.embeddingOrigin), securityOrigin: translate(details.securityOrigin) }, translate(origin))
+  } finally { exports.trusted = original }
+}
 const loginInfo = exports.loginInfo
 const download = exports.canDownload
 exports.canDownload = (page, origin, gesture, chain) => {
@@ -28,6 +44,14 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
     file = code/'main.cjs'
     text = file.read_text().replace("'https://chatgpt.com/dots'", "require('./policy.cjs').base + '/'")
     assert 'https://chatgpt.com' not in text
+    # Only this distinct, loopback-only executable simulates consent.
+    start = text.index('async function approveVoice()')
+    end = text.index('async function grantAudio(', start)
+    text = text[:start] + """
+let consent = false, count = 0
+async function approveVoice() { count++; return consent }
+async function requestSystemAudio() { return true }
+""" + text[end:]
     # Compare the actual Electron capability switch in a separate process.
     # A positive availability check is NOT permission to sign in to any RP.
     marker = "  app.dock?.hide()"
@@ -37,7 +61,7 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
     const probe = async () => {
       const isolated = session.fromPartition('platform-check')
       if (isolated.isPersistent()) throw Error('expected volatile session')
-      const win = new BrowserWindow({show: false, webPreferences: {...preferences, session: isolated}})
+      const win = new (require('electron').BrowserWindow)({show: false, webPreferences: {...preferences, session: isolated}})
       const wc = win.webContents
       const url = require('./policy.cjs').base + '/capability'
       wc.setWindowOpenHandler(() => ({action: 'deny'}))
@@ -93,11 +117,14 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
     process.on('uncaughtException', err => { console.error(err.stack);app.exit(3) })
     const time = Date.now()
     const qa = async () => {
-      if (!ready) await require('node:events').once(panel.webContents, 'did-finish-load')
-      const ui = script => panel.webContents.executeJavaScript(script)
+      if (!controls.ready) await require('node:events').once(controls.webContents, 'did-finish-load')
+      const ui = script => controls?.ready ? controls.webContents.executeJavaScript(script) : Promise.resolve('')
       if (!await ui("document.getElementById('note').textContent.length > 0")) throw Error('no controls')
       console.log('controls ready (ms)', Date.now() - time)
-      if (process.env.DOT_FIXTURE !== 'return') return
+      if (process.env.DOT_FIXTURE !== 'return') {
+        await fetch(require('./policy.cjs').base + '/qa-controls-ready')
+        return
+      }
       const check = async (fn, why, ms = 2200) => {
         const deadline = Date.now() + ms
         while (!(await fn())) {
@@ -112,10 +139,9 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
       }, 'no login page')
       console.log('PASS blank handoff to login (ms)', Date.now() - onset)
       if (!root.webContents.getBackgroundThrottling()) throw Error('opener remained unthrottled')
-      if (BrowserWindow.getAllWindows().length !== 1 || popup.webContents.session !== store) throw Error('child')
+      if (BaseWindow.getAllWindows().length !== 1 || popup.webContents.session !== store) throw Error('child')
       if (popup.getBounds().y !== 40) throw Error('overlay')
-      if (!popup.login || !beforeLogin) throw Error('login did not expand')
-      if (panel.getSize()[0] !== Math.min(800,screen.getDisplayMatching(panel.getBounds()).workArea.width)) throw Error('layout')
+      if (!popup.login || beforeLogin || panel.getSize()[0] !== 420) throw Error('login escaped board')
       // Exercise the request itself. Hiding the constructor alone leaves
       // navigator.credentials.get pending, even with no usable authenticator.
       for (const v of [root, popup]) {
@@ -137,14 +163,15 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
         console.log('PASS localhost unsupported request', ...result)
       }
       const area = screen.getDisplayMatching(panel.getBounds()).workArea
-      const oldX = beforeLogin.x
-      beforeLogin.x = area.x - 10000
+      // Keep the login form on the current display without leaving the board.
+      const stale = require('./policy.cjs').fitFrame({x:area.x-10000, y:area.y, width:240, height:510},area)
+      if (stale.x !== area.x) throw Error('stale screen')
+      command('board '+area.x+' '+area.y+' 240 510')
       screen.emit('display-removed')
-      if (beforeLogin.x !== area.x || panel.getBounds().x !== area.x) throw Error('stale screen')
-      beforeLogin.x = oldX
       screen.emit('display-metrics-changed')
-      console.log('PASS stale login anchor constrained to the remaining display')
-      const prior = beforeLogin
+      if (panel.getBounds().width !== 240 || popup.getBounds().y !== 56 ||
+          Math.abs(popup.webContents.getZoomFactor()-240/360) > 0.01) throw Error('compact login')
+      console.log('PASS 240pt login stays inside board on display change')
       panel.setSize(350, 500)
       layout()
       if (popup.getBounds().width !== panel.getContentSize()[0]) throw Error('resize')
@@ -152,7 +179,7 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
       const done = require('node:events').once(popup.webContents, 'destroyed')
       await ui("document.getElementById('return').click()")
       await done
-      if (popup || root.getBounds().y !== 0 || panel.getBounds().width !== prior.width) throw Error('parent not restored')
+      if (popup || root.getBounds().y !== 0 || panel.getBounds().width !== 350) throw Error('parent not restored')
       console.log('PASS single-window child, narrow width, return and opener')
       const base = require('./policy.cjs').base
       const wc = root.webContents
@@ -175,9 +202,15 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
       panel.hide()
       if (!bitmap.length || bitmap[1] < 170 || bitmap[0] > 100 || bitmap[2] > 100) throw Error('icon not painted')
       console.log('PASS local icon rendered, width at DOM ready', earlyWidth)
-      if (!beforeLogin || panel.getSize()[0] < Math.min(800, screen.getDisplayMatching(panel.getBounds()).workArea.width)) throw Error('drag prevented login layout')
+      if (beforeLogin || panel.getSize()[0] !== 350) throw Error('login changed the board width')
       if (!await wc.executeJavaScript("document.images[0].naturalWidth === 32 && document.images[1].complete && !document.images[1].naturalWidth")) throw Error('image loading')
       if (!await wc.executeJavaScript("document.querySelectorAll('button').length === 1 && !window.waiting")) throw Error('unexpected confirmation')
+      // A collapsed board intentionally releases its status renderer.
+      // Verify the hidden case and exercise the visible controls after return.
+      await check(() => !controls, 'login status did not retire on collapse', 3500)
+      if (wc.isDestroyed() || wc !== root.webContents) throw Error('login lost on collapse')
+      panel.showInactive()
+      await check(async () => await localAction() === '重新开始', 'login controls lost on return')
       await wc.executeJavaScript("document.querySelector('button').click()")
       await check(async () => await localAction() === '重新开始', 'missing exit for pending action')
       wc.emit('unresponsive')
@@ -188,10 +221,31 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
       await back
       if (wc.getURL() !== home || root.getBounds().y !== 0) throw Error('failed to recover')
       console.log('PASS image success and 404, one choice, pending action and host return')
+      // Local event injection before the first media request. The document has
+      // a simulated grant but no live device. Do not crash a system process.
+      if (wc.getURL() !== home || !home.startsWith('http://localhost:')) throw Error('not loopback')
+      micAllowed = true
+      notify('附件已保存')
+      wc.emit('render-process-gone', {}, {reason:'crashed'})
+      await check(async () => !micAllowed && !message && !root.painted &&
+        await localAction() === '重新打开', 'dead chat kept its old grant or notice')
+      await new Promise(r => setTimeout(r, 80))
+      if (root.painted || !root.paintingError) throw Error('unexpected retry')
+      const again = require('node:events').once(wc, 'did-finish-load')
+      await ui("document.getElementById('return').click()")
+      await again
+      await check(() => root.painted && !root.paintingError && !micAllowed, 'explicit recovery failed')
+      // The synthetic home alternates between a saved marker and an opener.
+      // A third visit presents the opener again. Dismiss it through the UI.
+      await check(async () => popup?.painted && await localAction() === '返回', 'missing opener on recovery')
+      await ui("document.getElementById('return').click()")
+      await check(() => !popup && root.webContents === wc && !micAllowed, 'recovery opener stuck')
+      console.log('PASS simulated renderer loss retires page grant until explicit reopen')
       const delayedImage = wc.loadURL(base + '/auth/delayed')
       await require('node:events').once(wc, 'dom-ready')
       await check(() => root.painted && wc.isLoading(), 'slow image blocked form', 650)
-      if (root.getBounds().y !== 0 || await localAction()) throw Error('extra host prompt over provider')
+      if (root.getBounds().y !== 40 || !await ui("document.getElementById('note').textContent.includes('localhost')"))
+        throw Error('missing sign-in origin')
       await delayedImage
       console.log('PASS usable before slow image completes')
       const slow = wc.loadURL(base + '/slow')
@@ -199,6 +253,10 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
       await slow
       await check(async () => root.getBounds().y === 0 && !await localAction(), 'stale status after load')
       console.log('PASS slow page warning and automatic recovery')
+      const conversation = root.webContents
+      await check(() => !controls, 'idle renderer still attached', 3500)
+      if (conversation !== wc || wc.isDestroyed()) throw Error('idle disposed conversation')
+      console.log('PASS status renderer retired without replacing conversation')
       // Check an actual download event without saving a file or opening a sheet.
       panel.showInactive()
       const policy = require('./policy.cjs')
@@ -217,18 +275,291 @@ exports.trusted = url => { try { return new URL(url).origin === exports.base } c
         a.click()
       })()`, true)
       await check(() => result, 'no attachment event')
-      panel.hide()
       if (!result.owner || !result.gesture || result.origin !== policy.base || result.automatic ||
           result.sheet !== '保存 dot 附件' || !result.chain[0]?.startsWith('blob:' + policy.base + '/'))
         throw Error('attachment: ' + JSON.stringify(result))
       console.log('PASS interactive blob selected Save As without setting a path')
+      // Only the loopback fixture supplies a path, after checking the native sheet.
+      const tempFile = path.join(scratch, 'fixture-save.txt')
+      const nextDownload = () => new Promise((resolve,reject) => {
+        store.once('will-download', (event, item, owner) => {
+          if (owner !== wc || wc.getURL() !== base+'/slow' || item.getSavePath() ||
+              item.getSaveDialogOptions()?.title !== '保存 dot 附件') {
+            event.preventDefault()
+            return reject(Error('bad download owner'))
+          }
+          item.setSavePath(tempFile)
+          item.once('done', (_, state) => resolve(state))
+        })
+      })
+      const attemptDownload = async () => {
+        const result = nextDownload()
+        await wc.executeJavaScript(`(() => {
+          const a = document.createElement('a')
+          a.download = 'fixture-save.txt'
+          a.href = '/attachment'
+          a.click()
+        })()`, true)
+        return Promise.race([result, new Promise(r => setTimeout(() => r('timeout'), 9000))])
+      }
+      const broken = await attemptDownload()
+      if (!['interrupted','cancelled'].includes(broken) || require('node:fs').existsSync(tempFile))
+        throw Error('incomplete transfer: '+broken)
+      await check(async () => message.includes('下载中断') && await localAction() === '知道了',
+        'missing interruption feedback')
+      await ui("document.getElementById('return').click()")
+      await check(() => !message && wc.getURL() === base+'/slow', 'interruption lost document')
+      console.log('PASS truncated download rejected, retry in same document')
+      await wc.executeJavaScript("fetch('/restore').then(r => r.ok)")
+      if (await attemptDownload() !== 'completed' || require('node:fs').readFileSync(tempFile,'utf8') !== 'Nearpane 你好')
+        throw Error('download did not persist')
+      await check(async () => await localAction() === '知道了', 'download status')
+      await ui("document.getElementById('return').click()")
+      await check(() => !message && wc.getURL() === base+'/slow', 'dismiss reloaded the page')
+      console.log('PASS local attachment bytes, dismiss without navigation')
+      command('hide')
+      if (!wc.isAudioMuted()) throw Error('hidden web audio still playing')
+      if (!inBoard || panel.isMovable() || panel.isResizable()) throw Error('not a board')
+      const pos = screen.getPrimaryDisplay().workArea
+      panel.showInactive()
+      command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 240 510')
+      if (wc.isAudioMuted()) throw Error('audio not restored')
+      const b = panel.getBounds()
+      if (b.width !== 240 || b.height !== 510 || b.x !== pos.x+24 || b.y !== pos.y+24 ||
+          Math.abs(wc.getZoomFactor()-0.75)>0.01) throw Error('incorrect board frame ' + JSON.stringify(b))
+      if (!await wc.executeJavaScript("!!document.createElement('canvas').getContext('webgl2')"))
+        throw Error('missing WebGL2')
+      console.log('PASS 240 point board, adaptive zoom, WebGL2')
+      const options = { frameURL:wc.getURL(), isEditable:true, editFlags:{canPaste:true,canSelectAll:true} }
+      const menu = editMenu(wc, options)
+      if (!menu?.getMenuItemById('paste').enabled || menu.getMenuItemById('copy').enabled ||
+          editMenu(wc,{...options,frameURL:'about:blank'}) || editMenu(wc,{...options,isEditable:false}))
+        throw Error('edit availability')
+      // Right-click an actual editable element, intercept only the QA menu
+      // presentation and invoke Select All without touching the clipboard.
+      await wc.executeJavaScript(`(() => {
+        const box = document.createElement('textarea')
+        box.style.cssText='position:fixed;inset:0;width:180px;height:90px;z-index:99'
+        box.value = 'board'
+        document.body.append(box)
+        box.focus()
+        return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))
+      })()`)
+      let clicked = false
+      const originalPopup = Menu.prototype.popup
+      try {
+        Menu.prototype.popup = function () {
+          const all = this.getMenuItemById('selectAll')
+          // A real user picks the item after Chromium finishes the mouse event.
+          if (all?.enabled) { clicked = true; setImmediate(() => all.click()) }
+        }
+        for (const type of ['mouseDown', 'mouseUp'])
+          wc.sendInputEvent({ type, button:'right', x:26, y:26, clickCount:1 })
+        await check(() => clicked, 'missing context menu')
+        await check(async () => await wc.executeJavaScript(
+          "document.activeElement.selectionEnd - document.activeElement.selectionStart === 5"), 'right-click edit')
+      } finally { Menu.prototype.popup = originalPopup }
+      console.log('PASS native right-click selection, frame and edit flags')
+      if (!app.commandLine.hasSwitch('use-fake-device-for-media-stream') || wc.getURL() !== base+'/slow')
+        throw Error('not isolated')
+      // Keep unsent state only in the isolated document. Do not serialize a
+      // draft to host storage or touch the user's clipboard or real files.
+      await wc.executeJavaScript(`(() => {
+        const box = document.querySelector('textarea')
+        box.value = '未发送的文字 · board'
+        box.setSelectionRange(2, 6)
+        const file = document.createElement('input')
+        file.type = 'file'
+        const list = new DataTransfer()
+        list.items.add(new File(['附件内容'], 'draft.txt', {type:'text/plain'}))
+        file.files = list.files
+        document.body.append(file)
+        return true
+      })()`)
+      const sameDraft = () => wc.executeJavaScript(`(async () => {
+        const box = document.querySelector('textarea')
+        const files = document.querySelector('input[type=file]')?.files
+        return box?.value === '未发送的文字 · board' && box.selectionStart === 2 &&
+          box.selectionEnd === 6 && files?.length === 1 && files[0].name === 'draft.txt' &&
+          await files[0].text() === '附件内容'
+      })()`)
+      powerMonitor.emit('lock-screen')
+      powerMonitor.emit('suspend')
+      powerMonitor.emit('resume')
+      if (!wc.isAudioMuted() || isActiveChat(wc)) throw Error('reactivated before unlock')
+      powerMonitor.emit('unlock-screen')
+      if (wc.isAudioMuted() || !await sameDraft()) throw Error('draft or playback not restored')
+      const renderer = wc.getOSProcessId()
+      command('hide')
+      if (process.env.DOT_DEVICE_TEST === '1') {
+        await check(() => wc.executeJavaScript('document.hidden'), 'page not backgrounded')
+        await new Promise(resolve => setTimeout(resolve, 7200))
+      }
+      const reopened = Date.now()
+      panel.showInactive()
+      command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 185 420')
+      if (wc !== root.webContents || renderer !== wc.getOSProcessId() || !await sameDraft())
+        throw Error('renderer or draft lost while switching boards')
+      await wc.executeJavaScript('new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => ok(true))))')
+      console.log('PASS same renderer, selection and attachment bytes; two frames (ms)',Date.now()-reopened)
+      notify('附件已保存')
+      await check(async () => await localAction() === '知道了', 'missing compact notice')
+      await check(async () => await ui("document.documentElement.scrollWidth <= innerWidth && document.querySelector('aside').scrollHeight <= innerHeight"), 'compact notice overflow')
+      await ui("document.getElementById('return').click()")
+      await check(() => !message && root.getBounds().y === 0, 'compact notice not dismissed')
+      if (!await sameDraft()) throw Error('notification reset the draft')
+      command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 240 510')
+      console.log('PASS unsent draft survives simulated sleep, collapse and 185pt notice')
+      const audioRequest = {isMainFrame:true, requestingUrl:wc.getURL(),mediaTypes:['audio']}
+      if (await grantAudio(wc,'media',{...audioRequest,mediaTypes:['video']}) || count) throw Error('camera')
+      const device = process.env.DOT_DEVICE_TEST === '1'
+      if (device) {
+        const denied = await wc.executeJavaScript(`navigator.mediaDevices.getUserMedia({audio:true})
+          .then(() => 'unexpected access', e => e.name)`, true)
+        if (denied !== 'NotAllowedError' || count !== 1 || micAllowed) throw Error('decline: '+denied)
+        console.log('PASS getUserMedia denied before consent')
+      } else if (await grantAudio(wc,'media',audioRequest) || count !== 1) throw Error('decline')
+      panel.hide()
+      consent = true
+      if (await grantAudio(wc,'media',audioRequest) || count !== 1) throw Error('hidden')
+      panel.showInactive()
+      if (device) {
+        const result = await wc.executeJavaScript(`(async () => {
+          window.qaStream = await navigator.mediaDevices.getUserMedia({audio:true})
+          return qaStream.getAudioTracks()[0]?.readyState
+        })()`, true)
+        if (result !== 'live') throw Error('no audio device')
+        console.log('PASS synthetic device through getUserMedia')
+      } else {
+        if (!await grantAudio(wc,'media',audioRequest)) throw Error('local audio authorization')
+        await wc.executeJavaScript(`(async () => {
+          const ctx = new AudioContext({sinkId:{type:'none'}})
+          await ctx.resume()
+          const tone = ctx.createOscillator(), dest = ctx.createMediaStreamDestination()
+          tone.connect(dest)
+          tone.start()
+          window.qaStream = dest.stream
+          return true
+        })()`,true)
+        console.log('PASS synthetic Web Audio source (no device)')
+      }
+      await check(async () => micAllowed && await localAction() === '撤销并重载','no revoke control')
+      const fitted = () => ui(`(() => {
+        const bar = document.querySelector('aside'), note = document.getElementById('note')
+        return bar.offsetHeight === 36 && note.scrollWidth <= note.clientWidth &&
+          note.scrollHeight <= note.clientHeight && bar.scrollWidth <= bar.clientWidth
+      })()`)
+      await check(async () => root.getBounds().y === 36 && await fitted(), 'compact grant clipped')
+      notify('附件已保存')
+      await check(async () => await localAction() === '知道了' && await fitted(), 'status clipped')
+      await ui("document.getElementById('return').click()")
+      await check(async () => await localAction() === '撤销并重载', 'notice revoked audio')
+      if (!micAllowed || root.webContents !== wc ||
+          !await wc.executeJavaScript("qaStream.getAudioTracks()[0].readyState === 'live'"))
+        throw Error('notice destroyed call')
+      console.log('PASS download notice preserves live audio and draft document at 240 pt')
+      notify('附件已保存')
+      await check(async () => await localAction() === '知道了', 'no transient notice')
+      await ui("document.getElementById('return').dispatchEvent(new PointerEvent('pointerdown', {button:0}))")
+      message = ''
+      render()
+      await check(async () => await localAction() === '撤销并重载', 'notice did not expire')
+      await ui("document.getElementById('return').click()")
+      await new Promise(r => setTimeout(r, 140))
+      if (!micAllowed || root?.webContents !== wc ||
+          !await wc.executeJavaScript("qaStream.getAudioTracks()[0].readyState === 'live'"))
+        throw Error('expired dismiss hit the replacement revoke button')
+      console.log('PASS an expired notice cannot revoke voice or reload the conversation')
+      // Only the isolated fixture's local, script-free status strip is lost.
+      const former = controls.webContents
+      former.emit('render-process-gone', {}, {reason: 'crashed'})
+      await check(async () => controls?.webContents !== former && await localAction() === '撤销并重载',
+        'lost status strip left no way to stop voice')
+      if (!former.isDestroyed() || root?.webContents !== wc || !micAllowed ||
+          !await sameDraft() || !await wc.executeJavaScript("qaStream.getAudioTracks()[0].readyState === 'live'"))
+        throw Error('recovery replaced the chat or lost the voice control')
+      console.log('PASS recovered local controls without closing the chat or touching the draft')
+      // A nonempty Opus container can encode silence. Check the decoded
+      // waveform on a second loopback peer, with no signaling service, no
+      // external ICE servers, no physical microphone and no speaker output.
+      const audioResult = await wc.executeJavaScript(`(async () => {
+        const ctx = new AudioContext({sinkId:{type:'none'}})
+        const tx = new RTCPeerConnection({iceServers:[]})
+        const rx = new RTCPeerConnection({iceServers:[]})
+        try {
+          await ctx.resume()
+          const received = new Promise(resolve => { rx.ontrack = e => resolve(e.streams[0]) })
+          const exchange = async (from, to, desc) => {
+            const ready = new Promise(resolve => {
+              from.onicecandidate = e => { if (!e.candidate) resolve() }
+            })
+            await from.setLocalDescription(desc)
+            await ready
+            await to.setRemoteDescription(from.localDescription)
+          }
+          tx.addTrack(qaStream.getAudioTracks()[0], qaStream)
+          await exchange(tx, rx, await tx.createOffer())
+          await exchange(rx, tx, await rx.createAnswer())
+          const stream = await received
+          const sink = new Audio()
+          sink.muted = true
+          sink.srcObject = stream
+          await sink.play()
+          const source = ctx.createMediaStreamSource(stream)
+          const meter = ctx.createAnalyser()
+          source.connect(meter).connect(ctx.destination)
+          const buf = new Float32Array(meter.fftSize)
+          const recorder = new MediaRecorder(qaStream)
+          const recorded = new Promise(resolve => {recorder.ondataavailable = e => resolve(e.data.size)})
+          recorder.start()
+          const started = performance.now()
+          let peak = 0
+          while (performance.now()-started < 6000) {
+            await new Promise(r => setTimeout(r, 25))
+            meter.getFloatTimeDomainData(buf)
+            for (const x of buf) peak = Math.max(peak, Math.abs(x))
+            if (peak > 0.001 && performance.now()-started > 700) break
+          }
+          recorder.stop()
+          const inbound = [...(await rx.getStats()).values()].find(s => s.type === 'inbound-rtp' && s.kind === 'audio')
+          sink.pause()
+          sink.srcObject = null
+          return {peak, size:await recorded, packets:inbound?.packetsReceived, energy:inbound?.totalAudioEnergy}
+        } finally {
+          tx.close()
+          rx.close()
+          await ctx.close()
+        }
+      })()`, true)
+      if (!(audioResult.size > 0 && audioResult.peak > 0.001 && audioResult.packets > 0)) throw Error('silent loopback: '+JSON.stringify(audioResult))
+      console.log('PASS WebRTC decoded peak', audioResult.peak, 'packets', audioResult.packets)
+      const closed = require('node:events').once(wc,'destroyed')
+      if (process.env.DOT_TEST_LOCK === '1') {
+        powerMonitor.emit('lock-screen')
+        await closed
+        if (micAllowed || root || controls) throw Error('capture retained on lock')
+        powerMonitor.emit('suspend')
+        powerMonitor.emit('resume')
+        if (root) throw Error('recreated microphone page before unlock')
+        powerMonitor.emit('unlock-screen')
+        if (!root || root.webContents === wc || micAllowed) throw Error('grant reused on unlock')
+        console.log('PASS simulated lock drops microphone grant; unlock recreates the document')
+        return finish()
+      }
+      if (device) await ui("document.getElementById('return').click()")
+      else command('hide')
+      await closed
+      if (micAllowed || (device ? !root || !panel.isVisible() : root || panel.isVisible()))
+        throw Error('incorrect stop or collapse')
+      console.log('PASS capture terminated by', device ? 'stop and reload' : 'board collapse')
+      console.log('PASS fake audio, media recorder bytes',audioResult.size,'camera rejected, consent and capture shutdown')
       finish()
     }
     qa().catch(e => {console.error(e.message);app.exit(2)})
     """
     marker = '  createPage()\n  loadHome()'
     assert marker in text
-    text = text.replace(marker, test+marker)
+    text = text.replace(marker, marker+test)
     # Keep the QA name and paths independent of either shipping profile.
     start = text.index("app.setName('Nearpane Dot')")
     end = text.index("// DotChromiumPanel understands", start)
@@ -243,10 +574,13 @@ app.setPath('sessionData', scratch)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--device', action='store_true', help='Also require a Chromium fake-device capture event')
     parser.add_argument('--platform', action='store_true', help='Check macOS WebAuthn capability and expected localhost denial only')
     args = parser.parse_args()
     tag = 'fixture' + uuid.uuid4().hex
     outcome = threading.Event()
+    status_ready = threading.Event()
+    restored = threading.Event()
     results = []
     class Page(BaseHTTPRequestHandler):
         def log_message(self, *args): pass
@@ -281,6 +615,21 @@ if __name__ == '__main__':
             elif self.path in ('/icon.svg', '/late.svg'):
                 time.sleep(0.085 if self.path == '/icon.svg' else 1.1)
                 body = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#12dd28"/></svg>'
+            elif self.path == '/restore':
+                restored.set()
+                body = 'ok'
+            elif self.path == '/attachment':
+                complete = restored.is_set()
+                data = 'Nearpane 你好'.encode() if complete else b'partial'
+                self.send_response(200)
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('Content-Type', 'application/octet-stream')
+                self.send_header('Content-Disposition', 'attachment; filename="fixture-save.txt"')
+                self.send_header('Content-Length', str(len(data)) if complete else '4096')
+                self.end_headers()
+                self.wfile.write(data)
+                self.close_connection = True
+                return
             elif self.path == '/slow':
                 time.sleep(5)
                 body = '<p>Ready</p>'
@@ -295,6 +644,9 @@ if __name__ == '__main__':
                 body = """<script>if (window.opener) {
                     window.opener.postMessage('ok',location.origin); window.close()
                 }</script>"""
+            elif self.path == '/qa-controls-ready':
+                status_ready.set()
+                body = 'ok'
             elif self.path in ['/opener','/stored']:
                 results.append(self.path)
                 outcome.set()
@@ -331,10 +683,14 @@ if __name__ == '__main__':
         raise SystemExit(0)
     for attempt in range(2):
         outcome.clear()
+        status_ready.clear()
         with subprocess.Popen([exe, str(server.server_port)], stdin=subprocess.PIPE) as child:
             try:
-                if not outcome.wait(10):
-                    raise RuntimeError((child.poll(),results))
+                # A warm website may finish before the independent strip.
+                # Do not send quit until both report in the same 10 s budget.
+                deadline = time.monotonic() + 10
+                if not outcome.wait(10) or not status_ready.wait(max(0, deadline - time.monotonic())):
+                    raise RuntimeError((child.poll(), results, status_ready.is_set()))
                 if not attempt:
                     # A second host must not open the same profile while the
                     # first instance owns it. Swift can retry only this exit.
@@ -350,10 +706,11 @@ if __name__ == '__main__':
     tag = "fixture"+uuid.uuid4().hex
     results.clear()
     return_test = True
-    with subprocess.Popen([exe, str(server.server_port)], stdin=subprocess.PIPE,
-                          env=dict(os.environ, DOT_FIXTURE='return')) as proc:
+    with subprocess.Popen([exe, '--nearpane-board', '--use-fake-device-for-media-stream',
+                           '--disable-audio-output', str(server.server_port)], stdin=subprocess.PIPE,
+                          env=dict(os.environ, DOT_FIXTURE='return', DOT_DEVICE_TEST='1' if args.device else '0')) as proc:
         try:
-            assert proc.wait(timeout=20) == 0
+            assert proc.wait(timeout=38) == 0
         finally:
             if proc.poll() is None: proc.kill()
     server.shutdown()

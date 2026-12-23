@@ -63,6 +63,52 @@ struct ProfileLeaseTests {
         #expect(try second.activeGeneration().path == generation.path)
     }
 
+    @Test func invalidLockIsDistinctFromAnotherRunningHost() throws {
+        let (root, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let lock = root.appendingPathComponent("writer.lock")
+        try #require(mkfifo(lock.path, 0o600) == 0)
+        #expect(throws: CocoaError.self) { try ProfileLease(root: root) }
+        try FileManager.default.removeItem(at: lock)
+        let owner = try ProfileLease(root: root)
+        withExtendedLifetime(owner) {
+            do {
+                _ = try ProfileLease(root: root)
+                Issue.record("Two hosts obtained a writer lease")
+            } catch let error as NSError {
+                #expect(error.domain == "Nearpane.Profile" && error.code == 1)
+            }
+        }
+    }
+
+    @Test func malformedProfileMetadataFailsClosedWithoutReplacingUserFiles() throws {
+        let (root, generation) = try fixture(publicRelease: true)
+        let fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let pointer = root.appendingPathComponent("profile-index.json")
+        let config = generation.appendingPathComponent("Nearpane/host-configuration.json")
+        let bad = Data("{truncated".utf8)
+        try bad.write(to: config)
+        let lease = try ProfileLease(root: root)
+        let index = try Data(contentsOf: pointer)
+        try fm.removeItem(at: pointer)
+        try #require(mkfifo(pointer.path, 0o600) == 0)
+        #expect(throws: CocoaError.self) { try lease.activeGeneration(publicRelease: true) }
+        try fm.removeItem(at: pointer)
+        for data in [bad, Data(repeating: 65, count: 1024 * 1024 + 1)] {
+            try data.write(to: pointer)
+            #expect(throws: (any Error).self) { try lease.activeGeneration(publicRelease: true) }
+            #expect(try Data(contentsOf: pointer) == data)
+        }
+        try index.write(to: pointer)
+        let version = generation.appendingPathComponent("profile.version")
+        try (ProfileLease.marker + Data([0])).write(to: version)
+        #expect(throws: CocoaError.self) { try lease.activeGeneration(publicRelease: true) }
+        try ProfileLease.marker.write(to: version)
+        #expect(try lease.activeGeneration(publicRelease: true).path == generation.path)
+        #expect(try Data(contentsOf: config) == bad)
+    }
+
     @Test func drainedOwnerReleasesLockEvenWithInheritedDescriptionAwaitingExec() throws {
         let (root, _) = try fixture()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -156,6 +202,29 @@ struct ProfileLeaseTests {
         let lease = try ProfileLease(root: root)
         try FileManager.default.removeItem(at: generation.appendingPathComponent(path))
         #expect(throws: (any Error).self) { try lease.activeGeneration(publicRelease: true) }
+    }
+
+    @Test(arguments: ["-wal", "-shm", "-journal"])
+    func publicProfileLeavesIsolatedVoiceRecoveryFilesUntouched(_ suffix: String) throws {
+        let (root, generation) = try fixture(publicRelease: true)
+        let fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let lease = try ProfileLease(root: root)
+        let voice = generation.appendingPathComponent("Nearpane/Voice")
+        try fm.createDirectory(at: voice, withIntermediateDirectories: false)
+        let file = voice.appendingPathComponent("Saytile.sqlite" + suffix)
+        let bytes = Data("untouched legacy voice data".utf8)
+        try bytes.write(to: file)
+        #expect(try lease.activeGeneration(publicRelease: true).path == generation.path)
+        #expect(try fm.contentsOfDirectory(atPath: voice.path) == [file.lastPathComponent])
+        #expect(try Data(contentsOf: file) == bytes)
+        let other = root.appendingPathComponent("shared")
+        try fm.linkItem(at: file, to: other)
+        #expect(throws: (any Error).self) { try lease.activeGeneration(publicRelease: true) }
+        try fm.removeItem(at: file)
+        try fm.createSymbolicLink(at: file, withDestinationURL: other)
+        #expect(throws: (any Error).self) { try lease.activeGeneration(publicRelease: true) }
+        #expect(try Data(contentsOf: other) == bytes)
     }
 
     @Test func publicMissingStoreDoesNotHideLinkedAncestorsOrOrphanedJournal() throws {

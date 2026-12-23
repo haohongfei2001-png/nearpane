@@ -10,10 +10,21 @@ struct TrayBehaviorSettings: View {
     var body: some View {
         Form {
             Section {
+                if module.canRepairCapturePreferences {
+                    Button("保留原件并开启内置截图") { module.setBuiltInCaptureEnabled(true) }
+                } else if !module.captureSettingsUnavailable {
+                    Toggle("内置截图", isOn: Binding(get: { !module.builtInCaptureDisabled },
+                                                  set: { module.setBuiltInCaptureEnabled($0) }))
+                        .accessibilityIdentifier("settings-tray-built-in-capture")
+                    if module.builtInCaptureDisabled {
+                        Text("点按截图板可浏览或收起。收录系统截图不受影响。").font(.caption)
+                    }
+                }
                 Picker("默认截图方式", selection: Binding(get: { module.defaultCapture },
                                                      set: { module.setDefaultCapture($0) })) {
                     ForEach(TrayCapture.menuCases, id: \.self) { Text($0.label).tag($0) }
                 }.accessibilityIdentifier("settings-tray-default-capture")
+                    .disabled(module.captureSettingsUnavailable)
                 Picker("截图在侧栏的显示时长", selection: Binding(get: { module.screenshotDisplaySeconds }, set: { module.setScreenshotDisplaySeconds($0) })) {
                     ForEach([30.0, 60, 120, 300, 600, 1800], id: \.self) { seconds in
                         Text(seconds < 60 ? "30 秒" : "\(Int(seconds / 60)) 分钟").tag(Optional(seconds))
@@ -50,8 +61,12 @@ struct TrayBehaviorSettings: View {
                         .disabled(!module.active || !module.connected)
                         .accessibilityIdentifier("settings-tray-collection-folder")
                     if module.hasSavedCollection && module.active && module.connected {
-                        Button("重新连接文件夹") { Task { await module.recheckCollection() } }
-                        Button("取消文件夹选择") { module.stopCollecting() }
+                        if module.collectionStopPending {
+                            Button("重试停止收录") { module.stopCollecting() }
+                        } else {
+                            Button("重新连接文件夹") { Task { await module.recheckCollection() } }
+                            Button("取消文件夹选择") { module.stopCollecting() }
+                        }
                     }
                     if !module.active {
                         Text("启用截图板后可连接文件夹。").font(.caption).foregroundStyle(.secondary)

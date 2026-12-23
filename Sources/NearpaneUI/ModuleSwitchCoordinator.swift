@@ -118,11 +118,15 @@ final class ModuleSwitchCoordinator {
     func remove(_ id: String, host: HostSession, modules: EmbeddedModules?) {
         guard PublicReleasePreset.moduleIDs.contains(id), let installation = modules?.installation,
               !changing.contains(id) else { return }
+        guard !host.configurationProtected else {
+            issues[id] = "当前设置只读，未删除模块。请先恢复设置。"
+            return
+        }
         changing.insert(id); issues[id] = nil
         Task { @MainActor [weak self, weak host, weak modules] in
             guard let self, let host else { return }
             defer { changing.remove(id) }
-            guard await host.handle(.setEnabled(id, false)) == .accepted, !host.configurationSaveFailed else {
+            guard await host.handle(.setEnabled(id, false)) == .accepted, host.hasSavedModuleState(id, enabled: false) else {
                 issues[id] = "尚未保存停用状态，请重试后删除。"; return
             }
             #if canImport(NearpaneTray)
@@ -131,6 +135,10 @@ final class ModuleSwitchCoordinator {
             #if canImport(NearpaneLyricsModule)
             if id == BuiltinCatalog.lyrics { await modules?.lyrics?.finishStopping() }
             #endif
+            // The profile may have stopped or been re-enabled while draining.
+            guard host.hasSavedModuleState(id, enabled: false), host.registry.states[id] == .disabled else {
+                issues[id] = "模块状态已变化，未删除模块。请重新确认。"; return
+            }
             do { try await installation.remove(id); modules?.permissions.scheduleRefresh(); host.presentationChanged?() }
             catch { issues[id] = error.localizedDescription }
         }

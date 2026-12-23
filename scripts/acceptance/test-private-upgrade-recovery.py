@@ -20,6 +20,31 @@ upgrade = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(upgrade)
 
 
+class NotebookNavigationTests(unittest.TestCase):
+    def test_uses_actual_library_controls_for_each_build(self):
+        for build, initial, actions in [
+            (140, "main-nav-library", ["main-nav-library", "settings-nav-memoArchive"]),
+            (141, "settings-nav-memoArchive", ["settings-nav-memoArchive"]),
+            (141, "main-go-back", ["main-go-back", "settings-nav-memoArchive"]),
+            (141, "notebook-editor-document", []),
+        ]:
+            with self.subTest(build=build, initial=initial):
+                driver = upgrade.Upgrade.__new__(upgrade.Upgrade)
+                driver.build = str(build)
+                driver.app = Path("Nearpane.app")
+                seen = []
+                def node(ident):
+                    active = initial if not seen else ("notebook-editor-document" if seen[-1] == "settings-nav-memoArchive" else "settings-nav-memoArchive")
+                    return {"id": active} if ident == active else None
+                def press(ident):
+                    self.assertIsNotNone(node(ident))
+                    seen.append(ident)
+                driver.node, driver.press = node, press
+                driver.run = lambda *args: self.fail("unexpected reopen")
+                self.assertEqual(driver.notebook()["id"], "notebook-editor-document")
+                self.assertEqual(seen, actions)
+
+
 class RecoveryTransportTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="nearpane-recovery-http-")

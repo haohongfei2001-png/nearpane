@@ -14,13 +14,22 @@ final class WindowRecoveryPanel: NSPanel {
     let retryButton = NSButton()
     let settingsButton = NSButton()
     private let readStatus: @MainActor () -> String
+    var isPrivatePresentation: @MainActor () -> Bool = { false } {
+        didSet { presentationChanged() }
+    }
+    private let privateStatus: String
+    var offerCopy: (@MainActor (NSWindow) -> Void)?
+    private let retryOpensSettings: Bool
     var displayedStatus: String { detail.stringValue }
 
     init(installing: Bool, canResumeInstall: Bool, detailsTitle: String? = "查看设置",
+         privateStatus: String? = nil,
          status: @escaping @MainActor () -> String,
          completion: @escaping @MainActor (Choice) -> Void) {
         self.completion = completion
+        retryOpensSettings = installing && !canResumeInstall
         readStatus = status
+        self.privateStatus = privateStatus ?? "演示模式已隐藏详情。请先结束演示模式，再查看详情或另存文字。"
         super.init(contentRect: NSRect(x: 0, y: 0, width: 420, height: 160),
                    styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: true)
         identifier = .init("np.quit.window-recovery")
@@ -75,6 +84,17 @@ final class WindowRecoveryPanel: NSPanel {
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeStatus() }
         }
+        display(message)
+    }
+
+    func presentationChanged() {
+        guard completion != nil else { return }
+        if isPrivatePresentation() { cancelCopyForPrivacy() }
+        display(readStatus())
+    }
+
+    private func display(_ status: String) {
+        let message = isPrivatePresentation() ? privateStatus : status
         guard detail.stringValue != message else { return }
         // A recovering window or journal can change the message while the user
         // is trying to press Retry. Keep the already displayed message area and
@@ -104,7 +124,13 @@ final class WindowRecoveryPanel: NSPanel {
 
     func present() {
         guard completion != nil else { return }
-        if let frame = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })?.visibleFrame {
+        // A refusal can arrive asynchronously after the pointer has moved to
+        // another display. Keep the decision with our active fullscreen window.
+        let activeScreen = [NSApp.keyWindow, NSApp.mainWindow].compactMap { $0 }.first {
+            $0 !== self && $0.isVisible && $0.isOnActiveSpace && $0.styleMask.contains(.fullScreen)
+        }?.screen
+        let pointer = NSEvent.mouseLocation
+        if let frame = (activeScreen ?? NSScreen.screens.first { $0.frame.contains(pointer) })?.visibleFrame {
             setFrameOrigin(NSPoint(x: frame.midX - self.frame.width / 2, y: frame.midY - self.frame.height / 2))
         } else { center() }
         if NSApp.isHidden { NSApp.unhide(nil) }
@@ -116,6 +142,7 @@ final class WindowRecoveryPanel: NSPanel {
 
     // A fresh menu/Sparkle request supersedes the old prompt, never its checks.
     func invalidate() {
+        cancelCopyForPrivacy()
         completion = nil
         retryButton.isEnabled = false
         orderOut(nil)
@@ -127,11 +154,27 @@ final class WindowRecoveryPanel: NSPanel {
         action(choice)
     }
 
+    func cancelCopyForPrivacy() {
+        if let sheet = attachedSheet as? NSSavePanel { sheet.cancel(nil) }
+    }
+
+    private func mayRevealDetails() -> Bool {
+        guard completion != nil else { return false }
+        guard isPrivatePresentation() else { return true }
+        presentationChanged()
+        return false
+    }
+
     @objc private func retry() {
         guard retryButton.isEnabled else { return }
+        if retryOpensSettings && !mayRevealDetails() { return }
         resolve(.retry)
     }
-    @objc private func openSettings() { resolve(.settings) }
+    @objc private func openSettings() {
+        guard mayRevealDetails() else { return }
+        if let offerCopy { offerCopy(self) }
+        else { resolve(.settings) }
+    }
     @objc private func keepWorking() { resolve(.keepWorking) }
     override func cancelOperation(_ sender: Any?) { keepWorking() }
     override func close() { keepWorking(); super.close() }

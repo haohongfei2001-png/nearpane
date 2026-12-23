@@ -9,9 +9,9 @@ import LyricPlayback
 
 @MainActor struct SettingsExperienceTests {
     @Test func settingsPanesGrowTogetherThroughThePreviousBreakpoint() {
-        #expect(SettingsView.sidebarWidth(for: 720) == 164)
-        #expect(SettingsView.sidebarWidth(for: 790) == 195)
-        #expect(SettingsView.sidebarWidth(for: 960) == 195)
+        #expect(SettingsView.sidebarWidth(for: 720) == 161)
+        #expect(SettingsView.sidebarWidth(for: 790) == 161)
+        #expect(SettingsView.sidebarWidth(for: 960) == 180)
         for halfPoint in 1440...1919 {
             let width = CGFloat(halfPoint) / 2
             let left = SettingsView.sidebarWidth(for: width)
@@ -173,13 +173,13 @@ import LyricPlayback
         let host = modules.makeHost(store: MemoryConfigurationStore())
         let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
             previewExposure: SettingsPreviewExposure(), domains: modules, placementChanged: {})
-        for page in [SettingsPage.lyrics, .tray, .memoArchive, .general, .dimensions, .displays, .permissions] {
+        for page in [SettingsPage.lyrics, .tray, .voice, .memoArchive, .general, .dimensions, .displays, .permissions] {
             #expect(settings.availablePages.contains(page))
         }
         #expect(!host.registry.manifests.contains { $0.id == "com.holdsnow.nearpane.files" })
         // Screenshot preferences remain available without an installed package.
         for page in [SettingsPage.screenshotArchive,
-                     .voice, .voiceArchive, .wordArchive, .windowManagement, .windowRules,
+                     .voiceArchive, .wordArchive, .windowManagement, .windowRules,
                      .desktop, .diagnostics, .data] {
             #expect(!settings.availablePages.contains(page))
         }

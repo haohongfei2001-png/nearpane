@@ -6,6 +6,103 @@ import RiftletCore
 @Suite(.serialized)
 @MainActor
 struct SettingsPreferencePersistenceTests {
+    @Test(arguments: ["{}", #"{"defaultMode":"region","builtInScreenshotEnabled":false}"#])
+    func missingVersionRequiresExplicitRepairAndPreservesOriginal(_ raw: String) throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let url = root.appendingPathComponent("capture-entry-settings.json")
+        let original = Data(raw.utf8)
+        try original.write(to: url)
+        let module = TrayModule(existingRoot: root, productAttachments: true)
+        #expect(module.canRepairCapturePreferences && module.captureSettingsUnavailable)
+        #expect(!module.captureEntry && !module.collectionEnabled)
+        #expect(try Data(contentsOf: url) == original)
+        module.setBuiltInCaptureEnabled(true)
+        #expect(!module.captureSettingsUnavailable && !module.collectionEnabled)
+        let backup = try #require(FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .first { $0.lastPathComponent.hasPrefix("capture-entry-recovery-") })
+        #expect(try Data(contentsOf: backup) == original)
+        let reopened = TrayModule(existingRoot: root, productAttachments: true)
+        #expect(!reopened.captureSettingsUnavailable && reopened.preferencesIssue == nil)
+        #expect(try ScreenshotEntryPreferences.load(from: url).builtInScreenshotEnabled)
+    }
+
+    @Test func brokenCapturePreferenceDoesNotBlockArchiveOrStartCapture() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try ExistingLibrary.open(root, createIfMissing: true)
+        try await library.store.saveCheckpoint(Data("keep".utf8), for: "retained")
+        library.lock.close()
+        let url = root.appendingPathComponent("capture-entry-settings.json")
+        let original = Data("{truncated".utf8)
+        try original.write(to: url)
+        let module = TrayModule(existingRoot: root, localOnly: true)
+        await module.openArchive()
+        let session = try #require(module.archiveSession)
+        #expect(try await module.archivePage(offset: 0, session: session).entries.isEmpty)
+        #expect(!module.captureEntry && !module.active && module.canRepairCapturePreferences)
+        module.closeArchive()
+        await module.finishStopping()
+        try module.start()
+        await module.connect()
+        try #require(module.connected && !module.captureEntry)
+        module.startBoardCapture()
+        module.captureFromFullscreen()
+        module.setDefaultCapture(.fullScreen)
+        #expect(!module.captureSessionActive && !module.captureEntry)
+        #expect(try Data(contentsOf: url) == original)
+        module.setBuiltInCaptureEnabled(true)
+        #expect(module.captureEntry && !module.captureSessionActive && module.preferencesIssue == nil)
+        let backup = try #require(FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .first { $0.lastPathComponent.hasPrefix("capture-entry-recovery-") })
+        #expect(try Data(contentsOf: backup) == original)
+        module.stop()
+        await module.finishStopping()
+        let saved = try ExistingLibrary.open(root)
+        #expect(try await saved.store.checkpoint(for: "retained") == Data("keep".utf8))
+        saved.lock.close()
+        let newer = Data(#"{"version":2,"defaultMode":"window","builtInScreenshotEnabled":false}"#.utf8)
+        try newer.write(to: url)
+        let future = TrayModule(existingRoot: root, localOnly: true)
+        #expect(!future.canRepairCapturePreferences && future.captureSettingsUnavailable)
+        future.setBuiltInCaptureEnabled(true)
+        #expect(try Data(contentsOf: url) == newer)
+    }
+
+    @Test func legacyOffNeedsExplicitEnableEvenAfterModeChangeAndReconnect() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try ExistingLibrary.open(root, createIfMissing: true)
+        library.lock.close()
+        let url = root.appendingPathComponent("capture-entry-settings.json")
+        try ScreenshotEntryPreferences(defaultMode: .region, builtInScreenshotEnabled: false).save(to: url)
+        let module = TrayModule(existingRoot: root, localOnly: true)
+        try module.start()
+        await module.connect()
+        module.setDefaultCapture(.fullScreen)
+        #expect(module.connected && module.builtInCaptureDisabled && !module.captureEntry)
+        module.disconnect()
+        await module.finishStopping()
+        await module.connect()
+        #expect(!module.captureEntry && module.defaultCapture == .fullScreen)
+        module.setBuiltInCaptureEnabled(true)
+        #expect(module.captureEntry && !module.collectionEnabled && !module.captureSessionActive)
+        module.stop()
+        await module.finishStopping()
+        let reopened = TrayModule(existingRoot: root, localOnly: true)
+        try reopened.start()
+        await reopened.connect()
+        #expect(reopened.captureEntry && reopened.defaultCapture == .fullScreen)
+        reopened.setBuiltInCaptureEnabled(false)
+        #expect(reopened.connected && !reopened.captureEntry && !reopened.captureSessionActive)
+        #expect(!reopened.collectionEnabled)
+        let saved = try ScreenshotEntryPreferences.load(from: url)
+        #expect(!saved.builtInScreenshotEnabled && saved.defaultMode == .fullScreen)
+        reopened.stop()
+        await reopened.finishStopping()
+    }
+
     private func temporaryRoot() -> URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-settings-" + UUID().uuidString)
     }
@@ -94,6 +191,61 @@ struct SettingsPreferencePersistenceTests {
         #expect(screenshots.preferencesIssue == nil)
         #expect(try ScreenshotEntryPreferences.load(from: root.appendingPathComponent("capture-entry-settings.json")).defaultMode == .fullScreen)
         #expect(try TrayDisplayPreferences.load(in: root).screenshotSeconds == 600)
+    }
+
+    @Test func retiredValuesCannotBlockDurationOrStartFileCollection() throws {
+        let root = temporaryRoot(), fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        let url = root.appendingPathComponent(TrayDisplayPreferences.filename)
+        for old in ["0", #""invalid""#] {
+            let json = #"{"version":1,"screenshotSeconds":60,"fileSeconds":\#(old),"collectDownloads":true,"extra":"keep"}"#
+            let bytes = Data(json.utf8)
+            try bytes.write(to: url)
+            let module = TrayModule(existingRoot: root, productAttachments: true)
+            #expect(module.screenshotDisplaySeconds == 60 && module.preferencesIssue == nil)
+            #expect(try Data(contentsOf: url) == bytes)
+            for choice: TimeInterval? in [30, 300, nil] {
+                module.setScreenshotDisplaySeconds(choice)
+                let next = TrayModule(existingRoot: root, productAttachments: true)
+                #expect(next.screenshotDisplaySeconds == choice && next.preferencesIssue == nil)
+                let values = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+                #expect(values["extra"] as? String == "keep" && values["collectDownloads"] as? Bool == true)
+                #expect((values["fileSeconds"] as? Int == 0 && old == "0") ||
+                        (values["fileSeconds"] as? String == "invalid" && old != "0"))
+            }
+        }
+        #expect(try fm.contentsOfDirectory(atPath: root.path) == [TrayDisplayPreferences.filename])
+    }
+
+    @Test func repairingTruncatedPreferencesPreservesBytesAndRefusesFutureFormats() throws {
+        let root = temporaryRoot(), fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        let url = root.appendingPathComponent(TrayDisplayPreferences.filename)
+        try Data("{broken".utf8).write(to: url)
+        let tray = TrayModule(existingRoot: root, productAttachments: true)
+        #expect(tray.preferencesIssue?.contains("重新选择") == true)
+        let changed = Data(#"{"version":1,"screenshotSeconds":"#.utf8)
+        try changed.write(to: url)
+        tray.setScreenshotDisplaySeconds(30)
+        #expect(try Data(contentsOf: url) == changed)
+        #expect(tray.preferencesIssue != nil)
+        tray.setScreenshotDisplaySeconds(300)
+        #expect(tray.screenshotDisplaySeconds == 300 && tray.preferencesIssue == nil)
+        let saved = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("tray-display-recovery-") }
+        try #require(saved.count == 1)
+        #expect(try Data(contentsOf: saved[0]) == changed)
+        #expect(TrayModule(existingRoot: root, productAttachments: true).screenshotDisplaySeconds == 300)
+        let future = Data(#"{"version":2,"screenshotSeconds":600}"#.utf8)
+        try future.write(to: url)
+        for choice: TimeInterval? in [nil, 30] {
+            tray.setScreenshotDisplaySeconds(choice)
+            #expect(tray.preferencesIssue?.contains("不支持") == true)
+            #expect(try Data(contentsOf: url) == future)
+        }
+        #expect(!tray.active && !tray.collectionEnabled)
     }
 
     @Test func failedPreferenceWritesPreserveTheEffectiveChoiceAndCanBeRetried() throws {

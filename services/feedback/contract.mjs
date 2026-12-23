@@ -8,7 +8,7 @@ export function keys(value, required, optional = []) {
     && Object.keys(value).every(k => required.includes(k) || optional.includes(k));
 }
 const bounded = n => Number.isSafeInteger(n) && n >= 0 && n <= 9999;
-export const COMPONENTS = new Set('general screenshots files music notebook tasks voice windows appearance updates'.split(' '));
+export const COMPONENTS = new Set('general screenshots files music notebook tasks voice windows appearance updates dot avoidance'.split(' '));
 export function validate(value) {
   const explicitIdentity = value?.schema === 2;
   const required = ['schema','id','kind','text','appVersion','createdAt'];

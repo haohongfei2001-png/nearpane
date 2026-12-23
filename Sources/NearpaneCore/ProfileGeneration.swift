@@ -2,7 +2,7 @@ import Foundation
 import Darwin
 
 /// All versions using profile format 1 must hold this lease until every domain and helper has stopped.
-public final class ProfileLease {
+public final class ProfileLease: Sendable {
     public static let marker = Data("Nearpane P5.3\n".utf8)
     public let root: URL
     private let descriptor: Int32
@@ -10,14 +10,22 @@ public final class ProfileLease {
 
     public init(root: URL) throws {
         try Self.checkPath(root)
-        let fd = open(root.appendingPathComponent("writer.lock").path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        let fd = open(root.appendingPathComponent("writer.lock").path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0o600)
         guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
         var info = stat()
         guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1,
-              info.st_uid == getuid(), flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+              info.st_uid == getuid() else {
             Darwin.close(fd)
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        var result: Int32
+        repeat { result = flock(fd, LOCK_EX | LOCK_NB) } while result == -1 && errno == EINTR
+        guard result == 0 else {
+            let reason = errno
+            Darwin.close(fd)
+            guard reason == EWOULDBLOCK else { throw POSIXError(POSIXErrorCode(rawValue: reason) ?? .EIO) }
             throw NSError(domain: "Nearpane.Profile", code: 1,
-                          userInfo: [NSLocalizedDescriptionKey: "资料正在使用或无法独占。请先退出另一版本，再打开 Nearpane。"])
+                          userInfo: [NSLocalizedDescriptionKey: "另一个 Nearpane 正在使用这份资料。请先退出该版本，再重新打开。"])
         }
         self.root = root
         descriptor = fd
@@ -85,17 +93,32 @@ public final class ProfileLease {
         try activeGeneration(publicRelease: PublicReleasePreset.isActive)
     }
 
-    func activeGeneration(publicRelease: Bool) throws -> URL {
-        guard !FileManager.default.fileExists(atPath: root.appendingPathComponent("transaction.json").path) else {
+    // Read only after acquiring the lease. A damaged index must not wait on a
+    // pipe, or make the host allocate the entire contents of a misplaced file.
+    private func readMetadata(_ url: URL, limit: Int) throws -> Data {
+        try Self.checkPath(url)
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+        guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1,
+              info.st_size > 0, info.st_size <= limit else { throw CocoaError(.fileReadCorruptFile) }
+        let data = try handle.read(upToCount: limit + 1) ?? Data()
+        guard data.count == info.st_size else { throw CocoaError(.fileReadCorruptFile) }
+        return data
+    }
+
+    /// Validate just the index and format for read-only rescue. This must
+    /// never be used to open a writable profile or skip its store checks.
+    package func recoveryGeneration() throws -> URL {
+        var transaction = stat()
+        guard lstat(root.appendingPathComponent("transaction.json").path, &transaction) == -1, errno == ENOENT else {
             throw CocoaError(.fileReadCorruptFile)
         }
         struct Index: Decodable { let format: Int, active: String, previous: String? }
         let pointer = root.appendingPathComponent("profile-index.json")
-        try Self.checkPath(pointer)
-        let handle = try FileHandle(forReadingFrom: pointer)
-        defer { try? handle.close() }
-        let data = try handle.read(upToCount: 1024 * 1024 + 1) ?? Data()
-        guard data.count <= 1024 * 1024 else { throw CocoaError(.fileReadCorruptFile) }
+        let data = try readMetadata(pointer, limit: 1024 * 1024)
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any], json["imports"] is [String: Any] else {
             throw CocoaError(.fileReadCorruptFile)
         }
@@ -105,6 +128,14 @@ public final class ProfileLease {
             throw CocoaError(.fileReadCorruptFile)
         }
         let generation = root.appendingPathComponent("generations/").appendingPathComponent(index.active)
+        guard try readMetadata(generation.appendingPathComponent("profile.version"), limit: Self.marker.count) == Self.marker else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return generation
+    }
+
+    package func activeGeneration(publicRelease: Bool) throws -> URL {
+        let generation = try recoveryGeneration()
         // The public preset does not initialize unshipped voice storage or the
         // optional screenshot database. Existing stores still require safe files.
         let deferredFiles: Set<String> = publicRelease
@@ -114,7 +145,8 @@ public final class ProfileLease {
             let file = generation.appendingPathComponent(path)
             try Self.checkPath(file)
             var info = stat()
-            if lstat(file.path, &info) != 0 {
+            let exists = lstat(file.path, &info) == 0
+            if !exists {
                 guard deferredFiles.contains(path), errno == ENOENT else { throw CocoaError(.fileReadCorruptFile) }
                 // A missing child below a dangling/symbolic directory is not an
                 // uninitialized store. Foundation can leave such paths unresolved.
@@ -126,22 +158,24 @@ public final class ProfileLease {
                     } else if errno != ENOENT { throw CocoaError(.fileReadCorruptFile) }
                     parent.deleteLastPathComponent()
                 }
-                if path.hasSuffix(".sqlite") {
-                    for suffix in ["-wal", "-shm", "-journal"] {
-                        var companion = stat()
-                        guard lstat(file.path + suffix, &companion) != 0, errno == ENOENT else {
-                            throw CocoaError(.fileReadCorruptFile)
-                        }
-                    }
-                }
-                continue
-            }
-            guard info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else {
+            } else if info.st_mode & S_IFMT != S_IFREG || info.st_nlink != 1 {
                 throw CocoaError(.fileReadCorruptFile)
             }
-        }
-        guard try Data(contentsOf: generation.appendingPathComponent("profile.version")) == Self.marker else {
-            throw CocoaError(.fileReadCorruptFile)
+            if publicRelease && path.hasSuffix(".sqlite") {
+                for suffix in ["-wal", "-shm", "-journal"] {
+                    var sidecar = stat()
+                    if lstat(file.path + suffix, &sidecar) != 0 {
+                        guard errno == ENOENT else { throw CocoaError(.fileReadCorruptFile) }
+                        continue
+                    }
+                    // Public builds never open or seed the retired voice store.
+                    // Preserve its regular recovery files, even without a DB.
+                    // A missing screenshot index still cannot be treated as new.
+                    guard exists || path == "Nearpane/Voice/Saytile.sqlite",
+                          sidecar.st_mode & S_IFMT == S_IFREG, sidecar.st_nlink == 1,
+                          sidecar.st_uid == getuid() else { throw CocoaError(.fileReadCorruptFile) }
+                }
+            }
         }
         return generation
     }

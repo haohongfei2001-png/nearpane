@@ -8,6 +8,37 @@ import NearpaneCore
 
 @MainActor
 struct ProductPermissionsTests {
+    @Test func preferredPlayerLimitsActiveGuidanceButNotManagement() async {
+        let music = "com.apple.Music", spotify = "com.spotify.client"
+        var preferred: String?
+        var enabled = true
+        let permissions = ProductPermissions(read: { _ in .denied },
+            request: { _ in Issue.record("A guide must not request access") },
+            open: { _ in Issue.record("A guide must not open System Settings") })
+        func rows(_ management: Bool) -> [ProductPermissionRequirement] {
+            EmbeddedModules.playerAutomationTargets(preferred: preferred, management: management, includes: { _ in true })
+                .map { .init(.automation($0.0), title: $0.1, purpose: "播放控制", modules: [BuiltinCatalog.lyrics]) }
+        }
+        permissions.start(presentAutomaticGuidance: false) { enabled ? rows(false) : [] }
+        defer { permissions.stop() }
+        await permissions.refresh()
+        #expect(permissions.requirements.map(\.id) == [.automation(music), .automation(spotify)])
+        for selection in ["com.tencent.QQMusicMac", "com.netease.163music", music, spotify] {
+            preferred = selection
+            await permissions.refresh()
+            let expected: [ProductPermission] = [music, spotify].contains(selection) ? [.automation(selection)] : []
+            #expect(permissions.requirements.map(\.id) == expected)
+            #expect(rows(true).map(\.id) == [.automation(music), .automation(spotify)])
+        }
+        enabled = false
+        await permissions.refresh()
+        #expect(permissions.requirements.isEmpty)
+        preferred = nil
+        enabled = true
+        await permissions.refresh()
+        #expect(permissions.requirements.count == 2)
+    }
+
     private let capture = ProductPermissionRequirement(.screenCapture, title: "截图", purpose: "截图", modules: [BuiltinCatalog.screenshots])
     private let browser = ProductPermission.automation("com.google.Chrome")
 
@@ -454,6 +485,71 @@ struct ProductPermissionsTests {
         running = true
         await permissions.refresh()
         #expect(opened == 1 && !permissions.isGuidancePresented)
+    }
+
+    private func presentGuide(_ permissions: ProductPermissions) async throws {
+        permissions.guide(.screenCapture)
+        // The requirement may already be loaded before the presentation task runs.
+        for _ in 0..<100 where !permissions.isGuidancePresented {
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        try #require(permissions.isGuidancePresented)
+    }
+
+    @Test(arguments: [false, true], [ProductPermissionState.denied, .notGranted])
+    func leavingBeforeTheLivePermissionReadFinishesRetiresOnlyThatPress(management: Bool, state: ProductPermissionState) async throws {
+        var delayNext = false, requests = 0, settings = 0
+        var resume: CheckedContinuation<Void, Never>?
+        let permissions = ProductPermissions(read: { _ in
+            if delayNext {
+                delayNext = false
+                await withCheckedContinuation { resume = $0 }
+            }
+            return state
+        }, request: { _ in requests += 1 }, open: { _ in settings += 1 })
+        permissions.start(presentAutomaticGuidance: false) { [capture] }
+        defer { permissions.stop() }
+        if management { permissions.setManagementRequirements { [capture] } }
+        await permissions.refresh()
+        if !management {
+            try await presentGuide(permissions)
+        }
+        delayNext = true
+        let action = permissions.beginAuthorization(.screenCapture)
+        for _ in 0..<100 where resume == nil { await Task.yield() }
+        let complete = try #require(resume)
+        if management {
+            permissions.setManagementRequirements(nil)
+            permissions.setManagementRequirements { [capture] }
+        } else {
+            permissions.dismissGuidance()
+        }
+        complete.resume()
+        await action.value
+        #expect(requests == 0 && settings == 0 && permissions.requesting.isEmpty)
+        #expect(!permissions.isGuidancePresented)
+        await permissions.refresh()
+        if !management { try await presentGuide(permissions) }
+        await permissions.authorize(.screenCapture)
+        #expect(requests == (state == .notGranted ? 1 : 0))
+        #expect(settings == (state == .denied ? 1 : 0))
+    }
+
+    @Test func aQueuedPermissionPressCannotMoveToTheNextPresentation() async throws {
+        var prompts = 0
+        let permissions = ProductPermissions(read: { _ in .notGranted },
+            request: { _ in prompts += 1 }, open: { _ in prompts += 1 })
+        permissions.start(presentAutomaticGuidance: false) { [capture] }
+        defer { permissions.stop() }
+        await permissions.refresh()
+        try await presentGuide(permissions)
+        let action = permissions.beginAuthorization(.screenCapture)
+        permissions.dismissGuidance()
+        try await presentGuide(permissions)
+        await action.value
+        #expect(prompts == 0 && permissions.isGuidancePresented)
+        await permissions.beginAuthorization(.screenCapture).value
+        #expect(prompts == 1)
     }
 
     @Test func withdrawingManagementDuringLiveReadCannotRequestAnObsoletePermission() async throws {

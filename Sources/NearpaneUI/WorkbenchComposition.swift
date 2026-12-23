@@ -16,7 +16,7 @@ import NearpaneTray
     let captureActive: Bool
     let showsDotShortcut: Bool
     var selectorIDs: [String] {
-        preferences.map(\.id) + (showsDotShortcut ? ["dot-shortcut"] : [])
+        preferences.map(\.id) + (showsDotShortcut ? [DualSurfacePolicy.dot] : [])
     }
     var activeCameraIndex: Int? {
         guard captureActive else { return nil }
@@ -26,8 +26,13 @@ import NearpaneTray
     var visibleButtonCount: Int {
         let direct = DualSurfacePolicy.favorites(preferences).count
         let count = direct + (showsDotShortcut ? 1 : 0) + (direct < preferences.count ? 1 : 0) + (extraShortcut ? 1 : 0)
-        return captureActive ? max(3, count) : count
+        return captureActive ? max(hasLiveVoiceKey ? 4 : 3, count) : count
     }
+    var liveVoiceIndex: Int? {
+        guard modules?.voiceKeyLive == true else { return nil }
+        return DualSurfacePolicy.favorites(preferences).firstIndex { $0.id == BuiltinCatalog.voice }
+    }
+    private var hasLiveVoiceKey: Bool { liveVoiceIndex != nil }
     var extraShortcut: Bool {
         DualSurfacePolicy.activeOverflowModuleID(preferences, activeModuleID: activeID) != nil
     }
@@ -44,7 +49,9 @@ import NearpaneTray
         // Music is ambient content. It never owns a key, a favorite slot, or
         // mutable selection. Re-evaluate playback when the last tool closes.
         preferences = available.filter { $0.id != BuiltinCatalog.lyrics }
-        if let id = selection.activeModuleID, preferences.contains(where: { $0.id == id }),
+        if selection.activeModuleID == DualSurfacePolicy.dot && showsDotShortcut {
+            activeID = DualSurfacePolicy.dot
+        } else if let id = selection.activeModuleID, preferences.contains(where: { $0.id == id }),
            !ModulePresentation.needsRecovery(id, registry: host.registry, installation: modules?.installation) {
             activeID = id
         } else if !selection.overflowExpanded,
@@ -74,7 +81,8 @@ import NearpaneTray
             showsActiveOverflowButton: extraShortcut, showsDotShortcut: showsDotShortcut,
             captureSessionActive: captureActive,
             captureButtonIndex: activeCameraIndex,
-            voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 0,
+            voiceCompact: modules?.voiceCompact ?? false,
+            liveVoiceKey: hasLiveVoiceKey, trayRows: modules?.trayRowCount ?? 0,
             trayImageCount: modules?.trayImageCount ?? 0, trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0,
             lyricsHeight: modules?.lyricsHeight ?? 0, notesHeight: notesHeight,
             notesMinimumHeight: 88,

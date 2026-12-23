@@ -1,0 +1,360 @@
+"""Development triage and release evidence. No app code, downloads or writes."""
+from collections import Counter, defaultdict
+import json
+from pathlib import Path
+import re
+import subprocess
+
+# Only product judgments need a written review. Reuse the measured cases below.
+GROUPS = {
+    "删除后损失什么，是否干预无关工作": "purpose necessity boundaries",
+    "设置能否保留，停用或损坏能否隔离": "intent isolation retirement",
+    "多余入口、等待、重试及资源消耗": "duplication friction resources",
+    "操作、取消、焦点和视觉连续性": "completeness interaction visuals",
+    "资料与生命周期，修复根因、原场景和变式回归": "data lifecycle regression",
+}
+SCENARIOS = {
+    "dot 真实登录和稳定交互，重启升级后原账号可继续使用": "dot_login dot_session",
+    "升级、中断重试后资料完整，非默认设置和关闭项保留": "upgrade_preservation",
+    "首用可完成、可跳过、可补开，老用户不重复引导": "onboarding",
+    "新版实操核对权限归属，有效授权不重问，撤销后可恢复": "permission_continuity",
+    "第三方仍运行，无旧位置回写、弹窗或等待": "quit update_now update_on_quit",
+    "检查、下载、安装和重启，取消可重试，保存失败仍保护资料": "cancel_retry unsaved_data",
+    "重启升级不复活设置，损坏的停用模块不影响宿主": "disabled_restart inactive_store",
+    "活动模块单点故障、旧功能残留、主配置丢失": "fault_isolation retired_path missing_settings",
+    "同条件对照已发行版的响应、资源与操作变化": "version_delta",
+}
+ISSUE = re.compile(r"(?<![A-Z0-9-])NP-[A-Z0-9]+(?:-[A-Z0-9]+)*")
+# A download or music log alone cannot attest to a working quit or update.
+SCENARIO_CHECKS = {
+    "dot_login": "combined_modules",
+    "dot_session": "restart_and_data_preservation",
+    "upgrade_preservation": "restart_and_data_preservation",
+    "onboarding": "first_launch_no_unrelated_permissions",
+    "permission_continuity": "permission_deny_reauthorize_recover",
+    "quit": "host_avoidance_disable_and_nonblocking_exit",
+    "update_now": "application_automatic_update",
+    "update_on_quit": "application_automatic_update",
+    "cancel_retry": "application_automatic_update",
+    "unsaved_data": "restart_and_data_preservation",
+    "disabled_restart": "restart_and_data_preservation",
+    "inactive_store": "module_disable_delete_reinstall",
+    "fault_isolation": "combined_modules",
+    "missing_settings": "first_launch_no_unrelated_permissions",
+    "retired_path": "first_launch_no_unrelated_permissions",
+    "version_delta": "no_unreleased_services_and_resource_health",
+}
+RULES = {
+    "停用模块仍参与启动或资料校验": r"inspectStores|\.startEnabled\(|\.activeGeneration\(|\.load\b.*(?:preferences|configuration)",
+    "维护状态可能干扰退出或安装": r"isTransferring|configurationSaveFailed|prepareTermination",
+    "旧字段及设置迁移": r"archiveAfterSeconds|[Rr]etired|[Ll]egacy",
+    "退出与安装被无关任务否决": r"terminateCancel|terminateLater|[Rr]estoreWindows|[Rr]efuseQuit|reply\(toApplicationShouldTerminate",
+    "默认值覆盖选择或旧模块复活": r"restoreCollection|register\(defaults:|[Ss]etEnabled\(|[Uu]serDefaults.*\.set\(",
+    "轮询或同步等待": r"scheduledTimer|repeating:|waitUntilExit\(|\.sleep\(|\.sync\s*\{",
+    "删除、迁移及失败恢复": r"removeItem\(|removeObject\(|deleteAll|DROP TABLE|replaceItemAt\(",
+    "重复入口或额外确认": r"NSMenuItem\(|NSAlert\(|\.confirmationDialog\(",
+}
+
+
+def inventory(markdown):
+    """Read declarations only. Cross-references, Beta and archived IDs are not findings."""
+    before, marker, tail = markdown.partition("## 1. 当前未关闭的 Stable 问题")
+    if not marker or "## 2. Beta" not in tail:
+        raise ValueError("ISSUE_CENTER.md: cannot identify active Stable scope")
+    findings = {}
+    # Only the declaration column is authoritative. Chinese text may follow P0 directly.
+    rank = re.compile(r"^(P[0-3](?:/P[0-3])*)(?![A-Za-z0-9])")
+    for line in (before + "\n" + tail.split("## 2. Beta", 1)[0]).splitlines():
+        line = line.strip().replace("*", "").replace("`", "")
+        if line.startswith("|"):
+            first, second, *_ = [s.strip() for s in (line + "||").split("|")[1:]]
+            labels, priority = (second, first) if rank.match(first) else (first, second)
+            if not labels.startswith("NP-") and not rank.match(priority):
+                continue
+        elif line.startswith("#") and rank.match(line.lstrip("# ")):
+            priority = line.lstrip("# ")
+            labels = re.split(r"\s+·\s+", priority, maxsplit=2)[1:2]
+            labels = labels[0] if labels else ""
+        else:
+            continue
+        match = rank.match(priority)
+        level = min(match[1].split("/")) if match else "UNRATED"
+        ids = re.split(r"[、,，]\s*", labels)
+        if not all(ISSUE.fullmatch(key) for key in ids):
+            raise ValueError("Malformed Stable issue: " + line[:60])
+        for key in ids:
+            if key in findings:
+                raise ValueError("Duplicate Stable issue: " + key + " (merge evidence under the existing ID)")
+            findings[key] = level
+    return findings
+
+
+def priorities(root, revision=None, *, include_unrated=False):
+    ledger = root / "ISSUE_CENTER.md"
+    current = inventory(ledger.read_text(encoding="utf-8"))
+    if not include_unrated and "UNRATED" in current.values():
+        raise ValueError("Classify Stable issues before release: " + ", ".join(k for k,v in current.items() if v == "UNRATED"))
+    if revision:
+        if not re.fullmatch("[0-9a-f]{40}", revision):
+            raise ValueError("Invalid review revision")
+        frozen = subprocess.check_output(["git", "show", revision + ":ISSUE_CENTER.md"], cwd=root, text=True)
+        for key, severity in inventory(frozen).items():
+            if severity == "UNRATED" and key not in current:
+                raise ValueError("Missing candidate classification: " + key)
+            current[key] = min(current.get(key, severity), severity)
+    return {k: v for k, v in current.items() if v in ("P0", "P1") or (include_unrated and v == "UNRATED")}
+
+
+def template(issues):
+    # This list helps collect evidence. Never trust the template to define release scope.
+    return {"counterexample": "", "requiredCases": [*SCENARIO_CHECKS, *issues], "rows": [
+        dict(scope=label, covers=keys.split(), status="NOT_RUN", observation="", evidence=[])
+        for label, keys in GROUPS.items()]}
+
+
+# A scenario is an observation from the candidate, not just a checked filename.
+# One receipt can cover many cases, but a music check cannot close a quit issue.
+EXIT = "host_avoidance_disable_and_nonblocking_exit"
+UPDATE = "application_automatic_update"
+NOTE = "continuous_notebook_input_and_recovery"
+CHECK_BY_ISSUE = {
+    "NP-020-EXIT": EXIT, "NP-010-QUIT-UPDATE-BLOCK-001": EXIT,
+    "NP-020-QUIT-UNCHANGED": EXIT, "NP-020-FEEDBACK-LIMIT": EXIT,
+    "NP-NOTE-SEARCH-FOCUS-001": NOTE,
+    "NP-020-START-OPTIN": "first_launch_no_unrelated_permissions",
+    "NP-020-CLOCK-ORPHAN": "restart_and_data_preservation",
+    "NP-020-UPDATE-ROLLOUT": UPDATE,
+}
+MODES = {"update_now": "immediate", "update_on_quit": "on-quit", "cancel_retry": "recovery"}
+
+
+def nonempty(value):
+    return isinstance(value, str) and value.strip().lower() not in ("", "pass", "ok", "todo", "n/a")
+
+
+def observations(root, paths, package, digests):
+    """Only scoped JSON results can attest to named cases. Other logs are supporting material."""
+    result = {}
+    # A batch receipt may be shared. A single unscoped log cannot be recycled
+    # under different filenames as the only evidence for unrelated checks.
+    owners = defaultdict(set)
+    for check, files in paths.items():
+        for path in files:
+            owners[digests[path]].add(check)
+    attested = set()
+    for path in set().union(*paths.values()):
+        file = root / path
+        if file.suffix.lower() != ".json":
+            continue
+        try:
+            data = json.loads(file.read_bytes())
+        except (UnicodeError, ValueError):
+            continue
+        if isinstance(data, dict) and isinstance(data.get("checks"), dict):
+            for name, outcome in data["checks"].items():
+                if path in paths.get(name, ()) and outcome == "PASS":
+                    attested.add(name)
+        if not isinstance(data, dict) or "productCases" not in data:
+            continue
+        if (data.get("sourceRevision") != package["sourceRevision"] or
+                data.get("executableSHA256") != package["app"]["executableSHA256"] or
+                not isinstance(data["productCases"], dict)):
+            raise ValueError("Wrong review candidate: " + path)
+        for key, item in data["productCases"].items():
+            if not isinstance(item, dict) or key in result:
+                raise ValueError("Ambiguous product case: " + key)
+            check = item.get("check")
+            if (path not in paths.get(check, ()) or not nonempty(item.get("observed"))
+                    or check != SCENARIO_CHECKS.get(key, CHECK_BY_ISSUE.get(key, check))):
+                raise ValueError("Wrong evidence check: " + key)
+            if key == "version_delta" and (not nonempty(item.get("baseline")) or
+                    item.get("baseline") == data["sourceRevision"] or not nonempty(item.get("conditions"))):
+                raise ValueError("Missing distinct version comparison")
+            if key in MODES and (item.get("installMode") != MODES[key] or
+                                 item.get("candidateRole") != "exiting"):
+                raise ValueError("Wrong update mode or direction: " + key)
+            result[key] = (path, item.get("status"))
+    for check, files in paths.items():
+        if check not in attested and all(len(owners[digests[path]]) > 1 for path in files):
+            raise ValueError("Unscoped shared evidence: " + check)
+    return result
+
+
+def validate(review, issues, evidence, cases):
+    if not isinstance(review, dict) or not nonempty(review.get("counterexample")):
+        raise ValueError("Missing product review or counterexample")
+    verified = set().union(*evidence.values())
+    measured = set(SCENARIO_CHECKS) | set(issues)
+    required = set(" ".join(GROUPS.values()).split()) | measured
+    # Bind every measured result even when it has no separate review row.
+    for key in sorted(measured):
+        path, status = cases.get(key, (None, None))
+        check = SCENARIO_CHECKS.get(key, CHECK_BY_ISSUE.get(key))
+        if path not in (evidence.get(check, ()) if check else verified):
+            raise ValueError(f"Missing {check or 'verified'} evidence for {key}")
+        if status != "PASS" and not (issues.get(key) == "P1" and status == "DEFERRED"):
+            raise ValueError("Unresolved product review: " + key)
+    covered = Counter()
+    limits = []
+    for row in review.get("rows", []):
+        keys = row.get("covers")
+        if not isinstance(keys, list) or not keys or not all(isinstance(k, str) for k in keys):
+            raise ValueError("Invalid product review coverage")
+        covered.update(keys)
+        paths = row.get("evidence")
+        if (not isinstance(paths, list) or not paths or not all(isinstance(path, str) for path in paths) or
+                not set(paths) <= verified or
+                not nonempty(row.get("observation"))):
+            raise ValueError("Missing product observation or verified evidence: " + keys[0])
+        for key in keys:
+            if key in measured:
+                path, status = cases[key]
+                if path not in paths or status != row.get("status"):
+                    raise ValueError("Inconsistent product case: " + key)
+        if row.get("status") == "DEFERRED" and all(issues.get(k) == "P1" for k in keys):
+            if not all(nonempty(row.get(k)) for k in ("decidedBy", "rationale", "decisionRef")):
+                raise ValueError("P1 needs an explicit scoped decision: " + keys[0])
+            limits.append({k: row[k] for k in ("covers", "status", "observation", "decidedBy", "rationale", "decisionRef")})
+        elif row.get("status") != "PASS":
+            raise ValueError("Unresolved product review: " + keys[0])
+    # Older receipts may repeat results. Respect explicit failures and duplicates.
+    # A deferred P1 always needs a separate, authorized decision.
+    for key in measured - covered.keys():
+        if cases[key][1] == "PASS":
+            covered[key] = 1
+    if covered != Counter(required):
+        raise ValueError("Missing, duplicate or unknown product review: " +
+                         ", ".join(sorted(k for k in required | set(covered) if covered[k] != int(k in required))))
+    return limits
+
+
+# Preserve source line numbers while excluding comments, URLs and literal examples.
+NON_CODE = re.compile(r'//[^\n]*|/\*.*?\*/|"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"', re.S)
+PROTECTION = re.compile(r"\b(assert|precondition|require|validate|checkCancellation)\b|"
+                        r"save|flush|persist|recover|isEnabled|permission|terminateCancel|guard.*(?:writ|delet|fail|draft|unsent|throw|busy|pending|invalid|lock)", re.I)
+TEST = re.compile(r"(^|/)(Tests?|[^/]+Tests|scripts/acceptance)/|^scripts/test-")
+
+
+def code_lines(text):
+    return NON_CODE.sub(lambda match: "\n" * match[0].count("\n"), text).splitlines()
+
+
+def git(*args):
+    return subprocess.check_output(["git", "-c", "core.quotePath=false", *args], text=True, errors="replace")
+
+
+def changes(base, target=None):
+    """Use line ranges from Git, including deletions. Inspect both sides with comment context."""
+    scope = ("Sources", "Engine", "Products", "Resources", "Package.swift", "Dependencies", "services",
+             "Tests", "scripts")
+    revisions = [base, target] if target else [base]
+    diff = git("diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "-U0",
+               *revisions, "--", *scope)
+    touched = {}
+    for line in diff.splitlines():
+        if line.startswith("diff --git "):
+            name = None
+        elif line.startswith(("--- a/", "+++ b/")) and name is None:
+            name = line[6:].rstrip("\t")
+            touched.setdefault(name, ([], []))
+        elif name and line.startswith("@@ "):
+            for side, digits in enumerate(line.split()[1:3]):
+                start, _, count = digits[1:].partition(",")
+                if count != "0":
+                    touched[name][side].append((int(start), int(count or 1)))
+    if not target:
+        for name in git("ls-files", "-z", "--others", "--exclude-standard", "--", *scope).split("\0"):
+            if name:
+                touched[name] = ([], [(1, None)])
+    return touched
+
+
+def triage(base, target=None):
+    risks = defaultdict(list)
+    touched = changes(base, target)
+    tests_added = False
+    for name, sides in touched.items():
+        test = TEST.search(name)
+        if test and sides[0] and not sides[1] and not name.endswith((".swift", ".js", ".ts", ".py", ".m", ".rs", ".c", ".cjs")):
+            risks["移除测试或断言"].append(name)
+        if not name.endswith((".swift", ".js", ".ts", ".py", ".m", ".rs", ".c", ".cjs")):
+            continue
+        for side, ranges in enumerate(sides):
+            if not ranges:
+                continue
+            rev = target if side else base
+            path = Path(name)
+            if rev:
+                text = git("show", rev + ":" + name)
+            elif path.is_file() and not path.is_symlink():
+                text = path.read_text(errors="replace")
+            else:
+                continue
+            lines = code_lines(text)
+            for start, count in ranges:
+                for i, line in enumerate(lines[start-1:None if count is None else start-1+count], start):
+                    if not line.strip():
+                        continue
+                    location = f"{name}:{i}"
+                    if test:
+                        if side:
+                            tests_added |= bool(re.search(r"@Test|#expect|XCTAssert|assert|def test_|test\(", line))
+                        elif re.search(r"@Test|#expect|XCTAssert|assert|def test_|test\(", line):
+                            risks["移除测试或断言"].append(location)
+                    elif not side and PROTECTION.search(line):
+                        risks["删除保护或保存逻辑（旧版行号）"].append(location)
+                    elif side:
+                        for label, pattern in RULES.items():
+                            if re.search(pattern, line):
+                                risks[label].append(location)
+    for label, hits in risks.items():
+        print("REVIEW", label, len(hits), *hits[:3])
+    if any(not TEST.search(n) for n in touched) and not tests_added:
+        print("REVIEW 未见新增测试或断言，核对既有覆盖或补回归")
+    return risks
+
+
+def scan(full=False, base=None, target=None):
+    issues = priorities(Path.cwd(), include_unrated=True)
+    def commit(ref):
+        return git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").strip()
+    if target:
+        target = commit(target)
+        base = git("merge-base", commit(base or "HEAD"), target).strip()
+    elif base:
+        base = commit(base)
+    else:
+        parent = subprocess.run(["git", "rev-parse", "-q", "--verify", "HEAD^"], stdout=subprocess.PIPE)
+        base = "HEAD^" if parent.returncode == 0 else "HEAD"
+        if base == "HEAD":
+            print("REVIEW 无父提交，差异仅覆盖未提交内容")
+    print("REVIEW · 风险筛查，产品判断及实机结果另验 ·", base, "→", target or "工作区")
+    for level in ("P0", "P1", "UNRATED"):
+        ids = [k for k, v in issues.items() if v == level]
+        if ids:
+            print(level, len(ids), *(ids if full or level != "P1" else []))
+    triage(base, target)
+    if full and not target:
+        # Audit unfinished same-version peers from this trusted checkout only.
+        # No changes to a peer, no build or invocation of its scripts.
+        from plistlib import loads
+        info = Path("Resources/Info.plist")
+        if info.exists():
+            version = "".join(loads(info.read_bytes())["CFBundleShortVersionString"].split(".")[-2:])
+            prefix = "refs/remotes/origin/dev/" + version + "-"
+            local = inventory(Path("ISSUE_CENTER.md").read_text())
+            for line in git("for-each-ref", "--format=%(refname) %(objectname)", prefix + "*").splitlines():
+                name, sha = line.split()
+                fork = git("merge-base", "HEAD", sha).strip()
+                if fork != sha:
+                    print("PEER", name.removeprefix("refs/remotes/origin/"), sha[:10])
+                    peer = inventory(git("show", sha + ":ISSUE_CENTER.md"))
+                    pending = [k for k, level in peer.items() if level in ("P0", "P1") and k not in local]
+                    if pending:
+                        print("PEER 分支独有待并入", *pending)
+                    triage(fork, sha)
+    if full:
+        for label, keys in {**GROUPS, **SCENARIOS}.items():
+            print("REVIEW", label, keys)
+    print("REVIEW 按 REVIEW_CENTER.md 复核，确认缺陷后修复并复测，未验证项保留。")
+    return 0

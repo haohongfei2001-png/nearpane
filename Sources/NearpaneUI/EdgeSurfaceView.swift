@@ -208,7 +208,10 @@ public struct EdgeSurfaceView: View {
             display?.boardChanged?()
             domainSelection.reconcile(availableModuleIDs: Set(preferences.filter {
                 $0.enabled && $0.id != BuiltinCatalog.lyrics
-            }.map(\.id)))
+            }.map(\.id)).union(host.configuration.showsDotShortcut ? [DualSurfacePolicy.dot] : []))
+        }
+        .onChange(of: host.configuration.showsDotShortcut) { _, visible in
+            if !visible && domainSelection.activeModuleID == DualSurfacePolicy.dot { domainSelection.closeDomain() }
         }
         .onChange(of: selectedModuleNeedsRecovery, initial: true) { _, needsRecovery in
             if needsRecovery {
@@ -337,7 +340,12 @@ public struct EdgeSurfaceView: View {
         // Keep native scroll owners (including the text view and both trays)
         // mounted as the column appears. Only fixed-size controls need a
         // separate scroll viewport on displays shorter than the controls.
-        if id == BuiltinCatalog.voice || !BuiltinCatalog.sidebarTools.contains(id) && id != BuiltinCatalog.desktop {
+        if id == DualSurfacePolicy.dot {
+            DotBoardSurface(presented: display?.interactionVisible == true && !host.configuration.surfaceHidden
+                            && !domainSelection.overflowExpanded, selection: domainSelection)
+                .frame(width: viewport.width, height: viewport.height)
+                .accessibilityLabel("dot 对话")
+        } else if id == BuiltinCatalog.voice || !BuiltinCatalog.sidebarTools.contains(id) && id != BuiltinCatalog.desktop {
             ScrollView(.vertical) {
                 activeWorkspace(id: id, layout: layout).frame(width: rect.width, height: rect.height)
             }.scrollBounceBehavior(.basedOnSize).scrollIndicators(.never)
@@ -456,7 +464,7 @@ public struct EdgeSurfaceView: View {
     @ViewBuilder private var voice: some View {
         #if canImport(NearpaneVoice)
         if let modules, host.registry.states[BuiltinCatalog.voice] == .resident {
-            VoiceSurface(modules.voice, pasteboard: modules.voicePasteboard, settings: settings)
+            VoiceSurface(modules.voice, pasteboard: modules.workbenchPasteboard, settings: settings)
         } else { unavailableVoice }
         #else
         unavailableVoice

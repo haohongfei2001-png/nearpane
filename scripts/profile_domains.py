@@ -25,7 +25,9 @@ RIFTLET_CURRENT = "b9a750884e919786c7b1c27f28e84c0206b247a09d3b416d57a99a4f54245
 SCHEMA = {
     VOICE: {5: {"034c18279d1b3aaffc7580f07c568baf34809cceba5fc4f95469d96ccd4b76e9"},
             6: {"880d36991e72f91afbf29e3942b350ec9a139332e8a33b354afec8094fd4206b",
-                "d28328752b2cd5807d08a529cdfbbc0b631ad9aaad33dc4664c32726548c04de"}},
+                "d28328752b2cd5807d08a529cdfbbc0b631ad9aaad33dc4664c32726548c04de",
+                # Same schema with the 30-second trigger for future paragraphs.
+                "9f2f8d0d0bd00caf27bfb831522d9a0f9d672225547b88cfa0577ae59760122f"}},
     TRAY: {4: {"04b043caf5f2b592719c1a5a7ef57e876ea2bb874462b01c6254a493d739f096", RIFTLET_LEGACY, RIFTLET_CURRENT},
            5: {RIFTLET_LEGACY, RIFTLET_CURRENT},
            6: {"9c81809eb2880c260fb9cd4dbccffba13fd4a556acec12aeebcff651dae4aa01",

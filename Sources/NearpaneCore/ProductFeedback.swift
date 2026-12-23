@@ -7,21 +7,27 @@ public enum ProductFeedbackKind: String, Codable, CaseIterable, Sendable {
 }
 
 public enum ProductFeedbackArea: String, Codable, CaseIterable, Sendable {
-    case general, screenshots, files, music, notebook, tasks, voice, windows, appearance, updates
+    case general, screenshots, files, music, notebook, tasks, voice, windows, appearance, updates, dot, avoidance
 
     // Keep decoding and sending existing outbox records without offering the retired area.
-    public static let allCases: [Self] = [.general, .screenshots, .music, .notebook, .tasks, .voice, .windows, .appearance, .updates]
+    public static let allCases: [Self] = [.general, .screenshots, .music, .notebook, .tasks, .voice, .dot, .avoidance, .appearance, .updates]
+
+    // SwiftUI needs a matching tag while an older draft remains selected.
+    // Switching away removes that retired choice without mutating saved bytes.
+    public var choices: [Self] { Self.allCases.contains(self) ? Self.allCases : [self] + Self.allCases }
 
     public var label: String {
         switch self {
         case .general: return "整体体验"
-        case .voice: return "语音与文字"
+        case .voice: return "语音板"
+        case .dot: return "dot"
+        case .avoidance: return "侧栏与窗口避让"
         case .screenshots: return "截图板"
         case .files: return "旧版反馈"
         case .music: return "音乐板"
         case .notebook: return "记事本"
         case .tasks: return "待办板"
-        case .windows: return "窗口与工作空间"
+        case .windows: return "窗口与工作空间（旧版）"
         case .appearance: return "外观与交互"
         case .updates: return "更新与资料导入"
         }

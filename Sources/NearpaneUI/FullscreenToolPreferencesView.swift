@@ -8,7 +8,7 @@ struct FullscreenToolPreferencesView: View {
 
     private var enabled: Binding<Bool> {
         Binding(get: {
-            (host.configuration.displays[display] ?? DisplaySettings()).fullscreenTools.enabled
+            host.panelPresentationSettings(on: display).fullscreenTools.enabled
         }, set: { value in
             Task { await host.updateDisplaySettings(id: display) { $0.fullscreenTools.setEnabledByUser(value) } }
         })
@@ -19,6 +19,7 @@ struct FullscreenToolPreferencesView: View {
             PlacementSwitch("全屏时显示纵向按钮板", isOn: enabled)
                 .frame(minHeight: 55)
                 .help("从按钮之间或周围的留白上下拖动，位置按显示器保留。")
+                .disabled(host.configurationProtected)
                 .toggleStyle(.switch).accessibilityIdentifier("np.fullscreen.enabled")
             if enabled.wrappedValue {
                 if host.configuration.displays[display]?.fullscreenTools.verticalFraction != nil {

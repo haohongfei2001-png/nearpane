@@ -34,22 +34,41 @@ require, digest = install.require, install.digest
 REPO = install.REPOSITORY
 HOSTNAME = "nearpane.com"
 FEED_PATH = "/updates/nearpane/appcast.xml"
-BASE_SOURCE = "d80275188a53067c27cdc23252908cd3d6a4cab9"
-BASE_BUILD, BASE_VERSION = "136", "0.0.15"
-BASE_SHA = "009daa09859ecd0a15dcf77dd9ffecba84decb5e54a4504a2fc38d610ed742a7"
-BASE_BYTES = 26970736
-BASE_EXE = "f0e88b80ec15010c1f107c860127a3005b22dcd6a51a034297b838b1267ac106"
-BASE_ASSET = 896151061
-BASE_TAG = f"nearpane-v{BASE_VERSION}"
-BASE_NAME = f"Nearpane-{BASE_VERSION}-{BASE_BUILD}-arm64.zip"
+# Public Release asset IDs, never engineering draft assets. The 139 ZIP
+# matches all three signed 136→139 runs linked from docs/release/0.0.18/VERIFIED.md.
+BASELINES = {
+    "136": ("0.0.15", "d80275188a53067c27cdc23252908cd3d6a4cab9", 896151061, 26970736,
+            "009daa09859ecd0a15dcf77dd9ffecba84decb5e54a4504a2fc38d610ed742a7",
+            "f0e88b80ec15010c1f107c860127a3005b22dcd6a51a034297b838b1267ac106"),
+    "139": ("0.0.18", "24bb441600b13345165098d745dd059327728ec6", 913491320, 26375008,
+            "03bdb1653943d890a6736a118b539c445172b359437a79e9cd79c3364c173ac4",
+            "d6967c92302d75c62a82d6de4661bf06ba26f8a69f4a8ee193c108d5e08516c7"),
+    "140": ("0.0.19", "cfe150f996fa2b2c7f73873bdcc29502a4ce1209", 919661295, 146012671,
+            "ef4593405817bb19b4b01d72c72da862cd69625a807037c61065c928260d0378",
+            "64f70ba78823517065d6f3ed97d7809de951da4dc88b1fc14aed93fbccaf79fd"),
+}
 # The predecessor is a frozen public release. Bind the target independently
 # to the expected product revision, checked-in product identity and two caller-
 # pinned asset IDs/digests. The verifier revision is recorded separately.
 # Never infer the target from "latest".
 TARGET_VERSION, TARGET_BUILD = install.VERSION, install.BUILD
 TARGET_NAME = f"Nearpane-{TARGET_VERSION}-{TARGET_BUILD}-arm64.zip"
-FEED_NAME = f"private-upgrade-{BASE_BUILD}-to-{TARGET_BUILD}-appcast.xml"
-MARKER = f"NP_PRIVATE_SIGNED_UPGRADE_{BASE_BUILD}_TO_{TARGET_BUILD}"
+
+
+def select_baseline(build):
+    """Select once before starting the isolated process or preparing its private feed."""
+    global BASE_BUILD, BASE_VERSION, BASE_SOURCE, BASE_ASSET, BASE_BYTES, BASE_SHA, BASE_EXE
+    global BASE_TAG, BASE_NAME, FEED_NAME, MARKER
+    require(build in BASELINES, "Unknown signed predecessor")
+    BASE_VERSION, BASE_SOURCE, BASE_ASSET, BASE_BYTES, BASE_SHA, BASE_EXE = BASELINES[build]
+    BASE_BUILD = build
+    BASE_TAG = f"nearpane-v{BASE_VERSION}"
+    BASE_NAME = f"Nearpane-{BASE_VERSION}-{BASE_BUILD}-arm64.zip"
+    FEED_NAME = f"private-upgrade-{BASE_BUILD}-to-{TARGET_BUILD}-appcast.xml"
+    MARKER = f"NP_PRIVATE_SIGNED_UPGRADE_{BASE_BUILD}_TO_{TARGET_BUILD}"
+
+
+select_baseline("136")  # Backwards compatible with existing signed rehearsal jobs.
 
 
 def target_path(source):
@@ -511,12 +530,22 @@ class Upgrade(install.Smoke):
 
     def notebook(self):
         if not self.node("notebook-editor-document"):
-            if not self.node("main-nav-library"):
-                # A normal reopen can reveal a menu-bar-only existing app, and
-                # does not replace it or alter its profile.
-                self.run("normal_reopen_main_window",["/usr/bin/open",self.app])
-            self.press("main-nav-library")
-            if not self.node("notebook-editor-document"):self.press("settings-nav-memoArchive")
+            archive = "settings-nav-memoArchive"
+            legacy = int(self.build) < 141
+            entry = "main-nav-library" if legacy else archive
+            # 141 exposes archives directly. Only leave settings when the
+            # archive itself is absent, as detail views also have a back button.
+            if not self.node(entry) and (legacy or not self.node("main-go-back")):
+                self.run("normal_reopen_main_window", ["/usr/bin/open", self.app])
+                until(lambda: self.node("notebook-editor-document") or self.node(entry)
+                      or (not legacy and self.node("main-go-back")), 8, "Main window did not reopen")
+            if not self.node("notebook-editor-document"):
+                if legacy:
+                    self.press(entry)
+                elif not self.node(archive) and self.node("main-go-back"):
+                    self.press("main-go-back")
+                if not self.node("notebook-editor-document"):
+                    self.press(archive)
         return until(lambda:self.node("notebook-editor-document"),8,"Notebook editor did not appear")
 
     def write_note(self):
@@ -871,7 +900,9 @@ def main():
     parser.add_argument("--install-mode", choices=("on-quit", "immediate", "recovery"), default="on-quit",
                         help="recovery: actual download cancellation and HTTP503, normal restart, then successful immediate upgrade")
     parser.add_argument("--output",type=Path,required=True)
+    parser.add_argument("--baseline-build", choices=tuple(BASELINES), default=BASE_BUILD)
     args=parser.parse_args()
+    select_baseline(args.baseline_build)
     validate_target(args, os.environ.get("GITHUB_SHA"))
     smoke=Upgrade(args)
     exitcode=1

@@ -83,8 +83,31 @@ struct PlacementMiniature: View {
                 if let result = PlacementProjection.hit(point, in: size), result != edge { select(result) }
             }
             .help("点按预览图的四边切换停靠位置")
-            .accessibilityHidden(true) // The segmented control exposes the equivalent four actions.
-            .position(x: box.size.width / 2, y: box.size.height / 2)
+            .focusable()
+            .onMoveCommand { direction in
+                switch direction {
+                case .left: select(.left)
+                case .right: select(.right)
+                case .up: select(.top)
+                case .down: select(.bottom)
+                @unknown default: break
+                }
+            }
+            .accessibilityRepresentation {
+                Picker("停靠位置", selection: Binding(get: { edge }, set: select)) {
+                        Text("左侧").tag(SurfaceEdge.left)
+                        Text("右侧").tag(SurfaceEdge.right)
+                        Text("上方").tag(SurfaceEdge.top)
+                        Text("下方").tag(SurfaceEdge.bottom)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
+            .accessibilityIdentifier("sidebar-position")
+            // Give the replacement picker the same proposal as the drawing.
+            // Positioning alone lets SwiftUI measure it against the whole row.
+            .frame(width: size.width, height: size.height)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 

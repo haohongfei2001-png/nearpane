@@ -10,6 +10,103 @@ import NearpaneCore
 /// claim a click on the full application's navigation sidebar.
 @MainActor @Suite(.serialized)
 struct TaskPresentationContinuityTests {
+    @Test(arguments: [CGFloat(180), CGFloat(280)])
+    func submittingFromTheComposerRevealsTheNewTaskButKeepsTypingInTheComposer(width: CGFloat) async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let rows = (1...50).map { SidebarNotebook.Record(body: "进度 \($0)", kind: .task) }
+        try #require(notebook.edit { $0.records = rows })
+        let session = TaskBoardSession()
+        let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook, session: session)
+            .frame(width: width, height: 210).environment(\.accessibilityEnabled, true))
+        let window = makeWindow(size: CGSize(width: width, height: 210), title: "连续添加待办")
+        defer { window.close() }
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        let field = try await composer(in: host)
+        let scroll = try #require(outerScroll(in: host))
+        try await scrollDown(scroll, in: window)
+        try await until(host, "list scrolls") { scroll.contentView.bounds.minY > 300 }
+        try #require(window.makeFirstResponder(field))
+        let editor = try #require(field.currentEditor() as? NSTextView)
+        editor.insertText("校对附图", replacementRange: editor.selectedRange())
+        try await until(host, "draft enters the board session") { session.draft == "校对附图" }
+        let action = try #require(node("task-board-add", in: host))
+        try #require(press(action))
+        try await until(host, "one submission") { notebook.currentTasks.count == 51 && session.draft.isEmpty }
+        let created = try #require(notebook.currentTasks.first { $0.body == "校对附图" })
+        try await until(host, "submitted task visible without reselecting") {
+            self.visibleTaskIDs(in: host, scroll: scroll).contains(created.id)
+        }
+        #expect(window.firstResponder === editor)
+        #expect(editor.string.isEmpty)
+        editor.insertText("下一条", replacementRange: editor.selectedRange())
+        try await until(host, "next draft stays in composer") { session.draft == "下一条" }
+        #expect(notebook.record(created.id)?.body == "校对附图")
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: directory)
+        #expect(reopened.record(created.id)?.body == "校对附图")
+        #expect(reopened.currentTasks.count == 51)
+    }
+
+    @Test(arguments: [false, true])
+    func theComposerNeverAddsAProvisionalReadingOrLosesItsFirstConfirmedCharacters(prefix: Bool) async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let session = TaskBoardSession()
+        let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook, session: session)
+            .frame(width: 200, height: 185).environment(\.accessibilityEnabled, true))
+        let window = makeWindow(size: CGSize(width: 200, height: 185), title: "待办输入")
+        defer { window.close() }
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        let field = try await composer(in: host)
+        try #require(window.makeFirstResponder(field))
+        let editor = try #require(field.currentEditor() as? NSTextView)
+        let initial = prefix ? "提交" : ""
+        if prefix {
+            editor.insertText(initial, replacementRange: editor.selectedRange())
+            try await until(host, "confirmed prefix") { session.draft == initial }
+        }
+        editor.setMarkedText("bao'gao", selectedRange: NSRange(location: 7, length: 0),
+                             replacementRange: editor.selectedRange())
+        try #require(editor.hasMarkedText())
+        try await Task.sleep(for: .milliseconds(60))
+        _ = press(try #require(node("task-board-add", in: host)))
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(notebook.currentTasks.isEmpty && notebook.taskDrafts.isEmpty)
+        #expect(session.draft == initial)
+        try #require(editor.hasMarkedText() && field.currentEditor() === editor)
+        editor.insertText("报告", replacementRange: editor.markedRange())
+        try await until(host, "committed text") { session.draft == initial + "报告" }
+        editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        try #require(window.firstResponder === editor && editor.string.isEmpty)
+        // No run loop or layout pass between the first submission and next key.
+        editor.insertText("再", replacementRange: editor.selectedRange())
+        try await until(host, "enter submits exactly once") { notebook.currentTasks.count == 1 && session.draft == "再" }
+        #expect(notebook.currentTasks.first?.body == initial + "报告")
+        #expect(window.firstResponder === editor && editor.string == "再")
+        #expect(await notebook.finishSaving())
+        let reopened = SidebarNotebook(directory: directory)
+        #expect(reopened.currentTasks.map { $0.body } == [initial + "报告"])
+    }
+
+    private func composer(in host: NSView) async throws -> NSTextField {
+        func field() -> NSTextField? {
+            presentedViews(in: host).compactMap { $0 as? NSTextField }.first {
+                $0.isEditable && $0.placeholderString == "添加待办" && $0.accessibilityIdentifier() == "task-board-draft"
+            }
+        }
+        try await until(host, "composer and list mount") {
+            self.node("task-board-add", in: host) != nil && self.outerScroll(in: host) != nil && field() != nil
+        }
+        return try #require(field())
+    }
+
     @Test func aCompactBoardStillShowsOneCompleteTask() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -252,6 +349,77 @@ struct TaskPresentationContinuityTests {
         #expect(notebook.completedTasks.map(\.id) == [done.id])
         #expect(notebook.currentTasks.map(\.id) == [first.id, second.id, prior.id])
         #expect(await notebook.finishSaving())
+    }
+
+    @Test func taskSearchKeepsSeparateListAndResultsPositionsAcrossNavigation() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let rows = (1...80).map { SidebarNotebook.Record(body: ($0.isMultiple(of: 2) ? "整理资料 " : "会议 ") + String($0), kind: .task) }
+        try #require(notebook.edit { $0.records = rows })
+        let navigation = SettingsNavigation()
+        navigation.page = .tasksArchive
+        func library() -> AnyView {
+            AnyView(NotebookLibraryView(notebook: notebook, kind: .tasks, navigation: navigation)
+                .frame(width: 800, height: 520).environment(\.accessibilityEnabled, true))
+        }
+        let host = NSHostingView(rootView: library())
+        host.sizingOptions = []
+        host.frame = CGRect(x: 0, y: 0, width: 800, height: 520)
+        let window = makeWindow(size: host.frame.size, title: "合成待办搜索")
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        func field() -> NSTextField? {
+            presentedViews(in: host).compactMap { $0 as? NSTextField }.first { $0.accessibilityIdentifier() == "tasks-search" }
+        }
+        func browse() async throws -> Set<UUID> {
+            let scroll = try #require(outerScroll(in: host))
+            try await scrollDown(scroll, in: window)
+            try await until(host, "list moves beyond its first page") {
+                scroll.contentView.bounds.minY > 300 && !self.visibleTaskIDs(in: host, scroll: scroll).isEmpty
+            }
+            return visibleTaskIDs(in: host, scroll: scroll)
+        }
+        func visible() -> Set<UUID> {
+            guard let scroll = outerScroll(in: host) else { return [] }
+            return visibleTaskIDs(in: host, scroll: scroll)
+        }
+        try await until(host, "loaded all tasks") { field() != nil && !visible().isEmpty }
+        let unfiltered = try await browse()
+        let unfilteredY = try #require(outerScroll(in: host)).contentView.bounds.minY
+        let search = try #require(field())
+        try #require(window.makeFirstResponder(search))
+        let input = try #require(search.currentEditor() as? NSTextView)
+        input.insertText("资料", replacementRange: NSRange(location: 0, length: 0))
+        let first = try #require(notebook.currentTasks.first { $0.body.contains("资料") })
+        try await until(host, "new query starts at its first result") {
+            visible().contains(first.id) && visible().allSatisfy { notebook.record($0)?.body.contains("资料") == true }
+        }
+        #expect(window.firstResponder === input)
+        let filtered = try await browse()
+        let filteredY = try #require(outerScroll(in: host)).contentView.bounds.minY
+        navigation.showModuleContent(BuiltinCatalog.memo)
+        host.rootView = AnyView(Color.clear.frame(width: 800, height: 520))
+        try await until(host, "query is bookmarked") {
+            self.taskIDs(in: host).isEmpty && navigation.notebookBookmark(for: .tasksArchive)?.query == "资料"
+        }
+        navigation.showModuleContent(BuiltinCatalog.tasks)
+        host.rootView = library()
+        try await until(host, "return to the previously scrolled results") {
+            guard let list = self.outerScroll(in: host) else { return false }
+            return field()?.stringValue == "资料" && !filtered.isDisjoint(with: visible())
+                && abs(list.contentView.bounds.minY - filteredY) <= 48
+        }
+        let clear = try #require(node("tasks-search-clear", in: host))
+        #expect(press(clear))
+        try await until(host, "clear returns to the pre-search list") {
+            guard let list = self.outerScroll(in: host) else { return false }
+            return field()?.stringValue == "" && !unfiltered.isDisjoint(with: visible())
+                && abs(list.contentView.bounds.minY - unfilteredY) <= 48
+        }
+        #expect(notebook.currentTasks.count == 80)
     }
 
     @Test func taskLibraryReturnsToItsFilterAndViewportAndEachSurfaceFitsItsPurpose() async throws {

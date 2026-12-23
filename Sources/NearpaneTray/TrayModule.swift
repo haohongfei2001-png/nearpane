@@ -129,7 +129,12 @@ public final class TrayModule: HostModule {
     @ObservationIgnored var visibilityNow: () -> Date = { .now }
     private var displayPreferences = TrayDisplayPreferences()
     private var capturePreferencesIssue: String?
+    private var damagedCapturePreferences: Data?
+    public private(set) var builtInCaptureDisabled = false
+    public var canRepairCapturePreferences: Bool { damagedCapturePreferences != nil }
+    public private(set) var captureSettingsUnavailable = false
     private var displayPreferencesIssue: String?
+    @ObservationIgnored private var damagedDisplayDocument: Data?
     public var preferencesIssue: String? {
         let issues = [capturePreferencesIssue, displayPreferencesIssue].compactMap { $0 }
         return issues.isEmpty ? nil : issues.joined(separator: "\n")
@@ -349,6 +354,49 @@ public final class TrayModule: HostModule {
             }, onCompletion: { [weak self] _ in self?.flyingID = nil }) { flyingID = row.id }
     }
     @ObservationIgnored public var exposureChanged: ((Bool) -> Void)?
+    @ObservationIgnored private var presentationPaused = false
+    @ObservationIgnored private var privatePresentation = false
+    @ObservationIgnored private var resumeSavedCollection = false
+    @ObservationIgnored private var exclusions = PresentationExclusions()
+
+    /// Leave the saved grant and the user's own pause untouched. Stop future
+    /// observations, but drain work already accepted by the import service.
+    public func setPresentationPause(active paused: Bool, privacy: Bool) {
+        if presentationPaused != paused {
+            presentationPaused = paused
+            if paused {
+                collapseMenu()
+                pressedThumbnail?.abort()
+                cancelInteraction()
+                cancelArrival()
+                hideLocalDraft()
+            }
+        }
+        guard privatePresentation != privacy else { return }
+        privatePresentation = privacy
+        if privacy {
+            resumeSavedCollection = resumeSavedCollection || (collection != nil && hasSavedCollection)
+            haltCollection()
+        }
+        if let root = owner?.root ?? preferencesRoot,
+           exclusions.hasPending || hasSavedCollection || resumeSavedCollection ||
+           FileManager.default.fileExists(atPath: CaptureFolderConsent.location(in: root).path) {
+            do { try exclusions.record(privateMode: privacy, in: root) }
+            catch {
+                reportCollectionIssue("无法核对演示期间的截图，已暂停系统截图收录。")
+                return
+            }
+        }
+        if !privacy && resumeSavedCollection {
+            let ticket = collectionAttempt
+            Task { [weak self] in
+                guard let self, active, connected, !privatePresentation,
+                      collectionAttempt == ticket, let owner else { return }
+                await restoreCollection(in: owner)
+            }
+        }
+    }
+
     @ObservationIgnored private var collection: TrayCollection?
     @ObservationIgnored private var collectionDrain: Task<Void, Never>?
     @ObservationIgnored private var connectionTask: Task<Void, Never>?
@@ -374,12 +422,17 @@ public final class TrayModule: HostModule {
     @ObservationIgnored var captureLocation: @MainActor () -> any CaptureLocationProviding = { SystemCaptureLocationProvider() }
     @ObservationIgnored private var collectionAttempt = UUID()
     public private(set) var hasSavedCollection = false
+    public private(set) var collectionStopPending = false
 
     public func collect(from selected: URL) async { await collect(from: selected, provider: captureLocation()) }
     func collect(from selected: URL, provider: any CaptureLocationProviding, restoring: CaptureFolderConsent? = nil) async {
-        guard active, connected, let owner, collection == nil else { return }
+        guard active, connected, !privatePresentation, let owner, collection == nil else { return }
         let ticket = UUID()
         collectionAttempt = ticket
+        // A rapid return to presentation mode may interrupt a pending restore
+        // before collection is assigned. Keep that intent until this attempt ends.
+        resumeSavedCollection = restoring != nil
+        defer { if collectionAttempt == ticket { resumeSavedCollection = false } }
         await collectionDrain?.value
         guard self.owner === owner, collection == nil, collectionAttempt == ticket else { return }
         var failureContext = CaptureDiagnosticContext.source
@@ -398,6 +451,7 @@ public final class TrayModule: HostModule {
                 throw CaptureFolderFailure.wrongSystemLocation
             }
             let consent = try restoring ?? (productAttachments ? CaptureFolderConsent(selected: selected) : nil)
+            try exclusions.flush(in: owner.root)
             let current = try TrayCollection(owner: owner, selected: selected, provider: provider, consent: consent) { [weak self] notice in
                 guard let self, self.collectionAttempt == ticket else { return }
                 self.haltCollection()
@@ -413,6 +467,7 @@ public final class TrayModule: HostModule {
             if let consent, restoring == nil {
                 failureContext = .privateStorage
                 try consent.save(in: owner.root)
+                collectionStopPending = false
             }
             hasSavedCollection = consent != nil
             collectionEnabled = true; clearCollectionIssue()
@@ -427,6 +482,10 @@ public final class TrayModule: HostModule {
 
     private func restoreCollection(in owner: TrayOwner) async {
         guard productAttachments, self.owner === owner else { return }
+        // Reconnect may retry a failed revocation, never the old grant.
+        if collectionStopPending { stopCollecting(); return }
+        if privatePresentation { resumeSavedCollection = true; return }
+        resumeSavedCollection = false
         do {
             guard let consent = try CaptureFolderConsent.read(in: owner.root) else { hasSavedCollection = false; return }
             hasSavedCollection = true
@@ -446,13 +505,19 @@ public final class TrayModule: HostModule {
 
     /// Explicit stop forgets the picker grant. Closing the Host only stops this watch.
     public func stopCollecting() {
+        resumeSavedCollection = false
         haltCollection()
         guard productAttachments, let owner else { clearCollectionIssue(); return }
         do {
             try CaptureFolderConsent.forget(in: owner.root)
+            collectionStopPending = false
             hasSavedCollection = false
             clearCollectionIssue()
-        } catch { reportCollectionIssue("本次收录已停止，但未能移除保存的目录授权。") }
+        } catch {
+            collectionStopPending = true
+            hasSavedCollection = true
+            reportCollectionIssue("本次已停止收录，但未能移除保存的目录授权。重开 Nearpane 后可能恢复收录，请恢复写入权限并重试停止。")
+        }
     }
     private func reportCollectionIssue(_ message: String) {
         generalIssue = message
@@ -463,6 +528,7 @@ public final class TrayModule: HostModule {
         if generalIssueIsCollection { generalIssue = nil }
     }
     private func haltCollection() {
+        if !privatePresentation { resumeSavedCollection = false }
         collectionAttempt = UUID()
         collectionEnabled = false
         guard let current = collection else { return }
@@ -550,7 +616,7 @@ public final class TrayModule: HostModule {
             })
             guard active, epoch == entry else { value.close(); return }
             value.arrived = { [weak self] evidence in
-                guard let self, epoch == entry, !hidden else { return }
+                guard let self, epoch == entry, !hidden, !presentationPaused else { return }
                 cancelArrival(); arrival = evidence
             }
             value.exposureChanged = { [weak self] hidden in
@@ -600,6 +666,7 @@ public final class TrayModule: HostModule {
                     ? "重新检查草稿附加权限后可继续。" : nil
                 currentFeedbackAsset = last.flatMap { UUID(uuidString: String(decoding: $0, as: UTF8.self)) }
             }
+            localDraft.bind(value)
             owner = value; connected = true; captureEntry = value.captureEntry
             preferencesRoot = value.root
             loadDisplayPreferences(in: value.root)
@@ -628,8 +695,8 @@ public final class TrayModule: HostModule {
         } catch { if epoch == entry { generalIssue = (error as? LibraryError)?.localizedDescription ?? "无法连接此资料库。原文件已保留。" } }
     }
     public func disconnect() {
-        localDraft.hide()
-        localDraft.invalidate(Set(localDraft.items.keys))
+        resumeSavedCollection = false
+        localDraft.disconnect()
         pendingBoardCapture?.cancel()
         pendingBoardCapture = nil
         pressedThumbnail?.abort()
@@ -881,11 +948,10 @@ public final class TrayModule: HostModule {
         do {
             // Preserve dormant pre-0.0.19 preference values for rollback.
             try editPreferences { root in
-                var next = try TrayDisplayPreferences.load(in: root)
-                next.screenshotSeconds = seconds
-                try next.save(in: root)
-                displayPreferences = next
+                displayPreferences = try TrayDisplayPreferences.saveScreenshotDuration(
+                    seconds, in: root, repair: damagedDisplayDocument)
             }
+            damagedDisplayDocument = nil
             if generalIssue == displayPreferencesIssue { generalIssue = nil }
             displayPreferencesIssue = nil
             if connected {
@@ -893,7 +959,7 @@ public final class TrayModule: HostModule {
                 recomputeVisibleScreenshots()
             }
         } catch {
-            displayPreferencesIssue = "未能保存截图显示时间，原设置保持不变。"
+            showDurationIssue(error, fallback: "未能保存截图显示时间，原设置保持不变。")
             generalIssue = displayPreferencesIssue
         }
     }
@@ -923,21 +989,49 @@ public final class TrayModule: HostModule {
 
     private func loadCapturePreferences(in root: URL) {
         do {
-            let saved = try ScreenshotEntryPreferences.load(from: root.appendingPathComponent("capture-entry-settings.json"))
+            let saved = try ScreenshotEntryPreferences.checked(in: root)
+            builtInCaptureDisabled = !saved.builtInScreenshotEnabled
+            captureSettingsUnavailable = false
+            damagedCapturePreferences = nil
+            owner?.applyCapturePreferences(saved)
+            if connected { captureEntry = saved.builtInScreenshotEnabled }
             defaultCapture = TrayCapture.allCases.first { $0.mode == saved.defaultMode } ?? .window
             if generalIssue == capturePreferencesIssue { generalIssue = nil }
             capturePreferencesIssue = nil
-        } catch { capturePreferencesIssue = "默认截图方式暂时无法读取，原设置已保留。" }
+        } catch {
+            if case CaptureSettingsFailure.damaged(let data) = error { damagedCapturePreferences = data }
+            else { damagedCapturePreferences = nil }
+            captureEntry = false
+            builtInCaptureDisabled = false
+            captureSettingsUnavailable = true
+            capturePreferencesIssue = canRepairCapturePreferences
+                ? "默认截图方式损坏，已暂停内置截图。重新开启时会先保留原件。"
+                : "无法安全读取默认截图方式，已暂停内置截图。请检查读取权限或使用兼容版本。原设置已保留。"
+        }
     }
 
     private func loadDisplayPreferences(in root: URL) {
         do {
-            displayPreferences = try TrayDisplayPreferences.load(in: root)
+            displayPreferences = try TrayDisplayPreferences.forScreenshots(in: root)
+            damagedDisplayDocument = nil
             if generalIssue == displayPreferencesIssue { generalIssue = nil }
             displayPreferencesIssue = nil
         }
         catch {
-            displayPreferencesIssue = "截图显示时间暂时无法读取，原设置已保留。"
+            showDurationIssue(error, fallback: "截图显示时间暂时无法读取，原设置已保留。")
+        }
+    }
+
+    private func showDurationIssue(_ error: Error, fallback: String) {
+        damagedDisplayDocument = nil
+        switch error {
+        case TrayDisplayPreferences.DisplayReadError.damaged(let data):
+            damagedDisplayDocument = data
+            displayPreferencesIssue = "截图显示设置损坏。重新选择时长会先保留原文件，再保存新设置。"
+        case TrayDisplayPreferences.DisplayReadError.unsupported:
+            displayPreferencesIssue = "当前版本不支持这份截图显示设置，原文件已保留。"
+        default:
+            displayPreferencesIssue = fallback
         }
     }
 
@@ -1032,7 +1126,7 @@ public final class TrayModule: HostModule {
     /// Only a physical camera press starts capture. Mounting the image board,
     /// restoring the window or receiving a new image must never take a shot.
     public func startBoardCapture() {
-        guard active, !hidden, !captureSessionActive, pendingBoardCapture == nil else { return }
+        guard active, !hidden, !presentationPaused, !captureSessionActive, pendingBoardCapture == nil else { return }
         if connected {
             beginBoardCapture()
             return
@@ -1049,7 +1143,7 @@ public final class TrayModule: HostModule {
     }
 
     private func beginBoardCapture() {
-        guard active, connected, captureEntry else { return }
+        guard active, connected, !presentationPaused, captureEntry else { return }
         cancelArrival()
         dismissBoardAttachmentFeedback()
         boardCaptureDefault = defaultCapture
@@ -1060,7 +1154,7 @@ public final class TrayModule: HostModule {
     /// A mode change retires any unfinished selection/countdown synchronously.
     /// PNGs already handed to the importer have their own independent lifetime.
     func pressBoardMode(_ action: TrayCapture) {
-        guard captureSessionActive, TrayCapture.menuCases.contains(action) else { return }
+        guard !presentationPaused, captureSessionActive, TrayCapture.menuCases.contains(action) else { return }
         if captureSelection == action { endBoardCapture() }
         else { owner?.capture(action, replacingPending: true) }
     }
@@ -1076,7 +1170,7 @@ public final class TrayModule: HostModule {
     }
     @ObservationIgnored public var acceptanceEvent: ((String) -> Void)?
     func toggleMenu() {
-        if connected && captureEntry {
+        if connected && captureEntry && !presentationPaused {
             cancelArrival()
             if expanded { collapseMenu() }
             else {
@@ -1099,23 +1193,47 @@ public final class TrayModule: HostModule {
         cancelArrival()
         dismissBoardAttachmentFeedback()
     }
+    public func setBuiltInCaptureEnabled(_ enabled: Bool) {
+        saveCaptureChoice(enabled: enabled)
+    }
+
     public func setDefaultCapture(_ action: TrayCapture) {
-        guard let mode = action.mode else { return }
+        guard action.mode != nil else { return }
+        saveCaptureChoice(action)
+    }
+
+    private func saveCaptureChoice(_ action: TrayCapture? = nil, enabled: Bool? = nil) {
         do {
             try editPreferences { root in
-                if let owner { try owner.setDefaultMode(mode) }
-                else {
-                    let url = root.appendingPathComponent("capture-entry-settings.json")
-                    var preferences = try ScreenshotEntryPreferences.load(from: url)
-                    preferences.defaultMode = mode
-                    try preferences.save(to: url)
+                let url = root.appendingPathComponent("capture-entry-settings.json")
+                var preferences: ScreenshotEntryPreferences
+                do {
+                    preferences = try ScreenshotEntryPreferences.checked(in: root)
+                    guard damagedCapturePreferences == nil else { throw CocoaError(.fileReadUnknown) }
                 }
+                catch CaptureSettingsFailure.damaged(let bytes) {
+                    guard enabled == true, bytes == damagedCapturePreferences else { throw CocoaError(.fileReadCorruptFile) }
+                    let backup = root.appendingPathComponent("capture-entry-recovery-" + UUID().uuidString)
+                    try bytes.write(to: backup, options: .withoutOverwriting)
+                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: backup.path)
+                    preferences = ScreenshotEntryPreferences()
+                }
+                if let mode = action?.mode { preferences.defaultMode = mode }
+                if let enabled { preferences.builtInScreenshotEnabled = enabled }
+                try preferences.save(to: url)
+                defaultCapture = TrayCapture.allCases.first { $0.mode == preferences.defaultMode } ?? .window
+                owner?.applyCapturePreferences(preferences)
+                if connected { captureEntry = preferences.builtInScreenshotEnabled }
+                builtInCaptureDisabled = !preferences.builtInScreenshotEnabled
+                captureSettingsUnavailable = false
+                damagedCapturePreferences = nil
             }
-            defaultCapture = action
+            if builtInCaptureDisabled { endBoardCapture() }
             if generalIssue == capturePreferencesIssue { generalIssue = nil }
             capturePreferencesIssue = nil
         } catch {
-            capturePreferencesIssue = "未能保存默认截图方式，原设置保持不变。"
+            capturePreferencesIssue = enabled == nil ? "未能保存默认截图方式，原设置保持不变。"
+                : "未能保存内置截图开关，原设置保持不变。"
             generalIssue = capturePreferencesIssue
         }
     }
@@ -1128,14 +1246,14 @@ public final class TrayModule: HostModule {
         // In 0.0.8 the screenshot mode controls are the visible content of the
         // selected domain, not a nested camera popover. Their availability is
         // governed by module/session state, never the legacy menu-expanded bit.
-        guard active, !hidden, captureEntry else { return }
+        guard active, !hidden, !presentationPaused, captureEntry else { return }
         if captureSelection == action { collapseMenu() }
         else { dismissBoardAttachmentFeedback(); owner?.capture(action) }
     }
     /// An explicitly opened compact tool uses the same source, process barrier and import queue.
     /// The ordinary tray can remain suppressed throughout the full-screen interaction.
     public func captureFromFullscreen() {
-        guard active, connected, captureEntry else { return }
+        guard active, connected, !presentationPaused, captureEntry else { return }
         dismissBoardAttachmentFeedback()
         owner?.capture(defaultCapture)
     }
@@ -1460,6 +1578,7 @@ public final class TrayModule: HostModule {
                     opened.close(); await opened.finishWork(); return
                 }
                 loadDisplayPreferences(in: opened.root)
+                localDraft.bind(opened)
                 archiveOwner = opened
                 archiveRevision &+= 1
             } catch {
@@ -1471,9 +1590,15 @@ public final class TrayModule: HostModule {
         if token == archiveEpoch { archiveTask = nil; archiveOpening = false }
     }
 
+    func retryLocalDraft() {
+        guard let source = owner ?? archiveOwner else { return }
+        localDraft.bind(source)
+    }
+
     func closeArchive() {
         let reading = archiveOwner, opening = archiveTask, previous = archiveDrain
         archiveEpoch = UUID(); archiveOwner = nil; archiveTask = nil; archiveOpening = false
+        if reading != nil { localDraft.disconnect() }
         reading?.close()
         archiveDrain = Task {
             await previous?.value
