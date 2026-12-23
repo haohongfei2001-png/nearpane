@@ -976,7 +976,7 @@ def notarize(output, profile, identity):
 def inspect_installer(dmg, expected_app):
     """Read back the distribution container without installing or opening the app."""
     with tempfile.TemporaryDirectory(prefix="nearpane-installer-readback-") as folder:
-        mount = Path(folder) / "volume"
+        mount = Path(folder).resolve(strict=True) / "volume"
         mount.mkdir()
         cmd("/usr/bin/hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", mount, dmg)
         try:

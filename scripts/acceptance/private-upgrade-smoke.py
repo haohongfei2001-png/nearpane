@@ -37,6 +37,10 @@ FEED_PATH = "/updates/nearpane/appcast.xml"
 # Public Release asset IDs, never engineering draft assets. The 139 ZIP
 # matches all three signed 136→139 runs linked from docs/release/0.0.18/VERIFIED.md.
 BASELINES = {
+    # Only for this private successor. Never published or resolved by tag.
+    "141": ("0.0.20", "8d70b9f5cd4596e24b132b10025a7959ce36a592", 924842993, 138173464,
+            "c957635dbfa1cc504e19170f26bee8aa19c869947cd40f5caf36aef90708880a",
+            "6e5620598c13668a14a1747ac3abd876ae0ad3004fad76e7486ab040afab876f"),
     "136": ("0.0.15", "d80275188a53067c27cdc23252908cd3d6a4cab9", 896151061, 26970736,
             "009daa09859ecd0a15dcf77dd9ffecba84decb5e54a4504a2fc38d610ed742a7",
             "f0e88b80ec15010c1f107c860127a3005b22dcd6a51a034297b838b1267ac106"),
@@ -458,9 +462,18 @@ class Upgrade(install.Smoke):
         require(gate.returncode==0 and "assessments enabled" in (gate.stdout+gate.stderr).decode(errors="replace"),
                 "Gatekeeper is not enabled; no setting will be changed")
         self.receipt["checks"]["GatekeeperEnabledOnRunner"]="PASS"
-        old=self.api("/releases/tags/"+BASE_TAG)
-        require(old["tag_name"]==BASE_TAG and old["draft"] is False and old["prerelease"] is False and old["published_at"] and old["target_commitish"]==BASE_SOURCE,
-                "Published predecessor changed")
+        if BASE_BUILD=="141":
+            old=self.api("/releases/493810283")
+            require(TARGET_BUILD=="142" and old["id"]==493810283 and old["draft"] is True and
+                    old["prerelease"] is True and old["published_at"] is None and
+                    old["target_commitish"]==BASE_SOURCE and old["tag_name"]=="nearpane-engineering-0.0.20-141-8d70b9f",
+                    "Only the frozen and unpublished signed 141 is allowed")
+            self.receipt.update(candidateRole="exiting",candidateSource=BASE_SOURCE,
+                                scope="Private rehearsal from signed release candidate 141 to QA-only successor 142")
+        else:
+            old=self.api("/releases/tags/"+BASE_TAG)
+            require(old["tag_name"]==BASE_TAG and old["draft"] is False and old["prerelease"] is False and old["published_at"] and old["target_commitish"]==BASE_SOURCE,
+                    "Published predecessor changed")
         baseline=self.asset(old,BASE_ASSET,BASE_NAME,BASE_SHA,BASE_BYTES)
         draft=self.api("/releases/"+str(self.args.release_id))
         require(draft["draft"] is True and draft["prerelease"] is True and draft["published_at"] is None and
