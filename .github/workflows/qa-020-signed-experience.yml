@@ -1,0 +1,37 @@
+name: Nearpane 141 signed exit, notebook and music qualification
+on:
+  workflow_dispatch:
+  push:
+    branches: [qa/020-signed-8d70b9f]
+    paths: ['scripts/acceptance/signed-stable-141-final-experience.py', '.github/workflows/qa-020-signed-experience.yml']
+permissions:
+  contents: write
+concurrency:
+  group: qa-020-signed-8d70b9f
+  cancel-in-progress: false
+jobs:
+  signed-experience:
+    runs-on: macos-26
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [boundary, notebook, music]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Exercise exact signed 141 on the same scoped acceptance as predecessor
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          python3 -B scripts/acceptance/signed-stable-141-final-experience.py --mode "$SCENARIO" --output "build/signed-141-$SCENARIO"
+      - name: Preserve actual evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-141-final-${{ matrix.scenario }}-${{ github.run_id }}
+          path: build/signed-141-${{ matrix.scenario }}
+          if-no-files-found: warn
