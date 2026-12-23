@@ -7,7 +7,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: qa-020-signed-8d70b9f
+  group: qa-020-music-8d70b9f
   cancel-in-progress: false
 jobs:
   signed-experience:
