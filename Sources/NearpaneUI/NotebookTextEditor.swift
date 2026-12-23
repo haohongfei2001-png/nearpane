@@ -92,6 +92,10 @@ struct NotebookTextEditor: NSViewRepresentable {
         fileprivate var editorCoordinator: Coordinator?
         fileprivate var scrollOrigin = CGPoint.zero
 
+        // Focus can return to the search field before its earlier results arrive.
+        // Remember the intervening visit instead of sampling only the current responder.
+        fileprivate(set) var documentFocusRevision: UInt64 = 0
+
         var editingDocument: Bool {
             guard let editor = scroll?.documentView as? NSTextView else { return false }
             return editor.window?.firstResponder === editor || editor.hasMarkedText()
@@ -183,6 +187,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     var scrollRequest: UInt64 = 0
     var scrollRange: NSRange? = nil
     var isAutomaticSearch = false
+    var searchFocusRevision: UInt64? = nil
     var onTextEdit: ((NotebookTextChange, String) -> NotebookTextAcceptance?)? = nil
 
     @MainActor static func finishMarkedText(matching acceptsIdentifier: (String) -> Bool = { _ in true }) {
@@ -1014,6 +1019,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             if accepted {
                 ownsTaskFocus = (delegate as? Coordinator)?.parent.onEndTaskEditing != nil
                 if ownsTaskFocus { editingSession?.onTaskFocus?() }
+                else { editingSession?.documentFocusRevision &+= 1 }
                 if window?.isKeyWindow == true { documentHistory?.endTyping() }
                 synchronizeBeforeInput()
                 taskBeforeEditing = ownsTaskFocus && !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -1219,7 +1225,11 @@ struct NotebookTextEditor: NSViewRepresentable {
                 // Editing can resume between publishing the match count,
                 // updating SwiftUI and this native selection. Retire the
                 // automatic jump, but honor explicit next/previous and dates.
-                if self.parent.isAutomaticSearch, editor.window?.firstResponder === editor { return }
+                if self.parent.isAutomaticSearch {
+                    guard editor.window?.firstResponder !== editor,
+                          self.parent.searchFocusRevision == (editor as? TextView)?.editingSession?.documentFocusRevision
+                    else { return }
+                }
                 let count = (editor.string as NSString).length
                 let start = min(max(0, target.location), count)
                 let range = NSRange(location: start, length: min(max(0, target.length), count - start))

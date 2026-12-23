@@ -28,6 +28,7 @@ struct NotebookLibraryView: View {
     // A result count can arrive after a date jump. Only a new edit of the
     // query grants permission to reposition the paper automatically.
     @ViewState private var pendingFindTerm: String?
+    @ViewState private var searchFocusRevision: UInt64?
     @ViewState private var showsDateNavigation = false
     @ViewState private var matchingRanges: [NSRange] = []
     @ViewState private var searchedQuery = ""
@@ -77,7 +78,10 @@ struct NotebookLibraryView: View {
         Binding(get: { query }, set: { value in
             guard openingSearch else { return }
             let term = NotebookTextSearch.normalizedQuery(value)
-            if term != searchRequest.query { pendingFindTerm = term.isEmpty ? nil : term }
+            if term != searchRequest.query {
+                pendingFindTerm = term.isEmpty ? nil : term
+                searchFocusRevision = editorSession.documentFocusRevision
+            }
             query = value
         })
     }
@@ -235,6 +239,7 @@ struct NotebookLibraryView: View {
                 documentHistory: notebook.documentHistory,
                 scrollRequest: focusRevision, scrollRange: documentNavigationRange,
                 isAutomaticSearch: searchNavigation == .automatic,
+                searchFocusRevision: searchFocusRevision,
                 onTextEdit: { [notebook] in notebook.acceptContinuousEdit($0, text: $1) })
                 .padding(.horizontal, documentInset).padding(.vertical, compact ? 14 : 22)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -339,7 +344,7 @@ struct NotebookLibraryView: View {
         // a match over a newer insertion point or marked range.
         let shouldNavigate = openingSearch && pendingFindTerm == request.query
         pendingFindTerm = nil
-        if editorSession.editingDocument {
+        if editorSession.editingDocument || searchFocusRevision != editorSession.documentFocusRevision {
             searchNavigation = .inactive
         } else if result.isEmpty {
             editorSession.clearSearchSelection()

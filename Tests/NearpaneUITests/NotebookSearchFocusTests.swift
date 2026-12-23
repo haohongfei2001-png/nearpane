@@ -80,7 +80,8 @@ struct NotebookSearchFocusTests {
         #expect(paper.selectedRange() == match)
     }
 
-    @Test func lateSearchCannotReplaceTheCaretAfterReturningToTheDocument() async throws {
+    @Test(arguments: [false, true])
+    func lateSearchCannotReplaceTheCaretAfterReturningToTheDocument(revisitSearch: Bool) async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -103,9 +104,21 @@ struct NotebookSearchFocusTests {
         try #require(window.makeFirstResponder(paper))
         let caret = NSRange(location: (paper.string as NSString).length, length: 0)
         paper.setSelectedRange(caret)
+        if revisitSearch {
+            // The user checks the same query again without entering a new term.
+            // A result still in flight belongs to the earlier editing session.
+            let field = try #require(nativeSearch(in: host))
+            try #require(window.makeFirstResponder(field))
+            try #require(window.firstResponder !== paper)
+        }
         try await settle(host) { accessibilityNode(host, identifier: "notebook-search-count") != nil }
         await nextMainTurn()
-        #expect(window.firstResponder === paper && paper.selectedRange() == caret)
+        if revisitSearch {
+            #expect(paper.selectedRange() == caret)
+            try #require(window.makeFirstResponder(paper))
+        }
+        #expect(window.firstResponder === paper)
+        #expect(paper.selectedRange() == caret)
         paper.insertText("。", replacementRange: NSRange(location: NSNotFound, length: 0))
         #expect(book.continuousText == "今天明天，继续写。")
         try #require(await book.finishSaving())
