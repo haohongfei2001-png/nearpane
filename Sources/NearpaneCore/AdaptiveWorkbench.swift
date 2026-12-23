@@ -1,7 +1,7 @@
 import Foundation
 
 /// One physical grid shared by the selector and its temporary camera cover.
-/// Only the air between keys changes. The ink and the 56 pt hit areas stay fixed.
+/// Transpose the final hit rectangles, including the end margins and camera slots.
 public struct WorkbenchButtonGrid: Equatable, Sendable {
     public let frames: [SurfaceRect]
     public let width: Double
@@ -21,11 +21,43 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
         return ([camera] + adjacent.prefix(2)).sorted()
     }
 
+    public static func isRail(horizontal: Bool, thickness: Double?) -> Bool {
+        !horizontal && thickness == WorkbenchViewport.columnWidth
+    }
+
+    public static func railHeight(_ count: Int) -> Double {
+        count <= 0 ? 0 : WorkbenchVisualPolicy.panelWidth
+    }
+
     public init(count: Int, horizontal: Bool, thickness: Double, captureIndex: Int? = nil,
-                anchoredAtBottom: Bool = false, centeredVertically: Bool = false) {
+                anchoredAtBottom: Bool = false, centeredVertically: Bool = false, transposedLength: Double? = nil, reservesLiveVoice: Bool = false) {
         let idle = max(0, count)
         let camera = captureIndex.flatMap { (0..<idle).contains($0) ? $0 : nil }
+        // When a live microphone must remain available, align the idle keys
+        // to the four physical capture slots. The camera stays under the pointer.
+        if reservesLiveVoice, (2...3).contains(idle) {
+            let grid = Self(count: 4, horizontal: horizontal, thickness: thickness,
+                            transposedLength: transposedLength)
+            let order = idle == 2 ? [0, 3, 1, 2] : [0, 1, 3, 2]
+            width = grid.width
+            height = grid.height
+            captureSlot = camera
+            frames = order.prefix(camera == nil ? idle : 4).map { grid.frames[$0] }
+            return
+        }
         let total = camera == nil ? idle : max(3, idle)
+        if let length = transposedLength ?? (Self.isRail(horizontal: horizontal, thickness: thickness)
+            ? WorkbenchVisualPolicy.panelWidth : nil), length.isFinite, length > WorkbenchViewport.columnWidth {
+            let original = Self(count: idle, horizontal: false, thickness: length, captureIndex: camera)
+            let offset = (length - original.width) / 2
+            width = original.height
+            height = total > 0 ? length : 0
+            captureSlot = original.captureSlot
+            frames = original.frames.map {
+                SurfaceRect(x: $0.y, y: $0.x + offset, width: $0.height, height: $0.width)
+            }
+            return
+        }
         let columns = DualSurfacePolicy.buttonBoardColumns(count: total, horizontal: horizontal,
                                                             thickness: thickness)
         let rows = (total + columns - 1) / columns
@@ -46,7 +78,7 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
         let inset = pitch == 58 ? 5.0 : 6.0
         let gridWidth = total == 0 ? 0 : 2 * inset + 56 + Double(columns - 1) * xStep
         width = gridWidth
-        height = total == 0 ? 0 : Double(rows) * 60 + 8
+        height = total == 0 ? 0 : Double(rows - 1) * 60 + WorkbenchVisualPolicy.keyStripThickness
         let expanded = camera != nil && idle < 3
         if expanded && columns == 3 && !horizontal {
             captureSlot = idle == 1 ? 1 : (camera == 0 ? 0 : 2)
@@ -82,9 +114,12 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
 /// Constraints are taken from the display, never from the last fitted panel.
 /// A vertical selector does not consume any of the document's height.
 public struct WorkbenchViewport: Equatable, Sendable {
-    public static let columnWidth = DualSurfacePolicy.buttonBoardExtent(
-        itemCount: 1, horizontal: false, showsOverflow: false)
+    public static let columnWidth = WorkbenchVisualPolicy.keyStripThickness
     public static let columnInset = columnWidth + DualSurfacePolicy.boardGap
+    /// Constraining the workspace or pulling its edge must not reflow the
+    /// selector during a drag. Both native and SwiftUI hit tests use this axis.
+    public let selectorLength: Double
+    public let fittedHorizontalHeight: Double?
     public let column: SurfaceEdge?
     public let width: Double
     public let height: Double
@@ -92,7 +127,10 @@ public struct WorkbenchViewport: Equatable, Sendable {
     /// size remain owned by the session while the usable selector stays visible.
     public let workspaceSuppressed: Bool
 
-    public init(width: Double, height: Double, column: SurfaceEdge? = nil, workspaceSuppressed: Bool = false) {
+    public init(width: Double, height: Double, column: SurfaceEdge? = nil, workspaceSuppressed: Bool = false,
+                selectorLength: Double? = nil, fittedHorizontalHeight: Double? = nil) {
+        self.selectorLength = selectorLength ?? width
+        self.fittedHorizontalHeight = fittedHorizontalHeight
         self.column = column
         self.width = max(0, width)
         self.height = max(0, height)
@@ -113,49 +151,27 @@ public struct WorkbenchViewport: Equatable, Sendable {
         let canCapture = preferences.contains { $0.enabled && $0.id == BuiltinCatalog.screenshots }
         let selector = WorkbenchButtonGrid(count: canCapture ? max(3, count) : count,
                                            horizontal: false, thickness: width).height
-        let imageRow = 76.0
-        let minimum = preferences.reduce(0.0) { current, item in
-            let required: Double
-            switch item.id {
-            case BuiltinCatalog.desktop:
-                // This capability is absent from Stable. A host offering it
-                // should leave one real card visible before stacking surfaces.
-                required = WorkbenchVisualPolicy.spaceCardSize(thickness: width,
-                    displayAspectRatio: displayAspectRatio, horizontal: false).height
-            case BuiltinCatalog.voice: required = 144
-            case BuiltinCatalog.screenshots: required = imageRow
-            case BuiltinCatalog.memo, BuiltinCatalog.tasks: required = 128
-            case BuiltinCatalog.clock: required = 32
-            default: required = 104
-            }
-            return max(current, required)
-        }
+        let minimum = WorkbenchVisualPolicy.panelHeight
         let required = selector + minimum
         return height < required + DualSurfacePolicy.boardGap + (wasCompact ? 24 : 0)
     }
 }
 
 extension SurfaceLayout {
-    /// Adapt a single selected tool. Other modules (voice, clock, sample
-    /// adapters) keep their natural extent inside a scrolling viewport.
-    func fittingWorkspace(_ id: String?, available: Double, shared: Bool) -> Self {
-        guard !isHorizontal, let id, let rect = frame(for: id) else { return self }
-        let height: Double
-        switch id {
-        case BuiltinCatalog.memo, BuiltinCatalog.tasks, DualSurfacePolicy.dot:
-            height = shared ? available : min(available, rect.height)
-        case BuiltinCatalog.lyrics, BuiltinCatalog.screenshots:
-            height = min(available, rect.height)
-        default: return self
+    static func presentation(_ id: String?, frame: SurfaceRect, board: SurfaceRect?, cover: SurfaceRect?,
+                             width: Double, height: Double, horizontal: Bool, aspectRatio: Double) -> Self {
+        let empty = SurfaceRect(width: 0, height: 0)
+        var tools = [String: SurfaceRect]()
+        if let id, ![BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.desktop].contains(id) {
+            tools[id] = frame
         }
-        var frame = rect
-        frame.height = max(1, height)
-        var tools = additionalTools
-        if tools[id] != nil { tools[id] = frame }
-        return Self(voice: voice, screenshots: id == BuiltinCatalog.screenshots ? frame : screenshots,
-                    additionalTools: tools, desktop: desktop, moduleRail: moduleRail, expanded: expanded,
-                    railCapacity: railCapacity, overflowCount: overflowCount, isHorizontal: isHorizontal,
-                    collapsedTools: collapsedTools, spaceCardSize: spaceCardSize,
-                    contentWidth: contentWidth, contentHeight: frame.height)
+        return Self(voice: id == BuiltinCatalog.voice ? frame : empty,
+                    screenshots: id == BuiltinCatalog.screenshots ? frame : empty,
+                    additionalTools: tools, desktop: id == BuiltinCatalog.desktop ? frame : empty,
+                    moduleRail: nil, expanded: nil, railCapacity: 0, overflowCount: 0,
+                    isHorizontal: horizontal, collapsedTools: [],
+                    spaceCardSize: WorkbenchVisualPolicy.spaceCardSize(thickness: frame.width,
+                        displayAspectRatio: aspectRatio, horizontal: false),
+                    contentWidth: width, contentHeight: height, buttonBoard: board, overflowBoard: cover)
     }
 }

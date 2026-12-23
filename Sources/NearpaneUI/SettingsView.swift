@@ -67,8 +67,25 @@ public struct BundledDomainVersions: View {
 
 public struct SettingsView: View {
     @Environment(\.colorSchemeContrast) private var sidebarContrast
+    @Environment(\.colorScheme) private var systemScheme
     @Environment(\.accessibilityReduceTransparency) private var systemSolid
     private var solid: Bool { systemSolid || host.configuration.paneAppearance.opaque }
+    private var colorScheme: ColorScheme { host.configuration.paneAppearance.scheme ?? systemScheme }
+    @SettingsState private var windowDisplay: String?
+    private var glass: PanelGlassSettings {
+        guard let id = windowDisplay ?? screens.first?.id else { return .init() }
+        return host.panelPresentationSettings(on: id).glass
+    }
+    private var material: SurfaceGlassAppearance {
+        SurfaceGlassAppearance(settings: glass, role: .tool, dark: colorScheme == .dark, opaque: solid)
+    }
+    private func updateWindowDisplay() {
+        guard let current = navigation.workWindow?.screen,
+              let number = current.deviceDescription[.init("NSScreenNumber")] as? NSNumber,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue() else { return }
+        let id = CFUUIDCreateString(nil, uuid) as String
+        windowDisplay = screens.first { $0.id.caseInsensitiveCompare(id) == .orderedSame }?.id
+    }
     @SettingsState private var showsPlacementHelp = false
     private let host: HostSession
     private let navigation: SettingsNavigation
@@ -98,9 +115,6 @@ public struct SettingsView: View {
         self.moduleSwitches = domains?.moduleSwitches ?? ModuleSwitchCoordinator()
     }
 
-    @Environment(\.colorScheme) private var systemScheme
-    private var colorScheme: ColorScheme { host.configuration.paneAppearance.scheme ?? systemScheme }
-
     /// Keep both panes growing as the window widens. SwiftUI places the shared
     /// boundary on the display grid, without a 20 pt jump at the old breakpoint.
     static func sidebarWidth(for windowWidth: CGFloat) -> CGFloat {
@@ -115,15 +129,15 @@ public struct SettingsView: View {
             let page = navigation.workspacePage
             HStack(spacing: 0) {
                 sidebar.frame(width: sidebarWidth)
-                Divider().opacity(0.42)
+                Divider().opacity(sidebarContrast == .increased ? 0.75 : 0.24)
                 ZStack(alignment: .topLeading) {
                     // Retain the original scroll view, text system and undo manager
                     // across a visit. A cold preferences launch mounts no archive.
                     if !inSettings || mountedWork {
                         VStack(alignment: .leading, spacing: 0) {
                             if !page.hasLibraryToolbar || emptyLibrary {
-                                if inSettings { Color.clear.frame(height: tight ? 66 : 88) }
-                                else { pageHeader.frame(minHeight: tight ? 66 : 88) }
+                                if inSettings { Color.clear.frame(height: tight ? 64 : 80) }
+                                else { pageHeader(compact: tight).frame(minHeight: tight ? 64 : 80) }
                             }
                             content(for: page)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -140,7 +154,7 @@ public struct SettingsView: View {
                     }
                     if inSettings {
                         VStack(alignment: .leading, spacing: 0) {
-                            pageHeader.frame(minHeight: tight ? 66 : 88)
+                            pageHeader(compact: tight).frame(minHeight: tight ? 64 : 80)
                             content(for: navigation.page)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         }
@@ -149,21 +163,11 @@ public struct SettingsView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background {
-                    if colorScheme == .dark || solid {
-                        (colorScheme == .dark ? Color(white: 0.112) : Color(white: 0.965))
-                            .opacity(solid ? 1 : 0.78)
-                    } else {
-                        LinearGradient(colors: [Color(red: 0.964, green: 0.97, blue: 0.984),
-                                                Color(red: 0.92, green: 0.93, blue: 0.955)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing)
-                            .opacity(0.75)
-                    }
-                }
+                .background { Rectangle().fill(.clear) }
             }
             .environment(\.workbenchCompact, tight)
             // The window reference only needs attachment, never a hit region.
-            .background(WindowReference(navigation: navigation).frame(width: 0, height: 0))
+            .background(WindowReference(navigation: navigation, opacity: material.materialOpacity, dark: colorScheme == .dark).frame(width: 0, height: 0))
         }
         .scrollIndicators(.never)
         .onAppear(perform: recoverUnavailableDestination)
@@ -193,14 +197,14 @@ public struct SettingsView: View {
         .productAccent(host.configuration.accent)
 
         .background {
-            let dark = colorScheme == .dark
-            if !solid {
-                // A full-window NSViewRepresentable here intercepts semantic
-                // hits on scroll content even with allowsHitTesting(false).
-                Rectangle().fill(.regularMaterial)
-            }
-            let glass = dark ? Color(white: 0.105) : Color(red: 0.97, green: 0.975, blue: 0.988)
-            glass.opacity(solid ? 1 : 0.76)
+            let shape = RoundedRectangle(cornerRadius: WorkbenchVisualPolicy.panelRadius, style: .continuous)
+            shape.fill(material.wash)
+        }
+        .modifier(ProductPermissionGuidanceOverlay(permissions: domains?.permissions))
+        .environment(\.panelGlass, glass)
+        .onAppear { updateWindowDisplay() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeScreenNotification)) { event in
+            if event.object as? NSWindow === navigation.workWindow { updateWindowDisplay() }
         }
         .paneAppearance(host.configuration.paneAppearance)
         .nativeVerificationAccessibility()
@@ -225,7 +229,7 @@ public struct SettingsView: View {
                         navigation.exitSettings(availablePages: owner.availablePages)
                     } label: {
                         HStack(spacing: 7) {
-                            Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold))
+                            Image(systemName: "chevron.left").font(.system(size: 12, weight: .medium))
                             Text("返回" + navigation.returnLabel).lineLimit(1)
                         }
                         .padding(.horizontal, 12).frame(height: 34)
@@ -251,9 +255,9 @@ public struct SettingsView: View {
                     }
                 } else {
                     HStack(spacing: 9) {
-                        BundledApplicationIconView().frame(width: 32, height: 32).accessibilityHidden(true)
-                        Text("Nearpane").font(.system(size: 18, weight: .semibold))
-                    }.padding(.leading, 9).padding(.bottom, compact ? 18 : 36)
+                        BundledApplicationIconView().frame(width: 28, height: 28).accessibilityHidden(true)
+                        Text("Nearpane").font(.system(size: 16, weight: .semibold))
+                    }.padding(.leading, 9).padding(.bottom, compact ? 22 : 30)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 4) {
                             if navigation.canGoBack && navigation.page.hasLibraryToolbar && !owner.emptyLibrary {
@@ -275,12 +279,12 @@ public struct SettingsView: View {
                                            identifier: "main-nav-settings", glyph: .settings) { navigation.select(.settings) }
                 }
             }
-            .padding(.horizontal, 12).padding(.top, compact ? 38 : 56)
+            .padding(.horizontal, 12).padding(.top, compact ? 40 : 48)
             .padding(.bottom, compact ? 12 : 20)
         }
 
         private func sectionLabel(_ label: String) -> some View {
-            Text(label).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+            Text(label).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                 .padding(.leading, 13).padding(.bottom, 5).accessibilityAddTraits(.isHeader)
         }
     }
@@ -326,7 +330,25 @@ public struct SettingsView: View {
         }
     }
 
-    private var pageHeader: some View {
+    private struct NavigationRowFinish: ViewModifier {
+        let selected: Bool
+        @SettingsState private var hovering = false
+        @Environment(\.colorScheme) private var scheme
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        func body(content: Content) -> some View {
+            let dark = scheme == .dark
+            let amount = selected ? (dark ? 0.135 : 0.072) : (hovering ? (dark ? 0.070 : 0.039) : 0)
+            content.background {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(Color.primary.opacity(amount))
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.13), value: amount)
+                    .allowsHitTesting(false)
+            }
+            .onHover { hovering = $0 }
+        }
+    }
+
+    private func pageHeader(compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 if navigation.canGoBack && navigation.section != .settings {
@@ -368,7 +390,7 @@ public struct SettingsView: View {
                       systemImage: "exclamationmark.circle")
                     .font(.callout).foregroundStyle(.orange)
             }
-        }.padding(.horizontal, navigation.page == .modules ? 34 : 28).padding(.vertical, 12)
+        }.padding(.horizontal, navigation.page == .modules ? (compact ? 22 : 34) : 28).padding(.vertical, 12)
     }
 
     @ViewBuilder private var headerAction: some View {
@@ -404,21 +426,17 @@ public struct SettingsView: View {
                                   action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                WorkbenchGlyph(glyph, size: navigation.section == .settings ? 19 : 21, selected: selected, fallback: symbol)
+                WorkbenchGlyph(glyph, size: navigation.section == .settings ? 18 : 20, selected: selected, fallback: symbol)
                     .frame(width: 22).accessibilityHidden(true)
-                Text(title).font(.system(size: 14, weight: selected ? .semibold : .regular)).lineLimit(1)
+                Text(title).font(.system(size: 14, weight: selected ? .medium : .regular)).lineLimit(1)
                 Spacer(minLength: 0)
                 if let warning {
                     Image(systemName: "exclamationmark.triangle")
                         .help(warning).accessibilityLabel("窗口避让需要处理")
                 }
             }
-            .padding(.horizontal, 12).frame(height: navigation.section == .settings ? 36 : 42)
-            .background {
-                if selected {
-                    Capsule().fill(.primary.opacity(colorScheme == .dark ? 0.13 : 0.065))
-                }
-            }
+            .padding(.horizontal, 12).frame(height: navigation.section == .settings ? 36 : 38)
+            .modifier(NavigationRowFinish(selected: selected))
             .overlay(alignment: .leading) {
                 if selected && (sidebarContrast == .increased || host.configuration.paneAppearance.highContrast) {
                     Capsule().fill(.primary).frame(width: 3, height: 18)
@@ -736,11 +754,18 @@ private extension SettingsPage {
 
 private struct WindowReference: NSViewRepresentable {
     let navigation: SettingsNavigation
+    let opacity: Double
+    let dark: Bool
     final class Anchor: NSView {
         weak var navigation: SettingsNavigation?
+        var opacity = 1.0
+        var dark = false
+        func refresh() {
+            (window?.contentView as? MainWindowBackdrop)?.apply(opacity: opacity, dark: dark)
+        }
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            if let window { navigation?.workWindow = window }
+            if let window { navigation?.workWindow = window; refresh() }
         }
     }
     func makeNSView(context: Context) -> Anchor {
@@ -748,5 +773,10 @@ private struct WindowReference: NSViewRepresentable {
         anchor.navigation = navigation
         return anchor
     }
-    func updateNSView(_ view: Anchor, context: Context) { view.navigation = navigation }
+    func updateNSView(_ view: Anchor, context: Context) {
+        view.navigation = navigation
+        view.opacity = opacity
+        view.dark = dark
+        view.refresh()
+    }
 }

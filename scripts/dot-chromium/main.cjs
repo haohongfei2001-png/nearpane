@@ -2,7 +2,7 @@
 const { app, dialog, systemPreferences, BaseWindow, Menu, powerMonitor, screen, session, WebContentsView, ipcMain } = require('electron')
 const path = require('node:path')
 const readline = require('node:readline')
-const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, boardZoom, canDownload, voiceAllowed } = require('./policy.cjs')
+const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, boardStyle, canDownload, voiceAllowed } = require('./policy.cjs')
 
 const inBoard = process.argv.includes('--nearpane-board')
 const home = 'https://chatgpt.com/dots'
@@ -53,7 +53,7 @@ function refit() {
   if (Object.keys(next).some(k => next[k] !== b[k])) panel.setBounds(next)
 }
 function fitLogin() {
-  if (inBoard || sized) return
+  if (sized) return
   const login = active().login && !active().paintingError
   if (login && !beforeLogin) {
     beforeLogin = panel.getBounds()
@@ -281,6 +281,7 @@ function ensureControls() {
     ...preferences, partition: 'dot-controls', preload: path.join(__dirname, 'controls.cjs')
   } })
   controls = view
+  if (inBoard) view.setBackgroundColor('#00000000')
   const wc = view.webContents
   view.setVisible(false)
   panel.contentView.addChildView(view, 0)
@@ -334,9 +335,8 @@ function layout() {
   }
   page.setBounds({ x: 0, y: top, width, height: Math.max(1, height - top) })
   if (inBoard && !page.webContents.isDestroyed()) {
-    // Preserve the mobile layout at narrow board widths, without site scripts.
-    const zoom = boardZoom(width, height, !!page.login)
-    if (Math.abs(page.webContents.getZoomFactor() - zoom) > 0.001) page.webContents.setZoomFactor(zoom)
+    // A previously persisted per-origin zoom must not shrink the new board.
+    if (page.webContents.getZoomFactor() !== 1) page.webContents.setZoomFactor(1)
   }
 }
 function render() {
@@ -472,7 +472,10 @@ function createPage(options = {}, child = false) {
   delete webPreferences.preload
   const page = new WebContentsView(child ? { webPreferences, webContents: options.webContents } : { webPreferences })
   const wc = page.webContents
-  if (inBoard) page.setBorderRadius(15)
+  if (inBoard) {
+    page.setBorderRadius(24)
+    page.setBackgroundColor('#00000000')
+  }
   if (inBoard && !child) {
     wc.on('context-menu', (_, params) => editMenu(wc, params)?.popup({ window: panel }))
     // Visual zoom pans inside the same board without changing the layout
@@ -517,7 +520,7 @@ function createPage(options = {}, child = false) {
     }
     page.timer = setTimeout(() => {
       if (page === popup) resumeOpener(false)
-      page.slow = '页面加载较慢，可稍候或返回。'
+      page.slow = '加载较慢，请稍候'
       if (page === active()) render()
     }, 4000)
   }
@@ -570,6 +573,10 @@ function createPage(options = {}, child = false) {
   wc.on('dom-ready', () => {
     if (page.paintingError || (child && !trusted(wc.getURL()))) return
     clearDelay()
+    if (inBoard && !child && !page.login && trusted(wc.getURL())) {
+      const css = boardStyle(new URL(wc.getURL()), new URL(home))
+      if (css) wc.insertCSS(css, { cssOrigin: 'user' }).catch(() => {})
+    }
     // Let eagerly loaded artwork finish before showing an auth document.
     // Never hold an interactive form indefinitely for a slow asset.
     if (page.login && wc.isLoading()) page.reveal = setTimeout(reveal, 150)
@@ -653,6 +660,10 @@ app.whenReady().then(() => {
   panel = new BaseWindow({
     show: false, title: 'Nearpane · dot', width: 420, height: 700,
     minWidth: inBoard ? 128 : 350, minHeight: inBoard ? 96 : 320,
+    // Stage Manager can re-constrain a small floating window *after* it is
+    // shown. The host owns this rectangle. onScreen() still clamps it to the
+    // selected display, including when leaving a larger sign-in form.
+    enableLargerThanScreen: inBoard,
     transparent: inBoard, backgroundColor: inBoard ? '#00000000' : '#ffffff',
     frame: !inBoard, movable: !inBoard, resizable: !inBoard, hasShadow: !inBoard,
     alwaysOnTop: true, fullscreenable: false,
@@ -660,7 +671,7 @@ app.whenReady().then(() => {
   })
   if (inBoard) {
     panel.contentView.setBackgroundColor('#00000000')
-    panel.contentView.setBorderRadius(15)
+    panel.contentView.setBorderRadius(24)
     panel.setAlwaysOnTop(true, 'floating', 1)
     panel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
   }

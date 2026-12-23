@@ -5,16 +5,67 @@ struct AdaptiveWorkbenchTests {
     private let ids = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.calendar,
                        BuiltinCatalog.screenshots, BuiltinCatalog.clock]
 
+    @Test func switchContentWithoutMovingTheOuterFrame() throws {
+        let modules = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks,
+            BuiltinCatalog.voice, BuiltinCatalog.clock, BuiltinCatalog.lyrics, DualSurfacePolicy.dot, "future"]
+        for edge in SurfaceEdge.allCases {
+            for column in [SurfaceEdge?.none, .left, .right] {
+                for manual in [Double?.none, 148, 256] {
+                    var settings = DisplaySettings()
+                    settings.notebookHeight = manual
+                    settings.anchor = .center
+                    let alongTop = column == nil && edge.isHorizontal
+                    let width = alongTop ? 900.0 : 240
+                    let viewport = WorkbenchViewport(width: width, height: 620, column: column)
+                    var reference: SurfaceRect?
+                    for id in modules {
+                        for count in [0, 1, 4, 18] {
+                            let layout = DualSurfaceLayout(width: width, height: 620, settings: settings,
+                                enabledModuleIDs: [id, "b", "c"], favoriteButtonCount: 3,
+                                activeModuleID: id, showsDotShortcut: true, voiceCompact: count == 1,
+                                trayRows: (count + 1) / 2, trayImageCount: count,
+                                trayFeedbackHeight: count > 4 ? 40 : 0, lyricsHeight: 500,
+                                notesHeight: 800, edge: edge, viewport: viewport)
+                            let frame = try #require(layout.content.frame(for: id))
+                            #expect(frame.width == 240 && frame.height == (manual ?? 144))
+                            #expect(frame == layout.workspaceViewport)
+                            if let reference { #expect(frame == reference) }
+                            reference = frame
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func transposeAfterUserResizeIncludesEveryModeAndHitTarget() {
+        for width in [220.0, 240, 267, 320, 420] {
+            for count in 1...9 {
+                for index in -1..<count {
+                    let original = WorkbenchButtonGrid(count: count, horizontal: false, thickness: width, captureIndex: index)
+                    let rail = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68,
+                                                   captureIndex: index, transposedLength: width)
+                    #expect(rail.width == original.height && rail.height == width)
+                    #expect(rail.captureSlot == original.captureSlot && rail.frames.count == original.frames.count)
+                    for (a, b) in zip(original.frames, rail.frames) {
+                        #expect(a.x + (width - original.width) / 2 == b.y && a.y == b.x)
+                        #expect(a.width == b.height && a.height == b.width && a.height == 56)
+                    }
+                }
+            }
+        }
+    }
+
     @Test func pressureUsesSelectorRowsAndHysteresis() {
         let prefs = ids.map { ModulePreference(id: $0, enabled: true, pinned: false) }
         func column(_ height: Double, _ previous: Bool, width: Double = 240) -> Bool {
             WorkbenchViewport.needsColumn(height: height, width: width,
                 preferences: prefs, wasCompact: previous)
         }
-        #expect(column(263, false))
-        #expect(!column(264, false))
-        #expect(column(264, true))
-        #expect(!column(288, true))
+        #expect(column(279, false))
+        #expect(!column(280, false))
+        #expect(column(280, true))
+        #expect(!column(304, true))
         #expect(!column(234, false, width: 320))
     }
 
@@ -103,7 +154,7 @@ struct AdaptiveWorkbenchTests {
         #expect(invalid.captureSlot == nil && invalid.frames.count == 1)
     }
 
-    @Test func centeredShortRailGrowsWithoutMovingTheCameraOrReservingAnIdleBlank() throws {
+    @Test func centeredShortRailRetainsBothDimensionsAndCameraCenter() throws {
         var settings = DisplaySettings()
         settings.anchor = .center
         for camera in 0...1 {
@@ -115,11 +166,11 @@ struct AdaptiveWorkbenchTests {
                     captureSessionActive: capturing, viewport: .init(width: 240, height: 800, column: .left))
             }
             let idle = layout(false), active = layout(true)
-            #expect(idle.buttonBoard?.height == 128 && active.buttonBoard?.height == 188)
+            #expect(idle.buttonBoard?.height == 240 && active.buttonBoard?.height == 240)
             let keys = WorkbenchButtonGrid(count: 2, horizontal: false, thickness: 68,
                                             captureIndex: camera, centeredVertically: true)
             let slot = try #require(keys.captureSlot)
-            let before = idle.height / 2 - 34 - Double(camera * 60)
+            let before = idle.height / 2 - 60 - Double(camera * 120)
             let after = active.height / 2 - keys.frames[slot].y - 28 + active.centeredCaptureOffset
             #expect(before == after)
         }
@@ -134,13 +185,13 @@ struct AdaptiveWorkbenchTests {
                 activeModuleID: BuiltinCatalog.screenshots, captureSessionActive: true,
                 edge: edge, viewport: .init(width: width, height: height))
             let board = try #require(layout.buttonBoard)
-            #expect(edge.isHorizontal ? board.width == 128 : board.height == 68)
+            #expect(board.width == 240 && board.height == 68)
         }
         let rail = DualSurfaceLayout(width: 240, height: 900,
             enabledModuleIDs: [BuiltinCatalog.screenshots], favoriteButtonCount: 1,
             activeModuleID: BuiltinCatalog.screenshots, captureSessionActive: true,
             viewport: .init(width: 240, height: 900, column: .right))
-        #expect(rail.buttonBoard?.height == 188)
+        #expect(rail.buttonBoard?.height == 240)
         #expect(rail.buttonBoard?.width == 68)
     }
 
@@ -148,7 +199,7 @@ struct AdaptiveWorkbenchTests {
         let preferences = ids.map { ModulePreference(id: $0, enabled: true) }
         // A selector with three or more keys is covered in place.
         let threshold = WorkbenchButtonGrid(count: preferences.count, horizontal: false, thickness: 240).height
-            + 128 + DualSurfacePolicy.boardGap
+            + 144 + DualSurfacePolicy.boardGap
         #expect(WorkbenchViewport.needsColumn(height: threshold - 1, width: 240,
             preferences: preferences, wasCompact: false, captureActive: true))
         #expect(!WorkbenchViewport.needsColumn(height: threshold, width: 240,
@@ -161,7 +212,7 @@ struct AdaptiveWorkbenchTests {
                 #expect(!compact)
             }
             let minimum = WorkbenchButtonGrid(count: preferences.count, horizontal: false, thickness: width).height
-                + 128 + DualSurfacePolicy.boardGap
+                + 144 + DualSurfacePolicy.boardGap
             for previous in [false, true] {
                 let boundary = minimum + (previous ? 24 : 0)
                 #expect(WorkbenchViewport.needsColumn(height: boundary - 1, width: width,
@@ -180,10 +231,10 @@ struct AdaptiveWorkbenchTests {
             let idle = layout(active: false, images: 0)
             let active = layout(active: true, images: 4)
             let selector = try #require(active.buttonBoard)
-            #expect(idle.content.screenshots.height == 76)
+            #expect(idle.content.screenshots.height == 144)
             #expect(active.content.screenshots.height == 144)
             #expect(active.width == idle.width && active.height <= 460)
-            #expect(selector.height == (column == nil ? 128 : 308))
+            #expect(selector.height == (column == nil ? 128 : 240))
             #expect(active.content.screenshots.y == (column == nil ? 136 : 0))
         }
     }
@@ -200,21 +251,22 @@ struct AdaptiveWorkbenchTests {
                 let closed = layout(nil), open = layout(BuiltinCatalog.memo)
                 let rail = try #require(open.buttonBoard)
                 let editor = try #require(open.content.frame(for: BuiltinCatalog.memo))
-                #expect(rail.width == 68 && closed.width == 68)
-                #expect(open.width == 332 && editor.width == 256)
-                #expect(rail.height == editor.height && rail.height <= available)
-                #expect(edge == .left ? rail.x == 0 && editor.x == 76 : rail.x == 264 && editor.x == 0)
-                #expect(open.height == closed.height)
+                #expect(rail.width == 128 && closed.width == 128)
+                #expect(open.width == 392 && editor.width == 256)
+                #expect(rail.height == min(256, available) && editor.height == min(144, available))
+                #expect(edge == .left ? rail.x == 0 && editor.x == 136 : rail.x == 264 && editor.x == 0)
+                #expect(closed.height == min(available, 256))
+                #expect(open.height == min(available, 256))
             }
         }
         let normal = DualSurfaceLayout(width: 240, height: 290,
             enabledModuleIDs: ids, favoriteButtonCount: 5, activeModuleID: BuiltinCatalog.memo,
             notesHeight: 9000, viewport: .init(width: 240, height: 290))
-        #expect(normal.content.frame(for: BuiltinCatalog.memo)?.height == 154)
-        #expect(normal.height == 290)
+        #expect(normal.content.frame(for: BuiltinCatalog.memo)?.height == 144)
+        #expect(normal.height == 280)
     }
 
-    @Test func groupViewportKeepsOneFullCardWhenPossibleAndScrollsAdditionalGroups() throws {
+    @Test func groupViewportKeepsTheSameOuterFrameForEveryCardCount() throws {
         let desktop = BuiltinCatalog.desktop
         let preferences = [ModulePreference(id: desktop, enabled: true)]
         let columns: [SurfaceEdge?] = [nil, .left, .right]
@@ -222,13 +274,13 @@ struct AdaptiveWorkbenchTests {
             for aspect in [16.0 / 9.0, 9.0 / 16.0] {
                 let card = WorkbenchVisualPolicy.spaceCardSize(thickness: width,
                     displayAspectRatio: aspect, horizontal: false)
-                let threshold = 68 + DualSurfacePolicy.boardGap + card.height
+                let threshold = 68 + DualSurfacePolicy.boardGap + 144.0
                 #expect(WorkbenchViewport.needsColumn(height: threshold - 1, width: width,
                     preferences: preferences, wasCompact: false, displayAspectRatio: aspect))
                 #expect(!WorkbenchViewport.needsColumn(height: threshold, width: width,
                     preferences: preferences, wasCompact: false, displayAspectRatio: aspect))
                 for groups in [1, 2, 8] {
-                    let total = Double(groups) * card.height + Double(groups - 1) * WorkbenchVisualPolicy.moduleGap
+                    let total = WorkbenchVisualPolicy.panelHeight
                     for column in columns {
                         let budget = column == nil ? threshold + card.height + 8 : card.height + 8
                         let composition = DualSurfaceLayout(width: width, height: budget,
@@ -243,7 +295,7 @@ struct AdaptiveWorkbenchTests {
                         #expect(region.x == (column == .left ? WorkbenchViewport.columnInset : 0))
                         let expected = min(total, budget - region.y)
                         #expect(abs(region.height - expected) < 0.0001)
-                        #expect(region.height >= card.height)
+                        #expect(region == composition.workspaceViewport)
                     }
                 }
             }

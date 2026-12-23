@@ -267,8 +267,9 @@ private struct ToolPresentation: Equatable {
                                  width: 6, height: frame.height)
         if let board = layout.buttonBoard, layout.overflowBoard == nil, !concealedForCapture {
             gesture?.configure(board: CGRect(x: board.x, y: frame.height - board.y - board.height,
-                                             width: board.width, height: board.height), buttons: buttons,
-                               captureIndex: source.activeCameraIndex, liveVoiceIndex: source.liveVoiceIndex, in: window)
+                                             width: board.width, height: board.height), buttons: source.regularButtonCount,
+                               captureIndex: source.activeCameraIndex, liveVoiceIndex: source.reservesLiveVoice ? source.liveVoiceIndex : nil,
+                               transposedLength: viewport.width, in: window)
         } else {
             gesture?.configure(board: nil, buttons: 0)
         }

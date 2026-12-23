@@ -110,7 +110,7 @@ struct WorkbenchVisualPolicyTests {
         let migrated = legacy.applyingWorkbenchVisualPolicy()
         #expect(migrated.measures[.panelHeight] == nil)
         #expect(migrated.retiredVisualOverrides[.panelHeight] == .init(900))
-        #expect(WorkbenchVisualPolicy.height(in: 1080, settings: migrated) == 192)
+        #expect(WorkbenchVisualPolicy.height(in: 1080, settings: migrated) == 144)
         var current = migrated
         current.measures[.panelHeight] = .init(224)
         #expect(current.applyingWorkbenchVisualPolicy().measures[.panelHeight] == .init(224))

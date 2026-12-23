@@ -36,7 +36,7 @@ struct PanelSizingTests {
             if edge == .right || edge == .left {
                 #expect(range == 220...420)
             } else {
-                #expect(range == 160...280)
+                #expect(range == 112...280)
             }
         }
         let constrained = ScreenGeometry(id: "constrained", frame: .init(width: 430, height: 700),
@@ -74,7 +74,7 @@ struct PanelSizingTests {
         #expect(usable.geometry.intersection(wide.geometry) == wide.geometry)
         settings.edge = .bottom
         settings.measures[.panelHeight] = .init(1)
-        #expect(try #require(settings.panel(on: portrait, fallbackEdge: .right)).height == 160)
+        #expect(try #require(settings.panel(on: portrait, fallbackEdge: .right)).height == 112)
         settings.measures[.panelHeight] = .init(17000)
         #expect(try #require(settings.panel(on: portrait, fallbackEdge: .right)).height == 280)
     }
@@ -167,7 +167,7 @@ struct PanelSizingTests {
             let full = try #require(settings.panel(on: portrait, fallbackEdge: .right))
             let shortened = try #require(settings.panel(on: portrait, fallbackEdge: .right, heightFraction: 0.35))
             if edge.isHorizontal {
-                #expect(full.height == 192 && shortened.height == full.height)
+                #expect(full.height == 144 && shortened.height == full.height)
                 #expect(shortened.width < full.width)
                 #expect(abs((shortened.x + shortened.width / 2) - (full.x + full.width / 2)) < 0.0001)
             } else {
@@ -179,7 +179,7 @@ struct PanelSizingTests {
             #expect(shortened.geometry.maxY <= full.geometry.maxY + 0.0001)
             let work = try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: true,
                                           settings: settings, fallbackEdge: .right)
-            #expect(edge.isHorizontal ? work.ordinary.height == usable.height - 200 : work.ordinary.width == usable.width - 248)
+            #expect(edge.isHorizontal ? work.ordinary.height == usable.height - 152 : work.ordinary.width == usable.width - 248)
             #expect(work.frame(nativeFullscreen: true) == usable)
         }
     }

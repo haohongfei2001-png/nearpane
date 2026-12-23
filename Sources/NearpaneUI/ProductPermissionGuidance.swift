@@ -3,6 +3,7 @@ import SwiftUI
 /// Mount inside the existing management window. No second Settings window,
 /// blocking startup wizard, global feature lock or module-specific consent copy.
 public struct ProductPermissionGuidance: View {
+    @Environment(\.panelGlass) private var glass
     private let permissions: ProductPermissions
     private let maximumHeight: CGFloat
     public init(permissions: ProductPermissions, maximumHeight: CGFloat = 420) {
@@ -15,10 +16,10 @@ public struct ProductPermissionGuidance: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text(missing.count == 1 ? (missing.first?.guidanceTitle ?? "允许需要的系统权限") : "允许需要的系统权限")
-                        .font(.headline)
+                        .font(.system(size: 15, weight: .semibold))
                     Spacer()
                     Button("稍后") { permissions.dismissGuidance() }
-                        .buttonStyle(.plain).foregroundStyle(.secondary)
+                        .buttonStyle(.plain).foregroundStyle(.secondary).padding(.vertical, 4).contentShape(Rectangle())
                         .accessibilityIdentifier("product-permission-guidance-close")
                 }.fixedSize(horizontal: false, vertical: true).layoutPriority(1)
                 Text("可以先用其他功能。授权后，Nearpane 会自动更新状态。")
@@ -42,7 +43,7 @@ public struct ProductPermissionGuidance: View {
                                 } else {
                                     Button(permissions.authorizationActionTitle(for: requirement.id)) {
                                         permissions.beginAuthorization(requirement.id)
-                                    }.controlSize(.small)
+                                    }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.regular)
                                 }
                             }
                         }
@@ -55,9 +56,7 @@ public struct ProductPermissionGuidance: View {
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: min(maximumHeight, 120 + CGFloat(missing.count) * 66), alignment: .top)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.primary.opacity(0.08), lineWidth: 1) }
-            .shadow(color: .black.opacity(0.14), radius: 18, y: 8)
+            .background { SurfaceGlass(settings: glass) }
         }
     }
 }

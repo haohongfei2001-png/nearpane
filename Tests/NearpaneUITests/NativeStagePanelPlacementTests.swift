@@ -229,7 +229,7 @@ struct NativeStagePanelPlacementTests {
             #expect(abs(widthDifference) <= 0.01,
                     "Actual width: \(panel.frame.width) pt; requested: \(widthLimit) pt; difference: \(widthDifference) pt")
         }
-        else { #expect(panel.frame.width == original.width + 76 && !panel.frame.intersects(band)) }
+        else { #expect(panel.frame.width == original.width + WorkbenchViewport.columnInset && !panel.frame.intersects(band)) }
         #expect(panel.firstResponder === paper && find(content) === paper)
         #expect(store.value == saved && controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         controller.close()

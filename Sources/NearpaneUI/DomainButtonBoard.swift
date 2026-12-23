@@ -35,12 +35,13 @@ struct DomainButtonBoard: View {
     let captureSessionActive: Bool
     var showsDotShortcut = false
     var keyAlignment: Alignment = .top
+    var transposedLength: Double? = nil
 
     var body: some View {
         DomainButtons(host: host, selection: selection, preferences: preferences,
             edge: edge, thickness: thickness, settings: settings, modules: modules,
             captureSessionActive: captureSessionActive, overflow: false,
-            showsDotShortcut: showsDotShortcut, keyAlignment: keyAlignment)
+            showsDotShortcut: showsDotShortcut, keyAlignment: keyAlignment, transposedLength: transposedLength)
     }
 }
 
@@ -53,11 +54,12 @@ struct DomainButtonOverflowBoard: View {
     let settings: DisplaySettings
     let modules: EmbeddedModules?
     let captureSessionActive: Bool
+    var transposedLength: Double? = nil
 
     var body: some View {
         DomainButtons(host: host, selection: selection, preferences: preferences,
             edge: edge, thickness: thickness, settings: settings, modules: modules,
-            captureSessionActive: captureSessionActive, overflow: true)
+            captureSessionActive: captureSessionActive, overflow: true, transposedLength: transposedLength)
     }
 }
 
@@ -88,6 +90,7 @@ private struct DomainButtons: View {
     var showsDotShortcut = false
     @BoardState private var recoveryID: String?
     var keyAlignment: Alignment = .top
+    var transposedLength: Double? = nil
 
     private var buttons: [ModulePreference] { DualSurfacePolicy.buttons(preferences) }
     private var directEntries: [ModulePreference] { DualSurfacePolicy.favorites(preferences) }
@@ -115,10 +118,12 @@ private struct DomainButtons: View {
     var body: some View {
         let regular = manifests.count + (showsDotShortcut ? 1 : 0) + (overflow || hasOverflow ? 1 : 0)
         let grid = WorkbenchButtonGrid(
-            count: showsModes && voiceSlot != nil ? max(4, regular) : regular,
+            count: regular,
             horizontal: edge.isHorizontal, thickness: thickness,
             captureIndex: showsModes ? manifests.firstIndex { $0.id == BuiltinCatalog.screenshots } : nil,
-            anchoredAtBottom: keyAlignment == .bottom, centeredVertically: keyAlignment == .center)
+            anchoredAtBottom: keyAlignment == .bottom, centeredVertically: keyAlignment == .center,
+            transposedLength: transposedLength,
+            reservesLiveVoice: voiceSlot != nil && manifests.contains { $0.id == BuiltinCatalog.screenshots })
         GeometryReader { bounds in
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
@@ -142,7 +147,7 @@ private struct DomainButtons: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { SurfaceGlass(radius: SurfaceCardGeometry.panelRadius, settings: settings.glass, role: .controls) }
+        .background { SurfaceGlass(radius: min(WorkbenchVisualPolicy.panelRadius, thickness / 2), settings: settings.glass, role: .controls) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(overflow ? "全部功能按钮" : "功能按钮板")
         .background {
@@ -236,30 +241,26 @@ private struct DomainButtons: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.paneAppearance) private var appearance
 
     /// Only the highlight travels. Each native button and the gaps available
     /// to the board drag gesture stay put throughout a module switch.
     private func selector(_ grid: WorkbenchButtonGrid) -> some View {
         let items = manifests
+        let active = selection.activeModuleID
+        let position = items.firstIndex { $0.id == active }
+        let dotSelected = showsDotShortcut && active == DualSurfacePolicy.dot
+        let index = dotSelected ? items.count : position
         return SelectorLayout(grid: grid) { cells }
             .background(alignment: .topLeading) {
-                if let index = items.firstIndex(where: { $0.id == selection.activeModuleID }),
-                   grid.frames.indices.contains(index),
-                   !ModulePresentation.needsRecovery(items[index].id, registry: host.registry,
-                                                      installation: modules?.installation) {
+                if let index, grid.frames.indices.contains(index),
+                   dotSelected || !ModulePresentation.needsRecovery(items[index].id, registry: host.registry,
+                                                                   installation: modules?.installation) {
                     let frame = grid.frames[index]
-                    Capsule().fill(Color.primary.opacity(scheme == .dark ? 0.135 : 0.067))
-                        .overlay {
-                            if contrast == .increased || appearance.highContrast {
-                                Capsule().strokeBorder(.primary.opacity(0.76), lineWidth: 1.5)
-                            }
-                        }
-                        .frame(width: 58, height: 42)
+                    SidebarKeyFace(selected: true, strong: contrast == .increased || appearance.highContrast)
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.x, y: frame.y)
-                        .animation(reduceMotion ? nil : .easeOut(duration: 0.174), value: index)
+                        .animation(reduceMotion ? nil : .smooth(duration: 0.19, extraBounce: 0), value: index)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
@@ -337,8 +338,8 @@ private struct DomainButtons: View {
             Image(systemName: overflow ? "chevron.up" : "ellipsis")
                 .font(.system(size: 20, weight: .regular))
                 .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
-                .frame(width: 56, height: 56)
-            .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.primary.opacity(0.035), in: Capsule())
         }
         .buttonStyle(.plain)
         .boardActivationEvents()
@@ -363,11 +364,8 @@ private struct DotBoardKey: View {
             selection.toggle(DualSurfacePolicy.dot, favoriteIDs: [DualSurfacePolicy.dot])
             selection.collapseOverflow()
         } label: {
-            Image(systemName: "ellipsis.message")
-                .font(.system(size: 20, weight: selected ? .medium : .regular))
-                .foregroundStyle(BoardSymbolStyle(accent: selected ? host.configuration.accent.color : nil,
-                                                  fallback: Color(nsColor: SidebarTextColor.primary)))
-                .frame(width: 56, height: 56)
+            SidebarMark(.dot, selected: selected, accent: host.configuration.accent.color, hovered: hovered)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .background { DotWindowReader(anchor: anchor).allowsHitTesting(false).accessibilityHidden(true) }
         }
@@ -389,7 +387,6 @@ private struct DotBoardKey: View {
         }
         .help("打开或收起 dot")
         .accessibilityLabel("打开或收起 dot")
-        .environment(\.isDotBoardKey, true)
         .accessibilityIdentifier("nearpane-dot-shortcut")
     }
 }
@@ -413,7 +410,7 @@ private struct DomainButtonCell: View {
                 symbol
                 #endif
             }
-                .frame(width: 56, height: 56)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
         .buttonStyle(DomainKeyFinish(selected: selected, hovered: hovered))
@@ -436,23 +433,14 @@ private struct DomainButtonCell: View {
         manifest.id == BuiltinCatalog.voice && modules?.voiceKeyLive == true
     }
     private var symbol: some View {
-        WorkbenchGlyph(.module(manifest.id), selected: selected, fallback: manifest.symbol)
-            .foregroundStyle(Color(nsColor: SidebarTextColor.primary).opacity(selected || hovered ? 1 : 0.73))
+        SidebarMark(.module(manifest.id), fallback: manifest.symbol, selected: selected,
+                    accent: host.configuration.accent.color, hovered: hovered)
     }
 }
 
 /// Only the paint animates. A parent layout change must never interpolate
 /// the button's event target away from the anchored point on the desktop.
-private enum DotBoardKeyMarker: EnvironmentKey { static let defaultValue = false }
-private extension EnvironmentValues {
-    var isDotBoardKey: Bool {
-        get { self[DotBoardKeyMarker.self] }
-        set { self[DotBoardKeyMarker.self] = newValue }
-    }
-}
-
 private struct DomainKeyFinish: ButtonStyle {
-    @Environment(\.isDotBoardKey) private var isDot
     let selected: Bool
     let hovered: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -462,33 +450,24 @@ private struct DomainKeyFinish: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let edge = contrast == .increased || appearance.highContrast
         let down = configuration.isPressed
-        let fill = Color.primary.opacity(down ? (selected ? 0.07 : 0.135) : hovered && !selected ? 0.045 : 0)
+        let inkScale: CGFloat = reduceMotion ? 1 : (down ? 0.93 : (hovered && !selected ? 1.035 : 1))
         return configuration.label
-            .opacity(isDot ? 0 : 1)
-            .overlay {
-                if isDot {
-                    WorkbenchGlyph(.dot, selected: selected).allowsHitTesting(false)
-                        .foregroundStyle(Color(nsColor: SidebarTextColor.primary)
-                            .opacity(selected || hovered || down || edge ? 1 : 0.73))
-                }
-            }.background {
-            Capsule().fill(fill)
-                .overlay {
-                    if edge && !selected && (down || hovered) {
-                        Capsule().strokeBorder(Color.primary.opacity(0.76), lineWidth: 1.5)
-                    }
-                }
-                // SwiftUI unions visible decoration into the button's AX frame.
-                // Inherit the key width so hovering never moves the hit boundary.
-                .frame(height: 42)
-                .accessibilityHidden(true)
-                .scaleEffect(down && !reduceMotion ? 0.94 : 1)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.09), value: down)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
+            // Animate only the ink. Layout, hit testing and the drag strips stay fixed.
+            .visualEffect { content, _ in
+                content.scaleEffect(inkScale)
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: down ? 0.075 : 0.14), value: down)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.13), value: hovered)
+            .background {
+                SidebarKeyFace(selected: false, strong: edge, pressed: down)
+                    .opacity(down || (hovered && !selected) ? 1 : 0)
+                    .scaleEffect(down && !reduceMotion ? 0.94 : 1)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.09), value: down)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
     }
 }
 

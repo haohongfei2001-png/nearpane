@@ -46,13 +46,14 @@ public struct TraySurface: View {
             // A selector-based camera never occupies an image slot. Inline and
             // header presentations remain available to standalone module hosts.
             let slots = showsCaptureControls || imagesOnly ? module.imageSlots : module.slots
-            let columns = edge.isHorizontal ? 1 : 2
+            let columns = imagesOnly || !edge.isHorizontal ? 2 : 1
             let width = TrayLayout.warehouseCellWidth(viewport: warehouseViewport.width, padding: pad,
                                                       gap: gap, displayScale: displayScale, columns: columns)
             // Match the two-row viewport instead of leaving a fixed-height shelf
             // at the top of a taller presentation. Preserve short scrolling rows.
             let usableRow = floor((warehouseViewport.height - 2 * pad - rowGap) * displayScale / 2) / displayScale
-            let rowHeight = imagesOnly && columns == 2 ? min(78, max(63, usableRow)) : 63
+            let baseline = WorkbenchVisualPolicy.trayRowHeight
+            let rowHeight = imagesOnly ? min(78, max(baseline, usableRow)) : baseline
             let cell = CGSize(width: width, height: rowHeight)
             let entryHeight: CGFloat? = !showsCaptureControls && !imagesOnly && module.latestSlots == [.camera]
                 ? (width < 80 ? 57 : 40) : nil
@@ -131,10 +132,10 @@ public struct TraySurface: View {
     private func thumbnail(_ row: AssetRecord, cell: CGSize, unit: CGFloat) -> some View {
         // Leave only transparent space for the shallow shadow. A filled padded
         // backing turns the screenshot into a second card inside the board.
-        let inset = min((imagesOnly ? 0.5 : 2) * unit, cell.width / 8, cell.height / 8)
+        let inset = min(2 * unit, cell.width / 8, cell.height / 8)
         let size = TrayLayout.fitted(pixels: .init(width: row.image.pixelWidth, height: row.image.pixelHeight),
                                      cell: .init(width: cell.width - 2 * inset, height: cell.height - 2 * inset))
-        let radius = min(size.width * (imagesOnly ? 10 : 4) / 114, size.height / 2)
+        let radius = min(size.width * (imagesOnly ? 12 : 4) / 114, size.height / 2)
         let leaving = module.swallowing.contains(row.id)
         return ZStack(alignment: .center) {
             TrayImage(row: row, size: size, module: module)
@@ -300,14 +301,10 @@ public struct TrayCaptureModeBoard: View {
                 .allowsHitTesting(false).accessibilityHidden(true)
             if let current = keys.first(where: { $0.id == selected }) {
                 // Only the paint moves. Hit regions and menu order are stable.
-                Capsule().fill(Color.primary.opacity(0.085))
-                    .overlay {
-                        if contrast == .increased { Capsule().strokeBorder(.primary, lineWidth: 1.5) }
-                    }
-                    .frame(width: 58, height: 42)
+                SidebarKeyFace(selected: true, strong: contrast == .increased)
                     .frame(width: current.frame.width, height: current.frame.height)
                     .offset(x: current.frame.x, y: current.frame.y)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.174), value: selected)
+                    .animation(reduceMotion ? nil : .smooth(duration: 0.19, extraBounce: 0), value: selected)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -328,7 +325,7 @@ public struct TrayCaptureModeBoard: View {
                         .frame(width: key.frame.width, height: key.frame.height)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(CaptureModeStyle(selected: cancel))
+                .buttonStyle(CaptureModeStyle(selected: cancel, accent: accent))
                 .allowsWindowActivationEvents()
                 .accessibilityLabel(module.captureLabel(for: key.id))
                 .accessibilityAddTraits(cancel ? .isSelected : [])
@@ -346,22 +343,19 @@ public struct TrayCaptureModeBoard: View {
 
 private struct CaptureModeStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.displayScale) private var displayScale
     @Environment(\.colorSchemeContrast) private var contrast
     @ViewState private var hovered = false
     let selected: Bool
+    let accent: Color
 
     func makeBody(configuration: Configuration) -> some View {
         let ink = Color(nsColor: SidebarTextColor.primary)
         return configuration.label
-            .foregroundStyle(ink.opacity(selected || hovered || contrast == .increased ? 1 : 0.74))
+            .foregroundStyle(BoardSymbolStyle(accent: selected ? accent : nil,
+                fallback: ink.opacity(hovered || contrast == .increased ? 1 : 0.82)))
             .background {
-                Capsule().fill(ink.opacity(configuration.isPressed ? 0.11 : hovered ? 0.045 : 0))
-                    // SwiftUI unions visible decoration into the button's AX frame.
-                    // Inherit the key width so hovering never moves the hit boundary.
-                    .frame(height: 42)
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
+                SidebarKeyFace(selected: false, strong: contrast == .increased, pressed: configuration.isPressed)
+                    .opacity(configuration.isPressed || (hovered && !selected) ? 1 : 0)
             }
             .onHover { hovered = $0 }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)
@@ -632,7 +626,9 @@ private struct TrayImage: View {
     private var maxPixels: Int { max(1, Int(ceil(max(size.width, size.height) * scale))) }
     private var request: TrayThumbnailPresentation.Request { .init(asset: row.image, pixels: maxPixels) }
     var body: some View {
-        Group {
+        // Attach loading and cancellation to the cell, not to the
+        // conditional placeholder which disappears as soon as pixels arrive.
+        ZStack {
             if let pixels = thumbnail.image { Image(decorative: pixels, scale: scale).resizable().aspectRatio(contentMode: .fit) }
             else { Image(systemName: "photo").foregroundStyle(.tertiary) }
         }

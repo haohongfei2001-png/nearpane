@@ -20,8 +20,6 @@ public struct EdgeSurfaceView: View {
     @ViewState private var localFileBoardSession = FileBoardSession()
     @ViewState private var fileDropTargeted = false
     #endif
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     public init(host: HostSession, modules: EmbeddedModules? = nil,
                 openManagement: ((String, String?) -> Void)? = nil) {
         self.host = host; self.modules = modules; display = nil; self.openManagement = openManagement
@@ -106,11 +104,6 @@ public struct EdgeSurfaceView: View {
     private var settings: DisplaySettings {
         let id = display?.id ?? host.configuration.preferredDisplayID ?? ""
         return host.panelPresentationSettings(on: id)
-    }
-    private var innerMaterialStrength: Double {
-        let look = host.configuration.paneAppearance
-        return SurfaceGlassLevels(settings.glass, dark: (look.scheme ?? scheme) == .dark,
-                                  reduceTransparency: reduceTransparency || look.opaque).innerMaterial
     }
     private var selectedEdge: SurfaceEdge { display?.presentationEdge ?? settings.edge ?? host.configuration.edge }
 
@@ -278,7 +271,8 @@ public struct EdgeSurfaceView: View {
         let layout = composition.content
         let activeID = composition.activeModuleID
         let showsOverflow = composition.overflowBoard != nil
-        let selectorEdge = composition.column ?? selectedEdge
+        let selectorEdge = composition.column ?? (selectedEdge.isHorizontal ? .right : selectedEdge)
+        let transposedLength = composition.column == nil ? nil : display?.viewport?.selectorLength ?? WorkbenchVisualPolicy.panelWidth
         return ZStack(alignment: .topLeading) {
             if let id = activeID, let rect = layout.frame(for: id) {
                 let viewport = composition.workspaceViewport ?? rect
@@ -304,7 +298,7 @@ public struct EdgeSurfaceView: View {
                     settings: settings, modules: modules,
                     captureSessionActive: captureActive,
                     showsDotShortcut: composition.showsDotShortcut,
-                    keyAlignment: composition.column == nil ? .top : columnKeyAlignment)
+                    keyAlignment: composition.column == nil ? .top : columnKeyAlignment, transposedLength: transposedLength)
                     .modifier(ColumnDragHint(enabled: composition.column != nil))
                     .place(in: rect)
                     .opacity(showsOverflow ? 0 : 1)
@@ -328,7 +322,7 @@ public struct EdgeSurfaceView: View {
                 DomainButtonOverflowBoard(host: host, selection: domainSelection, preferences: preferences,
                     edge: selectorEdge, thickness: selectorEdge.isHorizontal ? rect.height : rect.width,
                     settings: settings, modules: modules,
-                    captureSessionActive: captureActive)
+                    captureSessionActive: captureActive, transposedLength: transposedLength)
                     .place(in: rect)
                     .zIndex(50)
             }
@@ -343,7 +337,9 @@ public struct EdgeSurfaceView: View {
         if id == DualSurfacePolicy.dot {
             DotBoardSurface(presented: display?.interactionVisible == true && !host.configuration.surfaceHidden
                             && !domainSelection.overflowExpanded, selection: domainSelection)
+                .padding(.horizontal, 2).padding(.top, 2).padding(.bottom, 8)
                 .frame(width: viewport.width, height: viewport.height)
+                .surfaceCard(width: viewport.width, settings: settings, moduleID: id)
                 .accessibilityLabel("dot 对话")
         } else if id == BuiltinCatalog.voice || !BuiltinCatalog.sidebarTools.contains(id) && id != BuiltinCatalog.desktop {
             ScrollView(.vertical) {
@@ -355,7 +351,7 @@ public struct EdgeSurfaceView: View {
     }
 
     @ViewBuilder private func activeWorkspace(id: String, layout: SurfaceLayout) -> some View {
-        let width = layout.isHorizontal ? layout.contentHeight : (layout.frame(for: id)?.width ?? layout.contentWidth)
+        let width = layout.frame(for: id)?.width ?? layout.contentWidth
         if id == BuiltinCatalog.desktop {
             desktop(horizontal: layout.isHorizontal, cardSize: layout.spaceCardSize)
         } else {
@@ -393,7 +389,7 @@ public struct EdgeSurfaceView: View {
                     EmptyView()
                     #endif
                 case BuiltinCatalog.clock:
-                    clock(horizontal: layout.isHorizontal)
+                    clock
                 default:
                     expandedModule(id, width: width)
                 }
@@ -407,23 +403,16 @@ public struct EdgeSurfaceView: View {
             editorSession: display?.notebookEditorSession ?? localNotebookEditorSession)
     }
 
-    private func clock(horizontal: Bool) -> some View {
+    private var clock: some View {
         Group {
             if clockVisible {
             TimelineView(.everyMinute) { tick in
                 let formattedTime = LocalClock.time(tick.date)
-                let visibleTime = horizontal ? horizontalClockTime(tick.date) : AttributedString(formattedTime)
-                let axis = horizontal ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-                axis {
-                    // A narrow horizontal column shares the full sidebar height.
-                    // Give its primary content a readable scale; localized AM/PM
-                    // can wrap instead of shrinking the whole time to a caption.
-                    Text(visibleTime)
-                        .font(.system(size: horizontal ? 22 : 15, weight: horizontal ? .regular : .medium))
-                        .monospacedDigit().multilineTextAlignment(.center)
-                        .lineLimit(horizontal ? 2 : 1).minimumScaleFactor(horizontal ? 0.9 : 0.8)
+                VStack(spacing: 6) {
+                    Text(horizontalClockTime(tick.date))
+                        .font(.system(size: 36, weight: .light, design: .rounded))
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.72)
                         .accessibilityLabel(formattedTime)
-                    if !horizontal { Spacer(minLength: 0) }
                     if let id = host.configuration.clockTimeZoneID, let zone = TimeZone(identifier: id) {
                         Text(LocalClock.time(tick.date, zone: zone)).font(.system(size: 12)).monospacedDigit()
                             .lineLimit(1).minimumScaleFactor(0.8)
@@ -433,7 +422,7 @@ public struct EdgeSurfaceView: View {
                             .lineLimit(1).minimumScaleFactor(0.8)
                             .foregroundStyle(.secondary)
                     }
-                }.padding(.horizontal, horizontal ? 8 : 12).frame(maxWidth: .infinity, maxHeight: .infinity)
+                }.padding(.horizontal, 12).frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
             }
             }
@@ -537,13 +526,6 @@ public struct EdgeSurfaceView: View {
             Spacer(minLength: 0)
         }
         .padding(settings.points(.modulePadding,in:width))
-        .background {
-            RoundedRectangle(cornerRadius:settings.measures[.cornerRadius]?.points(in:width) ?? 10)
-                .fill(.regularMaterial).opacity(innerMaterialStrength)
-        }
-        .overlay(RoundedRectangle(cornerRadius:settings.measures[.cornerRadius]?.points(in:width) ?? 10)
-            .stroke(.secondary.opacity(0.2 * innerMaterialStrength)))
-        .shadow(color: .black.opacity(0.12 * innerMaterialStrength), radius: 8, y: 3)
     }
 }
 

@@ -486,8 +486,8 @@ public final class EdgeWindowController: NSWindowController {
                 let alignment: PanelAnchor = edge.isHorizontal ? (edge == .bottom ? .bottom : .top) : config.anchor
                 panel.boardDrag.configure(board: CGRect(x: board.x, y: frame.height - board.y - board.height,
                                                        width: board.width, height: board.height),
-                                          buttons: source.visibleButtonCount, captureIndex: source.activeCameraIndex,
-                                          liveVoiceIndex: source.liveVoiceIndex, alignment: alignment, in: panel)
+                                          buttons: source.regularButtonCount, captureIndex: source.activeCameraIndex,
+                                          liveVoiceIndex: source.reservesLiveVoice ? source.liveVoiceIndex : nil, alignment: alignment, transposedLength: presentation.viewport.selectorLength, in: panel)
             } else { panel.boardDrag.configure(board: nil, buttons: 0) }
         }
         temporarilyExpanded = column && layout.activeModuleID != nil
@@ -537,7 +537,7 @@ public final class EdgeWindowController: NSWindowController {
 
     func configureNotebookGrip(layout: DualSurfaceLayout, viewport: WorkbenchViewport,
                                        size: CGSize, enabled: Bool, anchor: PanelAnchor) {
-        guard enabled, let rect = layout.content.frame(for: BuiltinCatalog.memo) else {
+        guard enabled, let id = layout.activeModuleID, let rect = layout.content.frame(for: id) else {
             withdrawNotebookGrip()
             return
         }
@@ -567,7 +567,7 @@ public final class EdgeWindowController: NSWindowController {
     }
 
     func resizeNotebook(to value: CGFloat, from start: CGFloat, ended: Bool) {
-        guard hasPlacement, let placement, display.domainSelection.activeModuleID == BuiltinCatalog.memo else { return }
+        guard hasPlacement, let placement else { return }
         let id = placement.screen.id
         if ended && value == start {
             clearNotebookPreview(refit: true)

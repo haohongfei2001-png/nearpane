@@ -229,6 +229,7 @@ struct DotBoardSurface: NSViewRepresentable {
 
     func failed() {
         unavailable = true
+        status.isHidden = false
         status.stringValue = "dot 暂不可用"
         retryButton.isHidden = false
     }
@@ -242,6 +243,7 @@ struct DotBoardSurface: NSViewRepresentable {
     private func resetStatus() {
         unavailable = false
         retryButton.isHidden = true
+        status.isHidden = false
         status.stringValue = "正在打开 dot…"
     }
 
@@ -289,6 +291,6 @@ struct DotBoardSurface: NSViewRepresentable {
               let command = DotChromiumPanel.boardCommand(
                 window.convertToScreen(convert(visibleRect.intersection(bounds), to: nil)), desktopTop: top)
         else { renderer.detach(self); return }
-        if !renderer.attach(self, command: command) { failed() }
+        if renderer.attach(self, command: command) { status.isHidden = true } else { failed() }
     }
 }

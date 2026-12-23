@@ -89,7 +89,7 @@ struct ModuleManagementView: View {
     @Environment(\.workbenchCompact) private var compact
     private var moduleList: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
+            VStack(alignment: .leading, spacing: 20) {
                 if let installation = modules?.installation {
                     if let issue = installation.catalogIssue {
                         Label(issue, systemImage: "exclamationmark.circle").font(.callout)
@@ -98,7 +98,7 @@ struct ModuleManagementView: View {
                 ForEach(ModuleManagementSection.order(publicRelease: host.isPublicRelease), id: \.self) { section in
                     switch section {
                     case .enabled:
-                        VStack(alignment: .leading, spacing: 7) {
+                        VStack(alignment: .leading, spacing: 10) {
                             if !host.isPublicRelease || buttons.count > 1 {
                                 sectionHeader("已启用", count: enabled.count, detail: nil, resetOrder: buttons.count > 1)
                             }
@@ -128,8 +128,8 @@ struct ModuleManagementView: View {
                         }
                     case .available:
                         if !available.isEmpty {
-                            VStack(alignment: .leading, spacing: 7) {
-                                sectionHeader("可安装", count: available.count, detail: "按需添加")
+                            VStack(alignment: .leading, spacing: 10) {
+                                sectionHeader("可安装", count: available.count, detail: nil)
                                 LazyVGrid(columns: columns, spacing: 16) {
                                     ForEach(available) { manifest in row(manifest, enabled: false, movable: false) }
                                 }
@@ -137,8 +137,8 @@ struct ModuleManagementView: View {
                         }
                     case .disabled:
                         if !disabled.isEmpty {
-                            VStack(alignment: .leading, spacing: 7) {
-                                sectionHeader("未启用", count: disabled.count, detail: "随时添加")
+                            VStack(alignment: .leading, spacing: 10) {
+                                sectionHeader("未启用", count: disabled.count, detail: nil)
                                 LazyVGrid(columns: columns, spacing: 16) {
                                     ForEach(disabled) { manifest in row(manifest, enabled: false, movable: false) }
                                 }
@@ -149,6 +149,7 @@ struct ModuleManagementView: View {
             }.padding(.horizontal, compact ? 22 : 34).padding(.bottom, 28)
         }
         .scrollIndicators(.never)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("module-management")
         .task(id: historyCandidates) {
             guard let modules else { return }
@@ -188,8 +189,13 @@ struct ModuleManagementView: View {
 }
 
 private struct ModuleManagementRow: View {
+    @Environment(\.panelGlass) private var glass
     @Environment(\.workbenchCompact) private var compact
-    private var previewHeight: CGFloat { compact ? 74 : 94 }
+    private var previewHeight: CGFloat { compact ? 72 : 86 }
+    @ViewState private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
     let host: HostSession
     let modules: EmbeddedModules?
     let switches: ModuleSwitchCoordinator
@@ -271,7 +277,7 @@ private struct ModuleManagementRow: View {
                         .frame(width: 30, height: 26).contentShape(Rectangle())
                         .draggable(manifest.id) {
                             Label(ModulePresentation.title(manifest), systemImage: manifest.symbol)
-                                .padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                                .padding(14).background { SurfaceGlass(settings: glass) }
                         }
                         .help("拖动调整按钮顺序").accessibilityLabel("拖动调整按钮顺序")
                 }
@@ -317,10 +323,19 @@ private struct ModuleManagementRow: View {
                 }
             }.frame(minHeight: enabled ? 26 : 0)
         }
-        .frame(minHeight: enabled ? (compact ? 164 : 180) : 80, alignment: .top)
-        .padding(compact ? 17 : 20)
-        .background(Color(nsColor: .textBackgroundColor).opacity(0.64), in: RoundedRectangle(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.primary.opacity(0.075), lineWidth: 0.7))
+        .frame(minHeight: enabled ? (compact ? 154 : 174) : 66, alignment: .top)
+        .padding(compact ? 16 : 19)
+        .background {
+            let shape = RoundedRectangle(cornerRadius: WorkbenchVisualPolicy.panelRadius, style: .continuous)
+            let dark = scheme == .dark
+            let paper = dark ? Color.white.opacity(0.045) : Color.white.opacity(0.46)
+            shape.fill(paper.opacity(enabled || hovered ? 1 : 0.58))
+                .shadow(color: .black.opacity(hovered ? 0.065 : 0.028), radius: hovered ? 7 : 3, y: 2)
+                .overlay(shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.6 : (hovered ? 0.115 : 0.065)), lineWidth: 0.75))
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovered)
+                .allowsHitTesting(false)
+        }
+        .onHover { hovered = $0 }
         .overlay(alignment: .top) {
             if targeted { RoundedRectangle(cornerRadius: 1).fill(host.configuration.accent.color).frame(height: 2) }
         }
@@ -348,6 +363,7 @@ private struct ModuleManagementRow: View {
                 if notebook.readable {
                     let excerpt = notebook.continuousText.suffix(240).split(separator: "\n").suffix(3)
                     Text(excerpt.isEmpty ? "还没有记录" : excerpt.joined(separator: "\n"))
+                        .foregroundStyle(excerpt.isEmpty ? Color.secondary : Color.primary)
                         .lineSpacing(compact ? 6 : 8).lineLimit(compact ? 3 : 4).font(.system(size: compact ? 13 : 14))
                 } else { Text("暂时无法读取").foregroundStyle(.secondary) }
             case BuiltinCatalog.tasks:
@@ -442,11 +458,11 @@ private struct ModuleManagementRow: View {
 
     private var detailLabel: some View {
         HStack(spacing: 9) {
-            WorkbenchGlyph(.module(manifest.id), size: 23, fallback: manifest.symbol)
+            WorkbenchGlyph(.module(manifest.id), size: 22, fallback: manifest.symbol)
                 .foregroundStyle(enabled ? Color.primary : .secondary)
-                .frame(width: 40, height: 40)
-                .background(Color(nsColor: .textBackgroundColor).opacity(0.75), in: Circle())
-                .overlay(Circle().strokeBorder(.primary.opacity(0.10), lineWidth: 0.6))
+                .frame(width: 36, height: 36)
+                .background(.primary.opacity(enabled ? 0.052 : 0.032),
+                            in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 8) {
                     Text(ModulePresentation.title(manifest)).font(.system(size: 15, weight: .semibold)).lineLimit(1).fixedSize()

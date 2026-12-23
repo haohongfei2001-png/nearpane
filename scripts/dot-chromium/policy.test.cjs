@@ -86,19 +86,19 @@ test('microphone is limited to a top-level official conversation, never a sign-i
     assert.ok(!voiceAllowed(page, permission, input))
 })
 
-test('board scales to compact controls without enlarging the login window', () => {
-  const { boardZoom } = require('./policy.cjs')
-  for (const w of [160, 192, 208, 240, 268, 320, 420, 720]) {
-    const zoom = boardZoom(w, 600, false)
-    assert.ok(zoom <= 1 && zoom >= 0.5 && w / zoom >= 320)
-    if (w >= 180) assert.ok(w / boardZoom(w, 550, true) >= 360)
+test('compact rules only reflow official conversation pages at native scale', () => {
+  const { boardStyle } = require('./policy.cjs')
+  const home = new URL('https://chatgpt.com/dots')
+  const style = boardStyle(new URL('/dots/thread', home), home)
+  assert.match(style, /overflow: auto/)
+  assert.match(style, /flex-wrap: wrap/)
+  assert.doesNotMatch(style, /zoom|scale\(|display:\s*none|visibility:\s*hidden/)
+  for (const path of ['/auth', '/dots-other', 'https://example.org/dots']) {
+    assert.equal(boardStyle(new URL(path, home), home), '')
   }
-  assert.equal(boardZoom(480, 224, false), 0.75)
-  assert.equal(boardZoom(480, 480, false), 1)
 })
 
-// Exercise the actual shell entry points with a controlled Electron boundary.
-// No window, device, network, keychain or user profile is opened.
+// Exercise the host shell without creating a renderer.
 function shellFixture(flushStore, voice = false, board = false) {
   const vm = require('node:vm')
   const script = require('node:fs').readFileSync(require.resolve('./main.cjs'), 'utf8')
@@ -118,11 +118,13 @@ function shellFixture(flushStore, voice = false, board = false) {
       })
     }
     setVisible() {}
+    setBackgroundColor() {}
     setBounds() {}
   }
   const context = vm.createContext({
     __dirname, process: { argv: board ? ['--nearpane-board'] : [] }, setImmediate,
-    require: id => id === 'electron' ? { app, powerMonitor, WebContentsView: LocalControls } : id === './package.json' ? {} : require(id),
+    require: id => id === 'electron' ? { app, powerMonitor, WebContentsView: LocalControls,
+        screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1280, height: 800 } }) } } : id === './package.json' ? {} : require(id),
     setTimeout(fn, ms) { timers.set(fn, ms); return fn },
     clearTimeout(fn) { timers.delete(fn) },
     sessionStub: {
@@ -327,6 +329,7 @@ test('collapse retires only the local status renderer and resumes the existing l
     let visible = true
     Object.assign(context.panelStub, {
       setTitle() {}, isVisible: () => visible, hide() { visible = false },
+      getBounds: () => ({x: 0, y: 0, width: 240, height: 144}), setBounds() {},
       getContentSize: () => [240, 510]
     })
     context.panelStub.contentView.addChildView = () => {}

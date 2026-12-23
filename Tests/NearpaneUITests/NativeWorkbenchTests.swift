@@ -294,6 +294,9 @@ struct NativeWorkbenchTests {
             }
             try await capture(key)
         }
+        nav.showGettingStarted()
+        try await capture("start")
+        nav.dismissGettingStarted()
         nav.exitSettings(availablePages: settings.availablePages)
         try await capture("returned")
         #expect(document(view) === editor)
@@ -339,8 +342,9 @@ struct NativeWorkbenchTests {
         let prefs = [BuiltinCatalog.memo, BuiltinCatalog.screenshots, BuiltinCatalog.tasks].map {
             ModulePreference(id: $0, enabled: true)
         }
-        func sample(_ name: String, _ id: String, _ height: CGFloat, _ content: AnyView,
+        func sample(_ name: String, _ id: String, _ content: AnyView,
                     fourth: Bool = false, column: Bool = false) async throws {
+            let height = DisplaySettings().preferredNotebookHeight
             let selected = DualSurfaceSelection()
             if id != BuiltinCatalog.lyrics { selected.selectManually(id, favoriteIDs: Set(ids)) }
             let board: AnyView
@@ -350,7 +354,7 @@ struct NativeWorkbenchTests {
                 board = AnyView(TrayCaptureModeBoard(module: modules.tray, grid: grid)
                     .controls(selected: .region)
                     .frame(width: 240, height: grid.height)
-                    .background { SurfaceGlass(radius: 33, settings: DisplaySettings().glass, role: .controls) })
+                    .background { SurfaceGlass(radius: 24, settings: DisplaySettings().glass, role: .controls) })
             } else {
                 board = AnyView(regularBoard())
             }
@@ -362,7 +366,7 @@ struct NativeWorkbenchTests {
                     thickness: column ? WorkbenchViewport.columnWidth : 240, settings: .init(), modules: modules,
                     captureSessionActive: false, showsDotShortcut: fourth, keyAlignment: column ? .center : .top)
                     .frame(width: column ? WorkbenchViewport.columnWidth : 240,
-                           height: column ? 214 : WorkbenchViewport.columnWidth)
+                           height: column ? 240 : DualSurfacePolicy.buttonBoardExtent(itemCount: fourth ? 4 : 3, horizontal: false, showsOverflow: false, thickness: 240))
             }
             let panel = content.frame(width: 240, height: height).surfaceCard(width: 240, settings: .init(), moduleID: id)
             let directory = ProcessInfo.processInfo.environment["NEARPANE_LIVE_WORKBENCH_DIR"]
@@ -371,29 +375,43 @@ struct NativeWorkbenchTests {
                 else { VStack(spacing: 8) { board; panel } }
             }.padding(14).background(directory == nil ? Color(nsColor: .windowBackgroundColor) : Color.clear)
             let (window, surface) = try await mounted(layout, size: CGSize(
-                width: column ? 276 + WorkbenchViewport.columnWidth : 268, height: column ? 242 : 104 + height))
+                width: column ? 276 + WorkbenchViewport.columnWidth : 268, height: column ? 268 : 104 + height))
             defer { window.close() }
             try await Task.sleep(for: .milliseconds(200))
             if let directory {
-                try await composite(window, to: URL(fileURLWithPath: directory).appendingPathComponent(name + ".png"))
+                let file = URL(fileURLWithPath: directory).appendingPathComponent(name + ".png")
+                try await composite(window, to: file)
+                // A placeholder is neutral. Every generated image has a coloured
+                // centre, even when the crop changes with the display scale.
+                if (name == "tray" || name == "taking"),
+                   ProcessInfo.processInfo.environment["NEARPANE_REFERENCE_MEDIA"] == nil {
+                    let frame = try #require(NSBitmapImageRep(data: Data(contentsOf: file)))
+                    for x in [76, 192] {
+                        for y in [127, 196] {
+                            let sample = try #require(frame.colorAt(x: x * 2, y: y * 2)?.usingColorSpace(.sRGB))
+                            #expect(sample.saturationComponent > 0.08, "Missing image at \(x), \(y) on \(name)")
+                        }
+                    }
+                }
             } else {
                 _ = try bitmap(surface, name: "work-" + name)
             }
         }
-        try await sample("buttons", BuiltinCatalog.tasks, 176, AnyView(TaskBoardCard(notebook: notebook)))
-        try await sample("four", BuiltinCatalog.tasks, 176, AnyView(TaskBoardCard(notebook: notebook)), fourth: true)
-        try await sample("pad", BuiltinCatalog.memo, 245, AnyView(QuickNotesCard(notebook: notebook)))
-        try await sample("vertical", BuiltinCatalog.memo, 214, AnyView(QuickNotesCard(notebook: notebook)), column: true)
+        try await sample("buttons", BuiltinCatalog.tasks, AnyView(TaskBoardCard(notebook: notebook)))
+        try await sample("four", BuiltinCatalog.tasks, AnyView(TaskBoardCard(notebook: notebook)), fourth: true)
+        try await sample("pad", BuiltinCatalog.memo, AnyView(QuickNotesCard(notebook: notebook)))
+        try await sample("vertical", BuiltinCatalog.memo, AnyView(QuickNotesCard(notebook: notebook)), column: true)
+        try await sample("verticalFour", BuiltinCatalog.tasks, AnyView(TaskBoardCard(notebook: notebook)), fourth: true, column: true)
         #if canImport(NearpaneTray)
-        try await sample("taking", BuiltinCatalog.screenshots, 167,
+        try await sample("taking", BuiltinCatalog.screenshots,
             AnyView(TraySurface(modules.tray, left: false, settings: .init(), imagesOnly: true)))
-        try await sample("tray", BuiltinCatalog.screenshots, 167,
+        try await sample("tray", BuiltinCatalog.screenshots,
             AnyView(TraySurface(modules.tray, left: false, settings: .init(), imagesOnly: true)))
         #endif
         #if canImport(NearpaneLyricsModule) && DEBUG
         try loadTrack(modules)
         let music = try #require(modules.lyrics)
-        try await sample("musicboard", BuiltinCatalog.lyrics, max(110, music.height),
+        try await sample("musicboard", BuiltinCatalog.lyrics,
             AnyView(HostLyricsCard(lyrics: music)))
         #endif
         nav.page = .modules

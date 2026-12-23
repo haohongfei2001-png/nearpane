@@ -442,7 +442,7 @@ struct IntegratedHostTests {
                 // A normal desktop never infers the notebook viewport from the
                 // seeded document. This fixture starts without a saved resize.
                 #expect(settings.notebookHeight == nil)
-                #expect(layout.frame(for: BuiltinCatalog.memo)?.height == 112)
+                #expect(layout.frame(for: BuiltinCatalog.memo)?.height == 245)
             }
             #expect(layout.windowArea.height == 0)
             #expect(moduleID == BuiltinCatalog.voice ? layout.screenshots.height == 0 : layout.voice.height == 0)

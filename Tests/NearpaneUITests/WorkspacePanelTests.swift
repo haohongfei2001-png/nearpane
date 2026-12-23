@@ -207,7 +207,7 @@ import Testing
             #expect(await host.setSurfaceMinimized(true))
             controller.place(on: screen, primary: screen.id, content: .toolsOnly)
             let rail = try #require(controller.requestedFrame)
-            #expect(rail.width == 68 && rail.height >= 68)
+            #expect(rail.width == buttons.height && rail.height == buttons.width)
             #expect(edge == .top ? rail.maxY == buttons.maxY : rail.minY == buttons.minY)
             #expect(!controller.domainSelection.presentAutomatically(BuiltinCatalog.screenshots, favoriteIDs: favorites))
             controller.place(on: screen, primary: screen.id, content: .toolsOnly)
@@ -358,7 +358,7 @@ import Testing
             controller.presentIfNeeded()
             let panel = try #require(controller.window)
             let rail = try #require(controller.requestedFrame)
-            try #require(rail.width == 68 && rail.height == 188)
+            try #require(rail.width == 68 && rail.height == 240)
             for (index, id) in ids.enumerated() {
                 for open in [true, false] {
                     panel.contentView?.layoutSubtreeIfNeeded()
@@ -366,7 +366,7 @@ import Testing
                     try await Task.sleep(for: .milliseconds(40))
                     // Click the same on-screen control again, including the
                     // right-hand column where the window's origin has changed.
-                    let local = panel.convertPoint(fromScreen: NSPoint(x: rail.midX, y: rail.maxY - CGFloat(34 + index * 60)))
+                    let local = panel.convertPoint(fromScreen: NSPoint(x: rail.midX, y: rail.maxY - CGFloat(48 + index * 72)))
                     try clickRail(local, in: panel)
                     let expected: String? = open ? id : nil
                     for _ in 0..<40 where controller.domainSelection.activeModuleID != expected {
@@ -414,7 +414,8 @@ import Testing
             controller.presentIfNeeded()
             let panel = try #require(controller.window)
             let rail = try #require(controller.requestedFrame)
-            let original = NSPoint(x: rail.midX, y: rail.maxY - 34)
+            let grid = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68)
+            let original = NSPoint(x: rail.minX + grid.frames[0].x + 28, y: rail.maxY - grid.frames[0].y - 28)
             for open in [true, false] {
                 panel.contentView?.layoutSubtreeIfNeeded()
                 panel.displayIfNeeded()
@@ -467,7 +468,11 @@ import Testing
         controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
         // Keep the original narrow span, an exact fit including clearance,
         // and a span with spare room. The gap is not part of the panel.
-        let cases: [(available: CGFloat, expected: CGFloat)] = [(294, 286), (304, 296), (308, 296)]
+        // The 220 pt minimum and the 240 pt preferred reading widths
+        // both include a 68 pt rail, 8 pt gap and 8 pt outside clearance.
+        let cases: [(available: CGFloat, expected: CGFloat)] = [
+            (274, 266), (294, 286), (304, 296), (308, 296), (314, 296), (324, 316), (328, 316)
+        ]
         for (span, expectedWidth) in cases {
             controller.nativeStageThumbnailFrames = [0, 300, 600].map {
                 CGRect(x: 1080, y: CGFloat($0), width: CGFloat(edge) - span - 1080, height: 300)
@@ -475,7 +480,7 @@ import Testing
             controller.place(on: screen, primary: screen.id, content: .toolsOnly)
             try #require(controller.hasPlacement)
             let compact = try #require(controller.requestedFrame)
-            #expect(compact.width == expectedWidth)
+            #expect(compact.width == expectedWidth, "Available \(span), expected \(expectedWidth), placed \(compact.width)")
             #expect(compact.maxX == rail.maxX)
             #expect(controller.nativeStageThumbnailFrames.allSatisfy {
                 $0.maxX + DesktopWorkArea.avoidanceClearance <= compact.minX
@@ -542,8 +547,8 @@ import Testing
             await host.setDisplaySettings(settings, id: screen.id)
             controller.place(on: screen, primary: screen.id, content: .full)
             let frame = try #require(controller.requestedFrame)
-            let count = DualSurfacePolicy.enabled(host.registry.preferences).count
-            let naturalHeight = Double(60 * count + 8)
+            let count = DualSurfacePolicy.buttons(host.registry.preferences).count
+            let naturalHeight = WorkbenchVisualPolicy.panelWidth
             // The ordinary horizontal strip is not a height limit for the
             // minimized vertical controls. This fixture has room for every key.
             #expect(frame.width == 68 && frame.height == naturalHeight)
@@ -562,7 +567,7 @@ import Testing
                 #expect(await host.setSurfaceMinimized(false))
                 controller.place(on: screen, primary: screen.id, content: .full)
                 let ordinary = try #require(controller.requestedFrame)
-                #expect(Double(ordinary.height) == storedHeight)
+                #expect(Double(ordinary.height) == WorkbenchButtonGrid(count: count, horizontal: false, thickness: 240).height)
                 #expect(await host.setSurfaceMinimized(true))
                 controller.place(on: screen, primary: screen.id, content: .full)
                 #expect(controller.requestedFrame == frame)
@@ -661,8 +666,9 @@ import Testing
             controller.place(on: screen, primary: screen.id, content: .full)
             let expanded = try #require(controller.requestedFrame)
             #expect(controller.domainSelection.overflowExpanded && controller.window === window)
-            #expect(edge.isHorizontal ? expanded.width > before.width : expanded.height > before.height)
-            #expect(abs(expanded.minX - before.minX) < 0.01 && abs(expanded.maxY - before.maxY) < 0.01)
+            #expect(expanded.height > before.height && expanded.width == before.width)
+            #expect(abs(expanded.minX - before.minX) < 0.01)
+            #expect(edge == .bottom ? expanded.minY == before.minY : expanded.maxY == before.maxY)
             #expect(expanded.minX >= frame.x && expanded.maxX <= frame.x + frame.width)
             #expect(expanded.minY >= frame.y && expanded.maxY <= frame.y + frame.height)
             #expect(controller.domainSelection.activeModuleID == nil && host.configuration == saved)
@@ -697,12 +703,12 @@ import Testing
         controller.domainSelection.selectManually(BuiltinCatalog.screenshots, favoriteIDs: favorites)
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         let natural = try #require(controller.requestedFrame), window = try #require(controller.window)
-        #expect(natural.width == 316 && natural.height <= frame.height)
+        #expect(natural.width == 376 && natural.height <= frame.height)
         #expect(await host.setSurfaceMinimized(true))
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
         let saved = store.value
         let column = try #require(controller.requestedFrame)
-        #expect(column.width == 68 && column.height >= 68 && column.height <= frame.height)
+        #expect(column.width == 128 && column.height == frame.height)
         #expect(controller.domainSelection.activeModuleID == nil)
         controller.domainSelection.toggle(BuiltinCatalog.screenshots, favoriteIDs: favorites)
         controller.place(on: screen, primary: screen.id, content: .toolsOnly)
@@ -710,7 +716,7 @@ import Testing
         // Reuse precisely the saved workspace width alongside the column.
         // Neither restoring nor capture needs a separate close row.
         #expect(controller.window === window && opened.maxX == column.maxX)
-        #expect(opened.width == natural.width && opened.width - WorkbenchViewport.columnInset == 240)
+        #expect(opened.width == natural.width && opened.width - column.width - DualSurfacePolicy.boardGap == 240)
         #expect(opened.minX >= frame.x && opened.maxX <= frame.x + frame.width)
         #expect(opened.minY >= frame.y && opened.maxY <= frame.y + frame.height)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots)

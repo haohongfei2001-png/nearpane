@@ -34,7 +34,8 @@ struct MainWindowPermissions: View {
                 Text("权限状态暂时不可用").foregroundStyle(.secondary)
             }
         }
-        .formStyle(.grouped).controlSize(.small)
+        .formStyle(.grouped).scrollContentBackground(.hidden)
+        .buttonBorderShape(.capsule).controlSize(.regular)
         .id(navigation.showsGettingStarted)
         .onAppear {
             guard let domains else { return }

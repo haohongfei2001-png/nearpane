@@ -5,7 +5,7 @@ import Testing
 
 @MainActor @Suite(.serialized)
 struct SidebarNaturalExtentTests {
-    @Test func horizontalNativePanelRefitsOnlyTheSelectedDomainWhenSpacesChange() async throws {
+    @Test func horizontalNativePanelKeepsTheFourImageFootprintAcrossSpaceAndToolChanges() async throws {
         _ = NSApplication.shared
         let order = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.clock, BuiltinCatalog.desktop]
         var configuration = HostConfiguration()
@@ -43,12 +43,10 @@ struct SidebarNaturalExtentTests {
                     rows: [], windowLimitReached: false, beganUptime: uptime, endedUptime: uptime))
             try #require(host.bus.acceptDesktop(snapshot))
         }
-        func expected(_ count: Int, selected: String?) throws -> SurfaceRect {
-            try #require(PanelSizeLayout(settings: settings, screen: screen, edge: .bottom,
-                content: .full, voice: false, tray: selected == BuiltinCatalog.screenshots, floating: false,
-                toolOrder: order, spaceCount: count, activeModuleID: selected,
-                favoriteButtonCount: 0, enabledButtonCount: order.count, usesDualSurface: true)).frame
-        }
+        // Independent screen-space expectations. The selector's left edge is
+        // the display midpoint minus half its own width, even when expanded.
+        let buttons = SurfaceRect(x: 840, y: 0, width: 240, height: 68)
+        let expanded = SurfaceRect(x: 840, y: 0, width: 488, height: 144)
         host.bus.resetDesktopSession()
         try publish(count: 0, revision: 1)
         // The sole explicit placement. Selection and later observations must
@@ -64,12 +62,13 @@ struct SidebarNaturalExtentTests {
                 content.layoutSubtreeIfNeeded()
                 content.displayIfNeeded()
                 if abs(window.frame.width - expected.width) <= 1,
-                   abs(window.frame.minX - expected.x) <= 1 { return true }
+                   abs(window.frame.minX - expected.x) <= 1,
+                   abs(window.frame.minY - expected.y) <= 1,
+                   abs(window.frame.height - expected.height) <= 1 { return true }
                 try await Task.sleep(for: .milliseconds(20))
             } while ContinuousClock.now < deadline
             return false
         }
-        let buttons = try expected(0, selected: nil)
         try #require(try await waitForFrame(buttons))
         let saved = host.configuration
         try publish(count: 3, revision: 2)
@@ -80,22 +79,19 @@ struct SidebarNaturalExtentTests {
         // real button. Native button delivery has separate packaged UI coverage.
         controller.domainSelection.selectManually(BuiltinCatalog.desktop, favoriteIDs: [])
         controller.domainSelection.collapseOverflow()
-        let three = try expected(3, selected: BuiltinCatalog.desktop)
-        let emptyDesktop = try expected(0, selected: BuiltinCatalog.desktop)
-        #expect(three.width > emptyDesktop.width && emptyDesktop.width > buttons.width)
-        #expect(try await waitForFrame(three))
-        #expect(abs(content.bounds.width - three.width) <= 1)
+        #expect(try await waitForFrame(expanded))
+        #expect(abs(content.bounds.width - expanded.width) <= 1)
+        #expect(abs(content.bounds.height - expanded.height) <= 1)
         #expect(window.windowNumber == identity)
         try publish(count: 0, revision: 3)
-        #expect(try await waitForFrame(emptyDesktop))
+        #expect(try await waitForFrame(expanded))
         controller.domainSelection.selectManually(BuiltinCatalog.screenshots, favoriteIDs: [])
         controller.domainSelection.collapseOverflow()
-        let screenshots = try expected(0, selected: BuiltinCatalog.screenshots)
-        #expect(try await waitForFrame(screenshots))
+        #expect(try await waitForFrame(expanded))
         try publish(count: 3, revision: 4)
         try await Task.sleep(for: .milliseconds(120))
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.screenshots)
-        #expect(try await waitForFrame(screenshots))
+        #expect(try await waitForFrame(expanded))
         #expect(window.windowNumber == identity && host.configuration == saved)
     }
 }

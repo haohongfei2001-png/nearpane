@@ -5,6 +5,7 @@ import ImageIO
 import UniformTypeIdentifiers
 import RiftletCore
 import struct NearpaneCore.WorkbenchButtonGrid
+import struct NearpaneCore.WorkbenchViewport
 @testable import RiftletCapture
 @testable import NearpaneTray
 
@@ -1053,7 +1054,7 @@ struct TrayCaptureSessionTests {
     }
 
     @Test func captureBoardUsesExactlyThreeWholeKeysAndCoversOnlyTheSelectedSymbol() throws {
-        for width in [68.0, 160, 220, 240, 420] {
+        for width in [WorkbenchViewport.columnWidth, 68.0, 160, 220, 240, 420] {
             for count in 1...5 {
                 for camera in 0..<count {
                     let grid = WorkbenchButtonGrid(count: count, horizontal: width == 160,
@@ -1064,7 +1065,8 @@ struct TrayCaptureSessionTests {
                         #expect(Set(keys.map(\.id)) == Set(TrayCapture.menuCases))
                         #expect(keys.count == 3)
                         #expect(keys.first(where: { $0.id == launch })?.frame == grid.frames[anchor])
-                        #expect(keys.allSatisfy { $0.frame.width == 56 && $0.frame.height == 56 })
+                        let side = 56.0
+                        #expect(keys.allSatisfy { $0.frame.width == side && $0.frame.height == side })
                         for choice in TrayCapture.menuCases {
                             #expect(keys.filter { $0.symbol(selected: choice) == "xmark" }.map(\.id) == [choice])
                             #expect(keys.allSatisfy { $0.id == choice || $0.symbol(selected: choice) == $0.id.symbol })
@@ -1085,7 +1087,8 @@ struct TrayCaptureSessionTests {
         let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000)
             : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
         let grid = WorkbenchButtonGrid(count: 3, horizontal: false,
-            thickness: vertical ? 68 : 240, captureIndex: 1)
+            thickness: vertical ? WorkbenchViewport.columnWidth : 240, captureIndex: 1)
+        let side: CGFloat = 56
         let size = CGSize(width: grid.width + 248, height: max(grid.height, 144))
         let panel = NSPanel(contentRect: CGRect(origin: origin, size: size),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -1124,7 +1127,7 @@ struct TrayCaptureSessionTests {
                 view.layoutSubtreeIfNeeded()
                 guard let cancel = Self.accessibilityNode("tray-capture-cancel", in: panel) else { return false }
                 let frame = Self.accessibilityFrame(cancel)
-                return abs(frame.width - 56) < 1 && abs(frame.height - 56) < 1
+                return abs(frame.width - side) < 1 && abs(frame.height - side) < 1
                     && panel.frame.contains(frame)
                     && abs(panel.frame.maxY - frame.maxY - expected.y) < 1
                     && abs(frame.minX - panel.frame.minX - expected.x) < 1
@@ -1148,7 +1151,7 @@ struct TrayCaptureSessionTests {
                 let otherID = "tray-capture-mode-" + String(describing: other)
                 let otherButton = try #require(Self.accessibilityNode(otherID, in: panel))
                 let otherFrame = Self.accessibilityFrame(otherButton)
-                #expect(abs(otherFrame.width - 56) < 1 && abs(otherFrame.height - 56) < 1)
+                #expect(abs(otherFrame.width - side) < 1 && abs(otherFrame.height - side) < 1)
                 #expect(!otherFrame.intersects(frame))
                 #expect(Self.objectValue(otherButton, "accessibilityLabel") as? String == other.label)
                 #expect((Self.objectValue(otherButton, "accessibilityHelp") as? String ?? "").isEmpty)

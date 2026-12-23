@@ -57,8 +57,8 @@ struct TaskBoardCard: View {
             // in the smallest work area. Trim empty paper before content.
             let margin = max(0, (bounds.size.height - 70) / 2)
             board.padding(.horizontal, 13)
-                .padding(.top, min(5, margin))
-                .padding(.bottom, min(9, margin))
+                .padding(.top, min(8, margin))
+                .padding(.bottom, min(14, margin))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityElement(children: .contain)
@@ -155,7 +155,7 @@ struct TaskBoardCard: View {
                     } label: {
                         Image(systemName: draft.isEmpty ? "plus" : "arrow.up.circle.fill")
                             .font(.system(size: draft.isEmpty ? 14 : 18, weight: .medium))
-                            .foregroundStyle(draft.isEmpty ? Color.secondary : .accentColor)
+                            .foregroundStyle(BoardSymbolStyle(accent: .accentColor, fallback: .primary))
                             .frame(width: 24, height: 28).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -168,6 +168,14 @@ struct TaskBoardCard: View {
                         reference: session.composer, onSubmit: submitDraft)
                         .frame(height: 20)
                     TaskRecoveryNotice(notebook: notebook)
+                }
+                .background {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.primary.opacity(0.035))
+                        .padding(.horizontal, -3)
+                        .padding(.vertical, -2)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
                 if notebook.issue != nil { NotebookSaveStatus(notebook: notebook) }
             } else {
@@ -241,7 +249,7 @@ struct TaskBoardRow: View {
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .overlay(alignment: .bottom) {
-            Divider().opacity(0.36).padding(.horizontal, isSidebar ? 3 : 0)
+            Divider().opacity(isSidebar ? 0.30 : 0.38).padding(.leading, isSidebar ? 30 : 0)
                 .allowsHitTesting(false)
         }
         .overlay(alignment: .bottomTrailing) {

@@ -43,63 +43,66 @@ struct BoardDragGestureTests {
         drag.configure(board: board, buttons: 3, in: panel)
         #expect(try !held(200, 256))
         #expect(try !held(260, 298))
-        #expect(try !held(282, 256))
-        #expect(try !held(282, 196))
-        #expect(try held(282, 226))
-        #expect(try held(282, 50))
-        #expect(try held(260, 256))
-        #expect(try held(304, 256))
-        #expect(try !held(260, 256, flags: .option))
+        #expect(try !held(282, 242))
+        #expect(try !held(282, 170))
+        #expect(try held(282, 206))
+        #expect(try held(272, 50))
+        #expect(try held(254, 242))
+        #expect(try held(310, 242))
+        #expect(try !held(254, 264, flags: .option))
         let editor = NSTextView(frame: CGRect(x: 250, y: 220, width: 42, height: 50))
         panel.contentView?.addSubview(editor)
-        #expect(try !held(260, 256))
+        #expect(try !held(254, 264))
         editor.removeFromSuperview()
         drag.configure(board: board, buttons: 2, alignment: .bottom)
-        #expect(try !held(282, 44))
+        #expect(try !held(282, 70))
         #expect(try held(282, 270))
         drag.configure(board: board, buttons: 1, alignment: .center)
-        #expect(try !held(282, 150))
+        #expect(try !held(272, 150))
         drag.configure(board: CGRect(x: 248, y: 10, width: 68, height: 90), buttons: 4)
-        #expect(try !held(282, 36))
-        #expect(try held(260, 36))
+        #expect(try !held(282, 70))
+        #expect(try held(254, 36))
         drag.configure(board: nil, buttons: 0)
-        #expect(try !held(260, 36))
+        #expect(try !held(254, 36))
     }
 
     @Test func everyUnusedCaptureSlotCanStartADragWithoutTakingTheThreeModeButtons() throws {
         for count in 4...5 {
-            let height = CGFloat(count * 60 + 8)
-            let panel = makePanel(height: height)
+            let grid = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68)
+            let height = CGFloat(grid.height)
+            let panel = makePanel(width: grid.width, height: height)
             defer { panel.close() }
             let drag = panel.boardDrag
-            let board = CGRect(x: 0, y: 0, width: 68, height: height)
+            let board = CGRect(x: 0, y: 0, width: grid.width, height: height)
             for camera in 0..<count {
                 drag.configure(board: board, buttons: count, captureIndex: camera, in: panel)
                 let first = min(max(0, camera - 1), count - 3)
                 for slot in 0..<count {
-                    let y = height - 34 - CGFloat(slot * 60)
-                    let claimed = drag.receive(try mouse(.leftMouseDown, 34, y, in: panel), in: panel)
+                    let x = grid.frames[slot].x + 28
+                    let y = height - grid.frames[slot].y - 28
+                    let claimed = drag.receive(try mouse(.leftMouseDown, x, y, in: panel), in: panel)
                     #expect(claimed == !(first..<(first + 3)).contains(slot))
                     if claimed {
-                        _ = drag.receive(try mouse(.leftMouseDragged, 34, y + 12, in: panel), in: panel)
+                        _ = drag.receive(try mouse(.leftMouseDragged, x, y + 12, in: panel), in: panel)
                         #expect(drag.isDragging)
-                        _ = drag.receive(try mouse(.leftMouseUp, 34, y + 12, in: panel), in: panel)
+                        _ = drag.receive(try mouse(.leftMouseUp, x, y + 12, in: panel), in: panel)
                     }
                 }
             }
             drag.configure(board: board, buttons: count, in: panel)
-            #expect(try !drag.receive(mouse(.leftMouseDown, 34, 34, in: panel), in: panel))
+            #expect(try !drag.receive(mouse(.leftMouseDown, 34, height - grid.frames[0].y - 28, in: panel), in: panel))
         }
     }
 
     #if canImport(NearpaneTray)
     @Test func captureAndLiveVoiceKeepNativeCentresRegardlessOfButtonOrder() throws {
         for count in 4...6 {
-            let gridHeight = CGFloat(count * 60 + 8)
-            let panel = makePanel(height: gridHeight)
+            let idle = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68)
+            let gridHeight = CGFloat(idle.height)
+            let panel = makePanel(width: idle.width, height: gridHeight)
             defer { panel.close() }
             let drag = panel.boardDrag
-            let board = CGRect(x: 0, y: 0, width: 68, height: gridHeight)
+            let board = CGRect(x: 0, y: 0, width: idle.width, height: gridHeight)
             for camera in 0..<count {
                 let grid = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68, captureIndex: camera)
                 for voice in 0..<count where voice != camera {
@@ -108,11 +111,12 @@ struct BoardDragGestureTests {
                         let keys = TrayCaptureModeBoard.keys(grid: grid, launch: launch, reservedSlot: voice)
                         try #require(keys.count == 3)
                         for (index, frame) in grid.frames.enumerated() {
-                            let y = gridHeight - frame.y - frame.height / 2
-                            let claimed = drag.receive(try mouse(.leftMouseDown, 34, y, in: panel), in: panel)
+                            let x = frame.x + 28
+                        let y = gridHeight - frame.y - frame.height / 2
+                            let claimed = drag.receive(try mouse(.leftMouseDown, x, y, in: panel), in: panel)
                             let empty = index != voice && !keys.contains { $0.frame == frame }
                             #expect(claimed == empty, "count \(count), camera \(camera), voice \(voice), slot \(index)")
-                            _ = drag.receive(try mouse(.leftMouseUp, 34, y, in: panel), in: panel)
+                            _ = drag.receive(try mouse(.leftMouseUp, x, y, in: panel), in: panel)
                         }
                     }
                 }

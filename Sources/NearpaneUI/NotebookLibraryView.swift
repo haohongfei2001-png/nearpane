@@ -220,7 +220,7 @@ struct NotebookLibraryView: View {
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("notebook-jump-today")
             }
-            .frame(height: compact ? 56 : 88)
+            .frame(height: compact ? 64 : 80)
 
             if compact && !searchRequest.query.isEmpty { searchResults.frame(maxWidth: .infinity, alignment: .trailing) }
             if selectedDate != nil, searchNavigation == .inactive, documentNavigationRange == nil {
@@ -232,7 +232,7 @@ struct NotebookLibraryView: View {
                 text: Binding(get: { [notebook] in notebook.continuousText },
                               set: { [notebook] in _ = notebook.updateContinuousText($0, asynchronously: true) }),
                 identifier: "notebook-editor-document",
-                fontSize: 15, lineSpacing: compact ? 5 : 9, foreground: SidebarTextColor.primary,
+                fontSize: 15, lineSpacing: compact ? 6 : 8, foreground: SidebarTextColor.primary,
                 startsAtEnd: true, revision: notebook.textRevision,
                 dateMarkers: notebook.documentDateMarkers, position: notebook.editingPosition,
                 session: editorSession,
@@ -241,9 +241,9 @@ struct NotebookLibraryView: View {
                 isAutomaticSearch: searchNavigation == .automatic,
                 searchFocusRevision: searchFocusRevision,
                 onTextEdit: { [notebook] in notebook.acceptContinuousEdit($0, text: $1) })
-                .padding(.horizontal, documentInset).padding(.vertical, compact ? 14 : 22)
+                .padding(.horizontal, documentInset).padding(.vertical, compact ? 18 : 24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(Color(nsColor: .textBackgroundColor).opacity(0.65), in: RoundedRectangle(cornerRadius: 18))
+                .background(Color(nsColor: .textBackgroundColor).opacity(0.90), in: RoundedRectangle(cornerRadius: 18))
                 .overlay {
                     RoundedRectangle(cornerRadius: 18)
                         .strokeBorder(Color.primary.opacity(0.065), lineWidth: 1 / max(1, displayScale))
@@ -450,7 +450,7 @@ struct NotebookLibraryView: View {
                 }
                 .buttonStyle(.plain).accessibilityLabel("添加待办")
                 .accessibilityIdentifier("tasks-add")
-            }.frame(height: compact ? 56 : 88)
+            }.frame(height: compact ? 64 : 80)
             HStack(spacing: 8) {
                 Picker("待办状态", selection: Binding(get: { taskFilter }, set: {
                     guard taskFilter != $0 else { return }
@@ -531,8 +531,8 @@ struct NotebookLibraryView: View {
                         .scrollTargetLayout()
                         .frame(maxWidth: 760, alignment: .leading)
                         .padding(.horizontal, compact ? 16 : 26).padding(.vertical, compact ? 9 : 18)
-                        .background(Color(nsColor: .textBackgroundColor).opacity(0.68), in: RoundedRectangle(cornerRadius: 18))
-                        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.primary.opacity(0.055), lineWidth: 0.7))
+                        .background(Color(nsColor: .textBackgroundColor).opacity(0.90), in: RoundedRectangle(cornerRadius: 18))
+                        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.primary.opacity(0.065), lineWidth: 1 / max(1, displayScale)))
                         .frame(maxWidth: .infinity, alignment: .center)
                     }
                     .scrollIndicators(.never)

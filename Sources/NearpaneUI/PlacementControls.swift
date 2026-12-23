@@ -130,6 +130,34 @@ struct SidebarThicknessSetting: View {
                             .accessibilityHidden(true)
                     }.frame(maxWidth: 304)
                 }.frame(minHeight: 55)
+                Divider()
+                HStack {
+                    let w = horizontal ? WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: settings) : value
+                    let h = horizontal ? value : settings.preferredNotebookHeight
+                    Text("呈现板").foregroundStyle(.secondary)
+                    Text("\(Int(w.rounded())) × \(Int(h.rounded())) pt")
+                        .monospacedDigit().foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    Button("恢复默认尺寸") {
+                        guard stillCurrent(screen), !dragging else { return }
+                        revision &+= 1
+                        draft = nil
+                        Task { @MainActor in
+                            guard stillCurrent(screen) else { return }
+                            _ = await host.updateDisplaySettings(id: screen.id) {
+                                $0.measures[.panelWidth] = nil
+                                $0.measures[.reservedWidth] = nil
+                                $0.measures[.panelHeight] = nil
+                                $0.notebookHeight = nil
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain).foregroundStyle(.tint)
+                    .accessibilityIdentifier("sidebar-reset-size")
+                    .disabled(dragging || (settings.notebookHeight == nil && settings.measures[.panelWidth] == nil
+                        && settings.measures[.reservedWidth] == nil && settings.measures[.panelHeight] == nil))
+                }
+                .font(.callout).frame(minHeight: 42)
             }
         }
         .onChange(of: screen) { _, _ in draft = nil; dragging = false; revision &+= 1 }

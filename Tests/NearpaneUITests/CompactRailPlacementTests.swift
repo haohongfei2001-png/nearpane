@@ -28,18 +28,18 @@ struct CompactRailPlacementTests {
             let ordinary = try placed()
             selection.setMinimized(true)
             let compact = try placed()
-            #expect(compact.layout.compactButtonExtent == 248)
-            #expect(compact.layout.buttonBoard?.height == 248)
-            #expect(compact.frame.size == CGSize(width: 68, height: 248))
+            #expect(compact.layout.compactButtonExtent == 240)
+            #expect(compact.layout.buttonBoard?.height == 240)
+            #expect(compact.frame.size == CGSize(width: 68, height: 240))
             #expect(compact.resizeGeometry.thickness == ordinary.resizeGeometry.thickness)
             #expect(edge == .top ? compact.frame.maxY == ordinary.frame.maxY : compact.frame.minY == ordinary.frame.minY)
             let limited = try placed(limit: 170)
             #expect(limited.frame.height == 170)
-            let obstruction = CGRect(x: -1016, y: edge == .top ? 458 : 150, width: 68, height: 24)
+            let obstruction = CGRect(x: -1016, y: edge == .top ? 510 : 98, width: 68, height: 24)
             let shifted = try placed(obstacles: [obstruction])
             #expect(shifted.resizeGeometry.band.minX > obstruction.maxX)
             selection.toggle(BuiltinCatalog.memo, favoriteIDs: Set(ids))
-            #expect(try placed().layout.buttonBoard?.height == 248)
+            #expect(try placed().layout.buttonBoard?.height == 240)
             selection.closeDomain()
             #expect(try placed().frame == compact.frame)
             selection.setMinimized(false)
@@ -56,7 +56,7 @@ struct CompactRailPlacementTests {
                 let board = try #require(layout.buttonBoard)
                 #expect(board.width == layout.width && board.height == layout.height)
                 #expect(min(layout.width, layout.height) >= 68)
-                if column != nil { #expect(layout.width == 68 && layout.height == 68) }
+                if column != nil { #expect(layout.width == 68 && layout.height == 240) }
             }
         }
     }
@@ -122,7 +122,7 @@ struct CompactRailPlacementTests {
             controller.presentIfNeeded()
             let originalArea = try ordinary()
             let before = panel.frame
-            let from = CGPoint(x: before.minX + 10, y: before.maxY - 32)
+            let from = CGPoint(x: before.minX + 6, y: before.maxY - 26)
             let delta: CGFloat = edge == .bottom ? 86 : -86
             let to = CGPoint(x: from.x, y: from.y + delta)
             panel.sendEvent(try event(.leftMouseDown, panel: panel, point: from))
@@ -193,7 +193,7 @@ struct CompactRailPlacementTests {
         let first = panel.frame
         #expect(first.maxY <= obstacle.y + 1)
         #expect(store.value.displays[screen.id]?.fullscreenTools.verticalFraction == nil)
-        let start = CGPoint(x: first.midX, y: first.maxY - 64)
+        let start = CGPoint(x: first.minX + 5, y: first.maxY - 60)
         let end = CGPoint(x: start.x, y: start.y + 76)
         panel.sendEvent(try event(.leftMouseDown, panel: panel, point: start))
         panel.sendEvent(try event(.leftMouseDragged, panel: panel, point: end))
@@ -215,7 +215,7 @@ struct CompactRailPlacementTests {
         panel.contentView?.layoutSubtreeIfNeeded()
         panel.displayIfNeeded()
         try await Task.sleep(for: .milliseconds(60))
-        let tap = NSPoint(x: panel.frame.minX + 13, y: panel.frame.maxY - 34)
+        let tap = NSPoint(x: panel.frame.minX + 6, y: panel.frame.maxY - 60)
         let topID = try #require(config.modules.first(where: { $0.enabled })?.id)
         panel.sendEvent(try event(.leftMouseDown, panel: panel, point: tap))
         #expect(controller.domainSelection.activeModuleID == nil)
@@ -246,7 +246,7 @@ struct CompactRailPlacementTests {
             #expect(column.top(saturated) == column.top(0.5))
             #expect(column.fraction(at: 560) == 0 && column.fraction(at: -380) == 1)
             let lower = SurfaceRect(x: x, y: -379, width: 45, height: 80)
-            #expect(column.top(column.automaticFraction(preferred: 1, controls: [lower])) == -111)
+            #expect(column.top(column.automaticFraction(preferred: 1, controls: [lower])) == -59)
         }
     }
 }

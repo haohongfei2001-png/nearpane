@@ -86,7 +86,7 @@ struct PaneAppearanceSettings: View {
                     }
                     Text(systemOpaque || systemContrast == .increased
                          ? "macOS 已开启的辅助功能会保持开启。"
-                         : "透明度仅调整当前显示器上的侧栏背景，文字和图片保持清晰。")
+                         : "当前显示器上的按钮板、呈现板、主窗口和引导共用这一透明度。文字和图片保持清晰。")
                         .font(.caption).foregroundStyle(.secondary).padding(.leading, 4)
                 }
             }.padding(.horizontal, 32).padding(.top, 9).padding(.bottom, 24)
@@ -130,19 +130,29 @@ struct PaneAppearanceSettings: View {
     }
 
     private func sample(dark: Bool) -> some View {
-        HStack(spacing: 4) {
-            RoundedRectangle(cornerRadius: 5).fill(.white.opacity(dark ? 0.18 : 0.48)).frame(width: 19)
-            VStack(alignment: .leading, spacing: 5) {
-                Capsule().fill(.primary.opacity(0.60)).frame(width: 24, height: 3)
-                Capsule().fill(.secondary.opacity(0.4)).frame(height: 2)
-                Capsule().fill(.secondary.opacity(0.4)).frame(width: 36, height: 2)
+        let settings = screen.map { host.panelPresentationSettings(on: $0.id).glass } ?? .init()
+        let appearance = SurfaceGlassAppearance(settings: settings, role: .controls, dark: dark,
+                                               opaque: systemOpaque || saved.opaque)
+        let wash = appearance.wash
+        return VStack(spacing: 2) {
+            HStack(spacing: 0) {
+                ForEach(0..<4, id: \.self) { index in
+                    Circle().fill(index == 1 ? host.configuration.accent.color : .primary.opacity(0.56))
+                        .frame(width: 4, height: 4).frame(width: 13)
+                }
             }
-            .padding(8)
-            .frame(maxHeight: .infinity)
-            .background(dark ? Color(white: 0.14) : .white, in: .rect(cornerRadius: 5))
+            .frame(width: 52, height: 14)
+            .background(wash, in: .rect(cornerRadius: 5))
+            VStack(alignment: .leading, spacing: 3) {
+                Capsule().fill(.primary.opacity(0.55)).frame(width: 25, height: 2)
+                Capsule().fill(.secondary.opacity(0.4)).frame(width: 39, height: 2)
+                Capsule().fill(.secondary.opacity(0.4)).frame(width: 33, height: 2)
+            }
+            .frame(width: 52, height: 31)
+            .background(wash, in: .rect(cornerRadius: 5))
         }
-        .padding(7)
-        .background(LinearGradient(colors: dark ? [.indigo, Color(white: 0.10)] : [.cyan.opacity(0.5), .blue.opacity(0.70)],
+        .frame(width: 100, height: 58)
+        .background(LinearGradient(colors: dark ? [.indigo, Color(white: 0.10)] : [.cyan.opacity(0.45), .indigo.opacity(0.62)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing))
         .environment(\.colorScheme, dark ? .dark : .light)
         .accessibilityHidden(true)

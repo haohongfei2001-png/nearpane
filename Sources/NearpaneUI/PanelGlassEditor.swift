@@ -76,7 +76,7 @@ struct PanelGlassEditor: View {
                     .accessibilityIdentifier("glass-mode")
             }
             HStack(spacing: 14) {
-                NativePreferenceSlider(label: "侧栏透明度", identifier: "glass-overall",
+                NativePreferenceSlider(label: "面板透明度", identifier: "glass-overall",
                     value: Binding(get: { edit.draft?.overallTransparency ?? saved.overallTransparency ?? 24 },
                     set: { value in
                         var next = saved

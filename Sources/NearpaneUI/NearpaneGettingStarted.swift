@@ -75,31 +75,27 @@ struct NearpaneGettingStarted: View {
 
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text(language.text("从侧栏开始", "Start in the sidebar"))
-                        .font(.headline).accessibilityAddTraits(.isHeader)
+                        .font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button(language.text("跳过", "Skip")) { navigation.dismissGettingStarted() }
+                        .buttonStyle(.plain).foregroundStyle(.secondary)
                         .accessibilityLabel(language.text("收起使用帮助，查看权限", "Skip help and view permissions"))
                         .accessibilityIdentifier("start-guide-dismiss")
                 }
-                Text(language.text("点记事本就能写。要截图，先在「模块」中安装并启用截图板，再点侧栏相机。",
-                    "Click 记事本 to write. To take a screenshot, install and enable 截图板 under 模块, then click the camera in the sidebar."))
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { actions }.fixedSize(horizontal: true, vertical: false)
-                    Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
-                        GridRow { action(.notes); action(.capture) }
-                        GridRow { action(.music); action(.tasks) }
-                    }.fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: 8) { actions }
+                Text(language.text("点一下按钮打开，再点一下收起。记事本可以直接写，拖动呈现板边缘可调整大小。",
+                    "Click a tool to open or close it. Write directly in Notes. Drag a board edge to resize."))
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), alignment: .leading, spacing: 8) {
+                    actions
                 }
                 Text(language.text("按需开启下方权限。暂时跳过也能记笔记，以后可从「设置 → 关于与更新」重新打开「使用帮助」。",
                     "Grant only the permissions you need below. You can write notes without granting access. Reopen this guide from 设置 → 关于与更新 → 使用帮助."))
                     .font(.callout).foregroundStyle(.secondary)
             }
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.vertical, 4)
+            .padding(.vertical, 8)
             DisclosureGroup(language.text("使用与故障排查", "Tips and troubleshooting")) {
                 help
             }
@@ -109,13 +105,13 @@ struct NearpaneGettingStarted: View {
 
     @ViewBuilder private var help: some View {
         topic(language.text("切换工具", "Switch tools"),
-              language.text("在「模块」中启用或停用工具。点侧栏按钮打开，再点一次收起。截图时点 × 取消。播放音乐时，空闲侧栏会显示音乐板。",
+              language.text("在「模块」中安装并启用截图板，点侧栏相机截图，点 × 取消。播放音乐时，空闲侧栏会显示音乐板。",
                 "Turn tools on or off under 模块. Click a sidebar button to open a tool and click again to collapse it. Click × to cancel capture. Music appears during playback when the sidebar is idle."))
         topic(language.text("语音板", "Voice board"),
               language.text("打开语音板不会开始录音。点收音键开始，切到其他板时右键点波形即可暂停。点复制可取当前整段文字。",
                 "Opening the voice board does not start recording. Click the microphone to begin. On another board, right-click the waveform to pause. Copy takes the whole current paragraph."))
         topic(language.text("dot 对话", "Chat with dot"),
-              language.text("在「设置 → 通用」开启 dot 按钮。点按打开网页并登录，右键打开本地截图草稿。网页使用麦克风后，收起会结束录音并关闭该页面。",
+              language.text("在「设置 → 通用」开启 dot 按钮。登录后会回到原来的板幅。右键点 dot 可打开本地截图草稿。网页使用麦克风后，收起会结束录音并关闭该页面。",
                 "Enable dot under 设置 → 通用. Click to sign in on the web, or right-click for a local screenshot draft. After granting microphone access, hiding the page stops recording and closes it."))
         topic(language.text("权限与附加", "Permissions and attachments"),
               language.text("辅助功能用于窗口避让和全屏识别，屏幕录制用于主动截图。浏览器与播放器分别授权。回到这里检查状态。网页附加不可用时，可以直接拖入图片。",
@@ -144,7 +140,11 @@ struct NearpaneGettingStarted: View {
             tool.open(in: navigation, ready: canUseModule(tool.id))
         } label: {
             Label(label, systemImage: tool.symbol)
+                .font(.system(size: 13, weight: .medium))
+                .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+                .padding(.horizontal, 6).contentShape(Rectangle())
         }
+        .buttonStyle(.bordered).buttonBorderShape(.capsule)
         .accessibilityLabel(label)
         .accessibilityIdentifier("start-guide-" + tool.rawValue)
     }

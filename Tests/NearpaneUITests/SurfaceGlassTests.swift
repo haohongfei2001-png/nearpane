@@ -43,22 +43,22 @@ import NearpaneCore
         #expect(tiny.width == 2 && tiny.height == 2)
     }
 
-    @Test func pairedPanelsShareOneCornerAndIgnoreRetiredOverrides() {
+    @Test func allContentSharesOneContinuousCorner() {
         var settings = DisplaySettings()
         settings.measures[.cornerRadius] = Measure(44)
         for (id, expected) in [(BuiltinCatalog.voice, 24.0), (BuiltinCatalog.screenshots, 24),
-                               (BuiltinCatalog.lyrics, 24), (BuiltinCatalog.memo, 24), (BuiltinCatalog.tasks, 24), (BuiltinCatalog.clock, 12)] {
+                               (BuiltinCatalog.lyrics, 24), (BuiltinCatalog.memo, 24), (BuiltinCatalog.tasks, 24), (BuiltinCatalog.clock, 24), (DualSurfacePolicy.dot, 24), ("future", 24)] {
             #expect(SurfaceCardGeometry.radius(settings: settings, width: 240, moduleID: id) == expected)
         }
         #expect(SurfaceCardGeometry.shellRadius(settings: settings, size: CGSize(width: 240, height: 960)) == 0)
     }
 
-    @Test func pairedPanelsShareMaterialAndPreserveLighterSpacesAndOpaqueAccessibility() {
+    @Test func sharedTransparencyIncludesEveryRoleAndOpaqueAccessibility() {
         for dark in [false, true] {
             let tool = SurfaceGlassAppearance(settings: .init(), role: .tool, dark: dark, opaque: false)
             let space = SurfaceGlassAppearance(settings: .init(), role: .space, dark: dark, opaque: false)
-            #expect(abs(tool.opacity - 0.58) < 0.00001)
-            #expect(abs(space.opacity - (dark ? 0.24 : 0.18)) < 0.00001)
+            #expect(tool.opacity == (dark ? 0.59 : 0.84))
+            #expect(space.washes == tool.washes && space.materialOpacity == tool.materialOpacity)
             var settings = PanelGlassSettings()
             settings.overallTransparency = 62
             let lightTool = SurfaceGlassAppearance(settings: settings, role: .tool, dark: dark, opaque: false)
@@ -67,9 +67,8 @@ import NearpaneCore
             #expect(abs(lightSpace.opacity / space.opacity - 0.5) < 0.00001)
             let control = SurfaceGlassAppearance(settings: .init(), role: .controls, dark: dark, opaque: false)
             let reading = SurfaceGlassAppearance(settings: .init(), role: .reading, dark: dark, opaque: false)
-            #expect(control.washes.count == 3 && control.washes == reading.washes)
-            #expect(control.materialOpacity == reading.materialOpacity)
-            #expect(SurfaceCardGeometry.panelRadius == SurfaceCardGeometry.radius(settings: .init(), width: 240, moduleID: BuiltinCatalog.voice))
+            #expect(control.washes == tool.washes && reading.washes == control.washes)
+            #expect(reading.materialOpacity == control.materialOpacity)
             for role in [SurfaceGlassRole.tool, .space, .controls, .reading] {
                 let opaque = SurfaceGlassAppearance(settings: settings, role: role, dark: dark, opaque: true)
                 #expect(opaque.opacity == 1 && opaque.materialOpacity == 0)

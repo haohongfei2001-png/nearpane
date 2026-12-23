@@ -23,10 +23,18 @@ import NearpaneTray
         let direct = DualSurfacePolicy.favorites(preferences)
         return direct.firstIndex { $0.id == BuiltinCatalog.screenshots } ?? (extraShortcut ? direct.count : nil)
     }
-    var visibleButtonCount: Int {
+    var regularButtonCount: Int {
         let direct = DualSurfacePolicy.favorites(preferences).count
         let count = direct + (showsDotShortcut ? 1 : 0) + (direct < preferences.count ? 1 : 0) + (extraShortcut ? 1 : 0)
-        return captureActive ? max(hasLiveVoiceKey ? 4 : 3, count) : count
+        return count
+    }
+    var visibleButtonCount: Int {
+        let count = regularButtonCount
+        if reservesLiveVoice { return max(4, count) }
+        return captureActive ? max(3, count) : count
+    }
+    var reservesLiveVoice: Bool {
+        hasLiveVoiceKey && (activeCameraIndex != nil || DualSurfacePolicy.favorites(preferences).contains { $0.id == BuiltinCatalog.screenshots })
     }
     var liveVoiceIndex: Int? {
         guard modules?.voiceKeyLive == true else { return nil }
@@ -82,7 +90,7 @@ import NearpaneTray
             captureSessionActive: captureActive,
             captureButtonIndex: activeCameraIndex,
             voiceCompact: modules?.voiceCompact ?? false,
-            liveVoiceKey: hasLiveVoiceKey, trayRows: modules?.trayRowCount ?? 0,
+            liveVoiceKey: reservesLiveVoice, trayRows: modules?.trayRowCount ?? 0,
             trayImageCount: modules?.trayImageCount ?? 0, trayFeedbackHeight: modules?.trayFeedbackHeight ?? 0,
             lyricsHeight: modules?.lyricsHeight ?? 0, notesHeight: notesHeight,
             notesMinimumHeight: 88,
@@ -158,14 +166,7 @@ struct WorkbenchPlacement {
         // Keep the selected tool available while it has a usable viewport.
         // At smaller heights the original selector is preferable to a clipped
         // editor, empty screenshot card or inaccessible playback controls.
-        let minimumWorkspaceHeight: Double
-        switch source.activeID {
-        case BuiltinCatalog.screenshots: minimumWorkspaceHeight = 76 + (source.modules?.trayFeedbackHeight ?? 0)
-        case BuiltinCatalog.memo, BuiltinCatalog.tasks: minimumWorkspaceHeight = 128
-        case BuiltinCatalog.clock: minimumWorkspaceHeight = WorkbenchViewport.columnWidth
-        case BuiltinCatalog.lyrics: minimumWorkspaceHeight = 104
-        default: minimumWorkspaceHeight = 144
-        }
+        let minimumWorkspaceHeight = DisplaySettings.notebookHeightRange.lowerBound
         let needsHeightRail = heightBudget.map { $0 < minimumWorkspaceHeight && source.activeID != nil } == true
         if !edge.isHorizontal, let requested = resizing?.thickness ?? widthBudget {
             let width = resizing == nil ? min(full.width, max(WorkbenchViewport.columnWidth, requested)) : max(1, requested)
@@ -187,11 +188,10 @@ struct WorkbenchPlacement {
         // thickness separate, including when a workspace is open for resizing.
         let stripHeight = strip.height
         if edge.isHorizontal, source.selection.prefersColumn {
-            let keys = DualSurfacePolicy.buttonBoardExtent(itemCount: source.visibleButtonCount,
-                horizontal: false, showsOverflow: false, thickness: WorkbenchViewport.columnWidth)
+            let keys = WorkbenchVisualPolicy.width(in: safe.width, settings: settings)
             let available = (edge == .top ? strip.maxY - visible.minY : visible.maxY - strip.minY)
                 - DesktopWorkArea.avoidanceClearance - PanelSizeMetrics.minimumSide
-            let height = max(stripHeight, min(keys, available, heightBudget ?? available))
+            let height = max(stripHeight, min(max(keys, settings.preferredNotebookHeight), available, heightBudget ?? available))
             if edge == .top { strip.origin.y = strip.maxY - height }
             strip.size.height = height
         }
@@ -225,6 +225,9 @@ struct WorkbenchPlacement {
         let anchorRight = edge != .left
         let range = settings.panelExtentRange(for: edge.isHorizontal ? .panelHeight : .panelWidth, on: screen, edge: edge)
         var maximumThickness = range.upperBound
+        let rotatedLength = resizing?.viewport.selectorLength ?? WorkbenchVisualPolicy.width(in: safe.width, settings: settings)
+        let railWidth = WorkbenchButtonGrid(count: source.visibleButtonCount, horizontal: false, thickness: rotatedLength).height
+        let railInset = railWidth + DualSurfacePolicy.boardGap
         if column {
             // The expanded column includes both the workspace and selector.
             // Leave the same clearance and minimum ordinary area as a normal
@@ -232,10 +235,10 @@ struct WorkbenchPlacement {
             let available = edge.isHorizontal ? Double(band.width)
                 : safe.width - settings.edgeInset(in: safe.width)
                     - DesktopWorkArea.avoidanceClearance - PanelSizeMetrics.minimumSide
-            let limit = max(1, min(available, widthBudget ?? available) - WorkbenchViewport.columnInset)
+            let limit = max(1, min(available, widthBudget ?? available) - railInset)
             if widthBudget != nil && source.activeID != nil && limit < minimumWorkspaceWidth { workspaceSuppressed = true }
             if !edge.isHorizontal {
-                maximumThickness = min(maximumThickness, max(1, available - WorkbenchViewport.columnInset))
+                maximumThickness = min(maximumThickness, max(1, available - railInset))
             }
             var width = min(WorkbenchVisualPolicy.width(in: safe.width, settings: settings),
                             limit)
@@ -247,8 +250,8 @@ struct WorkbenchPlacement {
                 // Only reserve the space actually occupied on this edge. An
                 // idle rail fits beside thumbnails that obstruct a full board.
                 func footprint(_ workspaceWidth: Double, selectorOnly: Bool = false) -> CGRect {
-                    let extent = source.activeID == nil || workspaceSuppressed || selectorOnly ? WorkbenchViewport.columnWidth
-                        : workspaceWidth + WorkbenchViewport.columnInset
+                    let extent = source.activeID == nil || workspaceSuppressed || selectorOnly ? railWidth
+                        : workspaceWidth + railInset
                     return CGRect(x: anchorRight ? strip.maxX - extent : strip.minX,
                                   y: strip.minY, width: extent, height: strip.height)
                 }
@@ -261,7 +264,7 @@ struct WorkbenchPlacement {
                     let ceiling = widths.last ?? width
                     let candidates = obstacles.compactMap { obstacle -> Double? in
                         let span = anchorRight ? strip.maxX - obstacle.maxX : obstacle.minX - strip.minX
-                        let candidate = (Double(span) - WorkbenchViewport.columnInset
+                        let candidate = (Double(span) - railInset
                             - DesktopWorkArea.avoidanceClearance).rounded(.down)
                         return candidate >= minimumWorkspaceWidth && candidate < ceiling ? candidate : nil
                     }
@@ -309,14 +312,19 @@ struct WorkbenchPlacement {
             // Do not manufacture a row over its thumbnails. The controller
             // keeps the selection and retries on the next geometry change.
             guard height >= WorkbenchViewport.columnWidth else { return nil }
+            let changedTracks = WorkbenchButtonGrid(count: source.visibleButtonCount, horizontal: false,
+                                                     thickness: width).height != railWidth
+            let axis = resizing != nil && !changedTracks ? width : rotatedLength
             viewport = .init(width: width, height: min(safe.height, height),
-                             column: anchorRight ? .right : .left, workspaceSuppressed: workspaceSuppressed)
+                             column: anchorRight ? .right : .left, workspaceSuppressed: workspaceSuppressed,
+                             selectorLength: axis)
         } else {
-            viewport = .init(width: max(1, band.width), height: band.height, workspaceSuppressed: workspaceSuppressed)
+            viewport = .init(width: max(1, band.width), height: band.height, workspaceSuppressed: workspaceSuppressed,
+                             fittedHorizontalHeight: edge.isHorizontal ? stripHeight : nil)
         }
         if let widthBudget {
             let preferred = column ? (source.activeID == nil ? WorkbenchViewport.columnWidth
-                : WorkbenchVisualPolicy.width(in: safe.width, settings: settings) + WorkbenchViewport.columnInset) : full.width
+                : WorkbenchVisualPolicy.width(in: safe.width, settings: settings) + railInset) : full.width
             if widthBudget < WorkbenchViewport.columnWidth {
                 ordinaryConstraintMessage = "当前应用所需宽度与按钮板无法同时容纳。已保留按钮，可在此调整停靠边缘或关闭窗口避让；原有宽度与资料均已保留。"
             } else if preferred > widthBudget {
@@ -349,7 +357,7 @@ struct WorkbenchPlacement {
             y = min(band.maxY - layout.height, max(band.minY, visible.minY + position.y))
         } else if edge.isHorizontal {
             let selectorStart = strip.midX - (layout.buttonBoard == nil ? layout.width : layout.compactButtonExtent) / 2
-            let start = column ? strip.midX + WorkbenchViewport.columnWidth / 2 - layout.width : selectorStart
+            let start = column ? strip.midX + railWidth / 2 - layout.width : selectorStart
             x = min(band.maxX - layout.width, max(band.minX, start))
             y = edge == .top ? strip.maxY - layout.height : strip.minY
         } else {

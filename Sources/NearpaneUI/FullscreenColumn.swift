@@ -10,6 +10,7 @@ struct FullscreenColumn {
     let workspaceWidth: CGFloat
     let defaultFraction: CGFloat
     let railHeight: CGFloat
+    let railWidth: CGFloat
 
     static func reservedButtonCount(visible: Int, selectorIDs: [String]) -> Int {
         // Reserve travel, not a visible placeholder. Starting or pausing audio
@@ -31,7 +32,9 @@ struct FullscreenColumn {
         let top = edge == .top || (!edge.isHorizontal && (corner == .topLeft || corner == .topRight))
         side = left ? .left : .right
         defaultFraction = top ? 0 : 1
-        let insetForKeys = musicOnly ? 0 : WorkbenchViewport.columnInset
+        let length = WorkbenchVisualPolicy.width(in: safe.width, settings: settings)
+        railWidth = WorkbenchButtonGrid(count: buttons, horizontal: false, thickness: length).height
+        let insetForKeys = musicOnly ? 0 : railWidth + DualSurfacePolicy.boardGap
         let width = min(usable.width, WorkbenchVisualPolicy.width(in: safe.width, settings: settings) + insetForKeys)
         workspaceWidth = width - insetForKeys
         let strip = CGRect(x: left ? usable.minX : usable.maxX - width, y: usable.minY, width: width, height: usable.height)
@@ -51,10 +54,9 @@ struct FullscreenColumn {
         }
         guard let best = ranges.max(by: { $0.height < $1.height }) else { return nil }
         bounds = best
-        let selector = DualSurfacePolicy.buttonBoardExtent(itemCount: buttons, horizontal: false,
-            showsOverflow: false, thickness: WorkbenchViewport.columnWidth)
+        let selector = buttons == 0 ? 0 : workspaceWidth
         railHeight = min(best.height, selector)
-        travel = max(0, best.height - max(selector, 144))
+        travel = max(0, best.height - max(selector, settings.preferredNotebookHeight))
     }
 
     /// Automatic placement only. Unlike screen cutouts, application controls
@@ -72,7 +74,7 @@ struct FullscreenColumn {
         let preferredY = preferred.map { top($0) }
             ?? (defaultFraction == 0 ? maxTop - topInset : minTop + bottomInset)
         let aim = min(maxTop, max(minTop, preferredY.rounded()))
-        let width = min(bounds.width, WorkbenchViewport.columnWidth)
+        let width = min(bounds.width, railWidth)
         let strip = CGRect(x: side == .left ? bounds.minX : bounds.maxX - width, y: bounds.minY,
                            width: width, height: bounds.height)
         var blocked: [CGRect] = []

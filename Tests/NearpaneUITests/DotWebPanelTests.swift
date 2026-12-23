@@ -151,7 +151,7 @@ struct DotWebPanelTests {
                 let board = try #require(layout.buttonBoard)
                 let rect = try #require(layout.content.frame(for: id))
                 #expect(layout.activeModuleID == id && layout.overflowBoard == nil)
-                #expect(rect.width >= 240 && rect.height >= 300)
+                #expect(rect.width == 240 && rect.height == 144)
                 #expect(rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= layout.width &&
                         rect.y + rect.height <= layout.height)
                 #expect(rect.x >= board.x + board.width || rect.y >= board.y + board.height ||

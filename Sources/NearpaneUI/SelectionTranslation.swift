@@ -12,8 +12,8 @@ struct TranslationResultContent: View {
     let request: UUID
 
     var body: some View {
-        Text(text).font(.system(size: 14)).padding(10)
-            .frame(maxWidth: 280).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        Text(text).font(.system(size: 14)).padding(16)
+            .frame(maxWidth: 280).background { SurfaceGlass() }
             .accessibilityIdentifier("nearpane-translation-content-" + request.uuidString)
     }
 }

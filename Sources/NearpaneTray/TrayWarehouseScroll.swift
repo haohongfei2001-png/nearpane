@@ -141,9 +141,10 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             button.setAccessibilityIdentifier("tray-reveal-history")
             button.setAccessibilityLabel(title)
             button.toolTip = title
-            button.title = ""
-            button.image = NSImage(systemSymbolName: "clock.arrow.circlepath", accessibilityDescription: title)?
-                .withSymbolConfiguration(.init(pointSize: 19, weight: .medium))
+            button.title = "截图历史"
+            button.font = .systemFont(ofSize: 12.5, weight: .medium)
+            button.image = NSImage(systemSymbolName: "clock.arrow.circlepath", accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 14, weight: .regular))
             button.imagePosition = .imageOnly
             button.bezelStyle = .accessoryBarAction
             button.showsBorderOnlyWhileMouseInside = true
@@ -165,9 +166,13 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             positionHistoryButton()
         }
         private func positionHistoryButton() {
-            let side = min(44, bounds.width, bounds.height)
-            historyButton.frame = NSRect(x: floor(bounds.midX - side / 2), y: floor(bounds.midY - side / 2),
-                                         width: side, height: side)
+            let labeled = bounds.width >= 116
+            let height = min(38, bounds.height)
+            let width = min(labeled ? 104 : 44, bounds.width)
+            let position: NSControl.ImagePosition = labeled ? .imageLeading : .imageOnly
+            if historyButton.imagePosition != position { historyButton.imagePosition = position }
+            historyButton.frame = NSRect(x: floor(bounds.midX - width / 2), y: floor(bounds.midY - height / 2),
+                                         width: width, height: height)
         }
         override func layout() {
             super.layout()

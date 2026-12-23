@@ -26,7 +26,7 @@ window.addEventListener('DOMContentLoaded', () => {
     status.title = note
     document.body.classList.toggle('voice', voice)
     document.body.classList.toggle('full', full)
-    document.body.classList.toggle('waiting', loading && !action)
+    document.body.classList.toggle('waiting', loading && full)
     document.body.classList.toggle('failed', full && !loading)
     document.querySelector('aside').hidden = !action && !loading
     button.hidden = !action

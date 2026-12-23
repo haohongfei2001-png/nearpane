@@ -135,7 +135,7 @@ struct SpacePreviewCard<Content: View>: View {
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             .padding(8)
             .frame(width: size.width, height: size.height)
-            .background { SurfaceGlass(radius: 12, settings: settings, role: .space) }
+            .background { SurfaceGlass(settings: settings, role: .space) }
             .background {
                 if let selectBackground {
                     // This target sits behind the content. Member controls and the

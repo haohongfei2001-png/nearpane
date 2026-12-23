@@ -30,7 +30,7 @@ import NearpaneCore
     /// The visible board can be taller than the keys, or a shorter scroller.
     func configure(board rect: CGRect?, buttons: Int, captureIndex: Int? = nil,
                    liveVoiceIndex: Int? = nil, alignment: PanelAnchor = .top,
-                   column: Bool = true, thickness: Double? = nil, in panel: NSWindow? = nil) {
+                   column: Bool = true, thickness: Double? = nil, transposedLength: Double? = nil, in panel: NSWindow? = nil) {
         guard let rect, !rect.isEmpty, buttons > 0 else {
             board = .null
             centres = []
@@ -39,7 +39,8 @@ import NearpaneCore
             return
         }
         let grid = WorkbenchButtonGrid(count: buttons, horizontal: false,
-            thickness: column ? WorkbenchViewport.columnWidth : (thickness ?? rect.width), captureIndex: captureIndex)
+            thickness: column ? WorkbenchViewport.columnWidth : (thickness ?? rect.width), captureIndex: captureIndex,
+            transposedLength: transposedLength, reservesLiveVoice: liveVoiceIndex != nil)
         let spare = max(0, rect.height - grid.height)
         let inset = alignment == .top ? 0 : (alignment == .center ? spare / 2 : spare)
         let top = rect.maxY - inset

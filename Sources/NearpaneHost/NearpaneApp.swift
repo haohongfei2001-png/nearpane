@@ -1829,8 +1829,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             requestSecondary: { [weak self] id in self?.panels?.request(id); self?.updatePanels() },
             dismissSpaces: { [weak self] id in self?.panels?.dismiss(id); self?.updatePanels() },
             menuVisibilityChanged: { [weak self] visible in self?.statusItem?.isVisible = visible || self?.presentationPause.isActive == true },
-            placementChanged: { [weak self] in self?.updatePanels() })
-            .modifier(ProductPermissionGuidanceOverlay(permissions: modules?.permissions)))
+            placementChanged: { [weak self] in self?.updatePanels() }))
         // The native window owns its bounded outer geometry. Match the existing
         // profile-content path instead of allowing a new host view to grow it.
         view.sizingOptions = []
@@ -1838,7 +1837,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         view.safeAreaRegions = []
         view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
         view.autoresizingMask = [.width, .height]
-        window.contentView = view
+        window.contentView = MainWindowBackdrop(content: view)
     }
 
     #if canImport(SaytileKit)

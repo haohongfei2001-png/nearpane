@@ -305,7 +305,7 @@ private struct PanelSizePreview: View {
                     .scaledToFit()
                     .frame(width: PanelSizeMetrics.iconSide, height: PanelSizeMetrics.iconSide)
                     .padding(PanelSizeMetrics.glassInset)
-                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: PanelSizeMetrics.glassInset))
+                    .background { SurfaceGlass(settings: settings.glass) }
                     .accessibilityHidden(true)
             }
         }

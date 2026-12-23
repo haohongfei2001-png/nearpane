@@ -11,6 +11,32 @@ import LyricUI
 
 @MainActor @Suite(.serialized)
 struct DomainButtonBoardTests {
+    @Test func railTransposesEveryKeyAndItsCaptureSlot() throws {
+        let rail = WorkbenchViewport.columnWidth
+        #expect(rail == 68)
+        for count in 1...7 {
+            let idle = WorkbenchButtonGrid(count: count, horizontal: false, thickness: rail)
+            let row = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 240)
+            #expect(idle.width == row.height && idle.height == 240)
+            #expect(idle.height == DualSurfacePolicy.buttonBoardExtent(
+                itemCount: count, horizontal: false, showsOverflow: false, thickness: rail))
+            for (index, key) in idle.frames.enumerated() {
+                let original = row.frames[index]
+                #expect(key == SurfaceRect(x: original.y, y: original.x + (240 - row.width) / 2, width: 56, height: 56))
+                #expect(key.x >= 4 && key.x + key.width <= idle.width - 4)
+                #expect(key.y >= 4 && key.y + key.height <= idle.height - 4)
+                let capture = WorkbenchButtonGrid(count: count, horizontal: false, thickness: rail, captureIndex: index)
+                let slot = try #require(capture.captureSlot)
+                #expect(capture.frames[slot] == key)
+                #expect(capture.frames.count >= 3)
+            }
+        }
+        for count in [3, 4] {
+            let strip = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 240)
+            #expect(strip.frames.allSatisfy { $0.width == 56 && $0.height == 56 })
+        }
+    }
+
     private let preferences: [ModulePreference] = [
         .init(id: BuiltinCatalog.memo, enabled: true),
         .init(id: BuiltinCatalog.desktop, enabled: true, pinned: false)
@@ -313,11 +339,11 @@ struct DomainButtonBoardTests {
         let panel = makePanel(selection: DualSurfaceSelection(), host: host)
         defer { panel.orderOut(nil); panel.close() }
         let view = NSHostingView(rootView: settings
-            .modifier(ProductPermissionGuidanceOverlay(permissions: modules.permissions))
             .environment(\.accessibilityEnabled, true))
         view.sizingOptions = []
         view.safeAreaRegions = []
-        panel.contentView = view
+        let backdrop = MainWindowBackdrop(content: view)
+        panel.contentView = backdrop
         panel.setContentSize(compact ? NSSize(width: 740, height: 520) : NSSize(width: 920, height: 660))
         let open = "module-open-" + (compact ? BuiltinCatalog.memo : BuiltinCatalog.screenshots)
         let toggle = "module-enabled-" + BuiltinCatalog.memo
@@ -399,7 +425,7 @@ struct DomainButtonBoardTests {
             try await Task.sleep(for: .milliseconds(20))
         }
         #expect(host.registry.states[BuiltinCatalog.memo] == .disabled)
-        #expect(panel.contentView === view)
+        #expect(panel.contentView === backdrop && view.superview === backdrop && view.window === panel)
         let reopened = try await FileConfigurationStore(url: file).load()
         #expect(reopened.showsMenuBarIcon == !menuBefore)
         #expect(reopened.displays["example"]?.fullscreenTools.enabled == !current)
@@ -843,7 +869,7 @@ struct DomainButtonBoardTests {
         #expect(layout.showsDotShortcut && layout.buttonBoard?.height == 68)
         let (compact, _) = source.measure(in: .init(width: 240, height: 720, column: .right),
                                            settings: .init(), edge: .right)
-        #expect(compact.compactButtonExtent == 248)
+        #expect(compact.compactButtonExtent == 240)
         let panel = makePanel(selection: selection, host: host, preferences: source.preferences)
         defer { panel.orderOut(nil); panel.close() }
         let dot = try await requireNode("nearpane-dot-shortcut", in: panel)

@@ -215,6 +215,9 @@ public enum DualSurfacePolicy {
         let count = max(0, itemCount) + (showsOverflow ? 1 : 0)
         guard count > 0 else { return 0 }
         let tracks = buttonBoardTracks(horizontal: horizontal, thickness: thickness)
+        if WorkbenchButtonGrid.isRail(horizontal: horizontal, thickness: thickness) {
+            return WorkbenchButtonGrid.railHeight(count)
+        }
         let cells = Int(ceil(Double(count) / Double(tracks)))
         return Double(cells) * 56 + Double(max(0, cells - 1)) * 4 + 12
     }
@@ -289,15 +292,61 @@ public struct DualSurfaceLayout: Equatable, Sendable {
         self.showsDotShortcut = showsDotShortcut
         let persistentCount = favoriteCount + (showsDotShortcut ? 1 : 0)
         let count = persistentCount + currentButtonCount + (showsOverflow ? 1 : 0) + (showsCancel ? 1 : 0)
-        let centered = column != nil && settings.anchor == .center
-        let keys = WorkbenchButtonGrid(count: modes && liveVoiceKey ? max(4, count) : count, horizontal: horizontal, thickness: boardThickness,
-                                       captureIndex: modes ? camera : nil, centeredVertically: centered)
-        if centered, count == 2, let camera, let slot = keys.captureSlot {
-            let idle = WorkbenchButtonGrid(count: count, horizontal: false, thickness: boardThickness)
-            centeredCaptureOffset = (keys.frames[slot].y - keys.height / 2) - (idle.frames[camera].y - idle.height / 2)
-        } else {
-            centeredCaptureOffset = 0
+        // Live surfaces reserve geometry once, before any module measures its content.
+        // A dock on the top or bottom puts the same strip beside the workspace.
+        if let viewport {
+            let rail = column != nil
+            let length = horizontal ? WorkbenchVisualPolicy.width(in: w, settings: settings) : w
+            let axis = rail ? viewport.selectorLength : nil
+            func strip(_ count: Int, camera: Int? = nil) -> WorkbenchButtonGrid {
+                WorkbenchButtonGrid(count: count, horizontal: false, thickness: length,
+                                    captureIndex: camera, transposedLength: axis)
+            }
+            let keys = strip(liveVoiceKey && camera != nil ? max(4, count) : count, camera: modes ? camera : nil)
+            let menu = strip(overflowExpanded && showsOverflow ? enabled.count + 1 : 0,
+                             camera: modes ? enabled.firstIndex(of: BuiltinCatalog.screenshots) : nil)
+            let hasKeys = keys.height > 0
+            let keyWidth = rail ? keys.width : (hasKeys ? length : 0)
+            let keyHeight = keys.height
+            let sideBySide = rail || horizontal
+            let gap = hasKeys && active != nil ? DualSurfacePolicy.boardGap : 0
+            let availableHeight = sideBySide ? h : max(0, h - keyHeight - gap)
+            let requestedHeight = horizontal ? viewport.fittedHorizontalHeight ?? settings.preferredNotebookHeight : settings.preferredNotebookHeight
+            let panelHeight = active == nil ? 0 : min(requestedHeight, availableHeight)
+            let panelWidth = active == nil ? 0 : length
+            let bodyHeight = sideBySide ? max(keyHeight, panelHeight) : keyHeight + gap + panelHeight
+            let bodyWidth = sideBySide ? keyWidth + gap + panelWidth : max(keyWidth, panelWidth)
+            let menuWidth = rail ? menu.width : (menu.height > 0 ? length : 0)
+            let extent = max(bodyHeight, menu.height)
+            let span = max(bodyWidth, menuWidth)
+            let anchor = edge == .bottom ? PanelAnchor.bottom : edge == .top ? .top : settings.anchor
+            func offset(_ height: Double) -> Double {
+                let slack = max(0, min(h, extent) - height)
+                return anchor == .bottom ? slack : anchor == .center ? slack / 2 : 0
+            }
+            let keyX = column == .right ? span - keyWidth : 0
+            let panelX = column == .right ? keyX - panelWidth - gap : sideBySide ? keyWidth + gap : 0
+            let board = hasKeys ? SurfaceRect(x: keyX, y: sideBySide ? offset(keyHeight) : 0,
+                width: keyWidth, height: min(h, keyHeight)) : nil
+            let cover = menu.height > 0 ? SurfaceRect(x: column == .right ? span - menuWidth : 0,
+                y: sideBySide ? offset(menu.height) : 0, width: menuWidth, height: min(h, menu.height)) : nil
+            let panel = SurfaceRect(x: panelX, y: sideBySide ? offset(panelHeight) : keyHeight + gap,
+                                    width: panelWidth, height: panelHeight)
+            self.buttonBoard = board
+            self.overflowBoard = cover
+            self.workspaceViewport = active == nil ? nil : panel
+            self.compactButtonExtent = horizontal ? keyWidth : rail ? keyHeight : strip(persistentCount + (showsOverflow ? 1 : 0)).height
+            self.centeredCaptureOffset = 0
+            self.baseWidth = horizontal ? min(w, bodyWidth) : bodyWidth
+            self.width = horizontal ? min(w, span) : span
+            self.height = min(h, extent)
+            self.baseHeight = min(h, bodyHeight)
+            self.content = .presentation(active, frame: panel, board: board, cover: cover,
+                width: span, height: min(h, extent), horizontal: horizontal, aspectRatio: displayAspectRatio)
+            return
         }
+        let keys = WorkbenchButtonGrid(count: count, horizontal: horizontal, thickness: boardThickness)
+        centeredCaptureOffset = 0
         let buttonExtent = horizontal ? keys.width : keys.height
         compactButtonExtent = DualSurfacePolicy.buttonBoardExtent(itemCount: persistentCount,
             horizontal: horizontal, showsOverflow: showsOverflow, thickness: boardThickness)
@@ -324,52 +373,20 @@ public struct DualSurfaceLayout: Equatable, Sendable {
             lyricsHeight: active == BuiltinCatalog.lyrics ? max(104, lyricsHeight.isFinite ? lyricsHeight : 0) : 0,
             notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight,
             voiceMinimumHeight: voiceMinimumHeight,
-            voiceReadingHeight: viewport == nil ? 144 : max(184, (thickness * 0.81).rounded()),
+            voiceReadingHeight: WorkbenchVisualPolicy.panelHeight,
             captureControlsHeight: viewport == nil && active == BuiltinCatalog.screenshots ? captureControlsHeight : 0,
             trayImageCount: imageCount, toolOrder: active.map { [$0] } ?? [],
             edge: selectedEdge, spaceCount: active == BuiltinCatalog.desktop ? max(1, spaceCount) : 0,
             displayAspectRatio: displayAspectRatio)
-        if active == DualSurfacePolicy.dot {
-            let frame = horizontal ? SurfaceRect(width: min(480, domainAvailable), height: thickness)
-                : SurfaceRect(width: thickness, height: min(680, domainAvailable))
-            base = base.withAdditionalTool(DualSurfacePolicy.dot, frame: frame)
-                .withContentExtent(width: frame.width, height: frame.height)
-        } else if let active, !BuiltinCatalog.sidebarTools.contains(active), active != BuiltinCatalog.desktop {
+        if let active, !BuiltinCatalog.sidebarTools.contains(active), active != BuiltinCatalog.desktop {
             // Registered sample adapters still have a directly usable domain;
             // enabling the button board does not turn them into blank entries.
-            let frame = horizontal ? SurfaceRect(width: 240, height: thickness)
-                : SurfaceRect(width: thickness, height: 144)
+            let frame = horizontal ? SurfaceRect(width: min(domainAvailable, WorkbenchVisualPolicy.panelWidth), height: thickness)
+                : SurfaceRect(width: thickness, height: min(domainAvailable, settings.preferredNotebookHeight))
             base = base.withAdditionalTool(active, frame: frame)
                 .withContentExtent(width: frame.width, height: frame.height)
         }
-        if let column, !enabled.isEmpty || showsDotShortcut {
-            let rail = WorkbenchViewport.columnWidth
-            let gap = active == nil ? 0 : DualSurfacePolicy.boardGap
-            let workspaceWidth = active == nil ? 0 : w
-            let railLength = buttonExtent
-            let menuLength = overflowExtent
-            let natural = active == nil ? 0 : max(144, base.contentHeight)
-            let length = min(h, max(railLength, natural, menuLength))
-            let board = SurfaceRect(x: column == .left ? 0 : workspaceWidth + gap,
-                                    width: rail, height: length)
-            let start = column == .left ? rail + gap : 0
-            let width = rail + gap + workspaceWidth
-            self.buttonBoard = board
-            self.overflowBoard = menuLength > 0 ? board : nil
-            self.width = width
-            self.baseWidth = width
-            self.height = length
-            self.baseHeight = min(h, max(railLength, natural))
-            self.workspaceViewport = active == nil ? nil : .init(x: start, width: w, height: length)
-            self.content = base.fittingWorkspace(active, available: length, shared: true)
-                .translated(x: start).withContentExtent(width: width, height: length)
-                .withButtonBoards(buttonBoard: board, overflowBoard: self.overflowBoard)
-            return
-        }
         self.workspaceViewport = nil
-        if viewport != nil && !horizontal {
-            base = base.fittingWorkspace(active, available: domainAvailable, shared: false)
-        }
         let domainExtent = active == nil ? 0 : (horizontal ? base.contentWidth : base.contentHeight)
         let baseExtent = max(buttonExtent, offset + domainExtent)
         let naturalExtent = max(baseExtent, overflowExtent)

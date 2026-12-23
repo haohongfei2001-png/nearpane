@@ -161,8 +161,9 @@ struct FullscreenColumnTests {
                         let frame = column.frame(for: layout, at: fraction)
                         let board = try #require(layout.buttonBoard)
                         #expect(column.bounds.contains(frame))
-                        let grid = WorkbenchButtonGrid(count: capturing ? 4 : ids.count, horizontal: false,
-                            thickness: board.width, captureIndex: capturing ? index : nil)
+                        let grid = WorkbenchButtonGrid(count: ids.count, horizontal: false,
+                            thickness: board.width, captureIndex: capturing ? index : nil,
+                                                       transposedLength: viewport.selectorLength, reservesLiveVoice: true)
                         let key = grid.frames[grid.captureSlot ?? index]
                         return frame.maxY - board.y - key.y - key.height / 2
                     }
@@ -199,7 +200,7 @@ struct FullscreenColumnTests {
                     #expect(frame.width == (active == nil ? 68 : 316))
                     #expect(column.side == .left ? frame.minX == screen.visibleFrame.x
                         : frame.maxX == screen.visibleFrame.x + screen.visibleFrame.width)
-                    let anchor = CGRect(x: frame.minX + board.x, y: frame.maxY - 68, width: 68, height: 68)
+                    let anchor = CGRect(x: frame.minX + board.x, y: frame.maxY - board.height, width: board.width, height: board.height)
                     if let last { #expect(anchor == last) }
                     last = anchor
                 }
@@ -213,7 +214,7 @@ struct FullscreenColumnTests {
         let column = try #require(FullscreenColumn(screen: screen, settings: .init(), buttons: 4,
             obstacles: [.init(x: 720, y: 750, width: 45, height: 50)]))
         #expect(column.top(0) == 750)
-        #expect(column.viewport(at: 1).height >= 248)
+        #expect(column.viewport(at: 1).height >= 196)
         let old = try JSONDecoder().decode(FullscreenToolSettings.self, from: Data(#"{"enabled":false}"#.utf8))
         #expect(!old.enabled && old.verticalFraction == nil)
     }

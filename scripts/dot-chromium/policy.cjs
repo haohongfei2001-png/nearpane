@@ -84,10 +84,27 @@ exports.voiceAllowed = (page, permission, details, checkOrigin) => {
   } catch { return false }
 }
 
-// Board dimensions are native points. Keep the site's compact controls
-// reachable even in a shallow horizontal layout. Login can scroll vertically.
-exports.boardZoom = (width, height, login) => {
-  const horizontal = width / (login ? 360 : 320)
-  const vertical = login ? 1 : height / 340
-  return Math.max(0.5, Math.min(1, horizontal, Math.max(0.75, vertical)))
+// Layout-only rules for the official conversation document. No access to
+// page data, no synthetic actions, no selectors based on localized labels.
+exports.boardStyle = (url, home) => {
+  const base = home.pathname.replace(/\/$/, '')
+  if (url.origin !== home.origin || (url.pathname !== base && !url.pathname.startsWith(base + '/'))) return ''
+  return `
+    html, body, body > #root, main { background-color: transparent !important }
+    @media (max-width: 460px) {
+      html, body, main, main :is(form, footer, [role="log"], [role="textbox"]) {
+        min-inline-size: 0 !important; max-inline-size: 100% !important; box-sizing: border-box !important
+      }
+      body { overflow: auto !important; overscroll-behavior: contain }
+      main, main [role="log"] { min-block-size: 0 !important; overflow: auto !important }
+      main :is(form, footer):has(:is(textarea, [contenteditable="true"])) {
+        padding-inline: 6px !important; margin-inline: 0 !important; flex-shrink: 0 !important
+      }
+      main :is(form, footer) :is(textarea, [contenteditable="true"]) {
+        min-inline-size: 0 !important; max-block-size: 38dvh !important; overflow: auto !important
+      }
+      main :is(form, footer) [role="toolbar"] { flex-wrap: wrap !important; gap: 4px !important }
+      main :is(form, footer) button { flex-shrink: 0 !important }
+    }
+  `
 }

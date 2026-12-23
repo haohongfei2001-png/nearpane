@@ -141,7 +141,7 @@ async function requestSystemAudio() { return true }
       if (!root.webContents.getBackgroundThrottling()) throw Error('opener remained unthrottled')
       if (BaseWindow.getAllWindows().length !== 1 || popup.webContents.session !== store) throw Error('child')
       if (popup.getBounds().y !== 40) throw Error('overlay')
-      if (!popup.login || beforeLogin || panel.getSize()[0] !== 420) throw Error('login escaped board')
+      if (!popup.login || beforeLogin?.width !== 420 || panel.getSize()[0] < 420) throw Error('provider did not preserve return size')
       // Exercise the request itself. Hiding the constructor alone leaves
       // navigator.credentials.get pending, even with no usable authenticator.
       for (const v of [root, popup]) {
@@ -163,15 +163,15 @@ async function requestSystemAudio() { return true }
         console.log('PASS localhost unsupported request', ...result)
       }
       const area = screen.getDisplayMatching(panel.getBounds()).workArea
-      // Keep the login form on the current display without leaving the board.
+      // Keep the provider readable and remember the latest return frame.
       const stale = require('./policy.cjs').fitFrame({x:area.x-10000, y:area.y, width:240, height:510},area)
       if (stale.x !== area.x) throw Error('stale screen')
-      command('board '+area.x+' '+area.y+' 240 510')
+      command('board '+area.x+' '+area.y+' 240 144')
       screen.emit('display-removed')
       screen.emit('display-metrics-changed')
-      if (panel.getBounds().width !== 240 || popup.getBounds().y !== 56 ||
-          Math.abs(popup.webContents.getZoomFactor()-240/360) > 0.01) throw Error('compact login')
-      console.log('PASS 240pt login stays inside board on display change')
+      if (beforeLogin?.width !== 240 || beforeLogin.height !== 144 || panel.getSize()[0] !== Math.min(800, area.width) ||
+          Math.abs(popup.webContents.getZoomFactor()-1) > 0.01) throw Error('compact login')
+      console.log('PASS login follows display and keeps return size')
       panel.setSize(350, 500)
       layout()
       if (popup.getBounds().width !== panel.getContentSize()[0]) throw Error('resize')
@@ -179,7 +179,7 @@ async function requestSystemAudio() { return true }
       const done = require('node:events').once(popup.webContents, 'destroyed')
       await ui("document.getElementById('return').click()")
       await done
-      if (popup || root.getBounds().y !== 0 || panel.getBounds().width !== 350) throw Error('parent not restored')
+      if (popup || root.getBounds().y !== 0 || panel.getBounds().width !== 240 || panel.getBounds().height !== 144) throw Error('parent not restored')
       console.log('PASS single-window child, narrow width, return and opener')
       const base = require('./policy.cjs').base
       const wc = root.webContents
@@ -202,7 +202,7 @@ async function requestSystemAudio() { return true }
       panel.hide()
       if (!bitmap.length || bitmap[1] < 170 || bitmap[0] > 100 || bitmap[2] > 100) throw Error('icon not painted')
       console.log('PASS local icon rendered, width at DOM ready', earlyWidth)
-      if (beforeLogin || panel.getSize()[0] !== 350) throw Error('login changed the board width')
+      if (beforeLogin?.width !== 240 || panel.getSize()[0] < 350) throw Error('login changed the board width')
       if (!await wc.executeJavaScript("document.images[0].naturalWidth === 32 && document.images[1].complete && !document.images[1].naturalWidth")) throw Error('image loading')
       if (!await wc.executeJavaScript("document.querySelectorAll('button').length === 1 && !window.waiting")) throw Error('unexpected confirmation')
       // A collapsed board intentionally releases its status renderer.
@@ -322,14 +322,24 @@ async function requestSystemAudio() { return true }
       if (!inBoard || panel.isMovable() || panel.isResizable()) throw Error('not a board')
       const pos = screen.getPrimaryDisplay().workArea
       panel.showInactive()
-      command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 240 510')
+      command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 240 144')
       if (wc.isAudioMuted()) throw Error('audio not restored')
+      // An immediate getBounds() misses the subsequent Stage Manager move.
+      for (const x of [pos.x + 2, pos.x + pos.width - 238]) {
+        command('board ' + x + ' ' + (pos.y + 78) + ' 236 134')
+        await new Promise(resolve => setTimeout(resolve, 320))
+        const anchored = panel.getBounds()
+        if (anchored.x !== x || anchored.y !== pos.y + 78 || anchored.width !== 236 || anchored.height !== 134)
+          throw Error('board drifted after show ' + JSON.stringify(anchored))
+      }
+      console.log('PASS settled left and right board anchors')
+      command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 240 144')
       const b = panel.getBounds()
-      if (b.width !== 240 || b.height !== 510 || b.x !== pos.x+24 || b.y !== pos.y+24 ||
-          Math.abs(wc.getZoomFactor()-0.75)>0.01) throw Error('incorrect board frame ' + JSON.stringify(b))
+      if (b.width !== 240 || b.height !== 144 || b.x !== pos.x+24 || b.y !== pos.y+24 ||
+          Math.abs(wc.getZoomFactor()-1)>0.01) throw Error('incorrect board frame ' + JSON.stringify(b))
       if (!await wc.executeJavaScript("!!document.createElement('canvas').getContext('webgl2')"))
         throw Error('missing WebGL2')
-      console.log('PASS 240 point board, adaptive zoom, WebGL2')
+      console.log('PASS 240 x 144 returned board, native scale, WebGL2')
       const options = { frameURL:wc.getURL(), isEditable:true, editFlags:{canPaste:true,canSelectAll:true} }
       const menu = editMenu(wc, options)
       if (!menu?.getMenuItemById('paste').enabled || menu.getMenuItemById('copy').enabled ||
@@ -408,7 +418,7 @@ async function requestSystemAudio() { return true }
       await ui("document.getElementById('return').click()")
       await check(() => !message && root.getBounds().y === 0, 'compact notice not dismissed')
       if (!await sameDraft()) throw Error('notification reset the draft')
-      command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 240 510')
+      command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 240 144')
       console.log('PASS unsent draft survives simulated sleep, collapse and 185pt notice')
       const audioRequest = {isMainFrame:true, requestingUrl:wc.getURL(),mediaTypes:['audio']}
       if (await grantAudio(wc,'media',{...audioRequest,mediaTypes:['video']}) || count) throw Error('camera')

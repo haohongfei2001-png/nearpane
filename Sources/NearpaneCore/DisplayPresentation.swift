@@ -45,10 +45,10 @@ public enum DisplayMetric: String, Codable, CaseIterable, Sendable {
         case .voiceButtonWidth: .init(54)
         case .railHeight: .init(32)
         case .voiceButtonHeight: .init(26)
-        case .columnGap, .rowGap: .init(6)
+        case .columnGap, .rowGap: .init(WorkbenchVisualPolicy.trayGap)
         case .spacePadding: .init(0)
         case .spaceRowGap: .init(8)
-        case .trayPadding: .init(6)
+        case .trayPadding: .init(WorkbenchVisualPolicy.trayInset)
         case .trayButtonSize: .init(18)
         case .cornerRadius: .init(16)
         case .borderWidth: .init(0.5)
@@ -135,7 +135,10 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
     public var measures: [DisplayMetric: Measure] = [:]
     public static let notebookHeightRange = 112.0...280.0
     public var notebookHeight: Double?
-    public var preferredNotebookHeight: Double { notebookHeight ?? Self.notebookHeightRange.lowerBound }
+    /// Preserve saved sizes, including the former 112 pt minimum.
+    // Preserve the original persisted key for explicitly sized workspaces.
+    public static let defaultNotebookHeight = WorkbenchVisualPolicy.panelHeight
+    public var preferredNotebookHeight: Double { notebookHeight ?? Self.defaultNotebookHeight }
     public init() {}
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -177,7 +180,7 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
 
     public static func recommendedPanelWidth(in extent: Double) -> Double {
         guard extent.isFinite, extent > 0 else { return 0 }
-        return min(240, extent).rounded(.down)
+        return min(WorkbenchVisualPolicy.panelWidth, extent).rounded(.down)
     }
 
     private func extentRange(_ extent: Double, inset: Double) -> ClosedRange<Double> {

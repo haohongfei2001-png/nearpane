@@ -10,6 +10,14 @@ public enum WorkbenchVisualPolicy {
     /// The panel stays flush; ordinary windows receive independent clearance.
     public static let outerEdgeInset = 0.0
     public static let menuBarGap = 0.0
+    public static let panelWidth = 240.0
+    public static let panelRadius = 24.0
+    public static let keyStripThickness = 68.0
+    public static let trayInset = 6.0
+    public static let trayRowHeight = 63.0
+    public static let trayGap = 6.0
+    public static let panelHeight = 2 * (trayInset + trayRowHeight) + trayGap
+
     public static let emptyTrayHeight = 52.0
     /// The screenshot domain's capture controls are a separate header above its image-only warehouse.
     public static let captureControlsHeight = 44.0
@@ -86,13 +94,13 @@ public enum WorkbenchVisualPolicy {
 
     public static func heightRange(in available: Double) -> ClosedRange<Double> {
         let upper = available.isFinite ? min(280, max(0, available)) : 0
-        return min(160, upper)...upper
+        return min(DisplaySettings.notebookHeightRange.lowerBound, upper)...upper
     }
 
     public static func height(in available: Double, settings: DisplaySettings) -> Double {
         let range = heightRange(in: available)
-        let raw = settings.measures[.panelHeight]?.points(in: max(0, available)) ?? 192
-        return min(range.upperBound, max(range.lowerBound, raw.isFinite ? raw : 192))
+        let raw = settings.measures[.panelHeight]?.points(in: max(0, available)) ?? settings.preferredNotebookHeight
+        return min(range.upperBound, max(range.lowerBound, raw.isFinite ? raw : panelHeight))
     }
 
     public static func nearest(_ value: Double, in choices: [Double]) -> Double {

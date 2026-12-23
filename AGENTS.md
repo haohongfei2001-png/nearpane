@@ -2,7 +2,7 @@
 
 ## 当前规则
 
-- 产品行为按最新所有者裁决和[产品宪章](PRODUCT_CONSTITUTION.md)执行。工作台按[自适应规范](design/ADAPTIVE-WORKBENCH-013.md)的 0.0.19 增补执行，旧单槽相机、文件板和音乐规则已被取代。[历次裁决原文](https://github.com/haohongfei2001-png/nearpane/blob/a47a8ac66d42d3daa91dc54a1f43279b77a2e339/AGENTS.md)仅供追溯。
+- 产品行为按最新所有者裁决和[产品宪章](PRODUCT_CONSTITUTION.md)执行。横竖按钮板、统一板幅、材质、引导与 dot 先读[全产品统一设计](design/NEARPANE-VISUAL-AUTHORITY.md#全产品统一设计)。工作台其余行为按[自适应规范](design/ADAPTIVE-WORKBENCH-013.md)的 0.0.19 增补执行，旧单槽相机、文件板和音乐规则已被取代。[历次裁决原文](https://github.com/haohongfei2001-png/nearpane/blob/a47a8ac66d42d3daa91dc54a1f43279b77a2e339/AGENTS.md)仅供追溯。
 - 侧栏无主窗口入口，菜单栏保留打开与设置。同一意图只有一个直接入口。截图托盘首屏最多四项，四边均纵向滚动，收起不删除或重排历史。进入截图时三枚全尺寸键接管按钮板，× 替换当前图标。取消、使用已有截图、切换功能退出活动截图。
 - 三、四键同宽同字号。外缘贴合系统可用边界，普通窗口统一留白，不覆盖手动尺寸。连续记事本侧栏只编辑正文，日期与搜索在主窗口，待办独立。文件板及仓库退出正式构建，保留源码与资料。音乐仅播放且无手动板时自动显示，不占按钮。
 - 涉及对应模块时补读[视觉](design/NEARPANE-VISUAL-AUTHORITY.md)、[跨模块交互](design/INTERACTION-SPEC.md)、[记事本](design/CONTINUOUS-NOTEBOOK.md)、[品牌](design/NEARPANE-BRAND-AUTHORITY.md)规范。

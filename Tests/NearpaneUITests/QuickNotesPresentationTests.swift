@@ -234,13 +234,13 @@ import Testing
 
         open(BuiltinCatalog.memo)
         let defaultLayout = measure()
-        #expect(defaultLayout.1 == 112)
-        #expect(defaultLayout.0.content.frame(for: BuiltinCatalog.memo)?.height == 112)
+        #expect(defaultLayout.1 == 144)
+        #expect(defaultLayout.0.content.frame(for: BuiltinCatalog.memo)?.height == 144)
         #expect(try await store.load().displays["desk"]?.notebookHeight == nil)
 
         host.previewNotebookHeight(196, on: "desk")
         #expect(measure().0.content.frame(for: BuiltinCatalog.memo)?.height == 196)
-        #expect(measure(240, 768, "other").1 == 112)
+        #expect(measure(240, 768, "other").1 == 144)
         #expect(try await store.load().displays["desk"]?.notebookHeight == nil)
         #expect(await host.updateDisplaySettings(id: "desk") { $0.notebookHeight = 196 })
         host.previewNotebookHeight(nil, on: "desk")

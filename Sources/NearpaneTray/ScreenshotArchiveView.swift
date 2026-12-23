@@ -210,7 +210,7 @@ struct ScreenshotArchiveGridSnapshot {
     private var currentSnapshot: Bool { loadedGeneration == navigation.queryGeneration }
     private var currentFailure: Bool { failedGeneration == navigation.queryGeneration }
 
-    private var headerHeight: CGFloat { readOnly ? 36 : compact ? 56 : 88 }
+    private var headerHeight: CGFloat { readOnly ? 36 : compact ? 64 : 80 }
 
     var body: some View {
         GeometryReader { viewport in
@@ -633,7 +633,7 @@ struct ScreenshotArchiveGridSnapshot {
                                 captureButton(entry, previewHeight: previewHeight)
                             }
                         } header: {
-                            Text(section.title()).font(.system(size: 14, weight: .semibold))
+                            Text(section.title()).font(.system(size: 13, weight: .medium))
                                 .foregroundStyle(.secondary).padding(.top, 8).padding(.bottom, 1)
                         }
                     }
@@ -1067,16 +1067,16 @@ struct ScreenshotArchiveGridSnapshot {
             shape.fill(Color(nsColor: .controlBackgroundColor))
                 .overlay {
                     let tint = selected ? Color.accentColor : Color.primary
-                    let opacity = selected ? 0.14 : (colorScheme == .dark ? 0.065 : 0.045)
+                    let opacity = selected ? 0.14 : (colorScheme == .dark ? 0.045 : 0.018)
                     shape.fill(tint.opacity(opacity * 0.72))
                 }
                 .overlay {
-                    shape.strokeBorder(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(contrast == .increased ? 0.55 : 0.15)),
+                    shape.strokeBorder(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(contrast == .increased ? 0.55 : 0.095)),
                                        lineWidth: selected || contrast == .increased ? 2 : 1 / max(1, scale))
                 }
             if let image, renderedAsset == entry.record.image {
                 Image(decorative: image, scale: 1).resizable().scaledToFit()
-                    .padding(thumbnail ? 2 : 10)
+                    .padding(thumbnail ? (selected ? 3 : 1) : 10)
                     .clipShape(shape)
             } else if loaded && renderedAsset == entry.record.image {
                 Label("图像不可用", systemImage: "photo").foregroundStyle(.secondary).font(.caption)

@@ -373,6 +373,58 @@ struct SidebarVisualV2RenderTests {
         await module.waitForTransition()
     }
 
+    @Test func emptyVoiceSurfaceKeepsTheSameFooterWithoutStartingInput() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root.appendingPathComponent("Voice"))
+        let voice = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            Issue.record("Opening an empty board must never activate the microphone")
+            return V2RenderVoiceInput(changed)
+        })
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.memo, BuiltinCatalog.screenshots]
+        var config = HostConfiguration()
+        config.modules = ids.map { ModulePreference(id: $0, enabled: true) }
+        let host = HostSession(store: MemoryConfigurationStore(config), provider: UnavailableDesktopProvider(),
+            includeSampleModules: false, coreFactories: [BuiltinCatalog.voice: { voice }], publicRelease: true)
+        await host.start()
+        defer { host.stop() }
+        await voice.waitForTransition()
+        let selection = DualSurfaceSelection()
+        selection.selectManually(BuiltinCatalog.voice, favoriteIDs: Set(ids))
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        for dark in [false, true] {
+            for height: CGFloat in [CGFloat(WorkbenchVisualPolicy.panelHeight), 80] {
+                let panel = VStack(spacing: 8) {
+                    DomainButtonBoard(host: host, selection: selection, preferences: config.modules, edge: .right,
+                        thickness: 240, settings: .init(), modules: nil, captureSessionActive: false,
+                        showsDotShortcut: true).frame(width: 240, height: 68)
+                    VoiceSurface(voice, pasteboard: board, settings: .init())
+                        .frame(width: 240, height: height)
+                        .surfaceCard(width: 240, settings: .init(), moduleID: BuiltinCatalog.voice)
+                }.padding(14)
+                let (window, surface) = try await mounted(panel, size: CGSize(width: 268, height: 104 + height),
+                    dark: dark, publishAccessibility: true)
+                defer { window.close() }
+                let nodes = try await accessibility(in: window, requiring: ["voice-capture-toggle", "voice-copy"])
+                let controls = nodes.filter { $0.accessibilityIdentifier() == "voice-capture-toggle" }
+                #expect(controls.count == 1)
+                let capture = try #require(controls.first)
+                let copy = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-copy" })
+                let left = copy.accessibilityFrame(), right = capture.accessibilityFrame()
+                #expect(copy.accessibilityEnabled == false && capture.accessibilityEnabled == true)
+                #expect(abs(left.width - 30) <= 0.5 && abs(left.height - 26) <= 0.5)
+                #expect(abs(right.width - 54) <= 0.5 && abs(right.height - 26) <= 0.5)
+                #expect(abs(left.midY - right.midY) <= 0.5 && left.maxX < right.minX)
+                #expect(window.frame.contains(left) && window.frame.contains(right))
+                #expect(voice.capture == .paused)
+                if height == WorkbenchVisualPolicy.panelHeight {
+                    _ = try bitmap(surface, name: dark ? "Voice-Idle-Dark" : "Voice-Idle-Light")
+                }
+            }
+        }
+    }
+
     @Test func saytileTwoBoardsUseTheNativeSelectorAndCopyOnlyTheCurrentParagraph() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("voice-boards-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -406,7 +458,7 @@ struct SidebarVisualV2RenderTests {
         let composition = WorkbenchComposition(host: host, modules: nil, display: nil, selection: selection)
         let (layout, _) = composition.measure(in: .init(width: 240, height: 800), settings: .init(), edge: .right)
         let frame = try #require(layout.content.frame(for: BuiltinCatalog.voice))
-        #expect(frame.height == 194)
+        #expect(frame.height == WorkbenchVisualPolicy.panelHeight)
         let control = try #require(layout.buttonBoard)
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
@@ -575,7 +627,7 @@ struct SidebarVisualV2RenderTests {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         let cases: [(String, CGSize)] = [
-            ("reading", CGSize(width: 240, height: 194)),
+            ("reading", CGSize(width: 240, height: 180)),
             ("full", CGSize(width: 240, height: 144)),
             ("compressed", CGSize(width: 240, height: 80)),
             ("horizontal", CGSize(width: 192, height: 192)),
@@ -819,15 +871,18 @@ struct SidebarVisualV2RenderTests {
         return method(object, selector)
     }
 
+    var accessibilityEnabled: Bool? {
+        (object as? any NSAccessibilityProtocol)?.isAccessibilityEnabled()
+            ?? Self.booleanValue(object, "isAccessibilityEnabled")
+            ?? Self.legacyValue(object, "AXEnabled") as? Bool
+    }
+
     func accessibilityPerformPress() -> Bool {
         let native = object as? any NSAccessibilityProtocol
         let role = native?.accessibilityRole()?.rawValue
             ?? Self.objectValue(object, "accessibilityRole") as? String
             ?? Self.legacyValue(object, "AXRole") as? String
-        let enabled = native?.isAccessibilityEnabled()
-            ?? Self.booleanValue(object, "isAccessibilityEnabled")
-            ?? Self.legacyValue(object, "AXEnabled") as? Bool
-        guard role == NSAccessibility.Role.button.rawValue, enabled == true else { return false }
+        guard role == NSAccessibility.Role.button.rawValue, accessibilityEnabled == true else { return false }
         return native?.accessibilityPerformPress()
             ?? Self.booleanValue(object, "accessibilityPerformPress") ?? false
     }

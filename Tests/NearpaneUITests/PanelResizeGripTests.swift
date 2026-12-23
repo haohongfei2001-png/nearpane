@@ -47,7 +47,7 @@ struct PanelResizeGripTests {
         controller.configureNotebookGrip(layout: layout, viewport: .init(width: 340, height: other + 112),
             size: size, enabled: true, anchor: .top)
         #expect(!grip.dragging && grip.isHidden && grip.superview == nil)
-        #expect(host.panelPresentationSettings(on: main.id).preferredNotebookHeight == 112)
+        #expect(host.panelPresentationSettings(on: main.id).preferredNotebookHeight == 144)
         grip.mouseUp(with: try mouse(.leftMouseUp, 60))
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
@@ -180,7 +180,7 @@ struct PanelResizeGripTests {
         controller.place(on: main, primary: main.id, content: .toolsOnly)
         let window = try #require(controller.window)
         let outer = edge == .top ? window.frame.maxY : window.frame.minY
-        #expect(window.frame.height == 100 && store.value == original)
+        #expect(window.frame.height == WorkbenchViewport.columnWidth && store.value == original)
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
         controller.ordinaryWindowThicknessLimit = 30
         controller.place(on: main, primary: main.id, content: .toolsOnly)
@@ -285,7 +285,7 @@ struct PanelResizeGripTests {
         let normalWidth = window.frame.width
         controller.place(on: short, primary: short.id, content: .toolsOnly)
         let column = window.frame
-        try #require(column.width == normalWidth + CGFloat(WorkbenchViewport.columnInset))
+        try #require(column.width == normalWidth + CGFloat(128 + DualSurfacePolicy.boardGap))
         let drag = try gesture(window, .right)
         try drag(.leftMouseDown, 0)
         for distance: CGFloat in [2, 7, 8, 10, 4, 60] {
@@ -397,7 +397,7 @@ struct PanelResizeGripTests {
         try checkBoundary(window, other, host)
         controller.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
         controller.place(on: other, primary: other.id, content: .toolsOnly)
-        #expect(window.frame == rail && store.value.surfaceMinimized)
+        #expect(window.frame.width == rail.width && window.frame.height == width && store.value.surfaceMinimized)
         try checkBoundary(window, other, host)
         #expect(await host.setSurfaceMinimized(false))
         controller.place(on: other, primary: other.id, content: .toolsOnly)
