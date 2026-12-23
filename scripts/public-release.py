@@ -886,6 +886,14 @@ def make_dmg(output, identity):
     return report
 
 
+def ensure_stapled(path, *, frozen):
+    # A second staple may replace Contents/CodeResources even if both tickets
+    # are valid. Never rewrite a product already frozen into a signed archive.
+    if not frozen:
+        cmd("/usr/bin/xcrun", "stapler", "staple", path)
+    cmd("/usr/bin/xcrun", "stapler", "validate", path)
+
+
 def notarize(output, profile, identity):
     report = json.loads((output / "package-verification.json").read_bytes())
     require(report["signing"] == "DEVELOPER_ID" and report["sourceState"] == "clean", "Only a frozen Developer ID package can be notarized")
@@ -922,8 +930,7 @@ def notarize(output, profile, identity):
         result["archiveSHA256"] = sha(archive)
         write_json(record, result)
         require(result.get("status") == "Accepted", "Apple did not accept notarization: " + archive.name)
-    cmd("/usr/bin/xcrun", "stapler", "staple", app)
-    cmd("/usr/bin/xcrun", "stapler", "validate", app)
+    ensure_stapled(app, frozen=pre_staple.exists() and app_archive.exists())
     gatekeeper = cmd("/usr/sbin/spctl", "--assess", "--type", "execute", "--verbose=4", app)
     (receipts / "app-gatekeeper.txt").write_text(gatekeeper)
     require("accepted" in gatekeeper and "Notarized Developer ID" in gatekeeper, "Gatekeeper did not accept the notarized App")
@@ -949,13 +956,14 @@ def notarize(output, profile, identity):
                 "Installer bytes differ from the recorded submission")
         response = json.loads(cmd("/usr/bin/xcrun", "notarytool", "info", saved["id"], "--keychain-profile", profile, "--output-format", "json"))
         response["archiveSHA256"] = saved["archiveSHA256"]
+        if saved.get("stapledSHA256") == sha(dmg):
+            response["stapledSHA256"] = saved["stapledSHA256"]
     else:
         response = json.loads(cmd("/usr/bin/xcrun", "notarytool", "submit", dmg, "--keychain-profile", profile, "--wait", "--output-format", "json"))
         response["archiveSHA256"] = sha(dmg)
     write_json(installer_receipt, response)
     require(response.get("status") == "Accepted", "Apple did not accept the installer")
-    cmd("/usr/bin/xcrun", "stapler", "staple", dmg)
-    cmd("/usr/bin/xcrun", "stapler", "validate", dmg)
+    ensure_stapled(dmg, frozen="stapledSHA256" in response)
     response["stapledSHA256"] = sha(dmg)
     write_json(installer_receipt, response)
     installer_gate = cmd("/usr/sbin/spctl", "--assess", "--type", "open", "--context", "context:primary-signature", "--verbose=4", dmg)
@@ -976,7 +984,9 @@ def notarize(output, profile, identity):
 def inspect_installer(dmg, expected_app):
     """Read back the distribution container without installing or opening the app."""
     with tempfile.TemporaryDirectory(prefix="nearpane-installer-readback-") as folder:
-        mount = Path(folder) / "volume"
+        # Standard macOS TMPDIR uses /var, an alias of /private/var. Only
+        # canonicalize our temporary parent, never links inside the product.
+        mount = Path(folder).resolve(strict=True) / "volume"
         mount.mkdir()
         cmd("/usr/bin/hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", mount, dmg)
         try:

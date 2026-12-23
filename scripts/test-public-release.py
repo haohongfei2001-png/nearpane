@@ -119,6 +119,34 @@ def accept_scroll_feel(receipt):
         "decidedBy": "test-reviewer"})
 
 
+class NotaryResumeTests(unittest.TestCase):
+    def test_preserve_frozen_ticket_and_validate_on_every_run(self):
+        for target in (Path("Nearpane.app"), Path("Nearpane.dmg")):
+            for frozen, actions in ((False, ["staple", "validate"]), (True, ["validate"])):
+                with patch.object(release, "cmd") as call:
+                    release.ensure_stapled(target, frozen=frozen)
+                    self.assertEqual([c.args for c in call.call_args_list],
+                                     [("/usr/bin/xcrun", "stapler", op, target) for op in actions])
+
+    def test_invalid_frozen_ticket_stops_without_restapling(self):
+        with patch.object(release, "cmd", side_effect=ValueError("ticket")) as call:
+            with self.assertRaisesRegex(ValueError, "ticket"):
+                release.ensure_stapled(Path("Nearpane.app"), frozen=True)
+            call.assert_called_once_with("/usr/bin/xcrun", "stapler", "validate", Path("Nearpane.app"))
+
+    def test_dmg_mount_uses_canonical_temp_parent(self):
+        with tempfile.TemporaryDirectory() as folder:
+            parent = Path(folder).resolve()
+            alias = parent / "alias"
+            alias.symlink_to(parent, target_is_directory=True)
+            with patch.object(release.tempfile, "TemporaryDirectory") as temp, patch.object(
+                    release, "cmd", side_effect=ValueError("stop before attach")) as cmd:
+                temp.return_value.__enter__.return_value = str(alias)
+                with self.assertRaisesRegex(ValueError, "stop before attach"):
+                    release.inspect_installer(Path("package.dmg"), Path("Nearpane.app"))
+                self.assertEqual(cmd.call_args.args[-2], parent / "volume")
+
+
 class PublicReleaseGates(unittest.TestCase):
     def setUp(self):
         mock = patch.object(release.product_review, "priorities", return_value={"NP-A": "P0", "NP-B": "P1"})
