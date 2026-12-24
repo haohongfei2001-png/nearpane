@@ -198,7 +198,6 @@ struct ModuleManagementView: View {
 
 private struct ModuleManagementRow: View {
     @Environment(\.panelGlass) private var glass
-    @Environment(\.workbenchCompact) private var compact
     @ViewState private var hovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
@@ -253,7 +252,7 @@ private struct ModuleManagementRow: View {
 
     var body: some View {
         let packaged = modules?.installation != nil && PublicReleasePreset.moduleIDs.contains(manifest.id)
-        HStack(spacing: compact ? 6 : 10) {
+        HStack(spacing: 8) {
             if movable {
                 Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
                     .frame(width: 30, height: 26).contentShape(Rectangle())
@@ -262,7 +261,7 @@ private struct ModuleManagementRow: View {
                             .padding(14).background { SurfaceGlass(settings: glass) }
                     }
                     .help("拖动调整按钮顺序").accessibilityLabel("拖动调整按钮顺序")
-            } else if !compact && !enabled {
+            } else {
                 Color.clear.frame(width: 30, height: 1).accessibilityHidden(true)
             }
             detail
@@ -305,10 +304,10 @@ private struct ModuleManagementRow: View {
             }
             if movable && !packaged {
                 Menu { orderActions } label: {
-                    Image(systemName: "ellipsis").frame(width: 26, height: 26).contentShape(Rectangle())
-                }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    Image(systemName: "ellipsis").frame(width: 24, height: 24).contentShape(Rectangle())
+                }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().frame(width: 24)
                     .accessibilityLabel("调整" + ModulePresentation.title(manifest) + "顺序")
-            } else if !packaged && !compact && !enabled && openHistory == nil {
+            } else if !packaged && openHistory == nil {
                 Color.clear.frame(width: 24, height: 1).accessibilityHidden(true)
             }
         }
@@ -454,7 +453,7 @@ struct OfficialModuleControls: View {
                 }
                 Text(message).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: 200).fixedSize(horizontal: false, vertical: true)
             case .installed:
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     Toggle("启用" + moduleTitle, isOn: Binding(get: {
                         host.registry.preferences.first(where: { $0.id == id })?.enabled == true
                     }, set: { value in Task { await switches.setEnabled(id, value, host: host, modules: modules) } }))
@@ -470,7 +469,7 @@ struct OfficialModuleControls: View {
                             .frame(width: 24, height: 24)
                             .contentShape(Rectangle())
                     }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().frame(width: 24)
                     .help(moduleTitle + "操作")
                     .accessibilityLabel(moduleTitle + "操作")
                     .accessibilityIdentifier("module-actions-" + id)
