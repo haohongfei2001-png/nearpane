@@ -65,10 +65,7 @@ struct MainWindowGeneralSettings: View {
                     Task { await host.setShowsDotShortcut(visible) }
                 }))
                 .accessibilityIdentifier("settings-dot-shortcut")
-                if host.configuration.showsDotShortcut {
-                    Text("右键可打开本地截图草稿。网页获准使用麦克风后，收起会关闭该页面，请先保存草稿。")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+                .help("右键打开本地截图草稿。网页使用麦克风时，收起前请先保存草稿。")
             }
             if host.usage.available {
                 Section {

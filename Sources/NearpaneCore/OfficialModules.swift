@@ -139,7 +139,7 @@ public final class OfficialModuleStore {
         // Only the specific engineering copy enrolled by the native test
         // harness may use the two pinned, unmodified 132 archives.
         if build == PublicReleasePreset.build,
-           bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == PublicReleasePreset.version,
+           bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == (PublicReleasePreset.localPreview ? "0.0.21" : PublicReleasePreset.version),
            let enrolled = ProcessInfo.processInfo.environment["NEARPANE_DEVELOPMENT_APP"], !enrolled.isEmpty,
            URL(fileURLWithPath: enrolled).standardizedFileURL.path == bundle.bundleURL.standardizedFileURL.path,
            let directory = bundle.resourceURL?.appendingPathComponent("DevelopmentModules"),

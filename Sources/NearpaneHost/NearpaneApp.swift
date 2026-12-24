@@ -854,7 +854,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             await modules?.finishNotebookSaving() ?? false
         }
         NearpaneDataPanel.shared.writingModules = modules
-        session.usage.startRelease(exclude: testSession != nil || independent || !activeProfile || passiveDisplayID != nil)
+        session.usage.startRelease(exclude: PublicReleasePreset.localPreview || testSession != nil || independent || !activeProfile || passiveDisplayID != nil)
         session.setDesktopPause(.screensAsleep, paused: desktopAvailability.desktopAsleep)
         session.setDesktopPause(.inactiveSession, paused: desktopAvailability.sessionRestricted || presentationPause.isActive)
         traceFullscreenStartup("starting-host")
@@ -864,7 +864,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         traceFullscreenStartup("host-started")
         guard !Task.isCancelled else { return }
         if candidate, testSession == nil { modules.workRect?.restoreCleanDesktopPermission() }
-        let updater = ApplicationUpdater(allowNetwork: testSession == nil && candidate && !independent, activityBlock: { [weak modules] in
+        let updater = ApplicationUpdater(allowNetwork: !PublicReleasePreset.localPreview && testSession == nil && candidate && !independent, activityBlock: { [weak modules] in
             guard let modules else { return "暂时无法核对运行状态，请稍后安装。" }
             return await modules.updateRelaunchBlock()
         }) { [weak self] in
@@ -1024,12 +1024,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
                     open: { [weak self] in self?.openWindowOverview() == true })
                 Logger(subsystem: "com.holdsnow.nearpane.alpha", category: "WindowOverview").notice("Shortcut: \(DesktopOverviewShortcut.shared.status, privacy: .public)")
             }
-            if PublicReleasePreset.isActive && !UserDefaults.standard.bool(forKey: "NearpanePublicWelcomeShown") {
+            if !PublicReleasePreset.localPreview && PublicReleasePreset.isActive && !UserDefaults.standard.bool(forKey: "NearpanePublicWelcomeShown") {
                 pendingMainWindow = true
                 settingsNavigation.showGettingStarted()
                 UserDefaults.standard.set(true, forKey: "NearpanePublicWelcomeShown")
             }
-            if testSession == nil { modules.startPermissionGuidance(host: session) }
+            if testSession == nil { modules.startPermissionGuidance(host: session, presentAutomaticGuidance: !PublicReleasePreset.localPreview) }
             if pendingMainWindow { pendingMainWindow = false; showSettings() }
             LaunchRecovery.didOpen()
         }
@@ -1306,7 +1306,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         item.menu = menu
         statusItem = item
         item.isVisible = presentationPause.isActive || (host?.configuration.showsMenuBarIcon ?? true)
-        if let updater {
+        if PublicReleasePreset.localPreview {
+            item.length = 44
+            item.button?.imagePosition = .imageLeading
+            item.button?.title = "21"
+            item.button?.toolTip = "Nearpane 0.0.21 预览版"
+            item.button?.setAccessibilityLabel("Nearpane 0.0.21 预览版")
+        } else if let updater {
             updateMenuObservation = updater.$offeredVersion.sink { [weak item] version in
                 item?.length = version == nil ? NSStatusItem.squareLength : 38
                 item?.button?.imagePosition = .imageLeading

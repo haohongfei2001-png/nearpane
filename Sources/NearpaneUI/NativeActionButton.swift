@@ -15,8 +15,8 @@ struct NativeActionButton: NSViewRepresentable {
     let windowAction: (NSWindow?) -> Bool
 
     init(symbol: String, label: String, identifier: String, symbolSize: CGFloat = 15,
-         fillsProposal: Bool = false, action: @escaping () -> Bool) {
-        self.init(symbol: symbol, label: label, identifier: identifier, symbolSize: symbolSize,
+         fillsProposal: Bool = false, showsSymbol: Bool = true, action: @escaping () -> Bool) {
+        self.init(symbol: showsSymbol ? symbol : nil, label: label, identifier: identifier, symbolSize: symbolSize,
                   windowAction: { _ in action() })
         self.fillsProposal = fillsProposal
     }

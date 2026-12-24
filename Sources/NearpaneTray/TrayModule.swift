@@ -21,11 +21,11 @@ struct TrayPress {
 }
 
 enum TrayFeedbackRecovery: Equatable, Sendable {
-    case screenCapturePermission, attachmentPermission, reloadWarehouse, retryAttachment(UUID)
+    case attachmentPermission, reloadWarehouse, retryAttachment(UUID)
 
     var title: String {
         switch self {
-        case .screenCapturePermission, .attachmentPermission: "查看权限"
+        case .attachmentPermission: "查看权限"
         case .reloadWarehouse: "重新读取"
         case .retryAttachment: "重试附加"
         }
@@ -214,7 +214,11 @@ public final class TrayModule: HostModule {
     /// The durable last-result explanation remains in settings/history. Only
     /// the current user action may present it in the board's feedback row.
     var boardFeedback: String? {
-        if let captureIssue { return captureIssue }
+        if let captureIssue {
+            // The host presents one live, actionable guide. Do not duplicate
+            // that grant request over the thumbnails or reserve a footer.
+            return captureIssueRequiresPermission && screenCapturePermissionRequired != nil ? nil : captureIssue
+        }
         guard !captureSessionActive else { return nil }
         if let immediate = dragPreparationIssue?.message ?? (presentsGeneralIssue ? generalIssue : nil) ?? warehouseReadIssue {
             return immediate.hasPrefix("正在") ? nil : immediate
@@ -228,9 +232,7 @@ public final class TrayModule: HostModule {
     public var feedbackHeight: Double { boardFeedback == nil ? 0 : WorkbenchVisualPolicy.trayFeedbackHeight }
     var boardFeedbackRecovery: TrayFeedbackRecovery? {
         guard boardFeedback != nil else { return nil }
-        if captureIssue != nil {
-            return captureIssueRequiresPermission && screenCapturePermissionRequired != nil ? .screenCapturePermission : nil
-        }
+        if captureIssue != nil { return nil }
         if dragPreparationIssue != nil { return nil }
         if presentsGeneralIssue, generalIssue != nil {
             return generalIssueRequiresAttachmentPermission && attachmentPermissionRequired != nil ? .attachmentPermission : nil
@@ -245,7 +247,6 @@ public final class TrayModule: HostModule {
         // The recovery button is a new explicit user action, never an observer retry.
         guard boardFeedbackRecovery == recovery else { return }
         switch recovery {
-        case .screenCapturePermission: screenCapturePermissionRequired?()
         case .attachmentPermission: attachmentPermissionRequired?()
         case .reloadWarehouse: await refresh()
         case .retryAttachment(let id):
@@ -255,7 +256,7 @@ public final class TrayModule: HostModule {
     }
     /// The compact cancel control retains the same explanation when only the
     /// minimized rail is visible; the full board also shows its readable footer.
-    var activeCaptureFeedback: String? { captureSessionActive ? captureIssue : nil }
+    var activeCaptureFeedback: String? { captureSessionActive ? boardFeedback : nil }
     @ObservationIgnored private var permissionRequest = UUID()
     @ObservationIgnored private var attachmentRefresh = UUID()
     @ObservationIgnored private var attachmentClick = UUID()
@@ -322,7 +323,13 @@ public final class TrayModule: HostModule {
     private var captureIssueRequiresPermission = false
     @ObservationIgnored public var screenCapturePermissionRequired: (() -> Void)?
     @ObservationIgnored public var attachmentPermissionRequired: (() -> Void)?
-    public var issue: String? { captureIssue ?? dragPreparationIssue?.message ?? generalIssue ?? warehouseReadIssue ?? preferencesIssue ?? backgroundAttachmentIssue }
+    public var issue: String? { captureIssue ?? remainingIssues }
+    public var settingsIssue: String? {
+        captureIssueRequiresPermission && screenCapturePermissionRequired != nil ? remainingIssues : issue
+    }
+    private var remainingIssues: String? {
+        dragPreparationIssue?.message ?? generalIssue ?? warehouseReadIssue ?? preferencesIssue ?? backgroundAttachmentIssue
+    }
     private(set) var menuOrder = TrayCapture.menuCases
     private var hidden = false
     private(set) var arrival: TrayArrival?

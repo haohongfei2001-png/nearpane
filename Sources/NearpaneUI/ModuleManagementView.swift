@@ -86,7 +86,7 @@ struct ModuleManagementView: View {
         }
     }
 
-    private let columns = [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)]
+
     @Environment(\.workbenchCompact) private var compact
     private var moduleList: some View {
         ScrollView {
@@ -109,7 +109,7 @@ struct ModuleManagementView: View {
                                     .frame(height: 134)
                             } else {
                                 VStack(spacing: 0) {
-                                    LazyVGrid(columns: columns, spacing: 16) {
+                                    VStack(spacing: 2) {
                                         ForEach(enabled) { manifest in
                                             row(manifest, enabled: true, movable: buttons.count > 1 && buttons.contains(manifest.id))
                                         }
@@ -131,7 +131,7 @@ struct ModuleManagementView: View {
                         if !available.isEmpty {
                             VStack(alignment: .leading, spacing: 10) {
                                 sectionHeader("可安装", count: available.count, detail: nil)
-                                LazyVGrid(columns: columns, spacing: 16) {
+                                VStack(spacing: 2) {
                                     ForEach(available) { manifest in row(manifest, enabled: false, movable: false) }
                                 }
                             }
@@ -140,7 +140,7 @@ struct ModuleManagementView: View {
                         if !disabled.isEmpty {
                             VStack(alignment: .leading, spacing: 10) {
                                 sectionHeader("未启用", count: disabled.count, detail: nil)
-                                LazyVGrid(columns: columns, spacing: 16) {
+                                VStack(spacing: 2) {
                                     ForEach(disabled) { manifest in row(manifest, enabled: false, movable: false) }
                                 }
                             }
@@ -170,7 +170,7 @@ struct ModuleManagementView: View {
             if resetOrder {
                 Button("恢复默认排列") { Task { await host.restoreDefaultModuleOrder() } }
                     .font(.system(size: 11)).buttonStyle(.plain)
-                    .foregroundStyle(host.configuration.accent.color)
+                    .foregroundStyle(.secondary)
                     .accessibilityIdentifier("module-reset-order")
             }
             if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(.secondary) }
@@ -246,76 +246,78 @@ private struct ModuleManagementRow: View {
         }
     }
 
+    @ViewBuilder private var orderActions: some View {
+        Button("上移") { move(.up) }.disabled(!canMove(.up))
+        Button("下移") { move(.down) }.disabled(!canMove(.down))
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 7) {
-                detail
-                if let installation = modules?.installation, PublicReleasePreset.moduleIDs.contains(manifest.id) {
-                    OfficialModuleControls(host: host, modules: modules, switches: switches, installation: installation, id: manifest.id, moduleTitle: ModulePresentation.title(manifest))
-                } else {
+        let packaged = modules?.installation != nil && PublicReleasePreset.moduleIDs.contains(manifest.id)
+        HStack(spacing: compact ? 6 : 10) {
+            if movable {
+                Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
+                    .frame(width: 30, height: 26).contentShape(Rectangle())
+                    .draggable(manifest.id) {
+                        Label(ModulePresentation.title(manifest), systemImage: manifest.symbol)
+                            .padding(14).background { SurfaceGlass(settings: glass) }
+                    }
+                    .help("拖动调整按钮顺序").accessibilityLabel("拖动调整按钮顺序")
+            } else if !compact && !enabled {
+                Color.clear.frame(width: 30, height: 1).accessibilityHidden(true)
+            }
+            detail
+            if let installation = modules?.installation, PublicReleasePreset.moduleIDs.contains(manifest.id) {
+                OfficialModuleControls(host: host, modules: modules, switches: switches, installation: installation, id: manifest.id, moduleTitle: ModulePresentation.title(manifest), orderActions: movable ? AnyView(orderActions) : nil)
+            } else {
                 Toggle("启用" + ModulePresentation.title(manifest), isOn: Binding(get: {
                     host.registry.preferences.first(where: { $0.id == manifest.id })?.enabled == true
                 }, set: { value in Task { await switches.setEnabled(manifest.id, value, host: host, modules: modules) } }))
                 .labelsHidden().toggleStyle(.switch).controlSize(.small)
                 .disabled(switches.changing.contains(manifest.id))
                 .accessibilityIdentifier("module-enabled-" + manifest.id)
-                }
             }
-            HStack(spacing: 6) {
-                if movable {
-                    Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
-                        .frame(width: 30, height: 26).contentShape(Rectangle())
-                        .draggable(manifest.id) {
-                            Label(ModulePresentation.title(manifest), systemImage: manifest.symbol)
-                                .padding(14).background { SurfaceGlass(settings: glass) }
-                        }
-                        .help("拖动调整按钮顺序").accessibilityLabel("拖动调整按钮顺序")
+            if let openHistory {
+                Button("查看历史资料", action: openHistory)
+                    .controlSize(.small)
+                    .accessibilityIdentifier("module-history-" + manifest.id)
+            }
+            if enabled && host.registry.states[manifest.id] == .degraded {
+                Button("重试") { Task { await switches.setEnabled(manifest.id, true, host: host, modules: modules) } }
+                    .controlSize(.small).accessibilityIdentifier("module-retry-" + manifest.id)
+            }
+            if showsFavoriteChoice {
+                let favorites = DualSurfacePolicy.favorites(host.registry.preferences)
+                let isFavorite = favorites.contains { $0.id == manifest.id }
+                let favoriteCount = favorites.count
+                Button {
+                    Task { _ = await host.setFavorite(manifest.id, !isFavorite) }
+                } label: {
+                    Image(systemName: isFavorite ? "pin.fill" : "pin")
+                        .font(.system(size: 13, weight: .medium))
+                        .frame(width: 26, height: 26)
+                        .contentShape(Rectangle())
                 }
-                Spacer(minLength: 0)
-                if let openHistory {
-                    Button("查看历史资料", action: openHistory)
-                        .controlSize(.small)
-                        .accessibilityIdentifier("module-history-" + manifest.id)
-                }
-                if enabled && host.registry.states[manifest.id] == .degraded {
-                    Button("重试") { Task { await switches.setEnabled(manifest.id, true, host: host, modules: modules) } }
-                        .controlSize(.small).accessibilityIdentifier("module-retry-" + manifest.id)
-                }
-                if showsFavoriteChoice {
-                    let favorites = DualSurfacePolicy.favorites(host.registry.preferences)
-                    let isFavorite = favorites.contains { $0.id == manifest.id }
-                    let favoriteCount = favorites.count
-                    Button {
-                        Task { _ = await host.setFavorite(manifest.id, !isFavorite) }
-                    } label: {
-                        Image(systemName: isFavorite ? "pin.fill" : "pin")
-                            .font(.system(size: 13, weight: .medium))
-                            .frame(width: 26, height: 26)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help(isFavorite ? "从常用按钮移除" :
-                        (favoriteCount >= DualSurfacePolicy.favoriteLimit ? "加入常用按钮并替换最后一个常用入口" : "加入常用按钮"))
-                    .accessibilityLabel(isFavorite ? "从常用按钮移除" : "加入常用按钮")
-                    .accessibilityIdentifier("module-favorite-" + manifest.id)
-                }
-                if movable {
-                    Menu {
-                        Button("上移") { move(.up) }.disabled(!canMove(.up))
-                        Button("下移") { move(.down) }.disabled(!canMove(.down))
-                    } label: {
-                        Image(systemName: "ellipsis").frame(width: 26, height: 26).contentShape(Rectangle())
-                    }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                        .accessibilityLabel("调整" + ModulePresentation.title(manifest) + "顺序")
-                }
-            }.frame(minHeight: enabled ? 26 : 0)
+                .buttonStyle(.plain)
+                .help(isFavorite ? "从常用按钮移除" :
+                    (favoriteCount >= DualSurfacePolicy.favoriteLimit ? "加入常用按钮并替换最后一个常用入口" : "加入常用按钮"))
+                .accessibilityLabel(isFavorite ? "从常用按钮移除" : "加入常用按钮")
+                .accessibilityIdentifier("module-favorite-" + manifest.id)
+            }
+            if movable && !packaged {
+                Menu { orderActions } label: {
+                    Image(systemName: "ellipsis").frame(width: 26, height: 26).contentShape(Rectangle())
+                }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .accessibilityLabel("调整" + ModulePresentation.title(manifest) + "顺序")
+            } else if !packaged && !compact && !enabled && openHistory == nil {
+                Color.clear.frame(width: 24, height: 1).accessibilityHidden(true)
+            }
         }
-        .frame(minHeight: enabled ? 74 : 58, alignment: .center)
-        .padding(compact ? 16 : 19)
+        .frame(minHeight: 46)
+        .padding(.horizontal, 10).padding(.vertical, 5)
         .background {
-            let shape = RoundedRectangle(cornerRadius: WorkbenchVisualPolicy.panelRadius, style: .continuous)
-            shape.fill(Color.primary.opacity(hovered ? 0.045 : 0.018))
-                .overlay(shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.6 : (hovered ? 0.115 : 0.065)), lineWidth: 0.75))
+            let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+            shape.fill(Color.primary.opacity(hovered ? 0.05 : 0))
+                .overlay(shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.6 : 0), lineWidth: 1))
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovered)
                 .allowsHitTesting(false)
         }
@@ -395,9 +397,8 @@ private struct ModuleManagementRow: View {
                         Text("更多").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
                     }
                 }
-                if !enabled {
-                    Text(manifest.summary).font(.system(size: 11)).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true).lineLimit(2)
+                if manifest.id == BuiltinCatalog.tasks && !enabled {
+                    Text("添加和处理待办").font(.caption).foregroundStyle(.secondary)
                 } else if manifest.id == BuiltinCatalog.tasks, let notebook = modules?.notebook, notebook.readable {
                     Text("\(notebook.currentTasks.filter { !$0.isEmpty }.count) 项未完成").font(.caption).foregroundStyle(.secondary)
                 } else if manifest.id == BuiltinCatalog.memo {
@@ -408,6 +409,8 @@ private struct ModuleManagementRow: View {
                     Text("语音转文字").font(.caption).foregroundStyle(.secondary)
                 } else if manifest.id == BuiltinCatalog.lyrics {
                     Text("播放时自动显示").font(.caption).foregroundStyle(.secondary)
+                } else if !enabled {
+                    Text(manifest.summary).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 2)
@@ -422,6 +425,7 @@ struct OfficialModuleControls: View {
     let installation: OfficialModuleStore
     let id: String
     let moduleTitle: String
+    var orderActions: AnyView? = nil
     @ViewState private var confirmsUninstall = false
 
     var body: some View {
@@ -457,6 +461,7 @@ struct OfficialModuleControls: View {
                     .labelsHidden().toggleStyle(.switch).controlSize(.small)
                     .accessibilityIdentifier("module-enabled-" + id)
                     Menu {
+                        if let orderActions { orderActions; Divider() }
                         Button("卸载模块", role: .destructive) { confirmsUninstall = true }
                             .accessibilityIdentifier("module-uninstall-" + id)
                     } label: {
@@ -465,7 +470,7 @@ struct OfficialModuleControls: View {
                             .frame(width: 24, height: 24)
                             .contentShape(Rectangle())
                     }
-                    .menuStyle(.borderlessButton)
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                     .help(moduleTitle + "操作")
                     .accessibilityLabel(moduleTitle + "操作")
                     .accessibilityIdentifier("module-actions-" + id)

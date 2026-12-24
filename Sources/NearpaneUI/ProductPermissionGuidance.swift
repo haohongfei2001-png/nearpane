@@ -22,9 +22,10 @@ public struct ProductPermissionGuidance: View {
                         .buttonStyle(.plain).foregroundStyle(.secondary).padding(.vertical, 4).contentShape(Rectangle())
                         .accessibilityIdentifier("product-permission-guidance-close")
                 }.fixedSize(horizontal: false, vertical: true).layoutPriority(1)
-                Text("可以先用其他功能。授权后，Nearpane 会自动更新状态。")
-                    .font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true).layoutPriority(1)
+                if missing.contains(where: { permissions.needsSettingsCheck($0.id) }) {
+                    Text("若系统开关已打开，请退出并重新打开当前版本。")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
                 ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: 16) {
                         ForEach(missing) { requirement in
@@ -55,7 +56,7 @@ public struct ProductPermissionGuidance: View {
             .scrollIndicators(.never)
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: min(maximumHeight, 120 + CGFloat(missing.count) * 66), alignment: .top)
+            .frame(height: min(maximumHeight, (missing.contains { permissions.needsSettingsCheck($0.id) } ? 112 : 84) + CGFloat(missing.count) * 62), alignment: .top)
             .background { SurfaceGlass(settings: glass) }
         }
     }
@@ -73,7 +74,7 @@ public struct ProductPermissionGuidanceOverlay: ViewModifier {
                 GeometryReader { available in
                     ProductPermissionGuidance(permissions: permissions,
                         maximumHeight: max(0, min(available.size.height - 40, 420)))
-                        .frame(width: max(0, min(available.size.width - 40, 560)))
+                        .frame(width: max(0, min(available.size.width - 40, 460)))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .padding(.top, 20)
                 }

@@ -1,21 +1,45 @@
 import CoreAudio
+import IOKit
+import IOKit.pwr_mgt
 import Foundation
 
 /// Metadata of the system default used by Saytile's unpinned AVAudioEngine.
 /// This never opens an audio unit, reads samples, or asks for TCC.
 enum VoiceInputRoute: String {
-    case available, disconnected, unknown
+    case available, disconnected, lidClosed, unknown
+
+    var action: String? {
+        switch self {
+        case .lidClosed: "开盖或接入麦克风"
+        case .disconnected: "请接入麦克风"
+        default: nil
+        }
+    }
+
+    static func resolve(_ state: Self, builtIn: Bool, lidClosed: () -> Bool?) -> Self {
+        state == .available && builtIn && lidClosed() == true ? .lidClosed : state
+    }
+
+    private static func lidClosed() -> Bool? {
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+        guard service != IO_OBJECT_NULL else { return nil }
+        defer { IOObjectRelease(service) }
+        return IORegistryEntryCreateCFProperty(service, kAppleClamshellStateKey as CFString,
+                                                kCFAllocatorDefault, 0)?.takeRetainedValue() as? Bool
+    }
 
     var label: String {
         switch self {
-        case .available: "系统默认输入设备已连接"
+        case .available: "已连接"
+        case .lidClosed: "合盖中，请开盖或接入外置麦克风"
         case .disconnected: "没有已连接的系统默认输入，请检查「系统设置 → 声音 → 输入」"
         case .unknown: "暂时无法确认系统默认输入，请重新检查"
         }
     }
 
     static func current() -> Self {
-        read(defaultDevice: { scalar(kAudioHardwarePropertyDefaultInputDevice, on: AudioObjectID(kAudioObjectSystemObject)) },
+        let device = scalar(kAudioHardwarePropertyDefaultInputDevice, on: AudioObjectID(kAudioObjectSystemObject))
+        let state = read(defaultDevice: { scalar(kAudioHardwarePropertyDefaultInputDevice, on: AudioObjectID(kAudioObjectSystemObject)) },
              alive: { scalar(kAudioDevicePropertyDeviceIsAlive, on: $0) }, streamBytes: { device in
             var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreams,
                 mScope: kAudioDevicePropertyScopeInput, mElement: kAudioObjectPropertyElementMain)
@@ -23,6 +47,10 @@ enum VoiceInputRoute: String {
             guard AudioObjectGetPropertyDataSize(device, &address, 0, nil, &bytes) == noErr else { return nil }
             return bytes
         })
+        guard state == .available, let device,
+              scalar(kAudioHardwarePropertyDefaultInputDevice, on: AudioObjectID(kAudioObjectSystemObject)) == device else { return state }
+        return resolve(state, builtIn: scalar(kAudioDevicePropertyTransportType, on: device) == kAudioDeviceTransportTypeBuiltIn,
+                       lidClosed: lidClosed)
     }
 
     static func read(defaultDevice: () -> AudioDeviceID?, alive: (AudioDeviceID) -> UInt32?,

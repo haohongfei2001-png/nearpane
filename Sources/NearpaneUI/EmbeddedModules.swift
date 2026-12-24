@@ -209,8 +209,7 @@ public final class EmbeddedModules {
 
     public func stopPermissionGuidance() { permissions.stop() }
 
-    /// Read-only requirements for the sole permission page, including installed
-    /// modules while stopped. Reading preferences never connects those modules.
+    /// Inspect only enabled modules. Never start an optional player to list it.
     public func permissionManagementRequirements(host: HostSession) -> [ProductPermissionRequirement] {
         permissionRequirements(host: host, management: true)
     }
@@ -227,7 +226,7 @@ public final class EmbeddedModules {
             // Embedded notebook/task boards have no downloadable package.
             // Package integrity is checked once by the real module-start path;
             // permission UI refreshes must not rehash signed payloads on main.
-            ($0.enabled || management) && (!PublicReleasePreset.moduleIDs.contains($0.id) ||
+            $0.enabled && (!PublicReleasePreset.moduleIDs.contains($0.id) ||
                 (installation?.isInstalled($0.id) ?? true))
         }.map(\.id))
         var requirements: [ProductPermissionRequirement] = []
@@ -246,12 +245,7 @@ public final class EmbeddedModules {
         }
         // Only screenshot attachment needs browser access.
         func includesTarget(_ bundle: String) -> Bool {
-            if NSRunningApplication.runningApplications(withBundleIdentifier: bundle).contains(where: { !$0.isTerminated }) {
-                return true
-            }
-            // A closed, installed target has an honest "应用未运行" state. Do
-            // not launch it or probe Apple Events just to render this page.
-            return management && NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) != nil
+            NSRunningApplication.runningApplications(withBundleIdentifier: bundle).contains { !$0.isTerminated }
         }
         let attachmentModules = enabled.intersection([BuiltinCatalog.screenshots])
         if !attachmentModules.isEmpty {
@@ -263,12 +257,12 @@ public final class EmbeddedModules {
         }
         if enabled.contains(BuiltinCatalog.lyrics) {
             #if canImport(NearpaneLyricsModule)
-            if !management, lyrics?.module.model.settings.requiresPlayerChoice == true { return requirements }
+            if lyrics?.module.model.settings.requiresPlayerChoice == true { return requirements }
             let preferred = lyrics?.module.model.settings.player?.bundleID
             #else
             let preferred: String? = nil
             #endif
-            for (bundle, title) in Self.playerAutomationTargets(preferred: preferred, management: management, includes: includesTarget) {
+            for (bundle, title) in Self.playerAutomationTargets(preferred: preferred, management: false, includes: includesTarget) {
                 requirements.append(.init(.automation(bundle), title: title + " 自动化",
                     purpose: "读取当前歌曲，并响应你在音乐板上的播放控制。", modules: [BuiltinCatalog.lyrics]))
             }

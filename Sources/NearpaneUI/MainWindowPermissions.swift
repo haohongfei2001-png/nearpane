@@ -1,5 +1,8 @@
 import NearpaneCore
 import SwiftUI
+#if canImport(NearpaneVoice)
+import NearpaneVoice
+#endif
 
 /// The permanent page and the initial guide read the same live OS state. Page
 /// entry prepares installed capabilities without starting one or asking for access.
@@ -21,6 +24,11 @@ struct MainWindowPermissions: View {
                     permissionSection("系统权限", permissions: permissions, requirements: permissions.requirements.filter {
                         switch $0.id { case .accessibility, .screenCapture: true; case .automation: false }
                     })
+                    #if canImport(NearpaneVoice)
+                    if host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.voice && $0.enabled }) {
+                        Section("语音板") { VoiceMicrophonePermission() }
+                    }
+                    #endif
                     permissionSection("浏览器", permissions: permissions, requirements: permissions.requirements.filter {
                         guard case .automation(let bundle) = $0.id else { return false }
                         return bundle == "com.google.Chrome" || bundle == "com.microsoft.edgemac"
@@ -76,7 +84,7 @@ struct MainWindowPermissions: View {
                 }
             }
             Spacer(minLength: 12)
-            Text(state.label).foregroundStyle(.secondary)
+            Text(permissions.needsSettingsCheck(requirement.id) ? "尚未生效" : state.label).foregroundStyle(.secondary)
                 .accessibilityLabel(requirement.title + "：" + state.label)
                 .accessibilityValue(state.label)
                 .accessibilityIdentifier(identifier)

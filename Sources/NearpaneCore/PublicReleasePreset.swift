@@ -3,6 +3,14 @@ import Foundation
 /// Signed product boundary. Downloadable modules and embedded Host modules are
 /// intentionally separate: the notebook ships inside Nearpane, never as a package.
 public enum PublicReleasePreset {
+    /// The preview keeps its original identity and data directory across upgrades.
+    public static var localPreview: Bool {
+        #if DEBUG
+        Bundle.main.bundleIdentifier == "com.holdsnow.nearpane.preview020"
+        #else
+        false
+        #endif
+    }
     public static var isActive: Bool {
         Bundle.main.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == version
     }

@@ -18,14 +18,15 @@ from dot_bundle import VERSION, BUNDLE_ID, COMPONENT, SOURCES, PACKAGE, LOCAL_PA
 
 offline = sys.argv[1:] == ['--fixture']
 first = sys.argv[1:] == ['--first-login']
-host = Path(sys.argv[2]).resolve() if len(sys.argv) == 3 and sys.argv[1] in ('--embed','--distribution') else None
+host = Path(sys.argv[2]).resolve() if len(sys.argv) == 3 and sys.argv[1] in ('--embed','--distribution','--preview') else None
 distribution = host and sys.argv[1] == '--distribution'
+preview = host and sys.argv[1] == '--preview'
 if not (offline or first or host or distribution or not sys.argv[1:]):
     raise SystemExit('usage: build.py [--fixture | --first-login | --embed STAGE | --distribution STAGE]')
 identity = os.environ.get('NEARPANE_SIGN_IDENTITY') or '-'
 if not host and identity == '-':
     raise SystemExit('Set NEARPANE_SIGN_IDENTITY for standalone or isolated login tests')
-if distribution and identity == '-':
+if (distribution or preview) and identity == '-':
     raise SystemExit('A distribution identity is required')
 # Cache the pinned inputs but serialize writers in this worktree.
 lock = (out / 'build.lock').open('a')
@@ -68,7 +69,7 @@ if host:
     target = Path(scratch.name)
 target.mkdir(exist_ok=True)
 name = 'Nearpane Dot QA' if offline else 'Nearpane Dot First Login' if first else 'Nearpane Dot'
-identifier = BUNDLE_ID + ('.fixture' if offline else '.first-login' if first else '')
+identifier = BUNDLE_ID + ('.fixture' if offline else '.first-login' if first else '.preview' if preview else '')
 app = target / (name + '.app')
 for folder in (app, target / 'unpacked', target / 'code'):
     if folder.exists():
@@ -82,7 +83,7 @@ for f in ('LICENSE', 'LICENSES.chromium.html'):
     shutil.copyfile(dist / f, resources / f)
 code = target / 'code'
 code.mkdir()
-(code / 'package.json').write_bytes(LOCAL_PACKAGE if identity == '-' else PACKAGE)
+(code / 'package.json').write_bytes(LOCAL_PACKAGE if preview or identity == '-' else PACKAGE)
 for f in SOURCES:
     shutil.copyfile(src / f, code / f)
 if offline:
@@ -172,5 +173,5 @@ if host:
     subprocess.run(['ditto', app, destination], check=True)
     if not distribution:
         subprocess.run(['plutil', '-insert', 'NearpaneDotChromium', '-bool', 'true', host / 'Contents/Info.plist'], check=True)
-    verify(host)
+    verify(host, preview=bool(preview))
     scratch.cleanup()

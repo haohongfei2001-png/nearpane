@@ -412,7 +412,10 @@ struct SidebarVisualV2RenderTests {
                 let capture = try #require(controls.first)
                 let copy = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-copy" })
                 let left = copy.accessibilityFrame(), right = capture.accessibilityFrame()
-                #expect(copy.accessibilityEnabled == false && capture.accessibilityEnabled == true)
+                #expect(copy.accessibilityEnabled == false)
+                let input = VoiceInputRoute.current()
+                #expect(capture.accessibilityEnabled == (input.action == nil))
+                if input.action != nil { #expect(capture.accessibilityLabel() == input.label) }
                 #expect(abs(left.width - 30) <= 0.5 && abs(left.height - 26) <= 0.5)
                 #expect(abs(right.width - 54) <= 0.5 && abs(right.height - 26) <= 0.5)
                 #expect(abs(left.midY - right.midY) <= 0.5 && left.maxX < right.minX)
@@ -870,6 +873,12 @@ struct SidebarVisualV2RenderTests {
         (object as? any NSAccessibilityProtocol)?.accessibilityIdentifier()
             ?? Self.objectValue(object, "accessibilityIdentifier") as? String
             ?? Self.legacyValue(object, "AXIdentifier") as? String
+    }
+
+    func accessibilityLabel() -> String? {
+        (object as? any NSAccessibilityProtocol)?.accessibilityLabel()
+            ?? Self.objectValue(object, "accessibilityLabel") as? String
+            ?? Self.legacyValue(object, "AXDescription") as? String
     }
 
     func accessibilityFrame() -> CGRect {

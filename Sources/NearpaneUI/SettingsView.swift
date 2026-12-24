@@ -405,6 +405,9 @@ public struct SettingsView: View {
             Button(action.title) { navigation.manageModule(id) }
                 .controlSize(.small).accessibilityIdentifier("settings-manage-module")
         } else if navigation.page == .voiceArchive {
+            #if canImport(NearpaneVoice)
+            if let domains { VoiceArchiveSearch(module: domains.voice) }
+            #endif
             Button { navigation.showModule(BuiltinCatalog.voice) } label: { Image(systemName: "gearshape").warehouseToolTarget() }
                 .buttonStyle(.borderless).help("语音设置").accessibilityLabel("语音设置")
                 .accessibilityIdentifier("archive-voice-settings")
@@ -528,7 +531,7 @@ public struct SettingsView: View {
         switch page {
         case .voiceArchive:
             #if canImport(NearpaneVoice)
-            if let domains { VoiceArchiveView(module: domains.voice, pasteboard: domains.workbenchPasteboard, openSettings: { navigation.showModule(BuiltinCatalog.voice) }).padding(.horizontal, 28).padding(.bottom, 12) }
+            if let domains { VoiceArchiveView(module: domains.voice, pasteboard: domains.workbenchPasteboard, inlineSearch: false, openSettings: { navigation.showModule(BuiltinCatalog.voice) }).padding(.horizontal, 28).padding(.bottom, 12) }
             #else
             EmptyView()
             #endif
@@ -575,11 +578,8 @@ public struct SettingsView: View {
         case .voice:
             #if canImport(NearpaneVoice)
             if let domains {
-                VStack(alignment: .leading, spacing: 0) {
-                    VoiceInputSettings(module: domains.voice)
-                    ModuleTextSizeSettings(host: host, screens: screens, scope: .voice, stillCurrent: inventory.contains)
-                        .padding(.horizontal, 28).padding(.vertical, 16)
-                }
+                VoiceInputSettings(module: domains.voice, textSize: AnyView(
+                    ModuleTextSizeSettings(host: host, screens: screens, scope: .voice, stillCurrent: inventory.contains)))
             }
             #else
             EmptyView()

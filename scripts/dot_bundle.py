@@ -41,7 +41,8 @@ def verify_payload(archive, integrity, package=PACKAGE):
             raise ValueError("Wrong dot resource: " + name)
 
 
-def verify(host):
+def verify(host, *, preview=False):
+    identifier = BUNDLE_ID + (".preview" if preview else "")
     host = Path(host).resolve()
     flag = plistlib.loads((host / "Contents/Info.plist").read_bytes()).get("NearpaneDotChromium")
     app = host / COMPONENT
@@ -50,7 +51,7 @@ def verify(host):
         raise ValueError("Expected bundled and enabled Nearpane Dot")
     meta = plistlib.loads((app / "Contents/Info.plist").read_bytes())
     if (meta.get("CFBundleIdentifier"), meta.get("CFBundleExecutable"), meta.get("CFBundleVersion")) != (
-            BUNDLE_ID, "Electron", VERSION):
+            identifier, "Electron", VERSION):
         raise ValueError("Unexpected dot component identity or version")
     if meta.get("NSMicrophoneUsageDescription") != MICROPHONE_NOTICE:
         raise ValueError("Missing dot microphone notice")
@@ -68,9 +69,9 @@ def verify(host):
         raise ValueError("Linked dot payload")
     display = subprocess.check_output(["/usr/bin/codesign", "-dv", "--verbose=2", app],
                                       text=True, stderr=subprocess.STDOUT)
-    package = LOCAL_PACKAGE if "Signature=adhoc" in display.splitlines() else PACKAGE
+    package = LOCAL_PACKAGE if preview or "Signature=adhoc" in display.splitlines() else PACKAGE
     verify_payload(archive, meta["ElectronAsarIntegrity"]["Resources/app.asar"], package)
-    subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", "-R=identifier \"" + BUNDLE_ID + "\"", app], check=True)
+    subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", "-R=identifier \"" + identifier + "\"", app], check=True)
     def archs(binary):
         return set(subprocess.check_output(["/usr/bin/lipo", "-archs", binary], text=True).split())
     if not archs(host / "Contents/MacOS/NearpaneHost") <= archs(exe):

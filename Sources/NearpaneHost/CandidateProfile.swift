@@ -14,10 +14,11 @@ import UniformTypeIdentifiers
 /// directory as one unit so an interrupted seed never duplicates revisions or imports.
 enum CandidateProfile {
     static let identifier = "com.holdsnow.nearpane.alpha"
-    static var selected: Bool { Bundle.main.bundleIdentifier == identifier || IndependentStagePolicy.workspaceRequested }
+    static var selected: Bool { PublicReleasePreset.localPreview || Bundle.main.bundleIdentifier == identifier || IndependentStagePolicy.workspaceRequested }
 
     static var containerName: String {
-        IndependentStagePolicy.workspaceRequested ? "Nearpane Independent Stage Profiles" : "Nearpane Alpha Profiles"
+        if PublicReleasePreset.localPreview { return "Nearpane Preview 020 Profiles" }
+        return IndependentStagePolicy.workspaceRequested ? "Nearpane Independent Stage Profiles" : "Nearpane Alpha Profiles"
     }
 
     @MainActor static func open(in parent: URL, publicRelease: Bool = PublicReleasePreset.isActive) async throws -> (ProfileLease, URL) {

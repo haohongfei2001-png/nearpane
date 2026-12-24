@@ -76,7 +76,7 @@ struct TrayBehaviorSettings: View {
                             .accessibilityIdentifier("settings-tray-reconnect")
                     }
                 }
-                if let issue = module.issue, issue != module.preferencesIssue {
+                if let issue = module.settingsIssue, issue != module.preferencesIssue {
                     Text(issue).font(.caption).foregroundStyle(.secondary)
                 }
             }

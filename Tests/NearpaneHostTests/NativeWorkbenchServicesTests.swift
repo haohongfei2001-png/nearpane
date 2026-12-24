@@ -27,7 +27,9 @@ import NearpaneCore
     }
 
     private func modulePanel(_ host: HostSession, modules: EmbeddedModules, compact: Bool) -> NSPanel {
-        let size = compact ? CGSize(width: 740, height: 520) : CGSize(width: 920, height: 660)
+        // Single-column rows are shorter than the old cards. Keep the compact
+        // fixture shorter than the list so that revealing a hidden row is still exercised.
+        let size = compact ? CGSize(width: 740, height: 348) : CGSize(width: 920, height: 660)
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000) : CGPoint(x: desktop.maxX + 2048, y: desktop.maxY + 2048)
         let panel = NSPanel(contentRect: CGRect(origin: origin, size: size),

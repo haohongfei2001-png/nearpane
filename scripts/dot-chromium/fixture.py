@@ -341,6 +341,23 @@ async function requestSystemAudio() { return true }
         throw Error('missing WebGL2')
       console.log('PASS 240 x 144 returned board, native scale, WebGL2')
       if (wc.getURL() !== base+'/slow' || !base.startsWith('http://localhost:')) throw Error('not fixture')
+      await wc.executeJavaScript(`(() => {
+        const consent = document.createElement('section')
+        consent.setAttribute('data-testid','cookie-banner')
+        consent.innerHTML = '<button>Choose</button>'
+        document.body.append(consent)
+      })()`)
+      await check(() => beforeLogin && panel.getSize()[0] === Math.min(800, area.width)
+        && panel.getSize()[1] === Math.min(650, area.height), 'consent is clipped')
+      await wc.executeJavaScript("document.querySelector('[data-testid=cookie-banner]').remove()")
+      await check(() => !beforeLogin && panel.getSize()[0] === 240 && panel.getSize()[1] === 144,
+        'board not restored after consent')
+      console.log('PASS delayed consent expands and restores the native board')
+      await wc.executeJavaScript("document.body.insertAdjacentHTML('afterbegin','<header><button>登录</button></header>')")
+      await check(() => beforeLogin && panel.getSize()[1] > 144, 'mobile guest header clipped')
+      await wc.executeJavaScript("document.querySelector('header').remove()")
+      await check(() => !beforeLogin && panel.getSize()[0] === 240, 'guest layout leaked')
+      console.log('PASS login without a provider redirect and return')
       const usable = await wc.executeJavaScript(`(() => {
         const main = document.createElement('main')
         main.style.cssText = 'position:fixed;inset:0;background:white;z-index:999'

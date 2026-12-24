@@ -148,20 +148,55 @@ extension VoiceModule {
 }
 
 /// Uses the same recording store and generation as the edge panel. Opening the archive never starts capture.
+public struct VoiceArchiveSearch: View {
+    @Bindable private var module: VoiceModule
+    public init(module: VoiceModule) { self.module = module }
+    public var body: some View {
+        HStack(spacing: 7) {
+            Button {
+                module.archiveLocation.pinnedOnly.toggle()
+            } label: {
+                Image(systemName: module.archiveLocation.pinnedOnly ? "star.fill" : "star")
+            }.buttonStyle(.plain)
+                .accessibilityLabel(module.archiveLocation.pinnedOnly ? "查看全部语音" : "只看收藏")
+            LibrarySearchGlyph()
+            LibrarySearchField(text: $module.archiveLocation.query, prompt: "搜索语音",
+                               identifier: "voice-archive-search")
+            if !module.archiveLocation.query.isEmpty {
+                Button { module.archiveLocation.query = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("清除搜索")
+                .accessibilityIdentifier("voice-archive-clear-search")
+            }
+        }
+        .padding(.leading, 10).padding(.trailing, 4)
+        .frame(height: 34)
+        .modifier(LibrarySearchChrome())
+        .frame(minWidth: 108, maxWidth: 190)
+    }
+}
+
 public struct VoiceArchiveView: View {
     let module: VoiceModule
     let openSettings: () -> Void
 
     let pasteboard: NSPasteboard
 
-    public init(module: VoiceModule, pasteboard: NSPasteboard = .general, openSettings: @escaping () -> Void) {
+    private let inlineSearch: Bool
+    public init(module: VoiceModule, pasteboard: NSPasteboard = .general, inlineSearch: Bool = true, openSettings: @escaping () -> Void) {
         self.module = module
+        self.inlineSearch = inlineSearch
         self.pasteboard = pasteboard
         self.openSettings = openSettings
     }
 
     public var body: some View {
-        VoiceArchiveBrowser(module: module, openSettings: openSettings, pasteboard: pasteboard)
+        VoiceArchiveBrowser(module: module, openSettings: openSettings, pasteboard: pasteboard, inlineSearch: inlineSearch)
             .id(ObjectIdentifier(module))
     }
 }
@@ -178,6 +213,7 @@ private struct VoiceArchiveBrowser: View {
     @Bindable var module: VoiceModule
     let openSettings: () -> Void
     let pasteboard: NSPasteboard
+    let inlineSearch: Bool
     private var query: String { module.archiveLocation.query }
     private var window: TimelineWindow { module.archiveLocation.window }
     private var selected: VoiceArchiveRow? { page?.rows.first { $0.id == module.archiveLocation.selectedID } }
@@ -208,6 +244,7 @@ private struct VoiceArchiveBrowser: View {
             page = nil
             failed = false
         }
+        .onChange(of: module.archiveLocation.pinnedOnly) { page = nil; failed = false }
         // The narrow layout removes its list while a detail is open.
         // Keep refresh and restoration on the common parent.
         .task(id: ArchiveRequest(window: window, revision: module.archiveRevision, query: query, pinnedOnly: module.archiveLocation.pinnedOnly, attempt: attempt)) {
@@ -229,33 +266,7 @@ private struct VoiceArchiveBrowser: View {
 
     private var list: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 7) {
-                Button {
-                    page = nil
-                    module.archiveLocation.pinnedOnly.toggle()
-                } label: {
-                    Image(systemName: module.archiveLocation.pinnedOnly ? "star.fill" : "star")
-                }.buttonStyle(.plain)
-                    .accessibilityLabel(module.archiveLocation.pinnedOnly ? "查看全部语音" : "只看收藏")
-                LibrarySearchGlyph()
-                LibrarySearchField(text: $module.archiveLocation.query, prompt: "搜索文字、历史修订或草稿",
-                                   identifier: "voice-archive-search")
-                if !query.isEmpty {
-                    Button { module.archiveLocation.query = "" } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                            .frame(width: 24, height: 24)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("清除搜索")
-                    .accessibilityIdentifier("voice-archive-clear-search")
-                }
-            }
-            .padding(.leading, 10).padding(.trailing, 4)
-            .frame(height: 34)
-            .modifier(LibrarySearchChrome())
-            .frame(maxWidth: 300)
+            if inlineSearch { VoiceArchiveSearch(module: module) }
             if failed {
                 ContentUnavailableView {
                     Label("无法读取语音仓库", systemImage: "externaldrive.badge.exclamationmark")
@@ -267,6 +278,7 @@ private struct VoiceArchiveBrowser: View {
                 if page.rows.isEmpty {
                     ContentUnavailableView(query.isEmpty && !module.archiveLocation.pinnedOnly ? "还没有语音记录" : "没有匹配的语音", systemImage: "waveform",
                         description: query.isEmpty ? Text("完成一次收音后，可以在这里查看文字和修订。") : nil)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
                         // A page has at most 24 rows. Resolve all variable-height

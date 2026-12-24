@@ -84,10 +84,9 @@ struct PaneAppearanceSettings: View {
                         .disabled(systemContrast == .increased).frame(minHeight: 52)
                         .accessibilityIdentifier("pane-increase-contrast")
                     }
-                    Text(systemOpaque || systemContrast == .increased
-                         ? "macOS 已开启的辅助功能会保持开启。"
-                         : "当前显示器上的按钮板、呈现板、主窗口和引导共用这一透明度。文字和图片保持清晰。")
-                        .font(.caption).foregroundStyle(.secondary).padding(.leading, 4)
+                    if systemOpaque || systemContrast == .increased {
+                        Text("跟随 macOS 辅助功能设置").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }.padding(.horizontal, 32).padding(.top, 9).padding(.bottom, 24)
         }

@@ -12,6 +12,7 @@ private typealias ViewState<T> = State<T>
 public struct VoiceSurface: View {
     let module: VoiceModule
     @ViewState private var surfaceID = UUID()
+    @ViewState private var route: VoiceInputRoute = .unknown
     @ViewState private var editing: BoardEntry?
     @ViewState private var loadingEdit: Task<Void, Never>?
     @ViewState private var draft = ""
@@ -42,6 +43,7 @@ public struct VoiceSurface: View {
         GeometryReader { geometry in
             content(size: geometry.size)
         }
+        .modifier(VoiceRouteObserver(route: $route))
         .onAppear { module.setBoardEditing(editing != nil, surface: surfaceID) }
         .onChange(of: editing?.id) { _, value in module.setBoardEditing(value != nil, surface: surfaceID) }
         .onDisappear {
@@ -160,6 +162,10 @@ public struct VoiceSurface: View {
             HStack(spacing: 8) {
                 copyControl
                 Spacer(minLength: 0)
+                if !module.capture.isRunning, let action = route.action {
+                    Text(action).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(2).minimumScaleFactor(0.85)
+                }
                 captureControl
             }
             .padding(.leading, size.height >= 160 ? 14 : VoiceControlMetrics.leading)
@@ -244,6 +250,7 @@ public struct VoiceSurface: View {
     private var captureControl: some View {
         let size = Self.captureButtonSize(in: .zero, settings: settings)
         let permission = !module.capture.isRunning && module.microphoneDenied
+        let blocked = !module.capture.isRunning && route.action != nil
         let bound = module.draftBinding != nil && !module.bindingDraft
         let setup = !module.capture.isRunning && module.needsLocalSetup
         let title = permission ? "打开麦克风权限设置" : (module.capture.isRunning ? "暂停收音" : "开始或恢复收音")
@@ -258,16 +265,19 @@ public struct VoiceSurface: View {
                 Task { await module.toggle() }
             }
         } label: {
-            VoiceCaptureGlyph(presentation: module.control)
-                .frame(width: size.width, height: size.height)
-                .contentShape(Rectangle())
+            Group {
+                if blocked { Image(systemName: "mic.slash").foregroundStyle(.secondary) }
+                else { VoiceCaptureGlyph(presentation: module.control) }
+            }
+            .frame(width: size.width, height: size.height)
+            .contentShape(Rectangle())
         }
         .buttonStyle(VoiceGlassControlStyle(copy: false, bound: bound))
-        .help(permission ? title : hint)
+        .help(blocked ? route.label : (permission ? title : hint))
         .focused($captureFocused)
-        .disabled(module.busy || !module.active)
+        .disabled(blocked || module.busy || !module.active)
         .accessibilityIdentifier("voice-capture-toggle")
-        .accessibilityLabel(setup && !permission ? hint : title)
+        .accessibilityLabel(blocked ? route.label : (setup && !permission ? hint : title))
         .contextMenu {
             if module.offersManualInput && editing == nil {
                 if module.draftBinding != nil {

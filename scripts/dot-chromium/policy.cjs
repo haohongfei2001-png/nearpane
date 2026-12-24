@@ -97,6 +97,10 @@ exports.boardStyle = (url, home) => {
       }
       body { overflow: auto !important; overscroll-behavior: contain }
       main, main [role="log"] { min-block-size: 0 !important; overflow: auto !important }
+      :is(dialog[open], [role="dialog"], [role="alertdialog"]) {
+        min-inline-size: 0 !important; max-inline-size: 100dvw !important; max-block-size: 100dvh !important;
+        box-sizing: border-box !important; overflow: auto !important
+      }
       /* Split only a known conversation layout. Other pages retain document scrolling. */
       main:has(> [role="log"]):has(> :is(form, footer) :is(textarea, [contenteditable="true"])) {
         display: flex !important; flex-direction: column !important; max-block-size: 100dvh !important

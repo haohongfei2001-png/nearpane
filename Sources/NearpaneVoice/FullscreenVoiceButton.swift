@@ -16,9 +16,10 @@ public struct FullscreenVoiceButton: View {
         self.permit = permit
     }
 
+    @ViewState private var route: VoiceInputRoute = .unknown
     public var body: some View {
         let unavailable = Self.unavailableReason(active: module.active, busy: module.busy,
-                                                 running: module.capture.isRunning, microphone: microphone)
+                                                 running: module.capture.isRunning, microphone: microphone) ?? (module.capture.isRunning ? nil : route.action)
         let title = module.capture.isRunning ? "暂停收音" : "开始或恢复收音"
         Button {
             Task { @MainActor in
@@ -34,6 +35,7 @@ public struct FullscreenVoiceButton: View {
         .accessibilityValue(module.captureStatus)
         .accessibilityIdentifier("np.fullscreen.voice")
         .help(unavailable ?? title)
+        .modifier(VoiceRouteObserver(route: $route))
         .onAppear { microphone = AVCaptureDevice.authorizationStatus(for: .audio) }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             microphone = AVCaptureDevice.authorizationStatus(for: .audio)

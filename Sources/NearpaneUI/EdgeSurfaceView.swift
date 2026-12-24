@@ -551,7 +551,9 @@ private struct TrayCollapseControl: View {
 
     var body: some View {
         NativeActionButton(symbol: symbol, label: "收起截图板", identifier: "tray-collapse-workspace",
-                           symbolSize: 11, fillsProposal: true, action: close)
+                           symbolSize: 11, fillsProposal: true,
+                           showsSymbol: hovered || NSWorkspace.shared.isVoiceOverEnabled, action: close)
+            .contentShape(Rectangle())
             .background(Capsule().fill(Color.primary.opacity(hovered ? 0.08 : 0)))
             .onHover { hovered = $0 }
             .help("收起截图板")

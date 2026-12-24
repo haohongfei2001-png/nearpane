@@ -22,23 +22,18 @@ import SwiftUI
             let side = min(box.size.width, box.size.height) < 48 ? 36.0 : 44.0
             let dark = scheme == .dark
             let face = RoundedRectangle(cornerRadius: side * 0.38, style: .continuous)
-            let top = dark ? Color(white: 0.325) : Color.white
-            let base = dark ? Color(white: 0.275) : Color(white: 0.989)
-            let weight = dark ? 0.16 : 0.075
-            let shade = Color.black.opacity(selected ? weight : 0)
+            let tint = Color.white.opacity(solid ? (dark ? 0.21 : 1) : (dark ? 0.115 : 0.68))
             ZStack {
                 if selected {
-                    face.fill(LinearGradient(colors: [top, base], startPoint: .top, endPoint: .bottom))
-                        .shadow(color: shade, radius: 1.8, y: 0.8)
+                    face.fill(tint)
+                        .shadow(color: .black.opacity(dark ? 0.075 : 0.035), radius: 1, y: 0.5)
                 } else {
                     face.fill(Color.primary.opacity(pressed ? 0.11 : (solid ? 0.09 : 0.052)))
                 }
                 if strong {
                     face.strokeBorder(.primary.opacity(0.75), lineWidth: 1.5)
                 } else if selected {
-                    face.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.16 : 0.65),
-                        .white.opacity(dark ? 0.025 : 0.26)], startPoint: .top, endPoint: .bottom),
-                        lineWidth: 1 / max(1, scale))
+                    face.strokeBorder(.primary.opacity(0.045), lineWidth: 1 / max(1, scale))
                 }
             }
             .frame(width: side, height: side)

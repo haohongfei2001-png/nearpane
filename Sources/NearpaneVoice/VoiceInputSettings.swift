@@ -9,8 +9,8 @@ private typealias ViewState<T> = State<T>
 public struct VoiceInputSettings: View {
     private let module: VoiceModule
     @ViewState private var availability: SpeechAvailability?
-    @ViewState private var microphone = AVCaptureDevice.authorizationStatus(for: .audio)
     @ViewState private var route: VoiceInputRoute = .unknown
+    private let textSize: AnyView?
     @ViewState private var preparing = false
     @ViewState private var error: String?
     @ViewState private var editingAPI = false
@@ -21,7 +21,10 @@ public struct VoiceInputSettings: View {
     @ViewState private var fusionKey = ""
     @ViewState private var consent = false
 
-    public init(module: VoiceModule) { self.module = module }
+    public init(module: VoiceModule, textSize: AnyView? = nil) {
+        self.module = module
+        self.textSize = textSize
+    }
 
     public var body: some View {
         Form {
@@ -45,7 +48,7 @@ public struct VoiceInputSettings: View {
             }
             if let models = module.localModels, module.recognitionProfile?.enabled != true {
                 Section("本机识别") {
-                    LabeledContent("识别状态", value: models.needsSetup ? "需要准备" : models.checked ? "已就绪" : "检查中…")
+                    LabeledContent("模型状态", value: models.needsSetup ? "需要准备" : models.checked ? "已就绪" : "检查中…")
                     if models.needsSetup { prepareLocal(models) }
                     DisclosureGroup("模型选择") {
                         Picker("模型", selection: Binding(get: { models.requested }, set: { choice in
@@ -76,9 +79,10 @@ public struct VoiceInputSettings: View {
                 }
             }
             Section("本机输入") {
-                LabeledContent("麦克风权限", value: permissionLabel)
+                VoiceMicrophonePermission()
                 LabeledContent("输入设备", value: route.label)
-                if let notice = module.draftSaveIssue ?? module.issue ?? module.insertionNotice {
+                if let notice = module.draftSaveIssue ?? module.issue ?? module.insertionNotice,
+                   !notice.contains("检测到合盖") {
                     Text(notice).foregroundStyle(.secondary)
                 }
                 if module.recognitionProfile?.enabled != true && (module.localModels?.current == nil || module.localModels?.current == .apple) {
@@ -86,14 +90,10 @@ public struct VoiceInputSettings: View {
                 }
                 Button("重新检查") { Task { await refresh() } }.disabled(preparing)
             }
+            if let textSize { Section { textSize } }
             if let error { Text(error).foregroundStyle(.secondary).textSelection(.enabled) }
-        }.formStyle(.grouped).task { await refresh() }
-        .task {
-            for await _ in VoiceInputRouteObservation.shared.changes() { refreshDevice() }
-        }
-        .onReceive(Publishers.Merge(NotificationCenter.default.publisher(for: AVCaptureDevice.wasConnectedNotification),
-                                   NotificationCenter.default.publisher(for: AVCaptureDevice.wasDisconnectedNotification))) { _ in refreshDevice() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refreshDevice() }
+        }.formStyle(.grouped).scrollContentBackground(.hidden).task { await refresh() }
+        .modifier(VoiceRouteObserver(route: $route))
         .onDisappear { clearDraft() }
     }
 
@@ -139,7 +139,6 @@ public struct VoiceInputSettings: View {
     }
 
     private func refreshDevice() {
-        microphone = AVCaptureDevice.authorizationStatus(for: .audio)
         route = VoiceInputRoute.current()
     }
 
@@ -149,11 +148,52 @@ public struct VoiceInputSettings: View {
         availability = await AppleSpeechService.availability()
     }
 
+}
+
+struct VoiceRouteObserver: ViewModifier {
+    @Binding var route: VoiceInputRoute
+
+    func body(content: Content) -> some View {
+        content.onAppear { update() }
+            .task {
+                for await _ in VoiceInputRouteObservation.shared.changes() { update() }
+            }
+            .onReceive(Publishers.MergeMany([AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification,
+                NSApplication.didBecomeActiveNotification, NSApplication.didChangeScreenParametersNotification].map {
+                    NotificationCenter.default.publisher(for: $0)
+                })) { _ in update() }
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in update() }
+    }
+
+    private func update() { route = VoiceInputRoute.current() }
+}
+
+/// One live system grant, shared by both settings surfaces. Reading never starts capture.
+public struct VoiceMicrophonePermission: View {
+    @ViewState private var microphone = AVCaptureDevice.authorizationStatus(for: .audio)
+    public init() {}
+
+    public var body: some View {
+        LabeledContent("麦克风") {
+            Text(permissionLabel).foregroundStyle(.secondary)
+                .accessibilityIdentifier("settings-permission-microphone")
+            if microphone == .denied {
+                Button("打开系统设置") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+            }
+        }
+        .onAppear { refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
+    }
+    private func refresh() { microphone = AVCaptureDevice.authorizationStatus(for: .audio) }
     private var permissionLabel: String {
         switch microphone {
         case .authorized: "已允许"
         case .notDetermined: "首次开始收音时询问"
-        case .denied: "请在系统设置的「隐私与安全性 → 麦克风」中允许"
+        case .denied: "系统未允许"
         case .restricted: "系统已限制访问"
         @unknown default: "状态未知"
         }

@@ -4,6 +4,13 @@ import Testing
 @testable import NearpaneVoice
 
 struct VoiceInputRouteTests {
+    @Test func lidBlocksOnlyAnIdentifiedBuiltInInput() {
+        #expect(VoiceInputRoute.resolve(.available, builtIn: true, lidClosed: { true }) == .lidClosed)
+        #expect(VoiceInputRoute.resolve(.available, builtIn: true, lidClosed: { nil }) == .available)
+        #expect(VoiceInputRoute.resolve(.available, builtIn: true, lidClosed: { false }) == .available)
+        #expect(VoiceInputRoute.resolve(.available, builtIn: false, lidClosed: { true }) == .available)
+        #expect(VoiceInputRoute.resolve(.disconnected, builtIn: true, lidClosed: { true }) == .disconnected)
+    }
     @MainActor @Test func fullscreenVoiceExplainsModuleAndTransitionStatesSeparatelyFromMicrophonePermission() {
         func reason(_ microphone: AVAuthorizationStatus, active: Bool = true, busy: Bool = false, running: Bool = false) -> String? {
             FullscreenVoiceButton.unavailableReason(active: active, busy: busy, running: running, microphone: microphone)

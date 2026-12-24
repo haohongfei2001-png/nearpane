@@ -54,7 +54,7 @@ function refit() {
 }
 function fitLogin() {
   if (sized) return
-  const login = active().login && !active().paintingError
+  const login = (active().login || active().onboarding) && !active().paintingError
   if (login && !beforeLogin) {
     beforeLogin = panel.getBounds()
     panel.setBounds(providerBounds(beforeLogin, screen.getDisplayMatching(beforeLogin).workArea))
@@ -506,7 +506,58 @@ function createPage(options = {}, child = false) {
     page.slow = ''
   }
   page.clearDelay = clearDelay
+  // Consent can appear asynchronously on the regular board URL. Only a
+  // layout bit crosses this isolated world. Never read messages or choose consent.
+  let documentID = 0
+  async function observeOnboarding(id) {
+    if (!inBoard || child || wc.isDestroyed() || !trusted(wc.getURL()) ||
+        new URL(wc.getURL()).origin !== new URL(home).origin) return
+    while (!quitting && !wc.isDestroyed() && id === documentID) {
+      const previous = !!page.onboarding
+      let next
+      try {
+        next = await wc.executeJavaScriptInIsolatedWorld(1001, [{ code: `new Promise(resolve => {
+          const selectors = [
+            '#onetrust-banner-sdk', '[data-testid*="cookie" i]', '[id*="cookie-banner" i]',
+            '[data-testid*="login-button"]', '[data-testid*="signup-button"]',
+            '[data-testid="login-button-mobile"]', '[data-testid="log-in-button"]',
+            '[data-testid="auth-login-button"]', 'a[href^="https://auth.openai.com/"]',
+            'a[href^="/auth/login"]', 'form[action*="/auth/login"]',
+            ':is([role="dialog"],[role="alertdialog"],dialog[open]):has(a[href*="cookie" i],a[href*="privacy" i])'
+          ].join(',')
+          let pending = false
+          const check = () => {
+            pending = false
+            const visible = el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'
+            // The responsive guest header sometimes has no test IDs. Match
+            // only provider actions, never message bodies, prompts or fields.
+            const needed = Array.from(document.querySelectorAll(selectors)).some(visible) ||
+              Array.from(document.querySelectorAll('button,a[role="button"]')).some(el => {
+                if (el.closest('article,form,[role="log"],[contenteditable="true"]') || !visible(el)) return false
+                const box = el.getBoundingClientRect()
+                if (box.y > 96 && !el.closest('[role="dialog"],dialog,header,nav')) return false
+                const label = (el.getAttribute('aria-label') || el.innerText || '').trim().toLowerCase()
+                return ['登录','登入','log in','sign in','注册','sign up','接受所有 cookie','accept all cookies'].includes(label)
+              })
+            if (needed === ${previous}) return
+            observer.disconnect()
+            resolve(needed)
+          }
+          const observer = new MutationObserver(() => {
+            if (!pending) { pending = true; requestAnimationFrame(check) }
+          })
+          observer.observe(document.documentElement, { subtree: true, childList: true,
+            attributes: true, attributeFilter: ['hidden', 'open', 'aria-hidden', 'data-state'] })
+          check()
+        })` }])
+      } catch { return }
+      if (id !== documentID || wc.isDestroyed() || typeof next !== 'boolean' || next === previous) return
+      page.onboarding = next
+      if (page === active()) render()
+    }
+  }
   function started() {
+    ++documentID
     if (page === root) voiceEpoch++
     clearDelay()
     if (page.paintingError) {
@@ -551,6 +602,8 @@ function createPage(options = {}, child = false) {
     if (page === active()) render()
   }
   function failed(lost = false) {
+    ++documentID
+    page.onboarding = false
     clearDelay()
     page.downloads = {}
     if (page === popup) resumeOpener(false)
@@ -573,6 +626,10 @@ function createPage(options = {}, child = false) {
   wc.on('dom-ready', () => {
     if (page.paintingError || (child && !trusted(wc.getURL()))) return
     clearDelay()
+    if (!child) {
+      if (!trusted(wc.getURL()) || new URL(wc.getURL()).origin !== new URL(home).origin) page.onboarding = false
+      void observeOnboarding(++documentID)
+    }
     if (inBoard && !child && !page.login && trusted(wc.getURL())) {
       const css = boardStyle(new URL(wc.getURL()), new URL(home))
       if (css) wc.insertCSS(css, { cssOrigin: 'user' }).catch(() => {})

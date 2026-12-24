@@ -208,6 +208,10 @@ public final class ProductPermissions {
         state(for: permission) == .denied || requested.contains(permission) ? "打开系统设置" : "允许…"
     }
 
+    func needsSettingsCheck(_ permission: ProductPermission) -> Bool {
+        permission == .screenCapture && requested.contains(permission) && state(for: permission) == .notGranted
+    }
+
     public func canOpenTargetApplication(for permission: ProductPermission) -> Bool {
         guard state(for: permission) == .targetNotRunning, case .automation(let bundle) = permission else { return false }
         return isApplicationInstalled(bundle)
@@ -342,6 +346,7 @@ public final class ProductPermissions {
         // The permanent page already shows these live rows. It must never be
         // covered by another list when a module/target appears while it is open.
         guard managementSource == nil else { return }
+        if isGuidancePresented && missing.isSubset(of: guidanceKeys) { return }
         guidanceKeys.formUnion(missing)
         isGuidancePresented = true
         openGuidance?()

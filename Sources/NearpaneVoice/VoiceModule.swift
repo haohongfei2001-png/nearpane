@@ -83,7 +83,8 @@ private final class DomainInput: VoiceInput {
     func start(requestPermission: Bool) async throws {
         let generation = captureGeneration
         // Do not trigger engine asset installation as a side effect of trying the voice button.
-        if VoiceInputRoute.current() == .disconnected { throw AudioFailure.message(VoiceInputRoute.disconnected.label) }
+        let route = VoiceInputRoute.current()
+        if route.action != nil { throw AudioFailure.message(route.label) }
         try await prepareConfiguration()
         try await checkReadiness(configuration, generation: generation)
         audio.completeStartupRecovery()
