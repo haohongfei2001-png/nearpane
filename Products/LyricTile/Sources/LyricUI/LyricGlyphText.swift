@@ -91,6 +91,9 @@ public struct LyricGlyphText: NSViewRepresentable {
     public let dark: Bool
     public let browse: @MainActor (Int) -> Void
     private var session: LyricWheelSession?
+    private var readingRevision: UInt64 = 0
+    private var readingDocumentID: UUID?
+    private var onManualScroll: (@MainActor (String) -> Void)?
     var alignsWithPanel = false
 
     func panelAlignment(_ enabled: Bool) -> Self {
@@ -102,6 +105,14 @@ public struct LyricGlyphText: NSViewRepresentable {
     func sharingWheel(_ session: LyricWheelSession) -> Self {
         var copy = self
         copy.session = session
+        return copy
+    }
+
+    func readingInteraction(documentID: UUID?, revision: UInt64, onScroll: @escaping @MainActor (String) -> Void) -> Self {
+        var copy = self
+        copy.readingDocumentID = documentID
+        copy.readingRevision = revision
+        copy.onManualScroll = onScroll
         return copy
     }
 
@@ -118,7 +129,8 @@ public struct LyricGlyphText: NSViewRepresentable {
         let sum = sourceAdvanceMS.addingReportingOverflow(userAdvanceMS)
         view.configure(cue: cue, anchor: sum.overflow ? nil : anchor, advance: sum.overflow ? 0 : sum.partialValue,
                        tokenHighlight: tokenHighlight && !sum.overflow, animate: animate && !sum.overflow, fontSize: fontSize,
-                       dark: dark, alignsWithPanel: alignsWithPanel, browse: browse)
+                       dark: dark, alignsWithPanel: alignsWithPanel, readingDocumentID: readingDocumentID, readingRevision: readingRevision,
+                       onManualScroll: onManualScroll, browse: browse)
     }
     public static func dismantleNSView(_ view: LyricGlyphView, coordinator: ()) { view.stopClock() }
 }
@@ -153,6 +165,9 @@ public final class LyricGlyphView: NSView {
     private var totalHeight: CGFloat = 0
     private var verticalOffset: CGFloat = 0
     private var manuallyScrolled = false
+    private var readingRevision: UInt64 = 0
+    private var readingDocumentID: UUID?
+    private var onManualScroll: (@MainActor (String) -> Void)?
     private var drewUpcomingCue = false
     private var timer: Timer?
     private var browse: (@MainActor (Int) -> Void)?
@@ -171,18 +186,25 @@ public final class LyricGlyphView: NSView {
 
     public func configure(cue: LyricDomain.Cue, anchor: LyricDomain.PlaybackAnchor?, advance: Int64,
                           tokenHighlight: Bool, animate: Bool, fontSize: CGFloat, dark: Bool, alignsWithPanel: Bool = false,
+                          readingDocumentID: UUID? = nil, readingRevision: UInt64 = 0, onManualScroll: (@MainActor (String) -> Void)? = nil,
                           browse: @escaping @MainActor (Int) -> Void) {
-        let changed = self.cue != cue || self.fontSize != fontSize || self.alignsWithPanel != alignsWithPanel
+        let changed = self.cue != cue || self.fontSize != fontSize || self.alignsWithPanel != alignsWithPanel ||
+            self.readingDocumentID != readingDocumentID
         self.alignsWithPanel = alignsWithPanel
         let clockChanged = self.usesTokens != tokenHighlight || self.animate != animate ||
             (tokenHighlight && (self.anchor != anchor || self.advance != advance))
-        let redraw = changed || clockChanged || self.dark != dark
+        let returned = self.readingRevision != readingRevision
+        let redraw = changed || returned || clockChanged || self.dark != dark
         self.cue = cue; self.anchor = anchor; self.advance = advance
         self.usesTokens = tokenHighlight; self.animate = animate; self.fontSize = fontSize
         self.dark = dark; self.browse = browse
-        if changed {
-            cachedWidth = -1; verticalOffset = 0; manuallyScrolled = false
+        self.readingDocumentID = readingDocumentID; self.readingRevision = readingRevision; self.onManualScroll = onManualScroll
+        if changed || returned {
+            verticalOffset = 0; manuallyScrolled = false
             thumbFade?.cancel(); thumbOpacity = 0
+        }
+        if changed {
+            cachedWidth = -1
             setAccessibilityLabel(cue.text)
         }
         let upcoming = cue.sourceStartMS.flatMap { start in lookup().map { $0 < start } } ?? false
@@ -403,10 +425,15 @@ public final class LyricGlyphView: NSView {
         }
     }
 
+    #if DEBUG
+    var verificationScrollOffset: CGFloat { verticalOffset }
+    var verificationManuallyScrolled: Bool { manuallyScrolled }
+    #endif
     public override func scrollWheel(with event: NSEvent) {
         guard let cue else { return }
         let delta = event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1 : lineHeight)
-        let action = wheelSession.action(cueID: cue.id, offset: verticalOffset,
+        let wheelIdentity = (readingDocumentID?.uuidString ?? "") + ":" + cue.id
+        let action = wheelSession.action(cueID: wheelIdentity, offset: verticalOffset,
             limit: max(0, totalHeight - viewportHeight), delta: delta,
             phase: event.phase, momentum: event.momentumPhase, time: event.timestamp)
         switch action {
@@ -414,6 +441,7 @@ public final class LyricGlyphView: NSView {
         case let .scroll(offset):
             verticalOffset = offset
             manuallyScrolled = true
+            onManualScroll?(cue.id)
             flashThumb()
             needsDisplay = true
         case let .browse(direction):

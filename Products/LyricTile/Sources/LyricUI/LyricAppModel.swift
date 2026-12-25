@@ -47,6 +47,7 @@ public final class LyricAppModel: ObservableObject {
     private(set) var isFullLyricsVisible = false
     @Published public var seekPreviewMS: Int64?
     @Published public private(set) var browsedCueIndex: Int?
+    @Published private(set) var readingFollowRevision: UInt64 = 0
     @Published public var settings: LyricSettings { didSet { settingsChanged(from: oldValue) } }
 
     public var requestShowPanel: (@MainActor () -> Void)?
@@ -278,7 +279,8 @@ public final class LyricAppModel: ObservableObject {
         if visible { controlsRevealGeneration &+= 1 }
         guard controlsVisible != visible else { return }
         controlsVisible = visible
-        if !visible { scheduleReturnToCurrent() }
+        if visible { browseTask?.cancel(); browseTask = nil }
+        else { scheduleReturnToCurrent() }
         restartTimeline()
     }
     func setFullLyricsVisible(_ visible: Bool) {
@@ -365,7 +367,13 @@ public final class LyricAppModel: ObservableObject {
         let commandRun = runID
         isPerformingCommand = true; actionMessage = nil
         commandTask = Task { [weak self, playback] in
-            do { try await playback.perform(command, expected: expected) }
+            do {
+                try await playback.perform(command, expected: expected)
+                if case .seek = command, let self, !Task.isCancelled, self.ownsSession,
+                   self.runID == commandRun, self.isCurrent(expected) {
+                    self.returnToCurrent()
+                }
+            }
             catch {
                 if let self, !Task.isCancelled, self.ownsSession, self.runID == commandRun {
                     self.recordPlaybackFailure(error, for: expected)
@@ -591,7 +599,21 @@ public final class LyricAppModel: ObservableObject {
         browsedCueIndex = min(leadCues.count - 1, max(0, (currentCueIndex ?? 0) + delta))
         scheduleReturnToCurrent()
     }
-    public func returnToCurrent() { browseTask?.cancel(); browsedCueIndex = nil; refreshFrame() }
+    // Scrolling within a wrapped cue is the same reading intent as moving
+    // to the next cue. Hold it even as playback advances, and restart only
+    // the existing return deadline after each actual native scroll.
+    func readWithinCue(_ cueID: String, documentID: UUID?) {
+        guard displayDocumentID == documentID, currentCue?.id == cueID, let index = currentCueIndex else { return }
+        if browsedCueIndex != index { browsedCueIndex = index }
+        scheduleReturnToCurrent()
+    }
+    public func returnToCurrent() {
+        browseTask?.cancel(); browseTask = nil
+        guard browsedCueIndex != nil else { refreshFrame(); return }
+        browsedCueIndex = nil
+        readingFollowRevision &+= 1
+        refreshFrame()
+    }
 
     func receive(_ update: PlaybackSnapshot) {
         let metadataChanged = snapshot.selection != update.selection
