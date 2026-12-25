@@ -6,7 +6,7 @@ const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, boardStyle, ca
 
 const inBoard = process.argv.includes('--nearpane-board')
 const home = 'https://chatgpt.com/dots'
-const partition = 'persist:dot'
+let partition = 'persist:dot'
 const preferences = {
   sandbox: true, contextIsolation: true, webSecurity: true, nodeIntegration: false,
   nodeIntegrationInWorker: false, webviewTag: false, devTools: false,
@@ -25,13 +25,19 @@ if (inBoard) {
 }
 app.enableSandbox()
 app.setName('Nearpane Dot')
-// Locally sealed engineering builds must never open the signed app's profile.
-if (require('./package.json').name === 'nearpane-dot-local') {
-  app.setName('Nearpane Dot Local')
+// Only the distribution package owns the original name, default paths and
+// persistent partition. A locally signed preview is still a preview.
+const kind = require('./package.json').name
+if (kind === 'nearpane-dot-preview' || kind === 'nearpane-dot-local') {
+  const preview = kind === 'nearpane-dot-preview'
+  app.setName(preview ? 'Nearpane Dot Preview' : 'Nearpane Dot Development')
+  if (!preview) partition = 'development-memory'
   const local = path.join(app.getPath('appData'), app.getName())
   require('node:fs').mkdirSync(local, { recursive: true, mode: 0o700 })
   app.setPath('userData', local)
   app.setPath('sessionData', local)
+} else if (kind !== 'nearpane-dot') {
+  throw Error('Unknown dot package')
 }
 // DotChromiumPanel understands this specific exit as a busy helper.
 if (!app.requestSingleInstanceLock()) app.exit(73)
@@ -396,6 +402,9 @@ function loadHome(destination = home) {
   dismissChild(popup)
   message = ''
   root.stalled = ''
+  // Preserve an explicitly requested conversation even if Chromium fails
+  // before its first commit. Never retain an authentication URL.
+  root.resumeURL = conversationReturnURL(destination, home)
   root.webContents.loadURL(destination).catch(() => {})
 }
 let recovering = false
@@ -722,9 +731,25 @@ function createPage(options = {}, child = false) {
   if (child) started()
   return page
 }
+// Listen before creating the persistent session. Keep at most the final
+// geometry while starting up. No page or recording exists to hide yet.
+let startupCommand
+if (inBoard) {
+  const { Worker } = require('node:worker_threads')
+  const input = new Worker(path.join(__dirname, 'board-input.cjs'))
+  input.on('message', line => {
+    if (quitting) return
+    if (line === 'quit') finish()
+    else if (panel) command(line)
+    else startupCommand = line
+  })
+  input.on('error', finish)
+  input.on('exit', finish)
+}
 app.on('window-all-closed', finish)
 app.on('before-quit', e => { if (!quitting) { e.preventDefault(); finish() } })
 app.whenReady().then(() => {
+  if (quitting) return
   app.dock?.hide()
   store = session.fromPartition(partition)
   // Restrict top-level documents in this dedicated partition only. Child
@@ -810,7 +835,7 @@ app.whenReady().then(() => {
     { label: 'Nearpane Dot', submenu: [{ label: '关闭 dot', click: finish }] },
     { role: 'editMenu' },
     { label: 'dot', submenu: [
-      { label: '返回 dot', click: loadHome },
+      { label: '返回 dot', click: () => loadHome() },
       { label: '后退', click() {
         if (!active()) return
         const h = active().webContents.navigationHistory
@@ -827,9 +852,12 @@ app.whenReady().then(() => {
       } }
     ] }
   ]))
-  const input = readline.createInterface({ input: process.stdin, terminal: false })
-  input.on('line', command)
-  input.on('close', finish)
+  if (!inBoard) {
+    const input = readline.createInterface({ input: process.stdin, terminal: false })
+    input.on('line', command)
+    input.on('close', finish)
+  }
   createPage()
   loadHome()
+  if (startupCommand) command(startupCommand)
 })

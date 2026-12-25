@@ -7,13 +7,15 @@ def prepare(code):
         if js.count(marker) != 1:
             raise RuntimeError('Cannot verify isolated test build')
     js = js.replace("'persist:dot'", "'first-sign-in'")
-    js = js.replace("app.setName('Nearpane Dot')", """
+    start = js.index("app.setName('Nearpane Dot')")
+    end = js.index("// DotChromiumPanel understands", start)
+    js = js[:start] + """
 app.setName('Nearpane Dot First Login')
 const fs = require('node:fs')
 const scratch = fs.mkdtempSync(path.join(app.getPath('temp'), 'nearpane-dot-first-'))
 app.setPath('userData', scratch)
 app.setPath('sessionData', scratch)
-""")
+""" + js[end:]
     js = js.replace("store = session.fromPartition(partition)", """store = session.fromPartition(partition)
   if (store.isPersistent() || store === session.defaultSession ||
       app.getPath('userData') !== scratch || app.getPath('sessionData') !== scratch) {

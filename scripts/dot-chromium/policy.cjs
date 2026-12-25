@@ -92,7 +92,7 @@ exports.conversationReturnURL = (value, home) => {
     const u = new URL(value), base = new URL(home)
     const route = base.pathname.replace(/\/$/, '')
     if (u.origin !== base.origin || u.username || u.password ||
-        (u.pathname !== route && !u.pathname.startsWith(route + '/'))) return undefined
+        (u.pathname !== (route || '/') && (!route || !u.pathname.startsWith(route + '/')))) return undefined
     return new URL(u.pathname, base.origin).href
   } catch { return undefined }
 }
