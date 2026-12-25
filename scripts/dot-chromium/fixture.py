@@ -155,6 +155,27 @@ async function requestSystemAudio() { return true }
       panel.on(event, () => snapshot('after native ' + event))
     }
     const qa = async () => {
+      if (process.env.DOT_FIXTURE === 'return') {
+        // Start a real host pipe cold and collapsed. A process existing is
+        // not consent to load the website; wait for the host hide command.
+        const deadline = Date.now() + 3000
+        while (!visibilityConcealed || !controlsParked) {
+          if (Date.now() > deadline) throw Error('cold host hide was not applied')
+          await new Promise(r => setTimeout(r, 20))
+        }
+        if (panel.isVisible() || root || controls ||
+            require('electron').webContents.getAllWebContents().length)
+          throw Error('cold collapsed board created a renderer')
+        const response = await fetch(require('./policy.cjs').base + '/qa-startup-cold/' + process.versions.electron)
+        if (!response.ok || await response.text() !== 'ok') throw Error('cold site visit detected')
+        console.log('PASS cold host hide has no webContents or site visit')
+        const opening = Date.now() + 3000
+        while (!root || !controls || !panel.isVisible()) {
+          if (Date.now() > opening) throw Error('valid host board did not create the cold document')
+          await new Promise(r => setTimeout(r, 20))
+        }
+        console.log('PASS real host pipe opens the previously cold document')
+      }
       if (!controls.ready) await require('node:events').once(controls.webContents, 'did-finish-load')
       const ui = script => controls?.ready ? controls.webContents.executeJavaScript(script) : Promise.resolve('')
       if (!await ui("document.getElementById('note').textContent.length > 0")) throw Error('no controls')
@@ -828,7 +849,7 @@ async function requestSystemAudio() { return true }
       app.exit(2)
     })
     """
-    marker = '  createPage()\n  loadHome()'
+    marker = '  initializeContent()'
     assert marker in text
     text = text.replace(marker, marker+test)
     # Keep the QA name and paths independent of either shipping profile.
@@ -900,6 +921,8 @@ if __name__ == '__main__':
     popup_attachment = threading.Event()
     results = []
     return_receipts = []
+    cold_receipts = []
+    cold_ready = threading.Event()
     class Page(BaseHTTPRequestHandler):
         def log_message(self, *args): pass
         def do_GET(self):
@@ -993,6 +1016,14 @@ if __name__ == '__main__':
             elif self.path == '/qa-controls-ready':
                 status_ready.set()
                 body = 'ok'
+            elif self.path.startswith('/qa-startup-cold/'):
+                fields = self.path.split('/')
+                if not return_test or results or len(fields) != 3 or cold_receipts:
+                    self.send_error(400)
+                    return
+                cold_receipts.append(fields[2])
+                cold_ready.set()
+                body = 'ok'
             elif self.path.startswith('/qa-return-complete/'):
                 fields = self.path.split('/')
                 if not return_test or len(fields) != 4 or fields[2] not in ('collapse', 'revoke', 'lock'):
@@ -1070,11 +1101,19 @@ if __name__ == '__main__':
                                '--disable-audio-output', str(server.server_port)], stdin=subprocess.PIPE,
                               env=dict(os.environ, DOT_FIXTURE='return', DOT_DEVICE_TEST='1' if args.device else '0')) as proc:
             try:
+                proc.stdin.write(b'hide\n')
+                proc.stdin.flush()
+                if not cold_ready.wait(10) or results:
+                    raise RuntimeError(('cold collapsed host reached website', proc.poll(), results))
+                proc.stdin.write(b'board 0 0 420 700\n')
+                proc.stdin.flush()
                 assert proc.wait(timeout=38) == 0
             finally:
                 if proc.poll() is None: proc.kill()
         mode = 'lock' if os.environ.get('DOT_TEST_LOCK') == '1' else 'revoke' if args.device else 'collapse'
         runtime = plistlib.loads((exe.parents[1] / 'Info.plist').read_bytes())['CFBundleVersion']
+        if cold_receipts != [runtime]:
+            raise RuntimeError(('missing or mismatched cold host receipt', cold_receipts, runtime))
         verify_return_receipt(return_receipts, mode, runtime)
         print('PASS verified terminal Electron receipt', mode, runtime)
     finally:
