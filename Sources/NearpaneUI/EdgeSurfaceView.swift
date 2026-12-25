@@ -341,7 +341,11 @@ public struct EdgeSurfaceView: View {
                 .frame(width: viewport.width, height: viewport.height)
                 .surfaceCard(width: viewport.width, settings: settings, moduleID: id)
                 .accessibilityLabel("dot 对话")
-        } else if id == BuiltinCatalog.voice || !BuiltinCatalog.sidebarTools.contains(id) && id != BuiltinCatalog.desktop {
+        } else if id == BuiltinCatalog.voice {
+            VoiceWorkspaceScroll {
+                activeWorkspace(id: id, layout: layout).frame(width: rect.width, height: rect.height)
+            }
+        } else if !BuiltinCatalog.sidebarTools.contains(id) && id != BuiltinCatalog.desktop {
             ScrollView(.vertical) {
                 activeWorkspace(id: id, layout: layout).frame(width: rect.width, height: rect.height)
             }.scrollBounceBehavior(.basedOnSize).scrollIndicators(.never)

@@ -373,6 +373,60 @@ struct SidebarVisualV2RenderTests {
         await module.waitForTransition()
     }
 
+    @Test func voiceWorkspaceIdentityBelongsToTheOuterNativeScrollAndBothFooterControls() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        let voice = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            Issue.record("Reading a voice workspace must not open audio input")
+            return V2RenderVoiceInput(changed)
+        })
+        try voice.start()
+        await voice.waitForTransition()
+        defer { voice.stop() }
+        let row = try await store.createRecording()
+        let ticket = try await store.beginRecognition(recordingID: row.id)
+        _ = try await store.applyRecognition(ticket: ticket, text: "隔离测试文字", isFinal: true)
+        try await store.finishRecording(id: row.id)
+        await voice.refresh()
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let identifier = "nearpane-domain-workspace-" + BuiltinCatalog.voice
+        // Match the nested workbench scrollers: the rail belongs to the outer
+        // 220pt panel while only the 144pt voice viewport owns this identity.
+        let wrapped = ScrollView(.vertical) {
+            VStack(spacing: 8) {
+                Color.clear.frame(width: 240, height: 68)
+                VoiceWorkspaceScroll {
+                    VoiceSurface(voice, pasteboard: board, settings: .init())
+                        .frame(width: 240, height: 144)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(identifier)
+                .frame(width: 240, height: 144)
+            }
+        }.scrollIndicators(.never)
+        let (window, surface) = try await mounted(wrapped, size: CGSize(width: 240, height: 220),
+                                                  publishAccessibility: true)
+        defer { window.close() }
+        let native = nativeViews(in: surface).compactMap { $0 as? NSScrollView }
+        let matching = native.filter { $0.accessibilityIdentifier() == identifier
+            && $0.window === window && !$0.isHiddenOrHasHiddenAncestor }
+        #expect(matching.count == 1)
+        let workspace = try #require(matching.first)
+        #expect(workspace.accessibilityRole() == .scrollArea)
+        #expect(workspace.accessibilityLabel() == "语音板")
+        #expect(abs(workspace.bounds.width - 240) <= 1)
+        #expect(abs(workspace.bounds.height - 144) <= 1)
+        let nodes = try await accessibility(in: window, requiring: ["voice-copy", "voice-capture-toggle"])
+        let copy = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-copy" })
+        let capture = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-capture-toggle" })
+        let frame = window.convertToScreen(workspace.convert(workspace.visibleRect, to: nil))
+        #expect(frame.insetBy(dx: -1, dy: -1).contains(copy.accessibilityFrame()))
+        #expect(frame.insetBy(dx: -1, dy: -1).contains(capture.accessibilityFrame()))
+        #expect(voice.capture == .paused)
+    }
+
     @Test func emptyVoiceSurfaceKeepsTheSameFooterWithoutStartingInput() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

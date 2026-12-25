@@ -209,7 +209,7 @@ struct HostLyricsCard: View {
                 }
                     .frame(height: max(geometry.size.height, minimumHeight))
                     .background {
-                        HostLyricsScrollSemantics()
+                        NativeWorkspaceScrollSemantics(identifier: "nearpane-lyrics-card", label: "音乐板")
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
@@ -325,64 +325,6 @@ private struct IdlePlayerPicker: NSViewRepresentable {
         @objc func choose(_ sender: NSPopUpButton) {
             let raw = sender.selectedItem?.representedObject as? String
             select(raw.flatMap(PlayerID.init(rawValue:)))
-        }
-    }
-}
-
-/// SwiftUI may omit the semantic ScrollView wrapper inside nested scroll areas.
-/// Identify the existing native container without replacing it or its children.
-private struct HostLyricsScrollSemantics: NSViewRepresentable {
-    func makeNSView(context: Context) -> ProbeView { ProbeView() }
-    func updateNSView(_ view: ProbeView, context: Context) { view.configureAfterAttachment() }
-    static func dismantleNSView(_ view: ProbeView, coordinator: ()) { view.dismantle() }
-
-    final class ProbeView: NSView {
-        private weak var identifiedScrollView: NSScrollView?
-        private var previousIdentifier: String?
-        private var previousLabel: String?
-        private var dismantled = false
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-        override func viewDidMoveToSuperview() {
-            super.viewDidMoveToSuperview()
-            configureAfterAttachment()
-        }
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            configureAfterAttachment()
-        }
-        override func layout() {
-            super.layout()
-            configure()
-        }
-        func configureAfterAttachment() {
-            configure()
-            DispatchQueue.main.async { [weak self] in self?.configure() }
-        }
-        func dismantle() {
-            dismantled = true
-            restoreIdentity()
-        }
-        private func restoreIdentity() {
-            guard let scroll = identifiedScrollView else { return }
-            if scroll.accessibilityIdentifier() == "nearpane-lyrics-card" {
-                scroll.setAccessibilityIdentifier(previousIdentifier)
-            }
-            if scroll.accessibilityLabel() == "音乐板" { scroll.setAccessibilityLabel(previousLabel) }
-            identifiedScrollView = nil
-        }
-        private func configure() {
-            guard !dismantled, let window, let scroll = enclosingScrollView,
-                  scroll.window === window else { return }
-            if identifiedScrollView !== scroll {
-                restoreIdentity()
-                identifiedScrollView = scroll
-                previousIdentifier = scroll.accessibilityIdentifier()
-                previousLabel = scroll.accessibilityLabel()
-            }
-            if scroll.accessibilityIdentifier() != "nearpane-lyrics-card" {
-                scroll.setAccessibilityIdentifier("nearpane-lyrics-card")
-            }
-            if scroll.accessibilityLabel() != "音乐板" { scroll.setAccessibilityLabel("音乐板") }
         }
     }
 }
