@@ -38,7 +38,8 @@ import SaytileKit
     func start(requestPermission: Bool) async throws { changed(.speaking, 0.56, nil) }
     func pause() async { changed(.paused, 0, nil) }
     func retry(_ id: UUID) async throws {}
-    func playArchive(_ members: [UUID], id: UUID, ended: @escaping () -> Void) async throws {}
+    func playArchive(_ members: [UUID], id: UUID, notice: @escaping (String?) -> Void,
+                     ended: @escaping () -> Void) async throws {}
     func stopArchivePlayback() {}
     func revokeCloud() {}
     func configure(_ configuration: RecognitionConfiguration) async {}

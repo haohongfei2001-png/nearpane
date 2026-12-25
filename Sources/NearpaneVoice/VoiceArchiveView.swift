@@ -135,7 +135,15 @@ extension VoiceModule {
     /// page. Current saved revisions are the same text source used by the panel.
     func archiveParagraphText(_ id: Int64) async throws -> String {
         try await withArchiveRead { store in
-            try store.paragraphCopy(paragraphID: id, displayed: [:])
+            // Saytile's read-only paragraph copy uses one synchronous SQLite
+            // statement. Long histories must not stall the main window, yet
+            // the archive lease must stay open until the real read ends.
+            let read = Task.detached(priority: .userInitiated) {
+                try store.paragraphCopy(paragraphID: id, displayed: [:])
+            }
+            return try await withTaskCancellationHandler {
+                try await read.value
+            } onCancel: { read.cancel() }
         }
     }
 
@@ -700,6 +708,11 @@ private struct VoiceArchiveFragment: View {
                 Button("取消", role: .cancel) {}
             } message: { Text("原音无法恢复。转写、修订和草稿将保留。") }
             .alert("原音未能删除", isPresented: $removalFailed) { Button("好") {} }
+            if let failure = module.archiveRetryFailure, failure.recordingID == recording.id {
+                Text(failure.message).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("voice-archive-retry-notice-" + recording.id.uuidString)
+            }
             DisclosureGroup("文字修订", isExpanded: $expanded) {
                 if expanded {
                     VStack(alignment: .leading, spacing: 8) {

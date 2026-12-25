@@ -597,12 +597,33 @@ struct SidebarVisualV2RenderTests {
         let retry = try #require(nodes.first { $0.accessibilityIdentifier() == key },
                                  "Available controls: \(nodes.compactMap { $0.accessibilityIdentifier() })")
         #expect(input == nil)
+        let audioURL = store.audioDirectory.appendingPathComponent(journal.relativePath)
+        let original = try Data(contentsOf: audioURL)
+        var invalid = original
+        invalid[0] = 0
+        try invalid.write(to: audioURL)
         try #require(retry.accessibilityPerformPress())
+        let noticeID = "voice-archive-retry-notice-" + row.id.uuidString
+        let feedback = try await accessibility(in: window, requiring: [noticeID])
+        #expect(feedback.contains { $0.accessibilityIdentifier() == noticeID })
+        #expect(voice.archiveRetryFailure?.recordingID == row.id)
+        #expect(input == nil && voice.capture == .paused)
+        #expect(try Data(contentsOf: audioURL) == invalid)
+        try original.write(to: audioURL)
+        let ready = ContinuousClock.now.advanced(by: .seconds(2))
+        while !voice.canRetryArchive && ContinuousClock.now < ready {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        try #require(voice.canRetryArchive)
+        let recovered = try await accessibility(in: window, requiring: [key])
+        let retryAgain = try #require(recovered.first { $0.accessibilityIdentifier() == key })
+        try #require(retryAgain.accessibilityPerformPress())
         let deadline = ContinuousClock.now.advanced(by: .seconds(2))
         while input?.retried == nil && ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(25))
         }
         #expect(input?.retried == row.id && voice.capture == .paused)
+        #expect(voice.archiveRetryFailure == nil)
     }
 
     @Test func voiceSilentHistoryAndFullscreenLeaveTheReadingSurfaceUnchanged() async throws {
@@ -1002,7 +1023,8 @@ struct SidebarVisualV2RenderTests {
     func start(requestPermission: Bool) async throws { changed(.listening, 0, nil) }
     func pause() async { pauseCount += 1; changed(.paused, 0, nil) }
     func retry(_ id: UUID) async throws { retried = id }
-    func playArchive(_ members: [UUID], id: UUID, ended: @escaping () -> Void) async throws {}
+    func playArchive(_ members: [UUID], id: UUID, notice: @escaping (String?) -> Void,
+                     ended: @escaping () -> Void) async throws {}
     func stopArchivePlayback() {}
     func revokeCloud() {}
     func configure(_ value: RecognitionConfiguration) async {}
