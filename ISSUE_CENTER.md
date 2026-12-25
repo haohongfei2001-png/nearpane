@@ -74,6 +74,12 @@
 - **权限引导与显示器边界**（NP-021-GRANT、NP-013-AX-GRANT-OCCLUSION-001）：切板/收起只退休尚未显示的旧截图引导，已授权、已展示及独立权限流程保留；系统设置打开失败不误启动侧栏避让。撤权同步退役旧避让结果（已发出的单次系统调用不可撤回），重新授权仅用当前屏状态；全屏安全边界严格核对 UUID、几何、缩放及旋转，不复用过期显示 identity。 [启动、播放及引导定向原生回归](https://github.com/haohongfei2001-png/nearpane/actions/runs/51821641076) 181 项/18 套件通过。[显示边界独立套件](https://github.com/haohongfei2001-png/nearpane/actions/runs/51824410773) FullscreenRuntimeTransitionTests、FullscreenRailAnchoringTests、PublicBoundaryRecoveryTests 均通过（新增撤权两参数及身份匹配用例实际 PASS）；同次合并回归另外一项截图连接测试失败，尚未合入该连接修复，不把整次 workflow 标为 PASS。真实混合 DPI、多屏和实际用户 TCC 尚未验。
 - 已整合上述定向通过源 [3874183e](https://github.com/haohongfei2001-png/nearpane/commit/3874183e9d8fee811dd0212f2b80896597a28956)，仍需同一完整新候选全量原生及真实交互回归。未发布、未公证、未更新个人安装；不关闭实际未验边界。
 
+### 0.0.21 第十轮截图连接生命周期 · 2026-12-26
+
+- **截图停用和重新打开**：异步恢复已授权截图目录时停用，不允许旧连接随后注册浏览器激活监听或覆盖新连接提示；已排队旧通知也核对原连接。保留正常新连接预备、实际原生点击及已有授权。[首次回归](https://github.com/haohongfei2001-png/nearpane/actions/runs/51824410773) 新场景未恢复真实目录，定位为夹具使用不允许真实收录的 simulation 库；改用独立实际生产语义临时 SQLite、合成空目录与模拟附件适配器，保留全部严格断言。[整合后实际定向回归](https://github.com/haohongfei2001-png/nearpane/actions/runs/51826643808) 45 项/4 套件通过：旧连接恢复无新增权限检查，重开实际收录、单次激活恰一次新检查、停用后零检查、授权原字节均通过。代码 [b6b6abfb](https://github.com/haohongfei2001-png/nearpane/commit/b6b6abfba81eb5a6a7a1936201476878e5a2700d) 已合入开发主线。
+- **历史拖拽崩溃**（NP-TRAY-DRAG-CRASH-001）：[127 原始脱敏记录](docs/verification/stable-0.0.7-patrol/tray-drag-crash.json) 显示堆错误在 macOS 27.0 的 AppKit 拖动会话创建中被发现，首次破坏地址/来源未知。现有原件与取消保护保留；旧 UI 与新后端单次对照、真实持有拖拽十轮和现有内存回归不能证明原根因。待同系统隔离主机用完整冻结旧源与最新源作对照，不叠加无证据更改。
+- 记事本正文可见性（NP-010-NOTE-BODY-VISIBILITY-001）已有隔离窗口四次真实图和文字读回，未观察到旧故障，但图间隔约 1.23 秒，无法签收逐键输入时连续短帧；保留独立 DEBUG 专项探针准备后续真实自有窗口采样，不把新增探针当通过。
+
 ### 0.0.21 实机复查 · 2026-12-24
 
 保留 0.0.20（141）模块目录和升级路径。预览使用独立身份和原预览资料目录，仅限本机，不发行。以下实测替代 12 月 23 日相应的界面结论。
