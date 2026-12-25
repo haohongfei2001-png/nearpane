@@ -67,6 +67,13 @@
 
 两独立源已正常整合 [e3c8980a](https://github.com/haohongfei2001-png/nearpane/commit/e3c8980a312d3218ecb1a4205d0ce2e45cf0f404) 并合入开发主线，未发行。
 
+### 0.0.21 第九轮启动、歌词与权限边界 · 2026-12-26
+
+- **语音启动与退出**（NP-016-STARTUP-RESPONSIVENESS-001、NP-021-VOICE）：首开 SQLite、迁移及恢复事务移出主线程；串行退役旧库，晚到初始化不能覆盖新会话，打开中读取与稿件保存等待真实库。实际原生隔离临时数据库的冷开、停用后重开和原恢复日志保护通过；未做真人麦克风。
+- **播放连续性、歌词存储**（NP-011-LYRICS-TIMING-001、NP-015-LYRICS-COVERAGE-001）：长暂停后播放器先报播放而锚点未刷新时不把暂停时间算作播放，真实新时间锚后恢复；自动歌词缓存损坏或满额不再阻断已绑定的原词和校准，可回收缓存先于用户记录，失败不冒称保存。前者 3 个新回归 PASS；[缓存专项](https://github.com/haohongfei2001-png/nearpane/actions/runs/51822788451) 63 项/4 套件全部通过，含 7 个新增合成情形；真实在线播放器与歌词覆盖率仍待验。
+- **权限引导与显示器边界**（NP-021-GRANT、NP-013-AX-GRANT-OCCLUSION-001）：切板/收起只退休尚未显示的旧截图引导，已授权、已展示及独立权限流程保留；系统设置打开失败不误启动侧栏避让。撤权同步退役旧避让结果（已发出的单次系统调用不可撤回），重新授权仅用当前屏状态；全屏安全边界严格核对 UUID、几何、缩放及旋转，不复用过期显示 identity。 [启动、播放及引导定向原生回归](https://github.com/haohongfei2001-png/nearpane/actions/runs/51821641076) 181 项/18 套件通过。[显示边界独立套件](https://github.com/haohongfei2001-png/nearpane/actions/runs/51824410773) FullscreenRuntimeTransitionTests、FullscreenRailAnchoringTests、PublicBoundaryRecoveryTests 均通过（新增撤权两参数及身份匹配用例实际 PASS）；同次合并回归另外一项截图连接测试失败，尚未合入该连接修复，不把整次 workflow 标为 PASS。真实混合 DPI、多屏和实际用户 TCC 尚未验。
+- 已整合上述定向通过源 [3874183e](https://github.com/haohongfei2001-png/nearpane/commit/3874183e9d8fee811dd0212f2b80896597a28956)，仍需同一完整新候选全量原生及真实交互回归。未发布、未公证、未更新个人安装；不关闭实际未验边界。
+
 ### 0.0.21 实机复查 · 2026-12-24
 
 保留 0.0.20（141）模块目录和升级路径。预览使用独立身份和原预览资料目录，仅限本机，不发行。以下实测替代 12 月 23 日相应的界面结论。
