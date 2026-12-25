@@ -46,7 +46,8 @@ final class TrayOwner {
     private var selectedCapture: TrayCapture?
     private var interactiveRequestID: UUID?
     private var interactiveExposure = false
-    private var permissionLostDuringExposure = false
+    private enum DeferredCapturePermission { case passive, requestedRecovery }
+    private var deferredCapturePermission: DeferredCapturePermission?
     private(set) var activeCapture: TrayCapture? {
         didSet {
             if oldValue != activeCapture {
@@ -295,7 +296,7 @@ final class TrayOwner {
     /// Cancels only capture work. Completed queue items and already admitted
     /// attachment work retain their own identities and lifecycle.
     func cancelCapture() {
-        permissionLostDuringExposure = false
+        deferredCapturePermission = nil
         selectedCapture = nil
         interactiveRequestID = nil
         captureController?.cancel()
@@ -313,24 +314,33 @@ final class TrayOwner {
     /// discarding a completed image because a later TCC read changed.
     func observeScreenCapturePermission(_ granted: Bool) {
         if granted {
-            permissionLostDuringExposure = false
+            deferredCapturePermission = nil
             return
         }
         guard activeCapture != nil, systemCapture == nil else { return }
-        if let captureController, captureController.isCapturing,
-           case .capturing = captureController.state {
-            permissionLostDuringExposure = true
+        if exposureInProgress {
+            if deferredCapturePermission == nil { deferredCapturePermission = .passive }
             return
         }
         cancelCapture()
     }
 
+    private var exposureInProgress: Bool {
+        guard let captureController, captureController.isCapturing,
+              case .capturing = captureController.state else { return false }
+        return true
+    }
+
     private func finishPermissionObservationAfterExposure() {
-        guard permissionLostDuringExposure else { return }
-        permissionLostDuringExposure = false
+        guard let deferred = deferredCapturePermission else { return }
+        deferredCapturePermission = nil
         // The user may have restored access while the admitted PNG was being
         // returned. Recheck only on this exceptional path, never every shot.
-        if !hasCapturePermission() { observeScreenCapturePermission(false) }
+        guard !hasCapturePermission() else { return }
+        switch deferred {
+        case .passive: observeScreenCapturePermission(false)
+        case .requestedRecovery: showCapturePermissionRecovery()
+        }
     }
 
     private func restoreInteractiveExposure() {
@@ -484,6 +494,13 @@ final class TrayOwner {
     /// and overlays must be withdrawn before the shared permission guide can
     /// receive input. Only a new user press starts another selection.
     private func showCapturePermissionRecovery() {
+        if exposureInProgress {
+            // Selecting another mode is not cancellation of an already
+            // confirmed screenshot. Delay the single permission guide until
+            // that original backend result has been admitted or has failed.
+            deferredCapturePermission = .requestedRecovery
+            return
+        }
         if captureController?.isActive == true || activeCapture != nil {
             cancelCapture()
         }

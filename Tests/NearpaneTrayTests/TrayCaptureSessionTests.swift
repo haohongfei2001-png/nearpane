@@ -775,6 +775,42 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test(arguments: [false, true])
+    func modePressAfterPermissionLossCannotDiscardAnEarlierExposure(cancelExplicitly: Bool) async throws {
+        var granted = true, guides = 0
+        let f = try CaptureFixture(hostPermission: { granted })
+        try await f.open()
+        f.module.screenCapturePermissionRequired = {
+            guides += 1
+            #expect(!f.controller.isActive)
+        }
+        let session = try #require(f.controller.activeSessionID)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        granted = false
+        f.module.pressBoardMode(.window)
+        #expect(f.controller.activeSessionID == session && f.controller.isCapturing)
+        #expect(f.output.cancellations == 0 && guides == 0)
+        if cancelExplicitly {
+            // The current mode's close/cancel is always immediate, even if a
+            // different-mode authorization action was deferred behind exposure.
+            f.module.endBoardCapture()
+            #expect(!f.controller.isActive && !f.module.captureSessionActive)
+        }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        if cancelExplicitly {
+            let file = try #require(f.output.latestFile)
+            try await until { !FileManager.default.fileExists(atPath: file.path) }
+            #expect(f.module.rows.isEmpty && guides == 0)
+        } else {
+            try await until { guides == 1 && f.module.rows.count == 1 }
+            #expect(!f.controller.isActive && !f.module.captureSessionActive)
+            #expect(f.module.issue?.contains("屏幕录制权限") == true)
+        }
+        #expect(f.output.requests.count == 1)
+        await f.close()
+    }
+
     @Test func passiveRevocationDuringCountdownWithdrawsUnexposedWork() async throws {
         var granted = true, guides = 0
         let f = try CaptureFixture(hostPermission: { granted })
