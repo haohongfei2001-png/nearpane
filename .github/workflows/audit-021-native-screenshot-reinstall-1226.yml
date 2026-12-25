@@ -1,0 +1,74 @@
+name: Isolated native screenshot reinstall continuity
+on:
+  push:
+    branches: [audit/021-round13-full-1226]
+    paths: ['.github/workflows/audit-021-native-screenshot-reinstall-1226.yml']
+permissions:
+  contents: read
+jobs:
+  screenshot-reinstall:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      RUNNER_ENVIRONMENT: ${{ runner.environment }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: a84f01ccfa6ee862be29951e17e5906f07ec5ccc
+          persist-credentials: false
+      - name: Verify isolated exact test source and toolchain
+        run: |
+          set -eo pipefail
+          test "$RUNNER_ENVIRONMENT" = "github-hosted"
+          test "$(git rev-parse HEAD)" = "a84f01ccfa6ee862be29951e17e5906f07ec5ccc"
+          test "$(git hash-object Sources/NearpaneHost/SettingsModuleLifecycleAcceptance.swift)" = "1d265f7ddc61132c5122b96c27af4ecbd37b82cf"
+          mkdir -p build/isolated-reinstall
+          git rev-parse HEAD | tee build/isolated-reinstall/source.txt
+          sw_vers | tee build/isolated-reinstall/macos.txt
+          xcodebuild -version | tee build/isolated-reinstall/xcode.txt
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-a84f01ccfa6ee862be29951e17e5906f07ec5ccc
+          restore-keys: |
+            stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-
+            public000-v1-${{ runner.os }}-${{ runner.arch }}-
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build only the isolated DEBUG host with the new native acceptance
+        run: |
+          set -eo pipefail
+          bash scripts/build-app.sh debug 2>&1 | tee build/isolated-reinstall/build.log
+          python3 scripts/verify-packages.py build/debug/Nearpane.app > build/isolated-reinstall/package.json
+      - name: Exercise actual screenshot removal and offline reinstall preservation
+        timeout-minutes: 5
+        run: |
+          set -eo pipefail
+          python3 -B scripts/acceptance/stable-settings/run.py build/debug/Nearpane.app
+          python3 - <<'PY'
+          import json, pathlib
+          evidence = pathlib.Path('build/stable-settings-evidence')
+          report = json.loads((evidence/'runner-receipt.json').read_text())
+          assert report['sourceCommit'] == 'a84f01ccfa6ee862be29951e17e5906f07ec5ccc'
+          assert report['status'] == 'PASS'
+          native = json.loads((evidence/'native/native-settings-receipt.json').read_text())
+          assert native['status'] == 'PASS'
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Nearpane-isolated-screenshot-reinstall-${{ github.run_id }}
+          path: |
+            build/isolated-reinstall
+            build/stable-settings-evidence
+          retention-days: 7
+          if-no-files-found: warn
