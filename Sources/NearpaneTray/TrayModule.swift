@@ -445,10 +445,10 @@ public final class TrayModule: HostModule {
         var failureContext = CaptureDiagnosticContext.source
         do {
             let paused = try await owner.store.capturePaused()
+            guard self.owner === owner, collection == nil, collectionAttempt == ticket else { return }
             guard !paused || (productAttachments && restoring == nil) else {
                 reportCollectionIssue("截图收录已暂停。选择当前系统截图目录即可继续；已有截图保留。"); return
             }
-            guard self.owner === owner, collection == nil, collectionAttempt == ticket else { return }
             let currentSource: URL
             do { currentSource = try await provider.currentDirectory() }
             catch { throw CaptureFolderFailure.unreadableSystemLocation }
@@ -689,15 +689,21 @@ public final class TrayModule: HostModule {
             menuOrder = TrayCapture.menuCases
             // No target discovery, external observation, capture or upload on opening a library.
             await refresh()
-            if epoch == entry {
-                await restoreCollection(in: value)
-                if productAttachments {
-                    browserActivation = activationNotifications.addObserver(
-                        forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
-                        Task { @MainActor in self?.prepareAttachments(invalidate: true) }
+            guard active, epoch == entry, owner === value else { return }
+            await restoreCollection(in: value)
+            // Restoring a saved folder can suspend on the system location or
+            // database. Disconnect may already have retired this lifetime.
+            // Never install an observer after its owning connection has closed.
+            guard active, epoch == entry, owner === value else { return }
+            if productAttachments {
+                browserActivation = activationNotifications.addObserver(
+                    forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self, weak value] _ in
+                    Task { @MainActor [weak self, weak value] in
+                        guard let self, let value, active, epoch == entry, owner === value else { return }
+                        prepareAttachments(invalidate: true)
                     }
-                    prepareAttachments()
                 }
+                prepareAttachments()
             }
         } catch { if epoch == entry { generalIssue = (error as? LibraryError)?.localizedDescription ?? "无法连接此资料库。原文件已保留。" } }
     }
