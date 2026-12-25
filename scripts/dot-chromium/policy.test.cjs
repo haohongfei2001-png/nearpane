@@ -393,6 +393,41 @@ test('a late native hide on the visible reopened board cannot revoke the new gra
   assert.equal(calls.includes('closed'), false)
 })
 
+test('a visible hide notification rechecks native visibility once without touching a visible document', async () => {
+  for (const settles of ['visible','hidden','second-hide']) {
+    const {run,calls} = powerFixture(true)
+    run("root.resumeURL = 'https://chatgpt.com/dots/thread-123'")
+    const epoch = run('voiceEpoch')
+    run('nativeHidden(); nativeHidden()')
+    assert.equal(run('visibilityCheckPending && root === pageStub && micAllowed && !muted'), true)
+    assert.equal(run('voiceEpoch'), epoch)
+    assert.deepEqual(calls, [])
+    if (settles !== 'visible') run('visible = false')
+    if (settles === 'second-hide') {
+      run('nativeHidden()') // the genuine event arrives before the scheduled read
+      assert.equal(run('root'), undefined)
+      assert.equal(run('micAllowed'), false)
+      assert.equal(calls.filter(x => x === 'storage').length, 1)
+    }
+    await turn()
+    assert.equal(run('visibilityCheckPending'), false)
+    if (settles === 'visible') {
+      assert.equal(run('root === pageStub && micAllowed && !muted && !controlsParked'), true)
+      assert.equal(run('voiceEpoch'), epoch)
+      assert.deepEqual(calls, [])
+    } else {
+      assert.equal(run('root'), undefined)
+      assert.equal(run('micAllowed'), false)
+      assert.equal(run('muted && controlsParked'), true)
+      assert.equal(run('returnConversation'), 'https://chatgpt.com/dots/thread-123')
+      assert.equal(run('voiceEpoch'), epoch + 1)
+      assert.equal(calls.filter(x => x === 'closed').length, 1)
+      assert.equal(calls.filter(x => x === 'storage').length, 1)
+      assert.equal(calls.filter(x => x === 'cookies').length, 1)
+    }
+  }
+})
+
 test('actual native invisibility closes granted content once and explicit hide always revokes before native observation', () => {
   for (const explicit of [false,true]) {
     const {run,calls} = powerFixture(true)
