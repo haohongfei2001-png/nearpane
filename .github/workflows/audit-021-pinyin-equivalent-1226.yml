@@ -110,7 +110,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: add31022b59a853d90a550b048e695474d8bea1b
+          ref: a8cf6acb290f8c142ceb53e70d9d0d3f72840498
           path: equivalent-probe
           sparse-checkout: scripts/acceptance
           persist-credentials: false
@@ -119,8 +119,8 @@ jobs:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           test "$(git -C cross-app-probe rev-parse HEAD)" = "0de5e97566966dfb9c09c1ec325e10226758b2e0"
-          test "$(git -C equivalent-probe rev-parse HEAD)" = "add31022b59a853d90a550b048e695474d8bea1b"
-          test "$(git hash-object equivalent-probe/scripts/acceptance/pinyin-equivalent-control.py)" = "387c1b04496a5ed000fd58f95977be43241153cb"
+          test "$(git -C equivalent-probe rev-parse HEAD)" = "a8cf6acb290f8c142ceb53e70d9d0d3f72840498"
+          test "$(git hash-object equivalent-probe/scripts/acceptance/pinyin-equivalent-control.py)" = "aaa1c13f0cbc182c2aeccbf7c695d527d55802af"
           python3 -B equivalent-probe/scripts/acceptance/pinyin-equivalent-control.py --pinned-audit audit --pinned-cross-app cross-app-probe/scripts/acceptance/pinyin-cross-app.py --failed-receipt-dir "$RUNNER_TEMP/original-fail" --app "$APP" --output "$OUT/equivalent"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
