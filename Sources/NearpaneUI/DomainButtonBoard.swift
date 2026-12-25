@@ -280,6 +280,7 @@ private struct DomainButtons: View {
             DotBoardKey(host: host, edge: edge, modules: modules, selection: selection) {
                 host.usage.used(.dot)
                 recoveryID = nil
+                if selection.activeModuleID == BuiltinCatalog.screenshots { modules?.retireScreenshotBoardPresentation() }
                 NotebookTextEditor.finishSidebarEditing()
             }
         }
@@ -293,6 +294,9 @@ private struct DomainButtons: View {
                                 selected: selection.activeModuleID == manifest.id && !needsRecovery) {
             recoveryID = nil
             NotebookTextEditor.finishSidebarEditing()
+            if manifest.id != BuiltinCatalog.screenshots && selection.activeModuleID == BuiltinCatalog.screenshots {
+                modules?.retireScreenshotBoardPresentation()
+            }
             #if canImport(NearpaneTray)
             if manifest.id != BuiltinCatalog.screenshots { modules?.tray.endBoardCapture() }
             #endif
@@ -313,6 +317,7 @@ private struct DomainButtons: View {
             if manifest.id == BuiltinCatalog.screenshots {
                 #if canImport(NearpaneTray)
                 if let tray = modules?.tray, tray.builtInCaptureDisabled || tray.captureSettingsUnavailable {
+                    if selection.activeModuleID == manifest.id { modules?.retireScreenshotBoardPresentation() }
                     selection.toggle(manifest.id, favoriteIDs: directIDs)
                     selection.collapseOverflow()
                     return
@@ -336,6 +341,7 @@ private struct DomainButtons: View {
         BoardKeyButton(id: overflow ? "overflow-close" : "more") {
             recoveryID = nil
             NotebookTextEditor.finishSidebarEditing()
+            if selection.activeModuleID == BuiltinCatalog.screenshots { modules?.retireScreenshotBoardPresentation() }
             #if canImport(NearpaneTray)
             modules?.tray.endBoardCapture()
             #endif

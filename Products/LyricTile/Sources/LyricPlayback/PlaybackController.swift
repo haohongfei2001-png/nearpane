@@ -435,8 +435,15 @@ public actor PlaybackController {
         let wall = Date(); let now = PlaybackClock.now()
         guard var value = payload.observation(process: process, mediaStart: mediaStart, isCurrent: isCurrent, now: now, wallNow: wall) else { return nil }
         var continuity = remoteClocks[process.player] ?? RemoteClockContinuity()
+        if let previous = observations[process.player],
+           previous.process != value.process || previous.mediaPID != value.mediaPID ||
+           previous.mediaProcessStart != value.mediaProcessStart ||
+           PlaybackSelectionTracker.hasConflictingRecordingMetadata(previous, value) {
+            continuity.resetPlaybackState(newRecording: true)
+        }
         if !continuity.accepts(sourceTimestampMicros: payload.fields["timestampEpochMicros"]?.integer,
-                               state: value.state, now: now, wall: wall) {
+                               state: value.state, now: now, wall: wall,
+                               confirmedNonPlayingAnchor: !value.clockNeedsReanchor) {
             value.positionMS = nil; value.quality = .unavailable; value.expectedErrorMS = nil
             value.capabilities.canSeek = false; value.clockNeedsReanchor = true
         }

@@ -222,6 +222,37 @@ struct ProductPermissionsTests {
         #expect(permissions.state(for: .screenCapture) == .denied)
     }
 
+    @Test func failedPermissionSettingsOpenDoesNotArmButSuccessAndEarlierHandoffArePreserved() async {
+        var succeeds = false, opens = 0, requests = 0
+        let permissions = ProductPermissions(read: { _ in .denied },
+            request: { _ in requests += 1 }, openResult: { _ in opens += 1; return succeeds })
+        permissions.start(presentAutomaticGuidance: false) { [capture] }
+        defer { permissions.stop() }
+        await settled(permissions)
+        var changes: [Bool] = []
+        permissions.settingsHandoffChanged = { changes.append($0) }
+        // Both the retry action and the exact settings row must honor the
+        // failed native open. Simulate a later unrelated Settings visit.
+        await permissions.authorize(.screenCapture)
+        permissions.observeSettingsHandoff(.settings)
+        permissions.openSystemSettings(for: .screenCapture)
+        permissions.observeSettingsHandoff(.settings)
+        #expect(opens == 2 && requests == 0 && changes.isEmpty && !permissions.yieldsSidebarToSettings)
+        succeeds = true
+        await permissions.authorize(.screenCapture)
+        permissions.observeSettingsHandoff(.settings)
+        permissions.observeSettingsHandoff(.transient)
+        #expect(opens == 3 && permissions.yieldsSidebarToSettings && changes == [true])
+        succeeds = false
+        permissions.openSystemSettings(for: .screenCapture)
+        permissions.observeSettingsHandoff(.transient)
+        #expect(opens == 4 && permissions.yieldsSidebarToSettings && changes == [true])
+        permissions.observeSettingsHandoff(.regularApplication)
+        permissions.observeSettingsHandoff(.settings)
+        #expect(changes == [true, false] && !permissions.yieldsSidebarToSettings)
+        #expect(permissions.state(for: .screenCapture) == .denied && requests == 0)
+    }
+
     @Test func stoppedAutomationTargetNeverOffersAnUnrelatedSystemSettingsAction() async {
         let requirement = ProductPermissionRequirement(browser, title: "Chrome", purpose: "附加文件")
         var state = ProductPermissionState.targetNotRunning
@@ -654,6 +685,107 @@ struct ProductPermissionsTests {
         permissions.guide(.screenCapture)
         for _ in 0..<100 where !permissions.isGuidancePresented { await Task.yield() }
         #expect(opened == 1 && permissions.isGuidancePresented)
+    }
+
+    @Test(arguments: [false, true])
+    func leavingScreenshotBoardRetiresOnlyPendingCameraOrAttachmentGuide(attachment: Bool) async throws {
+        let target = attachment ? ProductPermissionRequirement(browser, title: "Chrome", purpose: "附加文件",
+            modules: [BuiltinCatalog.screenshots]) : capture
+        var pause = false, opens = 0, requests = 0
+        var state: ProductPermissionState = attachment ? .notRequested : .notGranted
+        var resume: CheckedContinuation<Void, Never>?
+        var finishGrant: CheckedContinuation<Void, Never>?
+        let permissions = ProductPermissions(read: { _ in
+            if pause { pause = false; await withCheckedContinuation { resume = $0 } }
+            return state
+        }, request: { _ in
+            requests += 1
+            await withCheckedContinuation { finishGrant = $0 }
+            state = .granted
+        }, open: { _ in
+            Issue.record("No settings open expected for first grant")
+        })
+        permissions.openGuidance = { opens += 1 }
+        permissions.start(presentAutomaticGuidance: false) { [target] }
+        defer { permissions.stop() }
+        await permissions.refresh()
+        pause = true
+        permissions.guideScreenshotBoard(forAttachment: attachment)
+        for _ in 0..<100 where resume == nil { await Task.yield() }
+        let complete = try #require(resume)
+        permissions.retireScreenshotBoardGuidance()
+        complete.resume()
+        await permissions.refresh()
+        for _ in 0..<20 { await Task.yield() }
+        #expect(opens == 0 && !permissions.isGuidancePresented && requests == 0)
+        #expect(permissions.state(for: target.id) == state)
+        // A new explicit camera/attachment action remains useful. An already
+        // displayed guide and its explicitly handed-off OS grant are not
+        // withdrawn just because the source board is subsequently left.
+        permissions.guideScreenshotBoard(forAttachment: attachment)
+        for _ in 0..<100 where !permissions.isGuidancePresented { await Task.yield() }
+        try #require(permissions.isGuidancePresented)
+        #expect(opens == 1 && permissions.guidanceRequirements.map(\.id) == [target.id])
+        permissions.retireScreenshotBoardGuidance()
+        #expect(permissions.isGuidancePresented)
+        let authorized = Task { await permissions.authorize(target.id) }
+        for _ in 0..<100 where finishGrant == nil { await Task.yield() }
+        let completeGrant = try #require(finishGrant)
+        permissions.retireScreenshotBoardGuidance()
+        #expect(permissions.requesting.contains(target.id))
+        completeGrant.resume()
+        await authorized.value
+        #expect(requests == 1 && permissions.state(for: target.id) == .granted && !permissions.isGuidancePresented)
+    }
+
+    @Test func rapidScreenshotReentryWhileOldReadIsPendingAndIndependentGuideSurvive() async throws {
+        var pause = false, opens = 0
+        var resume: CheckedContinuation<Void, Never>?
+        let accessibility = ProductPermissionRequirement(.accessibility, title: "辅助功能", purpose: "窗口避让")
+        let permissions = ProductPermissions(read: { _ in
+            if pause { pause = false; await withCheckedContinuation { resume = $0 } }
+            return .notGranted
+        }, request: { _ in Issue.record("Read-only guidance must not authorize") }, open: { _ in })
+        permissions.openGuidance = { opens += 1 }
+        permissions.start(presentAutomaticGuidance: false) { [capture, accessibility] }
+        defer { permissions.stop() }
+        await settled(permissions)
+        pause = true
+        permissions.guideScreenshotBoard()
+        for _ in 0..<100 where resume == nil { await Task.yield() }
+        let complete = try #require(resume)
+        permissions.retireScreenshotBoardGuidance()
+        permissions.guide(.accessibility)
+        permissions.guideScreenshotBoard()
+        complete.resume()
+        await permissions.refresh()
+        for _ in 0..<100 where permissions.guidanceRequirements.count < 2 { await Task.yield() }
+        #expect(Set(permissions.guidanceRequirements.map(\.id)) == [.screenCapture, .accessibility])
+        #expect(permissions.isGuidancePresented && opens > 0)
+    }
+
+    @Test func leavingScreenshotBoardDoesNotRetireASeparatePendingAccessibilityGuide() async throws {
+        let accessibility = ProductPermissionRequirement(.accessibility, title: "辅助功能", purpose: "窗口避让")
+        var pause = false
+        var resume: CheckedContinuation<Void, Never>?
+        let permissions = ProductPermissions(read: { _ in
+            if pause { pause = false; await withCheckedContinuation { resume = $0 } }
+            return .notGranted
+        }, request: { _ in }, open: { _ in })
+        permissions.start(presentAutomaticGuidance: false) { [capture, accessibility] }
+        defer { permissions.stop() }
+        await settled(permissions)
+        pause = true
+        permissions.guideScreenshotBoard()
+        for _ in 0..<100 where resume == nil { await Task.yield() }
+        let complete = try #require(resume)
+        permissions.guide(.accessibility)
+        permissions.retireScreenshotBoardGuidance()
+        complete.resume()
+        await permissions.refresh()
+        for _ in 0..<100 where !permissions.isGuidancePresented { await Task.yield() }
+        #expect(permissions.guidanceRequirements.map(\.id) == [.accessibility])
+        #expect(permissions.isGuidancePresented)
     }
 
     @Test func closingDuringInitialReadDoesNotReopenForANewBrowserUntilRequested() async throws {

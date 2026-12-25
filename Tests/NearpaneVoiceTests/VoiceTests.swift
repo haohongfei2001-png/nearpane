@@ -714,4 +714,69 @@ extension VoiceTests {
         #expect(events.suffix(2) == ["userPause","captureState"])
         module.stop(); await module.waitForTransition()
     }
+
+    @Test func freshVoiceStartupDoesNotPerformSQLiteOpenInline() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let database = dir.appendingPathComponent("Saytile.sqlite")
+        let module = VoiceModule(directory: dir, requireExistingPermissions: true)
+        try module.start()
+        // This assertion runs before yielding the UI actor. Previously
+        // SQLite had already created and migrated the database at this point.
+        #expect(!FileManager.default.fileExists(atPath: database.path))
+        #expect(module.active)
+        await module.waitForTransition()
+        #expect(module.active && module.issue == nil)
+        #expect(FileManager.default.fileExists(atPath: database.path))
+        let recordings = try await module.withPanelRead { try await $0.listRecordings() }
+        #expect(recordings.isEmpty)
+        #expect(!module.isListening)
+        module.stop()
+        await module.waitForTransition()
+    }
+
+    @Test func retiringAnInFlightVoiceOpenClosesItsStoreBeforeRestart() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let seed = try SaytileStore(directory: dir)
+        let row = try await seed.createRecording()
+        try await seed.finishRecording(id: row.id)
+        try await seed.saveDraft(recordingID: row.id, text: "保留的资料")
+        try await seed.close()
+        var opens = 0
+        let entered = AsyncStream<Void>.makeStream()
+        let release = AsyncStream<Void>.makeStream()
+        let module = VoiceModule(openStore: {
+            opens += 1
+            let opened = try SaytileStore(directory: dir)
+            if opens == 1 {
+                entered.continuation.yield()
+                for await _ in release.stream { break }
+            }
+            return opened
+        }, makeInput: { _, update in
+            Issue.record("Opening and retiring a store must not start audio")
+            return ScriptedInput(update)
+        })
+        try module.start()
+        var gate = entered.stream.makeAsyncIterator()
+        _ = await gate.next()
+        module.stop()
+        try module.start()
+        #expect(opens == 1)
+        release.continuation.yield()
+        release.continuation.finish()
+        entered.continuation.finish()
+        await module.waitForTransition()
+        #expect(opens == 2)
+        #expect(module.active && module.issue == nil)
+        let savedDraft = try await module.withPanelRead { try await $0.loadDraft(recordingID: row.id) }
+        #expect(savedDraft == "保留的资料")
+        module.stop()
+        await module.waitForTransition()
+        let again = try SaytileStore(directory: dir)
+        #expect(try await again.loadDraft(recordingID: row.id) == "保留的资料")
+        try await again.close()
+    }
+
 }

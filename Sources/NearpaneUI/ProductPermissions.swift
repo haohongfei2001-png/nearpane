@@ -157,7 +157,7 @@ public final class ProductPermissions {
 
     @ObservationIgnored private let read: @MainActor (ProductPermission) async -> ProductPermissionState
     @ObservationIgnored private let requestAccess: @MainActor (ProductPermission) async -> Void
-    @ObservationIgnored private let openSettings: @MainActor (ProductPermission) -> Void
+    @ObservationIgnored private let openSettings: @MainActor (ProductPermission) -> Bool
     @ObservationIgnored private let isApplicationInstalled: @MainActor (String) -> Bool
     @ObservationIgnored private let launchApplication: @MainActor (String) async -> Bool
     @ObservationIgnored private let initialGuideWasShown: () -> Bool
@@ -171,6 +171,7 @@ public final class ProductPermissions {
     @ObservationIgnored private var refreshAgain = false
     @ObservationIgnored private var generation: UInt64 = 0
     @ObservationIgnored private var guidanceGeneration: UInt64 = 0
+    @ObservationIgnored private var screenshotBoardIntent = UUID()
     @ObservationIgnored private var lifecycle = UUID()
     private var requested = Set<ProductPermission>()
     private var guidanceKeys = Set<ProductPermission>()
@@ -181,12 +182,29 @@ public final class ProductPermissions {
 
     public convenience init() {
         let key = "nearpane.initial-permission-guide.v1"
-        self.init(read: Self.systemState, request: Self.requestSystemAccess, open: Self.systemSettings,
+        self.init(read: Self.systemState, request: Self.requestSystemAccess, openResult: Self.systemSettings,
             initialGuideWasShown: { UserDefaults.standard.bool(forKey: key) },
             markInitialGuideShown: { UserDefaults.standard.set(true, forKey: key) })
     }
 
     init(read: @escaping @MainActor (ProductPermission) async -> ProductPermissionState,
+         request: @escaping @MainActor (ProductPermission) async -> Void,
+         openResult: @escaping @MainActor (ProductPermission) -> Bool,
+         initialGuideWasShown: @escaping () -> Bool = { true },
+         markInitialGuideShown: @escaping () -> Void = {},
+         isApplicationInstalled: @escaping @MainActor (String) -> Bool = {
+             NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil
+         },
+         launchApplication: @escaping @MainActor (String) async -> Bool = ProductPermissions.launchTargetApplication) {
+        self.read = read; requestAccess = request; openSettings = openResult
+        self.initialGuideWasShown = initialGuideWasShown; self.markInitialGuideShown = markInitialGuideShown
+        self.isApplicationInstalled = isApplicationInstalled; self.launchApplication = launchApplication
+    }
+
+    // Older injected/native-fixture callbacks represent a successful launch
+    // without touching the OS. Keep that existing seam while the production
+    // path and failure regressions use the actual open result.
+    convenience init(read: @escaping @MainActor (ProductPermission) async -> ProductPermissionState,
          request: @escaping @MainActor (ProductPermission) async -> Void,
          open: @escaping @MainActor (ProductPermission) -> Void,
          initialGuideWasShown: @escaping () -> Bool = { true },
@@ -195,9 +213,9 @@ public final class ProductPermissions {
              NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil
          },
          launchApplication: @escaping @MainActor (String) async -> Bool = ProductPermissions.launchTargetApplication) {
-        self.read = read; requestAccess = request; openSettings = open
-        self.initialGuideWasShown = initialGuideWasShown; self.markInitialGuideShown = markInitialGuideShown
-        self.isApplicationInstalled = isApplicationInstalled; self.launchApplication = launchApplication
+        self.init(read: read, request: request, openResult: { permission in open(permission); return true },
+                  initialGuideWasShown: initialGuideWasShown, markInitialGuideShown: markInitialGuideShown,
+                  isApplicationInstalled: isApplicationInstalled, launchApplication: launchApplication)
     }
 
     public func state(for permission: ProductPermission) -> ProductPermissionState {
@@ -326,6 +344,33 @@ public final class ProductPermissions {
             presentMissing(in: [permission])
         }
     }
+
+    /// A physical screenshot/attachment board action owns only its pending
+    /// guide. Switching tools before a suspended TCC read returns must not
+    /// reopen the main window. A new camera press gets a fresh intent; an
+    /// authorization already presented or handed to macOS is not cancelled.
+    func guideScreenshotBoard(forAttachment: Bool = false) {
+        let intent = UUID()
+        screenshotBoardIntent = intent
+        let currentLifecycle = lifecycle, currentGuidance = guidanceGeneration
+        Task { @MainActor [weak self] in
+            guard let self, source != nil, lifecycle == currentLifecycle,
+                  guidanceGeneration == currentGuidance, screenshotBoardIntent == intent else { return }
+            await refresh()
+            guard lifecycle == currentLifecycle, guidanceGeneration == currentGuidance,
+                  screenshotBoardIntent == intent else { return }
+            presentMissing(in: requirements.filter {
+                $0.modules.contains(BuiltinCatalog.screenshots) &&
+                    $0.isAttachmentPermission == forAttachment &&
+                    (forAttachment || $0.id == .screenCapture)
+            }.map(\.id))
+        }
+    }
+
+    /// Only pending screenshot-board presentation is retired. The durable
+    /// live permission snapshot, other guides and an explicit native handoff
+    /// retain their existing lifetime.
+    func retireScreenshotBoardGuidance() { screenshotBoardIntent = UUID() }
 
     public func dismissGuidance() {
         guidanceGeneration &+= 1
@@ -460,14 +505,22 @@ public final class ProductPermissions {
               let requirement = actionableRequirement(permission) else { return }
         guard live.needsAuthorization else { await refresh(); return }
         let useSettings = live == .denied || requested.contains(permission)
-        requested.insert(permission)
-        authorizationRequirements[permission] = requirement
-        // The first native accessibility prompt can itself open Settings.
-        // Arm the handoff before presenting either permission action.
-        beginSettingsHandoff()
         if useSettings {
-            openSettings(permission)
+            // The actual open result owns the pending handoff. If the system
+            // refuses the URL, never hide our sidebar on a later unrelated
+            // visit to Settings, nor retire an already-live earlier handoff.
+            guard openRelatedSystemSettings({ openSettings(permission) }) else {
+                if lifecycle == currentLifecycle { await refresh() }
+                return
+            }
+            guard lifecycle == currentLifecycle else { return }
+            requested.insert(permission)
+            authorizationRequirements[permission] = requirement
         } else {
+            requested.insert(permission)
+            authorizationRequirements[permission] = requirement
+            // The first native accessibility prompt can itself open Settings.
+            beginSettingsHandoff()
             await requestAccess(permission)
         }
         guard lifecycle == currentLifecycle else { return }
@@ -479,10 +532,10 @@ public final class ProductPermissions {
         let state = state(for: permission)
         guard state != .targetNotRunning, state != .unavailable,
               let requirement = actionableRequirement(permission) else { return }
+        let currentLifecycle = lifecycle
+        guard openRelatedSystemSettings({ openSettings(permission) }), lifecycle == currentLifecycle else { return }
         requested.insert(permission)
         authorizationRequirements[permission] = requirement
-        beginSettingsHandoff()
-        openSettings(permission)
         observeAuthorizationChange()
     }
 
@@ -578,9 +631,9 @@ public final class ProductPermissions {
         }
     }
 
-    private static func systemSettings(_ permission: ProductPermission) {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?" + permission.settingsPane) {
-            NSWorkspace.shared.open(url)
-        }
+    private static func systemSettings(_ permission: ProductPermission) -> Bool {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?" + permission.settingsPane)
+        else { return false }
+        return NSWorkspace.shared.open(url)
     }
 }

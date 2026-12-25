@@ -247,9 +247,9 @@ public final class EmbeddedModules {
             #endif
         }
         #if canImport(NearpaneTray)
-        tray.screenCapturePermissionRequired = { [weak self] in self?.permissions.guide(.screenCapture) }
+        tray.screenCapturePermissionRequired = { [weak self] in self?.permissions.guideScreenshotBoard() }
         tray.attachmentPermissionRequired = { [weak self] in
-            self?.permissions.guide(moduleID: BuiltinCatalog.screenshots, forAttachment: true)
+            self?.permissions.guideScreenshotBoard(forAttachment: true)
         }
         #endif
         permissions.start(presentAutomaticGuidance: presentAutomaticGuidance) { [weak self, weak host] in
@@ -259,6 +259,16 @@ public final class EmbeddedModules {
     }
 
     public func stopPermissionGuidance() { permissions.stop() }
+
+    /// Explicitly leaving the camera board invalidates only its pending
+    /// presentation. A previously accepted permission/attachment operation
+    /// must still finish and be observed.
+    func retireScreenshotBoardPresentation() {
+        permissions.retireScreenshotBoardGuidance()
+        #if canImport(NearpaneTray)
+        tray.retireBoardFeedbackPresentation()
+        #endif
+    }
 
     /// Inspect only enabled modules. Never start an optional player to list it.
     public func permissionManagementRequirements(host: HostSession) -> [ProductPermissionRequirement] {
