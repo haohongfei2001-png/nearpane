@@ -2,7 +2,7 @@
 const { app, dialog, systemPreferences, BaseWindow, Menu, powerMonitor, screen, session, WebContentsView, ipcMain } = require('electron')
 const path = require('node:path')
 const readline = require('node:readline')
-const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, boardStyle, canDownload, voiceAllowed } = require('./policy.cjs')
+const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, boardStyle, canDownload, voiceAllowed, conversationReturnURL } = require('./policy.cjs')
 
 const inBoard = process.argv.includes('--nearpane-board')
 const home = 'https://chatgpt.com/dots'
@@ -68,7 +68,15 @@ const active = () => popup || root
 
 let voiceEpoch = 0, micAllowed = false, asking = false
 const interruptions = new Set()
-let pendingShow
+let pendingShow, returnConversation
+// A destroyed microphone document must never be reused. Recreate only the
+// conversation location, not its session cookies, form data or media grant.
+function restoreConversation() {
+  const destination = returnConversation || home
+  returnConversation = undefined
+  createPage()
+  loadHome(destination)
+}
 function isActiveChat(wc) {
   return !quitting && !interruptions.size && root && active() === root && root.painted && !root.login &&
     !root.paintingError && root.webContents === wc && !wc.isDestroyed() && panel.isVisible()
@@ -153,6 +161,7 @@ function concealed(hiding = false) {
   dismissChild(popup)
   releaseControls()
   const previous = root
+  returnConversation = previous.resumeURL || home
   root = undefined
   previous.clearDelay()
   panel.contentView.removeChildView(previous)
@@ -174,7 +183,7 @@ function observePower() {
     pendingShow = undefined
     if (request) show(request.frame)
     if (!panel.isVisible()) return
-    if (!root) { createPage(); loadHome() }
+    if (!root) restoreConversation()
     panelShown()
   }
   powerMonitor.on('suspend', () => pause('sleep'))
@@ -212,7 +221,7 @@ function show(frame) {
   if (quitting) return
   if (interruptions.size) { pendingShow = { frame }; return }
   const opening = !panel.isVisible()
-  if (!root) { createPage(); loadHome() }
+  if (!root) restoreConversation()
   if (frame) {
     if (sized) {
       const area = screen.getDisplayMatching(frame).workArea
@@ -382,12 +391,38 @@ function dismissChild(child) {
   render()
   focusPage()
 }
-function loadHome() {
+function loadHome(destination = home) {
   if (!root) return
   dismissChild(popup)
   message = ''
   root.stalled = ''
-  root.webContents.loadURL(home).catch(() => {})
+  root.webContents.loadURL(destination).catch(() => {})
+}
+let recovering = false
+async function recoverPage() {
+  if (!root || popup || recovering || quitting || interruptions.size || !panel.isVisible()) return
+  const page = root
+  const isRecovery = page.paintingError || page.stalled
+  if (!isRecovery) { loadHome(); return }
+  const destination = page.resumeURL || home
+  // An unresponsive renderer is not a dead renderer: it may still hold the
+  // user's unsent text and attachments. Do not inspect either. Confirm the
+  // destructive retry only in this exceptional state.
+  if (page.stalled && page.painted && page.resumeURL) {
+    const revision = actionRevision
+    recovering = true
+    let answer
+    try {
+      answer = await dialog.showMessageBox(panel, {
+        type: 'warning', buttons: ['重新载入', '取消'], defaultId: 1, cancelId: 1,
+        message: '重新载入此对话？',
+        detail: '未发送的文字和附件可能丢失。可以先取消，等待页面恢复后复制文字并保留附件原件。'
+      })
+    } catch { return } finally { recovering = false }
+    if (answer.response !== 0 || page !== root || popup || quitting || interruptions.size ||
+        !panel.isVisible() || !page.stalled || revision !== actionRevision) return
+  }
+  loadHome(destination)
 }
 function watchDownload(item, wc) {
   // Only a result flag belongs to the current document. Never retain a name,
@@ -589,6 +624,7 @@ function createPage(options = {}, child = false) {
       const u = new URL(url)
       page.stalled = ''
       page.host = u.hostname
+      page.resumeURL = conversationReturnURL(url, home)
       const wasLogin = page.login
       page.login = loginInfo(u)
       if (!sameDocument || page.login) page.downloads = {}
@@ -746,10 +782,10 @@ app.whenReady().then(() => {
     else if (action === 'revoke') {
       if (!micAllowed) return
       concealed()
-      if (!root && !quitting) { createPage(); loadHome() }
+      if (!root && !quitting) restoreConversation()
     } else if (micAllowed || action !== 'back') return
     else if (popup) dismissChild(popup)
-    else if (root) loadHome()
+    else if (root) void recoverPage()
   })
   observePower()
   screen.on('display-removed', refit)

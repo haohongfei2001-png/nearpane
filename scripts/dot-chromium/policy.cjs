@@ -84,6 +84,19 @@ exports.voiceAllowed = (page, permission, details, checkOrigin) => {
   } catch { return false }
 }
 
+// Returning to a conversation must not replay an authentication redirect,
+// a one-time query, or an unrelated website. The host keeps only the official
+// conversation path in memory, never a draft, credential or browser storage.
+exports.conversationReturnURL = (value, home) => {
+  try {
+    const u = new URL(value), base = new URL(home)
+    const route = base.pathname.replace(/\/$/, '')
+    if (u.origin !== base.origin || u.username || u.password ||
+        (u.pathname !== route && !u.pathname.startsWith(route + '/'))) return undefined
+    return new URL(u.pathname, base.origin).href
+  } catch { return undefined }
+}
+
 // Layout-only rules for the official conversation document. No access to
 // page data, no synthetic actions, no selectors based on localized labels.
 exports.boardStyle = (url, home) => {
