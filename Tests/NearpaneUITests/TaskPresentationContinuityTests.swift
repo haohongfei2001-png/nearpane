@@ -174,6 +174,69 @@ struct TaskPresentationContinuityTests {
         #expect(await notebook.finishSaving())
     }
 
+    @Test(arguments: [CGFloat(150), CGFloat(280)], [
+        "第一行\n第二行\n第三行\n第四行\n第五行\n第六行\n第七行\n第八行",
+        "检查中文材料和 emoji 👩🏽‍💻，以及 mixed English words 在狭窄宽度的换行是否自然。再检查末尾。\n\n"
+    ])
+    func compactTaskInitialViewportEndsOnACompleteNativeLine(width: CGFloat, body: String) async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let id = try #require(notebook.appendTaskBlock(body: body))
+        let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook)
+            .frame(width: width, height: 220).environment(\.accessibilityEnabled, true))
+        let window = makeWindow(size: CGSize(width: width, height: 220), title: "待办完整行")
+        defer { window.close() }
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        try await until(host, "native task editor has its final width and layout") {
+            guard let editor = self.taskEditor(id, in: host),
+                  let scroll = editor.enclosingScrollView else { return false }
+            return scroll.contentSize.width > 0 && scroll.contentSize.height > 28
+        }
+        let editor = try #require(taskEditor(id, in: host))
+        let scroll = try #require(editor.enclosingScrollView)
+        let manager = try #require(editor.layoutManager)
+        let container = try #require(editor.textContainer)
+        manager.ensureLayout(for: container)
+        let viewport = scroll.documentVisibleRect
+        let expected = SidebarNotebook.taskRowLayout(body, width: scroll.contentSize.width, isSidebar: true)
+        #expect(abs(viewport.height - expected.height) <= 1)
+        #expect(viewport.height <= 80)
+        #expect(viewport.minY < 1, "A newly mounted editor starts at the beginning")
+        var complete = 0
+        var clipped = 0
+        var beyond = 0
+        var firstHiddenTop: CGFloat?
+        manager.enumerateLineFragments(forGlyphRange: manager.glyphRange(for: container)) { rect, _, _, _, _ in
+            let line = rect.offsetBy(dx: editor.textContainerOrigin.x, dy: editor.textContainerOrigin.y)
+            if line.maxY <= viewport.maxY + 0.5 { complete += 1 }
+            else if line.minY < viewport.maxY - 0.5 { clipped += 1 }
+            else { beyond += 1; firstHiddenTop = firstHiddenTop ?? line.minY }
+        }
+        #expect(complete >= 2)
+        #expect(clipped == 0, "Never show a fragment of the next line in a newly mounted task")
+        #expect(expected.overflows == (beyond > 0 || manager.extraLineFragmentRect.maxY +
+            editor.textContainerOrigin.y > viewport.maxY + 0.5))
+        if let firstHiddenTop {
+            // A compact row must not needlessly discard a full line.
+            #expect(firstHiddenTop - viewport.maxY < 2)
+            let cue = "task-board-text-overflow-" + id.uuidString
+            #expect(node(cue, in: host) != nil)
+        }
+        // Native editing/navigation still accesses the last line. The task is
+        // not visually shortened by rewriting or splitting its stored text.
+        try #require(window.makeFirstResponder(editor))
+        let end = NSRange(location: (body as NSString).length, length: 0)
+        editor.setSelectedRange(end)
+        editor.scrollRangeToVisible(end)
+        #expect(editor.selectedRange() == end)
+        #expect(editor.string == body)
+        #expect(notebook.record(id)?.body == body)
+        #expect(await notebook.finishSaving())
+    }
+
     @Test(arguments: [CGFloat(180), CGFloat(280)], [false, true])
     func wheelOverALongTaskCanReachTheNextRow(width: CGFloat, precise: Bool) async throws {
         _ = NSApplication.shared

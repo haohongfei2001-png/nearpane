@@ -94,7 +94,7 @@ struct TaskAdditionFocusTests {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let notebook = SidebarNotebook(directory: directory)
-        let body = "把需要发送的材料全部检查一遍再提交最终版本"
+        let body = "请检查所有材料并提交最终的版本"
         let id = try #require(notebook.appendTaskBlock(body: body))
         let size = CGSize(width: 150, height: 210)
         let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook)
@@ -120,7 +120,7 @@ struct TaskAdditionFocusTests {
         let narrow = SidebarNotebook.taskRowLayout(body, width: 60, isSidebar: true)
         let wide = SidebarNotebook.taskRowLayout(body, width: 320, isSidebar: true)
         let full = SidebarNotebook.taskRowLayout(body, width: 60, isSidebar: false)
-        #expect(narrow.overflows && narrow.height == 80)
+        #expect(narrow.overflows && narrow.height <= 80 && narrow.height > 28)
         #expect(!wide.overflows && wide.height < narrow.height)
         #expect(!full.overflows && full.height > narrow.height)
         #expect(SidebarNotebook.taskRowLayout("", width: 60, isSidebar: true).height == 28)
