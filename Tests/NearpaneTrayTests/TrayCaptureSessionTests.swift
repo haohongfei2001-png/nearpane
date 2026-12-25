@@ -348,7 +348,10 @@ struct TrayCaptureSessionTests {
         #expect(output.requests.first?.target.rect == finalRect)
         #expect(output.requests.first?.target.quartzRect == CGRect(x: frame.minX + 20, y: 140, width: 140, height: 120))
         let alpha = try newlySelectedAlpha()
-        #expect(mode == .region ? alpha < 0.02 : alpha < 0.13)
+        // The region remains an input surface while its original pixels are
+        // being obtained. A fully transparent hole lets a second click fall
+        // through to another application instead of the active selector.
+        #expect(mode == .region ? (alpha >= 1.0 / 255 && alpha < 0.02) : alpha < 0.13)
         #expect(panel.isVisible && panel.alphaValue == 1 && controller.isActive)
         controller.cancel()
         #expect(!panel.isVisible && controller.selectionWindowIDs.isEmpty)
@@ -380,6 +383,59 @@ struct TrayCaptureSessionTests {
         #expect(target.quartzRect == CGRect(x: 0, y: 700, width: 100, height: 60))
         #expect(target.displays == [right])
         #expect(target.topology == [left, right])
+    }
+
+    @Test func initialSelectionIsPreparedBeforeOverlayOrderAndModeChangePublishesFinalTint() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-selection-transition-" + UUID().uuidString)
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let rect = CGRect(x: desktop.isNull ? 10_000 : desktop.maxX + 2048,
+                          y: desktop.isNull ? 10_000 : desktop.maxY + 2048, width: 160, height: 100)
+        let display = InteractiveScreenshotDisplay(id: 1, frame: rect, quartzFrame: rect, scale: 1)
+        let pointer = CGPoint(x: rect.midX, y: rect.midY)
+        let output = CaptureFixtureOutput(); output.excludesHostWindows = true
+        var visibleAtHit = [Bool]()
+        let controller = InteractiveScreenshotController(outputDirectory: root,
+            permission: CaptureFixturePermission(), capturer: output, displays: { [display] },
+            windows: { [.init(id: 41, ownerPID: 2026, rect: rect)] }, presentsPanels: true,
+            pointerLocation: {
+                visibleAtHit.append(NSApp.windows.contains {
+                    $0.frame == rect && $0.level == InteractiveScreenshotController.selectionWindowLevel && $0.isVisible
+                })
+                return pointer
+            })
+        controller.start(mode: .window)
+        defer { controller.cancel(); try? FileManager.default.removeItem(at: root) }
+        #expect(visibleAtHit.first == false)
+        let number = try #require(controller.selectionWindowIDs.first)
+        let panel = try #require(NSApp.windows.first { $0.windowNumber == number })
+        let view = try #require(panel.contentView)
+        func centerAlpha() -> CGFloat? {
+            guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 160, pixelsHigh: 100,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32),
+                let pixels = bitmap.bitmapData else { return nil }
+            pixels.initialize(repeating: 0, count: bitmap.bytesPerRow * bitmap.pixelsHigh)
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            return bitmap.colorAt(x: 80, y: 50)?.alphaComponent
+        }
+        let windowTint = try #require(centerAlpha())
+        #expect(windowTint > 0.07 && windowTint < 0.13)
+        var transitions = [CGFloat]()
+        controller.onStateChange = { state in
+            if case .selecting = state, let alpha = centerAlpha() { transitions.append(alpha) }
+        }
+        controller.updateMode(.fullScreen)
+        // The state callback can synchronously resize the board; even at that
+        // boundary the overlay must already show the final target, not a blank
+        // or fully dimmed intermediate frame.
+        let fullTint = try #require(transitions.first)
+        #expect(fullTint >= 1.0 / 255 && fullTint <= 0.02)
+        #expect(panel.isVisible && controller.selectionWindowIDs == [number])
+        controller.updateMode(.window)
+        #expect(transitions.count == 2)
+        #expect(abs((try #require(transitions.last)) - windowTint) < 1.0 / 255)
+        #expect(controller.selectionWindowIDs == [number] && output.requests.isEmpty)
     }
 
     @Test func filteredCaptureKeepsSelectionVisibleAndRestoresStationaryPointerFeedback() async throws {
