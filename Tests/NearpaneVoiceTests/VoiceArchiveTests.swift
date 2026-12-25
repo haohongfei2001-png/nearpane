@@ -234,6 +234,58 @@ import Foundation
         try await reopened.close()
     }
 
+    @Test func archivePreviewFindsSavedTextPastSilentMembersAndShowsRealSearchContext() async throws {
+        let root = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            Issue.record("Browsing previews must not create a capture controller")
+            return ScriptedInput(changed)
+        })
+        try module.start(); await module.waitForTransition()
+        let midnight = Calendar.current.startOfDay(for: Date())
+        func append(_ second: Int, text: String) async throws -> UUID {
+            let row = try await store.createRecording(createdAt: midnight.addingTimeInterval(Double(second)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            if text.isEmpty {
+                try await store.finishRecording(id: row.id)
+                try await store.failRecognition(ticket: ticket, message: "合成失败")
+            } else {
+                _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+                try await store.finishRecording(id: row.id)
+            }
+            return row.id
+        }
+        // Force preview to cross the 64-member page without loading the whole
+        // archive. These are explicitly text-only synthetic failures.
+        for second in 100..<165 { _ = try await append(second, text: "") }
+        _ = try await append(165, text: "首句真实文字")
+        _ = try await append(166, text: String(repeating: "前文", count: 120) + "寻找目标" + "后文")
+        let edited = try await append(167, text: "仅旧修订的关键词")
+        _ = try await store.saveEdit(recordingID: edited, text: "当前已修订")
+        _ = try await append(300, text: "")
+        let all = try await module.archivePage(.latest, query: "")
+        try #require(all.rows.count == 2)
+        #expect(all.rows.first?.preview == "")
+        let paragraph = try #require(all.rows.last)
+        #expect(paragraph.preview == "首句真实文字")
+        #expect(!paragraph.matchedHistoricalText)
+        let found = try await module.archivePage(.latest, query: "寻找目标")
+        try #require(found.rows.count == 1)
+        let hit = try #require(found.rows.first)
+        #expect(hit.id == paragraph.id)
+        #expect(hit.preview.contains("寻找目标") && hit.preview.hasPrefix("…"))
+        #expect(hit.preview.count <= 182 && !hit.matchedHistoricalText)
+        let historical = try await module.archivePage(.latest, query: "仅旧修订的关键词")
+        try #require(historical.rows.count == 1)
+        #expect(historical.rows.first?.id == paragraph.id)
+        #expect(historical.rows.first?.preview == "首句真实文字")
+        #expect(historical.rows.first?.matchedHistoricalText == true)
+        #expect(historical.rows.first?.preview.contains("旧修订") == false)
+        #expect(module.capture == .paused)
+        module.stop(); await module.waitForTransition()
+    }
+
     @Test func archiveUsesNaturalParagraphsSearchesOldVersionsAndKeepsThePanelSeparate() async throws {
         let dir = VoiceTests().directory()
         defer { try? FileManager.default.removeItem(at: dir) }

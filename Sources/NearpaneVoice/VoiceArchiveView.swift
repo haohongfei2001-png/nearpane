@@ -8,6 +8,7 @@ private typealias ViewState<Value> = State<Value>
 struct VoiceArchiveRow: Identifiable {
     let paragraph: TimelineParagraph
     let preview: String
+    let matchedHistoricalText: Bool
     var id: Int64 { paragraph.id }
 
     // A recording keeps its original civil day and timezone when the Mac travels.
@@ -120,11 +121,61 @@ extension VoiceModule {
             var rows: [VoiceArchiveRow] = []
             for paragraph in page.paragraphs.reversed() {
                 try Task.checkCancellation()
-                let first = try await store.paragraphMembers(paragraphID: paragraph.id, limit: 1)
-                rows.append(.init(paragraph: paragraph, preview: first.entries.first?.recording.text ?? ""))
+                let preview = try await Self.archivePreview(paragraph, query: query, store: store)
+                rows.append(.init(paragraph: paragraph, preview: preview.text,
+                                  matchedHistoricalText: preview.historicalOnly))
             }
             return VoiceArchivePage(rows: rows, hasOlder: page.hasOlder, hasNewer: page.hasNewer, query: query)
         }
+    }
+
+    /// A natural paragraph may start with failed/silent recordings. Browsing
+    /// must show its first actual saved text; searching should show the current
+    /// match when possible, not an unrelated first recording or an old draft.
+    /// Page only the selected paragraph, and stop as soon as its preview is known.
+    private static func archivePreview(_ paragraph: TimelineParagraph, query: String,
+                                       store: SaytileStore) async throws -> (text: String, historicalOnly: Bool) {
+        var first: String?
+        var window = TimelineWindow.starting(at: paragraph.firstPosition)
+        // Most ordinary rows start with text: preserve the cheap one-member
+        // read before opening a wider page for audio-only leading fragments.
+        var limit = query.isEmpty ? 1 : 32
+        while true {
+            try Task.checkCancellation()
+            let page = try await store.paragraphMembers(paragraphID: paragraph.id, window, limit: limit)
+            for entry in page.entries {
+                try Task.checkCancellation()
+                let text = entry.recording.text
+                guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+                if first == nil {
+                    first = text
+                    if query.isEmpty { return (previewSnippet(text), false) }
+                }
+                if !query.isEmpty, let match = text.range(of: query, options: .caseInsensitive) {
+                    return (previewSnippet(text, match: match), false)
+                }
+            }
+            guard page.hasNewer, let last = page.entries.last, last.position < Int64.max else { break }
+            window = .starting(at: last.position + 1)
+            limit = 64
+        }
+        // The existing archive predicate also matches historical revisions and
+        // unsaved drafts. Keep current text truthful and distinguish that match.
+        return (first.map { previewSnippet($0) } ?? "", !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+
+    private static func previewSnippet(_ text: String, match: Range<String.Index>? = nil) -> String {
+        var start = text.startIndex
+        if let match {
+            start = text.index(match.lowerBound, offsetBy: -36, limitedBy: text.startIndex) ?? text.startIndex
+            if let lineBreak = text[start..<match.lowerBound].lastIndex(where: \.isNewline) {
+                start = text.index(after: lineBreak)
+            }
+        }
+        // The list uses three lines; bound the preview rather than rendering
+        // every character of an exceptionally long recording in a small row.
+        let end = text.index(start, offsetBy: 180, limitedBy: text.endIndex) ?? text.endIndex
+        return (start == text.startIndex ? "" : "…") + String(text[start..<end]) + (end == text.endIndex ? "" : "…")
     }
 
     func archiveMembers(of id: Int64, window: TimelineWindow, limit: Int = TimelinePage.capacity) async throws -> TimelinePage {
@@ -317,9 +368,15 @@ private struct VoiceArchiveBrowser: View {
                                             } else {
                                                 Color.clear.frame(width: 42, height: 1).accessibilityHidden(true)
                                             }
-                                            Text(item.preview.isEmpty ? "无转写文字" : item.preview)
-                                                .font(.system(size: 14)).lineSpacing(2)
-                                                .lineLimit(3).multilineTextAlignment(.leading)
+                                            VStack(alignment: .leading, spacing: 3) {
+                                                Text(item.preview.isEmpty ? "无转写文字" : item.preview)
+                                                    .font(.system(size: 14)).lineSpacing(2)
+                                                    .lineLimit(3).multilineTextAlignment(.leading)
+                                                if item.matchedHistoricalText {
+                                                    Text("匹配历史修订或草稿")
+                                                        .font(.caption).foregroundStyle(.secondary)
+                                                }
+                                            }
                                             Spacer(minLength: 4)
                                             if item.paragraph.isPinned {
                                                 Image(systemName: "star.fill").foregroundStyle(.tint).accessibilityLabel("已收藏")
