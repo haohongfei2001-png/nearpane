@@ -100,7 +100,8 @@ struct PlaybackSessionLifetimeTests {
     @Test func partialContradictoryMetadataClearsAnEstablishedSelectionEvenWithoutEnrichment() throws {
         var tracker = PlaybackSelectionTracker()
         let original = observation()
-        let first = try #require(tracker.update(original))
+        let firstValue = tracker.update(original)
+        let first = try #require(firstValue)
 
         var gap = observation(title: nil, id: nil)
         gap.artist = " Artist " // formatting alone is not a conflict
@@ -112,7 +113,8 @@ struct PlaybackSessionLifetimeTests {
         #expect(unmerged.title == nil && unmerged.platformID == nil)
         #expect(tracker.update(unmerged) == nil)
         #expect(tracker.update(gap) == nil)
-        let restarted = try #require(tracker.update(observation(title: "Another track", id: "track-two")))
+        let restartedValue = tracker.update(observation(title: "Another track", id: "track-two"))
+        let restarted = try #require(restartedValue)
         #expect(restarted.recording.title == "Another track")
         #expect(restarted.generation != first.generation)
     }
