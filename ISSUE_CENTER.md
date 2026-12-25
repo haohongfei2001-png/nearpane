@@ -89,7 +89,7 @@
 ### 0.0.21 第十一轮阅读、Dot 冷态和退出复验 · 2026-12-26
 
 - **歌词实际阅读连续性**：长句局部滚动沿用已有手动浏览，播放换句不抢当前长句，最后一次真实滚动重新使用原五秒返回逻辑；同一句回到当前词恢复局部跟随，明确 seek 成功才返回，新曲同 cue ID 不接收旧惯性。仓库新歌、恢复启用和清搜索按原跟随意图揭示当前句，保留已有搜索/手动阅读。新测试的 Swift 类型检查阻塞已仅拆表达式修正、未弱化；[实际原生专项](https://github.com/haohongfei2001-png/nearpane/actions/runs/51837394788) 18 项/4 套件通过，含 240×144 原生 Glyph 视图事件、五秒重置与真实 NSScrollView 同 ID 新文档定位；不等同真实在线歌词或外部物理鼠标。
-- **退出复验（NP-010-QUIT-UPDATE-BLOCK-001）**：[同一成功工程包](https://github.com/haohongfei2001-png/nearpane/actions/runs/51838581124) close-target 6 项实际通过；return 真实运行 4 项后 AX 几何与预期不一致而失败，两个场景均完成隔离进程正常退出和清理。保留失败证据，尚在查期望和当前 Stable 退出契约及恢复行为；不宣布旧 P0 全面关闭，不代表正式签名后继升级。
+- **退出复验（NP-010-QUIT-UPDATE-BLOCK-001）**：[同一成功工程包](https://github.com/haohongfei2001-png/nearpane/actions/runs/51838581124) close-target 6 项实际通过；return 真实运行 4 项后 AX 几何与预期不一致而失败，两个场景均完成隔离进程正常退出和清理。原实际回执表明退出前原生全屏已改变常规窗口位置，旧期待强制恢复此前避让宽度与现行宪章不回写第三方旧布局冲突（不能据此归因先前 resize）。保留原失败。仅修验收脚本 [56587354](https://github.com/haohongfei2001-png/nearpane/commit/56587354026f5fb170d7f72ce9c64a977d44653b)，旧版本断言未改，新增错误身份/临时几何变动/缺失原生返回事件/AX CG不匹配反例。 [原工程包精确复验](https://github.com/haohongfei2001-png/nearpane/actions/runs/51840139466) 6/6通过，未重签或改产品；原两窗真实退出前后完整 manifest及9条native事件逐值相同（含隐藏窗口），Host waitStatus0；唯一新原生 didExit 之后两次间隔536ms的独立AX/CG精确一致，28/29窗最终 [0,31,1024,674]/[70,101,954,514]，无人为几何恢复、旧journal或fixture mutation，cleanup完整。此实际隔离单屏两路线符合不回写旧位置的Stable契约；不宣布旧 P0 全面关闭，不代表真实混合屏或正式签名后继升级。
 - 真实 Electron 冷态和歌词阅读独立验证有效源已正常合入 [bece1aac](https://github.com/haohongfei2001-png/nearpane/commit/bece1aac8246b0413cedff84ab4f5edd9699daae)；官方账户、签名权限、其他已标记未验项继续追踪。
 
 ### 0.0.21 实机复查 · 2026-12-24
