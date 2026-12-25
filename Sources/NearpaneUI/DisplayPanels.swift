@@ -168,10 +168,10 @@ import NearpaneCore
               !withdrawingForTermination else { return }
         let timer = Timer(timeInterval: 0.35, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
-                guard let self, stageMonitor === timer, !suspended, !stopped,
-                      !withdrawingForTermination else { return }
-                pollSystemOwnership()
-                recheckExcludedSidebar()
+                guard let self, self.stageMonitor === timer, !self.suspended, !self.stopped,
+                      !self.withdrawingForTermination else { return }
+                self.pollSystemOwnership()
+                self.recheckExcludedSidebar()
             }
         }
         timer.tolerance = 0.08
