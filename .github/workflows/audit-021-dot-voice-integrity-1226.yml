@@ -1,0 +1,184 @@
+name: Isolated Dot and voice export integrity regression
+on:
+  push:
+    branches: [audit/021-round13-full-1226]
+    paths: ['.github/workflows/audit-021-dot-voice-integrity-1226.yml']
+permissions:
+  contents: read
+jobs:
+  voice-export:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4dbdd48105fc28c423a939ff1b39e9fbf23d3b3f
+          persist-credentials: false
+      - name: Verify immutable source and hosted executor
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          set -eo pipefail
+          test "$RUNNER_ENVIRONMENT" = "github-hosted"
+          test "$(git rev-parse HEAD)" = "4dbdd48105fc28c423a939ff1b39e9fbf23d3b3f"
+          test "$(git hash-object 'scripts/dot-chromium/main.cjs')" = "7e60d388669289be95e49f42b4222998a279da3a"
+          test "$(git hash-object 'scripts/dot-chromium/fixture.py')" = "6f12e67ec44b99df833dc3d6c85fa266daa88c5f"
+          test "$(git hash-object 'scripts/dot-chromium/policy.test.cjs')" = "e75b8c2a4c89a5721281fa4a5f7bfb4b3cb1510b"
+          test "$(git hash-object 'Sources/NearpaneVoice/VoiceParagraphExport.swift')" = "1ed6cc5d3c5e26b5d2ae826dc04a82bedacc6c17"
+          test "$(git hash-object 'Tests/NearpaneVoiceTests/VoiceParagraphExportTests.swift')" = "c9630bd3884cc72eabd23022eec263dfc722ce55"
+          sw_vers
+          xcodebuild -version
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-4dbdd48105fc28c423a939ff1b39e9fbf23d3b3f
+          restore-keys: |
+            stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-
+            public000-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Verify actual native voice export and backup fixture
+        run: |
+          set -eo pipefail
+          mkdir -p build/voice-export
+          bash scripts/test-native-appkit.sh --no-parallel --filter 'VoiceParagraphExportTests' 2>&1 | tee build/voice-export/tests.log
+          grep -Eq 'portableCopiesDiscloseRetainedUnfinishedTextAndKnownAudioLossWithoutDiscardingData.* passed' build/voice-export/tests.log
+          grep -Eq 'Test run with [1-9][0-9]* tests?.* passed' build/voice-export/tests.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Nearpane-voice-export-${{ github.run_id }}
+          path: build/voice-export
+          retention-days: 7
+          if-no-files-found: warn
+
+  dot-offline:
+    runs-on: macos-26
+    timeout-minutes: 24
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      DOT_TEST_LOCK: '0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4dbdd48105fc28c423a939ff1b39e9fbf23d3b3f
+          persist-credentials: false
+      - name: Verify immutable source and hosted executor
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          set -eo pipefail
+          test "$RUNNER_ENVIRONMENT" = "github-hosted"
+          test "$(git rev-parse HEAD)" = "4dbdd48105fc28c423a939ff1b39e9fbf23d3b3f"
+          test "$(git hash-object 'scripts/dot-chromium/main.cjs')" = "7e60d388669289be95e49f42b4222998a279da3a"
+          test "$(git hash-object 'scripts/dot-chromium/fixture.py')" = "6f12e67ec44b99df833dc3d6c85fa266daa88c5f"
+          test "$(git hash-object 'scripts/dot-chromium/policy.test.cjs')" = "e75b8c2a4c89a5721281fa4a5f7bfb4b3cb1510b"
+          test "$(git hash-object 'Sources/NearpaneVoice/VoiceParagraphExport.swift')" = "1ed6cc5d3c5e26b5d2ae826dc04a82bedacc6c17"
+          test "$(git hash-object 'Tests/NearpaneVoiceTests/VoiceParagraphExportTests.swift')" = "c9630bd3884cc72eabd23022eec263dfc722ce55"
+          sw_vers
+          xcodebuild -version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: scripts/dot-chromium/package-lock.json
+      - name: Verify all Dot policy tests including rejection controls
+        run: |
+          set -eo pipefail
+          mkdir -p build/dot-offline
+          node --test --test-reporter=tap scripts/dot-chromium/policy.test.cjs | tee build/dot-offline/policy.log
+          grep -qx '# pass 45' build/dot-offline/policy.log
+          grep -qx '# fail 0' build/dot-offline/policy.log
+          grep -qx '# skipped 0' build/dot-offline/policy.log
+      - name: Resolve pinned runtime cache key
+        id: runtime
+        run: |
+          python3 -B - <<'PY'
+          import os, sys
+          sys.path.insert(0, 'scripts')
+          from dot_bundle import VERSION
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print('version=' + VERSION, file=out)
+          PY
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: .build/dot/electron-v*-darwin-*.zip
+          key: dot-offline-runtime-${{ runner.os }}-${{ runner.arch }}-${{ steps.runtime.outputs.version }}
+      - name: Build isolated QA fixture once and record exact runtime
+        id: dot_fixture
+        timeout-minutes: 9
+        env:
+          NEARPANE_SIGN_IDENTITY: '-'
+          NEARPANE_CI_RUNNER: macos-26
+        run: |
+          set -eo pipefail
+          mkdir -p build/dot-offline
+          python3 -B scripts/dot-chromium/build.py --fixture 2>&1 | tee build/dot-offline/build.log
+          codesign --verify --deep --strict '.build/dot/qa/Nearpane Dot QA.app'
+          python3 -B - <<'PY'
+          import hashlib, json, os, plistlib, subprocess
+          from pathlib import Path
+          app = Path('.build/dot/qa/Nearpane Dot QA.app')
+          meta = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+          assert meta['CFBundleIdentifier'] == 'com.holdsnow.nearpane.dot-chromium.fixture'
+          def sha(path):
+              digest = hashlib.sha256()
+              with path.open('rb') as stream:
+                  for block in iter(lambda: stream.read(1024 * 1024), b''):
+                      digest.update(block)
+              return digest.hexdigest()
+          def output(*args):
+              return subprocess.check_output(args, text=True).strip()
+          evidence = {
+              'source_revision': output('git', 'rev-parse', 'HEAD'),
+              'runner_label': os.environ['NEARPANE_CI_RUNNER'],
+              'runner_arch': os.environ['RUNNER_ARCH'],
+              'macos': output('sw_vers'),
+              'bundle_id': meta['CFBundleIdentifier'],
+              'packaged_electron_version': meta['CFBundleVersion'],
+              'electron_executable_sha256': sha(app / 'Contents/MacOS/Electron'),
+              'fixture_asar_sha256': sha(app / 'Contents/Resources/app.asar'),
+              'scope': 'isolated loopback QA, ad hoc signature, no real account or device'
+          }
+          Path('build/dot-offline/fixture.json').write_text(json.dumps(evidence, indent=2) + '\n')
+          print(json.dumps(evidence, indent=2))
+          PY
+      - name: Actual Electron normal exit, host EOF and hung-host cleanup
+        if: ${{ !cancelled() && steps.dot_fixture.outcome == 'success' }}
+        timeout-minutes: 3
+        run: |
+          set -eo pipefail
+          python3 -B scripts/dot-chromium/fixture.py --lifecycle 2>&1 | tee build/dot-offline/lifecycle.log
+      - name: Actual Electron conversation, attachment and native collapse
+        if: ${{ !cancelled() && steps.dot_fixture.outcome == 'success' }}
+        timeout-minutes: 3
+        run: |
+          set -eo pipefail
+          python3 -B scripts/dot-chromium/fixture.py 2>&1 | tee build/dot-offline/collapse.log
+      - name: Actual Electron synthetic device and explicit permission revocation
+        if: ${{ !cancelled() && steps.dot_fixture.outcome == 'success' }}
+        timeout-minutes: 3
+        run: |
+          set -eo pipefail
+          python3 -B scripts/dot-chromium/fixture.py --device 2>&1 | tee build/dot-offline/revoke.log
+      - name: Actual Electron synthetic device, lock and sleep
+        if: ${{ !cancelled() && steps.dot_fixture.outcome == 'success' }}
+        timeout-minutes: 3
+        env:
+          DOT_TEST_LOCK: '1'
+        run: |
+          set -eo pipefail
+          python3 -B scripts/dot-chromium/fixture.py --device 2>&1 | tee build/dot-offline/lock.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Dot-offline-Electron-${{ runner.arch }}-${{ github.sha }}
+          path: build/dot-offline
+          retention-days: 7
+          if-no-files-found: warn
