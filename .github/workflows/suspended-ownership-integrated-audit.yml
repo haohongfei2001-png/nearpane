@@ -4,6 +4,7 @@ on:
     branches: [audit/021-suspended-ownership-integrated-1226]
     paths:
       - '.github/workflows/suspended-ownership-integrated-audit.yml'
+      - 'Sources/NearpaneUI/DisplayPanels.swift'
 permissions:
   contents: read
 concurrency:
