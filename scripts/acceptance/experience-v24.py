@@ -186,6 +186,30 @@ def validate_capture_continuity(receipt, revision):
     status = receipt.get("status")
     if receipt.get("sourceCommit") != revision:
         raise RuntimeError("Selector continuity source revision mismatch")
+    preflight = receipt.get("preflight")
+    if preflight is None:
+        # An early unavailable fixture may never reach preflight. A sampled
+        # or completed observation cannot bypass the bounded strict proof.
+        if status == "OBSERVED" or receipt.get("postedEvents", 0) or receipt.get("frames") or "source" in receipt:
+            raise RuntimeError("Selector continuity lacks its strict preflight witness")
+    else:
+        if not isinstance(preflight, dict):
+            raise RuntimeError("Malformed selector preflight witness")
+        attempts, wait = preflight.get("attempts"), preflight.get("waitMS")
+        consecutive, qualified = preflight.get("consecutiveStrictProofs"), preflight.get("qualified")
+        first, last = preflight.get("firstDenial"), preflight.get("lastDenial")
+        if (type(attempts) is not int or attempts < 1 or type(wait) not in (int, float)
+                or not math.isfinite(wait) or wait < 0 or type(consecutive) is not int
+                or not 0 <= consecutive <= min(2, attempts) or type(qualified) is not bool
+                or qualified != (consecutive == 2)
+                or not ((first is None and last is None) or all(
+                    isinstance(x, dict) and isinstance(x.get("reason"), str) and x["reason"]
+                    for x in (first, last)))):
+            raise RuntimeError("Invalid bounded strict selector preflight witness")
+        if not qualified and (status not in ("NOT_RUN", "FAIL")
+                              or receipt.get("postedEvents", 0) != 0 or receipt.get("dragEvents")
+                              or receipt.get("frames") or "source" in receipt):
+            raise RuntimeError("Unqualified selector preflight cannot authorize input or a stream")
     if status in ("NOT_RUN", "PARTIAL", "FAIL"):
         if not receipt.get("reason"):
             raise RuntimeError("Incomplete selector observation has no explanation")

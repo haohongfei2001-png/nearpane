@@ -18,6 +18,8 @@ def observed():
                         "windowID": 5, "ownerPID": 2, "pixelScale": 1, "screenROI": [0,0,200,128], "appKitFrame": "fixture",
                         "panelClass": "InteractiveScreenshotSelectionPanel", "viewClass": "InteractiveScreenshotSelectionView"},
              "hostedCover": {"level": 101, "windowID": 4}, "postedEvents": 25, "receivedEvents": 25,
+             "preflight": {"attempts": 4, "waitMS": 80, "qualified": True, "consecutiveStrictProofs": 2,
+                           "firstDenial": {"reason": "stack-proof-rejected"}, "lastDenial": {"reason": "stack-proof-rejected"}},
              "cancelConfirmed": True, "originalsUnchanged": True, "leftButtonReleased": True,
              "frameOverflow": False, "measurementEndTime": 100.95, "cancelRequestedTime": 101.0}
     frames, events = [], []
@@ -43,6 +45,24 @@ class SelectorReceiptTests(unittest.TestCase):
 
     def test_non_runs_keep_reason(self):
         self.assertEqual(validate(dict(status="NOT_RUN", sourceCommit=REVISION, reason="scope"), REVISION)["status"], "NOT_RUN")
+
+    def test_preflight_refuses_input_until_two_strict_proofs(self):
+        value = dict(status="NOT_RUN", sourceCommit=REVISION, reason="stack", postedEvents=0,
+                     frames=[], dragEvents=[], preflight=dict(attempts=120, waitMS=4001, qualified=False,
+                     consecutiveStrictProofs=0, firstDenial={"reason":"stack-proof-rejected"},
+                     lastDenial={"reason":"stack-proof-rejected"}))
+        self.assertEqual(validate(value, REVISION)["status"], "NOT_RUN")
+        for key, bad in [("postedEvents", 1), ("frames", [{}]), ("source", {})]:
+            with self.assertRaises(RuntimeError):
+                validate(dict(value, **{key: bad}), REVISION)
+        for alter in (lambda r:r.pop("preflight"),
+                      lambda r:r["preflight"].update(consecutiveStrictProofs=1),
+                      lambda r:r["preflight"].update(attempts=1),
+                      lambda r:r["preflight"].update(qualified=False),
+                      lambda r:r["preflight"].update(lastDenial=None)):
+            value = observed(); alter(value)
+            with self.assertRaises(RuntimeError):
+                validate(value, REVISION)
 
     def test_real_alpha_failure_is_not_coverage_failure(self):
         for alter in (lambda r:r["frames"][5].update(outside=[0]*4),

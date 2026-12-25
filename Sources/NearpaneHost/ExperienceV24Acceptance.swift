@@ -1478,15 +1478,69 @@ private final class SelectionContinuitySampler: NSObject, SCStreamOutput, @unche
             }
             let before = try await store.assets(includeUsed: true).map(\.id)
             let padded = maxRect.insetBy(dx: -2, dy: -2)
-            let result = await observeSelectionContinuity(tray: tray, roi: maxRect, main: main, proof: {
-                guard let pair = surfaceProof(padded),
-                      let panel = NSApp.windows.first(where: { $0.windowNumber == pair.overlay.id }),
+            func continuityProof() -> NSWindow? {
+                guard let pair = surfaceProof(padded) else { return nil }
+                guard let panel = NSApp.windows.first(where: { $0.windowNumber == pair.overlay.id }),
                       panel.isVisible, panel is NSPanel, !panel.isOpaque,
                       String(describing: type(of: panel)) == "InteractiveScreenshotSelectionPanel",
                       panel.contentView.map({ String(describing: type(of: $0)) }) == "InteractiveScreenshotSelectionView",
-                      panel.level == InteractiveScreenshotController.selectionWindowLevel else { return nil }
+                      panel.level == InteractiveScreenshotController.selectionWindowLevel else {
+                    surfaceDenial = ["reason": "unconfirmed-owned-selector-class-or-state"]
+                    return nil
+                }
                 return panel
-            })
+            }
+            // The target's orderFront/manifest may precede WindowServer
+            // publication. As in the six-region fixture, allow only a bounded
+            // wait for the original strict stack; never reorder or admit an
+            // unknown intersecting surface. Require two consecutive samples
+            // of the same real panel before opening any stream or drag.
+            let started = ProcessInfo.processInfo.systemUptime
+            let deadline = ContinuousClock.now.advanced(by: .seconds(4))
+            var attempts = 0, consecutive = 0
+            var firstDenial: [String: Any]? = nil, lastDenial: [String: Any]? = nil
+            var previous: (panel: NSWindow, frame: CGRect, scale: CGFloat)? = nil
+            let origin = CGPoint(x: maxRect.minX + 66, y: maxRect.minY + 42)
+            while ContinuousClock.now < deadline {
+                attempts += 1
+                var valid: NSWindow? = nil
+                if let panel = continuityProof() {
+                    if !CGPreflightScreenCaptureAccess() || !CGPreflightPostEventAccess() {
+                        surfaceDenial = ["reason": "existing-capture-or-input-permission-unavailable"]
+                    } else if CGEventSource.buttonState(.combinedSessionState, button: .left) {
+                        surfaceDenial = ["reason": "left-button-busy"]
+                    } else if !tray.captureSessionActive || tray.captureSelection != .region ||
+                              NSScreen.screens.count != 1 || panel.screen?.frame != main.frame {
+                        surfaceDenial = ["reason": "selector-or-single-display-state-changed"]
+                    } else if NSWindow.windowNumber(at: origin, belowWindowWithWindowNumber: 0) != panel.windowNumber {
+                        surfaceDenial = ["reason": "appkit-topmost-not-overlay"]
+                    } else { valid = panel }
+                }
+                if let panel = valid {
+                    if let previous, previous.panel === panel, previous.frame == panel.frame,
+                       previous.scale == panel.backingScaleFactor { consecutive += 1 }
+                    else { consecutive = 1 }
+                    previous = (panel, panel.frame, panel.backingScaleFactor)
+                    if consecutive == 2 { break }
+                } else {
+                    if firstDenial == nil { firstDenial = surfaceDenial }
+                    lastDenial = surfaceDenial; previous = nil; consecutive = 0
+                }
+                try await Task.sleep(for: .milliseconds(25))
+            }
+            let qualified = consecutive == 2
+            receipt["preflight"] = ["attempts": attempts,
+                "waitMS": (ProcessInfo.processInfo.systemUptime - started) * 1000,
+                "qualified": qualified, "consecutiveStrictProofs": consecutive,
+                "firstDenial": firstDenial as Any? ?? NSNull(),
+                "lastDenial": lastDenial as Any? ?? NSNull()]
+            let result: [String: Any]
+            if qualified {
+                result = await observeSelectionContinuity(tray: tray, roi: maxRect, main: main, proof: continuityProof)
+            } else {
+                result = ["status": "NOT_RUN", "postedEvents": 0, "dragEvents": [], "frames": [],
+                          "reason": "The original strictly owned selector/cover stack did not settle within the preflight bound."]
+            }
             for (key, value) in result { receipt[key] = value }
             posted = result["postedEvents"] as? Int ?? 0
             let after = try await store.assets(includeUsed: true).map(\.id)
