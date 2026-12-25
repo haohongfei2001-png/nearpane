@@ -388,6 +388,44 @@ async function requestSystemAudio() { return true }
       await ui("document.getElementById('return').click()")
       await check(() => !message && wc.getURL() === base+'/dots/slow', 'dismiss reloaded the page')
       console.log('PASS local attachment bytes, dismiss without navigation')
+      // Keep a real loopback transfer in flight while the user opens the
+      // login provider. Its result must not interrupt that form or disappear.
+      const popupFile = path.join(scratch, 'fixture-popup.txt')
+      let started, finished
+      const popupStarted = new Promise(resolve => { started = resolve })
+      const popupFinished = new Promise(resolve => { finished = resolve })
+      store.once('will-download', (event, item, owner) => {
+        if (owner !== wc || item.getSavePath() ||
+            item.getSaveDialogOptions()?.title !== '保存 dot 附件') {
+          event.preventDefault()
+          started(false)
+          return
+        }
+        item.setSavePath(popupFile)
+        item.once('done', (_, state) => finished(state))
+        started(true)
+      })
+      await wc.executeJavaScript(`(() => {
+        const a = document.createElement('a')
+        a.download = 'fixture-popup.txt'
+        a.href='/attachment-with-popup'
+        a.click()
+      })()`, true)
+      if (!await Promise.race([popupStarted,new Promise(r=>setTimeout(()=>r(false),3000))]))
+        throw Error('did not begin popup attachment')
+      await wc.executeJavaScript("void window.open('/auth/choice')", true)
+      await check(() => popup?.painted && popup.login, 'missing attachment login popup')
+      await popup.webContents.executeJavaScript("fetch('/finish-popup-attachment').then(r=>r.ok)")
+      if (await Promise.race([popupFinished,new Promise(r=>setTimeout(()=>r('timeout'),9000))]) !== 'completed' ||
+          require('node:fs').readFileSync(popupFile,'utf8') !== 'Nearpane popup 你好')
+        throw Error('popup transfer did not persist')
+      if (message || await localAction() !== '返回') throw Error('attachment feedback covered login form')
+      await ui("document.getElementById('return').click()")
+      await check(async () => !popup && root.webContents === wc &&
+        message === '附件已保存' && await localAction() === '知道了', 'attachment result lost on provider return')
+      await ui("document.getElementById('return').click()")
+      await check(() => !message && root.webContents === wc, 'attachment return reset conversation')
+      console.log('PASS actual local attachment completion waits for provider return')
       await hideBoard('attachment collapse')
       if (!wc.isAudioMuted()) throw Error('hidden web audio still playing')
       if (!inBoard || panel.isMovable() || panel.isResizable()) throw Error('not a board')
@@ -831,6 +869,7 @@ if __name__ == '__main__':
     outcome = threading.Event()
     status_ready = threading.Event()
     restored = threading.Event()
+    popup_attachment = threading.Event()
     results = []
     return_receipts = []
     class Page(BaseHTTPRequestHandler):
@@ -872,6 +911,23 @@ if __name__ == '__main__':
             elif self.path == '/restore':
                 restored.set()
                 body = 'ok'
+            elif self.path == '/finish-popup-attachment':
+                popup_attachment.set()
+                body = 'ok'
+            elif self.path == '/attachment-with-popup':
+                data = 'Nearpane popup 你好'.encode()
+                self.send_response(200)
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('Content-Type', 'application/octet-stream')
+                self.send_header('Content-Disposition', 'attachment; filename="fixture-popup.txt"')
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data[:1])
+                self.wfile.flush()
+                if popup_attachment.wait(timeout=12):
+                    self.wfile.write(data[1:])
+                self.close_connection = True
+                return
             elif self.path == '/attachment':
                 complete = restored.is_set()
                 data = 'Nearpane 你好'.encode() if complete else b'partial'

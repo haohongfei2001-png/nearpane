@@ -605,7 +605,9 @@ function downloadFixture() {
   context.pageStub.painted = true
   context.pageStub.downloads = {}
   context.record = value => seen.push(value)
-  run('render = () => record(message)')
+  run(`render = () => record(message); focusPage = () => {}
+    root.webContents.getBackgroundThrottling = () => true
+    root.webContents.setBackgroundThrottling = () => {}`)
   function start() {
     const item = new (require('node:events').EventEmitter)()
     context.item = item
@@ -615,7 +617,9 @@ function downloadFixture() {
   return { start, seen, timers, hide() { context.visible = false },
     show() { context.visible = true; run('panelShown()') },
     navigate() { context.pageStub.downloads = {} },
-    login() { context.pageStub.login = true } }
+    login() { context.pageStub.login = true },
+    openPopup() { run("popup = {clearDelay() {}, webContents: {isDestroyed:()=>false, close(){}}}") },
+    returnPopup() { run('dismissChild(popup)') } }
 }
 
 test('a hidden download reports on return once, with no timer or controls while hidden', () => {
@@ -847,4 +851,49 @@ test('lock and sleep retire only the status view and defer its rebuild until bot
   assert.equal(run('root'), context.pageStub)
   assert.equal(timers.size, 0)
   assert.deepEqual(calls, ['storage', 'cookies', 'controls closed'])
+})
+
+test('an attachment result waits behind a login popup and returns to its original conversation once', () => {
+  for (const [state, expected] of [['completed', '附件已保存'], ['interrupted', '附件下载中断，请重新下载。']]) {
+    const f = downloadFixture()
+    const file = f.start()
+    f.openPopup()
+    file.emit('done', null, state)
+    assert.deepEqual(f.seen, [])
+    assert.equal(f.timers.size, 0)
+    f.returnPopup()
+    assert.deepEqual(f.seen, ['', expected])
+    assert.equal(f.timers.size, 1)
+    f.show()
+    f.returnPopup()
+    assert.deepEqual(f.seen, ['', expected])
+  }
+})
+
+test('a download completed behind a popup does not outlive its original document', () => {
+  for (const end of ['navigate','login']) {
+    for (const timing of ['before','after']) {
+      const f = downloadFixture(), file = f.start()
+      f.openPopup()
+      if (timing === 'before') f[end]()
+      file.emit('done', null, 'completed')
+      if (timing === 'after') f[end]()
+      f.returnPopup()
+      assert.deepEqual(f.seen, [''])
+      assert.equal(f.timers.size, 0)
+    }
+  }
+})
+
+test('a provider return while collapsed defers attachment feedback until the board is shown', () => {
+  const f = downloadFixture(), file = f.start()
+  f.openPopup()
+  f.hide()
+  file.emit('done', null, 'completed')
+  f.returnPopup()
+  assert.deepEqual(f.seen, [''])
+  assert.equal(f.timers.size, 0)
+  f.show()
+  f.show()
+  assert.deepEqual(f.seen, ['', '附件已保存'])
 })

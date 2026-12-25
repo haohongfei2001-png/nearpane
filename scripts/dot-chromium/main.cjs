@@ -175,7 +175,7 @@ function concealed(hiding = false) {
   // Muting playback does not end recording. Tear down an authorized
   // document, keeping the persistent website partition and the host intact.
   if (!revokeVoice() || quitting || !root) return
-  dismissChild(popup)
+  dismissChild(popup, false)
   releaseControls()
   const previous = root
   returnConversation = previous.resumeURL || home
@@ -430,7 +430,7 @@ function resumeOpener(pending) {
     root.webContents.setBackgroundThrottling(throttle)
   }
 }
-function dismissChild(child) {
+function dismissChild(child, returning = true) {
   if (quitting || !child || child !== popup) return
   popup = undefined
   editRevision++
@@ -442,10 +442,11 @@ function dismissChild(child) {
   message = ''
   render()
   focusPage()
+  if (returning) showDownloadResult()
 }
 function loadHome(destination = home) {
   if (!root) return
-  dismissChild(popup)
+  dismissChild(popup, false)
   message = ''
   root.stalled = ''
   // Preserve an explicitly requested conversation even if Chromium fails
@@ -497,7 +498,7 @@ function watchDownload(item, wc) {
   })
   item.once('done', (_, state) => {
     finished = true
-    if (quitting || !root || active() !== root || root.webContents !== wc ||
+    if (quitting || !root || root.webContents !== wc ||
         wc.isDestroyed() || root.login || root.downloads !== document) return
     if (interrupted || state === 'interrupted') document.pending = 'interrupted'
     else if (state === 'completed') document.pending ||= 'completed'
