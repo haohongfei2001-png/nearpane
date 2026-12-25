@@ -386,20 +386,30 @@ struct PlaybackPublicationTests {
         func now(_ offset: UInt64) -> LyricDomain.MonotonicStamp {
             .init(nanoseconds: offset * 1_000_000_000, clockDomainID: domain)
         }
-        #expect(clock.accepts(sourceTimestampMicros: start, state: .paused, now: now(0), wall: base))
-        #expect(clock.accepts(sourceTimestampMicros: start, state: .paused, now: now(30), wall: base.addingTimeInterval(30)))
-        #expect(!clock.accepts(sourceTimestampMicros: start, state: .playing, now: now(31), wall: base.addingTimeInterval(31)))
+        let initialPause = clock.accepts(sourceTimestampMicros: start, state: .paused, now: now(0), wall: base)
+        #expect(initialPause)
+        let quietPause = clock.accepts(sourceTimestampMicros: start, state: .paused, now: now(30), wall: base.addingTimeInterval(30))
+        #expect(quietPause)
+        let staleResume = clock.accepts(sourceTimestampMicros: start, state: .playing, now: now(31), wall: base.addingTimeInterval(31))
+        #expect(!staleResume)
         let resumed = start + 31_000_000
-        #expect(clock.accepts(sourceTimestampMicros: resumed, state: .playing, now: now(31), wall: base.addingTimeInterval(31)))
-        #expect(clock.accepts(sourceTimestampMicros: resumed, state: .playing, now: now(40), wall: base.addingTimeInterval(40)))
-        #expect(clock.accepts(sourceTimestampMicros: resumed, state: .buffering, now: now(50), wall: base.addingTimeInterval(50)))
-        #expect(!clock.accepts(sourceTimestampMicros: nil, state: .playing, now: now(51), wall: base.addingTimeInterval(51)))
+        let freshAnchor = clock.accepts(sourceTimestampMicros: resumed, state: .playing, now: now(31), wall: base.addingTimeInterval(31))
+        #expect(freshAnchor)
+        let quietPlaying = clock.accepts(sourceTimestampMicros: resumed, state: .playing, now: now(40), wall: base.addingTimeInterval(40))
+        #expect(quietPlaying)
+        let buffering = clock.accepts(sourceTimestampMicros: resumed, state: .buffering, now: now(50), wall: base.addingTimeInterval(50))
+        #expect(buffering)
+        let missingResume = clock.accepts(sourceTimestampMicros: nil, state: .playing, now: now(51), wall: base.addingTimeInterval(51))
+        #expect(!missingResume)
         // A real clock update can arrive before the global playing flag.
         let next = start + 52_000_000
-        #expect(clock.accepts(sourceTimestampMicros: next, state: .paused, now: now(52),
-                              wall: base.addingTimeInterval(52), confirmedNonPlayingAnchor: false))
-        #expect(clock.accepts(sourceTimestampMicros: next, state: .playing, now: now(53), wall: base.addingTimeInterval(53)))
-        #expect(clock.accepts(sourceTimestampMicros: next, state: .playing, now: now(60), wall: base.addingTimeInterval(60)))
+        let anchorBeforeFlag = clock.accepts(sourceTimestampMicros: next, state: .paused, now: now(52),
+                              wall: base.addingTimeInterval(52), confirmedNonPlayingAnchor: false)
+        #expect(anchorBeforeFlag)
+        let resumedAfterFlag = clock.accepts(sourceTimestampMicros: next, state: .playing, now: now(53), wall: base.addingTimeInterval(53))
+        #expect(resumedAfterFlag)
+        let steadyResumption = clock.accepts(sourceTimestampMicros: next, state: .playing, now: now(60), wall: base.addingTimeInterval(60))
+        #expect(steadyResumption)
     }
 
     private func verifyLatestWins(oldState: LyricDomain.PlaybackState,

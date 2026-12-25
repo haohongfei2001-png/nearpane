@@ -4,6 +4,42 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct FullscreenRailAnchoringTests {
+    @Test func fullscreenMenuClearanceUsesExactDisplayIdentityAndPreservesScaleAndRotation() throws {
+        // Synthetic overlapping logical frames model mirrored/scale-transition
+        // records without asserting that physical mixed-density hardware ran.
+        let frame = SurfaceRect(x: -800, y: 200, width: 800, height: 1200)
+        let visible = SurfaceRect(x: -800, y: 210, width: 800, height: 1190)
+        let screen = ScreenGeometry(id: "target", frame: frame, visibleFrame: visible,
+            rotationDegrees: 90, backingScale: 2)
+        let neighbour = FullscreenMenuScreenMeasurement(id: "other", frame: frame,
+            rotationDegrees: 0, backingScale: 1, menuHeight: 80)
+        let correct = FullscreenMenuScreenMeasurement(id: screen.id, frame: frame,
+            rotationDegrees: 90, backingScale: 2, menuHeight: 26)
+        let adjusted = try #require(FullscreenMenuScreenMeasurement.presentation(screen, measurements: [neighbour, correct]))
+        #expect(adjusted.id == screen.id && adjusted.frame == frame)
+        #expect(adjusted.rotationDegrees == 90 && adjusted.backingScale == 2)
+        #expect(adjusted.visibleFrame == .init(x: -800, y: 210, width: 800, height: 1164))
+        #expect(FullscreenMenuScreenMeasurement.presentation(screen, measurements: [neighbour]) == nil)
+        let staleScale = FullscreenMenuScreenMeasurement(id: screen.id, frame: frame,
+            rotationDegrees: 90, backingScale: 1, menuHeight: 26)
+        let staleRotation = FullscreenMenuScreenMeasurement(id: screen.id, frame: frame,
+            rotationDegrees: 0, backingScale: 2, menuHeight: 26)
+        #expect(FullscreenMenuScreenMeasurement.presentation(screen, measurements: [staleScale]) == nil)
+        #expect(FullscreenMenuScreenMeasurement.presentation(screen, measurements: [staleRotation]) == nil)
+        #expect(FullscreenMenuScreenMeasurement.presentation(screen, measurements: [correct, staleScale]) == nil)
+        let changedScale = ScreenGeometry(id: screen.id, frame: frame, visibleFrame: visible,
+            rotationDegrees: 90, backingScale: 1)
+        let changed = try #require(FullscreenMenuScreenMeasurement.presentation(changedScale, measurements: [staleScale]))
+        #expect(changed.frame == adjusted.frame && changed.visibleFrame == adjusted.visibleFrame)
+        // Even if the logical panel geometry is unchanged, presentation
+        // identity must change so the controller retires old drag geometry.
+        #expect(changed != adjusted && changed.backingScale == 1)
+        let changedRotation = ScreenGeometry(id: screen.id, frame: frame, visibleFrame: visible,
+            rotationDegrees: 0, backingScale: 2)
+        let turned = try #require(FullscreenMenuScreenMeasurement.presentation(changedRotation, measurements: [staleRotation]))
+        #expect(turned != adjusted && turned.rotationDegrees == 0)
+    }
+
     @Test func collapsingRailKeepsItsScreenCornerAndViewportAtIntermediateWindowSizes() throws {
         let screen = ScreenGeometry(id: "rail-animation",
             frame: .init(x: -800, y: 500, width: 800, height: 1280),

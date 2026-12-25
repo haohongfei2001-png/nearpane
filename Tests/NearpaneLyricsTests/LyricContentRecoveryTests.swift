@@ -263,6 +263,182 @@ struct LyricContentRecoveryTests {
         #expect(await reopened.adjustment(for: song.recording, document: original) == nil)
     }
 
+    @Test func blockedAutomaticDirectoryDoesNotBlockColdBindingsOrIndependentLyrics() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let initial = repository(root, transport: ContentRecoveryTransport(), online: false)
+        let song = selection()
+        let original = try await initial.importLyrics(Data("[00:00.00]Authored local cue".utf8), format: .lrc, for: song)
+        try await initial.setAdvance(500, for: song.recording, document: original)
+        let automatic = root.appendingPathComponent("Automatic")
+        try FileManager.default.removeItem(at: automatic)
+        let marker = Data("Synthetic blocked cache directory".utf8)
+        try marker.write(to: automatic)
+        let cold = repository(root, transport: ContentRecoveryTransport())
+        let retained = try await resolve(cold, song)
+        #expect(retained.contentHash == original.contentHash)
+        try await cold.setAdvance(700, for: song.recording, document: retained)
+        let onlineSong = selection("another-online-song")
+        let online = try await resolve(cold, onlineSong)
+        #expect(online.timingLevel == .line)
+        let second = selection("another-local-song")
+        let local = try await cold.importLyrics(Data("[00:02.00]Independent authored cue".utf8), format: .lrc, for: second)
+        let reopened = repository(root, transport: ContentRecoveryTransport(), online: false)
+        let recovered = try await resolve(reopened, second)
+        #expect(recovered.contentHash == local.contentHash)
+        let adjustment = await reopened.adjustment(for: song.recording, document: original)
+        #expect(adjustment?.userAdvanceMS == 700)
+        try await expectMissing(reopened, onlineSong)
+        #expect(try Data(contentsOf: automatic) == marker)
+    }
+
+    @Test func malformedOptionalCacheEntriesCannotInvalidateGoodCacheOrUserChoices() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let initial = repository(root, transport: ContentRecoveryTransport())
+        let cachedSong = selection("valid-cache")
+        let cached = try await resolve(initial, cachedSong)
+        let boundSong = selection("user-bound")
+        let bound = try await initial.importLyrics(Data("[00:02.00]繁體自創詞句".utf8), format: .lrc, for: boundSong)
+        try await initial.setAdvance(600, for: boundSong.recording, document: bound)
+        let indexURL = root.appendingPathComponent("index-v1.json")
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: indexURL)) as? [String: Any])
+        var automatic = try #require(json["automatic"] as? [String: Any])
+        let good = try #require(automatic[cachedSong.recording.fingerprint] as? [String: Any])
+        var invalid = good
+        invalid["bytes"] = -1
+        automatic["invalid-byte-count"] = invalid
+        automatic["invalid-shape"] = ["bytes": "incorrect"]
+        json["automatic"] = automatic
+        json["notFoundUntil"] = ["malformed": "unknown-date"]
+        let bindings = try #require(json["bindings"] as? [String: String])
+        let boundFile = try #require(bindings[boundSong.recording.fingerprint])
+        // Even an unexpected name also referenced by a user binding is not
+        // an orphan that the automatic cleanup may delete.
+        let sharedName = root.appendingPathComponent("Automatic").appendingPathComponent(boundFile)
+        let source = root.appendingPathComponent("Bindings").appendingPathComponent(boundFile)
+        try FileManager.default.copyItem(at: source, to: sharedName)
+        try JSONSerialization.data(withJSONObject: json).write(to: indexURL)
+        let cold = repository(root, transport: ContentRecoveryTransport(), online: false)
+        let cachedAgain = try await resolve(cold, cachedSong)
+        let boundAgain = try await resolve(cold, boundSong)
+        #expect(cachedAgain.contentHash == cached.contentHash)
+        #expect(boundAgain.contentHash == bound.contentHash)
+        #expect(boundAgain.lanes == bound.lanes)
+        let offset = await cold.adjustment(for: boundSong.recording, document: boundAgain)
+        #expect(offset?.userAdvanceMS == 600)
+        #expect(try Data(contentsOf: sharedName) == Data(contentsOf: source))
+        let repaired = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: indexURL)) as? [String: Any])
+        let repairedAutomatic = try #require(repaired["automatic"] as? [String: Any])
+        #expect(Set(repairedAutomatic.keys) == [cachedSong.recording.fingerprint])
+        #expect(repaired["bindings"] as? [String: String] == bindings)
+        try await cold.clearCache()
+        #expect(FileManager.default.fileExists(atPath: sharedName.path))
+    }
+
+    @Test(arguments: ["version", "bindings"])
+    func invalidUserOwnedIndexIsNeverReplacedByARecoverableCache(_ field: String) async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let initial = repository(root, transport: ContentRecoveryTransport(), online: false)
+        let song = selection()
+        _ = try await initial.importLyrics(Data("[00:02.00]Original authored cue".utf8), format: .lrc, for: song)
+        let index = root.appendingPathComponent("index-v1.json")
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: index)) as? [String: Any])
+        json[field] = field == "version" ? 999 as Any : ["wrong-shape"] as Any
+        let damaged = try JSONSerialization.data(withJSONObject: json)
+        try damaged.write(to: index)
+        let cold = repository(root, transport: ContentRecoveryTransport())
+        await #expect(throws: LyricRepositoryError.self) { _ = try await cold.resolve(song) }
+        await #expect(throws: LyricRepositoryError.self) {
+            _ = try await cold.importLyrics(Data("[00:02.00]New authored cue".utf8), format: .lrc, for: song)
+        }
+        #expect(try Data(contentsOf: index) == damaged)
+    }
+
+    @Test func readOnlyIndexKeepsOfflineLyricsAndRejectsOnlyUnsavedTimingChange() async throws {
+        let root = temporaryRoot()
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let initial = repository(root, transport: ContentRecoveryTransport())
+        let cachedSong = selection("offline-cache")
+        let cached = try await resolve(initial, cachedSong)
+        let boundSong = selection("user-binding")
+        let original = try await initial.importLyrics(Data("[00:02.00]Authored protected cue".utf8), format: .lrc, for: boundSong)
+        try await initial.setAdvance(500, for: boundSong.recording, document: original)
+        let index = root.appendingPathComponent("index-v1.json")
+        let saved = try Data(contentsOf: index)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: root.path)
+        let cold = repository(root, transport: ContentRecoveryTransport(), online: false)
+        let recovered = try await resolve(cold, boundSong)
+        let cachedAgain = try await resolve(cold, cachedSong)
+        #expect(recovered.contentHash == original.contentHash)
+        #expect(cachedAgain.contentHash == cached.contentHash)
+        await #expect(throws: LyricRepositoryError.self) {
+            try await cold.setAdvance(900, for: boundSong.recording, document: original)
+        }
+        let adjustment = await cold.adjustment(for: boundSong.recording, document: recovered)
+        #expect(adjustment?.userAdvanceMS == 500)
+        #expect(try Data(contentsOf: index) == saved)
+    }
+
+    @Test func lateAutomaticLookupCannotReplaceExplicitImport() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transport = ContentRecoveryTransport()
+        let store = repository(root, transport: transport)
+        let song = selection()
+        await transport.suspendNextRequest()
+        let pending = Task { try await store.resolve(song) }
+        await transport.waitUntilSuspended()
+        let imported = try await store.importLyrics(Data("[00:02.00]Authored explicit cue".utf8), format: .lrc, for: song)
+        await transport.resume()
+        await #expect(throws: LyricDomain.SourceFailure.self) { _ = try await pending.value }
+        let cold = repository(root, transport: transport, online: false)
+        let retained = try await resolve(cold, song)
+        #expect(retained.contentHash == imported.contentHash)
+    }
+
+    @Test func explicitTimingSaveReclaimsOnlyOptionalCacheSpaceAtTheByteLimit() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let initial = repository(root, transport: ContentRecoveryTransport())
+        let cachedSong = selection("automatic")
+        _ = try await resolve(initial, cachedSong)
+        let boundSong = selection("owned")
+        let original = try await initial.importLyrics(Data("[00:02.00]Original authored cue".utf8), format: .lrc, for: boundSong)
+        let index = root.appendingPathComponent("index-v1.json")
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: index)) as? [String: Any])
+        var bindings = try #require(json["bindings"] as? [String: String])
+        let file = try #require(bindings[boundSong.recording.fingerprint])
+        bindings[""] = file
+        json["bindings"] = bindings
+        let maximum = 4 * 1024 * 1024
+        let padding = maximum - (try JSONSerialization.data(withJSONObject: json)).count
+        bindings.removeValue(forKey: "")
+        bindings[String(repeating: "x", count: padding)] = file
+        json["bindings"] = bindings
+        let committed = try JSONSerialization.data(withJSONObject: json)
+        try #require(committed.count == maximum)
+        try committed.write(to: index)
+        let cold = repository(root, transport: ContentRecoveryTransport(), online: false)
+        let recovered = try await resolve(cold, boundSong)
+        #expect(recovered.contentHash == original.contentHash)
+        try await cold.setAdvance(600, for: boundSong.recording, document: recovered)
+        let updated = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: index)) as? [String: Any])
+        #expect(updated["bindings"] as? [String: String] == bindings)
+        #expect((updated["automatic"] as? [String: Any])?.isEmpty == true)
+        let reopened = repository(root, transport: ContentRecoveryTransport(), online: false)
+        let retained = try await resolve(reopened, boundSong)
+        #expect(retained.contentHash == original.contentHash)
+        let offset = await reopened.adjustment(for: boundSong.recording, document: retained)
+        #expect(offset?.userAdvanceMS == 600)
+        try await expectMissing(reopened, cachedSong)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("Automatic").path).isEmpty)
+    }
+
     private func recording(_ fingerprint: String = "test-player:content-41") -> LyricDomain.RecordingIdentity {
         .init(fingerprint: fingerprint, platformIDs: [], isrc: nil, title: "Content Recovery Fixture",
               artists: ["Fixture Artist"], album: "Fixture Album", durationMS: 180_000, versionTags: [])

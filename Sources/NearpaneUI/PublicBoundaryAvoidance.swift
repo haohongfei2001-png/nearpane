@@ -79,6 +79,7 @@ public final class PublicBoundaryAvoidance {
     public var settingsIssue: String? { preferenceSaveIssue ?? preferenceIssue }
     @ObservationIgnored private var finishing = false
     @ObservationIgnored private var preferenceRevision: UInt64 = 0
+    @ObservationIgnored private var observedTrust: Bool?
     @ObservationIgnored private let observation = PublicBoundaryObservation()
     @ObservationIgnored private var scheduledRefresh: Task<Void, Never>?
     @ObservationIgnored private var refreshInProgress = false
@@ -233,7 +234,10 @@ public final class PublicBoundaryAvoidance {
     // for a third-party AX process, or consult a previous version's journal.
     private func refreshMode() {
         preferenceRevision &+= 1
-        worker.setPreference(enabled: shouldAdjust, revision: preferenceRevision)
+        // A changed mode must obtain a fresh live permission read before
+        // another external AX adjustment can start.
+        observedTrust = nil
+        worker.setPreference(enabled: false, revision: preferenceRevision)
         if shouldAdjust {
             if let host { start(host: host) }
             scheduleRefresh(immediate: true)
@@ -283,9 +287,30 @@ public final class PublicBoundaryAvoidance {
     }
 
     public func refreshPermissions() {
-        needsPermission = shouldAdjust && !AXIsProcessTrusted()
-        if needsPermission { replaceThicknessConstraints([]) }
+        if shouldAdjust { observeTrust(AXIsProcessTrusted()) }
+        else { needsPermission = false }
         scheduleRefresh(immediate: true)
+    }
+
+    /// A live permission transition is also an adjustment lifetime boundary.
+    /// Revoke the same synchronous worker gate used for pause/exit before
+    /// releasing any constraint; a report from the old trusted pass cannot
+    /// restore the width or authorize another AX setter afterward.
+    private func observeTrust(_ trusted: Bool) {
+        guard shouldAdjust else { return }
+        if observedTrust != trusted {
+            observedTrust = trusted
+            preferenceRevision &+= 1
+            worker.setPreference(enabled: trusted, revision: preferenceRevision)
+        }
+        needsPermission = !trusted
+        if !trusted {
+            observation.update(processes: [], trusted: false)
+            managedCount = 0
+            adjustmentIssue = nil
+            if preferenceIssue == nil { status = "窗口避让需要辅助功能授权。音乐与截图仍可使用。" }
+            replaceThicknessConstraints([])
+        }
     }
 
     /// An explicit retry may reconsider an application's earlier size refusal.
@@ -393,16 +418,16 @@ public final class PublicBoundaryAvoidance {
             observedReservations = reservations
             observedVisibleAreas = visibleAreas
         }
+        observeTrust(trusted)
+        guard trusted else { return }
         let revision = preferenceRevision
         worker.setPreference(enabled: shouldAdjust, revision: revision)
         let report = await worker.tick(processes: processes, reservations: reservations, visibleAreas: visibleAreas,
             enabled: shouldAdjust, preferenceRevision: revision, trusted: trusted)
-        guard shouldAdjust, preferenceRevision == revision,
+        guard shouldAdjust, observedTrust == true, preferenceRevision == revision,
               observedReservations == reservations, observedVisibleAreas == visibleAreas else { return }
-        needsPermission = !trusted
         apply(report)
-        if !trusted { replaceThicknessConstraints([]) }
-        else if let values = report.thicknessConstraints {
+        if let values = report.thicknessConstraints {
             // An older AX pass must not constrain a new edge or display setup.
             replaceThicknessConstraints(values)
         }

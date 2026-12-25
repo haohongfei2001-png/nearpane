@@ -56,6 +56,34 @@ private struct ToolPresentation: Equatable {
     let corner: FullscreenStripCorner
 }
 
+/// Menu reveal geometry belongs to one exact native display identity. A
+/// mirrored logical frame or a stale scale/rotation observation is not a
+/// substitute for the display selected by the latest screen inventory.
+struct FullscreenMenuScreenMeasurement: Equatable {
+    let id: String
+    let frame: SurfaceRect
+    let rotationDegrees: Double
+    let backingScale: Double
+    let menuHeight: Double
+
+    func matches(_ screen: ScreenGeometry) -> Bool {
+        id == screen.id && frame == screen.frame && rotationDegrees == screen.rotationDegrees &&
+            backingScale == screen.backingScale
+    }
+
+    static func presentation(_ screen: ScreenGeometry, measurements: [Self]) -> ScreenGeometry? {
+        let candidates = measurements.filter { $0.id == screen.id }
+        guard candidates.count == 1, let native = candidates.first, native.matches(screen),
+              native.menuHeight.isFinite, native.menuHeight >= 0 else { return nil }
+        let top = min(screen.visibleFrame.y + screen.visibleFrame.height,
+                      screen.frame.y + screen.frame.height - native.menuHeight)
+        let safe = SurfaceRect(x: screen.visibleFrame.x, y: screen.visibleFrame.y,
+            width: screen.visibleFrame.width, height: max(0, top - screen.visibleFrame.y))
+        return ScreenGeometry(id: screen.id, frame: screen.frame, visibleFrame: safe,
+            rotationDegrees: screen.rotationDegrees, backingScale: screen.backingScale)
+    }
+}
+
 /// Rail and full boards are states of one panel. The existing Host owns all business lifetimes.
 @MainActor public final class FullscreenToolPanelController {
     private let host: HostSession
@@ -105,8 +133,8 @@ private struct ToolPresentation: Equatable {
                      confirmedControls: [SurfaceRect] = [], concealedForCapture: Bool = false,
                      permitInteraction: @escaping () -> Bool = { true },
                      open: @escaping (FullscreenToolKind) -> Void, close: @escaping () -> Void) {
-        let screen = presentationScreen(on: screen)
-        guard let cutouts = displayObstructions(on: screen), host.isRunning,
+        guard let screen = presentationScreen(on: screen),
+              let cutouts = displayObstructions(on: screen), host.isRunning,
               !host.configuration.surfaceHidden, let domains, permitInteraction() else { hide(); return }
         let settings = settings(on: screen.id)
         let next = ToolPresentation(display: screen.id, presentationID: presentationID, expanded: expanded,
@@ -318,24 +346,27 @@ private struct ToolPresentation: Equatable {
 
     /// Leave the system menu strip reachable even while it is automatically hidden.
     /// This is overlay placement only; it never changes a fullscreen application's frame.
-    private func presentationScreen(on screen: ScreenGeometry) -> ScreenGeometry {
-        guard let native = NSScreen.screens.first(where: { $0.frame == screen.frame.nsRect }) else { return screen }
-        let menuHeight = max(Double(NSStatusBar.system.thickness), Double(native.safeAreaInsets.top))
-        let top = min(screen.visibleFrame.y + screen.visibleFrame.height, screen.frame.y + screen.frame.height - menuHeight)
-        let safe = SurfaceRect(x: screen.visibleFrame.x, y: screen.visibleFrame.y,
-                               width: screen.visibleFrame.width, height: max(0, top - screen.visibleFrame.y))
-        return ScreenGeometry(id: screen.id, frame: screen.frame, visibleFrame: safe)
+    private static func menuMeasurement(_ native: NSScreen) -> FullscreenMenuScreenMeasurement? {
+        guard let number = native.deviceDescription[.init("NSScreenNumber")] as? NSNumber,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue() else { return nil }
+        return .init(id: CFUUIDCreateString(nil, uuid) as String, frame: SurfaceRect(native.frame),
+            rotationDegrees: CGDisplayRotation(number.uint32Value), backingScale: Double(native.backingScaleFactor),
+            menuHeight: max(Double(NSStatusBar.system.thickness), Double(native.safeAreaInsets.top)))
+    }
+
+    private func presentationScreen(on screen: ScreenGeometry) -> ScreenGeometry? {
+        FullscreenMenuScreenMeasurement.presentation(screen, measurements: NSScreen.screens.compactMap { Self.menuMeasurement($0) })
     }
 
     /// The display's own insets and unobscured wings are public geometry. Avoid the actual
     /// camera area when available; never inspect the fullscreen application's view tree.
     private func displayObstructions(on screen: ScreenGeometry) -> [SurfaceRect]? {
-        guard let match = NSScreen.screens.first(where: { candidate in
-            guard candidate.frame == screen.frame.nsRect,
-                  let n = candidate.deviceDescription[.init("NSScreenNumber")] as? NSNumber,
-                  let uuid = CGDisplayCreateUUIDFromDisplayID(n.uint32Value)?.takeRetainedValue() else { return false }
-            return CFUUIDCreateString(nil, uuid) as String == screen.id
-        }) else { return nil }
+        let candidates = NSScreen.screens.compactMap { native in
+            Self.menuMeasurement(native).map { (native: native, measurement: $0) }
+        }.filter { $0.measurement.id == screen.id }
+        guard candidates.count == 1, let candidate = candidates.first,
+              candidate.measurement.matches(screen) else { return nil }
+        let match = candidate.native
         let frame = match.frame, inset = match.safeAreaInsets
         var rectangles = [
             CGRect(x: frame.minX, y: frame.minY, width: inset.left, height: frame.height),
