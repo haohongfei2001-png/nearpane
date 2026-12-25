@@ -17,40 +17,67 @@ import RiftletCapture
 @MainActor enum ExperienceV24Acceptance {
     private static let targetBundleIdentifier = "com.nearpane.acceptance.fullscreen-target"
 
-    // Inspect the live AX buttons in configured order, independently of the
-    // layout calculator. Each domain keeps one 56 pt slot inside the 68 pt board;
-    // capture temporarily replaces all of them with three full-size mode keys.
+    // Independent default-width reference from the 2026-12-23 owner
+    // decision (Visual Authority V2.9 and Adaptive Workbench §1). The rail is
+    // the same 240 × 68 board transposed, NOT the old count × 60 + 8 strip.
+    // Its exact hit centres are measured from the actual AX rectangles.
+    // These native fixtures exercise one/two ordinary domains; the three-key
+    // cover keeps the existing camera location, adding the centre key to a pair.
+    private static let defaultSelectorLength: CGFloat = 240
+
+    private static func defaultCentres(count: Int, capturing: Bool) -> [CGFloat]? {
+        switch (count, capturing) {
+        case (1, false): [120]
+        case (2, false): [60, 180]
+        case (3, false): [48, 120, 192]
+        case (4, false): [33, 91, 149, 207]
+        case (1, true), (3, true): [48, 120, 192]
+        case (2, true): [60, 120, 180]
+        default: nil
+        }
+    }
+
+    private static func hasDefaultRow(_ keys: [String], in window: NSWindow) -> Bool {
+        guard let centres = defaultCentres(count: keys.count, capturing: false),
+              abs(window.frame.width - defaultSelectorLength) <= 0.5,
+              abs(window.frame.height - 68) <= 0.5,
+              UnifiedWorkbenchAcceptance.visibleDomainIDs(in: window).isEmpty else { return false }
+        let frame = window.frame
+        let buttons = keys.compactMap { UnifiedWorkbenchAcceptance.nativeControlFrame($0, in: window) }
+        return buttons.count == centres.count && zip(buttons, centres).allSatisfy { button, centre in
+            abs(button.width - 56) <= 0.5 && abs(button.height - 56) <= 0.5 &&
+            abs(button.midX - (frame.minX + centre)) <= 0.5 && abs(button.midY - frame.midY) <= 0.5
+        }
+    }
+
     static func hasColumn(_ keys: [String], in window: NSWindow, folded: Bool, left: Bool = false,
                           capturing mode: TrayCapture? = nil) -> Bool {
+        guard let centres = defaultCentres(count: keys.count, capturing: mode != nil) else { return false }
         let frame = window.frame
-        let length = CGFloat(mode == nil ? keys.count : 3) * 60 + 8
         if folded {
-            guard abs(frame.width - 68) <= 0.5, abs(frame.height - length) <= 0.5,
+            guard abs(frame.width - 68) <= 0.5, abs(frame.height - defaultSelectorLength) <= 0.5,
                   UnifiedWorkbenchAcceptance.visibleDomainIDs(in: window).isEmpty else { return false }
         } else {
-            guard frame.width > 76, frame.height >= length - 0.5 else { return false }
+            guard frame.width > 76, frame.height >= defaultSelectorLength - 0.5 else { return false }
         }
         let x = left ? frame.minX + 6 : frame.maxX - 62
+        let frames: [CGRect]
         if let mode {
             guard UnifiedWorkbenchAcceptance.captureSlotFrame(mode, in: window) != nil,
                   keys.allSatisfy({ UnifiedWorkbenchAcceptance.nativeControlFrame($0, in: window) == nil })
             else { return false }
-            let frames = TrayCapture.menuCases.compactMap { choice in
+            frames = TrayCapture.menuCases.compactMap { choice in
                 let key = choice == mode ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: choice)
                 return UnifiedWorkbenchAcceptance.nativeControlFrame(key, in: window)
             }.sorted { $0.maxY > $1.maxY }
-            return frames.count == 3 && frames.enumerated().allSatisfy { index, button in
-                abs(button.minX - x) <= 0.5 && abs(button.maxY - (frame.maxY - 6 - CGFloat(index) * 60)) <= 0.5
-            }
+        } else {
+            // Keep the configured order, not merely the set of valid frames.
+            frames = keys.compactMap { UnifiedWorkbenchAcceptance.nativeControlFrame($0, in: window) }
         }
-        for (index, key) in keys.enumerated() {
-            let slot = UnifiedWorkbenchAcceptance.nativeControlFrame(key, in: window)
-            guard let button = slot,
-                  abs(button.width - 56) <= 0.5, abs(button.height - 56) <= 0.5,
-                  abs(button.minX - x) <= 0.5,
-                  abs(button.maxY - (frame.maxY - 6 - CGFloat(index) * 60)) <= 0.5 else { return false }
+        return frames.count == centres.count && zip(frames, centres).allSatisfy { button, centre in
+            abs(button.width - 56) <= 0.5 && abs(button.height - 56) <= 0.5 &&
+            abs(button.minX - x) <= 0.5 && abs(button.midY - (frame.maxY - centre)) <= 0.5
         }
-        return !keys.isEmpty
     }
 
     struct Failure: LocalizedError {
@@ -587,7 +614,7 @@ import RiftletCapture
             // The rail may move away from native controls. Check its side,
             // safe bounds and direction independently of the placement solver.
             let onRequestedSide = edge == .bottom ? frame.midY < screenRect.midY : frame.midY > screenRect.midY
-            try require(name + "-68pt-vertical-column", abs(frame.width - 68) <= 0.5 && abs(frame.height - 128) <= 0.5 &&
+            try require(name + "-68pt-vertical-column", abs(frame.width - 68) <= 0.5 && abs(frame.height - defaultSelectorLength) <= 0.5 &&
                 abs(distance) <= 0.5 && onRequestedSide && screenRect.insetBy(dx: -0.5, dy: -0.5).contains(frame),
                 detail: ["frame": NSStringFromRect(frame), "edge": edge.rawValue,
                          "observedWidth": frame.width, "observedEdgeInset": distance,
@@ -681,6 +708,10 @@ import RiftletCapture
                 try require("paused-music-has-no-key-or-workspace",
                     UnifiedWorkbenchAcceptance.nativeControlFrame(lyrics, in: window) == nil &&
                     UnifiedWorkbenchAcceptance.nativeControlFrame(notebook, in: window) != nil)
+                try require("ordinary-default-row-240-by-68-with-56pt-hits",
+                    hasDefaultRow(buttons(), in: window),
+                    detail: ["frame": NSStringFromRect(window.frame),
+                        "buttons": buttons().compactMap { UnifiedWorkbenchAcceptance.nativeControlFrame($0, in: window) }.map(NSStringFromRect)])
                 try await picture("01-ordinary-before-fullscreen", window)
             }
 
