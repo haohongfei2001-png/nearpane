@@ -679,7 +679,7 @@ private struct VoiceArchiveFragment: View {
                     Button("重新识别") {
                         Task { await module.retry(recording.id) }
                     }
-                    .disabled(!module.active || module.busy || module.changingRecognition)
+                    .disabled(!module.canRetryArchive)
                     .accessibilityIdentifier("voice-archive-retry")
                     .help(recording.displayedError ?? "重新识别这段录音")
                 }

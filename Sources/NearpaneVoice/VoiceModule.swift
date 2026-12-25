@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import Combine
+import Darwin
 import NearpaneCore
 import Observation
 import SaytileKit
@@ -28,6 +29,7 @@ protocol VoiceInput: AnyObject {
     func start(requestPermission: Bool) async throws
     func pause() async
     func retry(_ id: UUID) async throws
+    var isArchiveRetryInProgress: Bool { get }
     func playArchive(_ members: [UUID], id: UUID, ended: @escaping () -> Void) async throws
     func stopArchivePlayback()
     func revokeCloud()
@@ -37,6 +39,7 @@ protocol VoiceInput: AnyObject {
 
 extension VoiceInput {
     func setCaptureIntent(_ id: UUID?) {}
+    var isArchiveRetryInProgress: Bool { false }
 }
 
 @MainActor
@@ -103,6 +106,7 @@ private final class DomainInput: VoiceInput {
         try Task.checkCancellation()
         guard generation == captureGeneration else { throw CancellationError() }
     }
+    var isArchiveRetryInProgress: Bool { audio.reprocessingID != nil }
     func retry(_ id: UUID) async throws {
         let generation = captureGeneration
         let selected = try profile?.configurationForInput() ?? RecognitionConfiguration()
@@ -774,7 +778,9 @@ public final class VoiceModule: HostModule {
             lastSeenPosition = max(lastSeenPosition, tail)
             let readable = entries.filter { $0.position > hiddenThrough }
             let paragraphs = BoardParagraph.group(readable)
-            let retryChanged = retry != tracked
+            // Another explicit retry may have been admitted while this read
+            // was suspended. An older observation must not retire that job.
+            let retryChanged = archiveRetry?.id == tracked?.id && retry != tracked
             if retryChanged {
                 archiveRetry = retry?.recognitionState == .running || retry?.recognitionState == .queued ? retry : nil
             }
@@ -855,14 +861,48 @@ public final class VoiceModule: HostModule {
         for chunk in chunks {
             try Task.checkCancellation()
             let url = try await store.audioURL(for: chunk)
-            guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isReadableKey, .fileSizeKey]),
-                  values.isRegularFile == true, values.isReadable == true, (values.fileSize ?? 0) > 0 else { return false }
+            // Saytile's replay skips its canonical 44-byte PCM WAV header
+            // and streams to EOF. A file replaced, truncated or extended after
+            // startup recovery must not begin a new recognition generation.
+            guard Self.hasCompleteJournal(url, frames: chunk.frames) else { return false }
         }
         return true
     }
 
+    nonisolated private static func hasCompleteJournal(_ url: URL, frames: Int64) -> Bool {
+        guard frames > 0, frames <= (Int64(UInt32.max) - 36) / 2 else { return false }
+        let descriptor = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        guard descriptor >= 0 else { return false }
+        let file = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        defer { try? file.close() }
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_size == 44 + frames * 2 else { return false }
+        // Use the same fixed little-endian layout as the pinned PCMJournal
+        // writer, not a general WAV decoder which accepts alternate offsets.
+        var expected = Data()
+        func ascii(_ value: String) { expected.append(contentsOf: value.utf8) }
+        func u16(_ number: UInt16) {
+            var value = number.littleEndian
+            withUnsafeBytes(of: &value) { expected.append(contentsOf: $0) }
+        }
+        func u32(_ number: UInt32) {
+            var value = number.littleEndian
+            withUnsafeBytes(of: &value) { expected.append(contentsOf: $0) }
+        }
+        ascii("RIFF"); u32(UInt32(frames * 2 + 36)); ascii("WAVEfmt "); u32(16); u16(1); u16(1)
+        u32(16_000); u32(32_000); u16(2); u16(16); ascii("data"); u32(UInt32(frames * 2))
+        guard let actual = try? file.read(upToCount: 44), actual == expected else { return false }
+        return true
+    }
+
+    var canRetryArchive: Bool {
+        active && !busy && !changingRecognition && archiveRetry?.recognitionState != .running
+            && input?.isArchiveRetryInProgress != true
+    }
+
     func retry(_ id: UUID) async {
-        guard active, !busy, !changingRecognition else { return }
+        guard canRetryArchive else { return }
         if recognitionProfile?.enabled == true, capture == .speaking || capture == .starting {
             issue = "请等待本次讲话结束后重试。"
             return
@@ -880,12 +920,19 @@ public final class VoiceModule: HostModule {
             }
             guard active, epoch == generation else { return }
             guard let source else {
-                issue = "录音状态已变化或原音不可读，未重试。"
+                issue = "录音状态已变化，或原音缺失、不符合重识别要求。未改动已有资料。"
                 await refresh()
                 return
             }
             issue = nil
             let device = try currentInput()
+            // The underlying engine resets a record before testing its retry
+            // task. Check admission again after file validation and before the
+            // reset, in case an automatic recovery became active meanwhile.
+            guard !device.isArchiveRetryInProgress else {
+                issue = "已有重新识别任务，请稍后再试。"
+                return
+            }
             try await device.retry(id)
             guard active, epoch == generation else { return }
             archiveRetry = source
@@ -927,13 +974,17 @@ public final class VoiceModule: HostModule {
     }
 
     func editText(_ id: UUID) async -> String? {
-        guard active, let row = rows.first(where: { $0.id == id }) else { return nil }
+        guard active else { return nil }
         let epoch = generation
         do {
-            let text = try await withPanelRead { store in
-                try await currentDraft(id, in: store) ?? row.text
+            let text = try await withPanelRead { store -> String? in
+                // A native menu captures a stable recording ID. A correction
+                // or incoming speech can evict it before the user chooses Edit.
+                // The current store, not the rolling board, owns that identity.
+                guard let row = try await store.recording(id: id) else { return nil }
+                return try await currentDraft(id, in: store) ?? row.text
             }
-            return generation == epoch ? text : nil
+            return active && generation == epoch ? text : nil
         } catch { if generation == epoch { issue = "暂时无法读取修改草稿。" }; return nil }
     }
 

@@ -10,6 +10,7 @@ final class VoiceLocalModels {
     private let existing: LocalASRService?
     private let helpers: URL
     private let preference: UserDefaults
+    private let requestDownload: @MainActor (LocalASRService, LocalASRID) async -> Void
     private let key = "voice.local.model"
     private(set) var current: LocalASRID?
     private(set) var checked = false
@@ -34,20 +35,33 @@ final class VoiceLocalModels {
                   helpers: Bundle.main.bundleURL.appending(path: "Contents/Helpers"))
     }
 
-    init(root: URL, previous: URL?, helpers: URL, preference: UserDefaults = .standard) {
+    init(root: URL, previous: URL?, helpers: URL, preference: UserDefaults = .standard,
+         requestDownload: @escaping @MainActor (LocalASRService, LocalASRID) async -> Void = { service, id in
+             let job = await service.library.download(id)
+             await job?.value
+         }) {
         self.helpers = helpers
         self.preference = preference
+        self.requestDownload = requestDownload
         owned = LocalASRService(root: root, helpers: helpers)
         existing = previous.map { LocalASRService(root: $0, helpers: helpers) }
         requested = preference.string(forKey: key).flatMap(LocalASRID.init(rawValue:))
             .flatMap { LocalASRID.consumer.contains($0) ? $0 : nil }
     }
 
-    private func verified(_ id: LocalASRID) async -> LocalASRService? {
+    private func hasRuntime(_ id: LocalASRID) -> Bool {
+        if id == .apple { return true }
+        let helper = helpers.appending(path: id.sherpaRuntime ? "SaytileSherpa" : "SaytileModelWorker")
+        guard FileManager.default.isExecutableFile(atPath: helper.path) else { return false }
         if id == .qwen {
             let shader = helpers.deletingLastPathComponent().appending(path: "Resources/default.metallib")
-            guard FileManager.default.isReadableFile(atPath: shader.path) else { return nil }
+            guard FileManager.default.isReadableFile(atPath: shader.path) else { return false }
         }
+        return true
+    }
+
+    private func verified(_ id: LocalASRID) async -> LocalASRService? {
+        guard hasRuntime(id) else { return nil }
         if await owned.availability(id).installed { return owned }
         if id != .apple, let existing, await existing.availability(id).installed { return existing }
         return nil
@@ -102,12 +116,18 @@ final class VoiceLocalModels {
         preparing = true
         defer { preparing = false }
         failure = nil
-        if await verified(id) == nil {
-            let job = await owned.library.download(id)
-            await job?.value
+        // Weights cannot replace a missing packaged engine or Metal library.
+        // Don't spend hundreds of MB, then falsely call the same model ready.
+        guard hasRuntime(id) else {
+            failure = "当前安装缺少本机识别组件，请重新安装或更新 Nearpane。未下载模型。"
+            _ = await resolve(inventory: true)
+            return
         }
+        if await verified(id) == nil { await requestDownload(owned, id) }
         let status = await owned.library.status(id)
-        failure = status.error
+        if await verified(id) == nil {
+            failure = status.error ?? "本机识别仍未就绪，请检查安装或重试。"
+        }
         excluded.remove(id)
         revision += 1
         _ = await resolve(inventory: true)

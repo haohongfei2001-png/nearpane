@@ -97,6 +97,10 @@ public struct VoiceSurface: View {
                                                 selectedParagraph = paragraph.id
                                                 if paragraph.id != module.boardParagraphs.last?.id { followsTail = false }
                                             },
+                                            onTextSelection: {
+                                                selectedParagraph = paragraph.id
+                                                followsTail = false
+                                            },
                                             resolveEdit: { offset, window in
                                                 beginEdit(paragraph, offset: offset, window: window)
                                             }) { window in
@@ -130,7 +134,7 @@ public struct VoiceSurface: View {
                             if phase == .interacting { followsTail = false }
                             if phase == .idle {
                                 let geometry = context.geometry
-                                followsTail = geometry.visibleRect.maxY >= geometry.contentSize.height - 6
+                                followsTail = textSelection.text == nil && geometry.visibleRect.maxY >= geometry.contentSize.height - 6
                                 if followsTail { selectedParagraph = nil }
                                 if (previous == .interacting || previous == .decelerating),
                                    geometry.visibleRect.minY <= 1, !followsTail, module.hasEarlier {
@@ -145,7 +149,7 @@ public struct VoiceSurface: View {
                             proxy.scrollTo("voice-tail", anchor: .bottom)
                         }
                         .onChange(of: module.boardParagraphs.last, initial: true) { _, _ in
-                            if followsTail {
+                            if followsTail && textSelection.text == nil {
                                 if editing == nil { selectedParagraph = nil }
                                 proxy.scrollTo("voice-tail", anchor: .bottom)
                             }
@@ -342,6 +346,7 @@ struct TranscriptLine: NSViewRepresentable {
     var followsTail = false
     var selection: TranscriptSelection? = nil
     var select: (() -> Void)? = nil
+    var onTextSelection: (() -> Void)? = nil
     var resolveEdit: ((Int, NSWindow?) -> Void)? = nil
     let edit: (NSWindow?) -> Void
 
@@ -393,10 +398,42 @@ struct TranscriptLine: NSViewRepresentable {
         }
 
         var editLine: (() -> Void)?
+        var editAtOffset: ((Int, NSWindow?) -> Void)?
+        var onTextSelection: (() -> Void)?
         weak var selection: TranscriptSelection?
+        private var updatingTranscript = false
+
+        /// Recognition can append or replace text while a passage is selected.
+        /// Keep the exact native selection when all preceding UTF-16 units are
+        /// unchanged; otherwise retire it rather than copy a different passage.
+        func updateTranscript(_ text: String) {
+            guard string != text else { return }
+            let old = string as NSString
+            let next = text as NSString
+            let range = selectedRange()
+            let affinity = selectionAffinity
+            let isOwner = selection?.owner === self
+            let preserve = isOwner && range.location != NSNotFound && range.length > 0
+                && range.location <= old.length && range.length <= old.length - range.location
+                && NSMaxRange(range) <= next.length
+                && old.substring(to: NSMaxRange(range)).utf16.elementsEqual(next.substring(to: NSMaxRange(range)).utf16)
+            updatingTranscript = true
+            defer { updatingTranscript = false }
+            string = text
+            if preserve {
+                super.setSelectedRange(range, affinity: affinity, stillSelecting: false)
+            } else if isOwner {
+                super.setSelectedRange(NSRange(location: 0, length: 0), affinity: .downstream, stillSelecting: false)
+                selection?.owner = nil
+            }
+        }
+
         override func setSelectedRange(_ range: NSRange, affinity: NSSelectionAffinity, stillSelecting flag: Bool) {
             super.setSelectedRange(range, affinity: affinity, stillSelecting: flag)
-            if range.length > 0 { selection?.owner = self }
+            if range.length > 0 && !updatingTranscript {
+                selection?.owner = self
+                onTextSelection?()
+            }
         }
         var selectParagraph: (() -> Void)?
         override func mouseDown(with event: NSEvent) {
@@ -415,14 +452,30 @@ struct TranscriptLine: NSViewRepresentable {
             return super.isAccessibilitySelectorAllowed(selector)
         }
         override func menu(for event: NSEvent) -> NSMenu? {
+            // A context click can target another recording in the same natural
+            // paragraph, while AppKit preserves the previous selected word.
+            // Capture the clicked offset and its current paragraph resolver now.
+            let offset = characterIndexForInsertion(at: convert(event.locationInWindow, from: nil))
+            let resolve = editAtOffset
+            let fallback = editLine
+            let action = MenuEdit { [weak window = self.window] in
+                if let resolve { resolve(offset, window) } else { fallback?() }
+            }
             let menu = (super.menu(for: event)?.copy() as? NSMenu) ?? NSMenu()
             if !menu.items.isEmpty { menu.insertItem(.separator(), at: 0) }
-            let item = NSMenuItem(title: "修改这段文字…", action: #selector(editThisLine), keyEquivalent: "")
+            let item = NSMenuItem(title: "修改这段文字…", action: #selector(editThisLine(_:)), keyEquivalent: "")
             item.target = self
+            item.representedObject = action
             menu.insertItem(item, at: 0)
             return menu
         }
-        @objc private func editThisLine() { editLine?() }
+        @MainActor private final class MenuEdit: NSObject {
+            let perform: () -> Void
+            init(_ perform: @escaping () -> Void) { self.perform = perform }
+        }
+        @objc private func editThisLine(_ sender: NSMenuItem) {
+            (sender.representedObject as? MenuEdit)?.perform()
+        }
     }
 
     func makeNSView(context: Context) -> TextView {
@@ -453,12 +506,14 @@ struct TranscriptLine: NSViewRepresentable {
         view.followsTail = followsTail
         view.selection = selection
         view.selectParagraph = select
+        view.onTextSelection = onTextSelection
+        view.editAtOffset = resolveEdit
         view.editLine = { [weak view] in
             if let resolveEdit { resolveEdit(view?.selectedRange().location ?? 0, view?.window) }
             else { edit(view?.window) }
         }
         let textChanged = view.string != text
-        if textChanged { view.string = text }
+        if textChanged { view.updateTranscript(text) }
         if let spacing = lineSpacing.map({ CGFloat($0) }), textChanged || view.defaultParagraphStyle?.lineSpacing != spacing {
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineSpacing = spacing

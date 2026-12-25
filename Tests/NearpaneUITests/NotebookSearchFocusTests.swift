@@ -430,6 +430,58 @@ struct NotebookSearchFocusTests {
         #expect(submissions == 1)
     }
 
+    @Test func taskComposerKeepsAnUnsentNativeDraftAcrossBoardTeardown() async throws {
+        _ = NSApplication.shared
+        let session = TaskBoardSession()
+        var committed = ""
+        var submissions = 0
+        func content() -> AnyView {
+            AnyView(NativeSearchField(text: Binding(get: { committed }, set: {
+                committed = $0
+                session.draft = $0
+            }), prompt: "添加待办", identifier: "task-draft-retention",
+                focusWhenAttached: true, reference: session.composer,
+                retainVisibleDraft: { session.draft = $0 }, onSubmit: { submissions += 1 }))
+        }
+        let host = NSHostingView(rootView: content())
+        let panel = SearchHandoffPanel(contentRect: .init(x: 0, y: 0, width: 260, height: 80),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        panel.contentView = host
+        host.layoutSubtreeIfNeeded()
+        let field = try #require(nativeSearch(in: host))
+        panel.activateForTest()
+        let input = try #require(field.currentEditor() as? NSTextView)
+        let delegate = try #require(field.delegate as? NativeSearchField.Coordinator)
+        input.insertText("原", replacementRange: .init(location: 0, length: 0))
+        #expect(committed == "原")
+        input.setMarkedText("wen", selectedRange: .init(location: 3, length: 0),
+                            replacementRange: .init(location: 1, length: 0))
+        try #require(input.hasMarkedText())
+        delegate.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+        #expect(session.draft == "原wen" && committed == "原")
+        #expect(!delegate.control(field, textView: input, doCommandBy: Selector(("insertNewline:"))))
+        #expect(submissions == 0)
+        // An explicitly discarded marked segment must not be resurrected.
+        input.insertText("", replacementRange: input.markedRange())
+        delegate.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+        #expect(!input.hasMarkedText() && session.draft == "原" && committed == "原")
+        input.setMarkedText("wen", selectedRange: .init(location: 3, length: 0),
+                            replacementRange: .init(location: 1, length: 0))
+        try #require(input.hasMarkedText())
+        delegate.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+        let visible = input.string
+        host.rootView = AnyView(Color.clear)
+        try await settle(host) { field.delegate == nil }
+        #expect(session.draft == visible && submissions == 0)
+
+        committed = session.draft
+        host.rootView = content()
+        try await settle(host) { nativeSearch(in: host)?.stringValue == visible }
+        #expect(submissions == 0 && !panel.isVisible)
+    }
+
     @Test func rapidReopenKeepsFirstSearchKeystrokesSeparateFromLateDocumentComposition() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

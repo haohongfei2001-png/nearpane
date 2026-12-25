@@ -12,6 +12,9 @@ struct NativeSearchField: NSViewRepresentable {
     var focusWhenAttached = false
     @MainActor final class Reference { weak var field: NSTextField? }
     var reference: Reference? = nil
+    // Only an unsent task composer opts in; ordinary searches still ignore
+    // marked IME text until it becomes a committed query.
+    var retainVisibleDraft: ((String) -> Void)? = nil
     var onSubmit: () -> Void = {}
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -58,6 +61,7 @@ struct NativeSearchField: NSViewRepresentable {
 
     static func dismantleNSView(_ field: Field, coordinator: Coordinator) {
         field.cancelPendingFocus()
+        coordinator.retainDraft(from: field)
         field.delegate = nil
         if field.currentEditor() != nil { field.window?.makeFirstResponder(nil) }
     }
@@ -69,9 +73,20 @@ struct NativeSearchField: NSViewRepresentable {
         func controlTextDidChange(_ notification: Notification) {
             // A field editor reports provisional pinyin, too. Only committed
             // text may start a search or change the selection in the paper.
-            guard let field = notification.object as? NSTextField,
-                  (field.currentEditor() as? NSTextView)?.hasMarkedText() != true else { return }
+            guard let field = notification.object as? NSTextField else { return }
+            retainDraft(from: field)
+            guard (field.currentEditor() as? NSTextView)?.hasMarkedText() != true else { return }
             if parent.text != field.stringValue { parent.text = field.stringValue }
+        }
+
+        func retainDraft(from field: NSTextField) {
+            guard let retain = parent.retainVisibleDraft,
+                  parent.reference == nil || parent.reference?.field === field,
+                  let editor = field.currentEditor() as? NSTextView else { return }
+            // Preserve the exact visible text in transient session memory,
+            // including a currently unconfirmed marked segment. This must
+            // never submit the task or publish a provisional search query.
+            retain(editor.string)
         }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
