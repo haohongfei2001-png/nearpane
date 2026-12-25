@@ -73,6 +73,12 @@ struct ConfigurationTests {
         // A rejected visual preference did not become a live state and cannot
         // prevent an unrelated normal exit.
         #expect(await host.stopAfterSavingConfiguration())
+        if replacement == "missing" {
+            await host.start()
+            #expect(host.configurationProtected && host.registry.preferences.allSatisfy { !$0.enabled })
+            #expect(!fm.fileExists(atPath: file.path))
+            #expect(await host.stopAfterSavingConfiguration())
+        }
         try original.write(to: file, options: .atomic)
         await host.start()
         try #require(host.isRunning && !host.configurationProtected)

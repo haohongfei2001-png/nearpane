@@ -151,7 +151,8 @@ public final class FileConfigurationStore: ConfigurationStore {
     public func load() async throws -> HostConfiguration {
         activeConfigurationMissing = false
         let loaded = try await ConfigurationFileIO.shared.load(url: url, clockFile: clockFile)
-        activeConfigurationMissing = loaded.activeConfigurationMissing
+        activeConfigurationMissing = loaded.activeConfigurationMissing ||
+            (clockFile != nil && hasObservedMain && !loaded.hasMainDocument)
         hasObservedMain = hasObservedMain || loaded.hasMainDocument
         inlineClock = loaded.inlineClock
         clockNeedsAttention = loaded.clockNeedsAttention
