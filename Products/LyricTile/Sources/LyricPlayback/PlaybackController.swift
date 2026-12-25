@@ -519,7 +519,7 @@ public actor PlaybackController {
         }
         var capabilities = observation.capabilities
         if seekResumesPlayback { capabilities.canSeek = false }
-        if observation.quality == .stale || sleeping { capabilities = .init() }
+        if selection == nil || observation.quality == .stale || sleeping { capabilities = .init() }
         let anchor = selection.map { LyricDomain.PlaybackAnchor(selection: $0, positionMS: observation.positionMS,
             observedAt: observation.stamp, playbackRate: observation.rate, state: observation.state,
             quality: sleeping ? .stale : observation.quality, expectedErrorMS: observation.expectedErrorMS) }
@@ -536,7 +536,7 @@ public actor PlaybackController {
         else if observation.positionMS == nil && selection != nil { message = LyricLocalization.text("播放器不提供进度", "This player does not report playback position.") }
         else { message = nil }
         publish(PlaybackSnapshot(player: chosen, selection: selection, anchor: anchor, state: observation.state,
-            capabilities: capabilities, artwork: cover ?? observation.artwork, statusMessage: message,
+            capabilities: capabilities, artwork: selection == nil ? nil : (cover ?? observation.artwork), statusMessage: message,
             requiresAuthorization: errors[chosen] == .authorizationDenied))
         if let selection, cover == nil { requestArtwork(observation, selection: selection) }
     }

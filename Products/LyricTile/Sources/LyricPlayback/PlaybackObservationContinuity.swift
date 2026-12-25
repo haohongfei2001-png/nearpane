@@ -9,7 +9,7 @@ enum PlaybackObservationContinuity {
               incoming.process == previous.process,
               incoming.mediaPID == previous.mediaPID,
               incoming.mediaProcessStart == previous.mediaProcessStart,
-              !incoming.hasRecording || PlaybackSelectionTracker.sameRecording(previous, incoming) else { return incoming }
+              !PlaybackSelectionTracker.hasConflictingRecordingMetadata(previous, incoming) else { return incoming }
         var result = incoming
         if result.title?.isEmpty != false { result.title = previous.title }
         if result.artist?.isEmpty != false { result.artist = previous.artist }

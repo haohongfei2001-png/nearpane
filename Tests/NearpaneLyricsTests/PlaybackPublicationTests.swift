@@ -131,6 +131,67 @@ struct PlaybackPublicationTests {
         await controller.stop()
     }
 
+    @Test(arguments: ["artist", "album", "duration"])
+    func incompleteConflictingTrackDoesNotBorrowThePreviousSong(_ changedField: String) async throws {
+        let controller = PlaybackController(verificationArtworkCache: { key in
+            key.contains("next-recording") ? Data([2]) : Data([1])
+        })
+        let original = observation(state: .playing, position: 42_000)
+        await controller.receiveVerificationObservation(original)
+        let first = try await currentSnapshot(controller)
+        let previous = try #require(first.selection)
+        #expect(first.artwork == Data([1]))
+
+        // A genuinely sparse read remains the same recording. Its ability
+        // to follow playback does not depend on every optional tag recurring.
+        var gap = original
+        gap.title = nil; gap.platformID = nil
+        gap.artist = nil; gap.album = nil; gap.durationMS = nil
+        gap.positionMS = 43_000
+        await controller.receiveVerificationObservation(gap)
+        let continuing = try await currentSnapshot(controller)
+        #expect(continuing.selection == previous)
+        #expect(continuing.artwork == Data([1]))
+
+        // A new track's first update can report an artist, album or duration
+        // before its identifying title and ID. Showing old lyrics against that
+        // changed playhead incorrectly invents a hybrid recording.
+        var partial = gap
+        partial.positionMS = 0
+        switch changedField {
+        case "artist": partial.artist = "Other performer"
+        case "album": partial.album = "Different album"
+        default: partial.durationMS = 250_000
+        }
+        await controller.receiveVerificationObservation(partial)
+        let unresolved = try await currentSnapshot(controller)
+        #expect(unresolved.selection == nil)
+        #expect(unresolved.anchor == nil)
+        #expect(unresolved.artwork == nil)
+        #expect(unresolved.capabilities == .init())
+
+        // Another metadata gap cannot revive the previous song.
+        await controller.receiveVerificationObservation(gap)
+        let stillUnresolved = try await currentSnapshot(controller)
+        #expect(stillUnresolved.selection == nil)
+        #expect(stillUnresolved.artwork == nil)
+
+        var next = original
+        next.title = "Following track"; next.platformID = "next-recording"
+        next.artist = partial.artist ?? original.artist
+        next.album = partial.album ?? original.album
+        next.durationMS = partial.durationMS ?? original.durationMS
+        next.positionMS = 1_000
+        await controller.receiveVerificationObservation(next)
+        let current = try await currentSnapshot(controller)
+        #expect(current.selection?.recording.title == "Following track")
+        #expect(current.selection?.generation != previous.generation)
+        #expect(current.artwork == Data([2]))
+        #expect(current.anchor?.positionMS == 1_000)
+        #expect(current.capabilities.canPause)
+        await controller.stop()
+    }
+
     private func verifyLatestWins(oldState: LyricDomain.PlaybackState,
                                  newState: LyricDomain.PlaybackState,
                                  oldPosition: Int64, newPosition: Int64) async throws {

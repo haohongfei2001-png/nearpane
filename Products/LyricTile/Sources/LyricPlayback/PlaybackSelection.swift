@@ -33,7 +33,11 @@ struct PlaybackSelectionTracker: Sendable {
         // transport. A new/restarted process still needs a real song observation.
         // The controller removes observations when the matching process exits.
         if !observation.hasRecording {
-            if !processChanged, selection != nil { return selection }
+            if !processChanged, selection != nil, let previous = lastObservation,
+               !Self.hasConflictingRecordingMetadata(previous, observation) { return selection }
+            // A sparse read can be the start of a different song. A changed
+            // artist, album or duration is not permission to recycle the old
+            // title/ID, artwork, lyrics or transport target.
             clear(); return nil
         }
         if processChanged || selection == nil, observation.state == .stopped || observation.state == .unknown {
@@ -71,13 +75,18 @@ struct PlaybackSelectionTracker: Sendable {
     static func sameRecording(_ lhs: PlayerObservation, _ rhs: PlayerObservation) -> Bool {
         guard lhs.process == rhs.process, lhs.mediaPID == rhs.mediaPID,
               lhs.mediaProcessStart == rhs.mediaProcessStart else { return false }
-        if let a = lhs.platformID, let b = rhs.platformID, !a.isEmpty, !b.isEmpty, a != b { return false }
+        return lhs.hasRecording && rhs.hasRecording && !hasConflictingRecordingMetadata(lhs, rhs)
+    }
+    /// Missing fields are not evidence of a track change, but mutually
+    /// incompatible known fields are. This predicate also applies to partial
+    /// observations which have not yet provided their title or platform ID.
+    static func hasConflictingRecordingMetadata(_ lhs: PlayerObservation, _ rhs: PlayerObservation) -> Bool {
+        if let a = lhs.platformID, let b = rhs.platformID, !a.isEmpty, !b.isEmpty, a != b { return true }
         for (a, b) in [(lhs.title, rhs.title), (lhs.artist, rhs.artist), (lhs.album, rhs.album)] {
-            if let a, let b, !a.isEmpty, !b.isEmpty, a != b, normalized(a) != normalized(b) { return false }
+            if let a, let b, !a.isEmpty, !b.isEmpty, a != b, normalized(a) != normalized(b) { return true }
         }
-        if let a = lhs.durationMS, let b = rhs.durationMS, abs(a - b) > 2000 { return false }
-        // Complete metadata disappearing must not retain an old recording.
-        return lhs.hasRecording && rhs.hasRecording
+        if let a = lhs.durationMS, let b = rhs.durationMS, abs(a - b) > 2000 { return true }
+        return false
     }
     static func matches(_ lhs: LyricDomain.Selection?, _ rhs: LyricDomain.Selection) -> Bool {
         lhs?.sessionID == rhs.sessionID && lhs?.generation == rhs.generation && lhs?.playerBundleID == rhs.playerBundleID
