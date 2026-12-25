@@ -70,7 +70,6 @@ enum NotebookVisibleFrameProbe {
                 return ["number": number, "layer": layer, "bounds": NSStringFromRect(bounds)]
             }
         }
-        let beforeStack = ownedStack()
         func ownedFocus() -> Bool {
             main.isVisible && !main.isKeyWindow && sidebar.isVisible && sidebar.isKeyWindow &&
                 NSApp.isActive && sidebar.firstResponder === side && side.window === sidebar &&
@@ -91,6 +90,16 @@ enum NotebookVisibleFrameProbe {
                           width: paper.width - 4, height: paper.height - 30)
         let relative = CGRect(x: crop.minX / originalFrame.width, y: crop.minY / originalFrame.height,
             width: crop.width / originalFrame.width, height: crop.height / originalFrame.height)
+        let displayTop = NSScreen.screens.first?.frame.maxY ?? 0
+        let bodyQuartz = CGRect(x: paper.minX, y: displayTop - paper.maxY, width: paper.width, height: paper.height)
+        func noOwnedOverlay(_ stack: [[String: Any]]) -> Bool {
+            guard let ownIndex = stack.firstIndex(where: { $0["number"] as? Int == main.windowNumber }) else { return false }
+            return !stack.prefix(ownIndex).contains { row in
+                guard let bounds = row["bounds"] as? String else { return true }
+                return bodyQuartz.intersects(NSRectFromString(bounds))
+            }
+        }
+        let beforeStack = ownedStack()
         guard crop.width > 80 && crop.height > 42, CGRect(x: 0, y: 0, width: 1, height: 1).contains(relative) else {
             throw Failure(errorDescription: "Cannot isolate the actual body pixel region.")
         }
@@ -193,9 +202,14 @@ enum NotebookVisibleFrameProbe {
         // Missing/idle data is not invented pixel evidence. Idle is a real
         // WindowServer no-change witness; a completed frame must have pixels.
         let pixelObserved = active.filter { $0.status == "complete" }.allSatisfy { ($0.ink ?? 0) >= threshold }
+        let afterStack = ownedStack()
+        let noCover = noOwnedOverlay(beforeStack) && noOwnedOverlay(afterStack) && stacks.allSatisfy {
+            guard let windows = $0["windows"] as? [[String: Any]] else { return false }
+            return noOwnedOverlay(windows)
+        }
         let coverage = firstKey != nil && end != nil && frames.count >= 10 && active.count >= 8 &&
             baseline?.ink != nil && (baseline?.ink ?? 0) >= 25 && maxGap <= 0.20 && changedFrames >= 3 &&
-            !invalidStatus && stopped
+            !invalidStatus && stopped && noCover
         let passed = coverage && pixelObserved && reason == nil && sent.count == 9
         var receipt: [String: Any] = [
             "scenario": name, "passed": passed, "coverageQualified": coverage,
@@ -207,7 +221,7 @@ enum NotebookVisibleFrameProbe {
             "baselineInk": baseline?.ink ?? -1, "minimumInk": minimumInk ?? -1,
             "nativeKeyAndAXReadbacks": sent, "frames": frames.map(\.dictionary),
             "ownedWindowStackBefore": beforeStack, "ownedWindowStacksDuring": stacks,
-            "ownedWindowStackAfter": ownedStack()
+            "ownedWindowStackAfter": afterStack, "noOwnedWindowCoverAtStackSamples": noCover
         ]
         if let reason { receipt["failureReason"] = reason }
         if !coverage { receipt["coverageNote"] = "Insufficient stream cadence, ownership or frame-status evidence: NOT QUALIFIED, not a false pass." }
