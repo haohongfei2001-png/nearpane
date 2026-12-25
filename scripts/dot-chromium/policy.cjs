@@ -113,6 +113,71 @@ exports.conversationReturnURL = (value, home) => {
   } catch { return undefined }
 }
 
+// This isolated-world observer exposes only one layout bit. Detect provider
+// controls becoming visible/hidden through CSS, attributes and text without
+// repeatedly scanning the conversation during streaming.
+exports.onboardingObservation = previous => `new Promise(resolve => {
+  const selectors = [
+    '#onetrust-banner-sdk', '[data-testid*="cookie" i]', '[id*="cookie-banner" i]',
+    '[data-testid*="login-button"]', '[data-testid*="signup-button"]',
+    '[data-testid="login-button-mobile"]', '[data-testid="log-in-button"]',
+    '[data-testid="auth-login-button"]', 'a[href^="https://auth.openai.com/"]',
+    'a[href^="/auth/login"]', 'form[action*="/auth/login"]',
+    ':is([role="dialog"],[role="alertdialog"],dialog[open]):has(a[href*="cookie" i],a[href*="privacy" i])'
+  ].join(',')
+  const actions = 'button,a[role="button"]'
+  const excluded = 'article,form,[role="log"],[contenteditable="true"]'
+  const regions = '[role="dialog"],dialog,header,nav'
+  let known = [], pending = false
+  const providerAction = el => el?.matches(actions) && !el.closest(excluded) &&
+    (el.getBoundingClientRect().y <= 96 || !!el.closest(regions))
+  const visible = el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'
+  const check = () => {
+    pending = false
+    const explicit = Array.from(document.querySelectorAll(selectors))
+    const controls = Array.from(document.querySelectorAll(actions)).filter(providerAction)
+    known = [...explicit, ...controls]
+    const needed = explicit.some(visible) || controls.some(el => {
+      // Read labels of candidate provider controls only, never message text,
+      // prompt fields or any page data outside the layout decision.
+      if (!visible(el)) return false
+      const label = (el.getAttribute('aria-label') || el.innerText || '').trim().toLowerCase()
+      return ['登录','登入','log in','sign in','注册','sign up','接受所有 cookie','accept all cookies'].includes(label)
+    })
+    if (needed === ${!!previous}) return
+    observer.disconnect()
+    resolve(needed)
+  }
+  const isElement = node => node?.nodeType === 1
+  // An attribute such as data-testid may be removed, so the current selector
+  // alone is not sufficient. Remember only candidate elements in this observer.
+  const affectsKnown = el => known.some(control => control === el ||
+    control.contains(el) || el.contains(control))
+  const related = node => isElement(node) && (affectsKnown(node) || !!node.closest(selectors) ||
+    providerAction(node.closest(actions)))
+  const couldContainProvider = node => isElement(node) && (related(node) ||
+    !!node.querySelector(selectors) ||
+    (!node.closest(excluded) && Array.from(node.querySelectorAll(actions)).some(providerAction)))
+  const relevant = record => {
+    if (record.type === 'characterData') return related(record.target.parentElement)
+    if (record.type === 'attributes') return couldContainProvider(record.target)
+    return related(record.target) ||
+      [...record.addedNodes, ...record.removedNodes].some(couldContainProvider)
+  }
+  const observer = new MutationObserver(records => {
+    if (!pending && records.some(relevant)) {
+      pending = true
+      requestAnimationFrame(check)
+    }
+  })
+  observer.observe(document.documentElement, { subtree: true, childList: true,
+    characterData: true, attributes: true, attributeFilter: [
+      'hidden', 'open', 'aria-hidden', 'data-state', 'class', 'style',
+      'aria-label', 'role', 'data-testid', 'id', 'href', 'action'
+    ] })
+  check()
+})`
+
 // Layout-only rules for the official conversation document. No access to
 // page data, no synthetic actions, no selectors based on localized labels.
 exports.boardStyle = (url, home) => {

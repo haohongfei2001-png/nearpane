@@ -290,7 +290,7 @@ async function requestSystemAudio() { return true }
       const tempFile = path.join(scratch, 'fixture-save.txt')
       const nextDownload = () => new Promise((resolve,reject) => {
         store.once('will-download', (event, item, owner) => {
-          if (owner !== wc || wc.getURL() !== base+'/slow' || item.getSavePath() ||
+          if (owner !== wc || wc.getURL() !== base+'/dots/slow' || item.getSavePath() ||
               item.getSaveDialogOptions()?.title !== '保存 dot 附件') {
             event.preventDefault()
             return reject(Error('bad download owner'))
@@ -315,14 +315,14 @@ async function requestSystemAudio() { return true }
       await check(async () => message.includes('下载中断') && await localAction() === '知道了',
         'missing interruption feedback')
       await ui("document.getElementById('return').click()")
-      await check(() => !message && wc.getURL() === base+'/slow', 'interruption lost document')
+      await check(() => !message && wc.getURL() === base+'/dots/slow', 'interruption lost document')
       console.log('PASS truncated download rejected, retry in same document')
       await wc.executeJavaScript("fetch('/restore').then(r => r.ok)")
       if (await attemptDownload() !== 'completed' || require('node:fs').readFileSync(tempFile,'utf8') !== 'Nearpane 你好')
         throw Error('download did not persist')
       await check(async () => await localAction() === '知道了', 'download status')
       await ui("document.getElementById('return').click()")
-      await check(() => !message && wc.getURL() === base+'/slow', 'dismiss reloaded the page')
+      await check(() => !message && wc.getURL() === base+'/dots/slow', 'dismiss reloaded the page')
       console.log('PASS local attachment bytes, dismiss without navigation')
       command('hide')
       if (!wc.isAudioMuted()) throw Error('hidden web audio still playing')
@@ -347,23 +347,36 @@ async function requestSystemAudio() { return true }
       if (!await wc.executeJavaScript("!!document.createElement('canvas').getContext('webgl2')"))
         throw Error('missing WebGL2')
       console.log('PASS 240 x 144 returned board, native scale, WebGL2')
-      if (wc.getURL() !== base+'/slow' || !base.startsWith('http://localhost:')) throw Error('not fixture')
+      if (wc.getURL() !== base+'/dots/slow' || !base.startsWith('http://localhost:')) throw Error('not fixture')
       await wc.executeJavaScript(`(() => {
+        const style = document.createElement('style')
+        style.id = 'fixture-consent-style'
+        style.textContent = '.fixture-consent-hidden { display:none !important }'
+        document.head.append(style)
+        const wrap = document.createElement('div')
+        wrap.id = 'fixture-consent'
         const consent = document.createElement('section')
         consent.setAttribute('data-testid','cookie-banner')
         consent.innerHTML = '<button>Choose</button>'
-        document.body.append(consent)
+        wrap.append(consent); document.body.append(wrap)
       })()`)
-      await check(() => beforeLogin && panel.getSize()[0] === Math.min(800, area.width)
-        && panel.getSize()[1] === Math.min(650, area.height), 'consent is clipped')
-      await wc.executeJavaScript("document.querySelector('[data-testid=cookie-banner]').remove()")
-      await check(() => !beforeLogin && panel.getSize()[0] === 240 && panel.getSize()[1] === 144,
-        'board not restored after consent')
-      console.log('PASS delayed consent expands and restores the native board')
+      const loginExpanded = () => beforeLogin && panel.getSize()[0] === Math.min(800, area.width)
+        && panel.getSize()[1] === Math.min(650, area.height)
+      const compactReturned = () => !beforeLogin && panel.getSize()[0] === 240 && panel.getSize()[1] === 144
+      await check(loginExpanded, 'consent is clipped')
+      await wc.executeJavaScript("document.getElementById('fixture-consent').classList.add('fixture-consent-hidden')")
+      await check(compactReturned, 'board not restored after CSS hides consent')
+      await wc.executeJavaScript("document.getElementById('fixture-consent').classList.remove('fixture-consent-hidden')")
+      await check(loginExpanded, 'consent not expanded when CSS shows it again')
+      await wc.executeJavaScript("document.querySelector('[data-testid=cookie-banner]').removeAttribute('data-testid')")
+      await check(compactReturned, 'board not restored after provider marker removed')
+      await wc.executeJavaScript("document.getElementById('fixture-consent').remove(); document.getElementById('fixture-consent-style').remove()")
+      console.log('PASS delayed and CSS-hidden consent, restored original native board')
       await wc.executeJavaScript("document.body.insertAdjacentHTML('afterbegin','<header><button>登录</button></header>')")
       await check(() => beforeLogin && panel.getSize()[1] > 144, 'mobile guest header clipped')
+      await wc.executeJavaScript("document.querySelector('header button').firstChild.nodeValue = 'Account'")
+      await check(compactReturned, 'guest layout leaked after text-only login return')
       await wc.executeJavaScript("document.querySelector('header').remove()")
-      await check(() => !beforeLogin && panel.getSize()[0] === 240, 'guest layout leaked')
       console.log('PASS login without a provider redirect and return')
       const usable = await wc.executeJavaScript(`(() => {
         const main = document.createElement('main')
@@ -415,7 +428,7 @@ async function requestSystemAudio() { return true }
           "document.activeElement.selectionEnd - document.activeElement.selectionStart === 5"), 'right-click edit')
       } finally { Menu.prototype.popup = originalPopup }
       console.log('PASS native right-click selection, frame and edit flags')
-      if (!app.commandLine.hasSwitch('use-fake-device-for-media-stream') || wc.getURL() !== base+'/slow')
+      if (!app.commandLine.hasSwitch('use-fake-device-for-media-stream') || wc.getURL() !== base+'/dots/slow')
         throw Error('not isolated')
       // Keep unsent state only in the isolated document. Do not serialize a
       // draft to host storage or touch the user's clipboard or real files.
