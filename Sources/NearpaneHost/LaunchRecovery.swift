@@ -8,7 +8,8 @@ import UniformTypeIdentifiers
 /// Recovery is read-only. It uses the normal single-writer lease, format
 /// marker and journal decoder, but never constructs a module or a live store.
 enum StartupWritingCopy {
-    static func save(profileRoot: URL, holding heldLease: ProfileLease? = nil, to destination: URL) throws {
+    @discardableResult
+    static func save(profileRoot: URL, holding heldLease: ProfileLease? = nil, to destination: URL) throws -> NotebookRecoveryText.RescueScope {
         let lease = try heldLease ?? ProfileLease(root: profileRoot)
         defer { withExtendedLifetime(lease) {} }
         let root = profileRoot.standardizedFileURL
@@ -18,9 +19,9 @@ enum StartupWritingCopy {
         try ProfileLease.checkPath(dir)
         let folder = destination.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
         guard folder.path != root.path, !folder.path.hasPrefix(root.path + "/") else { throw CocoaError(.fileWriteNoPermission) }
-        let text = try NotebookRecoveryText.read(in: dir)
-        guard !text.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
-        let bytes = Data(text.utf8)
+        let rescue = try NotebookRecoveryText.readForExplicitRescue(in: dir)
+        guard !rescue.text.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+        let bytes = Data(rescue.text.utf8)
         let stage = folder.appendingPathComponent(".nearpane-writing-" + UUID().uuidString)
         let fm = FileManager.default
         try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
@@ -30,6 +31,7 @@ enum StartupWritingCopy {
         try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: copy.path)
         guard try Data(contentsOf: copy) == bytes else { throw CocoaError(.fileWriteUnknown) }
         try fm.moveItem(at: copy, to: folder.appendingPathComponent(destination.lastPathComponent))
+        return rescue.scope
     }
 }
 
@@ -165,7 +167,7 @@ enum LaunchRecovery {
             let alert = NSAlert()
             alert.messageText = busy ? "Nearpane 资料正在使用" : "暂时无法打开 Nearpane 资料"
             alert.informativeText = busy ? problem.localizedDescription :
-                "请保留原目录，检查磁盘空间及资料是否可用后重试。若记事本可读取，可先另存笔记和待办文字。副本不含截图、原音或设置。\n\n" + problem.localizedDescription
+                "请保留原目录，检查磁盘空间及资料是否可用后重试。可先另存已核验的笔记和待办文字。一组损坏时，仅取回独立完整核验的内容。副本不含截图、原音或设置。\n\n" + problem.localizedDescription
             alert.addButton(withTitle: "重试")
             alert.addButton(withTitle: "退出").keyEquivalent = "\u{1b}"
             if !busy { alert.addButton(withTitle: "另存文字副本…") }
@@ -184,15 +186,15 @@ enum LaunchRecovery {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.plainText]
         panel.nameFieldStringValue = "Nearpane 记事本与待办.txt"
-        panel.message = "仅另存已保存并通过核验的记事本与待办文字，请在资料目录以外选择新文件名。"
+        panel.message = "仅另存已保存并通过核验的文字。资料损坏时只取回独立完整核验的分组，并在副本中标明范围。请选择资料目录以外的新文件名。"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            try await Task.detached(priority: .userInitiated) {
+            let scope = try await Task.detached(priority: .userInitiated) {
                 try StartupWritingCopy.save(profileRoot: profileRoot, holding: lease, to: url)
             }.value
             let alert = NSAlert()
-            alert.messageText = "已另存记事本与待办文字"
-            alert.informativeText = "原资料未改动。"
+            alert.messageText = scope == .complete ? "已另存记事本与待办文字" : "已另存独立核验的文字"
+            alert.informativeText = scope == .complete ? "原资料未改动。" : scope.description + "\n原资料未改动。请保留原资料与增量记录。"
             alert.runModal()
         } catch {
             let alert = NSAlert()
