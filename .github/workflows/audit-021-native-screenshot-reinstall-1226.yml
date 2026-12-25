@@ -9,14 +9,14 @@ jobs:
   screenshot-reinstall:
     runs-on: xcode-27
     timeout-minutes: 30
-    env:
-      RUNNER_ENVIRONMENT: ${{ runner.environment }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: a84f01ccfa6ee862be29951e17e5906f07ec5ccc
           persist-credentials: false
       - name: Verify isolated exact test source and toolchain
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           set -eo pipefail
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
