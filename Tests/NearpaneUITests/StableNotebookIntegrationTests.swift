@@ -105,6 +105,106 @@ import NearpaneCore
         #expect(body.selectedRange() == match)
     }
 
+    @Test(arguments: ["validJournal", "damagedJournal", "blockedRecovery"])
+    func coldWritingModulesDoNotOpenOrCheckpointOnExitOrUpdate(_ fault: String) async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        do {
+            let writer = SidebarNotebook(directory: root)
+            try #require(writer.updateContinuousText("已经保存"))
+            _ = try #require(writer.appendTaskBlock(body: "旧待办"))
+            try #require(writer.retrySave())
+            try #require(writer.acceptContinuousEdit(.init(range: NSRange(location: 4, length: 0),
+                replacement: "的增量"), text: "已经保存的增量") != nil)
+            try #require(await writer.finishSaving())
+        }
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        let recovery = root.appendingPathComponent("sidebar-notebook.recovery.json")
+        if fault == "damagedJournal" {
+            var bytes = try Data(contentsOf: journal)
+            bytes.append(Data("{damaged tail}\n".utf8))
+            try bytes.write(to: journal)
+        } else if fault == "blockedRecovery" {
+            if fm.fileExists(atPath: recovery.path) { try fm.removeItem(at: recovery) }
+            try fm.createDirectory(at: recovery, withIntermediateDirectories: false)
+        }
+        let installation = OfficialModuleStore(root: root.appendingPathComponent("Modules"),
+            catalog: nil, hostBuild: PublicReleasePreset.build)
+        let modules = EmbeddedModules(support: root, testSession: root, installation: installation)
+        var config = HostConfiguration()
+        config.modules = [.init(id: BuiltinCatalog.memo, enabled: false),
+                          .init(id: BuiltinCatalog.tasks, enabled: false)]
+        let host = modules.makeHost(store: MemoryConfigurationStore(config))
+        await host.start()
+        let disabled = Set([BuiltinCatalog.memo, BuiltinCatalog.tasks])
+        #expect(host.registry.preferences.filter { disabled.contains($0.id) }.allSatisfy { !$0.enabled })
+        #expect(!modules.hasPendingWriting)
+        // Capturing the bytes does not create NotebookPersistence or apply
+        // its replay; all originals and absence of sidecars are significant.
+        let filesBefore = try fm.contentsOfDirectory(atPath: root.path)
+            .filter { $0.hasPrefix("sidebar-notebook.") }.sorted()
+        var originals: [URL: Data] = [:]
+        for name in filesBefore {
+            let url = root.appendingPathComponent(name)
+            var directory: ObjCBool = false
+            if fm.fileExists(atPath: url.path, isDirectory: &directory), !directory.boolValue {
+                originals[url] = try Data(contentsOf: url)
+            }
+        }
+        func unchanged() throws {
+            #expect(try fm.contentsOfDirectory(atPath: root.path)
+                .filter { $0.hasPrefix("sidebar-notebook.") }.sorted() == filesBefore)
+            for (url, bytes) in originals { #expect(try Data(contentsOf: url) == bytes) }
+            #expect(!modules.hasPendingWriting)
+        }
+        #expect(await modules.updateRelaunchBlock() == nil)
+        try unchanged()
+        #expect(await modules.finishNotebookSaving())
+        try unchanged()
+        #expect(modules.prepareNotebookShutdown())
+        try unchanged()
+        #expect(await host.stopAfterSavingConfiguration())
+        await modules.finishStopping(restoreWindows: false, retiringServices: false)
+        try unchanged()
+        // Only explicit opening may apply normal replay and activate its
+        // recovery path. It still sees the complete valid prefix and task.
+        let opened = modules.notebook
+        #expect(opened.continuousText == "已经保存的增量")
+        #expect(opened.taskRecords.map(\.body) == ["旧待办"])
+        #expect(opened.hasUnsavedChanges)
+        if fault == "blockedRecovery" { try fm.removeItem(at: recovery) }
+        #expect(await opened.finishSaving())
+        #expect(SidebarNotebook(directory: root).continuousText == "已经保存的增量")
+    }
+
+    @Test func aWritingModuleOpenedAfterColdUpdateAdmissionStillProtectsItsNewEdits() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let installation = OfficialModuleStore(root: root.appendingPathComponent("Modules"),
+            catalog: nil, hostBuild: PublicReleasePreset.build)
+        let modules = EmbeddedModules(support: root, testSession: root, installation: installation)
+        #expect(await modules.updateRelaunchBlock() == nil)
+        let opened = modules.notebook
+        try #require(opened.updateContinuousText("准备退出之后打开的正文"))
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let journal = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        try fm.removeItem(at: primary)
+        try fm.createDirectory(at: primary, withIntermediateDirectories: false)
+        if fm.fileExists(atPath: journal.path) { try fm.removeItem(at: journal) }
+        try fm.createDirectory(at: journal, withIntermediateDirectories: false)
+        #expect(!opened.updateContinuousText("准备退出之后新输入的正文"))
+        #expect(!modules.prepareNotebookShutdown())
+        #expect(!(await modules.finishNotebookSaving()))
+        #expect(opened.continuousText == "准备退出之后新输入的正文")
+        try fm.removeItem(at: primary)
+        try fm.removeItem(at: journal)
+        #expect(await modules.finishNotebookSaving())
+        #expect(modules.prepareNotebookShutdown())
+        #expect(SidebarNotebook(directory: root).continuousText == "准备退出之后新输入的正文")
+    }
+
     @Test func embeddedNotebookCanBeEnabledAndOpenedWithoutDownloadingAPackage() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("stable-notebook-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

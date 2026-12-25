@@ -325,11 +325,19 @@ public final class EmbeddedModules {
     /// save must succeed before its in-memory draft can be released by the Host.
     @discardableResult public func prepareNotebookShutdown() -> Bool {
         NotebookTextEditor.finishMarkedText()
+        // No editor or confirmed export in this process can exist without
+        // the shared notebook. A quit is not a request to open, migrate or
+        // compact somebody's already persisted, possibly damaged history.
+        guard let notebook = loadedNotebook else { return true }
         return notebook.finishSavingSynchronously() && !notebook.exportWriter.isWriting
     }
 
     @discardableResult public func finishNotebookSaving() async -> Bool {
         NotebookTextEditor.finishMarkedText()
+        // Avoid cold-starting the writing store during exit or update. The
+        // final synchronous barrier checks loadedNotebook again, so a module
+        // opened later still receives the same save protection.
+        guard let notebook = loadedNotebook else { return true }
         // A confirmed export can outlive its sheet. Drain it before quit,
         // profile release or update, including edits made during that write.
         repeat {
