@@ -4,6 +4,7 @@ on:
     branches: [audit/021-lyric-reading-continuity-1226]
     paths:
       - '.github/workflows/lyric-reading-continuity-audit.yml'
+      - 'Tests/NearpaneUITests/HostLyricsPresentationTests.swift'
 permissions:
   contents: read
 concurrency:
