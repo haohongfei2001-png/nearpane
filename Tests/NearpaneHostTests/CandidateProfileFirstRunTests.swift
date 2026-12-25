@@ -77,6 +77,79 @@ import NearpaneTray
         #expect(retried?.1.path == generation.path)
     }
 
+    @Test(arguments: ["complete", "badNotes", "badTasks", "bothBad", "ambiguousJournal", "emptyHealthy"])
+    func earlyWritingRescueKeepsOnlyEntireVerifiedCollections(_ fault: String) async throws {
+        let parent = try emptyHome()
+        defer { try? FileManager.default.removeItem(at: parent) }
+        let profile = try await CandidateProfile.open(in: parent, publicRelease: true)
+        let root = profile.0.root
+        let directory = profile.1.appendingPathComponent("Nearpane")
+        // Construct a real current checkpoint through the production notebook.
+        // Do not hold a writer while testing the cold startup rescue path.
+        do {
+            let notebook = SidebarNotebook(directory: directory)
+            if fault != "emptyHealthy" { try #require(notebook.updateContinuousText("保留的中文笔记")) }
+            _ = try #require(notebook.appendTaskBlock(body: "保留的待办"))
+            try #require(notebook.retrySave())
+            try #require(await notebook.finishSaving())
+        }
+        let primary = directory.appendingPathComponent("sidebar-notebook.json")
+        let journal = directory.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        var fields = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: primary)) as? [String: Any])
+        if fault == "badNotes" || fault == "bothBad" {
+            fields["days"] = "不得当作健康笔记"
+        }
+        if ["badTasks", "bothBad", "ambiguousJournal", "emptyHealthy"].contains(fault) {
+            fields["taskRecords"] = "不得当作健康待办"
+        }
+        if fault != "complete" {
+            try JSONSerialization.data(withJSONObject: fields).write(to: primary, options: .atomic)
+        }
+        if fault == "ambiguousJournal" { try Data("{invalid}\n".utf8).write(to: journal) }
+        let fm = FileManager.default
+        let originalNames = try fm.contentsOfDirectory(atPath: directory.path).sorted()
+        let originals = try originalNames.filter { $0.hasPrefix("sidebar-notebook.") }.map { name in
+            (directory.appendingPathComponent(name), try Data(contentsOf: directory.appendingPathComponent(name)))
+        }
+        let output = parent.appendingPathComponent("局部救援.txt")
+        switch fault {
+        case "complete":
+            let scope = try StartupWritingCopy.save(profileRoot: root, holding: profile.0, to: output)
+            #expect(scope == .complete)
+            #expect(try String(contentsOf: output, encoding: .utf8) ==
+                NotebookRecoveryText.read(in: directory))
+        case "badNotes", "badTasks":
+            // The daily history path must not silently produce a partial
+            // copy, even though the explicit rescue can take a healthy group.
+            #expect(throws: (any Error).self) { try NotebookRecoveryText.read(in: directory) }
+            let scope = try StartupWritingCopy.save(profileRoot: root, holding: profile.0, to: output)
+            let text = try String(contentsOf: output, encoding: .utf8)
+            #expect(text.hasPrefix("Nearpane 局部文字救援\n"))
+            if fault == "badNotes" {
+                #expect(scope == .tasksOnly)
+                #expect(text.contains("[ ] 保留的待办") && !text.contains("保留的中文笔记"))
+                #expect(text.contains("记事本未能完整核验"))
+            } else {
+                #expect(scope == .notesOnly)
+                #expect(text.contains("保留的中文笔记") && !text.contains("保留的待办"))
+                #expect(text.contains("待办未能完整核验"))
+            }
+            #expect(!text.contains("不得当作健康"))
+            // Existing files must not become destinations of a repeat rescue.
+            #expect(throws: (any Error).self) {
+                try StartupWritingCopy.save(profileRoot: root, holding: profile.0, to: output)
+            }
+            #expect(try String(contentsOf: output, encoding: .utf8) == text)
+        default:
+            #expect(throws: (any Error).self) {
+                try StartupWritingCopy.save(profileRoot: root, holding: profile.0, to: output)
+            }
+            #expect(!fm.fileExists(atPath: output.path))
+        }
+        for (path, bytes) in originals { #expect(try Data(contentsOf: path) == bytes) }
+        #expect(try fm.contentsOfDirectory(atPath: directory.path).sorted() == originalNames)
+    }
+
     @Test func losingOnlyStableSettingsDoesNotReinstallTheFirstRunPreset() async throws {
         let home = try emptyHome()
         defer { try? FileManager.default.removeItem(at: home) }

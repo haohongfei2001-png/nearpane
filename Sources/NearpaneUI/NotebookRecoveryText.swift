@@ -10,6 +10,59 @@ public enum NotebookRecoveryText {
         return try render(contents)
     }
 
+    /// The user-facing startup rescue may recover an independently verified
+    /// collection from a damaged document. Daily history and ordinary reads
+    /// deliberately continue using the strict, complete-document entry above.
+    public enum RescueScope: Sendable, Equatable {
+        case complete, notesOnly, tasksOnly, independentlyVerified
+
+        public var description: String {
+            switch self {
+            case .complete: "记事本与待办文字"
+            case .notesOnly: "仅已核验的记事本文字；待办未能完整核验，未包含在内。"
+            case .tasksOnly: "仅已核验的待办文字；记事本未能完整核验，未包含在内。"
+            case .independentlyVerified: "记事本与待办分别通过核验，但完整资料校验未通过。"
+            }
+        }
+    }
+
+    public struct Rescue: Sendable {
+        public let text: String
+        public let scope: RescueScope
+    }
+
+    public static func readForExplicitRescue(in root: URL) throws -> Rescue {
+        do {
+            return Rescue(text: try read(in: root), scope: .complete)
+        } catch {
+            let originalError = error
+            guard let isolated = try NotebookExport.isolated(
+                from: root.appendingPathComponent("sidebar-notebook.json"),
+                journals: ["sidebar-notebook.journal-v1.jsonl", "sidebar-notebook.journal-v2.jsonl"]
+                    .map { root.appendingPathComponent($0) }) else { throw originalError }
+            let scope: RescueScope
+            switch (isolated.notesVerified, isolated.tasksVerified) {
+            case (true, true):
+                // A transient compaction must not be mistaken for corruption.
+                if let complete = try? read(in: root) {
+                    return Rescue(text: complete, scope: .complete)
+                }
+                scope = .independentlyVerified
+            case (true, false): scope = .notesOnly
+            case (false, true): scope = .tasksOnly
+            case (false, false): throw originalError
+            }
+            let notes = isolated.notesVerified ? isolated.notes?.plainText : nil
+            let tasks = isolated.tasksVerified ? isolated.tasks?.plainText : nil
+            var sections: [String] = []
+            if let notes, !notes.isEmpty { sections.append("记事本\n" + notes) }
+            if let tasks, !tasks.isEmpty { sections.append("待办\n" + tasks) }
+            guard !sections.isEmpty else { throw originalError }
+            return Rescue(text: "Nearpane 局部文字救援\n" + scope.description + "\n\n" +
+                          sections.joined(separator: "\n\n") + "\n", scope: scope)
+        }
+    }
+
     static func render(_ contents: SidebarNotebook.Contents) throws -> String {
         guard !contents.partialJournalRecovery else { throw CocoaError(.fileReadCorruptFile) }
         var output = ""
