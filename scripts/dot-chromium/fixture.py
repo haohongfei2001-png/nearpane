@@ -132,7 +132,7 @@ async function requestSystemAudio() { return true }
       const liveRoot = root?.webContents && !root.webContents.isDestroyed()
       transitions.push({label, at:Date.now()-time, visible:panel.isVisible(),
         root:liveRoot ? root.webContents.id : null, painted:!!root?.painted,
-        login:!!active()?.login, controlsParked, controlsReady:!!controls?.ready,
+        login:!!active()?.login, visibilityConcealed, controlsParked, controlsReady:!!controls?.ready,
         micAllowed, asking, voiceEpoch, interrupted:interruptions.size, pendingShow:!!pendingShow})
       if (transitions.length > 40) transitions.shift()
     }
@@ -579,6 +579,18 @@ async function requestSystemAudio() { return true }
         console.log('PASS synthetic Web Audio source (no device)')
       }
       await check(async () => micAllowed && await localAction() === '撤销并重载','no revoke control')
+      // Hosted Electron previously delivered the preceding hide after the
+      // board reopened and a new mic grant was live. Reproduce that precise
+      // stale callback too; the actual consent, media stream and native host
+      // show/hide calls remain in this fixture.
+      if (!panel.isVisible()) throw Error('not a visible board before stale native event')
+      const previousEpoch = voiceEpoch, heldControls = controls.webContents
+      panel.emit('hide')
+      if (!panel.isVisible() || root?.webContents !== wc || wc.isDestroyed() || !micAllowed ||
+          controlsParked || controls?.webContents !== heldControls || voiceEpoch !== previousEpoch ||
+          !await sameDraft() || !await wc.executeJavaScript("qaStream.getAudioTracks()[0].readyState === 'live'"))
+        throw Error('late native hide affected a visible conversation, draft or new grant')
+      console.log('PASS late native hide leaves visible granted document and unsent draft intact')
       const fitted = () => ui(`(() => {
         const bar = document.querySelector('aside'), note = document.getElementById('note')
         return bar.offsetHeight === 36 && note.scrollWidth <= note.clientWidth &&
