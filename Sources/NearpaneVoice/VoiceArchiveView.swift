@@ -260,6 +260,40 @@ public struct VoiceArchiveView: View {
     }
 }
 
+/// A revision is a refresh request, not a new navigation intent. Replacing an
+/// in-flight search on every recognition event can indefinitely starve it
+/// (including its typing debounce). Queue at most one follow-up after a read.
+struct VoiceArchiveRefresh {
+    private(set) var trigger = 0
+    private var active: UUID?
+    private var queued = false
+    private var readThrough: Int?
+
+    mutating func changed(_ revision: Int) {
+        guard revision != readThrough, active == nil, !queued else { return }
+        queued = true
+        trigger &+= 1
+    }
+
+    mutating func begin() -> UUID {
+        let ticket = UUID()
+        active = ticket
+        queued = false
+        return ticket
+    }
+
+    func owns(_ ticket: UUID) -> Bool { active == ticket }
+
+    mutating func finish(_ ticket: UUID, readRevision: Int, latestRevision: Int, cancelled: Bool) {
+        guard active == ticket else { return }
+        active = nil
+        if !cancelled {
+            readThrough = readRevision
+            changed(latestRevision)
+        }
+    }
+}
+
 private struct ArchiveRequest: Equatable {
     let window: TimelineWindow
     let revision: Int
@@ -279,6 +313,8 @@ private struct VoiceArchiveBrowser: View {
     @ViewState private var attempt = 0
     @ViewState private var page: VoiceArchivePage?
     @ViewState private var failed = false
+    @ViewState private var refresh = VoiceArchiveRefresh()
+    @ViewState private var debouncedQuery = ""
 
     var body: some View {
         GeometryReader { geometry in
@@ -306,19 +342,30 @@ private struct VoiceArchiveBrowser: View {
         .onChange(of: module.archiveLocation.pinnedOnly) { page = nil; failed = false }
         // The narrow layout removes its list while a detail is open.
         // Keep refresh and restoration on the common parent.
-        .task(id: ArchiveRequest(window: window, revision: module.archiveRevision, query: query, pinnedOnly: module.archiveLocation.pinnedOnly, attempt: attempt)) {
+        .onChange(of: module.archiveRevision) { refresh.changed(module.archiveRevision) }
+        .task(id: ArchiveRequest(window: window, revision: refresh.trigger, query: query, pinnedOnly: module.archiveLocation.pinnedOnly, attempt: attempt)) {
+            let ticket = refresh.begin()
             let location = module.archiveLocation
+            var readRevision = module.archiveRevision
+            defer { refresh.finish(ticket, readRevision: readRevision, latestRevision: module.archiveRevision, cancelled: Task.isCancelled) }
             do {
-                if !location.query.isEmpty { try await Task.sleep(for: .milliseconds(160)) }
+                if location.query != debouncedQuery, !location.query.isEmpty { try await Task.sleep(for: .milliseconds(160)) }
+                try Task.checkCancellation()
+                guard refresh.owns(ticket), location.window == window, location.query == query,
+                      location.pinnedOnly == module.archiveLocation.pinnedOnly else { return }
+                debouncedQuery = location.query
+                readRevision = module.archiveRevision
                 let result = try await module.archivePage(location.window, query: location.query, pinnedOnly: location.pinnedOnly)
                 try Task.checkCancellation()
-                guard location.window == window, location.query == query, location.pinnedOnly == module.archiveLocation.pinnedOnly else { return }
+                guard refresh.owns(ticket), location.window == window, location.query == query,
+                      location.pinnedOnly == module.archiveLocation.pinnedOnly else { return }
                 module.archiveLocation.reconcile(result)
                 page = result
                 failed = false
             } catch is CancellationError {
             } catch {
-                if !Task.isCancelled { failed = true; page = nil }
+                if !Task.isCancelled, refresh.owns(ticket), location.window == window, location.query == query,
+                   location.pinnedOnly == module.archiveLocation.pinnedOnly { failed = true; page = nil }
             }
         }
     }
@@ -553,6 +600,7 @@ private struct VoiceArchiveDetail: View {
     @Binding var window: TimelineWindow
     @ViewState private var loadedWindow: TimelineWindow?
     @ViewState private var loadedPage: TimelinePage?
+    @ViewState private var refresh = VoiceArchiveRefresh()
     private var members: TimelinePage? { loadedWindow == window ? loadedPage : nil }
     @ViewState private var failed = false
     @ViewState private var attempt = 0
@@ -689,12 +737,16 @@ private struct VoiceArchiveDetail: View {
                 }
             } else { ProgressView() }
         }
-        .task(id: ArchiveRequest(window: window, revision: module.archiveRevision, attempt: attempt)) {
+        .onChange(of: module.archiveRevision) { refresh.changed(module.archiveRevision) }
+        .task(id: ArchiveRequest(window: window, revision: refresh.trigger, attempt: attempt)) {
+            let ticket = refresh.begin()
+            let requested = window
+            let readRevision = module.archiveRevision
+            defer { refresh.finish(ticket, readRevision: readRevision, latestRevision: module.archiveRevision, cancelled: Task.isCancelled) }
             do {
-                let requested = window
                 let result = try await module.archiveMembers(of: row.id, window: requested)
                 try Task.checkCancellation()
-                guard window == requested, module.archiveLocation.selectedID == row.id else { return }
+                guard refresh.owns(ticket), window == requested, module.archiveLocation.selectedID == row.id else { return }
                 if result.entries.isEmpty && requested != .starting(at: 0) {
                     window = .starting(at: 0)
                     return
@@ -704,7 +756,7 @@ private struct VoiceArchiveDetail: View {
                 failed = false
             } catch is CancellationError {
             } catch {
-                if !Task.isCancelled && module.archiveLocation.selectedID == row.id {
+                if !Task.isCancelled, refresh.owns(ticket), window == requested, module.archiveLocation.selectedID == row.id {
                     failed = true
                     loadedPage = nil
                 }
@@ -731,6 +783,7 @@ private struct VoiceArchiveFragment: View {
     @ViewState private var versions: [TranscriptRevision]?
     @ViewState private var draft: String?
     @ViewState private var draftGeneration = 0
+    @ViewState private var refresh = VoiceArchiveRefresh()
     @ViewState private var confirmAudioRemoval = false
     @ViewState private var removalFailed = false
     @ViewState private var failed = false
@@ -796,17 +849,22 @@ private struct VoiceArchiveFragment: View {
                         draftGeneration &+= 1
                         draft = change.text
                     }
-                    .task(id: module.archiveRevision) {
+                    .onChange(of: module.archiveRevision) { refresh.changed(module.archiveRevision) }
+                    .task(id: refresh.trigger) {
+                        let ticket = refresh.begin()
+                        let readRevision = module.archiveRevision
                         let generation = draftGeneration
+                        defer { refresh.finish(ticket, readRevision: readRevision, latestRevision: module.archiveRevision, cancelled: Task.isCancelled) }
                         do {
                             let result = try await module.archiveVersions(of: recording.id)
                             try Task.checkCancellation()
+                            guard refresh.owns(ticket) else { return }
                             versions = result.revisions
                             if generation == draftGeneration { draft = result.draft }
                             failed = false
                         } catch is CancellationError {
                         } catch {
-                            if !Task.isCancelled { failed = true; versions = nil; draft = nil }
+                            if !Task.isCancelled, refresh.owns(ticket) { failed = true; versions = nil; draft = nil }
                         }
                     }
                 }
