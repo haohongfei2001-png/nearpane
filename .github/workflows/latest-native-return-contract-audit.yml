@@ -1,0 +1,132 @@
+name: Exact candidate native fullscreen return contract (temporary)
+on:
+  push:
+    branches: [audit/021-round12-full-1226]
+    paths:
+      - '.github/workflows/latest-native-return-contract-audit.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: latest-native-return-contract-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  exact-candidate:
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Qualify this disposable hosted repository scope
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$GITHUB_REF_NAME" = "audit/021-round12-full-1226"
+          sw_vers
+      - name: Verify the exact candidate from the successful same-branch development run
+        id: package_identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: '51830256275'
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, plistlib, subprocess, zipfile
+          tmp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          run = int(os.environ['RUN'])
+          def api(path):
+              return subprocess.check_output(['gh', 'api', 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/' + path])
+          origin = json.loads(api(f'runs/{run}'))
+          assert origin['path'] == '.github/workflows/stable-006-development.yml'
+          assert origin['head_branch'] == os.environ['GITHUB_REF_NAME'] and origin['conclusion'] == 'success'
+          assert origin['head_repository']['full_name'] == os.environ['GITHUB_REPOSITORY']
+          sha = origin['head_sha']
+          assert sha == '588b323ad369f16d19025fe6030699385768ac1a'
+          artifact, = [a for a in json.loads(api(f'runs/{run}/artifacts'))['artifacts']
+                       if a['name'] == 'Nearpane-stable-development-ARM64-' + sha and not a['expired']]
+          blob = api(f"artifacts/{artifact['id']}/zip")
+          assert 'sha256:' + hashlib.sha256(blob).hexdigest() == artifact['digest']
+          outer = tmp / 'source.zip'
+          outer.write_bytes(blob)
+          with zipfile.ZipFile(outer) as z:
+              report = json.loads(z.read('stable-development/package/package-verification.json'))
+              assert (report['sourceRevision'], report['decision'], report['signing']) == (sha, 'HOLD', 'ADHOC_ENGINEERING_ONLY')
+              inner = tmp / 'candidate.zip'
+              inner.write_bytes(z.read('stable-development/Nearpane-Stable-development-only.zip'))
+          subprocess.run(['ditto', '-x', '-k', inner, tmp / 'candidate'], check=True)
+          app = tmp / 'candidate/Nearpane.app'
+          info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+          manifest = plistlib.loads(subprocess.check_output(['gh', 'api', '-H', 'Accept: application/vnd.github.raw+json',
+              f"repos/{os.environ['GITHUB_REPOSITORY']}/contents/Resources/Info.plist?ref={sha}"]))
+          version, build = manifest['CFBundleShortVersionString'], str(manifest['CFBundleVersion'])
+          assert version and build.isdecimal()
+          assert (info['NearpaneSourceRevision'], info['NearpaneReleasePreset']) == (sha, version)
+          assert str(info['CFBundleVersion']) == build and info['CFBundleShortVersionString'] == version
+          subprocess.run(['codesign', '--verify', '--deep', '--strict', app], check=True)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print(f'sha={sha}', file=output)
+          out = pathlib.Path.cwd() / 'receipts'
+          out.mkdir()
+          (out / 'origin.json').write_text(json.dumps(dict(run=run, source=sha, digest=artifact['digest'],
+              macOS=subprocess.check_output(['sw_vers', '-productVersion'], text=True).strip())))
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              for k, v in dict(USAGE_SOURCE=sha, USAGE_VERSION=version, USAGE_BUILD=build, APP=app, OUT=out).items():
+                  print(f'{k}={v}', file=env)
+          PY
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        id: candidate_source
+        with:
+          ref: ${{ steps.package_identity.outputs.sha }}
+          path: candidate-source
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 56587354026f5fb170d7f72ce9c64a977d44653b
+          path: driver-source
+          sparse-checkout: scripts/acceptance
+          persist-credentials: false
+      - name: Verify and record only the audited driver update while preserving the exact candidate source
+        run: |
+          set -e
+          test "$(git -C candidate-source rev-parse HEAD)" = "$USAGE_SOURCE"
+          test "$(git -C driver-source rev-parse HEAD)" = "56587354026f5fb170d7f72ce9c64a977d44653b"
+          python3 -B - <<'PY'
+          import hashlib, json, pathlib, shutil, subprocess, os
+          old = pathlib.Path('candidate-source/scripts/acceptance')
+          new = pathlib.Path('driver-source/scripts/acceptance')
+          helpers = ("public-boundary-107-native.swift", "public-boundary-107-target.swift", "public-000-session.swift", "public-000-ui.swift")
+          evidence = {}
+          for name in helpers:
+              a, b = (old/name).read_bytes(), (new/name).read_bytes()
+              assert a == b, name
+              evidence[name] = hashlib.sha256(a).hexdigest()
+          name = "public-boundary-107.py"
+          source = (new/name).read_bytes()
+          prior = (old/name).read_bytes()
+          assert source != prior
+          shutil.copyfile(new/name, old/name)
+          assert (old/name).read_bytes() == source
+          changes = subprocess.check_output(['git','-C','candidate-source','diff','--name-only'],text=True).splitlines()
+          assert changes == ['scripts/acceptance/public-boundary-107.py'], changes
+          identity = {"candidateSHA":os.environ['USAGE_SOURCE'],
+                      "driverSHA":"56587354026f5fb170d7f72ce9c64a977d44653b",
+                      "originalDriverSHA256":hashlib.sha256(prior).hexdigest(),
+                      "newDriverSHA256":hashlib.sha256(source).hexdigest(),
+                      "identicalNativeHelpersSHA256":evidence}
+          out = pathlib.Path(os.environ['OUT']) / 'driver.json'
+          out.write_text(json.dumps(identity,indent=2)+'\n')
+          print(json.dumps(identity,indent=2))
+          PY
+          python3 -B candidate-source/scripts/acceptance/public-boundary-107.py --self-test
+      - name: Actual exact original package fullscreen return under the current product contract
+        timeout-minutes: 6
+        run: |
+          python3 -B candidate-source/scripts/acceptance/public-boundary-107.py "$APP" \
+            --version "$USAGE_VERSION" --build "$USAGE_BUILD" --expected-source "$USAGE_SOURCE" \
+            --engineering-candidate --temporarily-hide-other-apps --fullscreen-quit return --output "$OUT/return-current-contract"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Nearpane-exact-native-return-contract-${{ github.sha }}
+          path: receipts
+          retention-days: 7
+          if-no-files-found: ignore
