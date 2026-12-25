@@ -30,8 +30,16 @@ enum MissionControlVisibility: String, Sendable {
 actor MissionControlVisibilityReader {
     typealias Reading = MissionControlVisibilityProbe.Reading
     private var probe = MissionControlVisibilityProbe()
+    // Isolated lifecycle tests can suspend an exact observation without
+    // granting accessibility access to the runner or changing its Dock.
+    private let readOverride: (@Sendable () -> Reading)?
 
-    func read() -> Reading { probe.read() }
+    init(read: (@Sendable () -> Reading)? = nil) { readOverride = read }
+
+    func read() -> Reading {
+        if let readOverride { return readOverride() }
+        return probe.read()
+    }
 }
 
 /// Each serial owner keeps its own signature cache. The boundary worker uses
