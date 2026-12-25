@@ -223,6 +223,107 @@ def preserved_sibling_geometry(before, after, command):
     return {"expectedAppKitFrames": expected, "samples": samples}
 
 
+def owned_fullscreen_frames(rows, owned_ids, fullscreen_id=None):
+    """Read the exact fixture windows, not a historical avoidance rectangle."""
+    result = {}
+    for row in rows:
+        window = row["windowID"]
+        require(window in owned_ids and window not in result
+                and row["identifier"] == "nearpane-boundary-owned-" + str(row["index"])
+                and row["minimized"] is False and row["visible"] is True
+                and row["nativeFullscreen"] is (window == fullscreen_id)
+                and row["fullscreenTransition"] is None
+                and (window != fullscreen_id or row["onActiveSpace"] is True)
+                and (fullscreen_id is not None or row["onActiveSpace"] is True),
+                "The exact owned window or its settled native state changed")
+        result[window] = {key: row[key] for key in (
+            "identifier", "index", "minimized", "visible", "onActiveSpace",
+            "nativeFullscreen", "fullscreenTransition")}
+        result[window]["frameAppKit"] = rectangle(row["frameAppKit"])
+    require(set(result) == set(owned_ids), "The owned window set changed")
+    require({v["index"] for v in result.values()} == set(range(len(result))),
+            "The owned window indices changed")
+    return result
+
+
+def same_native_frames(actual, expected):
+    require(set(actual) == set(expected), "The owned window set changed")
+    for window, frame in expected.items():
+        require(all(actual[window][key] == value for key, value in frame.items() if key != "frameAppKit")
+                and near(actual[window]["frameAppKit"], frame["frameAppKit"]),
+                "Quit or post-transition activity changed current native window geometry/state")
+
+
+def validate_fullscreen_quit_manifest(before, after, owned_ids, fullscreen_id):
+    require(all(after.get(key) == before.get(key) for key in (
+                "nonce", "pid", "birth", "bundleID", "bundlePath", "command"))
+            and before["geometryMutatorsAfterInitialPlacement"] == 0
+            and after["geometryMutatorsAfterInitialPlacement"] == 0,
+            "The original target/command or fixture mutation guard changed during Quit")
+    require(after["events"][:len(before["events"])] == before["events"],
+            "The original native event history changed during Quit")
+    expected = owned_fullscreen_frames(before["windows"], owned_ids, fullscreen_id)
+    same_native_frames(owned_fullscreen_frames(after["windows"], owned_ids, fullscreen_id), expected)
+    for event in after["events"][len(before["events"]):]:
+        require(event["command"] == before["command"], "An unexpected target command occurred during Quit")
+        same_native_frames(owned_fullscreen_frames(event["windows"], owned_ids, fullscreen_id), expected)
+    return expected
+
+
+def native_fullscreen_return_frames(after_quit, returned, original):
+    """Native fullscreen exit chooses its own ordinary frames after the Host is gone.
+
+    Corroborate the unique native didExit event against AppKit, then independent
+    AX and WindowServer observations, without asserting pre-fullscreen avoid geometry.
+    """
+    require(all(returned.get(key) == after_quit.get(key) for key in (
+                "nonce", "pid", "birth", "bundleID", "bundlePath"))
+            and after_quit["geometryMutatorsAfterInitialPlacement"] == 0
+            and returned["geometryMutatorsAfterInitialPlacement"] == 0
+            and returned["command"] and returned["command"] != after_quit["command"],
+            "The native return did not belong to the same untouched target")
+    history = after_quit["events"]
+    require(returned["events"][:len(history)] == history, "Native event history changed before return")
+    new_events = returned["events"][len(history):]
+    fullscreen_ids = [row["windowID"] for row in after_quit["windows"] if row["nativeFullscreen"]]
+    require(len(fullscreen_ids) == 1, "No unique settled fullscreen window before native return")
+    still_fullscreen = owned_fullscreen_frames(after_quit["windows"], original, fullscreen_ids[0])
+    # Native move notifications can arrive between reading the post-Quit
+    # receipt and the target handling its leave command. They must still
+    # preserve the actual fullscreen and hidden sibling frames.
+    while new_events and new_events[0]["command"] == after_quit["command"]:
+        same_native_frames(owned_fullscreen_frames(new_events.pop(0)["windows"],
+                                                   original, fullscreen_ids[0]), still_fullscreen)
+    exits = [i for i, event in enumerate(new_events)
+             if event["command"] == returned["command"] and event["kind"] == "didExitFullScreen"]
+    require(len(exits) == 1, "No unique native didExitFullScreen event for the return command")
+    require(all(event["command"] == returned["command"] for event in new_events),
+            "Unexpected target commands during native return")
+    initial = [event for event in history if event["kind"] == "initial-placement"]
+    require(len(initial) == 1, "No unique initial AppKit/AX coordinate witness")
+    first = owned_fullscreen_frames(initial[0]["windows"], original)
+    # AppKit and global AX/CG use opposite Y origins. Derive the same menu-bar
+    # screen top from both initial actual windows; do not guess a display size.
+    tops = []
+    for window, native in first.items():
+        x, y, w, h = native["frameAppKit"]
+        ax = rectangle(original[window])
+        require(near([x, ax[1], w, h], ax), "Initial AppKit and AX geometry disagree")
+        tops.append(y + h + ax[1])
+    require(tops and all(abs(top - tops[0]) <= 1.01 for top in tops),
+            "Inconsistent AppKit/AX coordinate witness")
+    expected = owned_fullscreen_frames(new_events[exits[0]]["windows"], original)
+    for event in new_events[exits[0] + 1:]:
+        same_native_frames(owned_fullscreen_frames(event["windows"], original), expected)
+    same_native_frames(owned_fullscreen_frames(returned["windows"], original), expected)
+    # Each owned identity/index is preserved across the native transition.
+    previous_ids = {row["windowID"]: (row["identifier"], row["index"]) for row in after_quit["windows"]}
+    require(all(previous_ids.get(window) == (row["identifier"], row["index"]) for window, row in expected.items()),
+            "The returned native window identity changed")
+    return {window: [frame[0], tops[0] - frame[1] - frame[3], frame[2], frame[3]]
+            for window, row in expected.items() for frame in [row["frameAppKit"]]}
+
+
 class Runner:
     def __init__(self, args):
         self.args = args
@@ -730,8 +831,12 @@ class Runner:
             window = owned["windowID"]
             if window in self.original and int(self.args.build) >= 141:
                 self.receipt["scope"] = "Normal quit with live fullscreen target, then " + route
+                before_quit = json.loads(self.target_manifest.read_text())
+                self.record("fullscreen-current-before-quit", before_quit)
                 self.normal_quit("fullscreen-live-target")
                 manifest = json.loads(self.target_manifest.read_text())
+                self.record("fullscreen-current-after-quit", manifest)
+                validate_fullscreen_quit_manifest(before_quit, manifest, self.original, window)
                 now = manifest["windows"][-1]
                 require(self.target.poll() is None and manifest["nonce"] == self.nonce
                         and manifest["pid"] == self.target.pid and manifest["birth"] == self.target_identity["birth"]
@@ -739,8 +844,18 @@ class Runner:
                         and near(now["frameAppKit"], owned["frameAppKit"]), "Quit disturbed fullscreen target")
                 self.assert_no_legacy_layout()
                 if route == "return":
-                    self.leave_owned_fullscreen()
-                    self.await_preserved()
+                    self.fullscreen_transition(False)
+                    returned = json.loads(self.target_manifest.read_text())
+                    expected = native_fullscreen_return_frames(manifest, returned, self.original)
+                    self.record("native-return-ordinary-expectation", {"expectedAXCG": expected,
+                        "source": "owned-native-didExitFullScreen", "targetCommand": returned["command"]})
+                    observed_frames(self.observe(), expected)
+                    time.sleep(.35)
+                    latest = json.loads(self.target_manifest.read_text())
+                    require(native_fullscreen_return_frames(manifest, latest, self.original) == expected,
+                            "Native return geometry did not remain stable")
+                    observed_frames(self.observe(), expected)
+                    self.assert_no_legacy_layout()
                 else:
                     self.target_action("finish")
                     require(self.target.wait(timeout=10) == 0, "Target did not close normally")
@@ -1113,8 +1228,86 @@ class Runner:
         return 0 if self.receipt["status"] == "PASS" else 2
 
 
+def fullscreen_native_return_self_test():
+    from copy import deepcopy
+
+    def row(window, index, frame, *, fullscreen=False, active=True):
+        return dict(windowID=window, index=index, identifier=f"nearpane-boundary-owned-{index}",
+                    frameAppKit=frame, minimized=False, visible=True, onActiveSpace=active,
+                    nativeFullscreen=fullscreen, fullscreenTransition=None)
+
+    def event(kind, command, windows):
+        return dict(kind=kind, command=command, windows=deepcopy(windows))
+
+    identity = dict(nonce="nonce", pid=42, birth=123, bundleID=TARGET_ID, bundlePath="/fixture")
+    initial = [row(30, 0, [0, 63, 1024, 674]), row(31, 1, [70, 153, 954, 514])]
+    entered = [row(30, 0, [0, 63, 1024, 674], active=False),
+               row(31, 1, [0, 0, 1024, 768], fullscreen=True)]
+    before = dict(identity, command="enter", windows=entered, geometryMutatorsAfterInitialPlacement=0,
+                  events=[event("initial-placement", "", initial), event("didEnterFullScreen", "enter", entered)])
+    after = deepcopy(before)
+    original = {30: [0, 31, 1024, 674], 31: [70, 101, 954, 514]}
+    validate_fullscreen_quit_manifest(before, after, original, 31)
+    returned = dict(deepcopy(after), command="leave", windows=deepcopy(initial),
+                    events=after["events"] + [event("didExitFullScreen", "leave", initial)])
+    expected = native_fullscreen_return_frames(after, returned, original)
+    require(expected == original, "Native reflow must use the event, not pre-fullscreen avoidance frames")
+    observations = dict(geometryMutatorsAfterInitialPlacement=0, windows=[
+        dict(windowID=window, axFrame=frame, cgFrame=frame, axFullscreen=False,
+             axMinimized=False, appKitMinimized=False, cgPresent=True, cgOnScreen=True)
+        for window, frame in expected.items()])
+    observed_frames(observations, expected)
+
+    def rejects(call, explanation):
+        try:
+            call()
+        except RuntimeError:
+            return
+        raise RuntimeError(explanation)
+
+    changed = deepcopy(after)
+    changed["windows"][0]["frameAppKit"][2] = 776
+    rejects(lambda: validate_fullscreen_quit_manifest(before, changed, original, 31),
+            "Quit changed the hidden sibling frame")
+    changed = deepcopy(after)
+    changed["windows"][1]["windowID"] = 999
+    rejects(lambda: validate_fullscreen_quit_manifest(before, changed, original, 31),
+            "Quit replaced the fullscreen target")
+    changed = deepcopy(after)
+    changed["events"] += [event("windowDidResize", "enter", deepcopy(entered))]
+    changed["events"][-1]["windows"][0]["frameAppKit"][2] = 776
+    rejects(lambda: validate_fullscreen_quit_manifest(before, changed, original, 31),
+            "A temporary quit frame mutation cannot be hidden by the final state")
+    changed = deepcopy(returned)
+    changed["events"].pop()
+    rejects(lambda: native_fullscreen_return_frames(after, changed, original),
+            "A regular window without a native exit event cannot pass")
+    changed = deepcopy(returned)
+    changed["events"].append(event("didExitFullScreen", "leave", initial))
+    rejects(lambda: native_fullscreen_return_frames(after, changed, original),
+            "Ambiguous native exit cannot pass")
+    changed = deepcopy(returned)
+    changed["events"][-1]["windows"][1]["windowID"] = 999
+    rejects(lambda: native_fullscreen_return_frames(after, changed, original),
+            "An exit event for the wrong window cannot pass")
+    changed = deepcopy(returned)
+    changed["windows"][1]["frameAppKit"][0] = 100
+    rejects(lambda: native_fullscreen_return_frames(after, changed, original),
+            "Native exit and actual returned frames must agree")
+    changed = deepcopy(returned)
+    changed["geometryMutatorsAfterInitialPlacement"] = 1
+    rejects(lambda: native_fullscreen_return_frames(after, changed, original),
+            "A target geometry repair cannot qualify native return")
+    for key in ("axFrame", "cgFrame"):
+        changed = deepcopy(observations)
+        changed["windows"][1][key] = [0, 101, 776, 514]
+        rejects(lambda: observed_frames(changed, expected),
+                key + " not matching the native returned frame cannot pass")
+
+
 def self_test():
     from unittest.mock import patch
+    fullscreen_native_return_self_test()
     for sequence, retries in [(["mc"] * 5, 1), (["mc"], 0), (["appexpose"] * 5, 0),
                               (["mc", None, "mc", "mc", "mc", "mc"], 0)]:
         runner = object.__new__(Runner)
