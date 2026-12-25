@@ -1,0 +1,58 @@
+name: Stable display identity and capture connection lifetime audit (temporary)
+on:
+  push:
+    branches: [audit/021-boundary-tray-lifetime-1226]
+    paths:
+      - '.github/workflows/boundary-tray-lifetime-audit.yml'
+permissions:
+  contents: read
+concurrency:
+  group: boundary-tray-lifetime-audit-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  history-io:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify scope and actual source
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$GITHUB_REF_NAME" = "audit/021-boundary-tray-lifetime-1226"
+          git rev-parse HEAD
+          sw_vers
+          xcodebuild -version
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-
+            public000-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Actual native boundary, fullscreen and retired capture regression
+        run: |
+          set -eo pipefail
+          mkdir -p build/boundary-tray-lifetime-audit
+          bash scripts/test-native-appkit.sh --no-parallel --filter 'PublicBoundaryRecoveryTests|FullscreenRailAnchoringTests|FullscreenRuntimeTransitionTests|TrayAttachmentPreparationTests|CaptureConsentTests|PresentationPauseTrayTests' 2>&1 | tee build/boundary-tray-lifetime-audit/native.log
+          grep -Eq 'revocationRejectsAnOlderTrustedReportAndRegrantUsesOnlyCurrentDisplay.*with 2 test cases passed' build/boundary-tray-lifetime-audit/native.log
+          grep -Eq 'fullscreenMenuClearanceUsesExactDisplayIdentityAndPreservesScaleAndRotation.* passed' build/boundary-tray-lifetime-audit/native.log
+          grep -Eq 'disablingDuringSavedFolderRestoreCannotLeakAnActivationObserverIntoTheNextConnection.* passed' build/boundary-tray-lifetime-audit/native.log
+          grep -Eq 'Test run with [1-9][0-9]* tests?.* passed' build/boundary-tray-lifetime-audit/native.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Boundary-tray-audit-${{ github.sha }}
+          path: build/boundary-tray-lifetime-audit/native.log
+          retention-days: 7
+          if-no-files-found: ignore
