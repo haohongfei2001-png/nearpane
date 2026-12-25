@@ -1,0 +1,131 @@
+name: Isolated equivalent-context native Pinyin diagnostic
+on:
+  push:
+    branches: [audit/021-round13-full-1226]
+    paths: ['.github/workflows/audit-021-pinyin-equivalent-1226.yml']
+permissions:
+  contents: read
+jobs:
+  qualification:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [pinyin]
+    runs-on: xcode-27
+    timeout-minutes: 16
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.scenario == 'pinyin'
+        with:
+          # Last isolated probe with TextEdit and process-restart controls.
+          ref: 4a06799f810e883052666b0f5591db9ca3acbe90
+          sparse-checkout: audit
+          persist-credentials: false
+      - name: Verify the exact candidate from a successful same-branch development run
+        id: package_identity
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          GH_TOKEN: ${{ github.token }}
+          RUN: '51847882255'
+        run: |
+          test "$RUNNER_ENVIRONMENT" = "github-hosted"
+          test "$(git rev-parse HEAD)" = "4a06799f810e883052666b0f5591db9ca3acbe90"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, plistlib, subprocess, zipfile
+          tmp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          run = int(os.environ['RUN'])
+          def api(path):
+              return subprocess.check_output(['gh', 'api', 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/' + path])
+          origin = json.loads(api(f'runs/{run}'))
+          assert origin['path'] == '.github/workflows/stable-006-development.yml'
+          assert origin['head_branch'] == os.environ['GITHUB_REF_NAME'] and origin['conclusion'] == 'success'
+          assert origin['head_repository']['full_name'] == os.environ['GITHUB_REPOSITORY']
+          sha = origin['head_sha']
+          assert run == 51847882255 and sha == '142f26c34b9103dcdd64211ac4537130eb245a0e'
+          artifact, = [a for a in json.loads(api(f'runs/{run}/artifacts'))['artifacts']
+                       if a['name'] == 'Nearpane-stable-development-ARM64-' + sha and not a['expired']]
+          assert artifact['id'] == 17874525058 and artifact['digest'] == 'sha256:3f9676f61423d7cac918e51a058f6149f1569dcaad147ede484820bf82be5d37'
+          blob = api(f"artifacts/{artifact['id']}/zip")
+          assert 'sha256:' + hashlib.sha256(blob).hexdigest() == artifact['digest']
+          outer = tmp / 'source.zip'
+          outer.write_bytes(blob)
+          with zipfile.ZipFile(outer) as z:
+              report = json.loads(z.read('stable-development/package/package-verification.json'))
+              assert (report['sourceRevision'], report['decision'], report['signing']) == (sha, 'HOLD', 'ADHOC_ENGINEERING_ONLY')
+              inner = tmp / 'candidate.zip'
+              inner.write_bytes(z.read('stable-development/Nearpane-Stable-development-only.zip'))
+          subprocess.run(['ditto', '-x', '-k', inner, tmp / 'candidate'], check=True)
+          app = tmp / 'candidate/Nearpane.app'
+          info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+          assert info['CFBundleIdentifier'] == report['app']['bundleIdentifier'] == 'com.holdsnow.nearpane.alpha'
+          assert hashlib.sha256((app / 'Contents/MacOS/NearpaneHost').read_bytes()).hexdigest() == report['app']['executableSHA256'] == '3dc1f0cff6a88f7a99269895417676e8bb05ab658bfeaa6e1b43ff6514bf245b'
+          # Trust the candidate's committed manifest, never its self-reported version alone.
+          manifest = plistlib.loads(subprocess.check_output(['gh', 'api', '-H', 'Accept: application/vnd.github.raw+json',
+              f"repos/{os.environ['GITHUB_REPOSITORY']}/contents/Resources/Info.plist?ref={sha}"]))
+          version, build = manifest['CFBundleShortVersionString'], str(manifest['CFBundleVersion'])
+          assert version and build.isdecimal()
+          assert (info['NearpaneSourceRevision'], info['NearpaneReleasePreset']) == (sha, version)
+          assert str(info['CFBundleVersion']) == build and info['CFBundleShortVersionString'] == version
+          subprocess.run(['codesign', '--verify', '--deep', '--strict', app], check=True)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print(f'sha={sha}', file=output)
+          out = pathlib.Path.cwd() / 'receipts'
+          out.mkdir()
+          (out / 'origin.json').write_text(json.dumps(dict(run=run, source=sha, digest=artifact['digest'],
+              macOS=subprocess.check_output(['sw_vers', '-productVersion'], text=True).strip())))
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              for k, v in dict(USAGE_SOURCE=sha, USAGE_VERSION=version, USAGE_BUILD=build, APP=app, OUT=out).items():
+                  print(f'{k}={v}', file=env)
+          PY
+      - name: Verify immutable prior failure receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, pathlib, subprocess, zipfile
+          tmp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          blob = subprocess.check_output(['gh', 'api', 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/artifacts/17874736081/zip'])
+          assert hashlib.sha256(blob).hexdigest() == '9def68ce3d67389538d8218d003d312c4b25d300eee1b7ffabd093c13b387fa4'
+          archive = tmp / 'original-fail.zip'
+          archive.write_bytes(blob)
+          out = tmp / 'original-fail'
+          out.mkdir(exist_ok=False)
+          with zipfile.ZipFile(archive) as z:
+              for name, digest in [('origin.json','6d16d2c8d098f7d238e9496d9c5194f473a33d4c8d28480f18761e629f2bc752'),
+                                  ('ime-summary.json','25d5983c7e2e90403ce8203a3736d48b6d9ee17f0fe26682f1b552e6356ca053')]:
+                  witnesses = [n for n in z.namelist() if pathlib.PurePosixPath(n).name == name]
+                  assert len(witnesses) == 1, witnesses
+                  data = z.read(witnesses[0])
+                  assert hashlib.sha256(data).hexdigest() == digest
+                  (out / name).write_bytes(data)
+          PY
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 0de5e97566966dfb9c09c1ec325e10226758b2e0
+          path: cross-app-probe
+          sparse-checkout: scripts/acceptance
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: add31022b59a853d90a550b048e695474d8bea1b
+          path: equivalent-probe
+          sparse-checkout: scripts/acceptance
+          persist-credentials: false
+      - name: Compare independently seeded native Pinyin controls with actual subsequent keys
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          test "$(git -C cross-app-probe rev-parse HEAD)" = "0de5e97566966dfb9c09c1ec325e10226758b2e0"
+          test "$(git -C equivalent-probe rev-parse HEAD)" = "add31022b59a853d90a550b048e695474d8bea1b"
+          test "$(git hash-object equivalent-probe/scripts/acceptance/pinyin-equivalent-control.py)" = "387c1b04496a5ed000fd58f95977be43241153cb"
+          python3 -B equivalent-probe/scripts/acceptance/pinyin-equivalent-control.py --pinned-audit audit --pinned-cross-app cross-app-probe/scripts/acceptance/pinyin-cross-app.py --failed-receipt-dir "$RUNNER_TEMP/original-fail" --app "$APP" --output "$OUT/equivalent"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Nearpane-pinyin-equivalent-${{ github.run_id }}-${{ github.run_attempt }}
+          path: receipts
+          retention-days: 7
+          if-no-files-found: warn
