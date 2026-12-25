@@ -320,6 +320,88 @@ struct PlaybackPublicationTests {
         #expect(!resumed.clockNeedsReanchor)
     }
 
+    @Test func sameTrackResumeRejectsClockThatWouldCountThePauseAsPlayback() async throws {
+        let controller = PlaybackController(verificationArtworkCache: { _ in Data([1]) },
+            verificationProcessStart: { _ in 100 })
+        await controller.receiveVerificationObservation(observation(player: .qqMusic, state: .paused, position: 42_000))
+        var fields = payload(title: "Publication regression", id: "same-recording").fields
+        let oldStamp = Int64((Date().timeIntervalSince1970 - 30) * 1_000_000)
+        fields["timestampEpochMicros"] = .int(oldStamp)
+        fields["playing"] = .bool(false)
+        fields["playbackRate"] = .double(0)
+        fields["supportedCommands"] = .array([.object(["enabled": .bool(true), "id": .int(24)])])
+        await controller.receiveVerificationPayload(.init(fields: fields))
+        let paused = try await currentSnapshot(controller)
+        #expect(paused.anchor?.positionMS == 42_000)
+        fields["playing"] = .bool(true)
+        fields["playbackRate"] = .double(1)
+        await controller.receiveVerificationPayload(.init(fields: fields))
+        let rejected = try await currentSnapshot(controller)
+        #expect(rejected.selection == paused.selection)
+        #expect(rejected.state == .playing)
+        #expect(rejected.anchor?.positionMS == nil && rejected.anchor?.quality == .unavailable)
+        #expect(!rejected.capabilities.canSeek)
+
+        fields.removeValue(forKey: "timestampEpochMicros")
+        await controller.receiveVerificationPayload(.init(fields: fields))
+        #expect(try await currentSnapshot(controller).anchor?.positionMS == nil)
+        fields["timestampEpochMicros"] = .int(Int64(Date().timeIntervalSince1970 * 1_000_000))
+        // A real seek/resumed clock supplies a new elapsed value and timestamp.
+        fields["elapsedTimeMicros"] = .int(90_000_000)
+        await controller.receiveVerificationPayload(.init(fields: fields))
+        let fresh = try await currentSnapshot(controller)
+        let position = try #require(fresh.anchor?.positionMS)
+        #expect((90_000...95_000).contains(position))
+        #expect(fresh.capabilities.canSeek)
+        #expect(fresh.anchor?.quality == .coarseSourceAnchor)
+        await controller.stop()
+    }
+
+    @Test func newTrackDoesNotInheritTheOldTracksPausedTimestampBarrier() async throws {
+        let controller = PlaybackController(verificationArtworkCache: { _ in Data([1]) },
+            verificationProcessStart: { _ in 100 })
+        await controller.receiveVerificationObservation(observation(player: .qqMusic, state: .paused, position: 42_000))
+        var fields = payload(title: "Publication regression", id: "same-recording").fields
+        fields["playing"] = .bool(false); fields["playbackRate"] = .double(0)
+        fields["timestampEpochMicros"] = .int(Int64((Date().timeIntervalSince1970 - 10) * 1_000_000))
+        await controller.receiveVerificationPayload(.init(fields: fields))
+        let paused = try await currentSnapshot(controller)
+        fields["playing"] = .bool(true); fields["playbackRate"] = .double(1)
+        fields["title"] = .string("Different synthetic song")
+        fields["contentItemIdentifier"] = .string("different-item")
+        fields["elapsedTimeMicros"] = .int(5_000_000)
+        await controller.receiveVerificationPayload(.init(fields: fields))
+        let changed = try await currentSnapshot(controller)
+        #expect(changed.selection?.generation != paused.selection?.generation)
+        #expect(changed.selection?.recording.title == "Different synthetic song")
+        #expect(changed.anchor?.positionMS != nil)
+        await controller.stop()
+    }
+
+    @Test func freshResumeAndQuietContinuousPlaybackKeepTheirValidAnchors() {
+        var clock = RemoteClockContinuity()
+        let domain = UUID()
+        let start: Int64 = 1_000_000_000_000
+        let base = Date(timeIntervalSince1970: 1_000_000)
+        func now(_ offset: UInt64) -> LyricDomain.MonotonicStamp {
+            .init(nanoseconds: offset * 1_000_000_000, clockDomainID: domain)
+        }
+        #expect(clock.accepts(sourceTimestampMicros: start, state: .paused, now: now(0), wall: base))
+        #expect(clock.accepts(sourceTimestampMicros: start, state: .paused, now: now(30), wall: base.addingTimeInterval(30)))
+        #expect(!clock.accepts(sourceTimestampMicros: start, state: .playing, now: now(31), wall: base.addingTimeInterval(31)))
+        let resumed = start + 31_000_000
+        #expect(clock.accepts(sourceTimestampMicros: resumed, state: .playing, now: now(31), wall: base.addingTimeInterval(31)))
+        #expect(clock.accepts(sourceTimestampMicros: resumed, state: .playing, now: now(40), wall: base.addingTimeInterval(40)))
+        #expect(clock.accepts(sourceTimestampMicros: resumed, state: .buffering, now: now(50), wall: base.addingTimeInterval(50)))
+        #expect(!clock.accepts(sourceTimestampMicros: nil, state: .playing, now: now(51), wall: base.addingTimeInterval(51)))
+        // A real clock update can arrive before the global playing flag.
+        let next = start + 52_000_000
+        #expect(clock.accepts(sourceTimestampMicros: next, state: .paused, now: now(52),
+                              wall: base.addingTimeInterval(52), confirmedNonPlayingAnchor: false))
+        #expect(clock.accepts(sourceTimestampMicros: next, state: .playing, now: now(53), wall: base.addingTimeInterval(53)))
+        #expect(clock.accepts(sourceTimestampMicros: next, state: .playing, now: now(60), wall: base.addingTimeInterval(60)))
+    }
+
     private func verifyLatestWins(oldState: LyricDomain.PlaybackState,
                                  newState: LyricDomain.PlaybackState,
                                  oldPosition: Int64, newPosition: Int64) async throws {
