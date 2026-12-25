@@ -166,16 +166,19 @@ import SwiftUI
     nonisolated static func retainedContents(in directory: URL) throws -> Contents {
         let file = directory.appendingPathComponent("sidebar-notebook.json")
         let legacy = directory.appendingPathComponent("sidebar-notebook.v1-backup.json")
-        if isNewProfile(directory) { return Contents() }
-        var contents = try decodePrimary(NotebookPersistence.read(file), file: file, legacyFile: legacy)
-        for name in ["sidebar-notebook.journal-v1.jsonl", "sidebar-notebook.journal-v2.jsonl"] {
-            let url = directory.appendingPathComponent(name)
-            guard try NotebookPersistence.regularFileExists(url) else { continue }
-            let result = NotebookPersistence.replay(try NotebookPersistence.read(url), into: &contents)
-            if result.invalid { contents.partialJournalRecovery = true }
+        let journals = ["sidebar-notebook.journal-v1.jsonl", "sidebar-notebook.journal-v2.jsonl"]
+            .map { directory.appendingPathComponent($0) }
+        return try NotebookPersistence.withUnchangedFiles([file] + journals) {
+            if isNewProfile(directory) { return Contents() }
+            var contents = try decodePrimary(NotebookPersistence.read(file), file: file, legacyFile: legacy)
+            for url in journals {
+                guard try NotebookPersistence.regularFileExists(url) else { continue }
+                let result = NotebookPersistence.replay(try NotebookPersistence.read(url), into: &contents)
+                if result.invalid { contents.partialJournalRecovery = true }
+            }
+            try contents.validate()
+            return contents
         }
-        try contents.validate()
-        return contents
     }
 
     func cachedRecord(_ id: UUID) -> Record? {

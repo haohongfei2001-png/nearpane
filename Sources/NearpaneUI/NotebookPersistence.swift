@@ -108,6 +108,18 @@ final class NotebookPersistence: @unchecked Sendable {
         return data
     }
 
+    /// A primary and its two journals form one document. A cold read that
+    /// overlaps compaction must not pair the pre-checkpoint primary with the
+    /// post-checkpoint missing logs and publish stale history as complete.
+    static func withUnchangedFiles<T>(_ urls: [URL], read: () throws -> T) throws -> T {
+        let before = try urls.map { try FileStamp.at($0) }
+        let value = try read()
+        guard try urls.map({ try FileStamp.at($0) }) == before else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return value
+    }
+
     static func synchronizeFile(_ url: URL) throws {
         let handle = try openFile(url, flags: O_WRONLY)
         defer { try? handle.close() }
@@ -177,6 +189,15 @@ final class NotebookPersistence: @unchecked Sendable {
     private var primaryStamp: FileStamp?
     private var primaryDigest: SHA256.Digest?
     private var journalStamp: FileStamp?
+    private var legacyJournalStamp: FileStamp?
+    private struct JournalStamps: Equatable {
+        let legacy: FileStamp?
+        let delta: FileStamp?
+    }
+    private var expectedJournals: JournalStamps { .init(legacy: legacyJournalStamp, delta: journalStamp) }
+    private func currentJournals() throws -> JournalStamps {
+        try .init(legacy: FileStamp.at(legacyJournalFile), delta: FileStamp.at(journalFile))
+    }
     private var journalBytes: Int?
     private var nextCompactionBytes = 1_048_576
     private var lastResult: Result?
@@ -197,9 +218,10 @@ final class NotebookPersistence: @unchecked Sendable {
         file = directory.appendingPathComponent("sidebar-notebook.json")
         recoveryFile = directory.appendingPathComponent("sidebar-notebook.recovery.json")
         journalFile = directory.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        legacyJournalFile = directory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
         primaryStamp = try? FileStamp.at(file)
         journalStamp = try? FileStamp.at(journalFile)
-        legacyJournalFile = directory.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        legacyJournalStamp = try? FileStamp.at(legacyJournalFile)
     }
 
     func enqueue(_ entry: NotebookJournalEntry, sequence: UInt64,
@@ -275,6 +297,7 @@ final class NotebookPersistence: @unchecked Sendable {
         self.primaryStamp = current
         self.primaryDigest = SHA256.hash(data: replacement)
         self.journalStamp = nil
+        self.legacyJournalStamp = nil
         journalBytes = 0
         self.basis = nil
     }
@@ -307,8 +330,10 @@ final class NotebookPersistence: @unchecked Sendable {
         guard var result = lastResult, result.error == nil else { return lastResult }
         do {
             try requireBase()
-            if result.didWriteSnapshot || journalStamp == nil { return result }
-            if try FileStamp.at(journalFile) == journalStamp { return result }
+            // A newly restored v1 log can overwrite the latest checkpoint on
+            // reopen just as a changed v2 log can. Observe both on shutdown,
+            // including after a successful structural save.
+            if try currentJournals() == expectedJournals { return result }
             invalidateJournal(&result)
         } catch CheckpointError.incompleteJournal {
             invalidateJournal(&result)
@@ -342,7 +367,7 @@ final class NotebookPersistence: @unchecked Sendable {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
                 withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             try requireBase()
-            guard try FileStamp.at(journalFile) == journalStamp else { throw CheckpointError.incompleteJournal }
+            guard try currentJournals() == expectedJournals else { throw CheckpointError.incompleteJournal }
             let exists = journalStamp != nil
             if !exists, let base = try? Self.openFile(file, flags: O_RDONLY) {
                 basis = ReplayBasis(base: base)
@@ -370,7 +395,8 @@ final class NotebookPersistence: @unchecked Sendable {
             try handle.write(contentsOf: bytes)
             try handle.synchronize()
             let written = try FileStamp.opened(handle)
-            guard written.size == Int64(end) + Int64(bytes.count), try FileStamp.at(journalFile) == written
+            guard written.size == Int64(end) + Int64(bytes.count),
+                  try currentJournals() == JournalStamps(legacy: legacyJournalStamp, delta: written)
             else { throw CheckpointError.incompleteJournal }
             try requireBase()
             journalStamp = written
@@ -418,30 +444,50 @@ final class NotebookPersistence: @unchecked Sendable {
             try contents.validate()
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
                 withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            _ = try Self.regularFileExists(legacyJournalFile)
             try requireBase(forSnapshot: true)
-            let current = try FileStamp.at(journalFile)
+            let current = try currentJournals()
+            let previous = expectedJournals
+            let externalLegacy = current.legacy != previous.legacy && current.legacy != nil
             if let original { try preserveLegacy(original, version: legacyVersion) }
             for damaged in damagedJournals { try preserveJournal(damaged) }
-            if damagedJournals.isEmpty, failure != nil || current != journalStamp {
-                // A failed write may have left only part of a JSON line. Keep
-                // its bytes before the complete in-memory retry retires the log.
-                for source in [legacyJournalFile, journalFile] where try Self.regularFileExists(source) {
-                    try preserveJournal(NotebookPersistence.read(source))
+            if failure != nil || current != previous {
+                // Both log generations can carry unseen bytes. Preserve the
+                // exact current log even when a damaged copy from an earlier
+                // read is already queued, unless the bytes are identical.
+                for (source, stamp) in [(legacyJournalFile, current.legacy), (journalFile, current.delta)] {
+                    guard stamp != nil else { continue }
+                    let data = try NotebookPersistence.read(source)
+                    if !damagedJournals.contains(data) { try preserveJournal(data) }
                 }
             }
             let bytes = try JSONEncoder().encode(contents)
+            guard try currentJournals() == current else { throw CheckpointError.incompleteJournal }
             try writePrimary(bytes)
             failure = nil
             result.didWriteSnapshot = true
+            // The primary includes the accepted live data even when its
+            // mirror cannot be refreshed. Track the inspected v2 state so a
+            // normal mirror failure does not trigger endless checkpointing.
+            // An unseen v1 remains unresolved until that log is retired.
+            if !externalLegacy { legacyJournalStamp = current.legacy }
+            if journalStamp != current.delta { journalBytes = nil }
+            journalStamp = current.delta
             do {
                 try write(bytes, to: recoveryFile)
                 try clearJournal(expected: current)
-                recoveryWarning = nil
-                result.warning = nil
+                recoveryWarning = externalLegacy
+                    ? "检测到旧版增量记录发生变化。已保留原始记录，未将其自动合并到当前正文。"
+                    : nil
+                result.warning = recoveryWarning
             } catch {
-                // The primary is durable. Keep all journal bytes until both
-                // copies are durable so recovery cannot regress after a crash.
+                // A changed external log may override the primary on reopen.
+                // Do not report a successful save until that log can be safely
+                // retired after both durable copies. Ordinary mirror failures
+                // still keep the original recovery behavior.
+                if externalLegacy {
+                    result.error = "旧版增量记录已保留，但恢复副本尚未更新，当前内容需要重试保存。"
+                    failure = result.error
+                }
                 recoveryWarning = "记录已保存，但恢复副本暂时无法更新。"
                 result.warning = recoveryWarning
                 nextCompactionBytes = (journalBytes ?? 0) + 1_048_576
@@ -456,9 +502,12 @@ final class NotebookPersistence: @unchecked Sendable {
 
     private func compactOnQueue() throws {
         try requireBase()
+        let expected = expectedJournals
+        guard try currentJournals() == expected else { throw CheckpointError.incompleteJournal }
         var contents = try JSONDecoder().decode(SidebarNotebook.Contents.self, from: NotebookPersistence.read(file))
         try requireBase()
-        for source in [legacyJournalFile, journalFile] where try Self.regularFileExists(source) {
+        for (source, stamp) in [(legacyJournalFile, expected.legacy), (journalFile, expected.delta)] {
+            guard stamp != nil else { continue }
             let bytes = try NotebookPersistence.read(source)
             let replay = Self.replay(bytes, into: &contents)
             // Leave both snapshots and all log bytes intact until the live
@@ -466,19 +515,26 @@ final class NotebookPersistence: @unchecked Sendable {
             // write recovery preserves the log before replacing the snapshot.
             if replay.invalid || replay.missingRecord { throw CheckpointError.incompleteJournal }
         }
-        guard try FileStamp.at(journalFile) == journalStamp else { throw CheckpointError.incompleteJournal }
+        guard try currentJournals() == expected else { throw CheckpointError.incompleteJournal }
         try contents.validate()
         let snapshot = try JSONEncoder().encode(contents)
         try writePrimary(snapshot)
         try write(snapshot, to: recoveryFile)
-        try clearJournal(expected: journalStamp)
+        try clearJournal(expected: expected)
     }
 
-    private func clearJournal(expected: FileStamp?) throws {
-        guard try FileStamp.at(journalFile) == expected else { throw CheckpointError.incompleteJournal }
-        for source in [legacyJournalFile, journalFile] where try Self.regularFileExists(source) {
-            // Only retire a single file, never a folder at a reused path.
-            if Darwin.unlink(source.path) != 0 && errno != ENOENT { throw CocoaError(.fileWriteUnknown) }
+    private func clearJournal(expected: JournalStamps) throws {
+        // Never retire either generation if an unobserved log arrived after
+        // the snapshot was assembled. Recheck each path before unlinking too.
+        guard try currentJournals() == expected else { throw CheckpointError.incompleteJournal }
+        if let legacy = expected.legacy {
+            guard try FileStamp.at(legacyJournalFile) == legacy else { throw CheckpointError.incompleteJournal }
+            if Darwin.unlink(legacyJournalFile.path) != 0 && errno != ENOENT { throw CocoaError(.fileWriteUnknown) }
+        }
+        legacyJournalStamp = nil
+        if let delta = expected.delta {
+            guard try FileStamp.at(journalFile) == delta else { throw CheckpointError.incompleteJournal }
+            if Darwin.unlink(journalFile.path) != 0 && errno != ENOENT { throw CocoaError(.fileWriteUnknown) }
         }
         journalStamp = nil
         journalBytes = 0
