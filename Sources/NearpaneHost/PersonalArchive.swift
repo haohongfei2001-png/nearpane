@@ -593,7 +593,7 @@ struct PersonalArchive: Sendable {
     private static func hashText(_ bytes: Data) -> String {
         SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
     }
-    private func matchesSnapshot(_ file: URL) throws -> Bool {
+    private func matchesSnapshot(_ file: URL, inspected: ((URL, Int) -> Void)? = nil) throws -> Bool {
         let fd = open(file.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
         guard fd >= 0 else { return false }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
@@ -602,8 +602,9 @@ struct PersonalArchive: Sendable {
         guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
               info.st_uid == getuid(), info.st_nlink == 1,
               info.st_size > 0, info.st_size <= 16 * 1024 * 1024,
-              let bytes = try handle.read(upToCount: Int(info.st_size) + 1),
-              bytes.count == info.st_size,
+              let bytes = try handle.read(upToCount: Int(info.st_size) + 1) else { return false }
+        inspected?(file, bytes.count)
+        guard bytes.count == info.st_size,
               file.lastPathComponent.hasSuffix(Self.hashText(bytes) + ".txt"),
               let current = try Self.metadata(file) else { return false }
         return current.st_ino == info.st_ino && current.st_dev == info.st_dev
@@ -611,8 +612,8 @@ struct PersonalArchive: Sendable {
             && current.st_mtimespec.tv_sec == info.st_mtimespec.tv_sec
             && current.st_mtimespec.tv_nsec == info.st_mtimespec.tv_nsec
     }
-    private func deleteSnapshot(_ file: URL) throws {
-        guard try matchesSnapshot(file) else { return }
+    private func deleteSnapshot(_ file: URL, inspected: ((URL, Int) -> Void)? = nil) throws {
+        guard try matchesSnapshot(file, inspected: inspected) else { return }
         if unlink(file.path) != 0 { throw CocoaError(.fileWriteNoPermission) }
     }
 
@@ -655,20 +656,34 @@ struct PersonalArchive: Sendable {
         for file in try snapshots() { try deleteSnapshot(file) }
     }
 
-    func checkpoint(now: Date = Date(), read: (URL) throws -> String) throws {
+    // The optional observation reports only bytes actually read by the
+    // existing validator, for isolated I/O regression tests. The scheduler
+    // neither records nor publishes these readings.
+    func checkpoint(now: Date = Date(), inspected: ((URL, Int) -> Void)? = nil,
+                    read: (URL) throws -> String) throws {
         guard historyEnabled else { return }
         let day = String(now.ISO8601Format().prefix(10))
         let oldest = String(now.addingTimeInterval(-6 * 86400).ISO8601Format().prefix(10))
-        var retained = [URL]()
+        var today = [URL](), recent = [URL]()
         for file in try snapshots() {
             try Task.checkCancellation()
             if file.lastPathComponent < "Nearpane-" + oldest {
-                try deleteSnapshot(file)
-            } else if try matchesSnapshot(file) {
-                retained.append(file)
+                // Expiration always validates the exact file before removing it.
+                try deleteSnapshot(file, inspected: inspected)
+            } else if file.lastPathComponent.hasPrefix("Nearpane-" + day + "-") {
+                today.append(file)
+            } else {
+                recent.append(file)
             }
         }
-        if retained.contains(where: { $0.lastPathComponent.hasPrefix("Nearpane-" + day + "-") }) { return }
+        // An already verified daily copy needs no older text. Each pass still
+        // checks its real bytes (no cached trust), and copied-in expired files
+        // were handled above. Older files enter a full validation only when a
+        // new copy may need deduplication or pruning.
+        for file in today {
+            try Task.checkCancellation()
+            if try matchesSnapshot(file, inspected: inspected) { return }
+        }
         guard try Self.metadata(root.appendingPathComponent("sidebar-notebook.json")) != nil else { return }
         for name in ["sidebar-notebook.json", "sidebar-notebook.v1-backup.json",
                      "sidebar-notebook.journal-v1.jsonl", "sidebar-notebook.journal-v2.jsonl"] {
@@ -679,6 +694,11 @@ struct PersonalArchive: Sendable {
         guard !data.isEmpty else { return }
         guard data.count <= 16 * 1024 * 1024 else { throw CocoaError(.fileWriteOutOfSpace) }
         let hash = Self.hashText(data)
+        var retained = [URL]()
+        for file in recent {
+            try Task.checkCancellation()
+            if try matchesSnapshot(file, inspected: inspected) { retained.append(file) }
+        }
         guard retained.last?.lastPathComponent.hasSuffix(hash + ".txt") != true else { return }
         try Self.checkSpace(required: Int64(data.count), available: Self.available(history))
         let url = history.appendingPathComponent("Nearpane-" + day + "-" + hash + ".txt")
@@ -694,7 +714,7 @@ struct PersonalArchive: Sendable {
         try fm.moveItem(at: temp, to: url)
         for old in retained.dropLast(2) {
             try Task.checkCancellation()
-            try deleteSnapshot(old)
+            try deleteSnapshot(old, inspected: inspected)
         }
     }
 }

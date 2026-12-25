@@ -336,6 +336,118 @@ struct PersonalArchiveTests {
         }
     }
 
+    @Test func completedDailyHistoryOnlyReadsTodayAndStillVerifiesExpiredOrNewCopies() throws {
+        try fixture { _, archive in
+            try put("persisted", "sidebar-notebook.json", in: archive.root)
+            try archive.setHistory(true)
+            let now = Date(timeIntervalSince1970: 1_767_225_600)
+            let fm = FileManager.default
+            func snapshots() throws -> [URL] {
+                try fm.contentsOfDirectory(at: archive.history, includingPropertiesForKeys: nil)
+                    .filter { $0.pathExtension == "txt" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+            }
+            func payload(_ label: String) -> String {
+                label + String(repeating: "字", count: 64_000)
+            }
+            // Save two genuine older copies before rolling the clock forward.
+            // Reintroduce them later as a user-restored history folder might.
+            try archive.checkpoint(now: now.addingTimeInterval(-9 * 86400)) { _ in payload("过期修改") }
+            try archive.checkpoint(now: now.addingTimeInterval(-8 * 86400)) { _ in payload("过期未动") }
+            let expired = try snapshots()
+            try #require(expired.count == 2)
+            let expiredEdited = expired[0], expiredValid = expired[1]
+            let expiredValidBytes = try Data(contentsOf: expiredValid)
+            for offset in [-2, -1, 0] {
+                try archive.checkpoint(now: now.addingTimeInterval(Double(offset) * 86400)) { _ in
+                    payload("当前 \(offset)")
+                }
+            }
+            let recent = try snapshots()
+            try #require(recent.count == 3)
+            let today = recent[2]
+            let initialRecent = try recent.map { try Data(contentsOf: $0) }
+            // A normal hourly pass after a successful daily copy must not
+            // even read/hash the other two (roughly 384 KB for this fixture).
+            var inspected: [URL: Int] = [:]
+            func record(_ file: URL, _ bytes: Int) {
+                inspected[file, default: 0] += bytes
+            }
+            for hours in [1, 2, 3] {
+                inspected.removeAll()
+                try archive.checkpoint(now: now.addingTimeInterval(Double(hours) * 3600), inspected: record) { _ in
+                    Issue.record("Existing verified daily copy must not read live notes"); return ""
+                }
+                #expect(inspected == [today: initialRecent[2].count])
+            }
+            // Late copies must never be discarded solely by name. A real
+            // expired copy is removed after checking its bytes; an edited one
+            // is checked and retained. No remaining fresh historical copy is read.
+            let modified = Data("用户修改保留".utf8)
+            try modified.write(to: expiredEdited)
+            try expiredValidBytes.write(to: expiredValid)
+            inspected.removeAll()
+            try archive.checkpoint(now: now.addingTimeInterval(4 * 3600), inspected: record) { _ in
+                Issue.record("Verified today still suppresses new copy"); return ""
+            }
+            #expect(inspected == [today: initialRecent[2].count,
+                                  expiredEdited: modified.count, expiredValid: expiredValidBytes.count])
+            #expect(!fm.fileExists(atPath: expiredValid.path))
+            #expect(try Data(contentsOf: expiredEdited) == modified)
+            for (url, bytes) in zip(recent, initialRecent) { #expect(try Data(contentsOf: url) == bytes) }
+
+            // A later modification of today's own copy is not hidden by a
+            // cache. The next pass checks it again, fully inspects the recent
+            // copies for deduplication/pruning, and saves new text independently.
+            try modified.write(to: today)
+            inspected.removeAll()
+            let replacement = payload("当天新救援文字")
+            try archive.checkpoint(now: now.addingTimeInterval(5 * 3600), inspected: record) { _ in replacement }
+            #expect(inspected[today] == modified.count)
+            #expect(inspected[recent[0]] == initialRecent[0].count)
+            #expect(inspected[recent[1]] == initialRecent[1].count)
+            #expect(try Data(contentsOf: today) == modified)
+            #expect(try Data(contentsOf: expiredEdited) == modified)
+            let outputs = try snapshots()
+            #expect(outputs.count == 5)
+            #expect(try outputs.contains { try Data(contentsOf: $0) == Data(replacement.utf8) })
+            // And the newly generated copy again suppresses older reads.
+            inspected.removeAll()
+            try archive.checkpoint(now: now.addingTimeInterval(6 * 3600), inspected: record) { _ in
+                Issue.record("New daily copy must now be recognized"); return ""
+            }
+            #expect(inspected[recent[0]] == nil && inspected[recent[1]] == nil)
+            #expect(try Data(contentsOf: today) == modified)
+        }
+    }
+
+    @Test func replacingTodaysCopyDuringVerificationDoesNotSuppressANewCheckpoint() throws {
+        try fixture { _, archive in
+            try put("persisted", "sidebar-notebook.json", in: archive.root)
+            try archive.setHistory(true)
+            let now = Date(timeIntervalSince1970: 1_767_225_600)
+            try archive.checkpoint(now: now) { _ in "早先副本" }
+            let fm = FileManager.default
+            let prior = try #require(fm.contentsOfDirectory(at: archive.history, includingPropertiesForKeys: nil)
+                .first { $0.pathExtension == "txt" })
+            let replacement = Data("用户另存原文件".utf8)
+            var replaced = false
+            try archive.checkpoint(now: now, inspected: { url, _ in
+                guard url == prior, !replaced else { return }
+                // The observer runs after the real bytes were read, before the
+                // existing identity/metadata check. Simulate a concurrent
+                // replacement rather than altering the original fd's bytes.
+                do { try replacement.write(to: prior, options: .atomic); replaced = true }
+                catch { Issue.record("Could not replace synthetic snapshot: \(error)") }
+            }) { _ in "最新有效文字" }
+            #expect(replaced)
+            #expect(try Data(contentsOf: prior) == replacement)
+            let output = try fm.contentsOfDirectory(at: archive.history, includingPropertiesForKeys: nil)
+                .filter { $0.pathExtension == "txt" }
+            #expect(output.count == 2)
+            #expect(try output.contains { try Data(contentsOf: $0) == Data("最新有效文字".utf8) })
+        }
+    }
+
     @Test func privateHistoryDefaultsOffKeepsThreeDaysSkipsDuplicatesAndCleansOnlyGeneratedCopies() throws {
         try fixture { _, archive in
             try put("persisted", "sidebar-notebook.json", in: archive.root)
