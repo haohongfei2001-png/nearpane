@@ -320,8 +320,15 @@ function powerFixture(voice) {
     let visible = true, muted = false, reloads = 0, frames = [], destinations = []
     panel.isVisible = () => visible
     panel.hide = () => { visible = false }
+    panel.setTitle = () => {}
+    panel.getContentSize = () => [240,144]
+    panel.contentView.addChildView = () => {}
     root.painted = true
     root.downloads = {}
+    root.setBounds = () => {}
+    root.setVisible = () => {}
+    root.webContents.getZoomFactor = () => 1
+    root.webContents.setZoomFactor = () => {}
     root.webContents.isAudioMuted = () => muted
     root.webContents.setAudioMuted = value => { muted = value }
     createPage = () => { reloads++; root = pageStub }
@@ -808,4 +815,36 @@ test('board pipe EOF and quit converge on one storage checkpoint', async () => {
   worker.emit('exit', 0)
   await new Promise(resolve => setImmediate(resolve))
   assert.deepEqual(calls, ['storage', 'cookies', 'closed', 'destroy', 'quit'])
+})
+
+test('lock and sleep retire only the status view and defer its rebuild until both end', () => {
+  const { context, calls, timers, powerMonitor } = shellFixture(async () => {}, false, true)
+  const run = code => require('node:vm').runInContext(code, context)
+  Object.assign(context.panelStub, {
+    setTitle() {}, isVisible: () => true, getContentSize: () => [240, 510]
+  })
+  context.panelStub.contentView.addChildView = () => {}
+  Object.assign(context.pageStub, { painted: true, hint: '登录', downloads: {}, setBounds() {}, setVisible() {} })
+  Object.assign(context.pageStub.webContents, { getZoomFactor: () => 1, setZoomFactor() {} })
+  run('observePower()')
+  const first = run('render(); controls')
+  assert.ok(first)
+  powerMonitor.emit('lock-screen')
+  powerMonitor.emit('suspend')
+  assert.equal(run('controlsParked'), true)
+  assert.equal(timers.size, 1)
+  const [release, delay] = timers.entries().next().value
+  assert.equal(delay, 1200)
+  release()
+  run('render(); layout()') // changed status while locked
+  assert.equal(run('controls'), undefined)
+  powerMonitor.emit('resume')
+  run('render()')
+  assert.equal(run('controls'), undefined)
+  assert.equal(run('root'), context.pageStub)
+  powerMonitor.emit('unlock-screen')
+  assert.ok(run('controls') && run('controls') !== first)
+  assert.equal(run('root'), context.pageStub)
+  assert.equal(timers.size, 0)
+  assert.deepEqual(calls, ['storage', 'cookies', 'controls closed'])
 })

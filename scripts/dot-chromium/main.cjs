@@ -217,6 +217,14 @@ function observePower() {
     if (quitting || interruptions.has(reason)) return
     interruptions.add(reason)
     if (interruptions.size !== 1) return
+    // Nothing in the local status strip is useful while the screen is
+    // locked or asleep. Pause only that view; preserve the live provider
+    // document (including sign-in and drafts) and any pending host show.
+    if (inBoard && !controlsParked) {
+      controlsParked = true
+      rebuiltControls = false
+      scheduleControlsRelease()
+    }
     concealed()
     checkpoint()
   }
