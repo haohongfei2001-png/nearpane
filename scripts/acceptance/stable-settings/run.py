@@ -51,7 +51,11 @@ def main() -> int:
         env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(repo), NEARPANE_SETTINGS_EXPERIENCE=session_id)
         for mode, name, timeout in [
             ("--native-acceptance-prepare", "prepare.log", 45),
-            ("--native-settings-readback", "native-settings.log", 150),
+            # The complete workflow now also exercises native removal, reinstall,
+            # reactivation and archive restoration. The prior 150-second outer
+            # budget expired as the last native receipt was written; individual
+            # interaction and responsiveness limits inside the fixture stay fixed.
+            ("--native-settings-readback", "native-settings.log", 180),
         ]:
             with (output / name).open("w") as log:
                 process = subprocess.run([str(binary), "--verify-bundled-resources", mode, session_id],
