@@ -574,15 +574,17 @@ private struct VoiceArchiveDetail: View {
                 Spacer()
                 Button(copyTask != nil ? "正在复制…" : "复制整段", systemImage: "doc.on.doc") {
                     let request = VoiceArchiveCopy(pasteboard)
+                    let token = module.beginVoiceCopyIntent()
                     copyNotice = nil
                     copyTask = Task { @MainActor in
                         defer { copyTask = nil }
                         do {
                             let text = try await module.archiveParagraphText(row.id)
-                            guard !Task.isCancelled, module.archiveLocation.selectedID == row.id else { return }
+                            guard !Task.isCancelled, module.archiveLocation.selectedID == row.id,
+                                  module.isCurrentVoiceCopy(token) else { return }
                             copyNotice = request.finish(text)
                         } catch {
-                            if !Task.isCancelled { copyNotice = "暂时无法复制这段文字，请重试。" }
+                            if !Task.isCancelled, module.isCurrentVoiceCopy(token) { copyNotice = "暂时无法复制这段文字，请重试。" }
                         }
                     }
                 }.disabled(copyTask != nil || members == nil || failed)

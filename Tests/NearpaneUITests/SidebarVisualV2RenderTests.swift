@@ -547,6 +547,10 @@ struct SidebarVisualV2RenderTests {
             let nodes = try await accessibility(in: window, requiring: ["voice-copy", "nearpane-domain-" + BuiltinCatalog.voice])
             let copy = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-copy" })
             #expect(copy.accessibilityPerformPress())
+            let pasteDeadline = ContinuousClock.now.advanced(by: .milliseconds(500))
+            while board.string(forType: .string) != sample && ContinuousClock.now < pasteDeadline {
+                try await Task.sleep(for: .milliseconds(15))
+            }
             #expect(board.string(forType: .string) == sample)
             #expect(voice.isListening)
         }
@@ -583,7 +587,8 @@ struct SidebarVisualV2RenderTests {
         try await store.finishRecording(id: row.id)
         try await store.failRecognition(ticket: ticket, message: "RecogRejected")
         await voice.refresh()
-        #expect(voice.boardParagraphs.isEmpty && voice.copiedParagraph(nil) == nil)
+        #expect(voice.boardParagraphs.isEmpty)
+        #expect(await voice.copiedParagraph(nil) == nil)
         let page = try await voice.archivePage(.latest, query: "")
         let paragraph = try #require(page.rows.first)
         voice.archiveLocation.select(paragraph.id, in: page)
@@ -689,7 +694,20 @@ struct SidebarVisualV2RenderTests {
             let copy = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-copy" })
             board.clearContents()
             #expect(copy.accessibilityPerformPress())
+            let pasteDeadline = ContinuousClock.now.advanced(by: .milliseconds(500))
+            while board.string(forType: .string) != sample && ContinuousClock.now < pasteDeadline {
+                try await Task.sleep(for: .milliseconds(15))
+            }
             #expect(board.string(forType: .string) == sample)
+            // Do not overwrite a subsequent external copy while this native
+            // click's whole-paragraph query is still asynchronous.
+            let currentNodes = try await accessibility(in: window, requiring: ["voice-copy"])
+            let currentCopy = try #require(currentNodes.first { $0.accessibilityIdentifier() == "voice-copy" })
+            #expect(currentCopy.accessibilityPerformPress())
+            board.clearContents()
+            try #require(board.setString("其他应用的新内容", forType: .string))
+            try await Task.sleep(for: .milliseconds(150))
+            #expect(board.string(forType: .string) == "其他应用的新内容")
         }
     }
 
