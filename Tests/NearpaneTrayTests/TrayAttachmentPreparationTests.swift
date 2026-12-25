@@ -51,9 +51,13 @@ struct TrayAttachmentPreparationTests {
         let library = root.appendingPathComponent("library")
         let source = root.appendingPathComponent("screenshots")
         try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
-        let store = try QueueStore(databaseURL: library.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        // CaptureService deliberately rejects simulation-mode QueueStores.
+        // This temporary library uses real production storage semantics, while
+        // the adapter below remains entirely synthetic and never dispatches input.
+        let store = try QueueStore(databaseURL: library.appendingPathComponent("queue.sqlite"))
         try await store.setCapturePaused(false)
-        try CaptureFolderConsent(selected: source).save(in: library)
+        let authorized = try CaptureFolderConsent(selected: source)
+        try authorized.save(in: library)
         let consentURL = CaptureFolderConsent.location(in: library)
         let originalConsent = try Data(contentsOf: consentURL)
         let location = SuspendedRestoreLocation(source)
@@ -105,9 +109,21 @@ struct TrayAttachmentPreparationTests {
         while (!tray.collectionEnabled || checks == firstChecks), ContinuousClock.now < restarted {
             try await Task.sleep(for: .milliseconds(10))
         }
-        let ready = tray.active && tray.connected && tray.collectionEnabled && opens == 2 && checks > firstChecks
+        let active = tray.active, connected = tray.connected, collecting = tray.collectionEnabled
+        let restoredSource = tray.collectionSourceDirectory
+        let matchesSource = restoredSource.map { authorized.resolves($0) } == true
+        let openCount = opens, checkCount = checks
+        let connectionIssue = tray.issue ?? "无"
+        #expect(active, "The second explicit start must be active")
+        #expect(connected, "The second library must connect: \(connectionIssue)")
+        #expect(collecting, "Actual saved-folder collection must resume: \(connectionIssue)")
+        #expect(matchesSource, "The restored collector must use exactly the authorized directory identity")
+        #expect(openCount == 2, "There must be one distinct owner per enabled lifetime")
+        #expect(checkCount > firstChecks, "The new connection must carry out normal preparation")
+        let ready = active && connected && collecting && matchesSource &&
+            openCount == 2 && checkCount > firstChecks
         if !ready { tray.stop(); await tray.finishStopping() }
-        try #require(ready)
+        try #require(ready, "The reopened real collector and preparation must both be operational")
         // Drain initial preparation before posting exactly one isolated event.
         try await Task.sleep(for: .milliseconds(80))
         let before = checks
