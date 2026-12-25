@@ -84,6 +84,96 @@ struct PlaybackPublicationTests {
         await controller.stop()
     }
 
+    @Test(arguments: [false, true])
+    func delayedGlobalHealthPollCannotReplaceNewStreamSourceOrClearItsControls(failed: Bool) async throws {
+        let oldPayload = payload(title: "Old health result", id: "old-item")
+        let health = SuspendedHealthRead(value: oldPayload, fails: failed)
+        let controller = PlaybackController(verificationArtworkCache: { _ in Data([1]) },
+            verificationProcessStart: { _ in 100 })
+        await controller.receiveVerificationObservation(observation(player: .qqMusic, state: .playing, position: 12_000))
+        await controller.receiveVerificationPayload(oldPayload)
+        let pending = Task { await controller.receiveVerificationSourceHealthPoll { try await health.read() } }
+        await health.waitUntilSuspended()
+        await controller.receiveVerificationPayload(payload(title: "New event song", id: "new-item"))
+        let fresh = try await currentSnapshot(controller)
+        #expect(fresh.selection?.recording.title == "New event song")
+        #expect(fresh.capabilities.canPause)
+
+        await health.resume()
+        await pending.value
+        let final = try await currentSnapshot(controller)
+        #expect(final == fresh)
+        let data = try await controller.diagnosticReport()
+        let report = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let source = try #require(report["currentMediaRemotePayload"] as? [String: Any])
+        #expect(source["title"] as? String == "New event song")
+        await controller.stop()
+    }
+
+    @Test(arguments: [false, true])
+    func delayedPlayerHealthPollCannotRevertTheNewestObservationOrMarkItStale(failed: Bool) async throws {
+        var old = observation(player: .qqMusic, state: .playing, position: 42_000)
+        old.title = "Older poll track"; old.platformID = "old-poll-item"
+        let health = SuspendedHealthRead(value: old, fails: failed)
+        let controller = PlaybackController(verificationArtworkCache: { _ in Data([1]) },
+            verificationTransport: .init(read: { _ in try await health.read() },
+                send: { _, _ in Issue.record("A health poll must not dispatch a command") },
+                pauseIfSameRecording: { _, _ in Issue.record("A health poll must not pause playback") },
+                wait: { _ in }))
+        await controller.receiveVerificationObservation(old)
+        let process = old.process
+        let pending = Task { await controller.receiveVerificationPlayerHealthPoll(process) }
+        await health.waitUntilSuspended()
+        var latest = observation(player: .qqMusic, state: .paused, position: 2_000)
+        latest.title = "Newer observation track"; latest.platformID = "new-observed-item"
+        await controller.receiveVerificationObservation(latest)
+        let fresh = try await currentSnapshot(controller)
+        #expect(fresh.selection?.recording.title == "Newer observation track")
+        #expect(fresh.anchor?.positionMS == 2_000)
+        #expect(fresh.capabilities.canPlay)
+
+        await health.resume()
+        await pending.value
+        #expect(try await currentSnapshot(controller) == fresh)
+        await controller.stop()
+    }
+
+    @Test func sourceOwnershipLossDuringCommandReconciliationPreventsGlobalDispatch() async throws {
+        let cache = SuspendedArtworkCache(suspendAt: 2)
+        let commands = PublicationCommandRecorder()
+        let source = observation(player: .qqMusic, state: .playing, position: 42_000)
+        let controller = PlaybackController(verificationArtworkCache: { key in await cache.cached(key) },
+            verificationProcessStart: { _ in 100 },
+            verificationTransport: .init(read: { _ in source },
+                send: { command, _ in await commands.record(command) },
+                pauseIfSameRecording: { _, _ in Issue.record("No compensation should be sent") },
+                wait: { _ in }))
+        await controller.receiveVerificationObservation(source)
+        let initial = try await currentSnapshot(controller)
+        let expected = try #require(initial.selection)
+        #expect(initial.capabilities.canPause)
+        let pending = Task { () -> PlaybackError? in
+            do { try await controller.perform(.pause, expected: expected); return nil }
+            catch let error as PlaybackError { return error }
+            catch { return .unavailable("Unexpected fixture failure") }
+        }
+        await cache.waitForFirstRead()
+        // An unrelated current media owner can take over while the selected
+        // song identity remains the same; a global command would now act on
+        // that owner, not this board's original player.
+        let replacement = MediaRemotePayload(fields: [
+            "bundleIdentifier": .string("com.fixture.unrelated.media"),
+            "processIdentifier": .int(55), "playing": .bool(true), "playbackRate": .double(1)
+        ])
+        await controller.receiveVerificationPayload(replacement)
+        let current = try await currentSnapshot(controller)
+        #expect(current.selection == expected && !current.capabilities.canPause)
+        await cache.releaseFirstRead()
+        #expect(await pending.value == .sourceNotCurrent)
+        #expect(await commands.commands.isEmpty)
+        await controller.stop()
+    }
+
     @Test func newlyStartedPlayingAppTakesOverWithoutPollingStealingItBack() async throws {
         let controller = PlaybackController(verificationArtworkCache: { _ in Data([1]) })
         let original = observation(state: .playing, position: 42_000)
@@ -276,19 +366,56 @@ struct PlaybackPublicationTests {
             "title": .string(title), "artist": .string("Fixture"), "album": .string("Fixture"),
             "contentItemIdentifier": .string(id), "durationMicros": .int(180_000_000),
             "elapsedTimeMicros": .int(42_000_000), "playing": .bool(true), "playbackRate": .double(1),
+            "supportedCommands": .array([.object(["enabled": .bool(true), "id": .int(0)]),
+                                         .object(["enabled": .bool(true), "id": .int(1)])]),
             "timestampEpochMicros": .int(Int64(Date().timeIntervalSince1970 * 1_000_000))
         ])
     }
 }
 
+private actor SuspendedHealthRead<Value: Sendable> {
+    private let value: Value
+    private let fails: Bool
+    private var pending: CheckedContinuation<Void, Never>?
+    private var observers: [CheckedContinuation<Void, Never>] = []
+    init(value: Value, fails: Bool) { self.value = value; self.fails = fails }
+
+    func read() async throws -> Value {
+        await withCheckedContinuation { continuation in
+            pending = continuation
+            for observer in observers { observer.resume() }
+            observers.removeAll()
+        }
+        if fails { throw PlaybackError.timeout }
+        return value
+    }
+
+    func waitUntilSuspended() async {
+        if pending != nil { return }
+        await withCheckedContinuation { observers.append($0) }
+    }
+
+    func resume() {
+        pending?.resume()
+        pending = nil
+    }
+}
+
+private actor PublicationCommandRecorder {
+    private(set) var commands: [TransportCommand] = []
+    func record(_ command: TransportCommand) { commands.append(command) }
+}
+
 private actor SuspendedArtworkCache {
+    private let suspendAt: Int
     private var requests = 0
     private var firstRead: CheckedContinuation<Data?, Never>?
     private var waitingForRead: [CheckedContinuation<Void, Never>] = []
+    init(suspendAt: Int = 1) { self.suspendAt = suspendAt }
 
     func cached(_ key: String) async -> Data? {
         requests += 1
-        guard requests == 1 else { return Data([1]) }
+        guard requests == suspendAt else { return Data([1]) }
         return await withCheckedContinuation { continuation in
             firstRead = continuation
             for waiter in waitingForRead { waiter.resume() }
@@ -297,7 +424,7 @@ private actor SuspendedArtworkCache {
     }
 
     func waitForFirstRead() async {
-        if requests > 0 { return }
+        if requests >= suspendAt { return }
         await withCheckedContinuation { waitingForRead.append($0) }
     }
 
