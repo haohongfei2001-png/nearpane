@@ -438,6 +438,65 @@ struct TrayCaptureSessionTests {
         #expect(controller.selectionWindowIDs == [number] && output.requests.isEmpty)
     }
 
+    @Test(arguments: [ScreenshotMode.window, .fullScreen])
+    func abandonedClickRestoresHoverAtReleasePositionWithoutRequiringMouseMovement(mode: ScreenshotMode) async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-release-hover-" + UUID().uuidString)
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let leftRect = CGRect(x: desktop.isNull ? 10_000 : desktop.maxX + 2048,
+                              y: desktop.isNull ? 10_000 : desktop.maxY + 2048, width: 160, height: 100)
+        let rightRect = leftRect.offsetBy(dx: leftRect.width, dy: 0)
+        let left = InteractiveScreenshotDisplay(id: 1, frame: leftRect, quartzFrame: leftRect, scale: 1)
+        let right = InteractiveScreenshotDisplay(id: 2, frame: rightRect, quartzFrame: rightRect, scale: 1)
+        let starts = CGPoint(x: leftRect.midX, y: leftRect.midY)
+        let ends = CGPoint(x: rightRect.midX, y: rightRect.midY)
+        let output = CaptureFixtureOutput(); output.excludesHostWindows = true
+        let controller = InteractiveScreenshotController(outputDirectory: root,
+            permission: CaptureFixturePermission(), capturer: output, displays: { [left, right] },
+            windows: { [.init(id: 41, ownerPID: 2026, rect: leftRect), .init(id: 42, ownerPID: 2026, rect: rightRect)] },
+            presentsPanels: true, pointerLocation: { starts })
+        controller.start(mode: mode)
+        defer {
+            controller.cancel()
+            if let pending = output.pending { output.pending = nil; pending.resume(throwing: CancellationError()) }
+            try? FileManager.default.removeItem(at: root)
+        }
+        func centerAlpha(on rect: CGRect) throws -> CGFloat {
+            let panel = try #require(NSApp.windows.first {
+                controller.selectionWindowIDs.contains($0.windowNumber) && $0.frame == rect
+            })
+            let view = try #require(panel.contentView)
+            let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 160, pixelsHigh: 100,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32))
+            let pixels = try #require(bitmap.bitmapData)
+            pixels.initialize(repeating: 0, count: bitmap.bytesPerRow * bitmap.pixelsHigh)
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            return try #require(bitmap.colorAt(x: 80, y: 50)).alphaComponent
+        }
+        let panelIDs = controller.selectionWindowIDs
+        #expect(try centerAlpha(on: leftRect) < 0.13)
+        #expect(try centerAlpha(on: rightRect) > 0.14)
+        controller.pointerDown(at: starts)
+        controller.pointerUp(at: ends)
+        // A release outside the original click target must not take a shot,
+        // flash both displays or keep showing the wrong one until a new move.
+        #expect(!controller.isCapturing && output.requests.isEmpty)
+        #expect(try centerAlpha(on: leftRect) > 0.14)
+        #expect(try centerAlpha(on: rightRect) < 0.13)
+        #expect(controller.selectionWindowIDs == panelIDs)
+        var captures = 0
+        controller.onCapture = { _ in captures += 1 }
+        controller.pointerDown(at: ends)
+        controller.pointerUp(at: ends)
+        try await until { output.pending != nil }
+        #expect(output.requests.count == 1 && output.requests.first?.target.rect == rightRect)
+        #expect(output.requests.first?.target.displays == [right])
+        try output.finish(in: root, provisional: true)
+        try await until { captures == 1 && !controller.isCapturing }
+        #expect(controller.isActive && controller.selectionWindowIDs == panelIDs)
+    }
+
     @Test func filteredCaptureKeepsSelectionVisibleAndRestoresStationaryPointerFeedback() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-continuous-capture-" + UUID().uuidString)
