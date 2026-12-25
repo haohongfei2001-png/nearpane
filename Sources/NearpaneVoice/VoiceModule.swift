@@ -30,7 +30,8 @@ protocol VoiceInput: AnyObject {
     func pause() async
     func retry(_ id: UUID) async throws
     var isArchiveRetryInProgress: Bool { get }
-    func playArchive(_ members: [UUID], id: UUID, ended: @escaping () -> Void) async throws
+    func playArchive(_ members: [UUID], id: UUID, notice: @escaping (String?) -> Void,
+                     ended: @escaping () -> Void) async throws
     func stopArchivePlayback()
     func revokeCloud()
     func configure(_ configuration: RecognitionConfiguration) async
@@ -49,6 +50,7 @@ private final class DomainInput: VoiceInput {
     private var captureGeneration: UInt64 = 0
     var observation: AnyCancellable?
     private var playbackObservation: AnyCancellable?
+    private var playbackNoticeObservation: AnyCancellable?
     private var archivePlayingID: UUID?
     private let requireExistingPermissions: Bool
     private let profile: VoiceRecognitionProfile?
@@ -117,14 +119,19 @@ private final class DomainInput: VoiceInput {
         audio.completeStartupRecovery()
         await audio.retry(recordingID: id, expectedConfiguration: expected)
     }
-    func playArchive(_ members: [UUID], id: UUID, ended: @escaping () -> Void) async throws {
+    func playArchive(_ members: [UUID], id: UUID, notice: @escaping (String?) -> Void,
+                     ended: @escaping () -> Void) async throws {
         guard audio.state == .paused, audio.playingID == nil else { throw StoreError.recordingActive }
         archivePlayingID = id
         playbackObservation = audio.$playingID.removeDuplicates().dropFirst().sink { if $0 == nil { ended() } }
+        // Saytile may skip unavailable originals even when the paragraph
+        // remains playable. Forward that real result throughout the playback.
+        playbackNoticeObservation = audio.$playbackNotice.removeDuplicates().dropFirst().sink { notice($0) }
         try await audio.play(recordingIDs: members, playbackID: id)
     }
     func stopArchivePlayback() {
         playbackObservation = nil
+        playbackNoticeObservation = nil
         if let archivePlayingID, audio.playingID == archivePlayingID { audio.stopPlayback() }
         archivePlayingID = nil
     }
@@ -313,6 +320,12 @@ public final class VoiceModule: HostModule {
     private(set) var rows: [Recording] = []
     // An explicit archive retry may be outside both current windows.
     private var archiveRetry: Recording?
+    private(set) var archiveRetryFailure: ArchiveRetryFailure?
+
+    struct ArchiveRetryFailure: Equatable {
+        let recordingID: UUID
+        let message: String
+    }
     private(set) var boardParagraphs: [BoardParagraph] = []
     public var needsLocalSetup: Bool {
         active && recognitionProfile?.enabled != true && localModels?.needsSetup == true
@@ -503,7 +516,7 @@ public final class VoiceModule: HostModule {
         let closingGeneration = generation
         let previous = transition, oldInput = input, oldStore = store, writes = draftWrite
         input = nil; store = nil; audioRecoveryReady = false; rows = []; boardParagraphs = []; capture = .paused; control = .init(.paused, 0)
-        busy = false; hasEarlier = false; issue = nil; limit = 60; archiveRetry = nil
+        busy = false; hasEarlier = false; issue = nil; limit = 60; archiveRetry = nil; archiveRetryFailure = nil
         hiddenThrough = 0; lastSeenPosition = 0
         transition = Task {
             await previous?.value
@@ -721,7 +734,10 @@ public final class VoiceModule: HostModule {
                 guard archivePlaybackRequest == request, canPlayArchive else { throw CancellationError() }
                 guard ids.first == paragraph.firstRecordingID else { throw StoreError.missingRecording }
                 let device = try currentInput()
-                try await device.playArchive(ids, id: paragraph.firstRecordingID) { [weak self] in
+                try await device.playArchive(ids, id: paragraph.firstRecordingID, notice: { [weak self] notice in
+                    guard let self, archivePlaybackRequest == request else { return }
+                    archivePlaybackIssue = notice
+                }) { [weak self] in
                     guard let self, archivePlaybackRequest == request else { return }
                     archivePlaybackParagraph = nil
                 }
@@ -782,6 +798,12 @@ public final class VoiceModule: HostModule {
             // was suspended. An older observation must not retire that job.
             let retryChanged = archiveRetry?.id == tracked?.id && retry != tracked
             if retryChanged {
+                if let retry, retry.recognitionState == .failed,
+                   archiveRetryFailure == nil || archiveRetryFailure?.recordingID == retry.id {
+                    archiveRetryFailure = .init(recordingID: retry.id,
+                        message: retry.lastError == "RecogRejected" ? (retry.displayedError ?? "重新识别未完成。")
+                            : "重新识别未完成，已有资料仍保留。")
+                }
                 archiveRetry = retry?.recognitionState == .running || retry?.recognitionState == .queued ? retry : nil
             }
             if rows != ordered || boardParagraphs != paragraphs || retryChanged {
@@ -901,10 +923,20 @@ public final class VoiceModule: HostModule {
             && input?.isArchiveRetryInProgress != true
     }
 
+    private func reportRetryFailure(_ id: UUID, _ message: String) {
+        archiveRetryFailure = .init(recordingID: id, message: message)
+        issue = message
+    }
+
     func retry(_ id: UUID) async {
-        guard canRetryArchive else { return }
+        guard active else { return }
+        guard canRetryArchive else {
+            reportRetryFailure(id, "已有识别操作正在进行，请稍后重试。")
+            return
+        }
+        archiveRetryFailure = nil
         if recognitionProfile?.enabled == true, capture == .speaking || capture == .starting {
-            issue = "请等待本次讲话结束后重试。"
+            reportRetryFailure(id, "请等待本次讲话结束后重试。")
             return
         }
         busy = true
@@ -920,7 +952,7 @@ public final class VoiceModule: HostModule {
             }
             guard active, epoch == generation else { return }
             guard let source else {
-                issue = "录音状态已变化，或原音缺失、不符合重识别要求。未改动已有资料。"
+                reportRetryFailure(id, "录音状态已变化，或原音缺失、不符合重识别要求。未改动已有资料。")
                 await refresh()
                 return
             }
@@ -930,7 +962,7 @@ public final class VoiceModule: HostModule {
             // task. Check admission again after file validation and before the
             // reset, in case an automatic recovery became active meanwhile.
             guard !device.isArchiveRetryInProgress else {
-                issue = "已有重新识别任务，请稍后再试。"
+                reportRetryFailure(id, "已有重新识别任务，请稍后再试。")
                 return
             }
             try await device.retry(id)
@@ -938,7 +970,8 @@ public final class VoiceModule: HostModule {
             archiveRetry = source
             archiveRevision += 1
             trackRevisions(); await refresh()
-        } catch { if epoch == generation { issue = error.localizedDescription } }
+        } catch is CancellationError {
+        } catch { if active, epoch == generation { reportRetryFailure(id, error.localizedDescription) } }
     }
 
     func enableAPI(language: LanguagePreference, workspace: String, region: String, expertKey: String,

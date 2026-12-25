@@ -33,10 +33,12 @@ final class ScriptedInput: VoiceInput {
     var played: [UUID] = []
     var playbackID: UUID?
     var playbackEnded: (() -> Void)?
-    func playArchive(_ members: [UUID], id: UUID, ended: @escaping () -> Void) async throws {
-        played = members; playbackID = id; playbackEnded = ended
+    var playbackNotice: ((String?) -> Void)?
+    func playArchive(_ members: [UUID], id: UUID, notice: @escaping (String?) -> Void,
+                     ended: @escaping () -> Void) async throws {
+        played = members; playbackID = id; playbackEnded = ended; playbackNotice = notice
     }
-    func stopArchivePlayback() { playbackID = nil; playbackEnded = nil }
+    func stopArchivePlayback() { playbackID = nil; playbackEnded = nil; playbackNotice = nil }
     var configurations: [Bool] = []
     var revocations = 0
     func revokeCloud() { revocations += 1 }
