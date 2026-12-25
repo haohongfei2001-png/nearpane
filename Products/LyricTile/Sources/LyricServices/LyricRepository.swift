@@ -87,7 +87,7 @@ public actor LyricRepository {
     // An online source may also be the user's explicit choice. Report the
     // actual lookup path without rereading the index after an actor hop.
     public func resolveForPlayback(_ selection: LyricDomain.Selection, ignoringNegativeCache: Bool) async throws
-        -> (resolution: LyricResolution, isBound: Bool) {
+        -> (resolution: LyricResolution, isBound: Bool, retryAfterSeconds: TimeInterval?) {
         try activate(selection)
         try loadIfNeeded()
         let fingerprint = selection.recording.fingerprint
@@ -95,22 +95,24 @@ public actor LyricRepository {
             let document = try readDocument(file: bound, protected: true, for: selection.recording)
             // Keep the user's saved file even if its online source is now known
             // to be wrong. Local imports are never changed by source quarantine.
-            if !isRejected(document, for: selection.recording) { return (.document(document), true) }
+            if !isRejected(document, for: selection.recording) { return (.document(document), true, nil) }
         }
         let result = try await resolveAutomatic(selection, ignoringNegativeCache: ignoringNegativeCache)
-        return (result, false)
+        return (result.resolution, false, result.retryAfterSeconds)
     }
 
-    private func resolveAutomatic(_ selection: LyricDomain.Selection, ignoringNegativeCache: Bool) async throws -> LyricResolution {
+    private typealias AutomaticLookup = (resolution: LyricResolution, retryAfterSeconds: TimeInterval?)
+
+    private func resolveAutomatic(_ selection: LyricDomain.Selection, ignoringNegativeCache: Bool) async throws -> AutomaticLookup {
         let cached = cachedDocument(for: selection.recording)
-        if let cached, !cached.shouldVerifyInstrumental { return .document(cached.document) }
-        guard onlineEnabled else { return .notFound }
+        if let cached, !cached.shouldRecheck { return (.document(cached.document), cached.retryAfterSeconds) }
+        guard onlineEnabled else { return (.notFound, nil) }
         let negativeKey = negativeCacheKey(selection.recording)
         // A user explicitly trying again must reach the service. Positive
         // caches, saved bindings, online consent and provider rate limits still
         // apply; only the earlier "not found" shortcut is bypassed.
         if cached == nil, !ignoringNegativeCache,
-           let until = index.notFoundUntil[negativeKey], until > Date() { return .notFound }
+           let until = index.notFoundUntil[negativeKey], until > Date() { return (.notFound, nil) }
         let state = networkRequestState
         let request = LyricDomain.Request(requestID: UUID(), selection: selection)
         var untimedFallback: (LyricDomain.Document, any ManagedLyricSource)?
@@ -118,6 +120,7 @@ public actor LyricRepository {
         var alternatives: [LyricDomain.Candidate] = []
         var seen = Set<CandidateKey>()
         var failure: (any Error)?
+        var degradedRetryDelay: TimeInterval?
         for source in lookupSources(for: selection.recording) {
             try ensureNetworkCurrent(selection, state: state)
             do {
@@ -131,7 +134,7 @@ public actor LyricRepository {
                         if instrumentalFallback == nil { instrumentalFallback = (document, source) }
                     } else if document.timingLevel != .none {
                         try await cacheAutomatic(document, using: source, for: selection, state: state)
-                        return result
+                        return (result, nil)
                     } else if untimedFallback == nil {
                         // Prefer synchronized words, but keep reliable plain text.
                         untimedFallback = (document, source)
@@ -150,13 +153,28 @@ public actor LyricRepository {
                 if error is CancellationError { throw error }
                 if case LyricDomain.SourceFailure.staleGeneration = error { throw error }
                 failure = recoveryFailure(error, previous: failure)
+                if let delay = Self.plainTextRecoveryDelay(for: error) {
+                    degradedRetryDelay = max(degradedRetryDelay ?? 0, delay)
+                }
             }
         }
-        if let (document, source) = untimedFallback {
-            try await cacheAutomatic(document, using: source, for: selection, state: state)
-            return .document(document)
+        // Rechecking an automatic plain-text fallback may promote it to
+        // synchronized lyrics, but must not displace it with another plain
+        // choice, an ambiguous match, or a failed/empty catalogue read.
+        if let cached, Self.isPlainText(cached.document) {
+            try ensureNetworkCurrent(selection, state: state)
+            guard !isRejected(cached.document, for: selection.recording) else { throw LyricContentError.rejected }
+            if state.cacheEpoch == cacheEpoch {
+                updatePlainRecheck(cached, for: selection.recording, retryAfter: degradedRetryDelay)
+            }
+            return (.document(cached.document), degradedRetryDelay)
         }
-        if !alternatives.isEmpty { return .candidates(orderedChoices(alternatives)) }
+        if let (document, source) = untimedFallback {
+            try await cacheAutomatic(document, using: source, for: selection, state: state,
+                                     plainRecheckDelay: degradedRetryDelay)
+            return (.document(document), degradedRetryDelay)
+        }
+        if !alternatives.isEmpty { return (.candidates(orderedChoices(alternatives)), nil) }
         if let (document, source) = instrumentalFallback {
             // A temporary outage is not confirmation that no words exist.
             // Keep the currently usable status without persisting that guess.
@@ -165,7 +183,7 @@ public actor LyricRepository {
             }
             try ensureNetworkCurrent(selection, state: state)
             guard !isRejected(document, for: selection.recording) else { throw LyricContentError.rejected }
-            return .document(document)
+            return (.document(document), nil)
         }
         if let cached {
             // A refresh of a legacy instrumental entry may yield no result
@@ -174,7 +192,7 @@ public actor LyricRepository {
             guard !isRejected(cached.document, for: selection.recording) else {
                 throw LyricContentError.rejected
             }
-            return .document(cached.document)
+            return (.document(cached.document), nil)
         }
         if let failure { throw failure }
         if sources.isEmpty { throw LyricDomain.SourceFailure.accessUnavailable }
@@ -187,7 +205,22 @@ public actor LyricRepository {
             do { try saveIndex() }
             catch { index.notFoundUntil = previous }
         }
-        return .notFound
+        return (.notFound, nil)
+    }
+
+    private static func isPlainText(_ document: LyricDomain.Document) -> Bool {
+        !document.instrumental && document.timingLevel == .none
+    }
+
+    private static func plainTextRecoveryDelay(for error: any Error) -> TimeInterval? {
+        // Ordinary text remains useful while the other source recovers.
+        // Its background promotion is less urgent than an empty lyric board.
+        guard let failure = error as? LyricDomain.SourceFailure else { return nil }
+        switch failure {
+        case .transportUnavailable: return 60
+        case .rateLimited(let seconds): return max(60, Double(seconds))
+        default: return nil
+        }
     }
 
     private struct CandidateKey: Hashable {
@@ -463,7 +496,8 @@ public actor LyricRepository {
     }
 
     private func cacheAutomatic(_ document: LyricDomain.Document, using provider: any ManagedLyricSource,
-                                for selection: LyricDomain.Selection, state: NetworkRequestState) async throws {
+                                for selection: LyricDomain.Selection, state: NetworkRequestState,
+                                plainRecheckDelay: TimeInterval? = nil) async throws {
         let raw = await provider.rawPayload(contentHash: document.contentHash)
         try ensureNetworkCurrent(selection, state: state)
         // Rejection may have occurred while asking the provider for raw bytes.
@@ -471,7 +505,7 @@ public actor LyricRepository {
         if state.cacheEpoch == cacheEpoch {
             // Playback can still use a verified network response when the
             // optional offline cache cannot commit it.
-            try? storeAutomatic(document, raw: raw)
+            try? storeAutomatic(document, raw: raw, plainRecheckDelay: plainRecheckDelay)
         }
     }
 
@@ -524,6 +558,10 @@ public actor LyricRepository {
         // Absent in older indexes. After a partial check this is the next
         // permitted attempt; after confirmation it equals the cache expiry.
         var instrumentalRecheckAfter: Date? = nil
+        // Backward-compatible. Missing plain-text records predate the
+        // explicit distinction between a confirmed untimed result and
+        // fallback caused by a temporary outage of another source.
+        var plainRecheckAfter: Date? = nil
     }
     private struct StoreIndex: Codable {
         var version = 1
@@ -658,8 +696,14 @@ public actor LyricRepository {
             timingLevel: document.timingLevel, sourceTiming: document.sourceTiming,
             lanes: document.lanes, instrumental: document.instrumental, matchedRecording: document.matchedRecording)
     }
-    private func cachedDocument(for recording: LyricDomain.RecordingIdentity)
-        -> (document: LyricDomain.Document, shouldVerifyInstrumental: Bool)? {
+    private struct CachedDocument {
+        let document: LyricDomain.Document
+        let file: String
+        let shouldRecheck: Bool
+        let retryAfterSeconds: TimeInterval?
+    }
+
+    private func cachedDocument(for recording: LyricDomain.RecordingIdentity) -> CachedDocument? {
         // Temporary read errors and incomplete player metadata are misses, not
         // proof that the saved bytes should be destroyed. An incompatible copy
         // stays ineligible until the player confirms it or a new one commits.
@@ -668,21 +712,45 @@ public actor LyricRepository {
               let document = try? readDocument(file: entry.file, protected: false, for: recording),
               !isRejected(document, for: recording) else { return nil }
         let previous = entry
-        let shouldVerify = document.instrumental && onlineEnabled && sources.count > 1
+        let shouldVerifyInstrumental = document.instrumental && onlineEnabled && sources.count > 1
             && (entry.instrumentalRecheckAfter ?? .distantPast) <= now
+        let plain = Self.isPlainText(document) && onlineEnabled && !sources.isEmpty
+        let plainDeadline = entry.plainRecheckAfter ?? .distantPast
+        // Old indexes receive one ordinary recheck when there are multiple
+        // sources. New confirmed plain copies are reused until cache expiry.
+        let shouldVerifyPlain = plain && (entry.plainRecheckAfter != nil || sources.count > 1)
+            && plainDeadline <= now
+        let pendingPlain = plain && plainDeadline > now && plainDeadline < entry.expiresAt
+            ? plainDeadline.timeIntervalSince(now) : nil
         entry.accessedAt = now
         // Reserve the retry before suspension. Restarts, failures and quick
         // track changes won't turn old cached labels into repeated requests.
-        if shouldVerify { entry.instrumentalRecheckAfter = now.addingTimeInterval(5 * 60) }
+        if shouldVerifyInstrumental { entry.instrumentalRecheckAfter = now.addingTimeInterval(5 * 60) }
+        if shouldVerifyPlain { entry.plainRecheckAfter = now.addingTimeInterval(60) }
         index.automatic[recording.fingerprint] = entry
         do { try saveIndex() }
         catch {
             index.automatic[recording.fingerprint] = previous
-            return (document, false)
+            return .init(document: document, file: entry.file, shouldRecheck: false, retryAfterSeconds: nil)
         }
-        return (document, shouldVerify)
+        return .init(document: document, file: entry.file,
+                     shouldRecheck: shouldVerifyInstrumental || shouldVerifyPlain,
+                     retryAfterSeconds: pendingPlain)
     }
-    private func storeAutomatic(_ document: LyricDomain.Document, raw: RawLyricPayload?) throws {
+    private func updatePlainRecheck(_ cached: CachedDocument, for recording: LyricDomain.RecordingIdentity,
+                                    retryAfter: TimeInterval?) {
+        let key = recording.fingerprint
+        // An overlapping lookup or a cache clear might already have installed
+        // a different body. Never touch a new cache record through the old one.
+        guard var entry = index.automatic[key], entry.file == cached.file else { return }
+        let previous = entry
+        entry.plainRecheckAfter = retryAfter.map { Date().addingTimeInterval($0) } ?? entry.expiresAt
+        index.automatic[key] = entry
+        do { try saveIndex() }
+        catch { index.automatic[key] = previous }
+    }
+    private func storeAutomatic(_ document: LyricDomain.Document, raw: RawLyricPayload?,
+                                plainRecheckDelay: TimeInterval? = nil) throws {
         let rights = document.source.rights
         var lifetime = policy.maximumAgeSeconds
         if let permittedAge = rights.cacheMaxAgeSeconds { lifetime = min(lifetime, Double(max(0, permittedAge))) }
@@ -698,7 +766,8 @@ public actor LyricRepository {
         let expiresAt = now.addingTimeInterval(lifetime)
         index.automatic[document.recording.fingerprint] = .init(
             file: file, bytes: bytes, accessedAt: now, expiresAt: expiresAt,
-            instrumentalRecheckAfter: document.instrumental ? expiresAt : nil)
+            instrumentalRecheckAfter: document.instrumental ? expiresAt : nil,
+            plainRecheckAfter: Self.isPlainText(document) ? (plainRecheckDelay.map { now.addingTimeInterval($0) } ?? expiresAt) : nil)
         index.notFoundUntil.removeValue(forKey: negativeCacheKey(document.recording))
         pruneAutomatic()
         do { try saveIndex() }

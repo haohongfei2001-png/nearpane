@@ -633,7 +633,8 @@ public final class LyricAppModel: ObservableObject {
         // requiring a track change or a visit to Settings. Only read-only
         // automatic lookup retries; explicit imports and choices take priority.
         if let retryAt = nextLyricRetryUptime, lookupUptime() >= retryAt,
-           settings.onlineLyrics, !isResolving, document == nil,
+           settings.onlineLyrics, !isResolving,
+           (document == nil || canPromoteVisiblePlainText),
            lyricRequestKind == .automatic, let selection = update.selection {
             resolve(selection, recovering: true)
         }
@@ -703,35 +704,83 @@ public final class LyricAppModel: ObservableObject {
             return left.offset < right.offset
         }.map(\.element)
     }
+    private var isAutomaticPlainText: Bool {
+        guard !documentIsBound, let document else { return false }
+        return !document.instrumental && document.timingLevel == .none
+    }
+
+    private var canPromoteVisiblePlainText: Bool {
+        isAutomaticPlainText && !isFullLyricsVisible && browsedCueIndex == nil &&
+            !panelInteractionActive && !songMenuIsOpen
+    }
+
     private func resolve(_ selection: LyricDomain.Selection, recovering: Bool = false,
                          ignoringNegativeCache: Bool = false) {
         guard isCurrent(selection) else { return }
         if !recovering { lyricRetryAttempt = 0 }
-        let requestID = beginLyricRequest()
+        let keepingPlainText = recovering && isAutomaticPlainText
+        let requestID = beginLyricRequest(keepingVisiblePlainText: keepingPlainText)
         let candidateID = candidateRequestID
         lyricTask = Task { [weak self, repository] in
             do {
                 let lookup = try await repository.resolveForPlayback(selection, ignoringNegativeCache: ignoringNegativeCache)
                 guard let self, self.isCurrent(selection, lyricRequest: requestID) else { return }
                 switch lookup.resolution {
-                case .document(let document): await self.accept(document, for: selection, requestID: requestID, isBound: lookup.isBound)
+                case .document(let document):
+                    if keepingPlainText && !lookup.isBound && document.timingLevel == .none {
+                        // No improvement. Leave the exact visible body and
+                        // reading position untouched, even if the optional
+                        // offline cache couldn't retain the preceding copy.
+                        self.keepPlainTextAfterRecovery(retryAfter: lookup.retryAfterSeconds)
+                    } else if keepingPlainText && !lookup.isBound && !self.canPromoteVisiblePlainText {
+                        // The reader may have opened while the source request
+                        // was suspended. Let the next eligible heartbeat use
+                        // the improved result instead of moving their reading.
+                        self.keepPlainTextAfterRecovery(retryAfter: 0)
+                    } else {
+                        await self.accept(document, for: selection, requestID: requestID,
+                                          isBound: lookup.isBound, retryAfter: lookup.retryAfterSeconds)
+                    }
                 case .candidates(let candidates):
                     if self.candidateRequestID == candidateID { self.candidates = candidates }
-                    self.isResolving = false; self.refreshFrame()
+                    if keepingPlainText { self.keepPlainTextAfterRecovery(retryAfter: nil) }
+                    else { self.isResolving = false; self.refreshFrame() }
                 case .notFound:
-                    self.isResolving = false; self.document = nil
-                    self.refreshFrame(); self.restartTimeline()
+                    if keepingPlainText { self.keepPlainTextAfterRecovery(retryAfter: nil) }
+                    else {
+                        self.isResolving = false; self.document = nil
+                        self.refreshFrame(); self.restartTimeline()
+                    }
                 }
-            } catch { self?.finishFailure(error, for: selection, requestID: requestID) }
+            } catch {
+                guard let self, self.isCurrent(selection, lyricRequest: requestID) else { return }
+                if keepingPlainText {
+                    // A background timing upgrade never hides verified words
+                    // or replaces them with a temporary service error.
+                    let delay = Self.lyricRecoveryDelay(for: error, attempt: self.lyricRetryAttempt).map { max(60, $0) }
+                    self.keepPlainTextAfterRecovery(retryAfter: delay)
+                } else {
+                    self.finishFailure(error, for: selection, requestID: requestID)
+                }
+            }
         }
     }
-    private func accept(_ value: LyricDomain.Document, for selection: LyricDomain.Selection, requestID: UUID, isBound: Bool) async {
+    private func keepPlainTextAfterRecovery(retryAfter: TimeInterval?) {
+        nextLyricRetryUptime = retryAfter.flatMap { settings.onlineLyrics ? lookupUptime() + $0 : nil }
+        isResolving = false
+        refreshFrame(); restartTimeline()
+    }
+    private func accept(_ value: LyricDomain.Document, for selection: LyricDomain.Selection, requestID: UUID,
+                        isBound: Bool, retryAfter: TimeInterval? = nil) async {
         let timing = await repository.adjustment(for: selection.recording, document: value)
         guard isCurrent(selection, lyricRequest: requestID) else { return }
         if document?.id != value.id { cancelAdjustment() }
         documentIsBound = isBound
         document = value; adjustment = timing; advanceMS = timing?.userAdvanceMS ?? 0
-        nextLyricRetryUptime = nil; lyricRetryAttempt = 0
+        nextLyricRetryUptime = retryAfter.flatMap {
+            isAutomaticPlainText && settings.onlineLyrics ? lookupUptime() + $0 : nil
+        }
+        lyricRetryAttempt = 0
         isResolving = false; lyricFailure = nil; actionMessage = nil; browsedCueIndex = nil; hasRejectedLyrics = false
         refreshFrame(); restartTimeline()
     }
@@ -757,10 +806,11 @@ public final class LyricAppModel: ObservableObject {
         default: return nil
         }
     }
-    private func beginLyricRequest(kind: LyricRequestKind = .automatic) -> UUID {
+    private func beginLyricRequest(kind: LyricRequestKind = .automatic, keepingVisiblePlainText: Bool = false) -> UUID {
         cancelLyricRequest()
         lyricRequestKind = kind
-        isResolving = true; lyricFailure = nil; actionMessage = nil
+        isResolving = true
+        if !keepingVisiblePlainText { lyricFailure = nil; actionMessage = nil }
         refreshFrame()
         return lyricRequestID
     }
@@ -810,7 +860,9 @@ public final class LyricAppModel: ObservableObject {
                 frame = .init(selection: selection, phase: lyricFailure == nil ? .notFound : .sourceUnavailable, playbackState: snapshot.state, lookupMS: projected.lookupMS, presentedCues: [])
             } else { frame = projected }
         } else {
-            let phase: LyricDomain.DisplayPhase = isResolving ? .resolving : document?.instrumental == true ? .instrumental : document?.timingLevel == .some(.none) ? .plainText : .positionUnavailable
+            let phase: LyricDomain.DisplayPhase = document?.instrumental == true ? .instrumental
+                : document?.timingLevel == .some(.none) ? .plainText
+                : isResolving && document == nil ? .resolving : .positionUnavailable
             frame = .init(selection: selection, phase: phase, playbackState: snapshot.state, lookupMS: nil, presentedCues: [])
         }
     }

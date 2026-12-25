@@ -8,7 +8,7 @@ import Testing
 /// Authored catalogue fixtures only. This suite never contacts a lyric service.
 actor MultisourceFixtureProvider: ManagedLyricSource {
     enum Response: String, Sendable {
-        case available, miss, transportFailure, invalidResponse, rateLimited, accessUnavailable
+        case available, miss, transportFailure, invalidResponse, rateLimited, longRateLimited, accessUnavailable
         case unreadableFetch, changedFetchMetadata
     }
     enum Metadata: String, Sendable {
@@ -80,6 +80,7 @@ actor MultisourceFixtureProvider: ManagedLyricSource {
         case .transportFailure: throw LyricDomain.SourceFailure.transportUnavailable
         case .invalidResponse: throw LyricDomain.SourceFailure.invalidServiceResponse
         case .rateLimited: throw LyricDomain.SourceFailure.rateLimited(retryAfterSeconds: 30)
+        case .longRateLimited: throw LyricDomain.SourceFailure.rateLimited(retryAfterSeconds: 600)
         case .accessUnavailable: throw LyricDomain.SourceFailure.accessUnavailable
         default: break
         }
@@ -501,6 +502,195 @@ struct LyricMultiSourceRecoveryTests {
         #expect(try await resolved(offline, song).contentHash == document.contentHash)
         #expect(await first.lookupCalls() == ["exact", "fetch"])
         #expect(await second.lookupCalls() == ["exact", "fetch"])
+    }
+
+    private func makePlainTextRecheckDue(in root: URL, legacy: Bool = false) throws {
+        let url = root.appendingPathComponent("index-v1.json")
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var automatic = try #require(json["automatic"] as? [String: [String: Any]])
+        let key = try #require(automatic.keys.first)
+        if legacy { automatic[key]?.removeValue(forKey: "plainRecheckAfter") }
+        else { automatic[key]?["plainRecheckAfter"] = 0 }
+        json["automatic"] = automatic
+        try JSONSerialization.data(withJSONObject: json).write(to: url, options: .atomic)
+    }
+
+    @Test(arguments: [MultisourceFixtureProvider.Response.transportFailure, .longRateLimited])
+    func plainTextFallbackKeepsOfflineWordsAndPromotesOnlyAfterTheFailedSourceCanBeRetried(
+        _ failure: MultisourceFixtureProvider.Response
+    ) async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let plain = MultisourceFixtureProvider("fixture.plain", format: .plainText, text: "自行编写的无时间标记")
+        let timed = MultisourceFixtureProvider("fixture.timed", response: failure)
+        let sources: [any ManagedLyricSource] = [plain, timed]
+        let song = selection()
+        let first = LyricRepository(storageURL: root, sources: sources)
+        let partial = try await first.resolveForPlayback(song, ignoringNegativeCache: false)
+        guard case .document(let original) = partial.resolution else {
+            Issue.record("Verified plain words were unavailable"); return
+        }
+        #expect(original.timingLevel == .none && !partial.isBound)
+        #expect(partial.retryAfterSeconds == TimeInterval(failure == .longRateLimited ? 600 : 60))
+        let failedLookups = await timed.lookupCalls()
+        #expect(failedLookups == ["exact"])
+
+        // Restarting with the network restored must not replay a rate-limited
+        // source before the stored window. The original body stays readable.
+        await timed.setResponse(.available)
+        let offline = LyricRepository(storageURL: root, onlineEnabled: false, sources: sources)
+        let offlineResult = try await offline.resolveForPlayback(song, ignoringNegativeCache: false)
+        #expect(offlineResult.retryAfterSeconds == nil)
+        #expect(try await resolved(offline, song).contentHash == original.contentHash)
+        let withinWindow = LyricRepository(storageURL: root, sources: sources)
+        let cached = try await withinWindow.resolveForPlayback(song, ignoringNegativeCache: false)
+        #expect((cached.retryAfterSeconds ?? 0) > 0)
+        #expect(try await resolved(withinWindow, song).contentHash == original.contentHash)
+        #expect(await timed.lookupCalls() == failedLookups)
+
+        try makePlainTextRecheckDue(in: root)
+        let recovered = LyricRepository(storageURL: root, sources: sources)
+        let promoted = try await recovered.resolveForPlayback(song, ignoringNegativeCache: false)
+        guard case .document(let synchronized) = promoted.resolution else {
+            Issue.record("Recovered synchronization was hidden by old plain cache"); return
+        }
+        #expect(synchronized.source.providerID == "fixture.timed")
+        #expect(synchronized.timingLevel == .line && promoted.retryAfterSeconds == nil)
+        #expect(synchronized.contentHash == ContentDigest.sha256(timed.raw))
+        let cold = LyricRepository(storageURL: root, onlineEnabled: false, sources: sources)
+        #expect(try await resolved(cold, song).contentHash == synchronized.contentHash)
+        #expect(await timed.lookupCalls() == ["exact", "exact", "fetch"])
+    }
+
+    @Test func confirmedPlainTextDoesNotPollButLegacyOrIncompleteCopiesRecoverWithoutDiscardingWords() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let plain = MultisourceFixtureProvider("fixture.plain", format: .plainText, text: "另一份自创的普通文字")
+        let timed = MultisourceFixtureProvider("fixture.timed", response: .miss)
+        let sources: [any ManagedLyricSource] = [plain, timed]
+        let song = selection()
+        let repository = LyricRepository(storageURL: root, sources: sources)
+        let original = try await resolved(repository, song)
+        #expect(original.timingLevel == .none)
+        let checked = try await repository.resolveForPlayback(song, ignoringNegativeCache: false)
+        #expect(checked.retryAfterSeconds == nil)
+        #expect(await timed.lookupCalls() == ["exact", "search"])
+
+        // A prior version lacked this distinction. Recheck its old cache once,
+        // keeping its proven original text when no source can currently help.
+        try makePlainTextRecheckDue(in: root, legacy: true)
+        await plain.setResponse(.miss)
+        await timed.setResponse(.transportFailure)
+        let legacy = LyricRepository(storageURL: root, sources: sources)
+        let partial = try await legacy.resolveForPlayback(song, ignoringNegativeCache: false)
+        #expect(partial.retryAfterSeconds == 60)
+        #expect(try await resolved(legacy, song).contentHash == original.contentHash)
+        let calls = await timed.lookupCalls()
+        #expect(calls == ["exact", "search", "exact"])
+        let backedOff = LyricRepository(storageURL: root, sources: sources)
+        #expect(try await resolved(backedOff, song).contentHash == original.contentHash)
+        #expect(await timed.lookupCalls() == calls)
+
+        try makePlainTextRecheckDue(in: root)
+        await timed.setResponse(.miss)
+        let confirmed = LyricRepository(storageURL: root, sources: sources)
+        let complete = try await confirmed.resolveForPlayback(song, ignoringNegativeCache: false)
+        #expect(complete.retryAfterSeconds == nil)
+        #expect(try await resolved(confirmed, song).contentHash == original.contentHash)
+        #expect(await timed.lookupCalls() == calls + ["exact", "search"])
+    }
+
+    @Test func explicitPlainTextBindingNeverBecomesAnAutomaticPromotion() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let plain = MultisourceFixtureProvider("fixture.plain", format: .plainText, text: "手选的自创文本")
+        let timed = MultisourceFixtureProvider("fixture.timed", response: .transportFailure)
+        let sources: [any ManagedLyricSource] = [plain, timed]
+        let song = selection()
+        let initial = LyricRepository(storageURL: root, sources: sources)
+        let document = try await resolved(initial, song)
+        try await initial.bind(document, to: song.recording)
+        try makePlainTextRecheckDue(in: root)
+        await timed.setResponse(.available)
+        let restored = LyricRepository(storageURL: root, sources: sources)
+        let lookup = try await restored.resolveForPlayback(song, ignoringNegativeCache: false)
+        #expect(lookup.isBound && lookup.retryAfterSeconds == nil)
+        #expect(try await resolved(restored, song).contentHash == document.contentHash)
+        #expect(await timed.lookupCalls() == ["exact"])
+    }
+
+    @Test(arguments: [false, true]) @MainActor
+    func currentSongUsesExistingHeartbeatToPromotePlainWordsWithoutFlickerOrIgnoringOfflineChoice(
+        optOutDuringRefresh: Bool
+    ) async throws {
+        let root = temporaryRoot()
+        let suite = "nearpane-plain-upgrade-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        var settings = LyricSettings()
+        settings.onlineLyrics = true
+        settings.save(to: defaults)
+        let plain = MultisourceFixtureProvider("fixture.plain", format: .plainText,
+            text: "自创普通文本一\n自创普通文本二")
+        let timed = MultisourceFixtureProvider("fixture.timed", response: .transportFailure,
+            text: "[00:00.00]Synthetic first timed cue\n[00:05.00]Synthetic second timed cue")
+        // Disable optional persistence here so a deterministic monotonic
+        // model clock tests the live heartbeat rather than wall-clock expiry.
+        let repository = LyricRepository(storageURL: root, sources: [plain, timed],
+            cachePolicy: .init(maximumAgeSeconds: 0))
+        var uptime: TimeInterval = 0
+        let model = LyricAppModel(repository: repository, defaults: defaults, lookupUptime: { uptime })
+        defer { model.receive(.empty) }
+        let song = selection()
+        let anchor = LyricDomain.PlaybackAnchor(selection: song, positionMS: 6_000,
+            observedAt: PlaybackClock.now(), playbackRate: 0, state: .paused,
+            quality: .verifiedSourceAnchor, expectedErrorMS: 0)
+        let snapshot = PlaybackSnapshot(player: .appleMusic, selection: song, anchor: anchor, state: .paused)
+        model.receive(snapshot)
+        await model.lyricTask?.value
+        let original = try #require(model.document)
+        #expect(original.timingLevel == .none && model.frame.phase == .plainText)
+        #expect(await timed.lookupCalls() == ["exact"])
+
+        await timed.setResponse(.available)
+        uptime = 59
+        model.receive(snapshot)
+        #expect(await timed.lookupCalls() == ["exact"])
+        uptime = 60
+        model.browse(by: 1)
+        model.receive(snapshot)
+        #expect(await timed.lookupCalls() == ["exact"])
+        model.returnToCurrent()
+
+        await timed.suspendNextLookup()
+        model.receive(snapshot)
+        let refresh = model.lyricTask
+        for _ in 0..<100 {
+            if await timed.hasSuspendedLookup() { break }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await timed.hasSuspendedLookup())
+        #expect(model.isResolving && model.document?.id == original.id)
+        #expect(model.frame.phase == .plainText)
+        if optOutDuringRefresh { model.settings.onlineLyrics = false }
+        await timed.resumeLookup()
+        await refresh?.value
+        if optOutDuringRefresh {
+            #expect(model.document?.id == original.id && model.frame.phase == .plainText)
+            uptime = 1_000
+            model.receive(snapshot)
+            #expect(await timed.lookupCalls() == ["exact", "exact"])
+        } else {
+            #expect(model.document?.source.providerID == "fixture.timed")
+            #expect(model.document?.timingLevel == .line && model.frame.phase == .syncedLine)
+            #expect(model.playbackCue?.text == "Synthetic second timed cue")
+            uptime = 1_000
+            model.receive(snapshot)
+            #expect(await timed.lookupCalls() == ["exact", "exact", "fetch"])
+        }
     }
 
     @Test(arguments: [MultisourceFixtureProvider.Response.miss, .transportFailure, .invalidResponse])
