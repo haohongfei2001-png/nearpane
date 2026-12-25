@@ -66,6 +66,45 @@ struct VoiceTests {
         #expect(!FileManager.default.fileExists(atPath: root.appending(path: "Helpers").path))
     }
 
+    @Test func aMissingPackagedEngineNeverStartsTheModelDownload() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let name = "nearpane.tests." + UUID().uuidString
+        let prefs = try #require(UserDefaults(suiteName: name))
+        defer {
+            prefs.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: root)
+        }
+        var downloads = [LocalASRID]()
+        let helperDirectory = root.appending(path: "Helpers")
+        let models = VoiceLocalModels(root: root.appending(path: "Models"), previous: nil,
+            helpers: helperDirectory, preference: prefs,
+            requestDownload: { _, id in downloads.append(id) })
+        await models.prepare(.qwen)
+        #expect(downloads.isEmpty)
+        #expect(models.failure?.contains("缺少本机识别组件") == true)
+        #expect(!models.preparing && models.current != .qwen)
+
+        // A present executable alone cannot run Qwen without its bundled shader.
+        try FileManager.default.createDirectory(at: helperDirectory, withIntermediateDirectories: true)
+        let helper = helperDirectory.appending(path: "SaytileModelWorker")
+        try Data("#!/bin/sh\nexit 0\n".utf8).write(to: helper)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: helper.path)
+        await models.prepare(.qwen)
+        #expect(downloads.isEmpty)
+        #expect(models.failure?.contains("缺少本机识别组件") == true)
+        #expect(!models.preparing && models.current != .qwen)
+
+        // Explicit preparation is still admitted when both packaged resources
+        // exist. The injected downloader proves the branch without networking.
+        let resources = root.appending(path: "Resources")
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        try Data([1]).write(to: resources.appending(path: "default.metallib"))
+        await models.prepare(.qwen)
+        #expect(downloads == [.qwen])
+        #expect(models.failure != nil && !models.preparing)
+        #expect(models.current != .qwen && !models.available.contains(.qwen))
+    }
+
     @Test func captureTargetKeepsSaytileFootprintWhileLegacyGeometryIsRetired() {
         var settings = DisplaySettings()
         func size(_ width: Double) -> CGSize {
