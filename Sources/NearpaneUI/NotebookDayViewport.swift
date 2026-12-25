@@ -13,7 +13,14 @@ import AppKit
     private var followEnd = false
     private var pendingComposition = false
     private var opening = false
-    private var resizeAnchor: (character: Int, offset: CGFloat, revision: UInt64?)?
+    private struct ReadingAnchor {
+        let character: Int?
+        let offset: CGFloat
+        let revision: UInt64?
+        let size: CGSize
+    }
+    private var resizeAnchor: ReadingAnchor?
+    private var remountAnchor: ReadingAnchor?
     private(set) var paperTop: CGFloat = 0
 
     func attach(to scroll: NotebookTextEditor.PaperScrollView, notebook: SidebarNotebook) {
@@ -31,6 +38,10 @@ import AppKit
     }
 
     func detach() {
+        // A retained native editor can be remounted at a different width when
+        // another board was used or the display settings changed. Preserve
+        // the old line/end identity before that reflow, not just a pixel Y.
+        remountAnchor = scroll.flatMap { readingAnchor(in: $0) }
         deadline?.invalidate()
         deadline = nil
         NotificationCenter.default.removeObserver(self)
@@ -114,13 +125,19 @@ import AppKit
     // one visible character before AppKit changes the text container width.
     func willResize(in scroll: NotebookTextEditor.PaperScrollView) {
         guard resizeAnchor == nil, !followEnd, scroll.restoredOrigin == nil, scroll.window != nil,
-              let editor = scroll.documentView as? NotebookTextEditor.TextView, !editor.hasMarkedText(),
-              let manager = editor.layoutManager, let container = editor.textContainer,
-              let count = editor.textStorage?.length, count > 0 else { return }
+              let anchor = readingAnchor(in: scroll) else { return }
+        if anchor.character == nil { followEnd = true }
+        else { resizeAnchor = anchor }
+    }
+
+    private func readingAnchor(in scroll: NotebookTextEditor.PaperScrollView) -> ReadingAnchor? {
+        guard let editor = scroll.documentView as? NotebookTextEditor.TextView, !editor.hasMarkedText(),
+              !editor.isProcessingNativeInput, let manager = editor.layoutManager,
+              let container = editor.textContainer, let count = editor.textStorage?.length,
+              count > 0, scroll.contentSize.width > 0 else { return nil }
         let visible = scroll.contentView.bounds
         if visible.maxY >= editor.bounds.maxY - 1, editor.selectedRange() == NSRange(location: count, length: 0) {
-            followEnd = true
-            return
+            return .init(character: nil, offset: 0, revision: revision, size: scroll.contentSize)
         }
         let origin = editor.textContainerOrigin.y
         let point = NSPoint(x: 0, y: max(0, visible.minY - origin + 1))
@@ -131,9 +148,10 @@ import AppKit
             let line = manager.lineFragmentRect(forGlyphAt: caret, effectiveRange: nil)
             if line.offsetBy(dx: 0, dy: origin).intersects(visible) { glyph = caret }
         }
-        guard glyph < manager.numberOfGlyphs else { return }
+        guard glyph < manager.numberOfGlyphs else { return nil }
         let line = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
-        resizeAnchor = (manager.characterIndexForGlyph(at: glyph), line.minY + origin - visible.minY, revision)
+        return .init(character: manager.characterIndexForGlyph(at: glyph), offset: line.minY + origin - visible.minY,
+                     revision: revision, size: scroll.contentSize)
     }
 
     func layout(in scroll: NotebookTextEditor.PaperScrollView, editor: NotebookTextEditor.TextView) {
@@ -163,13 +181,31 @@ import AppKit
         editor.blankInsertion = page.isBlank && page.start > 0 ? (page.start, paperTop) : nil
         let latest = editor.selectedRange() == NSRange(location: storage.length, length: 0)
         guard scroll.window != nil else { return }
+        if let anchor = remountAnchor {
+            remountAnchor = nil
+            // Same-width history returns preserve the precise old scroll origin.
+            // A new writing day can intentionally discard it. Only replace an
+            // origin still pending for the same text revision after reflow.
+            if scroll.restoredOrigin != nil, anchor.revision != nil, anchor.revision == revision {
+                let reflowed = abs(anchor.size.width - size.width) > 0.5
+                let heightChanged = abs(anchor.size.height - size.height) > 0.5
+                if anchor.character == nil, latest, reflowed || heightChanged {
+                    scroll.restoredOrigin = nil
+                    followEnd = true
+                } else if reflowed, let character = anchor.character, character < storage.length {
+                    scroll.restoredOrigin = nil
+                    resizeAnchor = anchor
+                }
+            }
+        }
         defer { followEnd = false; resizeAnchor = nil }
         let top: CGFloat
         if followEnd, latest {
             manager.ensureLayout(for: container)
             top = max(paperTop, editor.bounds.height - size.height)
-        } else if let anchor = resizeAnchor, anchor.revision == revision, anchor.character < storage.length {
-            let glyph = manager.glyphIndexForCharacter(at: anchor.character)
+        } else if let anchor = resizeAnchor, anchor.revision == revision,
+                  let character = anchor.character, character < storage.length {
+            let glyph = manager.glyphIndexForCharacter(at: character)
             let line = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
             top = line.minY + editor.textContainerOrigin.y - anchor.offset
         } else { return }

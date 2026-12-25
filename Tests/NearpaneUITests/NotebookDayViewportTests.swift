@@ -321,6 +321,71 @@ struct NotebookDayViewportTests {
         #expect(fixture.notebook.days.count == 1 && fixture.notebook.continuousText == history)
     }
 
+    @Test(arguments: [false, true])
+    func switchingBoardsWhileWidthChangesKeepsTheVisibleLineOrBlankWritingEnd(atEnd: Bool) async throws {
+        let history = String(repeating: "调整板幅后仍能顺着刚才阅读的这一段继续。", count: 100)
+        let fixture = try Fixture(history, at: Date().addingTimeInterval(-36 * 3_600))
+        defer { fixture.close() }
+        let (paper, scroll) = try await fixture.editor()
+        let page = try #require(scroll.writingPage)
+        fixture.resize(width: 360, height: 196)
+        try await fixture.settle { scroll.contentSize.width > 300 && page.paperTop > 300 &&
+            abs(scroll.contentView.bounds.minY - page.paperTop) <= 1 }
+        let manager = try #require(paper.layoutManager)
+        let selection: NSRange
+        if atEnd {
+            selection = NSRange(location: history.utf16.count, length: 0)
+        } else {
+            selection = NSRange(location: history.utf16.count / 2, length: 3)
+            let glyph = manager.glyphIndexForCharacter(at: selection.location)
+            let line = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: line.minY + paper.textContainerOrigin.y))
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
+        paper.setSelectedRange(selection)
+        let oldOrigin = scroll.contentView.bounds.minY
+        fixture.hosting.rootView = AnyView(Color.clear)
+        try await fixture.settle { paper.window == nil }
+        fixture.resize(width: 208, height: 196)
+        let (restored, viewport) = try await fixture.editor()
+        try await fixture.settle { viewport.restoredOrigin == nil && viewport.contentSize.width < 200 }
+        #expect(restored === paper && viewport === scroll)
+        #expect(restored.selectedRange() == selection)
+        #expect(viewport.contentView.bounds.minY > oldOrigin + 50)
+        if atEnd {
+            #expect(abs(viewport.contentView.bounds.minY - page.paperTop) <= 1)
+            let cursor = restored.firstRect(forCharacterRange: selection, actualRange: nil)
+            let visible = fixture.window.convertToScreen(restored.convert(restored.visibleRect, to: nil))
+            #expect(visible.intersects(cursor))
+        } else {
+            let glyph = manager.glyphIndexForCharacter(at: selection.location)
+            let line = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            #expect(restored.visibleRect.intersects(line.offsetBy(dx: 0, dy: restored.textContainerOrigin.y)))
+        }
+        #expect(fixture.notebook.continuousText == history && fixture.notebook.days.count == 1)
+    }
+
+    @Test func changingOnlyHeightWhileAnotherBoardIsOpenKeepsTheWritingCaretVisible() async throws {
+        let text = String(repeating: "连续书写不改变用户设置的板高。", count: 120)
+        let fixture = try Fixture(text, at: Date())
+        defer { fixture.close() }
+        let (paper, scroll) = try await fixture.editor()
+        let end = NSRange(location: text.utf16.count, length: 0)
+        paper.setSelectedRange(end)
+        paper.scrollRangeToVisible(end)
+        try await fixture.settle { scroll.contentView.bounds.maxY >= paper.bounds.maxY - 1 }
+        let previous = scroll.contentView.bounds.minY
+        fixture.hosting.rootView = AnyView(Color.clear)
+        try await fixture.settle { paper.window == nil }
+        fixture.resize(width: 256, height: 100)
+        let (restored, viewport) = try await fixture.editor()
+        try await fixture.settle { viewport.restoredOrigin == nil && viewport.contentSize.height < 100 }
+        #expect(restored === paper && restored.selectedRange() == end)
+        #expect(viewport.contentView.bounds.minY > previous + 50)
+        #expect(viewport.contentView.bounds.maxY >= restored.bounds.maxY - 1)
+        #expect(fixture.notebook.continuousText == text)
+    }
+
     @Test func selectionAndHistoryViewportSurviveAVisibleDayChange() async throws {
         let history = String(repeating: "旧段落\n", count: 60)
         let fixture = try Fixture(history, at: Date())
