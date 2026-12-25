@@ -117,5 +117,42 @@ class OwnedCaptureRolloverReceiptTests(unittest.TestCase):
                 runner.validate_capture_rollover(receipt, SOURCE)
 
 
+class OwnedAdditionalModeReceiptTests(unittest.TestCase):
+    def receipt(self):
+        colors = [[204, 20, 31, 255], [26, 189, 38, 255], [31, 61, 214, 255], [212, 184, 20, 255]]
+        return {"sourceCommit": SOURCE, "cases": [
+            {"mode": mode, "status": "PASS", "postedEvents": 2, "receivedEvents": [1, 2],
+             "targetWindowID": 17, "overlayWindowID": 16, "activeAfterX": False, "patternMatches": True,
+             "expectedPixels": [1280, 800], "observedPixels": [1280, 800], "originalSHA256": "a"*64,
+             "originalID": str(runner.uuid.UUID(int=i)),
+             "authoredStripeSamplesRGBA": [list(color) for color in colors*2]}
+            for i, mode in enumerate(("window", "fullScreen"), 1)
+        ]}
+
+    def test_both_actual_modes_and_partial_are_distinct(self):
+        receipt = self.receipt()
+        self.assertEqual(runner.validate_owned_modes(receipt, SOURCE), {"window": "PASS", "fullScreen": "PASS"})
+        receipt["cases"][1] = {"mode": "fullScreen", "status": "NOT_RUN", "reason": "Opaque full-display coverage unavailable"}
+        self.assertEqual(runner.validate_owned_modes(receipt, SOURCE), {"window": "PASS", "fullScreen": "NOT_RUN"})
+        receipt["cases"][1] = {"mode": "fullScreen", "status": "PARTIAL", "reason": "Exposure permission changed"}
+        self.assertEqual(runner.validate_owned_modes(receipt, SOURCE), {"window": "PASS", "fullScreen": "PARTIAL"})
+
+    def test_missing_mode_wrong_size_wrong_color_and_unwitnessed_input_rejected(self):
+        for mutate in (
+            lambda r: r.update(sourceCommit="2"*40),
+            lambda r: r["cases"].pop(),
+            lambda r: r["cases"][0].update(status="FAIL"),
+            lambda r: r["cases"][0].update(receivedEvents=[1]),
+            lambda r: r["cases"][0].update(observedPixels=[1281, 800]),
+            lambda r: r["cases"][0].update(patternMatches=False),
+            lambda r: r["cases"][0]["authoredStripeSamplesRGBA"][2].__setitem__(0, 255),
+            lambda r: r["cases"][1].update(activeAfterX=True),
+        ):
+            with self.subTest(mutate=mutate), self.assertRaises(RuntimeError):
+                receipt = self.receipt()
+                mutate(receipt)
+                runner.validate_owned_modes(receipt, SOURCE)
+
+
 if __name__ == '__main__':
     unittest.main()

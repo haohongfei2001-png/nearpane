@@ -2,6 +2,7 @@
 import AppKit
 import CoreGraphics
 import CryptoKit
+import Darwin
 import Foundation
 import ImageIO
 import ScreenCaptureKit
@@ -108,6 +109,7 @@ import RiftletCapture
         let activationPolicy: Int
         let bundleNonce: String
         let sourceRevision: String
+        let captureWitness: Bool?
     }
 
     private struct ApplicationVisibility {
@@ -1039,6 +1041,69 @@ import RiftletCapture
                         to: output.appendingPathComponent("capture-rollover.json"), options: .atomic)
                 }
             }
+            if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24_OWNED_MODES"] == nonce,
+               ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
+               ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted" {
+                var cases: [[String: Any]] = []
+                // Optional trials do not append failed predicates to the earlier
+                // fullscreen receipt. They retain their own per-case outcome.
+                func ownedCommand(_ action: String, phase: String) async throws {
+                    let id = try sendTarget(action)
+                    let deadline = ContinuousClock.now.advanced(by: .seconds(12))
+                    while ContinuousClock.now < deadline {
+                        let target = try readTarget()
+                        if target.command == id && target.phase == phase { return }
+                        if target.phase.hasSuffix("failed") { break }
+                        try await Task.sleep(for: .milliseconds(50))
+                    }
+                    throw Failure("Owned target did not complete " + action)
+                }
+                do {
+                    try await ownedCommand("capture-witness", phase: "ordinary")
+                    if let board = primary.window {
+                        cases.append(try await commitOwnedCaptureMode(.window, tray: modules.tray, board: board,
+                            target: readTarget(), library: library, store: store))
+                    } else { cases.append(["mode": "window", "status": "NOT_RUN", "reason": "Owned ordinary board unavailable."]) }
+                    try await ownedCommand("enter", phase: "fullscreen")
+                    let deadline = ContinuousClock.now.advanced(by: .seconds(8))
+                    var board: NSWindow?
+                    while ContinuousClock.now < deadline {
+                        await host.refreshDesktop(); refresh()
+                        if nativeTargetObserved(), let panel = fullscreenPanel(), panel.isVisible && panel.isOnActiveSpace {
+                            board = panel; break
+                        }
+                        try await Task.sleep(for: .milliseconds(100))
+                    }
+                    if let board {
+                        cases.append(try await commitOwnedCaptureMode(.fullScreen, tray: modules.tray, board: board,
+                            target: readTarget(), library: library, store: store))
+                    } else {
+                        cases.append(["mode": "fullScreen", "status": "NOT_RUN", "reason": "No observed owned native-fullscreen board."])
+                    }
+                } catch {
+                    let attempted = Set(cases.compactMap { $0["mode"] as? String })
+                    for mode in ["window", "fullScreen"] where !attempted.contains(mode) {
+                        cases.append(["mode": mode, "status": "NOT_RUN", "reason": error.localizedDescription])
+                    }
+                }
+                // Restore the independent target's ordinary presentation before
+                // returning to the existing acceptance cleanup path.
+                if (try? readTarget().nativeFullscreen) == true {
+                    do { try await ownedCommand("exit", phase: "ordinary") }
+                    catch {
+                        if let index = cases.firstIndex(where: { $0["mode"] as? String == "fullScreen" }),
+                           cases[index]["status"] as? String != "FAIL" {
+                            cases[index]["status"] = "PARTIAL"
+                            cases[index]["reason"] = "Owned native fullscreen return could not be confirmed."
+                        }
+                    }
+                }
+                try JSONSerialization.data(withJSONObject: [
+                    "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
+                    "cases": cases, "scope": "Only the disposable owned target and hosted single-display fixture. Original PNGs not copied to evidence."
+                ], options: [.prettyPrinted, .sortedKeys]).write(to: output.appendingPathComponent("capture-owned-modes.json"),
+                    options: .atomic)
+            }
             writeReceipt("PASS")
         } catch {
             if let failure = error as? Failure, let predicates = failure.targetPredicates, let values = failure.targetValues {
@@ -1342,6 +1407,271 @@ import RiftletCapture
         receipt["distinctOriginals"] = Set(stored).count
         receipt["activeAfterX"] = tray.captureSessionActive
         receipt["visualScope"] = "Sparse, timestamped tray-only IOSurface stills; not continuous overlay video."
+    }
+
+    /// Additional opt-in hosted case: submit one real native click in each
+    /// non-region mode. Every full-display pixel must be covered by the owned
+    /// opaque fixture, except Host-only surfaces excluded by the real backend.
+    /// Any ambiguous external surface stops the trial; no screenshot or event
+    /// may be sent to a personal session or an unknown window.
+    private static func commitOwnedCaptureMode(_ mode: TrayCapture, tray: TrayModule, board: NSWindow,
+        target: Target, library: URL, store: QueueStore) async throws -> [String: Any] {
+        let full = mode == .fullScreen
+        var result: [String: Any] = ["mode": full ? "fullScreen" : "window", "status": "NOT_RUN",
+                                     "targetWindowID": target.windowID, "postedEvents": 0]
+        func unavailable(_ reason: String, status: String = "NOT_RUN") -> [String: Any] {
+            result["reason"] = reason; result["status"] = status; return result
+        }
+        defer { tray.collapseMenu() }
+        do {
+        guard target.captureWitness == true, target.visible,
+              target.nativeFullscreen == full, target.phase == (full ? "fullscreen" : "ordinary"),
+              CGPreflightScreenCaptureAccess(), CGPreflightPostEventAccess(),
+              NSScreen.screens.count == 1, let screen = NSScreen.screens.first,
+              board.isVisible, board.screen?.frame == screen.frame, !tray.captureSessionActive else {
+            return unavailable("Owned authored target, single display, idle selector or existing permissions unavailable.")
+        }
+        let frame = CGRect(x: target.frame[0], y: target.frame[1], width: target.frame[2], height: target.frame[3])
+        func quartz(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x, y: screen.frame.maxY - p.y) }
+        let actualTarget = CGRect(origin: quartz(CGPoint(x: frame.minX, y: frame.maxY)), size: frame.size)
+        let actualDisplay = CGRect(origin: quartz(CGPoint(x: screen.frame.minX, y: screen.frame.maxY)), size: screen.frame.size)
+        let point = CGPoint(x: frame.midX, y: frame.midY)
+        guard frame.width >= 200, frame.height >= 160, screen.frame.contains(frame),
+              !board.frame.insetBy(dx: -8, dy: -8).contains(point),
+              !full || actualTarget == actualDisplay else {
+            return unavailable("Target geometry is not an entirely owned display or safe window centre.")
+        }
+        // Window capture uses a single -l window ID; full display capture
+        // excludes this Host only. Unknown rows cannot be treated as harmless.
+        func safeStack() -> Bool {
+            guard let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                    as? [[String: Any]] else { return false }
+            for row in rows {
+                guard let alpha = (row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue, alpha.isFinite,
+                      let raw = row[kCGWindowBounds as String] as? NSDictionary,
+                      let rect = CGRect(dictionaryRepresentation: raw),
+                      [rect.minX, rect.minY, rect.width, rect.height].allSatisfy(\.isFinite),
+                      let id = (row[kCGWindowNumber as String] as? NSNumber)?.intValue,
+                      let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value else { return false }
+                guard alpha > 0, !rect.isEmpty else { continue }
+                if pid == target.pid && id == target.windowID {
+                    return rect == actualTarget && alpha == 1
+                }
+                if full && rect.intersects(actualDisplay) && pid != getpid() { return false }
+            }
+            return false
+        }
+        guard safeStack() else { return unavailable("The WindowServer inventory does not prove the exact owned capture scope.") }
+        func patternFacts(_ source: CGImageSource) -> (matched: Bool, pixels: [[Int]]) {
+            guard let image = CGImageSourceCreateImageAtIndex(source, 0, nil), image.width >= 40, image.height >= 40,
+                  let space = CGColorSpace(name: CGColorSpace.sRGB) else { return (false, []) }
+            let colors = [[204, 20, 31], [26, 189, 38], [31, 61, 214], [212, 184, 20]]
+            var samples: [[Int]] = []
+            for y in [0.35, 0.65] {
+                for (index, expected) in colors.enumerated() {
+                    let x = (Double(index) + 0.5) / 4
+                    let region = CGRect(x: Int(Double(image.width) * x) - 2, y: Int(Double(image.height) * y) - 2,
+                                        width: 5, height: 5)
+                    guard let patch = image.cropping(to: region) else { return (false, samples) }
+                    var pixel = [UInt8](repeating: 0, count: 4)
+                    let rendered = pixel.withUnsafeMutableBytes { bytes -> Bool in
+                        guard let context = CGContext(data: bytes.baseAddress, width: 1, height: 1,
+                            bitsPerComponent: 8, bytesPerRow: 4, space: space,
+                            bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+                        context.interpolationQuality = .high
+                        context.draw(patch, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+                        return true
+                    }
+                    let values = pixel.map(Int.init)
+                    samples.append(values)
+                    guard rendered, values[3] >= 245,
+                          zip(values.prefix(3), expected).allSatisfy({ observed, expected in abs(observed - expected) <= 30 }) else { return (false, samples) }
+                }
+            }
+            return (true, samples)
+        }
+        func size(_ source: CGImageSource) -> [Int]? {
+            guard let p = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
+                  let w = (p[kCGImagePropertyPixelWidth as String] as? NSNumber)?.intValue,
+                  let h = (p[kCGImagePropertyPixelHeight as String] as? NSNumber)?.intValue,
+                  w > 0, h > 0 else { return nil }
+            return [w, h]
+        }
+        let expectedSize: [Int]
+        if full {
+            expectedSize = [Int((frame.width * screen.backingScaleFactor).rounded()),
+                            Int((frame.height * screen.backingScaleFactor).rounded())]
+        } else {
+            // Native -l includes macOS's actual window shadow, so a logical
+            // NSWindow-size guess cannot be the pixel contract. Observe the
+            // same synthetic window directly once with the fixed public CLI.
+            let temporary = FileManager.default.temporaryDirectory
+                .appendingPathComponent("nearpane-owned-window-reference-" + UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: false,
+                                                     attributes: [.posixPermissions: 0o700])
+            defer { try? FileManager.default.removeItem(at: temporary) }
+            let png = temporary.appendingPathComponent("reference.png")
+            let child = Process()
+            child.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            child.arguments = ["-x", "-t", "png", "-l", String(target.windowID), png.path]
+            child.standardOutput = FileHandle.nullDevice; child.standardError = FileHandle.nullDevice
+            do { try child.run() } catch { return unavailable("The system's exact owned-window reference could not run.") }
+            let limit = ContinuousClock.now.advanced(by: .seconds(5))
+            while child.isRunning && ContinuousClock.now < limit && safeStack() {
+                try await Task.sleep(for: .milliseconds(40))
+            }
+            if child.isRunning {
+                child.terminate()
+                let cleanup = ContinuousClock.now.advanced(by: .milliseconds(500))
+                while child.isRunning && ContinuousClock.now < cleanup { try? await Task.sleep(for: .milliseconds(20)) }
+                if child.isRunning {
+                    Darwin.kill(child.processIdentifier, SIGKILL)
+                    let killed = ContinuousClock.now.advanced(by: .milliseconds(300))
+                    while child.isRunning && ContinuousClock.now < killed { try? await Task.sleep(for: .milliseconds(20)) }
+                }
+                return unavailable("Owned-window reference timed out or lost its scope.")
+            }
+            guard child.terminationStatus == 0, safeStack(),
+                  let source = CGImageSourceCreateWithURL(png as CFURL, nil), let dimensions = size(source),
+                  patternFacts(source).matched else { return unavailable("Owned-window reference dimensions or authored stripes not verified.") }
+            expectedSize = dimensions
+        }
+        result["expectedPixels"] = expectedSize
+        let originalIDs = Set(try await store.assets(includeUsed: true).map(\.id))
+        func boardClick(_ id: String) async -> Bool {
+            let limit = ContinuousClock.now.advanced(by: .seconds(2))
+            while ContinuousClock.now < limit {
+                if let control = physicalControlFrame(id, in: board),
+                   NSWindow.windowNumber(at: CGPoint(x: control.midX, y: control.midY), belowWindowWithWindowNumber: 0) == board.windowNumber {
+                    do { try await click(id, in: board, requireTopmost: true); return true } catch { return false }
+                }
+                try? await Task.sleep(for: .milliseconds(25))
+            }
+            return false
+        }
+        guard await boardClick("nearpane-domain-" + BuiltinCatalog.screenshots) else {
+            return unavailable("The native camera control is not an observed owned hit.")
+        }
+        if full {
+            guard await boardClick("tray-capture-mode-fullScreen") else {
+                return unavailable("The native full-screen mode control is not an observed owned hit.")
+            }
+        }
+        guard tray.captureSelection == mode, tray.captureSessionActive else { return unavailable("Requested mode did not activate.") }
+        func ownedOverlay() -> Int? {
+            guard safeStack(), !CGEventSource.buttonState(.combinedSessionState, button: .right) else { return nil }
+            let id = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+            guard id > 0, NSApp.windows.contains(where: {
+                $0.windowNumber == id && $0.isVisible && $0 is NSPanel &&
+                    $0.level.rawValue == InteractiveScreenshotController.selectionWindowLevel.rawValue
+            }) else { return nil }
+            // Identical native hit contract: skip this Host's windows only.
+            // The first foreign hit must be the exact independently owned ID.
+            let own = Set(NSApp.windows.map(\.windowNumber).filter { $0 > 0 })
+            var below = id, visited = Set([id])
+            while visited.count <= own.count {
+                let hit = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: below)
+                guard hit > 0, visited.insert(hit).inserted else { return nil }
+                if !own.contains(hit) { return hit == target.windowID ? id : nil }
+                below = hit
+            }
+            return nil
+        }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        var overlay = ownedOverlay()
+        while overlay == nil && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(25)); overlay = ownedOverlay()
+        }
+        guard let overlay, !CGEventSource.buttonState(.combinedSessionState, button: .left) else {
+            return unavailable("No verified product selector and exact owned target hit.")
+        }
+        let tag = Int64.random(in: 1...Int64.max)
+        var received: [CGEventType] = [], posted = 0
+        var held = false
+        defer {
+            if held {
+                // Cancel first so targeted cleanup cannot confirm a stale shot.
+                tray.collapseMenu()
+                if let release = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp,
+                    mouseCursorPosition: quartz(point), mouseButton: .left) {
+                    release.setIntegerValueField(.eventSourceUserData, value: tag); release.postToPid(getpid())
+                }
+            }
+        }
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { event in
+            MainActor.assumeIsolated {
+                if event.windowNumber == overlay, let native = event.cgEvent,
+                   native.getIntegerValueField(.eventSourceUserData) == tag { received.append(native.type) }
+            }
+            return event
+        }
+        defer { if let monitor { NSEvent.removeMonitor(monitor) } }
+        func post(_ type: CGEventType) -> Bool {
+            guard ownedOverlay() == overlay, let event = CGEvent(mouseEventSource: nil, mouseType: type,
+                mouseCursorPosition: quartz(point), mouseButton: .left) else { return false }
+            event.setIntegerValueField(.eventSourceUserData, value: tag)
+            event.post(tap: .cghidEventTap); posted += 1; result["postedEvents"] = posted
+            held = type == .leftMouseDown
+            return true
+        }
+        func wait(_ type: CGEventType) async throws -> Bool {
+            let limit = ContinuousClock.now.advanced(by: .milliseconds(650))
+            while !received.contains(type) && ContinuousClock.now < limit && safeStack() {
+                try await Task.sleep(for: .milliseconds(8))
+            }
+            return received.contains(type)
+        }
+        guard post(.leftMouseDown) else { return unavailable("Mouse-down was not posted to the owned selector.") }
+        if !(try await wait(.leftMouseDown)) || !post(.leftMouseUp) {
+            return unavailable("Owned input proof was lost before mouse-up.", status: "PARTIAL")
+        }
+        result["postedEvents"] = posted
+        guard try await wait(.leftMouseUp) else { return unavailable("Mouse-up was not witnessed.", status: "PARTIAL") }
+        result["receivedEvents"] = received.map(\.rawValue)
+        result["overlayWindowID"] = overlay
+        let through = ContinuousClock.now.advanced(by: .seconds(8))
+        var added: [AssetRecord] = []
+        while ContinuousClock.now < through {
+            guard safeStack(), CGPreflightScreenCaptureAccess() else {
+                return unavailable("Capture scope or existing permission changed during exposure.", status: "PARTIAL")
+            }
+            added = try await store.assets(includeUsed: true).filter { !originalIDs.contains($0.id) }
+            if added.count > 1 || (added.count == 1 && tray.visibleIDs.last == added.first?.id) { break }
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        guard added.count == 1, let row = added.first, tray.visibleIDs.last == row.id else {
+            return unavailable("Both owned mouse events delivered but one original did not arrive.", status: "FAIL")
+        }
+        let image = row.image
+        let png = library.appendingPathComponent("media", isDirectory: true).appendingPathComponent(image.fileName)
+        guard !image.fileName.isEmpty, !image.fileName.contains("/"), !image.fileName.contains(".."),
+              png.resolvingSymlinksInPath() == png.standardizedFileURL,
+              let data = try? Data(contentsOf: png), let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let dimensions = size(source) else { return unavailable("New owned PNG unreadable.", status: "FAIL") }
+        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        let pattern = patternFacts(source)
+        result["originalID"] = row.id.uuidString
+        result["originalSHA256"] = digest
+        result["observedPixels"] = dimensions
+        result["authoredStripeSamplesRGBA"] = pattern.pixels
+        result["patternMatches"] = pattern.matched
+        guard digest == image.sha256, dimensions == expectedSize, pattern.matched,
+              tray.captureSessionActive, tray.captureSelection == mode else {
+            return unavailable("The original did not match the native-size contract, authored stripe positions, or continuous selection.", status: "FAIL")
+        }
+        guard await boardClick("tray-capture-cancel") else { return unavailable("Owned X was not available.", status: "PARTIAL") }
+        let closed = ContinuousClock.now.advanced(by: .seconds(2))
+        while tray.captureSessionActive && ContinuousClock.now < closed { try await Task.sleep(for: .milliseconds(20)) }
+        let after = Set(try await store.assets(includeUsed: true).map(\.id))
+        result["activeAfterX"] = tray.captureSessionActive
+        guard !tray.captureSessionActive, after == originalIDs.union([row.id]) else {
+            return unavailable("Cancellation did not preserve exactly the admitted original set.", status: "FAIL")
+        }
+        result["status"] = "PASS"
+        return result
+        } catch {
+            return unavailable(error.localizedDescription, status: (result["postedEvents"] as? Int ?? 0) > 0 ? "PARTIAL" : "NOT_RUN")
+        }
     }
 
     private struct CaptureRolloverSample: Sendable {

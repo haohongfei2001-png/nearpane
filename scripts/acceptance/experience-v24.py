@@ -118,6 +118,49 @@ def validate_capture_rollover(receipt, revision):
     return "PASS"
 
 
+def validate_owned_modes(receipt, revision):
+    """Independent hosted window/fullscreen results; no partial scope promotion."""
+    if receipt.get("sourceCommit") != revision:
+        raise RuntimeError("Owned capture modes source revision mismatch")
+    cases = receipt.get("cases", [])
+    if not isinstance(cases, list) or [c.get("mode") for c in cases] != ["window", "fullScreen"]:
+        raise RuntimeError("Owned capture modes require both ordered case results")
+    for case in cases:
+        mode, status = case["mode"], case.get("status")
+        if status in ("NOT_RUN", "PARTIAL"):
+            if not case.get("reason"):
+                raise RuntimeError(mode + ": missing scope explanation")
+            continue
+        if status != "PASS":
+            raise RuntimeError(mode + ": actual capture failed or did not finish: " + str(status))
+        if (case.get("postedEvents") != 2 or case.get("receivedEvents") != [1, 2]
+                or not isinstance(case.get("targetWindowID"), int) or case["targetWindowID"] <= 0
+                or not isinstance(case.get("overlayWindowID"), int) or case["overlayWindowID"] <= 0
+                or case.get("activeAfterX") is not False or case.get("patternMatches") is not True):
+            raise RuntimeError(mode + ": incomplete native delivery or capture witness")
+        pixels = case.get("observedPixels")
+        sha = case.get("originalSHA256")
+        if (not isinstance(pixels, list) or len(pixels) != 2
+                or any(not isinstance(x, int) or x <= 0 for x in pixels)
+                or pixels != case.get("expectedPixels")
+                or not isinstance(sha, str) or len(sha) != 64
+                or any(c not in "0123456789abcdef" for c in sha)):
+            raise RuntimeError(mode + ": missing exact PNG dimensions or original SHA")
+        try:
+            uuid.UUID(case.get("originalID"))
+        except (TypeError, ValueError, AttributeError):
+            raise RuntimeError(mode + ": invalid original identity") from None
+        samples = case.get("authoredStripeSamplesRGBA")
+        colors = [[204, 20, 31], [26, 189, 38], [31, 61, 214], [212, 184, 20]] * 2
+        if not isinstance(samples, list) or len(samples) != 8 or any(
+                not isinstance(sample, list) or len(sample) != 4
+                or any(not isinstance(x, int) or not 0 <= x <= 255 for x in sample)
+                or sample[3] < 245 or any(abs(x-y) > 30 for x,y in zip(sample[:3], expected))
+                for sample, expected in zip(samples, colors)):
+            raise RuntimeError(mode + ": authored positional stripe evidence missing/wrong")
+    return {case["mode"]: case["status"] for case in cases}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("app", type=Path)
@@ -162,8 +205,14 @@ def main():
                NEARPANE_EXPERIENCE_V24_TARGETS=str(target_manifest))
     if args.empty_desktop:
         env["NEARPANE_EXPERIENCE_V24_EMPTY_DESKTOP"] = token
+    owned_modes = (args.capture_rollover and os.environ.get("GITHUB_ACTIONS") == "true"
+                   and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted")
     if args.capture_rollover:
         env["NEARPANE_EXPERIENCE_V24_CAPTURE_ROLLOVER"] = token
+    # Never commit a whole display from a developer's own Mac or a self-hosted runner.
+    env.pop("NEARPANE_EXPERIENCE_V24_OWNED_MODES", None)
+    if owned_modes:
+        env["NEARPANE_EXPERIENCE_V24_OWNED_MODES"] = token
     result = 3
     error = None
     targets = None
@@ -234,6 +283,21 @@ def main():
         try:
             validate_capture_rollover(rollover, revision)
         except RuntimeError as exc:
+            print(str(exc), file=sys.stderr)
+            return 3
+    if args.capture_rollover and result == 0 and receipt.get("status") == "PASS":
+        owned_path = output / "capture-owned-modes.json"
+        if not owned_modes:
+            owned_path.write_text(json.dumps({
+                "sourceCommit": revision,
+                "cases": [{"mode": mode, "status": "NOT_RUN",
+                           "reason": "Whole-window/display commits require a disposable GitHub-hosted runner."}
+                          for mode in ("window", "fullScreen")]
+            }, indent=2) + "\n")
+        try:
+            modes = json.loads(owned_path.read_text())
+            print(json.dumps({"ownedCaptureModes": validate_owned_modes(modes, revision)}))
+        except (OSError, ValueError, RuntimeError, TypeError) as exc:
             print(str(exc), file=sys.stderr)
             return 3
     return result or (0 if receipt.get("status") == "PASS" else 3)

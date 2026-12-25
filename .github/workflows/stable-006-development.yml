@@ -558,7 +558,28 @@ jobs:
               print('Status: ' + str(summary['status']), file=out)
               print('```json\n' + json.dumps(summary, indent=2) + '\n```', file=out)
               print('Only PASS in the separate receipt qualifies six region crops. '
-                    'NOT_RUN/PARTIAL do not qualify; this is not window/full-screen commits or flicker-film evidence.', file=out)
+                    'NOT_RUN/PARTIAL do not qualify; this is not flicker-film evidence.', file=out)
+              modes_path = path.with_name('capture-owned-modes.json')
+              print('### Separate hosted Window / Full Screen commits', file=out)
+              if modes_path.is_file():
+                  try:
+                      modes = json.loads(modes_path.read_text())
+                      validate = runpy.run_path('scripts/acceptance/experience-v24.py')['validate_owned_modes']
+                      qualified = True
+                      try:
+                          validate(modes, os.environ['GITHUB_SHA'])
+                      except RuntimeError as exc:
+                          qualified = False
+                          print('Qualification not passed: ' + str(exc), file=out)
+                      for case in modes.get('cases', []):
+                          status = case.get('status')
+                          label = 'UNQUALIFIED PASS claim' if not qualified and status == 'PASS' else status
+                          print(str(case.get('mode')) + ': ' + str(label) +
+                                ' — ' + str(case.get('reason', case.get('observedPixels'))), file=out)
+                  except (OSError, ValueError, TypeError, RuntimeError) as exc:
+                      print('INCOMPLETE: ' + str(exc), file=out)
+              else:
+                  print('NOT_RUN: no separate owned-mode receipt', file=out)
           PY
       - name: Preserve the failed native fullscreen state immediately
         if: ${{ !cancelled() && steps.fullscreen_native.outcome == 'failure' }}
