@@ -767,6 +767,20 @@ if (inBoard) {
   input.on('error', finish)
   input.on('exit', finish)
 }
+// A newly launched board may already have been collapsed by the time
+// Electron is ready. No conversation or draft exists to preserve yet.
+// Wait for the host's valid show geometry before creating a website or
+// status renderer. An already admitted document still survives every hide.
+function initializeContent() {
+  if (inBoard) {
+    const requested = startupCommand
+    startupCommand = undefined
+    if (requested) command(requested)
+  } else {
+    createPage()
+    loadHome()
+  }
+}
 app.on('window-all-closed', finish)
 app.on('before-quit', e => { if (!quitting) { e.preventDefault(); finish() } })
 app.whenReady().then(() => {
@@ -878,7 +892,5 @@ app.whenReady().then(() => {
     input.on('line', command)
     input.on('close', finish)
   }
-  createPage()
-  loadHome()
-  if (startupCommand) command(startupCommand)
+  initializeContent()
 })
