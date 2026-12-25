@@ -18,6 +18,7 @@ import NearpaneCore
     private var missionControl: MissionControlVisibility
     private let missionControlReader: MissionControlVisibilityReader?
     private var stageMonitor: Timer?
+    private var ownershipMonitorID: UUID?
     private var monitorsSystemOwnership = false
     private let readStagePreference: @MainActor () -> Bool?
     var ownershipMonitorScheduled: Bool { stageMonitor?.isValid == true }
@@ -166,9 +167,13 @@ import NearpaneCore
     private func resumeOwnershipMonitor() {
         guard monitorsSystemOwnership, stageMonitor == nil, !stopped, !suspended,
               !withdrawingForTermination else { return }
-        let timer = Timer(timeInterval: 0.35, repeats: true) { [weak self] timer in
+        // Capture a Sendable schedule identity, not the Timer passed by Foundation.
+        // A callback queued before retirement cannot act on a later schedule.
+        let monitorID = UUID()
+        ownershipMonitorID = monitorID
+        let timer = Timer(timeInterval: 0.35, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.stageMonitor === timer, !self.suspended, !self.stopped,
+                guard let self, self.ownershipMonitorID == monitorID, !self.suspended, !self.stopped,
                       !self.withdrawingForTermination else { return }
                 self.pollSystemOwnership()
                 self.recheckExcludedSidebar()
@@ -183,6 +188,7 @@ import NearpaneCore
     }
 
     private func suspendOwnershipMonitor() {
+        ownershipMonitorID = nil
         stageMonitor?.invalidate(); stageMonitor = nil
         sampleGeneration = UUID(); sampleBegan = nil; sampleRequestID = nil
         nativeStageThumbnailRead?.cancel(); nativeStageThumbnailRead = nil
