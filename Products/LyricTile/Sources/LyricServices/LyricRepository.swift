@@ -183,7 +183,11 @@ public actor LyricRepository {
             }
             try ensureNetworkCurrent(selection, state: state)
             guard !isRejected(document, for: selection.recording) else { throw LyricContentError.rejected }
-            return (.document(document), nil)
+            let retry = degradedRetryDelay.map { max(300, $0) }
+            if let cached, cached.document.instrumental, state.cacheEpoch == cacheEpoch {
+                updateInstrumentalRecheck(cached, for: selection.recording, retryAfter: retry)
+            }
+            return (.document(document), retry)
         }
         if let cached {
             // A refresh of a legacy instrumental entry may yield no result
@@ -192,7 +196,11 @@ public actor LyricRepository {
             guard !isRejected(cached.document, for: selection.recording) else {
                 throw LyricContentError.rejected
             }
-            return (.document(cached.document), nil)
+            let retry = degradedRetryDelay.map { max(300, $0) }
+            if cached.document.instrumental, state.cacheEpoch == cacheEpoch {
+                updateInstrumentalRecheck(cached, for: selection.recording, retryAfter: retry)
+            }
+            return (.document(cached.document), retry)
         }
         if let failure { throw failure }
         if sources.isEmpty { throw LyricDomain.SourceFailure.accessUnavailable }
@@ -720,6 +728,10 @@ public actor LyricRepository {
         // sources. New confirmed plain copies are reused until cache expiry.
         let shouldVerifyPlain = plain && (entry.plainRecheckAfter != nil || sources.count > 1)
             && plainDeadline <= now
+        let instrumentalDeadline = entry.instrumentalRecheckAfter ?? .distantPast
+        let pendingInstrumental = document.instrumental && onlineEnabled && sources.count > 1
+            && instrumentalDeadline > now && instrumentalDeadline < entry.expiresAt
+            ? instrumentalDeadline.timeIntervalSince(now) : nil
         let pendingPlain = plain && plainDeadline > now && plainDeadline < entry.expiresAt
             ? plainDeadline.timeIntervalSince(now) : nil
         entry.accessedAt = now
@@ -735,7 +747,17 @@ public actor LyricRepository {
         }
         return .init(document: document, file: entry.file,
                      shouldRecheck: shouldVerifyInstrumental || shouldVerifyPlain,
-                     retryAfterSeconds: pendingPlain)
+                     retryAfterSeconds: pendingPlain ?? pendingInstrumental)
+    }
+    private func updateInstrumentalRecheck(_ cached: CachedDocument, for recording: LyricDomain.RecordingIdentity,
+                                           retryAfter: TimeInterval?) {
+        let key = recording.fingerprint
+        guard var entry = index.automatic[key], entry.file == cached.file else { return }
+        let previous = entry
+        entry.instrumentalRecheckAfter = retryAfter.map { Date().addingTimeInterval($0) } ?? entry.expiresAt
+        index.automatic[key] = entry
+        do { try saveIndex() }
+        catch { index.automatic[key] = previous }
     }
     private func updatePlainRecheck(_ cached: CachedDocument, for recording: LyricDomain.RecordingIdentity,
                                     retryAfter: TimeInterval?) {
