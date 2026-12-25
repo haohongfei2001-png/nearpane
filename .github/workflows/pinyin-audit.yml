@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         scenario: [pinyin]
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 25
     permissions:
       actions: read
