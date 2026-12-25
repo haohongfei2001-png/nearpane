@@ -77,7 +77,7 @@ const interruptions = new Set()
 let pendingShow, returnConversation
 // The native show/hide notifications are asynchronous observations, not
 // ordered host commands. Keep one applied concealment per visible interval.
-let visibilityConcealed = false
+let visibilityConcealed = false, visibilityCheckPending = false
 // Bind each native edit menu to the current visible document. Hiding or
 // navigating invalidates it even if the same URL and renderer return.
 let editRevision = 0
@@ -198,8 +198,17 @@ function nativeHidden() {
   // WindowServer can deliver a prior hide after the board has already shown
   // again. The explicit hide already revoked its old grant. Never destroy
   // the *current* visible conversation because of that outdated notification.
-  if (quitting || panel.isVisible()) return
-  concealBoard()
+  if (quitting) return
+  if (!panel.isVisible()) { concealBoard(); return }
+  // A real native hide can also notify just before its visible flag settles.
+  // Recheck once on the next event-loop turn, never poll or touch a window
+  // that is still visible. Repeated notifications share the same check.
+  if (visibilityCheckPending) return
+  visibilityCheckPending = true
+  setImmediate(() => {
+    visibilityCheckPending = false
+    if (!quitting && !panel.isDestroyed() && !panel.isVisible()) concealBoard()
+  })
 }
 function observePower() {
   // Waking does not imply the screen is unlocked. Only resume once
