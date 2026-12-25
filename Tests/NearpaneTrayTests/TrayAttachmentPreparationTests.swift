@@ -93,18 +93,19 @@ struct TrayAttachmentPreparationTests {
         // Stop precisely between admitting the saved folder and returning to
         // openConnection. With the old implementation the late continuation
         // subscribed after disconnect had already removed its observer.
+        let firstChecks = checks // The initial warehouse refresh may prepare before folder restoration.
         tray.stop()
         await location.release()
         await tray.finishStopping()
-        #expect(!tray.active && !tray.connected && !tray.collectionEnabled && checks == 0)
+        #expect(!tray.active && !tray.connected && !tray.collectionEnabled && checks == firstChecks)
         #expect(try Data(contentsOf: consentURL) == originalConsent)
 
         try tray.start()
         let restarted = ContinuousClock.now + .seconds(3)
-        while (!tray.collectionEnabled || checks == 0), ContinuousClock.now < restarted {
+        while (!tray.collectionEnabled || checks == firstChecks), ContinuousClock.now < restarted {
             try await Task.sleep(for: .milliseconds(10))
         }
-        let ready = tray.active && tray.connected && tray.collectionEnabled && opens == 2 && checks > 0
+        let ready = tray.active && tray.connected && tray.collectionEnabled && opens == 2 && checks > firstChecks
         if !ready { tray.stop(); await tray.finishStopping() }
         try #require(ready)
         // Drain initial preparation before posting exactly one isolated event.
