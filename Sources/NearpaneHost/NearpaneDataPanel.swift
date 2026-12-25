@@ -37,7 +37,11 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     @Published fileprivate var historyWarning = false
     private let daily = DailyNotebookRecovery()
     private var scheduler: Task<Void, Never>?
+    // An unsuccessful removal of the persistent opt-in still means the
+    // user asked to stop. Do not restart a scheduler in this live session.
+    private var historyPausedProfiles: Set<URL> = []
     private var epoch = 0
+    private var usageEpoch = 0
     private(set) var isTransferring = false
     var transferWait: String? {
         committingWriting ? "正在保存已加入的笔记和待办。请等保存完成后再试。" : nil
@@ -59,6 +63,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     @Published fileprivate var status = ""
     @Published fileprivate var failure = false
     @Published private(set) var canRecoverWritingOnly = false
+    @Published private(set) var canBackupWritingOnly = false
     @Published fileprivate var result: URL?
     weak var writingModules: EmbeddedModules?
 #if canImport(NearpaneVoice)
@@ -70,10 +75,14 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     var testDestination: URL?
     var testPicker: (@MainActor (Bool, @escaping @MainActor (URL?) -> Void) -> Void)?
     var transferMessage: String { status }
+    var historyIsScheduled: Bool { scheduler.map { !$0.isCancelled } ?? false }
 #endif
 
     func configure(root: URL, host: HostSession? = nil, acceptsWrites: @escaping @MainActor () -> Bool = { true },
                    prepare: @escaping @MainActor () async -> Bool) {
+        // Replacing the data profile is a service-lifecycle transition, not
+        // merely hiding the settings page. Retire the old scheduler here.
+        cancelHistoryScheduler()
         hide()
         self.acceptsWrites = acceptsWrites
         archive = PersonalArchive(root: root)
@@ -82,11 +91,23 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         schedule()
     }
 
-    private func schedule() {
+    private func cancelHistoryScheduler() {
         scheduler?.cancel()
-        historyWarning = false
+        scheduler = nil
+    }
+
+    private func schedule(immediate: Bool = true) {
+        cancelHistoryScheduler()
         guard let archive else { return }
         hasHistoryFolder = archive.hasHistoryFolder
+        if historyPausedProfiles.contains(archive.root.standardizedFileURL) {
+            // The persistent opt-out failed; do not let reconfiguration of the
+            // same live profile erase the user's intent. Keep a retryable Off.
+            keepHistory = true
+            historyWarning = true
+            return
+        }
+        historyWarning = false
         do {
             keepHistory = try archive.historyOptIn()
         } catch {
@@ -96,13 +117,17 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         }
         guard keepHistory else { return }
         guard hasHistoryFolder else { historyWarning = true; return }
-        scheduler = Task {
+        scheduler = Task { [weak self, daily] in
+            // Clearing copies must not trigger immediate re-creation.
+            if !immediate {
+                do { try await Task.sleep(for: .seconds(3600)) } catch { return }
+            }
             while !Task.isCancelled {
                 do {
                     try await daily.save(archive)
-                    if !Task.isCancelled { historyWarning = false }
+                    if !Task.isCancelled { self?.historyWarning = false }
                 } catch {
-                    if !Task.isCancelled { historyWarning = true }
+                    if !Task.isCancelled { self?.historyWarning = true }
                 }
                 do { try await Task.sleep(for: .seconds(3600)) } catch { return }
             }
@@ -120,6 +145,9 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     func changeHistory(clear: Bool = false) {
         guard let archive, !busy, mayWrite() else { return }
         let enabled = !keepHistory
+        // Stop any in-flight checkpoint before queuing its state change.
+        // A cancellation during a copy is checked again before publication.
+        cancelHistoryScheduler()
         busy = true
         let generation = epoch
         historyChange = Task {
@@ -134,14 +162,21 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
                 else { try await daily.change(archive, enabled: enabled) }
             } catch {
                 if generation == epoch {
-                    message(error.localizedDescription, warning: true)
-                    if !clear { schedule() }
+                    if !clear && !enabled {
+                        historyPausedProfiles.insert(archive.root.standardizedFileURL)
+                        historyWarning = true
+                        message(error.localizedDescription + "\n本次会话已停止生成文字副本。关闭设置尚未保存，请恢复目录权限并再次关闭，以免重启后恢复保存。", warning: true)
+                    } else {
+                        message(error.localizedDescription, warning: true)
+                        schedule(immediate: false)
+                    }
                 }
                 return false
             }
             if generation == epoch {
                 if clear { hasHistoryFolder = archive.hasHistoryFolder }
-                else { schedule() }
+                else { historyPausedProfiles.remove(archive.root.standardizedFileURL) }
+                schedule(immediate: !clear)
             }
             return true
         }
@@ -188,12 +223,15 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     func concealForPresentation() { leavePage() }
 
     func hide() {
+        // Closing or hiding this UI never changes the user's automatic
+        // history preference or stops the background scheduler.
         reset()
         window = nil
     }
 
     private func reset() {
         epoch += 1
+        usageEpoch += 1
 #if canImport(NearpaneVoice)
         voicePlan = nil
         planningVoice = false
@@ -216,7 +254,10 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         busy = false
         failure = false
         canRecoverWritingOnly = false
+        canBackupWritingOnly = false
     }
+
+    deinit { scheduler?.cancel() }
 
     fileprivate var selectedBytes: Int64 {
         let ordinary = report?.size ?? 0
@@ -241,6 +282,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     }
 
     func collapseUsage() {
+        usageEpoch += 1
         if measuring { stop() }
         diskUsage = nil
     }
@@ -249,10 +291,11 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         guard !busy, let archive else { return }
         measuring = true
         diskUsage = nil
+        let requestedUsage = usageEpoch
         run("", transferring: false, work: {
             try ProfileFootprint.read(root: archive.root)
         }) { usage in
-            self.diskUsage = usage
+            if requestedUsage == self.usageEpoch { self.diskUsage = usage }
         }
     }
 
@@ -263,15 +306,16 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         voicePlan = nil
 #endif
         let refreshUsage = diskUsage != nil
+        let requestedUsage = usageEpoch
         diskUsage = nil
-        run("正在统计本机资料…", transferring: false, work: {
+        run("正在统计本机资料…", transferring: false, backupWritingFallback: true, work: {
             let report = try archive.report()
             let usage = refreshUsage ? try ProfileFootprint.read(root: archive.root) : nil
             return (report, usage)
         }) { result in
             let (report, usage) = result
             self.report = report
-            self.diskUsage = usage
+            if requestedUsage == self.usageEpoch { self.diskUsage = usage }
             if let free = report.free, free < 256 * 1024 * 1024 {
                 self.message("本机磁盘空间较少。请尽快腾出空间或备份到其他磁盘。", warning: true)
             } else {
@@ -284,10 +328,17 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         status = text
         failure = warning
         canRecoverWritingOnly = false
+        canBackupWritingOnly = false
+    }
+
+    private func offerWritingBackup(after reason: String) {
+        message(reason + "\n可只备份笔记和待办，其他资料不会包含在副本中。也可修复后重试完整备份。", warning: true)
+        canBackupWritingOnly = true
     }
 
     private func run<T: Sendable>(_ progress: String, transferring: Bool, flush: Bool = false,
-                                  keepResult: Bool = false, writingFallback: Bool = false,
+                                  flushConfiguration: Bool = true, keepResult: Bool = false,
+                                  writingFallback: Bool = false, backupWritingFallback: Bool = false,
                                   work: @escaping @Sendable () async throws -> T,
                                   done: @escaping @MainActor (T) -> Void) {
         // Also check the callback of a sheet opened before termination began.
@@ -322,9 +373,13 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
                 // A consistent copy of the old configuration can still lose a
                 // live module choice. Drain the same ordered writer as quit,
                 // without stopping the host or replaying rejected changes.
-                if !Task.isCancelled, generation == epoch, let host = configurationHost,
+                if flushConfiguration, !Task.isCancelled, generation == epoch, let host = configurationHost,
                    !(await host.finishConfigurationSaving(retryFailed: true)) {
-                    if generation == epoch { message("设置尚未保存。请检查磁盘空间和写入权限后再备份。", warning: true) }
+                    if generation == epoch {
+                        let reason = "设置尚未保存。请检查磁盘空间和写入权限后再备份。"
+                        if backupWritingFallback { offerWritingBackup(after: reason) }
+                        else { message(reason, warning: true) }
+                    }
                     return
                 }
             }
@@ -339,13 +394,20 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
                 } onCancel: {
                     worker.cancel()
                 }
+                // A read-only worker may finish on the same turn as a cancel.
+                // Ignore late data, but still report a completed write if the
+                // transfer already published its independent copy.
+                if !transferring { try Task.checkCancellation() }
                 if generation == epoch { done(value) }
             } catch is CancellationError {
                 if generation == epoch && !measuring { message("已取消。当前资料保持原样。") }
             } catch {
                 if generation == epoch {
-                    message(error.localizedDescription, warning: true)
-                    canRecoverWritingOnly = writingFallback
+                    if backupWritingFallback { offerWritingBackup(after: error.localizedDescription) }
+                    else {
+                        message(error.localizedDescription, warning: true)
+                        canRecoverWritingOnly = writingFallback
+                    }
                 }
             }
         }
@@ -411,14 +473,29 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     }
 #endif
 
-    func backup() {
+    func backup(writingOnly: Bool = false) {
         guard let archive else { return }
+        if writingOnly {
+            guard canBackupWritingOnly else { return }
+            // The same backup action changes scope only after a full-backup
+            // failure. The chooser repeats the limited scope before any write.
+            choose("仅备份笔记和待办。副本未经加密，不含截图、文件、歌词、语音或设置。", "仅备份笔记和待办", destination: true) { folder in
+                guard self.canBackupWritingOnly else { return }
+                self.run("正在核验并备份笔记和待办…", transferring: true, flush: true, flushConfiguration: false, work: {
+                    try archive.backup(to: folder, writingOnly: true)
+                }) { final in
+                    self.result = final
+                    self.message("已仅备份笔记和待办。截图、文件、歌词、语音及设置未备份。请保管此独立副本；修复后可重试完整备份。")
+                }
+            }
+            return
+        }
 #if canImport(NearpaneVoice)
         if let plan = voicePlan, let voice = writingModules?.voice {
             choose("备份未经加密。\(plan.summary)。只含已保存的语音文字与所选原音，不含草稿和修订历史。", "创建备份", destination: true) { folder in
                 guard self.voicePlan == plan else { return }
                 self.voicePlan = nil
-                self.run("正在核验并复制语音和其他资料…", transferring: true, flush: true, work: {
+                self.run("正在核验并复制语音和其他资料…", transferring: true, flush: true, backupWritingFallback: true, work: {
                     try archive.requireVoiceDatabase()
                     return try await archive.backup(to: folder, voiceBytes: plan.bytes) { stage in
                         try await voice.stageVoiceBackup(plan, in: stage)
@@ -433,7 +510,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         guard voicePlan == nil else { message("语音资料暂不可用，请重新选择。", warning: true); return }
 #endif
         choose("备份含私人资料，未经加密，不含语音板录音与转写。请选择可信位置。", "创建备份", destination: true) { folder in
-            self.run("正在备份并校验，请暂停编辑和截图…", transferring: true, flush: true, work: {
+            self.run("正在备份并校验，请暂停编辑和截图…", transferring: true, flush: true, backupWritingFallback: true, work: {
                 try archive.backup(to: folder)
             }) { final in
                 self.result = final
@@ -697,7 +774,14 @@ private struct DataStorageView: View {
                 Button("打开资料位置") { model.reveal(.notes) }
                 Spacer()
                 Button("从备份取回…") { model.recover() }
-                Button("创建备份…") { model.backup() }.buttonStyle(.borderedProminent)
+                if model.canBackupWritingOnly {
+                    Menu("创建备份…") {
+                        Button("重试完整备份…") { model.backup() }
+                        Button("仅备份笔记和待办…") { model.backup(writingOnly: true) }
+                    }.menuStyle(.borderlessButton)
+                } else {
+                    Button("创建备份…") { model.backup() }.buttonStyle(.borderedProminent)
+                }
             }.disabled(model.busy)
             if let folder = model.recoveredWriting, folder == model.result, model.writingModules != nil, !model.busy {
                 Button("加入当前笔记和待办…") { model.reviewRecoveredWriting() }
@@ -707,7 +791,7 @@ private struct DataStorageView: View {
                 Button("从备份只取回笔记和待办…") { model.recover(writingOnly: true) }
                     .accessibilityIdentifier("storage-recover-writing-only")
             }
-            if model.failure, !model.canRecoverWritingOnly, !model.busy, let modules = model.writingModules {
+            if model.failure, !model.canRecoverWritingOnly, !model.canBackupWritingOnly, !model.busy, let modules = model.writingModules {
                 HStack {
                     modules.writingCopyButton
                     Text("仅含记事本和待办文字，不含截图、文件、歌词和设置。")

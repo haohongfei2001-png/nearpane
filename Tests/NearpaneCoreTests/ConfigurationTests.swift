@@ -27,6 +27,68 @@ struct ConfigurationTests {
         #expect(try Data(contentsOf: other) == bytes)
     }
 
+    @Test(arguments: ["future", "truncated", "current-field", "missing", "valid"])
+    func liveSettingsCannotReplaceAProfileThatBecameUnreadableAfterStartup(_ replacement: String) async throws {
+        let file = temporaryURL(), fm = FileManager.default
+        defer { try? fm.removeItem(at: file.deletingLastPathComponent()) }
+        let active = FileConfigurationStore(url: file, activeProfile: true)
+        var initial = HostConfiguration()
+        initial.modules = PublicReleasePreset.hostModuleOrder.map { .init(id: $0, enabled: false) }
+        initial.showsMenuBarIcon = false
+        try await active.save(initial)
+        let original = try Data(contentsOf: file)
+        let host = HostSession(store: active, includeSampleModules: false, publicRelease: true)
+        await host.start()
+        defer { host.stop() }
+        try #require(host.isRunning && !host.configurationProtected)
+        let changed: Data?
+        if replacement == "missing" {
+            try fm.removeItem(at: file)
+            changed = nil
+        } else {
+            var current = initial
+            if replacement == "future" { current.version += 1 }
+            if replacement == "current-field" {
+                var display = DisplaySettings()
+                display.glass.innerTransparency = 101
+                current.displays["primary"] = display
+            }
+            let bytes = try replacement == "truncated" ? Data("{".utf8) : JSONEncoder().encode(current)
+            try bytes.write(to: file, options: .atomic)
+            changed = bytes
+        }
+        await host.setAccent(.purple)
+        if replacement == "valid" {
+            #expect(host.configuration.accent == .purple)
+            #expect(try await active.load().accent == .purple)
+            #expect(await host.stopAfterSavingConfiguration())
+            return
+        }
+        #expect(host.configuration.accent == initial.accent && host.configurationSaveFailed)
+        if let changed {
+            #expect(try Data(contentsOf: file) == changed)
+        } else {
+            #expect(!fm.fileExists(atPath: file.path))
+        }
+        // A rejected visual preference did not become a live state and cannot
+        // prevent an unrelated normal exit.
+        #expect(await host.stopAfterSavingConfiguration())
+        if replacement == "missing" {
+            await host.start()
+            #expect(host.configurationProtected && host.registry.preferences.allSatisfy { !$0.enabled })
+            #expect(!fm.fileExists(atPath: file.path))
+            #expect(await host.stopAfterSavingConfiguration())
+        }
+        try original.write(to: file, options: .atomic)
+        await host.start()
+        try #require(host.isRunning && !host.configurationProtected)
+        await host.setAccent(.purple)
+        #expect(host.configuration.accent == .purple)
+        #expect(try await active.load().showsMenuBarIcon == false)
+        #expect(try await active.load().accent == .purple)
+        #expect(await host.stopAfterSavingConfiguration())
+    }
+
     @Test func aPipeInPlaceOfSettingsCannotHoldStartupOrAnotherProfilesWrites() async throws {
         let url = temporaryURL(), other = temporaryURL()
         let fm = FileManager.default

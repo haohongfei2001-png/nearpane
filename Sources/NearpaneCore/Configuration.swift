@@ -132,6 +132,9 @@ public final class FileConfigurationStore: ConfigurationStore {
     public private(set) var clockNeedsAttention = false
     public private(set) var activeConfigurationMissing = false
     private var inlineClock: String?
+    // Once a live host has observed its main settings file, a later missing
+    // path is not a first install. Preserve that distinction across retries.
+    private var hasObservedMain = false
     private let beforeWrite: (@Sendable () throws -> Void)?
     public init(url: URL, activeProfile: Bool = false) {
         self.url = url
@@ -148,7 +151,9 @@ public final class FileConfigurationStore: ConfigurationStore {
     public func load() async throws -> HostConfiguration {
         activeConfigurationMissing = false
         let loaded = try await ConfigurationFileIO.shared.load(url: url, clockFile: clockFile)
-        activeConfigurationMissing = loaded.activeConfigurationMissing
+        activeConfigurationMissing = loaded.activeConfigurationMissing ||
+            (clockFile != nil && hasObservedMain && !loaded.hasMainDocument)
+        hasObservedMain = hasObservedMain || loaded.hasMainDocument
         inlineClock = loaded.inlineClock
         clockNeedsAttention = loaded.clockNeedsAttention
         return loaded.configuration
@@ -163,8 +168,9 @@ public final class FileConfigurationStore: ConfigurationStore {
 
     public func save(_ configuration: HostConfiguration) async throws {
         try await ConfigurationFileIO.shared.save(configuration, to: url,
-            activeProfile: clockFile != nil, clockNeedsAttention: clockNeedsAttention,
-            inlineClock: inlineClock, beforeWrite: beforeWrite)
+            activeProfile: clockFile != nil, requiresExisting: hasObservedMain || activeConfigurationMissing,
+            clockNeedsAttention: clockNeedsAttention, inlineClock: inlineClock, beforeWrite: beforeWrite)
+        hasObservedMain = true
     }
 }
 
@@ -178,6 +184,7 @@ private actor ConfigurationFileIO {
         var inlineClock: String?
         var clockNeedsAttention: Bool
         var activeConfigurationMissing = false
+        var hasMainDocument = false
     }
 
     private let limit = 128 * 1024
@@ -195,48 +202,73 @@ private actor ConfigurationFileIO {
         return info
     }
 
+    private func existingProfileEvidence(at url: URL) -> Bool {
+        let root = url.deletingLastPathComponent()
+        let files = [root.appendingPathComponent("clock-time-zone.v1.json"),
+                     root.appendingPathComponent("sidebar-notebook.json"),
+                     root.deletingLastPathComponent().appendingPathComponent("profile.version")]
+        return files.contains { file in
+            var info = stat()
+            return lstat(file.path, &info) == 0 || errno != ENOENT
+        }
+    }
+
+    private func sameDocument(_ lhs: stat, _ rhs: stat) -> Bool {
+        lhs.st_dev == rhs.st_dev && lhs.st_ino == rhs.st_ino && lhs.st_size == rhs.st_size &&
+            lhs.st_mode == rhs.st_mode && lhs.st_nlink == rhs.st_nlink && lhs.st_uid == rhs.st_uid &&
+            lhs.st_mtimespec.tv_sec == rhs.st_mtimespec.tv_sec && lhs.st_mtimespec.tv_nsec == rhs.st_mtimespec.tv_nsec &&
+            lhs.st_ctimespec.tv_sec == rhs.st_ctimespec.tv_sec && lhs.st_ctimespec.tv_nsec == rhs.st_ctimespec.tv_nsec
+    }
+
+    // The bounded read is shared by startup and live rechecks. A document
+    // replaced or edited in place during either operation is not a trusted
+    // input merely because the replacement happened to have the same length.
+    private func readDocument(at url: URL, expected: stat) throws -> (Data, FileHandle) {
+        let fd = open(url.path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        do {
+            var info = stat()
+            guard fstat(fd, &info) == 0, sameDocument(expected, info) else { throw ConfigurationError.invalid }
+            let data = try handle.read(upToCount: limit + 1) ?? Data()
+            guard data.count == expected.st_size, fstat(fd, &info) == 0, sameDocument(expected, info),
+                  let current = try document(at: url), sameDocument(expected, current) else { throw ConfigurationError.invalid }
+            return (data, handle)
+        } catch {
+            try? handle.close()
+            throw error
+        }
+    }
+
+    private func decodeConfiguration(_ data: Data, at url: URL, handle: FileHandle, allowRetired: Bool) throws -> HostConfiguration {
+        let decoder = JSONDecoder()
+        do { return try decoder.decode(HostConfiguration.self, from: data).validated() }
+        catch {
+            // Only live profiles recover retired appearance fields. A future
+            // format or broken current field still refuses both read and write.
+            guard allowRetired else { throw error }
+            decoder.userInfo[DisplaySettings.recoverRetiredValues] = true
+            let configuration = try decoder.decode(HostConfiguration.self, from: data).validated()
+            try preserveOriginal(data, handle: handle, at: url)
+            return configuration
+        }
+    }
+
     func load(url: URL, clockFile: URL?) throws -> Loaded {
         if clockFile != nil { try ProfileLease.checkPath(url.deletingLastPathComponent()) }
         guard let original = try document(at: url) else {
             var result = applyingClock(clockFile, to: .init())
             // Stable seeds the main file before publishing a generation. A
             // missing document after validation is not an empty install preset.
-            // Also recognize standalone profiles carrying older local data.
-            if let clockFile {
-                let root = url.deletingLastPathComponent()
-                let evidence = [clockFile, root.appendingPathComponent("sidebar-notebook.json"),
-                                root.deletingLastPathComponent().appendingPathComponent("profile.version")]
-                result.activeConfigurationMissing = evidence.contains { file in
-                    var info = stat()
-                    return lstat(file.path, &info) == 0 || errno != ENOENT
-                }
-            }
+            if clockFile != nil { result.activeConfigurationMissing = existingProfileEvidence(at: url) }
             return result
         }
-        let fd = open(url.path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
-        guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
-        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        let (data, handle) = try readDocument(at: url, expected: original)
         defer { try? handle.close() }
-        var info = stat()
-        guard fstat(fd, &info) == 0, info.st_dev == original.st_dev, info.st_ino == original.st_ino,
-              info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else { throw ConfigurationError.invalid }
-        let data = try handle.read(upToCount: limit + 1) ?? Data()
-        guard data.count == original.st_size, let current = try document(at: url),
-              current.st_dev == original.st_dev, current.st_ino == original.st_ino,
-              current.st_size == data.count else { throw ConfigurationError.invalid }
-        let decoder = JSONDecoder()
-        var configuration: HostConfiguration
-        do {
-            configuration = try decoder.decode(HostConfiguration.self, from: data).validated()
-        } catch {
-            // Only a live profile may recover retired appearance fields. Import
-            // verification and normal writes still use the strict decoder.
-            guard clockFile != nil else { throw error }
-            decoder.userInfo[DisplaySettings.recoverRetiredValues] = true
-            configuration = try decoder.decode(HostConfiguration.self, from: data).validated()
-            try preserveOriginal(data, handle: handle, at: url)
-        }
-        return applyingClock(clockFile, to: configuration)
+        let configuration = try decodeConfiguration(data, at: url, handle: handle, allowRetired: clockFile != nil)
+        var result = applyingClock(clockFile, to: configuration)
+        result.hasMainDocument = true
+        return result
     }
 
     private func applyingClock(_ clockFile: URL?, to loaded: HostConfiguration) -> Loaded {
@@ -319,7 +351,8 @@ private actor ConfigurationFileIO {
     }
 
     func save(_ configuration: HostConfiguration, to url: URL,
-              activeProfile: Bool, clockNeedsAttention: Bool, inlineClock: String?, beforeWrite: (@Sendable () throws -> Void)?) throws {
+              activeProfile: Bool, requiresExisting: Bool, clockNeedsAttention: Bool,
+              inlineClock: String?, beforeWrite: (@Sendable () throws -> Void)?) throws {
         try beforeWrite?()
         var value = try configuration.validated()
         if clockNeedsAttention { value.clockTimeZoneID = inlineClock }
@@ -330,7 +363,20 @@ private actor ConfigurationFileIO {
         let parent = url.deletingLastPathComponent()
         if activeProfile { try ProfileLease.ensureProfileParent(parent) }
         else { try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true) }
-        _ = try document(at: url)
+        let current = try document(at: url)
+        if activeProfile {
+            if let current {
+                // A restore, disk repair or another version may have replaced
+                // the file since startup. Never overwrite an unreadable or
+                // future-format main document with an old in-memory snapshot.
+                let (bytes, handle) = try readDocument(at: url, expected: current)
+                defer { try? handle.close() }
+                _ = try decodeConfiguration(bytes, at: url, handle: handle, allowRetired: true)
+                guard let latest = try document(at: url), sameDocument(current, latest) else { throw ConfigurationError.invalid }
+            } else {
+                guard !requiresExisting, !existingProfileEvidence(at: url) else { throw ConfigurationError.invalid }
+            }
+        }
         try data.write(to: url, options: .atomic)
     }
 }

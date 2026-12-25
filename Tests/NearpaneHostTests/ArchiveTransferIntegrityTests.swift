@@ -9,6 +9,130 @@ import Testing
 
 struct ArchiveTransferIntegrityTests {
 #if DEBUG
+    @MainActor @Test(arguments: ["legacy", "index", "settings", "badWriting"])
+    func fullBackupFailureOffersOnlyExplicitVerifiedWritingBackup(_ damage: String) async throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: base) }
+        let live = base.appendingPathComponent("live/Nearpane")
+        let target = base.appendingPathComponent("copies")
+        let book = SidebarNotebook(directory: live)
+        try #require(book.updateContinuousText("保留的笔记"))
+        _ = try #require(book.appendTaskBlock(body: "保留的待办"))
+        try #require(await book.finishSaving())
+        let primary = live.appendingPathComponent("sidebar-notebook.json")
+        let tray = base.appendingPathComponent("live/Riftlet")
+        try fm.createDirectory(at: tray, withIntermediateDirectories: true)
+        try fm.createDirectory(at: target, withIntermediateDirectories: false)
+        switch damage {
+        case "legacy", "badWriting":
+            try Data("old file".utf8).write(to: tray.appendingPathComponent("files"))
+        case "index":
+            try Data("not a database".utf8).write(to: tray.appendingPathComponent("queue.sqlite"))
+        default:
+            try fm.createSymbolicLink(at: live.appendingPathComponent("host-configuration.json"), withDestinationURL: primary)
+        }
+        if damage == "badWriting" { try Data("not a notebook".utf8).write(to: primary, options: .atomic) }
+        let original = try Data(contentsOf: primary)
+        let panel = NearpaneDataPanel()
+        defer { panel.hide() }
+        panel.configure(root: live) { true }
+        panel.testDestination = target
+        func drain() async throws {
+            for _ in 0..<500 where panel.busy { try await Task.sleep(for: .milliseconds(5)) }
+            try #require(!panel.busy)
+        }
+        // First action fails as a full backup. Nothing may be silently
+        // published or narrowed until the user's second, limited action.
+        panel.backup()
+        try await drain()
+        #expect(panel.canBackupWritingOnly)
+        #expect(try fm.contentsOfDirectory(atPath: target.path).isEmpty)
+        panel.backup(writingOnly: true)
+        try await drain()
+        #expect(!panel.canBackupWritingOnly)
+        #expect(try Data(contentsOf: primary) == original)
+        let folders = try fm.contentsOfDirectory(at: target, includingPropertiesForKeys: nil)
+        if damage == "badWriting" {
+            #expect(folders.isEmpty)
+            return
+        }
+        let copy = try #require(folders.first)
+        #expect(folders.count == 1 && copy.lastPathComponent.hasPrefix("Nearpane Writing Backup "))
+        #expect(panel.transferMessage.contains("已仅备份笔记和待办"))
+        #expect(!fm.fileExists(atPath: copy.appendingPathComponent("Riftlet").path))
+        #expect(!fm.fileExists(atPath: copy.appendingPathComponent("Nearpane/host-configuration.json").path))
+        let manifest = try #require(JSONSerialization.jsonObject(with: Data(contentsOf:
+            copy.appendingPathComponent("Nearpane-Backup.json"))) as? [String: Any])
+        #expect(manifest["writingOnly"] as? Bool == true)
+        let archive = PersonalArchive(root: live)
+        let recovered = base.appendingPathComponent("recovered")
+        try fm.createDirectory(at: recovered, withIntermediateDirectories: false)
+        let preview = try archive.preview(copy, to: recovered)
+        #expect(preview.writingOnly && preview.report.items.allSatisfy { $0.group == .notes })
+        let result = try archive.recover(preview)
+        let text = try NotebookRecoveryText.read(in: result.appendingPathComponent("Nearpane"))
+        #expect(text.contains("保留的笔记") && text.contains("[ ] 保留的待办"))
+        #expect(try Data(contentsOf: primary) == original)
+    }
+
+    @MainActor @Test(arguments: [false, true])
+    func failedHistoryDisablePausesTheLiveSchedulerAndClearCannotRestartIt(clearAfterFailure: Bool) async throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: base) }
+        let root = base.appendingPathComponent("Nearpane")
+        let book = SidebarNotebook(directory: root)
+        try #require(book.updateContinuousText("用户明确保留的文字"))
+        try #require(await book.finishSaving())
+        let archive = PersonalArchive(root: root)
+        try archive.setHistory(true)
+        let panel = NearpaneDataPanel()
+        defer { panel.hide() }
+        panel.configure(root: root) { true }
+        try #require(panel.historyIsScheduled)
+        panel.hide()
+        #expect(panel.historyIsScheduled) // Hiding settings does not opt out.
+        // Keep the pre-existing recognition marker nonempty so removal fails
+        // deterministically, without touching any actual user data or ACL.
+        let marker = archive.history.appendingPathComponent(".enabled-v1")
+        let foreign = Data("unexpected marker".utf8)
+        try foreign.write(to: marker, options: .atomic)
+        panel.changeHistory()
+        let refused = try #require(panel.historyChange)
+        #expect(await refused.value == false)
+        #expect(!panel.historyIsScheduled)
+        #expect(panel.transferMessage.contains("本次会话已停止"))
+        #expect(try Data(contentsOf: marker) == foreign)
+        // A repaired marker does not itself restore a paused scheduler.
+        try Data().write(to: marker, options: .atomic)
+        // Reconfiguring the same active profile does not reinterpret its
+        // still-present marker as new consent after a failed opt-out.
+        panel.configure(root: root) { true }
+        #expect(!panel.historyIsScheduled)
+        let otherRoot = base.appendingPathComponent("other/Nearpane")
+        let otherBook = SidebarNotebook(directory: otherRoot)
+        try #require(otherBook.updateContinuousText("其他资料"))
+        try #require(await otherBook.finishSaving())
+        let other = PersonalArchive(root: otherRoot)
+        try other.setHistory(true)
+        panel.configure(root: otherRoot) { true }
+        #expect(panel.historyIsScheduled)
+        panel.configure(root: root) { true }
+        #expect(!panel.historyIsScheduled)
+        if clearAfterFailure {
+            panel.changeHistory(clear: true)
+            let cleared = try #require(panel.historyChange)
+            #expect(await cleared.value)
+            #expect(!panel.historyIsScheduled)
+        }
+        panel.changeHistory()
+        let disabled = try #require(panel.historyChange)
+        #expect(await disabled.value)
+        #expect(!panel.historyIsScheduled)
+        #expect(try !archive.historyOptIn())
+    }
+
     @MainActor @Test(arguments: ["link", "missing", "corrupt", "journal", "missingNote", "badNote", "settings", "swap"])
     func explicitWritingRecoveryIgnoresOnlyUnselectedStores(_ damage: String) async throws {
         let fm = FileManager.default
