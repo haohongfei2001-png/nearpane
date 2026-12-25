@@ -24,6 +24,11 @@ public actor PlaybackController {
     private var observer: PlaybackEnvironmentObserver?
     private var processes: [PlayerID: PlayerProcess] = [:]
     private var observations: [PlayerID: PlayerObservation] = [:]
+    // The source stream and a health read can finish in either order.
+    // Revisions identify the freshest accepted observation for each player,
+    // independently of cache/publication and source-ownership revisions.
+    private var nextObservationRevision: UInt64 = 0
+    private var observationRevisions: [PlayerID: UInt64] = [:]
     private var errors: [PlayerID: PlaybackError] = [:]
     private var due: [PlayerID: TimeInterval] = [:]
     private var lastPlayingTransition: [PlayerID: UInt64] = [:]
@@ -107,6 +112,21 @@ public actor PlaybackController {
         precondition(loopTask == nil && observer == nil && streamTask == nil)
         await streamUpdate(payload, epoch: lifecycle, sampleEpoch: observationEpoch)
     }
+
+    func receiveVerificationPlayerHealthPoll(_ process: PlayerProcess) async {
+        precondition(loopTask == nil && observer == nil && streamTask == nil)
+        await pollKnownPlayer(process, epoch: lifecycle, sampleEpoch: observationEpoch,
+                              now: ProcessInfo.processInfo.systemUptime)
+        await reconcile()
+    }
+
+    func receiveVerificationSourceHealthPoll(
+        read: @Sendable () async throws -> MediaRemotePayload?
+    ) async {
+        precondition(loopTask == nil && observer == nil && streamTask == nil)
+        await refreshCurrentSource(epoch: lifecycle, sampleEpoch: observationEpoch, read: read)
+        await reconcile()
+    }
     #endif
 
     /// Does not run during polling. The Host invokes it after the user chooses a player.
@@ -151,7 +171,7 @@ public actor PlaybackController {
         loopTask?.cancel(); loopTask = nil
         streamTask?.cancel(); streamTask = nil
         artworkTask?.cancel(); artworkTask = nil; artworkRequest = nil; artworkRequestID = nil
-        processes.removeAll(); observations.removeAll(); errors.removeAll(); due.removeAll()
+        processes.removeAll(); observations.removeAll(); observationRevisions.removeAll(); errors.removeAll(); due.removeAll()
         currentSource = nil; sourcePIDStart = 0; tracker.clear(); seekResumesPlayback = false
         lastPlayingTransition.removeAll(); newProcessAwaitingObservation.removeAll()
         artworkAttempts.removeAll(); currentReadDue = 0
@@ -287,7 +307,8 @@ public actor PlaybackController {
         }
         for id in ambiguous { found.removeValue(forKey: id); observations.removeValue(forKey: id) }
         for id in PlayerID.allCases where found[id] == nil {
-            observations.removeValue(forKey: id); errors.removeValue(forKey: id); due.removeValue(forKey: id)
+            observations.removeValue(forKey: id); observationRevisions.removeValue(forKey: id)
+            errors.removeValue(forKey: id); due.removeValue(forKey: id)
             lastPlayingTransition.removeValue(forKey: id); newProcessAwaitingObservation.removeValue(forKey: id)
             remoteClocks.removeValue(forKey: id)
         }
@@ -299,48 +320,86 @@ public actor PlaybackController {
             if streamTask == nil, now >= streamRetryAt { beginStream(epoch: epoch) }
             if now >= currentReadDue {
                 currentReadDue = now + 6
-                do {
-                    let value = try await remote.read().first
-                    guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { return }
-                    await acceptCurrent(value)
-                } catch {
-                    guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { return }
-                    await acceptCurrent(nil)
-                    for id in found.keys where !id.usesAppleEvents { errors[id] = playbackError(error) }
-                }
+                await refreshCurrentSource(epoch: epoch, sampleEpoch: sampleEpoch,
+                                           read: { [remote] in try await remote.read().first })
+                guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { return }
             }
         } else {
             streamTask?.cancel(); streamTask = nil; await remote.stop()
             guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { return }
-            currentSource = nil; sourcePIDStart = 0
+            // Invalidate a source read already awaiting its PID lookup.
+            await acceptCurrent(nil)
         }
         for id in PlayerID.allCases {
             if let preferred, preferred != id { continue }
             guard let process = found[id], now >= (due[id] ?? 0) else { continue }
             let selected = preferred == id || snapshot.player == id
             due[id] = now + (id.usesAppleEvents ? (selected ? (observations[id]?.state == .playing ? 1 : 3) : 5) : 6)
-            do {
-                let observation = try await read(process)
-                guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch, processes[id] == process else { return }
-                accept(observation)
-            } catch {
-                guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { return }
-                errors[id] = playbackError(error)
-                // A sparse read or transient media-source mismatch does not prove
-                // the selected player has quit. The process census above is the
-                // authority for removing its established session.
-                observations[id]?.quality = .stale; observations[id]?.capabilities = .init()
-                // TCC denial is retried slowly; a real playback notification or
-                // explicit source choice rechecks immediately after Settings changes.
-                due[id] = now + (errors[id] == .authorizationDenied ? 15 : 4)
-            }
+            await pollKnownPlayer(process, epoch: epoch, sampleEpoch: sampleEpoch, now: now)
+            guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { return }
         }
         guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { return }
         expireOldObservations()
         await reconcile()
     }
 
-    private func read(_ process: PlayerProcess, artwork: Bool = false, forceCurrent: Bool = false) async throws -> PlayerObservation {
+    /// A returned health snapshot can be older than an event delivered while
+    /// its helper was suspended. This check covers both success and failure;
+    /// a stale timeout must not clear the newest observed source.
+    private func refreshCurrentSource(epoch: UUID, sampleEpoch: UInt64,
+                                      read: @Sendable () async throws -> MediaRemotePayload?) async {
+        let revision = sourceRevision
+        do {
+            let payload = try await read()
+            guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch,
+                  sourceRevision == revision else { return }
+            await acceptCurrent(payload, expectedRevision: revision)
+        } catch {
+            guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch,
+                  sourceRevision == revision else { return }
+            guard await acceptCurrent(nil, expectedRevision: revision),
+                  running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch,
+                  sourceRevision == (revision &+ 1) else { return }
+            for id in processes.keys where !id.usesAppleEvents { errors[id] = playbackError(error) }
+        }
+    }
+
+    private struct PollReadScope {
+        let lifecycle: UUID
+        let epoch: UInt64
+        let revision: UInt64
+    }
+
+    private func pollIsCurrent(_ process: PlayerProcess, scope: PollReadScope) -> Bool {
+        running && lifecycle == scope.lifecycle && !sleeping && observationEpoch == scope.epoch
+            && processes[process.player] == process
+            && (observationRevisions[process.player] ?? 0) == scope.revision
+    }
+
+    private func pollKnownPlayer(_ process: PlayerProcess, epoch: UUID, sampleEpoch: UInt64,
+                                 now: TimeInterval) async {
+        let id = process.player
+        let scope = PollReadScope(lifecycle: epoch, epoch: sampleEpoch,
+                                  revision: observationRevisions[id] ?? 0)
+        guard pollIsCurrent(process, scope: scope) else { return }
+        do {
+            let observation = try await read(process, pollScope: scope)
+            guard pollIsCurrent(process, scope: scope) else { return }
+            accept(observation)
+        } catch {
+            guard pollIsCurrent(process, scope: scope) else { return }
+            errors[id] = playbackError(error)
+            // A sparse read or transient media-source mismatch does not prove
+            // the selected player has quit. The process census is the authority.
+            observations[id]?.quality = .stale; observations[id]?.capabilities = .init()
+            // TCC denial is retried slowly; notifications and explicit
+            // source choice recheck immediately after Settings changes.
+            due[id] = now + (errors[id] == .authorizationDenied ? 15 : 4)
+        }
+    }
+
+    private func read(_ process: PlayerProcess, artwork: Bool = false, forceCurrent: Bool = false,
+                      pollScope: PollReadScope? = nil) async throws -> PlayerObservation {
         #if DEBUG
         if let verificationTransport { return try await verificationTransport.read(process) }
         #endif
@@ -364,6 +423,9 @@ public actor PlaybackController {
         guard let pid = payload.pid else { throw PlaybackError.malformedPayload }
         let start = await PlayerEnvironment.processStart(pid)
         try NativePlayerIdentityPolicy.validate(process, observedStart: await PlayerEnvironment.processStart(process.pid), phase: "after_remote_read")
+        // Discard before modifying the shared wall-clock continuity. A
+        // superseded poll must not leave a rejected timestamp behind either.
+        if let pollScope, !pollIsCurrent(process, scope: pollScope) { throw PlaybackError.selectionChanged }
         let isCurrent = payload.player == currentSource?.player && payload.pid == currentSource?.pid && start != 0 && start == sourcePIDStart
         guard let result = remoteObservation(payload, process: process, mediaStart: start, isCurrent: isCurrent) else { throw PlaybackError.malformedPayload }
         return result
@@ -391,7 +453,8 @@ public actor PlaybackController {
         if processes.isEmpty { rank = nil }
         else { transitionCounter &+= 1; rank = transitionCounter }
         for id in ids {
-            observations.removeValue(forKey: id); due[id] = 0; errors.removeValue(forKey: id)
+            observations.removeValue(forKey: id); observationRevisions.removeValue(forKey: id)
+            due[id] = 0; errors.removeValue(forKey: id)
             lastPlayingTransition.removeValue(forKey: id)
             // A new native process must not inherit a prior process's wall
             // clock discontinuity barrier or rejected source timestamp.
@@ -413,9 +476,12 @@ public actor PlaybackController {
             } else if let firstPlaybackRank { lastPlayingTransition[id] = firstPlaybackRank }
         }
         observations[id] = observation; errors.removeValue(forKey: id)
+        nextObservationRevision &+= 1
+        observationRevisions[id] = nextObservationRevision
     }
-    @discardableResult private func acceptCurrent(_ payload: MediaRemotePayload?) async -> Bool {
-        guard running, !sleeping else { return false }
+    @discardableResult private func acceptCurrent(_ payload: MediaRemotePayload?,
+                                                   expectedRevision: UInt64? = nil) async -> Bool {
+        guard running, !sleeping, expectedRevision.map({ $0 == sourceRevision }) ?? true else { return false }
         let epoch = lifecycle, sampleEpoch = observationEpoch
         sourceRevision &+= 1
         let revision = sourceRevision
@@ -620,7 +686,17 @@ public actor PlaybackController {
             accept(before); await reconcile(); throw PlaybackError.selectionChanged
         }
         accept(before); await reconcile()
-        try TransportRoutePolicy.validate(command, expected: expected, current: tracker.selection, observation: before)
+        // Reconciliation can suspend while loading artwork. Recheck the
+        // latest route immediately before dispatch instead of authorizing a
+        // global media command against the earlier source's capabilities.
+        guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch,
+              processes[id] == process, chosenPlayer() == id,
+              PlaybackSelectionTracker.matches(tracker.selection, expected),
+              let latest = observations[id], PlaybackSelectionTracker.sameRecording(before, latest) else {
+            throw PlaybackError.selectionChanged
+        }
+        if case .seek = command, latest.state != before.state { throw PlaybackError.selectionChanged }
+        try TransportRoutePolicy.validate(command, expected: expected, current: tracker.selection, observation: latest)
         guard !(seekResumesPlayback && command.name == "seek") else { throw PlaybackError.unsupported }
         let sentAt = PlaybackClock.now()
         traceOutcome = "dispatch_attempted_unconfirmed"
