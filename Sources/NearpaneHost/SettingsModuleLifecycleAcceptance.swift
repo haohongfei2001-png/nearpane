@@ -265,10 +265,29 @@ enum SettingsModuleLifecycleAcceptance {
             try await openModules("disable-" + id)
             if [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains(id) {
                 try await revealControl("module-open-" + id, in: window)
-                var row: ModuleRow?
-                _ = await waitUntil { row = nativeModuleRow(id, in: window); return row != nil }
-                try require("builtin-has-no-delete-" + id, row?.menus.isEmpty == true
-                    && !has("module-uninstall-" + id), row?.diagnostic ?? ["moduleRowFound": false])
+                // A host-built-in module cannot be uninstalled, but its
+                // enabled rail button can have an order-only native menu.
+                // Verify the actual popup contents, not absence of all menus.
+                let before = host.registry.preferences
+                let order = before.filter {
+                    $0.enabled && DualSurfacePolicy.hasButton($0.id) &&
+                        (!PublicReleasePreset.moduleIDs.contains($0.id) || installation.isInstalled($0.id))
+                }.map(\.id)
+                if order.count > 1, let index = order.firstIndex(of: id) {
+                    let expectedOrder = ["上移": index > 0, "下移": index + 1 < order.count]
+                    var inspected = try await exerciseModuleMenu(in: window, id: id, output: output,
+                                                                expectedOrderOnly: expectedOrder)
+                    let unchanged = before == host.registry.preferences
+                    inspected["preferencesUnchanged"] = unchanged
+                    try require("builtin-has-no-delete-" + id, inspected["passed"] as? Bool == true &&
+                                unchanged && confirmationWindow(main: window) == nil &&
+                                !has("module-uninstall-" + id), inspected)
+                } else {
+                    var row: ModuleRow?
+                    _ = await waitUntil { row = nativeModuleRow(id, in: window); return row != nil }
+                    try require("builtin-has-no-delete-" + id, row?.menus.isEmpty == true
+                        && !has("module-uninstall-" + id), row?.diagnostic ?? ["moduleRowFound": false])
+                }
             }
             // Observe completion in the original single-action deadline, then
             // re-open the file independently. Never flush, retry or replay here.
@@ -884,18 +903,30 @@ enum SettingsModuleLifecycleAcceptance {
         var items: [Facts] = []
         var invoked: NSMenuItem?
         var sent = false
+        var trackedActionSent = false
         var finished = false
+        var orderObservations = 0
         @objc func opened(_ notification: Notification) {
             guard active, let menu = notification.object as? NSMenu, menu !== NSApp.mainMenu,
                   !menus.contains(where: { $0 === menu }) else { return }
             menus.append(menu)
         }
         @objc func acted(_ notification: Notification) {
-            if let item = notification.userInfo?["MenuItem"] as? NSMenuItem, item === invoked { sent = true }
+            guard let item = notification.userInfo?["MenuItem"] as? NSMenuItem else { return }
+            if menus.contains(where: { $0.items.contains(where: { $0 === item }) }) { trackedActionSent = true }
+            if item === invoked { sent = true }
         }
     }
 
     private static func chooseRemoval(in window: NSWindow, id: String, output: URL) async throws -> Facts {
+        try await exerciseModuleMenu(in: window, id: id, output: output)
+    }
+
+    /// Open the real SwiftUI/AppKit popup with a single native event pair.
+    /// For built-ins, inspect it without invoking any command. For independently
+    /// installable modules, keep the original real uninstall action witness.
+    private static func exerciseModuleMenu(in window: NSWindow, id: String, output: URL,
+                                           expectedOrderOnly: [String: Bool]? = nil) async throws -> Facts {
         var row: ModuleRow?
         _ = await waitUntil {
             row = nativeModuleRow(id, in: window)
@@ -907,10 +938,12 @@ enum SettingsModuleLifecycleAcceptance {
             "passed": false, "constructedMenu": false, "directRemoveCall": false,
             "nodesBefore": UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
         ]) { _, new in new }
+        if let expectedOrderOnly { evidence["expectedOrderOnly"] = expectedOrderOnly }
         defer {
             evidence["nodesAfter"] = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
             if let data = try? JSONSerialization.data(withJSONObject: evidence, options: [.prettyPrinted, .sortedKeys]) {
-                try? data.write(to: output.appendingPathComponent("lifecycle-native-module-menu.json"), options: .atomic)
+                let name = expectedOrderOnly == nil ? "lifecycle-native-module-menu.json" : "lifecycle-builtin-order-menu-" + id + ".json"
+                try? data.write(to: output.appendingPathComponent(name), options: .atomic)
             }
         }
         guard let row, row.menus.count == 1, let popup = row.menus.first, popup.button.isEnabled,
@@ -927,8 +960,39 @@ enum SettingsModuleLifecycleAcceptance {
                     item.title == "卸载模块" && item.isEnabled && !item.isHidden && item.action != nil ? (menu, index, item) : nil
                 } }
                 probe.items = probe.menus.flatMap { $0.items.map { ["title": $0.title, "enabled": $0.isEnabled,
-                    "hidden": $0.isHidden, "action": $0.action.map(NSStringFromSelector) ?? ""] } }
-                if candidates.count == 1, let (menu, index, item) = candidates.first {
+                    "hidden": $0.isHidden, "action": $0.action.map(NSStringFromSelector) ?? "",
+                    "separator": $0.isSeparatorItem, "submenu": $0.submenu != nil] } }
+                if let expectedOrderOnly {
+                    // A pull-down button may have a display-only first item
+                    // which is not part of the opened menu. Ignore only that
+                    // exact empty label or a non-action separator. Every real
+                    // item, including a hidden/disabled delete, is audited.
+                    let commands = probe.menus.flatMap { menu in
+                        menu.items.enumerated().compactMap { index, item -> NSMenuItem? in
+                            if item.isSeparatorItem { return nil }
+                            if item.title.isEmpty, item.submenu == nil,
+                               item.action == nil || (index == 0 && popup.button.pullsDown &&
+                                   menu === popup.button.menu && popup.button.title.isEmpty) { return nil }
+                            return item
+                        }
+                    }
+                    let matches = probe.menus.count == 1 &&
+                        commands.count == expectedOrderOnly.count &&
+                        Set(commands.map(\.title)) == Set(expectedOrderOnly.keys) &&
+                        commands.allSatisfy { item in
+                            !item.isHidden && item.submenu == nil &&
+                                (!item.isEnabled || item.action != nil) &&
+                                expectedOrderOnly[item.title] == item.isEnabled
+                        }
+                    probe.orderObservations = matches ? probe.orderObservations + 1 : 0
+                    if probe.orderObservations >= 2 {
+                        probe.finished = true
+                        probe.menus.forEach { $0.cancelTrackingWithoutAnimation() }
+                    } else if ProcessInfo.processInfo.systemUptime >= deadline {
+                        probe.finished = true
+                        probe.menus.forEach { $0.cancelTrackingWithoutAnimation() }
+                    }
+                } else if candidates.count == 1, let (menu, index, item) = candidates.first {
                     probe.invoked = item
                     probe.finished = true
                     menu.performActionForItem(at: index)
@@ -965,8 +1029,18 @@ enum SettingsModuleLifecycleAcceptance {
         }
         guard events.count == 2 else { return evidence }
         for event in events { NSApp.postEvent(event, atStart: false) }
-        let opened = await waitUntil { delivered && probe.sent && confirmationWindow(main: window) != nil }
-        evidence.merge(["passed": opened && probe.invoked != nil, "nativeMouseDownObserved": delivered,
+        let passed: Bool
+        if expectedOrderOnly != nil {
+            let inspected = await waitUntil { delivered && probe.finished }
+            passed = inspected && probe.orderObservations >= 2 && probe.invoked == nil &&
+                !probe.trackedActionSent && confirmationWindow(main: window) == nil
+            evidence["stableOrderMenuObservations"] = probe.orderObservations
+            evidence["noMenuActionInvoked"] = probe.invoked == nil && !probe.trackedActionSent
+        } else {
+            let opened = await waitUntil { delivered && probe.sent && confirmationWindow(main: window) != nil }
+            passed = opened && probe.invoked != nil
+        }
+        evidence.merge(["passed": passed, "nativeMouseDownObserved": delivered,
             "observedMenuItems": probe.items, "menuTrackingObserved": !probe.menus.isEmpty,
             "nativeMenuActionNotification": probe.sent]) { _, new in new }
         return evidence
