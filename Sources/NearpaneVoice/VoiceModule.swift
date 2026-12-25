@@ -190,7 +190,7 @@ public enum VoiceHostInterruption {
 @MainActor @Observable
 public final class VoiceModule: HostModule {
     typealias MakeInput = (SaytileStore, @escaping (CaptureState, Float, String?) -> Void) -> any VoiceInput
-    @ObservationIgnored private let openStore: () throws -> SaytileStore
+    @ObservationIgnored private let openStore: @MainActor () async throws -> SaytileStore
     @ObservationIgnored private let makeInput: MakeInput
     @ObservationIgnored private var store: SaytileStore?
     @ObservationIgnored private var panelReads = 0
@@ -209,8 +209,9 @@ public final class VoiceModule: HostModule {
     private(set) var bindingDraft = false
 
     func bindCurrentDraft() async {
-        guard active, let store, offersManualInput, draftBinding == nil, !inserting, !bindingDraft else { return }
         let epoch = generation
+        if active && store == nil { await transition?.value }
+        guard active, generation == epoch, let store, offersManualInput, draftBinding == nil, !inserting, !bindingDraft else { return }
         bindingDraft = true
         defer { bindingDraft = false }
         let binding = VoiceDraftBinding(store: store, input: NativeInputCoordinator(store: store))
@@ -477,23 +478,29 @@ public final class VoiceModule: HostModule {
         let models = VoiceLocalModels()
         let profile = credentials.map { VoiceRecognitionProfile(directory: directory, credentials: $0) }
         self.init(openStore: {
-            let parent = directory.deletingLastPathComponent()
-            if (try? parent.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true {
-                throw CocoaError(.fileReadNoPermission)
-            }
-            // A missing main file with a surviving recovery journal is not an
-            // empty profile. Opening SQLite here could overwrite recoverable data.
-            let database = directory.appendingPathComponent("Saytile.sqlite").path
-            var info = stat()
-            if lstat(database, &info) != 0 {
-                guard errno == ENOENT else { throw CocoaError(.fileReadNoPermission) }
-                for suffix in ["-wal", "-shm", "-journal"] {
-                    guard lstat(database + suffix, &info) != 0, errno == ENOENT else {
-                        throw StoreError.database("语音主库缺失，已保留恢复文件。")
+            // Actor construction itself is synchronous: SQLite performs schema
+            // migration, full-sync transactions and lock acquisition in init.
+            // Wait for that work away from AppKit, while the enclosing
+            // transition still owns the complete open/close lifetime.
+            try await Task.detached(priority: .userInitiated) {
+                let parent = directory.deletingLastPathComponent()
+                if (try? parent.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true {
+                    throw CocoaError(.fileReadNoPermission)
+                }
+                // A missing main file with a surviving recovery journal is not an
+                // empty profile. Opening SQLite here could overwrite recoverable data.
+                let database = directory.appendingPathComponent("Saytile.sqlite").path
+                var info = stat()
+                if lstat(database, &info) != 0 {
+                    guard errno == ENOENT else { throw CocoaError(.fileReadNoPermission) }
+                    for suffix in ["-wal", "-shm", "-journal"] {
+                        guard lstat(database + suffix, &info) != 0, errno == ENOENT else {
+                            throw StoreError.database("语音主库缺失，已保留恢复文件。")
+                        }
                     }
                 }
-            }
-            return try SaytileStore(directory: directory)
+                return try SaytileStore(directory: directory)
+            }.value
         },
                   makeInput: { DomainInput(store: $0, requireExistingPermissions: requireExistingPermissions,
                                            profile: profile, credentials: credentials, models: models, changed: $1) })
@@ -501,7 +508,7 @@ public final class VoiceModule: HostModule {
         localModels = models
         if allowManualInsertion && !requireExistingPermissions { makeManualInput = { try NearpaneManualInsertion(store: $0) } }
     }
-    init(openStore: @escaping () throws -> SaytileStore, recognitionProfile: VoiceRecognitionProfile? = nil,
+    init(openStore: @escaping @MainActor () async throws -> SaytileStore, recognitionProfile: VoiceRecognitionProfile? = nil,
          makeManualInput: ManualInputFactory? = nil, makeInput: @escaping MakeInput) {
         self.openStore = openStore; self.makeInput = makeInput; self.makeManualInput = makeManualInput
         self.recognitionProfile = recognitionProfile
@@ -511,24 +518,28 @@ public final class VoiceModule: HostModule {
         guard !active else { return }
         active = true; generation += 1; issue = nil
         let epoch = generation
-        if let previous = transition {
-            transition = Task { [weak self] in
-                await previous.value
-                guard let self, active, generation == epoch else { return }
-                do { try open() } catch {
-                    active = false
-                    issue = "无法打开语音资料库；原有文字已保留。"
-                    openingFailed?()
+        let previous = transition
+        transition = Task { [weak self] in
+            await previous?.value
+            guard let self, active, generation == epoch else { return }
+            do {
+                let opened = try await openStore()
+                // Stop/restart may arrive while the background constructor
+                // owns the database lock. Never publish a retired store.
+                // Its close belongs to this transition, before any successor.
+                guard active, generation == epoch else {
+                    try? await opened.close()
                     return
                 }
-                await recoverOnOpen(epoch)
-            }
-        } else {
-            do { try open() } catch {
+                attach(opened)
+            } catch {
+                guard active, generation == epoch else { return }
                 active = false
-                throw error
+                issue = "无法打开语音资料库；原有文字已保留。"
+                openingFailed?()
+                return
             }
-            transition = Task { [weak self] in await self?.recoverOnOpen(epoch) }
+            await recoverOnOpen(epoch)
         }
     }
 
@@ -548,8 +559,8 @@ public final class VoiceModule: HostModule {
         _ = await localModels?.resolve()
     }
 
-    private func open() throws {
-        store = try openStore()
+    private func attach(_ opened: SaytileStore) {
+        store = opened
         guard revisionObserver == nil else { return }
         let epoch = generation
         // Both original ingress paths post after publishing to SaytileStore. A late correction
@@ -752,7 +763,10 @@ public final class VoiceModule: HostModule {
     /// The first page and the count must share ownership of the same open store.
     /// A restart waits on the previous transition before opening the new store.
     func withPanelRead<T>(_ operation: (SaytileStore) async throws -> T) async throws -> T {
-        guard active, let store else { throw CancellationError() }
+        let epoch = generation
+        if active && store == nil { await transition?.value }
+        try Task.checkCancellation()
+        guard active, generation == epoch, let store else { throw CancellationError() }
         panelReads += 1
         defer {
             panelReads -= 1
@@ -779,7 +793,11 @@ public final class VoiceModule: HostModule {
             await opening?.value
             try Task.checkCancellation()
             guard !active, generation == epoch else { throw CancellationError() }
-            let archive = try openStore()
+            let archive = try await openStore()
+            guard !Task.isCancelled, !active, generation == epoch else {
+                try? await archive.close()
+                throw CancellationError()
+            }
             let result: T
             do { result = try await operation(archive) }
             catch {
@@ -1174,6 +1192,7 @@ public final class VoiceModule: HostModule {
     public func finishDraftSaving() async -> Bool {
         await drainEdits()
         guard !failedDrafts.isEmpty else { return true }
+        if active && store == nil { await transition?.value }
         if active {
             guard let write = queueEdit(failure: nil, { [self] store in
                 await retryFailedDrafts(in: store)
@@ -1184,7 +1203,7 @@ public final class VoiceModule: HostModule {
             let previous = transition
             let retry = Task { [self] in
                 await previous?.value
-                guard !failedDrafts.isEmpty, let archive = try? openStore() else { return }
+                guard !failedDrafts.isEmpty, let archive = try? await openStore() else { return }
                 await retryFailedDrafts(in: archive)
                 try? await archive.close()
             }

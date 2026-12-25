@@ -82,8 +82,13 @@ import Foundation
         let original = Data("recovery".utf8)
         try original.write(to: recovery)
         let module = VoiceModule(directory: dir, requireExistingPermissions: true)
-        #expect(throws: (any Error).self) { try module.start() }
+        var reported = false
+        module.openingFailed = { reported = true }
+        try module.start()
+        await module.waitForTransition()
+        #expect(reported)
         #expect(!module.active)
+        #expect(module.issue != nil)
         #expect(!FileManager.default.fileExists(atPath: db.path))
         #expect(try Data(contentsOf: recovery) == original)
     }
