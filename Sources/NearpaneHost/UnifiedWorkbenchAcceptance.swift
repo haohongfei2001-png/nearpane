@@ -381,6 +381,16 @@ enum UnifiedWorkbenchAcceptance {
                                   modules.tray.captureSelection == nil && nativeTextEditor("quick-notes-editor", in: panel)?.selectedRange() == middleSelection,
                                   detail: "An actual NSTextView selection in the middle of the text survives a second physical domain switch without resetting to the end.", required: true)
                         pictures.append(try await capture(panel, name: "12c-sidebar-notebook-restored", to: output))
+                        if ProcessInfo.processInfo.environment["NEARPANE_NOTE_BODY_FRAME_PROBE"] == "1" {
+                            // Extra owned-window stream, only in this disposable
+                            // native acceptance session. Original checks above
+                            // remain unchanged; restore their text and selection.
+                            try await NotebookVisibleFrameProbe.run(main: window, sidebar: panel,
+                                original: expectedText, selection: middleSelection, output: output)
+                            try check("notebook-continuous-owned-body-visibility", true,
+                                detail: "Existing short/long synthetic Chinese body remained visible through physical sidebar keys, inactive window stream and native AX readbacks.",
+                                required: true)
+                        }
                         try await ExperienceV24Acceptance.click("nearpane-domain-" + BuiltinCatalog.memo, in: panel)
                         try await waitForDomains([], in: panel)
                         try check("repeated-domain-button-closes-workspace", visibleDomainIDs(in: panel).isEmpty &&
