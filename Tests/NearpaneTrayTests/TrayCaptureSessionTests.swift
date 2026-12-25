@@ -532,6 +532,94 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func revocationDuringConfirmedCaptureWithdrawsSelectorBeforeSharedGuide() async throws {
+        let permission = CaptureRecoveryPermission(); permission.granted = true
+        var granted = true, guideCalls = 0
+        let f = try CaptureFixture(permission: permission, hostPermission: { granted })
+        try await f.open()
+        f.module.screenCapturePermissionRequired = {
+            guideCalls += 1
+            // A permission guide below an active selector is unusable.
+            #expect(!f.controller.isActive && !f.module.captureSessionActive)
+        }
+        let previousSession = try #require(f.controller.activeSessionID)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        try await until { f.module.rows.count == 1 }
+        let original = try #require(f.module.rows.first)
+
+        // Permission is missing at the controller's exposure check, not at
+        // the caller's entry check; this used to leave the selector active.
+        permission.granted = false; granted = false
+        f.controller.submitSelection(f.target)
+        try await until { guideCalls == 1 }
+        #expect(!f.controller.isActive && f.module.captureSelection == nil && !f.module.expanded)
+        #expect(f.module.issue?.contains("屏幕录制权限") == true)
+        #expect(f.output.requests.count == 1 && permission.requests == 0)
+        #expect(f.module.rows.first?.id == original.id)
+        #expect(f.module.rows.first?.image.sha256 == original.image.sha256)
+
+        permission.granted = true; granted = true
+        await f.module.refreshSystemPermissions()
+        #expect(!f.controller.isActive && f.module.issue == nil && guideCalls == 1)
+        f.module.startBoardCapture()
+        #expect(f.controller.isActive && f.controller.activeSessionID != previousSession)
+        #expect(f.module.captureSessionActive && f.module.captureSelection == .region)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        try await until { f.module.rows.count == 2 }
+        #expect(guideCalls == 1 && permission.requests == 0)
+        await f.close()
+    }
+
+    @Test func nativeToolFailureOnlyOffersGuideForAnActualMissingGrant() async throws {
+        var granted = true, guides = 0
+        let f = try CaptureFixture(hostPermission: { granted })
+        try await f.open()
+        f.module.screenCapturePermissionRequired = { guides += 1 }
+        let session = try #require(f.controller.activeSessionID)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        var pending = try #require(f.output.pending); f.output.pending = nil
+        pending.resume(throwing: InteractiveScreenshotError.captureFailed(1))
+        try await until { f.module.issue != nil }
+        #expect(f.module.issue?.contains("截图服务") == true)
+        #expect(f.module.issue?.contains("权限") == false)
+        #expect(guides == 0 && f.controller.activeSessionID == session)
+
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        granted = false
+        pending = try #require(f.output.pending); f.output.pending = nil
+        pending.resume(throwing: InteractiveScreenshotError.captureFailed(1))
+        try await until { guides == 1 }
+        #expect(!f.controller.isActive && f.module.captureSelection == nil)
+        #expect(f.module.issue?.contains("屏幕录制权限") == true)
+        await f.close()
+    }
+
+    @Test func passivePermissionRevocationDoesNotInterruptWithASecondGuide() async throws {
+        var granted = true, guides = 0
+        let f = try CaptureFixture(hostPermission: { granted })
+        try await f.open()
+        f.module.screenCapturePermissionRequired = { guides += 1 }
+        #expect(f.module.captureSessionActive)
+        granted = false
+        await f.module.refreshSystemPermissions()
+        #expect(!f.controller.isActive && !f.module.captureSessionActive)
+        #expect(guides == 0 && f.output.requests.isEmpty)
+        f.module.startBoardCapture()
+        #expect(guides == 1 && !f.controller.isActive)
+        #expect(f.module.issue?.contains("屏幕录制权限") == true)
+        granted = true
+        await f.module.refreshSystemPermissions()
+        f.module.startBoardCapture()
+        #expect(f.controller.isActive && guides == 1 && f.module.issue == nil)
+        await f.close()
+    }
+
     @Test func permissionGuideDoesNotCoverTrayOrStealThumbnailSpace() async throws {
         var guides = 0
         let f = try CaptureFixture(hostPermission: { false })

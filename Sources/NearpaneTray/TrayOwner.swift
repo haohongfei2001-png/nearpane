@@ -316,11 +316,7 @@ final class TrayOwner {
         guard reviewCaptureWindow == nil || action == .system else { report("副屏验收仅允许已登记的系统截图目标。"); return }
         publishCaptureIssue(nil)
         guard hasCapturePermission() else {
-            // Permission can vanish while a selector is visible. Retire that
-            // session on either surface before showing the recovery action.
-            if replacingPending || captureController?.isActive == true { cancelCapture() }
-            publishCaptureIssue("需要屏幕录制权限才能截图，可在 Nearpane 的权限引导中授权。")
-            capturePermissionRequired?()
+            showCapturePermissionRecovery()
             return
         }
         let output = root.appendingPathComponent("captures", isDirectory: true)
@@ -428,14 +424,14 @@ final class TrayOwner {
                 guard let self, interactiveRequestID == requestID else { return }
                 let message: String
                 switch error {
-                case .screenRecordingPermissionRequired:
-                    // A capture service/adapter failure is not proof of a TCC
-                    // denial. Read the actual grant before offering permission.
+                case .screenRecordingPermissionRequired, .captureFailed:
+                    // Even the native tool's unsuccessful exit is not proof
+                    // of a TCC denial. Only offer the shared guide when the
+                    // actual host permission is missing.
                     if hasCapturePermission() {
                         message = "截图服务暂时无法取得画面，请重新点击截图；已有截图保留。"
                     } else {
-                        publishCaptureIssue("需要屏幕录制权限才能截图，可在 Nearpane 的权限引导中授权。")
-                        capturePermissionRequired?()
+                        showCapturePermissionRecovery()
                         return
                     }
                 default:
@@ -450,6 +446,17 @@ final class TrayOwner {
                 activeCapture = controller.isActive ? action : nil
             }
         }
+    }
+
+    /// The selector covers the desktop above normal windows. Its controls
+    /// and overlays must be withdrawn before the shared permission guide can
+    /// receive input. Only a new user press starts another selection.
+    private func showCapturePermissionRecovery() {
+        if captureController?.isActive == true || activeCapture != nil {
+            cancelCapture()
+        }
+        publishCaptureIssue("需要屏幕录制权限才能截图，可在 Nearpane 的权限引导中授权。")
+        capturePermissionRequired?()
     }
 
     private func publishCaptureIssue(_ message: String?) {

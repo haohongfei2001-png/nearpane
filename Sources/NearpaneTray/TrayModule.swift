@@ -1268,7 +1268,14 @@ public final class TrayModule: HostModule {
     /// A grant change clears only an actual permission error. Other capture or
     /// attachment failures retain their own explanation and retry behavior.
     public func refreshSystemPermissions() async {
-        if captureIssueRequiresPermission, owner?.hasScreenCaptureAccess == true {
+        let granted = owner?.hasScreenCaptureAccess
+        if granted == false, captureSessionActive {
+            // A passive Settings revocation must withdraw the unusable
+            // desktop selector, but must not open or repeat a consent guide.
+            // The next deliberate capture press owns that recovery action.
+            owner?.cancelCapture()
+        }
+        if captureIssueRequiresPermission, granted == true {
             captureIssueRequiresPermission = false
             captureIssue = nil
         }
