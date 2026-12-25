@@ -35,9 +35,45 @@ extension SidebarNotebook {
 
     static func taskRowLayout(_ body: String, width: Double, isSidebar: Bool, compact: Bool = false) -> (height: Double, overflows: Bool) {
         let font = taskFontSize(width: width, isSidebar: isSidebar, compact: compact)
-        let measured = max(28, QuickNotesMetrics.textHeight(body, width: width, size: font, spacing: 1))
-        let height = isSidebar ? min(80, measured) : measured
-        return (height, measured > height)
+        guard !body.isEmpty else { return (28, false) }
+        // NSString.boundingRect and a hard 80 pt height do not describe the
+        // actual editable TextKit line breaks or fallback-font line heights.
+        // Measure the same native text system, and end the compact viewport at
+        // a complete line. The document itself retains all its text and scrolls.
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = NotebookTextEditor.taskLineSpacing
+        let storage = NSTextStorage(string: body, attributes: [
+            .font: NSFont.systemFont(ofSize: font), .paragraphStyle: paragraph
+        ])
+        let manager = NSLayoutManager()
+        let container = NSTextContainer(containerSize: NSSize(width: max(1, width),
+            height: CGFloat.greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        storage.addLayoutManager(manager)
+        manager.addTextContainer(container)
+        manager.ensureLayout(for: container)
+        let inset = NotebookTextEditor.textVerticalInset
+        let limit: CGFloat = isSidebar ? 80 : .greatestFiniteMagnitude
+        var completeHeight: CGFloat = 0
+        var overflows = false
+        func include(_ line: NSRect) {
+            let height = line.maxY + inset
+            if height <= limit { completeHeight = max(completeHeight, height) }
+            else { overflows = true }
+        }
+        manager.enumerateLineFragments(forGlyphRange: manager.glyphRange(for: container)) {
+            rect, _, _, _, stop in
+            include(rect)
+            if overflows { stop.pointee = true }
+        }
+        if !overflows, manager.extraLineFragmentTextContainer === container {
+            include(manager.extraLineFragmentRect)
+        }
+        // In a scrolling row the next fragment starts immediately after the
+        // last visible one; adding a bottom inset there reveals a sliver of it.
+        // Only the actual document end needs the editor's second inset.
+        let height = overflows ? completeHeight : min(limit, ceil(completeHeight + inset))
+        return (max(28, height), overflows)
     }
 }
 

@@ -170,6 +170,9 @@ struct NotebookTextEditor: NSViewRepresentable {
     let identifier: String
     var accessibilityHelp: String? = nil
     var isSidebarEditor = false
+    static let textVerticalInset: CGFloat = 3
+    static let taskLineSpacing: CGFloat = 1
+
     var fontSize: CGFloat = 14
     var lineSpacing: CGFloat = 0
     var foreground: NSColor? = nil
@@ -257,7 +260,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         editor.isRichText = false
         editor.importsGraphics = false
         editor.drawsBackground = false
-        editor.textContainerInset = NSSize(width: 0, height: 3)
+        editor.textContainerInset = NSSize(width: 0, height: Self.textVerticalInset)
         editor.textContainer?.lineFragmentPadding = 0
         editor.textContainer?.widthTracksTextView = true
         editor.isVerticallyResizable = true
