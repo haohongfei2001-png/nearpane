@@ -16,11 +16,26 @@ test('reject external programs, plain HTTP, userinfo and unrelated hosts', () =>
 })
 
 const { loginInfo, loginBounds, conversationReturnURL } = require('./policy.cjs')
-test('conversation return keeps only an official dot route, never a query or login URL', () => {
+test('conversation return keeps only official dot routes and stable public deep-link IDs', () => {
   const home = 'https://chatgpt.com/dots'
   assert.equal(conversationReturnURL(home, home), home)
   assert.equal(conversationReturnURL(home + '/thread-123?state=temporary#other', home), home + '/thread-123')
   assert.equal(conversationReturnURL('http://localhost:80/auth/choice', 'http://localhost:80/'), undefined)
+  const id = '12345678-1234-1234-1234-123456789abc~1234567890abcdef1234567890abcdef'
+  const message = 'Sentinel_abcdef0123456789abcdef0123456789'
+  const linked = new URL(home)
+  linked.searchParams.set('id', id); linked.searchParams.set('message_id', message)
+  const target = linked.href
+  linked.searchParams.set('state', 'temporary')
+  linked.searchParams.set('token', 'not-stored')
+  linked.hash = '#temporary'
+  assert.equal(conversationReturnURL(linked.href, home), target)
+  assert.equal(conversationReturnURL(home + '?message_id=' + message, home), home)
+  assert.equal(conversationReturnURL(home + '?id=not-a-stable-id', home), home)
+  assert.equal(conversationReturnURL(home + '?id=' + id + '&id=' + id, home), home)
+  const dotOnly = new URL(home); dotOnly.searchParams.set('id', id)
+  assert.equal(conversationReturnURL(dotOnly.href + '&message_id=invalid', home), dotOnly.href)
+  assert.equal(conversationReturnURL(dotOnly.href + '&message_id=' + message + '&message_id=' + message, home), dotOnly.href)
   for (const value of ['https://chatgpt.com/auth/login', 'https://auth.openai.com/dots',
     'https://chatgpt.com/dots-other', 'https://chatgpt.com:333/dots',
     'https://chatgpt.com.evil.invalid/dots', 'https://user@chatgpt.com/dots', 'about:blank'])
@@ -215,12 +230,13 @@ test('a granted page is closed once, never recreated while locked or after hidin
 
 test('closing an authorized document and unlocking returns to the conversation with no grant', () => {
   const { run, emit, calls } = powerFixture(true)
-  run("root.resumeURL = 'https://chatgpt.com/dots/thread-123'")
+  const expected = 'https://chatgpt.com/dots?id=12345678-1234-1234-1234-123456789abc'
+  run("root.resumeURL = conversationReturnURL('" + expected + "&state=temporary', home)")
   emit('lock-screen')
   assert.equal(run('root'), undefined)
   assert.equal(run('micAllowed'), false)
   emit('unlock-screen')
-  assert.equal(run('destinations.join()'), 'https://chatgpt.com/dots/thread-123')
+  assert.equal(run('destinations.join()'), expected)
   assert.equal(run('micAllowed'), false)
   assert.equal(calls.filter(x => x === 'closed').length, 1)
 })

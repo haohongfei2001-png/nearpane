@@ -42,7 +42,7 @@ exports.base = 'http://localhost:' + port
 exports.trusted = url => { try { return new URL(url).origin === exports.base } catch { return false } }
 """)
     file = code/'main.cjs'
-    text = file.read_text().replace("'https://chatgpt.com/dots'", "require('./policy.cjs').base + '/'")
+    text = file.read_text().replace("'https://chatgpt.com/dots'", "require('./policy.cjs').base + '/dots'")
     assert 'https://chatgpt.com' not in text
     # Only this distinct, loopback-only executable simulates consent.
     start = text.index('async function approveVoice()')
@@ -255,7 +255,7 @@ async function requestSystemAudio() { return true }
         throw Error('missing sign-in origin')
       await delayedImage
       console.log('PASS usable before slow image completes')
-      const slow = wc.loadURL(base + '/slow')
+      const slow = wc.loadURL(base + '/dots/slow')
       await check(() => ui("document.getElementById('note').textContent.includes('较慢')"), 'no slow feedback', 5500)
       await slow
       await check(async () => root.getBounds().y === 0 && !await localAction(), 'stale status after load')
@@ -588,6 +588,14 @@ async function requestSystemAudio() { return true }
       })()`, true)
       if (!(audioResult.size > 0 && audioResult.peak > 0.001 && audioResult.packets > 0)) throw Error('silent loopback: '+JSON.stringify(audioResult))
       console.log('PASS WebRTC decoded peak', audioResult.peak, 'packets', audioResult.packets)
+      // Dot uses a stable resource ID in its public deep link, not only a
+      // path. Exercise same-document navigation then a real WebContents close
+      // and load of the loopback route. Never inspect an official account.
+      const deepLink = base + '/dots?id=12345678-1234-1234-1234-123456789abc&message_id=Sentinel_abcdef0123456789abcdef0123456789'
+      await wc.executeJavaScript('history.replaceState(null,"",' + JSON.stringify(deepLink + '&state=temporary#discard') + '); true')
+      await check(() => root.resumeURL === deepLink, 'deep link was not remembered without transient query')
+      const returnedConversation = () => check(() => root?.webContents !== wc && root?.painted &&
+        root.webContents.getURL() === deepLink && !micAllowed, 'same conversation did not return without a grant')
       const closed = require('node:events').once(wc,'destroyed')
       if (process.env.DOT_TEST_LOCK === '1') {
         powerMonitor.emit('lock-screen')
@@ -598,7 +606,8 @@ async function requestSystemAudio() { return true }
         if (root) throw Error('recreated microphone page before unlock')
         powerMonitor.emit('unlock-screen')
         if (!root || root.webContents === wc || micAllowed) throw Error('grant reused on unlock')
-        console.log('PASS simulated lock drops microphone grant; unlock recreates the document')
+        await returnedConversation()
+        console.log('PASS simulated lock drops microphone grant; unlock recreates the same deep-linked document')
         return finish()
       }
       if (device) await ui("document.getElementById('return').click()")
@@ -607,6 +616,9 @@ async function requestSystemAudio() { return true }
       if (micAllowed || (device ? !root || !panel.isVisible() : root || panel.isVisible()))
         throw Error('incorrect stop or collapse')
       console.log('PASS capture terminated by', device ? 'stop and reload' : 'board collapse')
+      if (!device) command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 240 144')
+      await returnedConversation()
+      console.log('PASS same synthetic Dot deep link restored without transient query or capture grant')
       console.log('PASS fake audio, media recorder bytes',audioResult.size,'camera rejected, consent and capture shutdown')
       finish()
     }
@@ -677,7 +689,7 @@ if __name__ == '__main__':
         def do_GET(self):
             if self.path == '/capability':
                 body = '<title>Local availability check</title>'
-            elif self.path == '/':
+            elif self.path == '/dots':
                 # Returning to home inside one running helper retains the
                 # temporary test marker. A process restart must drop it.
                 temporary = tag+'session=temp' in self.headers.get('Cookie','').split('; ')
@@ -696,6 +708,9 @@ if __name__ == '__main__':
                 }
                 </script>""".replace('MARKER',tag).replace('LAUNCH',
                     "const w=window.open('about:blank');setTimeout(()=>w.location.replace('/jump'), 140)" if return_test else "window.open('/jump')")
+            elif self.path == '/dots?id=12345678-1234-1234-1234-123456789abc&message_id=Sentinel_abcdef0123456789abcdef0123456789':
+                # Known public deep-link shape with wholly synthetic identifiers.
+                body = '<title>Local conversation returned</title><main>Fixture conversation</main>'
             elif self.path == '/auth/choice':
                 body = """<script>document.addEventListener('DOMContentLoaded',()=>window.firstWidth=document.images[0].naturalWidth)</script>
                     <img src="/icon.svg"><img src="/absent.svg">
@@ -720,7 +735,7 @@ if __name__ == '__main__':
                 self.wfile.write(data)
                 self.close_connection = True
                 return
-            elif self.path == '/slow':
+            elif self.path == '/dots/slow':
                 time.sleep(5)
                 body = '<p>Ready</p>'
             elif self.path == '/jump':
@@ -748,7 +763,7 @@ if __name__ == '__main__':
             self.send_header('Content-Type','image/svg+xml' if self.path.endswith('.svg') else 'text/html')
             self.send_header('Cache-Control','no-store')
             self.send_header('Permissions-Policy','camera=(), publickey-credentials-get=(self)')
-            if self.path == '/':
+            if self.path == '/dots':
                 self.send_header('Set-Cookie', f'{tag}session=temp; Path=/; HttpOnly; SameSite=Lax')
                 age = 0 if results[-1] else 180
                 self.send_header('Set-Cookie', f'{tag}=test; Max-Age={age}; Path=/; HttpOnly; SameSite=Lax')
