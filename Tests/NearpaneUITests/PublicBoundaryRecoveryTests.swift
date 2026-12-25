@@ -308,6 +308,65 @@ struct PublicBoundaryRecoveryTests {
         #expect(await worker.count == 1)
     }
 
+    @Test(arguments: [false, true])
+    func revocationRejectsAnOlderTrustedReportAndRegrantUsesOnlyCurrentDisplay(regrantBeforeOldReply: Bool) async throws {
+        let support = try temporarySupport()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let worker = PermissionFenceBoundaryWorker()
+        let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
+        defer { boundary.stopForExit() }
+        let oldArea = SurfaceRect(x: 0, y: 0, width: 1440, height: 900)
+        let oldReservation = PublicBoundaryReservation(displayID: "old-screen", screen: oldArea,
+            usable: oldArea, ordinary: .init(width: 1200, height: 900))
+        let old = try #require(PublicBoundaryThicknessConstraint(reservation: oldReservation, minimumWindowThickness: 1200))
+        await worker.setReport(.init(managed: 1, message: "first", thicknessConstraints: [old]))
+        await boundary.refresh(processes: [], reservations: [oldReservation], visibleAreas: [oldArea], trusted: true)
+        #expect(boundary.maximumPanelThickness(on: "old-screen", edge: .right) == old.maximumThickness)
+        #expect(!boundary.needsPermission)
+
+        let staleConstraint = try #require(PublicBoundaryThicknessConstraint(reservation: oldReservation, minimumWindowThickness: 1300))
+        await worker.setReport(.init(managed: 99, message: "stale trusted report", unavailable: 1,
+                                     thicknessConstraints: [staleConstraint]))
+        await worker.suspendNext()
+        let stale = Task { await boundary.refresh(processes: [], reservations: [oldReservation], visibleAreas: [oldArea], trusted: true) }
+        while !(await worker.started) { await Task.yield() }
+        let latestRevision = await worker.latestRevision
+        let revokedRevision = try #require(latestRevision)
+        #expect(worker.signal.permits(revokedRevision))
+        // A synthetic permission observation, not a real TCC grant or any
+        // third-party AX access. Reject further setter admissions immediately.
+        await boundary.refresh(processes: [], reservations: [oldReservation], visibleAreas: [oldArea], trusted: false)
+        #expect(!worker.signal.permits(revokedRevision))
+        #expect(await worker.count == 2)
+        #expect(boundary.needsPermission && boundary.managedCount == 0 && boundary.adjustmentIssue == nil)
+        #expect(boundary.maximumPanelThickness(on: "old-screen", edge: .right) == nil)
+        let revokedStatus = boundary.status
+
+        let newArea = SurfaceRect(x: -1200, y: 30, width: 1200, height: 800)
+        let newReservation = PublicBoundaryReservation(displayID: "new-screen", screen: newArea,
+            usable: newArea, ordinary: .init(x: -1000, y: 30, width: 1000, height: 800))
+        let new = try #require(PublicBoundaryThicknessConstraint(reservation: newReservation, minimumWindowThickness: 950))
+        func regrant() async {
+            await worker.setReport(.init(managed: 2, message: "current display grant", thicknessConstraints: [new]))
+            await boundary.refresh(processes: [], reservations: [newReservation], visibleAreas: [newArea], trusted: true)
+            #expect(!boundary.needsPermission && boundary.managedCount == 2)
+            #expect(boundary.maximumPanelThickness(on: "new-screen", edge: .left) == new.maximumThickness)
+            #expect(boundary.maximumPanelThickness(on: "old-screen", edge: .right) == nil)
+            #expect(!worker.signal.permits(revokedRevision))
+        }
+        if regrantBeforeOldReply { await regrant() }
+        await worker.release()
+        await stale.value
+        if !regrantBeforeOldReply {
+            #expect(boundary.needsPermission && boundary.managedCount == 0 && boundary.status == revokedStatus)
+            #expect(boundary.maximumPanelThickness(on: "old-screen", edge: .right) == nil)
+            await regrant()
+        }
+        #expect(!boundary.needsPermission && boundary.status == "current display grant")
+        #expect(boundary.maximumPanelThickness(on: "new-screen", edge: .left) == new.maximumThickness)
+        #expect(boundary.maximumPanelThickness(on: "old-screen", edge: .right) == nil)
+    }
+
     @Test func disabledModeTracksOnlyTheCurrentSidebarForReenable() async throws {
         let support = try temporarySupport()
         defer { try? FileManager.default.removeItem(at: support) }
@@ -630,5 +689,28 @@ private actor CountingBoundaryWorker: PublicBoundaryWorking {
         count += 1
         if suspend { suspend = false; await withCheckedContinuation { wait = $0 } }
         return .init(managed: 2, message: "late", unavailable: 1)
+    }
+}
+
+private actor PermissionFenceBoundaryWorker: PublicBoundaryWorking {
+    nonisolated let signal = PublicBoundaryPreferenceSignal()
+    private(set) var count = 0
+    private(set) var latestRevision: UInt64?
+    private var next = PublicBoundaryReport(managed: 0, message: "fixture")
+    private var suspend = false
+    private var wait: CheckedContinuation<Void, Never>?
+    var started: Bool { wait != nil }
+    nonisolated func setPreference(enabled: Bool, revision: UInt64) {
+        signal.update(enabled: enabled, revision: revision)
+    }
+    func setReport(_ value: PublicBoundaryReport) { next = value }
+    func suspendNext() { suspend = true }
+    func release() { wait?.resume(); wait = nil }
+    func tick(processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation], visibleAreas: [SurfaceRect],
+              enabled: Bool, preferenceRevision: UInt64, trusted: Bool) async -> PublicBoundaryReport {
+        count += 1; latestRevision = preferenceRevision
+        let report = next
+        if suspend { suspend = false; await withCheckedContinuation { wait = $0 } }
+        return report
     }
 }
