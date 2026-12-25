@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   dot-offline:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 20
     env:
       PYTHONDONTWRITEBYTECODE: '1'
@@ -49,7 +49,7 @@ jobs:
       - name: Actual Node policy and isolated fixture build
         env:
           NEARPANE_SIGN_IDENTITY: '-'
-          NEARPANE_CI_RUNNER: macos-26
+          NEARPANE_CI_RUNNER: xcode-27
         run: |
           set -eo pipefail
           mkdir -p build/dot-offline
