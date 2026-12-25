@@ -1,9 +1,102 @@
 import AppKit
+import os
 import NearpaneCore
 import Testing
 @testable import NearpaneUI
 
 @MainActor struct SystemWindowDispatchTests {
+    @Test func suspendedOwnershipMonitorStopsRunLoopReadsAndResumesWithAFreshWitness() async throws {
+        @MainActor final class InertDot: DotPanelLifecycle {
+            func hide() {}
+            func stop() {}
+        }
+        _ = NSApplication.shared
+        let host = HostSession(store: MemoryConfigurationStore()), lane = NativeSidebarNavigation()
+        let primary = EdgeWindowController(host: host)
+        let dockReads = OSAllocatedUnfairLock(initialState: 0)
+        let first = DispatchSemaphore(value: 0), second = DispatchSemaphore(value: 0)
+        // Each hold is bounded even if a later test assertion fails. The first
+        // answer belongs to the retired connection, not the resumed session.
+        let reader = MissionControlVisibilityReader(read: {
+            let number = dockReads.withLock { $0 += 1; return $0 }
+            if number == 1 { _ = first.wait(timeout: .now() + 4) }
+            else if number == 2 { _ = second.wait(timeout: .now() + 4) }
+            let now = ProcessInfo.processInfo.systemUptime
+            return (number == 1 ? .exposed : .ordinary,
+                number == 1 ? "retiredDockSample" : "freshDockSample", now, now)
+        })
+        var stageReads = 0
+        let panels = DisplayPanels(host: host, primary: primary, navigation: lane,
+            missionControlReader: reader, readStagePreference: { stageReads += 1; return false },
+            dotPanel: InertDot(), present: { _ in })
+        defer {
+            first.signal(); second.signal()
+            panels.stop(); primary.close()
+        }
+        func waitForDock(_ count: Int) async throws {
+            let end = ContinuousClock.now + .seconds(2)
+            while dockReads.withLock({ $0 }) < count, ContinuousClock.now < end {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            try #require(dockReads.withLock({ $0 }) >= count)
+        }
+        panels.startSystemOwnershipMonitoring()
+        try await waitForDock(1)
+        #expect(panels.ownershipMonitorScheduled)
+        #expect(stageReads > 0)
+        panels.setSuspended(true)
+        panels.setSuspended(true)
+        let suspendedReads = stageReads
+        #expect(!panels.ownershipMonitorScheduled && !panels.windowDispatchEligible)
+        #expect(panels.missionControlDispatchEvidence == "sessionSuspended")
+        // More than two ordinary timer periods. The actual timer must not
+        // wake this monitor at all, regardless of the held asynchronous sample.
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(stageReads == suspendedReads, "Exactly zero Stage preference reads during suspension")
+        #expect(dockReads.withLock({ $0 }) == 1)
+        panels.setSuspended(false)
+        let resumedReads = stageReads
+        #expect(resumedReads == suspendedReads + 1, "Resume must synchronously request a new read")
+        #expect(panels.ownershipMonitorScheduled && !panels.windowDispatchEligible)
+        panels.setSuspended(false)
+        panels.startSystemOwnershipMonitoring() // repeated start is idempotent
+        #expect(stageReads == resumedReads)
+        first.signal()
+        try await waitForDock(2)
+        // The current read is still deliberately blocked; let the old result
+        // arrive on the main actor while this resumed request remains current.
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(panels.missionControlDispatchState == "unknown" && !panels.windowDispatchEligible)
+        #expect(panels.missionControlDispatchEvidence != "retiredDockSample")
+        #expect(panels.missionControlReadInterval == nil)
+        second.signal()
+        let accepted = ContinuousClock.now + .seconds(2)
+        while !panels.windowDispatchEligible, ContinuousClock.now < accepted {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(panels.missionControlDispatchEvidence == "freshDockSample")
+        #expect(panels.windowDispatchEligible && lane.dispatchAvailable)
+        let activeReads = stageReads
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(stageReads > activeReads, "Normal periodic ownership observation resumes")
+        #expect(dockReads.withLock({ $0 }) >= 3)
+
+        panels.withdrawForTermination()
+        let withdrawnReads = stageReads
+        let withdrawnDock = dockReads.withLock { $0 }
+        #expect(!panels.ownershipMonitorScheduled && !panels.windowDispatchEligible)
+        panels.setSuspended(false)
+        panels.startSystemOwnershipMonitoring()
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(stageReads == withdrawnReads)
+        // A previously queued read may finish, but no new request is admitted
+        // after withdrawal and its result cannot restart the timer.
+        #expect(dockReads.withLock({ $0 }) <= withdrawnDock + 1)
+        panels.stop()
+        panels.stop()
+        #expect(!panels.ownershipMonitorScheduled)
+    }
+
     @Test func onlyDirectOverviewOrOrdinaryDockListCanDecideOwnership() {
         #expect(MissionControlVisibility.classify([.dockList]) == .ordinary)
         #expect(MissionControlVisibility.classify([.other, .overview, .dockList]) == .exposed)

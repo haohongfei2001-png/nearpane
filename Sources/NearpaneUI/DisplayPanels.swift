@@ -18,6 +18,9 @@ import NearpaneCore
     private var missionControl: MissionControlVisibility
     private let missionControlReader: MissionControlVisibilityReader?
     private var stageMonitor: Timer?
+    private var monitorsSystemOwnership = false
+    private let readStagePreference: @MainActor () -> Bool?
+    var ownershipMonitorScheduled: Bool { stageMonitor?.isValid == true }
     private var nativeStageThumbnailRead: Task<Void, Never>?
     private var nativeStageObservation = StageManagerThumbnailObservation()
     private var nativeStageThumbnailFrames: [CGRect] = []
@@ -129,6 +132,7 @@ import NearpaneCore
     private let present: (EdgeWindowController) -> Void
     var secondaryIDs: Set<String> { Set(secondary.keys) }
     isolated deinit {
+        stageMonitor?.invalidate()
         if let spaceMonitor { NSWorkspace.shared.notificationCenter.removeObserver(spaceMonitor) }
     }
     public convenience init(host: HostSession, primary: EdgeWindowController, domains: EmbeddedModules? = nil,
@@ -138,7 +142,6 @@ import NearpaneCore
         wallpaperMonitor = WallpaperRevealMonitor { [weak self] held in
             self?.setWallpaperHeld(held)
         }
-        pollSystemOwnership()
         occlusionMonitor = NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification,
             object: nil, queue: .main) { [weak self] note in
             guard let source = note.object as? NSWindow else { return }
@@ -149,21 +152,46 @@ import NearpaneCore
         spaceMonitor = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.nativeDesktopChanged() } }
-        // The panel may be entirely withdrawn when Stage Manager owns the display.
-        // Observe the preference independently of the gallery, without prompting or writing it.
-        let timer = Timer(timeInterval: 0.35, repeats: true) { [weak self] _ in
+        startSystemOwnershipMonitoring()
+    }
+
+    // Normal visible, minimized and deliberately withdrawn surfaces still
+    // need the same ownership cadence. A suspended session owns no dispatch
+    // or placement, so there is no reason to wake the run loop until resume.
+    func startSystemOwnershipMonitoring() {
+        monitorsSystemOwnership = true
+        resumeOwnershipMonitor()
+    }
+
+    private func resumeOwnershipMonitor() {
+        guard monitorsSystemOwnership, stageMonitor == nil, !stopped, !suspended,
+              !withdrawingForTermination else { return }
+        let timer = Timer(timeInterval: 0.35, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
-                self?.pollSystemOwnership()
-                self?.recheckExcludedSidebar()
+                guard let self, stageMonitor === timer, !suspended, !stopped,
+                      !withdrawingForTermination else { return }
+                pollSystemOwnership()
+                recheckExcludedSidebar()
             }
         }
         timer.tolerance = 0.08
-        RunLoop.main.add(timer, forMode: .common)
         stageMonitor = timer
+        RunLoop.main.add(timer, forMode: .common)
+        // A wake never trusts the frozen last desktop. Start a fresh read
+        // immediately rather than waiting for the first 350 ms tick.
+        pollSystemOwnership()
     }
+
+    private func suspendOwnershipMonitor() {
+        stageMonitor?.invalidate(); stageMonitor = nil
+        sampleGeneration = UUID(); sampleBegan = nil; sampleRequestID = nil
+        nativeStageThumbnailRead?.cancel(); nativeStageThumbnailRead = nil
+    }
+
     init(host: HostSession, primary: EdgeWindowController, domains: EmbeddedModules? = nil,
          boundary: PublicBoundaryAvoidance? = nil,
          navigation: NativeSidebarNavigation = .init(), missionControlReader: MissionControlVisibilityReader? = nil,
+         readStagePreference: @escaping @MainActor () -> Bool? = StageManagerPreference.read,
          dotPanel: any DotPanelLifecycle = DotChromiumPanel.shared,
          present: @escaping (EdgeWindowController) -> Void) {
         self.dotPanel = dotPanel
@@ -172,6 +200,7 @@ import NearpaneCore
         self.domains = domains
         self.boundary = boundary ?? domains?.boundary
         self.missionControlReader = missionControlReader
+        self.readStagePreference = readStagePreference
         missionControl = missionControlReader == nil ? .ordinary : .unknown
         self.fullscreen = FullscreenPresentation(host: host, domains: domains)
         self.present = present
@@ -367,14 +396,13 @@ import NearpaneCore
     }
 
     private func pollSystemOwnership() {
-        guard !stopped, let missionControlReader else { return }
+        guard !stopped, !suspended, !withdrawingForTermination, let missionControlReader else { return }
         // Use one observation for both decisions in this synchronous poll.
         // A missing/unknown reading cannot authorize dispatch or show frames.
         // Recheck separately after each asynchronous observation returns.
-        let stageManager = StageManagerPreference.read()
+        let stageManager = readStagePreference()
         pollNativeStageThumbnails(enabled: stageManager == true)
         setSystemManagesWindows(stageManager != false)
-        guard !suspended else { return }
         wallpaperMonitor?.poll()
         if let sampleBegan {
             let now = ProcessInfo.processInfo.systemUptime
@@ -410,15 +438,20 @@ import NearpaneCore
                 IndependentStageTrace.record("dispatch-dock-poll-completed", facts)
                 return
             }
-            let started = sampleBegan
-            sampleBegan = nil
-            sampleRequestID = nil
+            let sameRequest = sampleRequestID == requestID
             let sameGeneration = generation == sampleGeneration
             facts["hostPresent"] = true
             facts["sameGeneration"] = sameGeneration
+            facts["sameRequest"] = sameRequest
             IndependentStageTrace.record("dispatch-dock-poll-completed", facts)
-            guard sameGeneration, !stopped else { return }
-            setSystemManagesWindows(StageManagerPreference.ownsWindowDispatch)
+            // Suspension retires the old request. Its delayed completion
+            // must not clear the newer wake's in-flight sample or publish.
+            guard sameRequest else { return }
+            let started = sampleBegan
+            sampleBegan = nil
+            sampleRequestID = nil
+            guard sameGeneration, !stopped, !suspended, !withdrawingForTermination else { return }
+            setSystemManagesWindows(readStagePreference() != false)
             if let started { acceptMissionControl(value, requestedAt: started) }
         }
     }
@@ -553,6 +586,8 @@ import NearpaneCore
         let previous = windowDispatchEligible
         suspended = value
         if value {
+            suspendOwnershipMonitor()
+            pollNativeStageThumbnails(enabled: false)
             clearWallpaperTracking()
             #if canImport(NearpaneTray)
             domains?.tray.hideLocalDraft()
@@ -568,6 +603,7 @@ import NearpaneCore
         pendingSidebarCheckUntil = 0
         excludedSidebar = .init()
         publishOwnership(previous: previous)
+        if !value { resumeOwnershipMonitor() }
     }
 
     // A Space change can precede both the final WindowServer frame and
@@ -878,6 +914,7 @@ import NearpaneCore
     /// existing asynchronous shutdown, then call stop() as usual.
     public func withdrawForTermination() {
         withdrawingForTermination = true
+        suspendOwnershipMonitor()
         #if canImport(NearpaneTray)
         domains?.tray.hideLocalDraft()
         #endif
@@ -899,8 +936,8 @@ import NearpaneCore
         if let occlusionMonitor { NotificationCenter.default.removeObserver(occlusionMonitor); self.occlusionMonitor = nil }
         if let spaceMonitor { NSWorkspace.shared.notificationCenter.removeObserver(spaceMonitor); self.spaceMonitor = nil }
         confirmSidebar?.cancel(); confirmSidebar = nil
-        stageMonitor?.invalidate(); stageMonitor = nil
-        nativeStageThumbnailRead?.cancel(); nativeStageThumbnailRead = nil
+        monitorsSystemOwnership = false
+        suspendOwnershipMonitor()
         wallpaperMonitor?.stop(); wallpaperMonitor = nil
         pointer.windowPreviews?.currentDesktop?.configureSplitObservation(allowed: false, fullscreenHint: false)
         pendingSpaceOpenings.removeAll()
