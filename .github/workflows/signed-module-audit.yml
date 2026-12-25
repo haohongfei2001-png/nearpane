@@ -1,0 +1,83 @@
+name: Exact historical signed module qualification (temporary)
+on:
+  push:
+    branches: [audit/021-signed-modules-1226]
+    paths:
+      - '.github/workflows/signed-module-audit.yml'
+permissions:
+  contents: read
+concurrency:
+  group: signed-module-audit-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  signed-assets:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify scope and fetch precisely pinned published module resources
+        run: |
+          set -eo pipefail
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$GITHUB_REF_NAME" = "audit/021-signed-modules-1226"
+          git rev-parse HEAD
+          sw_vers
+          xcodebuild -version
+          mkdir -p "$RUNNER_TEMP/published-modules" build/signed-module-audit
+          python3 - <<'PY'
+          import hashlib, os, pathlib, subprocess
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'published-modules'
+          pins=[
+            (132,'0.0.12',284766,'8fa6e43931b4d9adc4cb2c35a9cf89b6b08577d2c8158a91907bb03095ffb93f'),
+            (133,'0.0.13',284775,'81f47636a61967915bb50ea6e9e4f213fe40b615018539356a5d761dc924abdf'),
+            (134,'0.0.14',284770,'98124a697da4c1c2e450fe5e11f7407acb9d4cfb33afc0022b4f93c1b6fcf142'),
+            (136,'0.0.15',284772,'335945430b768a7eaa5ec367c40d944e55407db9589ec850ad62baae5630ae5b'),
+            (139,'0.0.18',284773,'0771db1bb224cad211c15e51718a7a651a39d46a22b5885585e4db18409c62d1'),
+            (140,'0.0.19',284769,'d646bab0c6ff980e404920460b4038eff90bbdd648e154a2d08f937e54864be8'),
+            (141,'0.0.20',284775,'e63eba51f948a73df7af9ea57317dbb2e1f8af90d022885fca8dda519322dd4f')]
+          for build,version,size,sha in pins:
+              name=f'Nearpane-{version}-{build}-riftlet.zip'
+              url=f'https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-{version}-{build}/{name}'
+              path=root/name
+              subprocess.run(['curl','--proto','=https','-fsSL','--max-time','60','--retry','2',url,'-o',str(path)],check=True)
+              data=path.read_bytes()
+              assert len(data)==size and hashlib.sha256(data).hexdigest()==sha, name
+              print(name,size,sha)
+              with open(os.environ['GITHUB_ENV'],'a') as out:
+                  print(f'NEARPANE_SIGNED_RIFTLET_{build}={path}',file=out)
+          PY
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-
+            public000-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Actual native offline compatibility, signed integrity, and removal paths
+        run: |
+          set -eo pipefail
+          bash scripts/test-native-appkit.sh --no-parallel --filter 'OfficialModulesTests|SignedRiftletUpgradeTests' 2>&1 | tee build/signed-module-audit/native.log
+          grep -Eq 'published141CompatibilityOnlyActivatesOnALaterHost.*with 8 test cases passed' build/signed-module-audit/native.log
+          for build in 132 133 134 136 139 140; do grep -Eq "signed${build}CanStartOfflineAndAChangedResourceCannot.* passed" build/signed-module-audit/native.log; done
+          grep -Eq 'signed139PartialRemovalSurvivesASecondFailureAndOfflineRestart.* passed' build/signed-module-audit/native.log
+          grep -Eq 'signed140PartialRemovalSurvivesASecondFailureAndOfflineRestart.* passed' build/signed-module-audit/native.log
+          grep -Eq 'signed141CanStartOfflineOnASynthetic142CatalogueAndAChangedResourceCannot.* passed' build/signed-module-audit/native.log
+          grep -Eq 'Test run with [1-9][0-9]* tests?.* passed' build/signed-module-audit/native.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Signed-module-audit-${{ github.sha }}
+          path: build/signed-module-audit/native.log
+          retention-days: 7
+          if-no-files-found: ignore
