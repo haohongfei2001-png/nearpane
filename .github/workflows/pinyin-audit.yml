@@ -1,0 +1,150 @@
+name: Pinyin exact candidate qualification (temporary)
+on:
+  push:
+    branches: [audit/021-round6-integration-1226]
+    paths:
+      - '.github/workflows/pinyin-audit.yml'
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: pinyin-audit-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  qualification:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [pinyin]
+    runs-on: macos-26
+    timeout-minutes: 14
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.scenario == 'pinyin'
+        with:
+          # Last isolated probe with TextEdit and process-restart controls.
+          ref: 4a06799f810e883052666b0f5591db9ca3acbe90
+          sparse-checkout: audit
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.scenario != 'pinyin'
+        with:
+          sparse-checkout: scripts/acceptance
+          persist-credentials: false
+      - name: Verify the exact candidate from a successful same-branch development run
+        id: package_identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: '51806709595'
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, plistlib, subprocess, zipfile
+          tmp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          run = int(os.environ['RUN'])
+          def api(path):
+              return subprocess.check_output(['gh', 'api', 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/' + path])
+          origin = json.loads(api(f'runs/{run}'))
+          assert origin['path'] == '.github/workflows/stable-006-development.yml'
+          assert origin['head_branch'] == os.environ['GITHUB_REF_NAME'] and origin['conclusion'] == 'success'
+          assert origin['head_repository']['full_name'] == os.environ['GITHUB_REPOSITORY']
+          sha = origin['head_sha']
+          artifact, = [a for a in json.loads(api(f'runs/{run}/artifacts'))['artifacts']
+                       if a['name'] == 'Nearpane-stable-development-ARM64-' + sha and not a['expired']]
+          blob = api(f"artifacts/{artifact['id']}/zip")
+          assert 'sha256:' + hashlib.sha256(blob).hexdigest() == artifact['digest']
+          outer = tmp / 'source.zip'
+          outer.write_bytes(blob)
+          with zipfile.ZipFile(outer) as z:
+              report = json.loads(z.read('stable-development/package/package-verification.json'))
+              assert (report['sourceRevision'], report['decision'], report['signing']) == (sha, 'HOLD', 'ADHOC_ENGINEERING_ONLY')
+              inner = tmp / 'candidate.zip'
+              inner.write_bytes(z.read('stable-development/Nearpane-Stable-development-only.zip'))
+          subprocess.run(['ditto', '-x', '-k', inner, tmp / 'candidate'], check=True)
+          app = tmp / 'candidate/Nearpane.app'
+          info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+          # Trust the candidate's committed manifest, never its self-reported version alone.
+          manifest = plistlib.loads(subprocess.check_output(['gh', 'api', '-H', 'Accept: application/vnd.github.raw+json',
+              f"repos/{os.environ['GITHUB_REPOSITORY']}/contents/Resources/Info.plist?ref={sha}"]))
+          version, build = manifest['CFBundleShortVersionString'], str(manifest['CFBundleVersion'])
+          assert version and build.isdecimal()
+          assert (info['NearpaneSourceRevision'], info['NearpaneReleasePreset']) == (sha, version)
+          assert str(info['CFBundleVersion']) == build and info['CFBundleShortVersionString'] == version
+          subprocess.run(['codesign', '--verify', '--deep', '--strict', app], check=True)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print(f'sha={sha}', file=output)
+          script = pathlib.Path('probe-ime.sh')
+          if script.exists():
+              probe = script.read_text()
+              if version == '0.0.20':
+                  # Keep the pinned blobs and their startup hash checks intact. Only
+                  # the navigation to the real controls changed in the single-window UI.
+                  import shutil
+                  routed = pathlib.Path('audit-020')
+                  shutil.copytree('audit', routed)
+                  ui = (routed / 'ui.sh').read_text()
+                  ime = (routed / 'ime.sh').read_text()
+                  ui = ui.replace('press(@"main-nav-library"); press(@"settings-nav-tasksArchive")',
+                                  'press(@"main-go-back"); press(@"settings-nav-tasksArchive")')
+                  ui = ui.replace('!cleanClick(@"main-nav-library")||', '')
+                  ui = ui.replace('    if (press(@"main-nav-modules")) {',
+                                  '    press(@"main-go-back");\n    if (press(@"main-nav-modules")) {')
+                  ui = ui.replace('            cleanClick(@"main-nav-modules");',
+                                  '            cleanClick(@"main-go-back");\n            cleanClick(@"main-nav-modules");')
+                  ui = ui.replace('    if (press(@"main-nav-library")) {',
+                                  '    inventory();\n    if (elements[@"settings-nav-memoArchive"]) {')
+                  ime = ime.replace('go(@"main-nav-library");go(@"settings-nav-memoArchive");',
+                                    'go(@"settings-nav-memoArchive");')
+                  for name, source, expected in [('ui.sh', ui, '3e61cce581e924b1c1a216721842a0c81de75e55'), ('ime.sh', ime, '19a6e9df29dc572f3e06c8a4ffef5bd9a3775908')]:
+                      path = routed / name
+                      path.write_text(source)
+                      assert subprocess.check_output(['git', 'hash-object', path], text=True).strip() == expected
+                      assert probe.count('bash audit/' + name) == 1
+                      probe = probe.replace('bash audit/' + name, 'bash audit-020/' + name)
+              assert probe.count('("0.0.13", "133")') == 1
+              script.write_text(probe.replace('("0.0.13", "133")', repr((version, build)))
+                                     .replace('133 candidate', build + ' candidate'))
+          out = pathlib.Path.cwd() / 'receipts'
+          out.mkdir()
+          (out / 'origin.json').write_text(json.dumps(dict(run=run, source=sha, digest=artifact['digest'],
+              macOS=subprocess.check_output(['sw_vers', '-productVersion'], text=True).strip())))
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              for k, v in dict(USAGE_SOURCE=sha, USAGE_VERSION=version, USAGE_BUILD=build, APP=app, OUT=out).items():
+                  print(f'{k}={v}', file=env)
+          PY
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.scenario != 'pinyin'
+        with:
+          ref: ${{ steps.package_identity.outputs.sha }}
+          path: candidate-source
+          sparse-checkout: scripts/acceptance
+          persist-credentials: false
+      - name: Exercise fullscreen quit recovery and a normal exit
+        if: matrix.scenario == 'return' || matrix.scenario == 'close-target'
+        env:
+          ROUTE: ${{ matrix.scenario }}
+        run: |
+          python3 -B candidate-source/scripts/acceptance/public-boundary-107.py "$APP" \
+            --version "$USAGE_VERSION" --build "$USAGE_BUILD" --expected-source "$USAGE_SOURCE" \
+            --engineering-candidate --temporarily-hide-other-apps --fullscreen-quit "$ROUTE" --output "$OUT/$ROUTE"
+      - name: Compare App Exposé with and without the original application
+        if: startsWith(matrix.scenario, 'stage-')
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+          SUITE: ${{ inputs.suite }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python3 -B scripts/acceptance/stage-boundary-pair.py
+      - name: Exercise system Pinyin, return to search, TextEdit and a fresh process
+        if: matrix.scenario == 'pinyin'
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash probe-ime.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Nearpane-${{ matrix.scenario }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: receipts
+          retention-days: 7
+          if-no-files-found: warn
