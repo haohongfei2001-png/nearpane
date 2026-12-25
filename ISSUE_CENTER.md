@@ -92,6 +92,11 @@
 - **退出复验（NP-010-QUIT-UPDATE-BLOCK-001）**：[同一成功工程包](https://github.com/haohongfei2001-png/nearpane/actions/runs/51838581124) close-target 6 项实际通过；return 真实运行 4 项后 AX 几何与预期不一致而失败，两个场景均完成隔离进程正常退出和清理。原实际回执表明退出前原生全屏已改变常规窗口位置，旧期待强制恢复此前避让宽度与现行宪章不回写第三方旧布局冲突（不能据此归因先前 resize）。保留原失败。仅修验收脚本 [56587354](https://github.com/haohongfei2001-png/nearpane/commit/56587354026f5fb170d7f72ce9c64a977d44653b)，旧版本断言未改，新增错误身份/临时几何变动/缺失原生返回事件/AX CG不匹配反例。 [原工程包精确复验](https://github.com/haohongfei2001-png/nearpane/actions/runs/51840139466) 6/6通过，未重签或改产品；原两窗真实退出前后完整 manifest及9条native事件逐值相同（含隐藏窗口），Host waitStatus0；唯一新原生 didExit 之后两次间隔536ms的独立AX/CG精确一致，28/29窗最终 [0,31,1024,674]/[70,101,954,514]，无人为几何恢复、旧journal或fixture mutation，cleanup完整。此实际隔离单屏两路线符合不回写旧位置的Stable契约；不宣布旧 P0 全面关闭，不代表真实混合屏或正式签名后继升级。
 - 真实 Electron 冷态和歌词阅读独立验证有效源已正常合入 [bece1aac](https://github.com/haohongfei2001-png/nearpane/commit/bece1aac8246b0413cedff84ab4f5edd9699daae)；官方账户、签名权限、其他已标记未验项继续追踪。
 
+### 0.0.21 第十二轮公共闲置轮询 · 2026-12-26
+
+- **真正会话暂停与恢复（NP-STABLE-BACKGROUND-COST-001、NP-016-STARTUP-RESPONSIVENESS-001）**：会话锁屏/暂停或最终退出时不再保留每 0.35s 的系统所有权定时器及已退休缩略图读取；恢复立即请求最新状态，恢复原频率、只允许当前排程/请求发布。普通收起、最小化和日常使用的响应观察不变。Swift 6 编译阻塞用可传递的排程 UUID 解决，不跨 actor 传 Timer，也不降原测试。[实际原生回归](https://github.com/haohongfei2001-png/nearpane/actions/runs/51840914849) 27 项/5 套件零失败，真实 RunLoop 的暂停零读取、即时恢复、重复启动不增、旧结果拒绝、新观测、正常频率及退出无复活均通过。读取值为隔离夹具，不代表真实能耗或锁屏硬件长期采样；代码 [9c9a0104](https://github.com/haohongfei2001-png/nearpane/commit/9c9a010465ab46809a8166f1d1eb2411877659be) 已合开发主线，不发行。
+- 对最新真实候选 40 张合成原生截图复审（横竖控制板、空语音/空待办、紧凑尺寸、模块与设置深浅色），无可证的新视觉缺陷，不为变化增加按钮或设置；仍保留物理显示器与持续动画真实验收边界。
+
 ### 0.0.21 实机复查 · 2026-12-24
 
 保留 0.0.20（141）模块目录和升级路径。预览使用独立身份和原预览资料目录，仅限本机，不发行。以下实测替代 12 月 23 日相应的界面结论。
