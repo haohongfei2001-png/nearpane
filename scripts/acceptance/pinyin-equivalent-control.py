@@ -133,9 +133,49 @@ static NSDictionary *eqTrial(NSString *route,NSString *side,AXUIElementRef owner
         @"peerUnchanged":@YES,@"finalKey":finalCode==49?@"space":@"escape",
         @"endCaretBeforeLetters":@YES,@"physicalFocusVerified":@YES,@"source":currentIME()};
 }
+static BOOL eqInMain(id element,id main,NSRunningApplication *near){
+    if(!crossOwns(main,near.processIdentifier)||!crossOwns(element,near.processIdentifier))return NO;
+    id window=attr((__bridge AXUIElementRef)element,@"AXWindow");
+    return crossOwns(window,near.processIdentifier)&&crossSame(window,main,@"");
+}
+static void eqNotebookState(NSString *stage,NSRunningApplication *near){
+    id main=elements[@"nearpane-main-window"],editor=elements[editorID],back=elements[@"main-go-back"];
+    BOOL ownedEditor=eqInMain(editor,main,near);
+    NSString *value=ownedEditor?crossText(editor):nil;
+    logEvent(@"equivalentNotebookPreflight",@{@"stage":stage,@"candidatePID":@(near.processIdentifier),
+      @"ownsMainWindow":@(crossOwns(main,near.processIdentifier)),@"ownsBackInMain":@(eqInMain(back,main,near)),
+      @"ownsEditorInMain":@(ownedEditor),@"front":@(front()),@"textIsString":@(value!=nil),
+      @"textLength":value?@(value.length):@(-1),@"emptyText":@(value!=nil&&value.length==0)});
+}
+static BOOL eqOpenNotebook(NSRunningApplication *near){
+    // The genuine first-open window is the permission/settings route. Only
+    // its witnessed original Back control may return to the empty notebook.
+    BOOL editorReady=NO,backReady=NO;
+    for(int i=0;i<12;i++){
+        inventory();id main=elements[@"nearpane-main-window"];
+        editorReady=eqInMain(elements[editorID],main,near);
+        backReady=eqInMain(elements[@"main-go-back"],main,near);
+        if(front()&&(editorReady||backReady))break;
+        waitMS(250);
+    }
+    eqNotebookState(@"before",near);
+    if(!front()){inventory();eqNotebookState(@"after",near);return NO;}
+    if(!editorReady){
+        BOOL clicked=backReady&&physical(@"main-go-back"); // at most one verified native click
+        logEvent(@"equivalentInitialBack",@{@"eligible":@(backReady),@"physicalClick":@(clicked)});
+        if(!clicked){inventory();eqNotebookState(@"after",near);return NO;}
+        for(int i=0;i<12;i++){
+            inventory();
+            if(front()&&eqInMain(elements[editorID],elements[@"nearpane-main-window"],near))break;
+            waitMS(250);
+        }
+    }
+    inventory();eqNotebookState(@"after",near);
+    return front()&&eqInMain(elements[editorID],elements[@"nearpane-main-window"],near);
+}
 static BOOL crossAppQualification(void){
-    go(@"product-permission-guidance-close");go(@"settings-nav-memoArchive");inventory();
     NSRunningApplication *near=app;AXUIElementRef nearRoot=root;
+    if(!eqOpenNotebook(near)){logEvent(@"equivalentBlocked",@{@"reason":@"verified initial notebook navigation unavailable"});return NO;}
     id nearEditor=elements[editorID],nearWindow=nearEditor?attr((__bridge AXUIElementRef)nearEditor,@"AXWindow"):nil;
     if(!crossOwns(nearEditor,near.processIdentifier)||!crossOwns(nearWindow,near.processIdentifier)||
        ![crossText(nearEditor)isEqual:@""]){
@@ -309,6 +349,14 @@ def main():
     core,body=base.derive(originals,ui,ime)
     helpers=base.CROSS_APP.split("static BOOL crossSettledSuffix",1)[0]
     body=base.exact_replace(body,base.CROSS_APP,helpers+EQUIVALENT)
+    # The pinned IME stage assumes the original startup/setup has already
+    # prepared modules and entered the notebook. This independent stage must
+    # not run that setup or manufacture data before its strict empty guard.
+    inherited_init = ''' run(@"/usr/bin/open",@[path]);waitMS(1000);go(@"product-permission-guidance-close");go(@"main-nav-modules");
+ NSString *tasksID=@"module-enabled-com.holdsnow.nearpane.tasks";inventory();AXUIElementRef sw=(__bridge AXUIElementRef)elements[tasksID];
+ if(sw&&[scalar(attr(sw,@"AXValue")) isEqual:@"0"])go(tasksID);
+ go(@"settings-nav-memoArchive");'''
+    body=base.exact_replace(body,inherited_init,' run(@"/usr/bin/open",@[path]);waitMS(1000);')
     output=args.output.resolve()
     output.mkdir(parents=True,exist_ok=False)
     env.update(APP=str(app),OUT=str(output),USAGE_SOURCE=SOURCE,USAGE_VERSION="0.0.20",USAGE_BUILD="141")
