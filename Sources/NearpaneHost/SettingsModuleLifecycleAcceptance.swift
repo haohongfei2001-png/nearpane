@@ -543,14 +543,19 @@ enum SettingsModuleLifecycleAcceptance {
         var restoredAfterReinstall: [Facts] = []
         let originalCaptureVisible = await waitUntil {
             restoredAfterReinstall = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
-            return modules.tray.connected && screenshot.matches(restoredAfterReinstall)
+            // This local-only fixture deliberately omits product attachment
+            // connections. The enabled screenshot domain reads its warehouse
+            // through an independent archive owner, not through the live tray.
+            return modules.tray.active && screenshot.matches(restoredAfterReinstall)
         }
         let reinstallAccessibility = "lifecycle-screenshots-reinstalled-accessibility.json"
         try JSONSerialization.data(withJSONObject: restoredAfterReinstall, options: [.prettyPrinted, .sortedKeys])
             .write(to: output.appendingPathComponent(reinstallAccessibility), options: .atomic)
         try await image("lifecycle-screenshots-original-after-reinstall")
         try require("original-screenshot-bookmark-restored-after-reinstall", originalCaptureVisible,
-            ["expectedTitle": screenshot.title, "expectedHeading": screenshot.heading, "diagnostics": reinstallAccessibility])
+            ["expectedTitle": screenshot.title, "expectedHeading": screenshot.heading, "diagnostics": reinstallAccessibility,
+             "trayActive": modules.tray.active, "liveTrayConnected": modules.tray.connected,
+             "originalCaptureAXMatches": screenshot.matches(restoredAfterReinstall)])
         try require("reinstalled-archive-and-unrelated-user-payloads-unchanged",
             try userPayloads(in: session.support, files: files) == payloads
                 && modules.quickNotesVerificationState == originalNotes,
