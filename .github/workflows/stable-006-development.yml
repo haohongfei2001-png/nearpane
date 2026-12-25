@@ -1,5 +1,5 @@
 name: Stable development
-run-name: ${{ inputs.candidate_run && format('Candidate {0} / {1}', inputs.candidate_run, inputs.suite) || 'Stable native regression' }}
+run-name: ${{ inputs.suite == 'dot-offline' && 'Dot offline Electron' || inputs.candidate_run && format('Candidate {0} / {1}', inputs.candidate_run, inputs.suite) || 'Stable native regression' }}
 on:
   push:
     branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface, fix/stable-009-maturity, feature/stable-010-experience, feature/continuous-workbench, feature/stable-012-continuity, feature/stable-013-adaptive, pro/stable-0.0.14-continuity, pro/stable-0.0.15-workflow]
@@ -31,9 +31,9 @@ on:
         required: false
         default: ''
       suite:
-        description: "Checks for the supplied candidate run"
+        description: "Checks for the supplied candidate run, or dot-offline from source (leave candidate_run empty)"
         type: choice
-        options: [pinyin, recovery, overview]
+        options: [pinyin, recovery, overview, dot-offline]
         default: pinyin
 permissions:
   contents: read
@@ -43,12 +43,126 @@ concurrency:
   # Keep exact-revision native evidence in progress while the next 015 candidate queues.
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && github.ref_name != 'pro/stable-0.0.15-workflow' }}
 jobs:
+  dot-offline:
+    # Explicitly requested only: never schedule the native application build,
+    # historical package or release workflow for this isolated renderer suite.
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'dot-offline'
+    runs-on: ${{ inputs.native_runner || 'macos-26' }}
+    timeout-minutes: 24
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      DOT_TEST_LOCK: '0'
+    steps:
+      - name: Check source-only scope
+        env:
+          CANDIDATE_RUN: ${{ inputs.candidate_run }}
+        run: |
+          test -z "$CANDIDATE_RUN" || { echo 'Leave candidate_run empty for dot-offline'; exit 1; }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            scripts/dot-chromium
+            scripts/dot_bundle.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: scripts/dot-chromium/package-lock.json
+      - name: Resolve pinned runtime cache key
+        id: runtime
+        run: |
+          python3 -B - <<'PY'
+          import os, sys
+          sys.path.insert(0, 'scripts')
+          from dot_bundle import VERSION
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print('version=' + VERSION, file=out)
+          PY
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: .build/dot/electron-v*-darwin-*.zip
+          key: dot-offline-runtime-${{ runner.os }}-${{ runner.arch }}-${{ steps.runtime.outputs.version }}
+      - name: Build isolated QA fixture once and record exact runtime
+        id: dot_fixture
+        timeout-minutes: 9
+        env:
+          NEARPANE_SIGN_IDENTITY: '-'
+          NEARPANE_CI_RUNNER: ${{ inputs.native_runner || 'macos-26' }}
+        run: |
+          set -eo pipefail
+          mkdir -p build/dot-offline
+          python3 -B scripts/dot-chromium/build.py --fixture 2>&1 | tee build/dot-offline/build.log
+          codesign --verify --deep --strict '.build/dot/qa/Nearpane Dot QA.app'
+          python3 -B - <<'PY'
+          import hashlib, json, os, plistlib, subprocess
+          from pathlib import Path
+          app = Path('.build/dot/qa/Nearpane Dot QA.app')
+          meta = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+          assert meta['CFBundleIdentifier'] == 'com.holdsnow.nearpane.dot-chromium.fixture'
+          def sha(path):
+              digest = hashlib.sha256()
+              with path.open('rb') as stream:
+                  for block in iter(lambda: stream.read(1024 * 1024), b''):
+                      digest.update(block)
+              return digest.hexdigest()
+          def output(*args):
+              return subprocess.check_output(args, text=True).strip()
+          evidence = {
+              'source_revision': output('git', 'rev-parse', 'HEAD'),
+              'runner_label': os.environ['NEARPANE_CI_RUNNER'],
+              'runner_arch': os.environ['RUNNER_ARCH'],
+              'macos': output('sw_vers'),
+              'bundle_id': meta['CFBundleIdentifier'],
+              'packaged_electron_version': meta['CFBundleVersion'],
+              'electron_executable_sha256': sha(app / 'Contents/MacOS/Electron'),
+              'fixture_asar_sha256': sha(app / 'Contents/Resources/app.asar'),
+              'scope': 'isolated loopback QA, ad hoc signature, no real account or device'
+          }
+          Path('build/dot-offline/fixture.json').write_text(json.dumps(evidence, indent=2) + '\n')
+          print(json.dumps(evidence, indent=2))
+          PY
+      - name: Actual Electron normal exit, host EOF and hung-host cleanup
+        if: ${{ !cancelled() && steps.dot_fixture.outcome == 'success' }}
+        timeout-minutes: 3
+        run: |
+          set -eo pipefail
+          python3 -B scripts/dot-chromium/fixture.py --lifecycle 2>&1 | tee build/dot-offline/lifecycle.log
+      - name: Actual Electron conversation, attachment and native collapse
+        if: ${{ !cancelled() && steps.dot_fixture.outcome == 'success' }}
+        timeout-minutes: 3
+        run: |
+          set -eo pipefail
+          python3 -B scripts/dot-chromium/fixture.py 2>&1 | tee build/dot-offline/collapse.log
+      - name: Actual Electron synthetic device and explicit permission revocation
+        if: ${{ !cancelled() && steps.dot_fixture.outcome == 'success' }}
+        timeout-minutes: 3
+        run: |
+          set -eo pipefail
+          python3 -B scripts/dot-chromium/fixture.py --device 2>&1 | tee build/dot-offline/revoke.log
+      - name: Actual Electron synthetic device, lock and sleep
+        if: ${{ !cancelled() && steps.dot_fixture.outcome == 'success' }}
+        timeout-minutes: 3
+        env:
+          DOT_TEST_LOCK: '1'
+        run: |
+          set -eo pipefail
+          python3 -B scripts/dot-chromium/fixture.py --device 2>&1 | tee build/dot-offline/lock.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Dot-offline-Electron-${{ runner.arch }}-${{ github.sha }}
+          path: build/dot-offline
+          retention-days: 7
+          if-no-files-found: warn
+
   qualification:
     strategy:
       fail-fast: false
       matrix:
         scenario: ${{ fromJSON(inputs.suite == 'overview' && '["stage-on","stage-off"]' || inputs.suite == 'recovery' && '["return","close-target","stage-on","stage-off"]' || '["pinyin"]') }}
-    if: github.event_name == 'workflow_dispatch' && inputs.candidate_run != ''
+    if: github.event_name == 'workflow_dispatch' && inputs.suite != 'dot-offline' && inputs.candidate_run != ''
     runs-on: macos-26
     timeout-minutes: 14
     permissions:
@@ -182,7 +296,7 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
   native:
-    if: github.event_name != 'workflow_dispatch' || inputs.candidate_run == ''
+    if: github.event_name != 'workflow_dispatch' || (inputs.suite != 'dot-offline' && inputs.candidate_run == '')
     # Default to the frozen Stable qualification runner; a manual fallback
     # uses another standard ARM runner and records its actual toolchain.
     runs-on: ${{ inputs.native_runner || 'macos-26' }}

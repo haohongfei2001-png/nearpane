@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import argparse
 import os
+import plistlib
 import subprocess
 import tempfile
 import threading
@@ -60,7 +61,7 @@ async function requestSystemAudio() { return true }
   if (process.env.DOT_FIXTURE === 'lifecycle') {
     // Synthetic hung native call. The main loop cannot process quit or EOF.
     const block = process.env.DOT_STALL === '1'
-    require('node:fs').writeSync(1, 'ready' + String.fromCharCode(10))
+    require('node:fs').writeSync(1, 'ready ' + process.versions.electron + String.fromCharCode(10))
     if (block) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000)
     return
   }
@@ -640,6 +641,16 @@ async function requestSystemAudio() { return true }
       await check(() => root.resumeURL === deepLink, 'deep link was not remembered without transient query')
       const returnedConversation = () => check(() => root?.webContents !== wc && root?.painted &&
         root.webContents.getURL() === deepLink && !micAllowed, 'same conversation did not return without a grant')
+      // A normal process exit alone does not prove these UI checks ran.
+      // Send the terminal receipt only after the final assertion succeeds.
+      const completeReturn = async mode => {
+        const runtime = process.versions.electron
+        if (!runtime || !base.startsWith('http://localhost:')) throw Error('not isolated Electron runtime')
+        const response = await fetch(base + '/qa-return-complete/' + mode + '/' + runtime)
+        if (!response.ok || await response.text() !== 'ok') throw Error('missing terminal Electron receipt')
+        console.log('PASS Electron terminal scenario', mode, runtime)
+        finish()
+      }
       const closed = require('node:events').once(wc,'destroyed')
       if (process.env.DOT_TEST_LOCK === '1') {
         powerMonitor.emit('lock-screen')
@@ -652,7 +663,7 @@ async function requestSystemAudio() { return true }
         if (!root || root.webContents === wc || micAllowed) throw Error('grant reused on unlock')
         await returnedConversation()
         console.log('PASS simulated lock drops microphone grant; unlock recreates the same deep-linked document')
-        return finish()
+        return completeReturn('lock')
       }
       if (device) await ui("document.getElementById('return').click()")
       else command('hide')
@@ -664,7 +675,7 @@ async function requestSystemAudio() { return true }
       await returnedConversation()
       console.log('PASS same synthetic Dot deep link restored without transient query or capture grant')
       console.log('PASS fake audio, media recorder bytes',audioResult.size,'camera rejected, consent and capture shutdown')
-      finish()
+      await completeReturn(device ? 'revoke' : 'collapse')
     }
     qa().catch(e => {console.error(e.message);app.exit(2)})
     """
@@ -691,13 +702,15 @@ app.setPath('sessionData', scratch)
 def check_lifecycle(exe):
     import select
     import signal
+    runtime = plistlib.loads((exe.parents[1] / 'Info.plist').read_bytes())['CFBundleVersion']
+    ready = ('ready ' + runtime).encode()
     for action in ('quit', 'eof', 'stall'):
         env = dict(os.environ, DOT_FIXTURE='lifecycle', DOT_STALL='1' if action == 'stall' else '0')
         with subprocess.Popen([exe, '--nearpane-board', '1'], stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, env=env) as child:
             try:
-                if not select.select([child.stdout], [], [], 8)[0] or child.stdout.readline().strip() != b'ready':
-                    raise RuntimeError('Board did not reach lifecycle test')
+                if not select.select([child.stdout], [], [], 8)[0] or child.stdout.readline().strip() != ready:
+                    raise RuntimeError('Board did not reach lifecycle test in the packaged Electron runtime')
                 start = time.monotonic()
                 if action == 'quit':
                     child.stdin.write(b'quit\n')
@@ -712,9 +725,17 @@ def check_lifecycle(exe):
                         raise RuntimeError(('cleanup grace', status, elapsed))
                 elif status != 0:
                     raise RuntimeError(('unclean board exit', status))
-                print('PASS board', action, round(elapsed, 2), 's', flush=True)
+                print('PASS board', action, round(elapsed, 2), 's', 'Electron', runtime, flush=True)
             finally:
                 if child.poll() is None: child.kill()
+
+
+def verify_return_receipt(receipts, mode, runtime):
+    # An early, graceful Electron exit is not a completed scenario. Bind
+    # the one terminal report sent after its UI assertions to the fixture
+    # binary version and the requested terminal route.
+    if receipts != [(mode, runtime)]:
+        raise RuntimeError(('missing or mismatched terminal Electron receipt', receipts, mode, runtime))
 
 
 if __name__ == '__main__':
@@ -728,6 +749,7 @@ if __name__ == '__main__':
     status_ready = threading.Event()
     restored = threading.Event()
     results = []
+    return_receipts = []
     class Page(BaseHTTPRequestHandler):
         def log_message(self, *args): pass
         def do_GET(self):
@@ -796,6 +818,13 @@ if __name__ == '__main__':
             elif self.path == '/qa-controls-ready':
                 status_ready.set()
                 body = 'ok'
+            elif self.path.startswith('/qa-return-complete/'):
+                fields = self.path.split('/')
+                if not return_test or len(fields) != 4 or fields[2] not in ('collapse', 'revoke', 'lock'):
+                    self.send_error(400)
+                    return
+                return_receipts.append((fields[2], fields[3]))
+                body = 'ok'
             elif self.path in ['/opener','/stored']:
                 results.append(self.path)
                 outcome.set()
@@ -861,12 +890,18 @@ if __name__ == '__main__':
     tag = "fixture"+uuid.uuid4().hex
     results.clear()
     return_test = True
-    with subprocess.Popen([exe, '--nearpane-board', '--use-fake-device-for-media-stream',
-                           '--disable-audio-output', str(server.server_port)], stdin=subprocess.PIPE,
-                          env=dict(os.environ, DOT_FIXTURE='return', DOT_DEVICE_TEST='1' if args.device else '0')) as proc:
-        try:
-            assert proc.wait(timeout=38) == 0
-        finally:
-            if proc.poll() is None: proc.kill()
-    server.shutdown()
+    try:
+        with subprocess.Popen([exe, '--nearpane-board', '--use-fake-device-for-media-stream',
+                               '--disable-audio-output', str(server.server_port)], stdin=subprocess.PIPE,
+                              env=dict(os.environ, DOT_FIXTURE='return', DOT_DEVICE_TEST='1' if args.device else '0')) as proc:
+            try:
+                assert proc.wait(timeout=38) == 0
+            finally:
+                if proc.poll() is None: proc.kill()
+        mode = 'lock' if os.environ.get('DOT_TEST_LOCK') == '1' else 'revoke' if args.device else 'collapse'
+        runtime = plistlib.loads((exe.parents[1] / 'Info.plist').read_bytes())['CFBundleVersion']
+        verify_return_receipt(return_receipts, mode, runtime)
+        print('PASS verified terminal Electron receipt', mode, runtime)
+    finally:
+        server.shutdown()
     print('PASS offline opener, persistent HttpOnly marker and localStorage across launches')
