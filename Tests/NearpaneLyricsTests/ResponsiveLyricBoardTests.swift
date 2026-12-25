@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 struct ResponsiveLyricBoardTests {
-    @Test(arguments: [CGFloat(160), 161, 180, 192])
+    @Test(arguments: [CGFloat(136), 140, 144, 145, 160, 161, 180, 192])
     func revealedCueFitsBetweenSummaryAndTransport(height: CGFloat) {
         for font in [CGFloat(18), 20, 22] {
             for supplement in [false, true] {
@@ -19,12 +19,17 @@ struct ResponsiveLyricBoardTests {
                 #expect(bottom <= height - 12 - 14 - 5 - 30)
                 #expect(layout.viewportHeight >= row)
                 #expect(layout.viewportHeight.truncatingRemainder(dividingBy: row) == 0)
+                #expect(LyricPanelLayout.minimumReadingHeight == 136)
+                if height == 144 {
+                    #expect(top >= 12 + 34 + 4)
+                    #expect(bottom <= height - 12 - 14 - 5 - 30 - 4)
+                }
             }
         }
     }
 
     @Test func restingBoardRetainsOnlyContextThatFits() {
-        for height in [CGFloat(160), 180, 192] {
+        for height in [CGFloat(136), 144, 160, 180, 192] {
             for text in ["一句", "一句\n二句", String(repeating: "歌词 ", count: 40)] {
                 for supplement in [false, true] {
                     let layout = LyricPanelLayout.readingLayout(for: text, fontSize: 22, availableWidth: 190,

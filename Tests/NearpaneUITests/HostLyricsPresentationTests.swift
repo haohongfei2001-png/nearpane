@@ -8,6 +8,7 @@ import LyricPlayback
 import NearpaneCore
 
 @testable import NearpaneUI
+@testable import LyricUI
 
 @MainActor @Suite(.serialized)
 struct HostLyricsPresentationTests {
@@ -215,6 +216,134 @@ struct HostLyricsPresentationTests {
         }
         host.stop()
         await modules.finishStopping()
+    }
+
+    /// Mount the production Host card at the actual unified board size, not
+    /// the old 192pt natural reading canvas. The synthetic player has no lease:
+    /// checking native regions does not send any media command or use audio.
+    @Test(arguments: [false, true])
+    func defaultMusicBoardContainsEveryRevealedControlAndReadingCue(largeText: Bool) async throws {
+        _ = NSApplication.shared
+        for hasLyrics in [true, false] {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let suite = "nearpane-lyrics-default-board-" + UUID().uuidString
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer {
+                defaults.removePersistentDomain(forName: suite)
+                try? FileManager.default.removeItem(at: directory)
+            }
+            var settings = LyricSettings()
+            settings.largeText = largeText
+            settings.onlineLyrics = false
+            settings.save(to: defaults)
+            let lyrics = HostLyrics(directory: directory, verificationOnly: true, defaults: defaults)
+            try lyrics.start()
+            let playing = playingSnapshot()
+            let selection = try #require(playing.selection)
+            let anchor = LyricDomain.PlaybackAnchor(selection: selection, positionMS: 20_000,
+                observedAt: PlaybackClock.now(), playbackRate: 1, state: .playing,
+                quality: .verifiedSourceAnchor, expectedErrorMS: 0)
+            let snapshot = PlaybackSnapshot(player: .appleMusic, selection: selection, anchor: anchor,
+                state: .playing, capabilities: .init(canPlay: true, canPause: true, canNext: true,
+                    canPrevious: true, canSeek: true))
+            #expect(lyrics.installVerificationSnapshot(snapshot,
+                document: hasLyrics ? readingDocument(selection.recording) : nil))
+            let model = lyrics.module.model
+            defer { model.songMenuIsOpen = false; lyrics.stop() }
+            #expect(model.panelContent == (hasLyrics ? .lyrics : .compact))
+            #expect(!model.ownsSession && model.playbackPositionMS != nil)
+            model.songMenuIsOpen = true
+            #expect(lyrics.showVerificationControls())
+            lyrics.setHostHidden(false)
+
+            let size = CGSize(width: 240, height: 144)
+            let panel = NSPanel(contentRect: CGRect(origin: CGPoint(x: 20_000, y: 20_000), size: size),
+                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            defer { panel.orderOut(nil); panel.close() }
+            let view = NSHostingView(rootView: HostLyricsCard(lyrics: lyrics)
+                .frame(width: size.width, height: size.height)
+                .background(Color.white)
+                .environment(\.colorScheme, .light)
+                .transaction { $0.disablesAnimations = true })
+            view.sizingOptions = []
+            view.frame = CGRect(origin: .zero, size: size)
+            panel.contentView = view
+            var identifiers = Set(["lyric-artwork", "lyric-track-title", "lyric-track-summary",
+                "lyric-transport-backward.end.fill", "lyric-transport-pause.fill", "lyric-transport-forward.end.fill",
+                "lyric-transport-row", "lyric-progress-row", "lyric-progress-track",
+                "lyric-progress-elapsed", "lyric-progress-duration"])
+            if hasLyrics { identifiers.insert("lyric-current-viewport") }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            var markers: [String: [LyricAuxiliaryLayoutMarkerView]] = [:]
+            repeat {
+                await Task.yield()
+                view.layoutSubtreeIfNeeded(); view.displayIfNeeded()
+                markers = Dictionary(grouping: lyricLayoutMarkers(in: view), by: \.layoutID)
+                if model.controlsVisible && identifiers.allSatisfy({ markers[$0]?.count == 1 }) { break }
+                try await Task.sleep(for: .milliseconds(10))
+            } while ContinuousClock.now < deadline
+            #expect(view.bounds.size == size)
+            #expect(model.controlsVisible)
+            var frames: [String: CGRect] = [:]
+            let board = view.bounds.insetBy(dx: -0.5, dy: -0.5)
+            for identifier in identifiers {
+                let values = try #require(markers[identifier], "Native control region missing: \(identifier)")
+                try #require(values.count == 1, "Duplicate native control: \(identifier)")
+                let marker = try #require(values.first)
+                let frame = view.convert(marker.bounds, from: marker)
+                frames[identifier] = frame
+                #expect(frame.width > 0 && frame.height > 0 && board.contains(frame),
+                        "Control \(identifier) is clipped by \(view.bounds): \(frame)")
+                // A region can fit the window coordinates and still be cut
+                // off by the Host's intermediate native scroll clip.
+                var parent = marker.superview
+                while let ancestor = parent, ancestor !== view {
+                    if let clip = ancestor as? NSClipView {
+                        let visible = view.convert(clip.bounds, from: clip).insetBy(dx: -0.5, dy: -0.5)
+                        #expect(visible.contains(frame), "Control \(identifier) is outside visible scroll clip: \(visible)")
+                    }
+                    parent = ancestor.superview
+                }
+            }
+            let summary = try #require(frames["lyric-track-summary"])
+            let transport = try #require(frames["lyric-transport-row"])
+            let progress = try #require(frames["lyric-progress-row"])
+            #expect(!summary.intersects(transport) && !transport.intersects(progress))
+            for symbol in ["backward.end.fill", "pause.fill", "forward.end.fill"] {
+                let button = try #require(frames["lyric-transport-" + symbol])
+                #expect(button.width >= 29.5 && button.height >= 29.5,
+                        "The default board must not gain space by reducing a transport target.")
+            }
+            let track = try #require(frames["lyric-progress-track"])
+            let elapsed = try #require(frames["lyric-progress-elapsed"])
+            let duration = try #require(frames["lyric-progress-duration"])
+            #expect(track.width >= 80 && track.height >= 12)
+            #expect(!track.intersects(elapsed) && !track.intersects(duration))
+            if hasLyrics {
+                let cue = try #require(frames["lyric-current-viewport"])
+                #expect(cue.height >= (largeText ? 29 : 25))
+                #expect(!summary.intersects(cue) && !transport.intersects(cue) && !progress.intersects(cue))
+            }
+            #expect(!model.ownsSession && model.snapshot.selection == selection && !panel.isVisible)
+
+            // The same native geometry can be reviewed as a small isolated PNG.
+            if let path = ProcessInfo.processInfo.environment["NEARPANE_VISUAL_V24_SAMPLE_DIR"] {
+                let destination = URL(fileURLWithPath: path, isDirectory: true)
+                try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+                let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+                view.cacheDisplay(in: view.bounds, to: bitmap)
+                let png = try #require(bitmap.representation(using: .png, properties: [:]))
+                let name = "lyrics-host-default-hover-" + (hasLyrics ? "cue-" : "compact-") +
+                    (largeText ? "large" : "normal") + ".png"
+                try png.write(to: destination.appendingPathComponent(name))
+            }
+        }
+    }
+
+    private func lyricLayoutMarkers(in view: NSView) -> [LyricAuxiliaryLayoutMarkerView] {
+        let own = (view as? LyricAuxiliaryLayoutMarkerView).map { [$0] } ?? []
+        return own + view.subviews.flatMap { lyricLayoutMarkers(in: $0) }
     }
 
     @Test func aNativeLyricActionReportsContentUseWithoutTreatingModelRefreshAsInput() async throws {

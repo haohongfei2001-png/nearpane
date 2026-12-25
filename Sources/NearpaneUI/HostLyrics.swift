@@ -31,13 +31,14 @@ final class HostLyrics: HostModule {
     private var mounted: Bool { !mountedSurfaces.isEmpty }
     @ObservationIgnored private var hostHidden = true
 
-    init(directory: URL, verificationOnly: Bool = false, helperDirectory: URL? = nil) {
+    init(directory: URL, verificationOnly: Bool = false, helperDirectory: URL? = nil,
+         defaults: UserDefaults = .standard) {
         #if DEBUG
         self.verificationOnly = verificationOnly
         #else
         self.verificationOnly = false
         #endif
-        module = NearpaneLyricsModule(storageURL: directory, helperDirectory: helperDirectory)
+        module = NearpaneLyricsModule(storageURL: directory, defaults: defaults, helperDirectory: helperDirectory)
         module.openManagementPage = { [weak self] page in self?.requestManagementPage?(page.rawValue) }
         module.model.objectWillChange.sink { [weak self] _ in self?.scheduleRefresh() }.store(in: &subscriptions)
         module.$isPresented.sink { [weak self] _ in self?.scheduleRefresh() }.store(in: &subscriptions)
