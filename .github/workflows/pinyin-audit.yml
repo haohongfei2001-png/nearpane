@@ -17,7 +17,7 @@ jobs:
       matrix:
         scenario: [pinyin]
     runs-on: macos-26
-    timeout-minutes: 14
+    timeout-minutes: 25
     permissions:
       actions: read
       contents: read
@@ -141,6 +141,19 @@ jobs:
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: bash probe-ime.sh
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 0de5e97566966dfb9c09c1ec325e10226758b2e0
+          path: cross-app-source
+          sparse-checkout-cone-mode: false
+          sparse-checkout: scripts/acceptance/pinyin-cross-app.py
+          persist-credentials: false
+      - name: Exercise true cross-application marked text after the original pass
+        timeout-minutes: 10
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          python3 -B cross-app-source/scripts/acceptance/pinyin-cross-app.py --pinned-audit audit --original-summary "$OUT/ime-summary.json" --app "$APP" --output "$OUT/cross-app"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
