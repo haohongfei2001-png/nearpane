@@ -1,6 +1,8 @@
 #if DEBUG && canImport(RiftletCore) && canImport(NearpaneLyricsModule)
 import AppKit
 import CoreGraphics
+import CoreMedia
+import CoreVideo
 import CryptoKit
 import Darwin
 import Foundation
@@ -12,6 +14,94 @@ import NearpaneUI
 import NearpaneTray
 import RiftletCore
 import RiftletCapture
+
+/// DEBUG-only, single-window alpha evidence. No display stream, no raw color
+/// pixels or screenshots are saved. The frame callback never touches AppKit.
+private final class SelectionContinuitySampler: NSObject, SCStreamOutput, @unchecked Sendable {
+    struct Frame: Sendable {
+        let status: Int
+        let presentation: Double?
+        let received: Double
+        let idle: Bool
+        var completeAlpha: Bool = false
+        var outside: [Int] = []
+        var lowBounds: [Int] = []
+        var lowCount: Int = 0
+        var interior: [Int] = []
+        var alphaMin: Int = -1
+        var alphaMax: Int = -1
+        var alphaDigest: String = ""
+        var json: [String: Any] {
+            ["status": status, "presentation": presentation as Any? ?? NSNull(), "received": received,
+             "idle": idle, "completeAlpha": completeAlpha, "outside": outside, "lowBounds": lowBounds, "interior": interior,
+             "lowCount": lowCount, "alphaMin": alphaMin, "alphaMax": alphaMax, "alphaSHA256": alphaDigest]
+        }
+    }
+    private let lock = NSLock()
+    private var frames: [Frame] = []
+    private var overflow = false
+    private let width: Int, height: Int
+    init(width: Int, height: Int) { self.width = width; self.height = height }
+
+    func snapshot() -> (frames: [Frame], overflow: Bool) { lock.withLock { (frames, overflow) } }
+
+    nonisolated func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer,
+                            of type: SCStreamOutputType) {
+        guard type == .screen else { return }
+        let received = CMClockGetTime(CMClockGetHostTimeClock()).seconds
+        let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
+        let attachments = (CMSampleBufferGetSampleAttachmentsArray(sampleBuffer,
+            createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first
+        let status = attachments?[.status] as? Int ?? -1
+        var frame = Frame(status: status, presentation: time.isFinite ? time : nil,
+                          received: received.isFinite ? received : -1, idle: status == SCFrameStatus.idle.rawValue)
+        if status == SCFrameStatus.complete.rawValue,
+           let image = CMSampleBufferGetImageBuffer(sampleBuffer),
+           CVPixelBufferGetPixelFormatType(image) == kCVPixelFormatType_32BGRA,
+           CVPixelBufferGetWidth(image) == width, CVPixelBufferGetHeight(image) == height,
+           CVPixelBufferLockBaseAddress(image, .readOnly) == kCVReturnSuccess {
+            defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
+            if let storage = CVPixelBufferGetBaseAddress(image) {
+                let bytes = storage.assumingMemoryBound(to: UInt8.self)
+                let stride = CVPixelBufferGetBytesPerRow(image)
+                if stride >= width * 4 {
+                    var alpha = Data(capacity: width * height)
+                    var minX = width, minY = height, maxX = -1, maxY = -1
+                    var minAlpha = 255, maxAlpha = 0
+                    for y in 0..<height {
+                        for x in 0..<width {
+                            let a = bytes[y * stride + x * 4 + 3]
+                            alpha.append(a)
+                            let value = Int(a)
+                            minAlpha = min(minAlpha, value); maxAlpha = max(maxAlpha, value)
+                            // The real product draws a 1% region hole and a 17%
+                            // surround. The outline/size badge is never in this low band.
+                            if value > 0 && value <= 12 {
+                                minX = min(minX, x); minY = min(minY, y)
+                                maxX = max(maxX, x); maxY = max(maxY, y); frame.lowCount += 1
+                            }
+                        }
+                    }
+                    let corners = [(4, 4), (width - 5, 4), (4, height - 5), (width - 5, height - 5)]
+                    frame.outside = corners.map { x, y in Int(bytes[y * stride + x * 4 + 3]) }
+                    frame.lowBounds = maxX >= minX ? [minX, minY, maxX, maxY] : []
+                    if maxX - minX >= 4 && maxY - minY >= 4 {
+                        let cx = (minX + maxX) / 2, cy = (minY + maxY) / 2
+                        frame.interior = (-1...1).flatMap { dy in (-1...1).map { dx in
+                            Int(bytes[(cy + dy) * stride + (cx + dx) * 4 + 3])
+                        } }
+                    }
+                    frame.alphaMin = minAlpha; frame.alphaMax = maxAlpha
+                    frame.alphaDigest = SHA256.hash(data: alpha).map { String(format: "%02x", $0) }.joined()
+                    frame.completeAlpha = true
+                }
+            }
+        }
+        lock.withLock {
+            if frames.count < 300 { frames.append(frame) } else { overflow = true }
+        }
+    }
+}
 
 /// The executable-bound, disposable profile observes a separate NSWindow making
 /// real AppKit fullscreen transitions. No presentation classification is injected.
@@ -1090,6 +1180,23 @@ import RiftletCapture
                 try await ownedCommand("capture-cover-close", phase: "ordinary")
                 guard try readTarget().captureCover == nil else { throw Failure("Owned cover did not close") }
             }
+            if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24_CAPTURE_CONTINUITY"] == nonce,
+               Self.hostedCaptureFixture {
+                try await targetCommand("front", finalPhase: "ordinary")
+                if let board = primary.window {
+                    try await captureRollover(tray: modules.tray, board: board, target: readTarget(),
+                        library: library, store: store, output: output, prepareCover: {
+                            try await ownedCommand("capture-region-cover", phase: "ordinary")
+                            return try readTarget()
+                        }, continuityOnly: true)
+                    try await closeCaptureCover()
+                } else {
+                    try JSONSerialization.data(withJSONObject: ["status": "NOT_RUN",
+                        "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
+                        "reason": "The ordinary owned board did not return."]).write(
+                        to: output.appendingPathComponent("capture-continuity.json"), options: .atomic)
+                }
+            }
             if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24_CAPTURE_ROLLOVER"] == nonce {
                 try await targetCommand("front", finalPhase: "ordinary")
                 if let board = primary.window {
@@ -1229,9 +1336,11 @@ import RiftletCapture
     /// fixture must cover the entire candidate region, not just its endpoints.
     private static func captureRollover(tray: TrayModule, board: NSWindow, target: Target,
                                         library: URL, store: QueueStore, output: URL,
-                                        prepareCover: (@MainActor () async throws -> Target)? = nil) async throws {
+                                        prepareCover: (@MainActor () async throws -> Target)? = nil,
+                                        continuityOnly: Bool = false) async throws {
         var receipt: [String: Any] = ["status": "NOT_RUN", "postedEvents": 0,
-            "scope": "Nearpane region mode via real local input; six authored crops, original PNGs and tray-only samples",
+            "scope": continuityOnly ? "Only the independently captured owned selector alpha during a cancelled physical drag; not display composition"
+                : "Nearpane region mode via real local input; six authored crops, original PNGs and tray-only samples",
             "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown"]
         var rounds: [[String: Any]] = []
         var posted = 0
@@ -1239,7 +1348,8 @@ import RiftletCapture
             receipt["rounds"] = rounds
             receipt["postedEvents"] = posted
             if let data = try? JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys]) {
-                try? data.write(to: output.appendingPathComponent("capture-rollover.json"), options: .atomic)
+                try? data.write(to: output.appendingPathComponent(continuityOnly ? "capture-continuity.json" : "capture-rollover.json"),
+                                options: .atomic)
             }
             tray.collapseMenu()
         }
@@ -1362,6 +1472,31 @@ import RiftletCapture
             } catch { unavailable(error.localizedDescription); return }
         }
 
+        if continuityOnly {
+            guard prepareCover != nil, hostedCaptureFixture, fixtureLevel != nil else {
+                unavailable("Selector continuity requires the independently proved opaque hosted cover."); return
+            }
+            let before = try await store.assets(includeUsed: true).map(\.id)
+            let padded = maxRect.insetBy(dx: -2, dy: -2)
+            let result = await observeSelectionContinuity(tray: tray, roi: maxRect, main: main, proof: {
+                guard let pair = surfaceProof(padded),
+                      let panel = NSApp.windows.first(where: { $0.windowNumber == pair.overlay.id }),
+                      panel.isVisible, panel is NSPanel, !panel.isOpaque,
+                      String(describing: type(of: panel)) == "InteractiveScreenshotSelectionPanel",
+                      panel.contentView.map({ String(describing: type(of: $0)) }) == "InteractiveScreenshotSelectionView",
+                      panel.level == InteractiveScreenshotController.selectionWindowLevel else { return nil }
+                return panel
+            })
+            for (key, value) in result { receipt[key] = value }
+            posted = result["postedEvents"] as? Int ?? 0
+            let after = try await store.assets(includeUsed: true).map(\.id)
+            receipt["originalsUnchanged"] = before == after && tray.visibleIDs.isEmpty
+            if receipt["originalsUnchanged"] as? Bool != true {
+                receipt["status"] = "FAIL"; unavailable("The cancelled gesture changed the original archive.")
+            }
+            if !surfaceDenial.isEmpty { receipt["surfaceDenial"] = surfaceDenial }
+            return
+        }
         var ids: [UUID] = []
         for index in 1...6 {
             let width = CGFloat(136 + index * 8), height = CGFloat(88 + index * 4)
@@ -1838,6 +1973,237 @@ import RiftletCapture
         } catch {
             return unavailable(error.localizedDescription, status: (result["postedEvents"] as? Int ?? 0) > 0 ? "PARTIAL" : "NOT_RUN")
         }
+    }
+
+    /// Opt-in separate observation. The existing opaque-cover proof is used
+    /// before/after every gesture event. The independent window filter can
+    /// never sample the desktop or an unowned window even on a later stack change.
+    private static func observeSelectionContinuity(tray: TrayModule, roi: CGRect, main: NSScreen,
+        proof: @MainActor () -> NSWindow?) async -> [String: Any] {
+        var result: [String: Any] = ["status": "NOT_RUN", "postedEvents": 0, "dragEvents": [], "frames": []]
+        guard let panel = proof(), let selectionView = panel.contentView, panel.windowNumber > 0,
+              !panel.isOpaque, panel.isVisible, tray.captureSelection == .region, tray.captureSessionActive,
+              NSScreen.screens.count == 1, panel.screen?.frame == main.frame, !CGEventSource.buttonState(.combinedSessionState, button: .left),
+              CGPreflightScreenCaptureAccess(), CGPreflightPostEventAccess() else {
+            result["reason"] = "The strictly owned selector/cover/input scope was unavailable."; return result
+        }
+        let number = panel.windowNumber, panelFrame = panel.frame, scale = panel.backingScaleFactor
+        let expectedQuartz = CGRect(x: panelFrame.minX, y: main.frame.maxY - panelFrame.maxY,
+                                    width: panelFrame.width, height: panelFrame.height)
+        let localROI = CGRect(x: roi.minX - panelFrame.minX, y: panelFrame.maxY - roi.maxY,
+                              width: roi.width, height: roi.height)
+        guard scale.isFinite, scale > 0, panelFrame.contains(roi),
+              let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        else { result["reason"] = "The independently owned SC source inventory was unavailable."; return result }
+        let sources = content.windows.filter {
+            Int($0.windowID) == number && $0.owningApplication?.processID == getpid()
+        }
+        guard sources.count == 1, let source = sources.first, source.isOnScreen, source.frame == expectedQuartz,
+              proof() === panel, panel.frame == panelFrame else {
+            result["reason"] = "The single-window source identity or compositor geometry was not proved."; return result
+        }
+        let filter = SCContentFilter(desktopIndependentWindow: source)
+        guard CGFloat(filter.pointPixelScale) == scale else {
+            result["reason"] = "Independent-window pixel scale did not match the actual selector."; return result
+        }
+        let config = SCStreamConfiguration()
+        config.sourceRect = localROI
+        config.width = Int((localROI.width * scale).rounded())
+        config.height = Int((localROI.height * scale).rounded())
+        guard (16...800).contains(config.width), (16...800).contains(config.height) else {
+            result["reason"] = "Selector sample dimensions were outside the bounded synthetic ROI."; return result
+        }
+        config.pixelFormat = kCVPixelFormatType_32BGRA
+        config.minimumFrameInterval = CMTime(value: 1, timescale: 60)
+        config.queueDepth = 3
+        config.showsCursor = false
+        config.capturesAudio = false
+        config.ignoreShadowsSingleWindow = true
+        config.shouldBeOpaque = false
+        config.backgroundColor = CGColor(red: 0, green: 0, blue: 0, alpha: 0)
+        let sampler = SelectionContinuitySampler(width: config.width, height: config.height)
+        let stream = SCStream(filter: filter, configuration: config, delegate: nil)
+        let queue = DispatchQueue(label: "nearpane.acceptance.selector-alpha")
+        result["source"] = ["windowID": number, "ownerPID": getpid(), "kind": "desktopIndependentWindow",
+                            "quartzFrame": NSStringFromRect(expectedQuartz), "appKitFrame": NSStringFromRect(panelFrame), "roi": NSStringFromRect(localROI),
+                            "screenROI": [Double(roi.minX), Double(roi.minY), Double(roi.width), Double(roi.height)],
+                            "panelClass": String(describing: type(of: panel)),
+                            "viewClass": String(describing: type(of: selectionView)), "pixelScale": scale, "width": config.width, "height": config.height,
+                            "requestedFPS": 60, "wholeDisplay": false, "rawColorPixelsSaved": false]
+        let tag = Int64.random(in: 1...Int64.max)
+        let origin = CGPoint(x: roi.minX + 66, y: roi.minY + 42)
+        let offsets: [(CGFloat, CGFloat)] = [
+            (24,20),(32,24),(40,28),(48,32),(56,36),(67,40),(78,45),(92,52),
+            (106,60),(95,55),(82,47),(70,40),(55,32),(38,25),(20,14),
+            (-16,-12),(-24,-17),(-34,-23),(-44,-28),(-32,-22),(-20,-12),(20,14),(54,36),(104,68)]
+        var events: [[String: Any]] = [], received = 0, posted = 0
+        var wrongWindow = false, down = false, cancellationReceived = false
+        var last = origin
+        var activeStream = false
+        var monitor: Any?
+        func now() -> Double { CMClockGetTime(CMClockGetHostTimeClock()).seconds }
+        func quartz(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x, y: main.frame.maxY - p.y) }
+        func validProof() -> Bool {
+            proof() === panel && panel.contentView === selectionView && panel.windowNumber == number && panel.frame == panelFrame &&
+                tray.captureSelection == .region && tray.captureSessionActive && NSScreen.screens.count == 1 &&
+                panel.screen?.frame == main.frame && panel.backingScaleFactor == scale && CGPreflightScreenCaptureAccess() && CGPreflightPostEventAccess()
+        }
+        func releaseAfterCancel() {
+            guard down else { return }
+            if let release = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp,
+                                     mouseCursorPosition: quartz(last), mouseButton: .left) {
+                release.setIntegerValueField(.eventSourceUserData, value: tag)
+                release.postToPid(getpid()) // never a desktop mouse-up that could commit
+            }
+            down = false
+        }
+        defer {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            // All interrupted paths retire the selector before releasing the
+            // physical press. A cleanup mouse-up can never commit a crop.
+            tray.collapseMenu()
+            releaseAfterCancel()
+        }
+        func hold(_ duration: Duration) async throws {
+            let end = ContinuousClock.now.advanced(by: duration)
+            while ContinuousClock.now < end {
+                guard validProof() else { throw Failure("Owned selector/cover proof changed during the held interval.") }
+                try await Task.sleep(for: .milliseconds(4))
+            }
+            guard validProof() else { throw Failure("Owned selector/cover proof changed at the held interval end.") }
+        }
+        func expected(_ p: CGPoint) -> [Double] {
+            let minX = min(p.x, origin.x), maxX = max(p.x, origin.x)
+            let minY = min(p.y, origin.y), maxY = max(p.y, origin.y)
+            return [Double((minX - roi.minX) * scale), Double((roi.maxY - maxY) * scale),
+                    Double((maxX - roi.minX) * scale), Double((roi.maxY - minY) * scale)]
+        }
+        func post(_ type: CGEventType, at point: CGPoint) async throws {
+            guard validProof(), roi.contains(point),
+                  NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == number,
+                  let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: quartz(point),
+                                      mouseButton: .left) else { throw Failure("Selector input scope changed.") }
+            let wanted = received + 1
+            event.setIntegerValueField(.eventSourceUserData, value: tag)
+            events.append(["kind": "posted", "type": type.rawValue, "time": now(),
+                           "point": [Double(point.x), Double(point.y)], "expectedPixels": expected(point),
+                           "windowID": number, "overlayFrame": NSStringFromRect(panel.frame)])
+            posted += 1
+            if type == .leftMouseDown { down = true }
+            last = point
+            event.post(tap: .cghidEventTap)
+            let deadline = ContinuousClock.now.advanced(by: .milliseconds(500))
+            while received < wanted, !wrongWindow, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(2))
+            }
+            guard received == wanted, !wrongWindow, validProof(), !events.isEmpty else {
+                throw Failure("No exact post/receive selector identity witness.")
+            }
+            events[events.count - 1]["proofAfterTime"] = now()
+            events[events.count - 1]["overlayFrame"] = NSStringFromRect(panel.frame)
+        }
+        func calibrated(_ frame: SelectionContinuitySampler.Frame, low: Bool) -> Bool {
+            frame.completeAlpha && frame.outside.count == 4 &&
+                frame.outside.allSatisfy { (35...51).contains($0) } &&
+                frame.presentation.map { abs(frame.received - $0) < 1 } == true &&
+                (low ? frame.lowCount > 30 : frame.lowCount == 0)
+        }
+        func waitFrame(after time: Double, low: Bool) async throws -> SelectionContinuitySampler.Frame {
+            let deadline = ContinuousClock.now.advanced(by: .milliseconds(700))
+            while ContinuousClock.now < deadline {
+                guard validProof() else { throw Failure("Owned selector/cover proof changed during alpha calibration.") }
+                if let frame = sampler.snapshot().frames.first(where: {
+                    ($0.presentation ?? -.infinity) >= time && calibrated($0, low: low)
+                }) { return frame }
+                try await Task.sleep(for: .milliseconds(8))
+            }
+            throw Failure("Independent complete-frame transparency/time calibration unavailable.")
+        }
+        do {
+            guard validProof() else { throw Failure("Exact selector proof lost before stream start.") }
+            try stream.addStreamOutput(sampler, type: .screen, sampleHandlerQueue: queue)
+            let start = now()
+            try await stream.startCapture()
+            activeStream = true
+            let baseline = try await waitFrame(after: start - 0.01, low: false)
+            result["baselineFrame"] = baseline.json
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .keyDown]) { event in
+                MainActor.assumeIsolated {
+                    guard let native = event.cgEvent, native.getIntegerValueField(.eventSourceUserData) == tag else { return event }
+                    guard event.windowNumber == number else { wrongWindow = true; return event }
+                    if event.type == .keyDown {
+                        cancellationReceived = event.keyCode == 53
+                    } else {
+                        let p = panel.convertPoint(toScreen: event.locationInWindow)
+                        guard abs(p.x - last.x) <= 1, abs(p.y - last.y) <= 1 else {
+                            wrongWindow = true; return event
+                        }
+                        received += 1
+                        events.append(["kind": "received", "type": native.type.rawValue, "time": now(),
+                                       "windowID": event.windowNumber, "point": [Double(p.x), Double(p.y)]])
+                    }
+                    return event
+                }
+            }
+            try await post(.leftMouseDown, at: origin)
+            let calibrationTime = now()
+            try await post(.leftMouseDragged, at: CGPoint(x: origin.x + offsets[0].0, y: origin.y + offsets[0].1))
+            let innerCalibration = try await waitFrame(after: calibrationTime, low: true)
+            let intended = expected(last)
+            guard innerCalibration.lowBounds.count == 4,
+                  zip(innerCalibration.lowBounds, intended).allSatisfy({ abs(Double($0.0) - $0.1) <= 3 * Double(scale) }) else {
+                throw Failure("Transparent alpha mask did not align with independently known calibration geometry.")
+            }
+            result["innerCalibrationFrame"] = innerCalibration.json
+            result["status"] = "PARTIAL"
+            for (index, offset) in offsets.dropFirst().enumerated() {
+                try await hold(.milliseconds(index == 8 ? 120 : 20))
+                try await post(.leftMouseDragged, at: CGPoint(x: origin.x + offset.0, y: origin.y + offset.1))
+            }
+            try await hold(.milliseconds(80))
+            guard validProof(), !wrongWindow, NSApp.keyWindow === panel,
+                  let cancel = CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: true),
+                  let end = CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: false) else {
+                throw Failure("No safe owned selector cancellation input witness.")
+            }
+            // Stop observing the window before cancelling and withdrawing it.
+            // A terminal stream notification does not describe the held overlay.
+            result["measurementEndTime"] = now()
+            try await stream.stopCapture(); activeStream = false
+            guard validProof(), NSApp.keyWindow === panel else { throw Failure("Selector proof changed before cancellation.") }
+            result["cancelRequestedTime"] = now()
+            cancel.setIntegerValueField(.eventSourceUserData, value: tag)
+            end.setIntegerValueField(.eventSourceUserData, value: tag)
+            cancel.postToPid(getpid()); end.postToPid(getpid())
+            let deadline = ContinuousClock.now.advanced(by: .milliseconds(700))
+            while (tray.captureSessionActive || tray.captureSelection != nil || !cancellationReceived),
+                  !wrongWindow, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(8))
+            }
+            guard cancellationReceived, !wrongWindow, !tray.captureSessionActive, tray.captureSelection == nil else {
+                throw Failure("Escape did not produce the witnessed selector cancellation.")
+            }
+            releaseAfterCancel()
+            try await Task.sleep(for: .milliseconds(40))
+            result["cancelConfirmed"] = true
+            result["leftButtonReleased"] = !CGEventSource.buttonState(.combinedSessionState, button: .left)
+            result["status"] = "OBSERVED"
+        } catch {
+            result["reason"] = error.localizedDescription
+        }
+        if activeStream {
+            do { try await stream.stopCapture() }
+            catch { result["status"] = "PARTIAL"; result["reason"] = "The selector stream did not stop cleanly." }
+        }
+        // Only complete self-owned alpha statistics are exported; no raw RGB
+        // or images from the stream, cover, other windows or display.
+        let snapshot = sampler.snapshot()
+        result["frames"] = snapshot.frames.map(\.json)
+        result["frameOverflow"] = snapshot.overflow
+        result["dragEvents"] = events
+        result["postedEvents"] = posted
+        result["receivedEvents"] = received
+        return result
     }
 
     private struct CaptureRolloverSample: Sendable {

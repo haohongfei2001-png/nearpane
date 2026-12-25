@@ -7,6 +7,7 @@ Only owned fixture screenshots and explicit diagnostic receipts are copied to ev
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import plistlib
@@ -180,6 +181,152 @@ def validate_owned_modes(receipt, revision):
     return {case["mode"]: case["status"] for case in cases}
 
 
+def validate_capture_continuity(receipt, revision):
+    """Qualify only the selector's own independent alpha evidence, not a display video."""
+    status = receipt.get("status")
+    if receipt.get("sourceCommit") != revision:
+        raise RuntimeError("Selector continuity source revision mismatch")
+    if status in ("NOT_RUN", "PARTIAL", "FAIL"):
+        if not receipt.get("reason"):
+            raise RuntimeError("Incomplete selector observation has no explanation")
+        return {"status": status, "reason": receipt["reason"]}
+    if status != "OBSERVED":
+        raise RuntimeError("Selector continuity did not finish")
+    def need(condition, message):
+        if not condition:
+            raise RuntimeError("Incomplete selector continuity observation: " + message)
+    source, cover = receipt.get("source", {}), receipt.get("hostedCover", {})
+    scale = source.get("pixelScale")
+    need(source.get("kind") == "desktopIndependentWindow"
+         and source.get("wholeDisplay") is False and source.get("rawColorPixelsSaved") is False
+         and source.get("panelClass") == "InteractiveScreenshotSelectionPanel"
+         and source.get("viewClass") == "InteractiveScreenshotSelectionView"
+         and type(source.get("windowID")) is int and source["windowID"] > 0
+         and type(source.get("ownerPID")) is int and source["ownerPID"] > 0
+         and type(scale) in (int, float) and 0 < scale <= 8
+         and cover.get("level") == 101 and type(cover.get("windowID")) is int
+         and cover["windowID"] > 0 and cover["windowID"] != source["windowID"],
+         "exact selector/cover source")
+    need(receipt.get("postedEvents") == receipt.get("receivedEvents") == 25
+         and receipt.get("cancelConfirmed") is True and receipt.get("originalsUnchanged") is True,
+         "24 actual drags, one press, cancellation and unchanged originals")
+    events = receipt.get("dragEvents", [])
+    need(len(events) == 50, "native delivery count")
+    def finite(value):
+        return type(value) in (int, float) and math.isfinite(value)
+    roi = source.get("screenROI", [])
+    need(len(roi) == 4 and all(finite(x) for x in roi) and roi[2:] == [200,128],
+         "bounded exact selector ROI")
+    drags, points = [], []
+    for index in range(25):
+        posted, received = events[2*index:2*index+2]
+        kind = 1 if index == 0 else 6
+        p, r = posted.get("point", []), received.get("point", [])
+        expected = posted.get("expectedPixels", [])
+        need(posted.get("kind") == "posted" and received.get("kind") == "received"
+             and posted.get("type") == received.get("type") == kind
+             and posted.get("windowID") == received.get("windowID") == source["windowID"]
+             and isinstance(source.get("appKitFrame"), str) and source["appKitFrame"]
+             and posted.get("overlayFrame") == received.get("overlayFrame") == source["appKitFrame"]
+             and all(finite(x) for x in [posted.get("time"), received.get("time"), received.get("proofAfterTime"), *p, *r, *expected])
+             and posted["time"] <= received["time"] <= received["proofAfterTime"] and len(p) == len(r) == 2 and len(expected) == 4
+             and max(abs(a-b) for a,b in zip(p,r)) <= 1,
+             "actual ordered delivery/coordinates")
+        need(roi[0] <= r[0] < roi[0]+roi[2] and roi[1] <= r[1] < roi[1]+roi[3],
+             "real input inside the proved synthetic ROI")
+        if index:
+            need(posted["time"] > events[2*index-1]["time"], "ordered drag timestamps")
+            origin = points[0]
+            actual = [(min(origin[0],r[0])-roi[0])*scale,
+                      (roi[1]+roi[3]-max(origin[1],r[1]))*scale,
+                      (max(origin[0],r[0])-roi[0])*scale,
+                      (roi[1]+roi[3]-min(origin[1],r[1]))*scale]
+            need(max(abs(a-b) for a,b in zip(actual,expected)) <= scale,
+                 "independent delivered-point geometry")
+            drags.append({"time": received["time"], "expected": actual})
+        points.append(r)
+    origin = points[0]
+    need(len({tuple(p) for p in points}) >= 21
+         and any(p[0]<origin[0] and p[1]<origin[1] for p in points[1:])
+         and any(p[0]>origin[0] and p[1]>origin[1] for p in points[1:])
+         and any(b["time"]-a["time"] >= .08 for a,b in zip(drags,drags[1:])),
+         "actual reversal, enlargement and stationary hold")
+    frames = receipt.get("frames", [])
+    baseline = receipt.get("baselineFrame", {})
+    calibration = receipt.get("innerCalibrationFrame", {})
+    base_alpha = baseline.get("outside", [])
+    need(baseline.get("completeAlpha") is True and baseline.get("lowCount") == 0
+         and len(base_alpha) == 4 and all(type(x) is int and 35 <= x <= 51 for x in base_alpha)
+         and calibration.get("completeAlpha") is True and calibration.get("lowCount", 0) > 30
+         and finite(calibration.get("presentation")), "complete-frame transparent calibration")
+    def complete(f):
+        return (f.get("completeAlpha") is True and finite(f.get("presentation"))
+                and finite(f.get("received")) and abs(f["received"] - f["presentation"]) < 1
+                and len(f.get("outside", [])) == 4
+                and isinstance(f.get("alphaSHA256"), str) and len(f["alphaSHA256"]) == 64)
+    need(finite(receipt.get("cancelRequestedTime")) and finite(receipt.get("measurementEndTime"))
+         and drags[-1]["time"] <= receipt["measurementEndTime"] <= receipt["cancelRequestedTime"],
+         "measurement/cancellation clock")
+    end = receipt["measurementEndTime"]
+    if receipt.get("frameOverflow") is not False or receipt.get("leftButtonReleased") is not True:
+        return {"status": "PARTIAL", "reason": "Frame queue overflow or physical button release not proved."}
+    if any(not finite(f.get("presentation")) and f.get("idle") is not True and finite(f.get("received"))
+           and calibration["presentation"] <= f["received"] <= end for f in frames):
+        return {"status": "PARTIAL", "reason": "Stream returned an unsequenced active frame status."}
+    if any(finite(f.get("presentation")) and calibration["presentation"] <= f["presentation"] <= end
+           and not complete(f) and f.get("idle") is not True for f in frames):
+        return {"status": "PARTIAL", "reason": "Stream reported a non-idle incomplete frame during the held drag."}
+    during = [f for f in frames if complete(f) and calibration["presentation"] <= f["presentation"] <= end]
+    if not during or not any(f.get("alphaSHA256") == calibration.get("alphaSHA256") for f in during):
+        return {"status": "PARTIAL", "reason": "No continuous complete calibrated sample series."}
+    times = [f["presentation"] for f in during]
+    if any(b <= a for a,b in zip(times,times[1:])):
+        return {"status": "PARTIAL", "reason": "Complete frame timestamps did not increase."}
+    deviations = [abs(a-b) for f in during for a,b in zip(f["outside"], base_alpha)]
+    if max(deviations, default=0) > 2:
+        return {"status": "FAIL", "reason": "Actual owned selector outside alpha changed during held drag.",
+                "outsideAlphaMaxDeviation": max(deviations)}
+    if any(f.get("lowCount", 0) <= 0 or len(f.get("interior", [])) != 9
+           or any(type(x) is not int or not 1 <= x <= 12 for x in f["interior"]) for f in during):
+        return {"status": "FAIL", "reason": "A complete owned selector frame lost its calibrated region alpha."}
+    # A frame can follow delivery only after WindowServer draws it. Match its
+    # independently observed bounds to the event that precedes it rather than
+    # pretending that a posted input itself was rendered.
+    errors, delays, matched = [], [], 0
+    previous_match = -1
+    for i, event in enumerate(drags):
+        deadline = drags[i+1]["time"] + 1/60 if i+1 < len(drags) else end
+        candidates = [(j,f) for j,f in enumerate(during) if j > previous_match
+                      and event["time"] <= f["presentation"] <= deadline and len(f.get("lowBounds", [])) == 4]
+        matches = [(max(abs(x-y) for x,y in zip(f["lowBounds"], event["expected"])), f["presentation"], j)
+                   for j,f in candidates]
+        hits = [(e,t,j) for e,t,j in matches if e <= 3 * scale]
+        if hits:
+            error, time, previous_match = min(hits, key=lambda hit: hit[1])
+            errors.append(error); delays.append((time-event["time"])*1000); matched += 1
+    gaps = [(b-a)*1000 for a,b in zip(times,times[1:])]
+    # A planned stationary hold and the final stable dwell do not demand a new
+    # compositor frame. Count missing intervals only within moving segments.
+    moving_gaps = []
+    segments, start = [], drags[0]["time"]
+    for a,b in zip(drags, drags[1:]):
+        if b["time"]-a["time"] > .08:
+            segments.append((start,a["time"])); start=b["time"]
+    segments.append((start,drags[-1]["time"]))
+    for a,b in zip(times,times[1:]):
+        if any(start <= a < b <= stop for start,stop in segments):
+            moving_gaps.append((b-a)*1000)
+    metrics = {"matchedDrags": matched, "completeFrames": len(during), "outsideAlphaMaxDeviation": max(deviations),
+               "interiorAlphaPeak": max(max(f["interior"]) for f in during),
+               "maxEdgeErrorPixels": max(errors, default=None), "maxDeliveryToFrameMS": max(delays, default=None),
+               "maxCompleteFrameGapMS": max(gaps, default=None), "maxMovingFrameGapMS": max(moving_gaps, default=None)}
+    if matched != 24 or not moving_gaps or max(moving_gaps) > 2*1000/60 or max(delays, default=float("inf")) > 2*1000/60:
+        return {"status": "PARTIAL", "reason": "Native frame/geometry timing coverage is insufficient for a continuity PASS.",
+                "metrics": metrics}
+    return {"status": "PASS", "scope": "Independent owned selector alpha/geometry only; not composited desktop or cross-display presentation",
+            "metrics": metrics}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("app", type=Path)
@@ -187,8 +334,11 @@ def main():
     parser.add_argument("--identity", default="-")
     parser.add_argument("--empty-desktop", action="store_true",
                         help="Temporarily hide and restore other regular apps for a real empty-desktop return")
-    parser.add_argument("--capture-rollover", action="store_true",
-                        help="Opt in to the bounded owned Nearpane capture rollover probe")
+    capture = parser.add_mutually_exclusive_group()
+    capture.add_argument("--capture-rollover", action="store_true",
+                         help="Opt in to the bounded owned Nearpane capture rollover probe")
+    capture.add_argument("--capture-continuity", action="store_true",
+                         help="Observe one cancelled physical selector drag, only on a disposable hosted Mac")
     args = parser.parse_args()
     source = args.app.resolve()
     if sys.platform != "darwin" or not source.is_dir() or source.name != "Nearpane.app":
@@ -228,6 +378,11 @@ def main():
                    and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted")
     if args.capture_rollover:
         env["NEARPANE_EXPERIENCE_V24_CAPTURE_ROLLOVER"] = token
+    env.pop("NEARPANE_EXPERIENCE_V24_CAPTURE_CONTINUITY", None)
+    continuity_hosted = (args.capture_continuity and os.environ.get("GITHUB_ACTIONS") == "true"
+                         and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted")
+    if continuity_hosted:
+        env["NEARPANE_EXPERIENCE_V24_CAPTURE_CONTINUITY"] = token
     # Never commit a whole display from a developer's own Mac or a self-hosted runner.
     env.pop("NEARPANE_EXPERIENCE_V24_OWNED_MODES", None)
     if owned_modes:
@@ -317,6 +472,22 @@ def main():
             modes = json.loads(owned_path.read_text())
             print(json.dumps({"ownedCaptureModes": validate_owned_modes(modes, revision)}))
         except (OSError, ValueError, RuntimeError, TypeError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 3
+    if args.capture_continuity and result == 0 and receipt.get("status") == "PASS":
+        path = output / "capture-continuity.json"
+        if not continuity_hosted:
+            path.write_text(json.dumps({"status": "NOT_RUN", "sourceCommit": revision,
+                "reason": "Selector continuity requires a disposable GitHub-hosted desktop."}) + "\\n")
+        try:
+            value = json.loads(path.read_text())
+            qualified = validate_capture_continuity(value, revision)
+            (output / "capture-continuity-qualification.json").write_text(
+                json.dumps(qualified, indent=2) + "\\n")
+            print(json.dumps({"selectorContinuity": qualified}))
+            if qualified["status"] == "FAIL":
+                return 3
+        except (OSError, ValueError, RuntimeError, TypeError, KeyError) as exc:
             print(str(exc), file=sys.stderr)
             return 3
     return result or (0 if receipt.get("status") == "PASS" else 3)
