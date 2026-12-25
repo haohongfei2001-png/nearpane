@@ -2,7 +2,7 @@ name: Stable development
 run-name: ${{ inputs.suite == 'dot-offline' && 'Dot offline Electron' || inputs.candidate_run && format('Candidate {0} / {1}', inputs.candidate_run, inputs.suite) || 'Stable native regression' }}
 on:
   push:
-    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface, fix/stable-009-maturity, feature/stable-010-experience, feature/continuous-workbench, feature/stable-012-continuity, feature/stable-013-adaptive, pro/stable-0.0.14-continuity, pro/stable-0.0.15-workflow, audit/021-cloud-continuation-1225]
+    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface, fix/stable-009-maturity, feature/stable-010-experience, feature/continuous-workbench, feature/stable-012-continuity, feature/stable-013-adaptive, pro/stable-0.0.14-continuity, pro/stable-0.0.15-workflow, audit/021-cloud-continuation-1225, audit/021-dot-attachment-offline-1226]
     paths:
       - 'Sources/**'
       - 'Tests/**'
@@ -51,7 +51,7 @@ jobs:
   dot-offline:
     # Explicitly requested only: never schedule the native application build,
     # historical package or release workflow for this isolated renderer suite.
-    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'dot-offline'
+    if: (github.event_name == 'workflow_dispatch' && inputs.suite == 'dot-offline') || (github.event_name == 'push' && github.ref_name == 'audit/021-dot-attachment-offline-1226')
     runs-on: ${{ inputs.native_runner || 'macos-26' }}
     timeout-minutes: 24
     env:
@@ -301,7 +301,7 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
   native:
-    if: github.event_name != 'workflow_dispatch' || (inputs.suite != 'dot-offline' && inputs.candidate_run == '')
+    if: (github.event_name != 'workflow_dispatch' && github.ref_name != 'audit/021-dot-attachment-offline-1226') || (github.event_name == 'workflow_dispatch' && inputs.suite != 'dot-offline' && inputs.candidate_run == '')
     # Default to the frozen Stable qualification runner; a manual fallback
     # uses another standard ARM runner and records its actual toolchain.
     runs-on: ${{ inputs.native_runner || 'macos-26' }}
