@@ -98,6 +98,18 @@ class OwnedCaptureRolloverReceiptTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "reason"):
                 runner.validate_capture_rollover({"status": status}, SOURCE)
 
+    def test_hosted_cover_pass_must_prove_same_owned_scope_and_red_green_coordinates(self):
+        receipt = self.receipt()
+        with self.assertRaisesRegex(RuntimeError, "coverage identity"):
+            runner.validate_capture_rollover(receipt, SOURCE, require_hosted_cover=True)
+        receipt["hostedCover"] = {"windowID": 51, "level": 101, "frame": "{{0, 0}, {960, 600}}"}
+        for round_ in receipt["rounds"]:
+            round_["authoredStripeSamplesRGBA"] = [[204,20,31,255],[26,189,38,255]]
+        self.assertEqual(runner.validate_capture_rollover(receipt, SOURCE, require_hosted_cover=True), "PASS")
+        receipt["rounds"][3]["authoredStripeSamplesRGBA"][0] = [26,189,38,255]
+        with self.assertRaisesRegex(RuntimeError, "red/green boundary"):
+            runner.validate_capture_rollover(receipt, SOURCE, require_hosted_cover=True)
+
     def test_pass_cannot_hide_missing_mouse_delivery_original_or_cleanup(self):
         for mutate in (
             lambda r: r.update(sourceCommit="2"*40),
@@ -127,15 +139,29 @@ class OwnedAdditionalModeReceiptTests(unittest.TestCase):
              "originalID": str(runner.uuid.UUID(int=i)),
              "authoredStripeSamplesRGBA": [list(color) for color in colors*2]}
             for i, mode in enumerate(("window", "fullScreen"), 1)
-        ]}
+        ] + [{"mode":"fullScreenDisplay", "status":"NOT_RUN", "reason":"Native Space qualified."}]}
 
     def test_both_actual_modes_and_partial_are_distinct(self):
         receipt = self.receipt()
-        self.assertEqual(runner.validate_owned_modes(receipt, SOURCE), {"window": "PASS", "fullScreen": "PASS"})
+        self.assertEqual(runner.validate_owned_modes(receipt, SOURCE), {"window": "PASS", "fullScreen": "PASS", "fullScreenDisplay": "NOT_RUN"})
         receipt["cases"][1] = {"mode": "fullScreen", "status": "NOT_RUN", "reason": "Opaque full-display coverage unavailable"}
-        self.assertEqual(runner.validate_owned_modes(receipt, SOURCE), {"window": "PASS", "fullScreen": "NOT_RUN"})
+        self.assertEqual(runner.validate_owned_modes(receipt, SOURCE), {"window": "PASS", "fullScreen": "NOT_RUN", "fullScreenDisplay": "NOT_RUN"})
         receipt["cases"][1] = {"mode": "fullScreen", "status": "PARTIAL", "reason": "Exposure permission changed"}
-        self.assertEqual(runner.validate_owned_modes(receipt, SOURCE), {"window": "PASS", "fullScreen": "PARTIAL"})
+        self.assertEqual(runner.validate_owned_modes(receipt, SOURCE), {"window": "PASS", "fullScreen": "PARTIAL", "fullScreenDisplay": "NOT_RUN"})
+
+    def test_display_cover_pass_is_separate_and_requires_exact_owned_identity(self):
+        receipt = self.receipt()
+        cover = dict(receipt["cases"][1], mode="fullScreenDisplay",
+                     hostedCover={"windowID":17,"level":101,"frame":"{{0, 0}, {1280, 800}}"})
+        receipt["cases"][2] = cover
+        with self.assertRaisesRegex(RuntimeError, "fallback"):
+            runner.validate_owned_modes(receipt, SOURCE)
+        receipt["cases"][1] = {"mode":"fullScreen","status":"NOT_RUN","reason":"Unknown surface"}
+        self.assertEqual(runner.validate_owned_modes(receipt, SOURCE), {
+            "window":"PASS","fullScreen":"NOT_RUN","fullScreenDisplay":"PASS"})
+        cover["hostedCover"]["level"] = 102
+        with self.assertRaisesRegex(RuntimeError, "cover identity"):
+            runner.validate_owned_modes(receipt, SOURCE)
 
     def test_missing_mode_wrong_size_wrong_color_and_unwitnessed_input_rejected(self):
         for mutate in (

@@ -544,7 +544,7 @@ jobs:
                   'status': 'NOT_RUN', 'reason': 'No owned rollover receipt; inspect native fullscreen scenario.'}
               if receipt.get('status') == 'PASS':
                   validate = runpy.run_path('scripts/acceptance/experience-v24.py')['validate_capture_rollover']
-                  validate(receipt, os.environ['GITHUB_SHA'])
+                  validate(receipt, os.environ['GITHUB_SHA'], require_hosted_cover=os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted')
           except (OSError, ValueError, TypeError, RuntimeError) as exc:
               receipt = {'status': 'INCOMPLETE', 'reason': str(exc)}
           summary = {'status': receipt.get('status', 'INCOMPLETE'),
@@ -560,7 +560,7 @@ jobs:
               print('Only PASS in the separate receipt qualifies six region crops. '
                     'NOT_RUN/PARTIAL do not qualify; this is not flicker-film evidence.', file=out)
               modes_path = path.with_name('capture-owned-modes.json')
-              print('### Separate hosted Window / Full Screen commits', file=out)
+              print('### Separate hosted Window / Native Fullscreen Space / Ordinary full-display cover commits', file=out)
               if modes_path.is_file():
                   try:
                       modes = json.loads(modes_path.read_text())

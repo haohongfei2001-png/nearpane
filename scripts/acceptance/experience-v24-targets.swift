@@ -14,6 +14,8 @@ import Foundation
     private var hideAfterExit = false
     private var lastScreen: NSScreen?
     private var captureWitness = false
+    private var captureCover: NSPanel?
+    private var captureCoverKind: String?
 
     init(manifest: URL, nonce: String) { self.manifest = manifest; self.nonce = nonce }
 
@@ -98,6 +100,29 @@ import Foundation
             window.contentView = CaptureWitnessView(frame: window.contentView?.bounds ?? .zero)
             window.contentView?.needsDisplay = true
             window.displayIfNeeded()
+        case "capture-region-cover", "capture-display-cover":
+            // This is a disposable hosted fixture only. Do not create a
+            // high-level cover in any user's real Mac session.
+            guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
+                  ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted",
+                  phase == "ordinary", let screen = window.screen else { break }
+            captureCover?.close(); captureCover = nil; captureCoverKind = nil
+            let kind = value["action"] as? String == "capture-display-cover" ? "display" : "region"
+            let frame = kind == "display" ? screen.frame : window.frame
+            let cover = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
+                                backing: .buffered, defer: false)
+            cover.isReleasedWhenClosed = false
+            cover.isOpaque = true; cover.backgroundColor = .black; cover.hasShadow = false
+            cover.alphaValue = 1; cover.ignoresMouseEvents = false
+            cover.isFloatingPanel = true; cover.hidesOnDeactivate = false
+            cover.level = .popUpMenu // Below the real Nearpane selector (102) and controls (103).
+            cover.collectionBehavior = [.ignoresCycle]
+            cover.contentView = CaptureWitnessView(frame: CGRect(origin: .zero, size: frame.size))
+            cover.setFrame(frame, display: true)
+            cover.orderFrontRegardless(); cover.displayIfNeeded()
+            captureCover = cover; captureCoverKind = kind
+        case "capture-cover-close":
+            captureCover?.close(); captureCover = nil; captureCoverKind = nil
         case "finish": NSApp.terminate(nil)
         default: break
         }
@@ -125,7 +150,7 @@ import Foundation
         lastScreen = screen
         let bundle = Bundle.main
         let application = NSRunningApplication.current
-        let value: [String: Any] = ["schema": 2, "nonce": nonce, "pid": getpid(),
+        var value: [String: Any] = ["schema": 2, "nonce": nonce, "pid": getpid(),
             "bundleIdentifier": bundle.bundleIdentifier ?? "absent",
             "runningApplicationBundleIdentifier": application.bundleIdentifier ?? "absent",
             "bundleIsApplication": bundle.bundleURL.pathExtension == "app" &&
@@ -139,6 +164,13 @@ import Foundation
             "displayID": number.uint32Value, "displayUUID": CFUUIDCreateString(nil, uuid) as String,
             "frame": [window.frame.minX, window.frame.minY, window.frame.width, window.frame.height],
             "source": "Owned NSWindow / real AppKit toggleFullScreen / delegate completion"]
+        if let cover = captureCover, let kind = captureCoverKind {
+            value["captureCover"] = ["kind": kind, "windowID": cover.windowNumber, "visible": cover.isVisible,
+                "opaque": cover.isOpaque && cover.contentView?.isOpaque == true && cover.alphaValue == 1 &&
+                    !cover.hasShadow && !cover.styleMask.contains(.titled),
+                "level": cover.level.rawValue,
+                "frame": [cover.frame.minX, cover.frame.minY, cover.frame.width, cover.frame.height]]
+        }
         if let data = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: manifest, options: .atomic)
         }

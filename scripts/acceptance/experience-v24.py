@@ -69,7 +69,7 @@ def validate_target_identity(value, token, revision, pid):
             raise RuntimeError("Independent target identity mismatch: " + key)
 
 
-def validate_capture_rollover(receipt, revision):
+def validate_capture_rollover(receipt, revision, require_hosted_cover=False):
     """Only a complete, source-bound native receipt qualifies the six captures."""
     status = receipt.get("status")
     if status not in ("PASS", "NOT_RUN", "PARTIAL"):
@@ -87,6 +87,11 @@ def validate_capture_rollover(receipt, revision):
     need(receipt.get("postedEvents") == 24, "four native events per round")
     need(receipt.get("distinctOriginals") == 6 and receipt.get("activeAfterX") is False,
          "six originals and inactive selector after X")
+    cover = receipt.get("hostedCover")
+    if require_hosted_cover or cover is not None:
+        need(isinstance(cover, dict) and isinstance(cover.get("windowID"), int) and cover["windowID"] > 0
+             and cover.get("level") == 101 and isinstance(cover.get("frame"), str) and cover["frame"],
+             "hosted opaque coverage identity")
     ids = []
     expected_types = [1, 6, 6, 2]  # left mouse down, drag twice, up.
     for index, shot in enumerate(rounds, 1):
@@ -114,8 +119,19 @@ def validate_capture_rollover(receipt, revision):
              f"round {index} original dimensions/hash and ordering")
         need([str(i).lower() for i in shot.get("visibleIDs", [])] == ids[-4:],
              f"round {index} retained tray order")
+        if require_hosted_cover or cover is not None:
+            need(stripe_samples_match(shot.get("authoredStripeSamplesRGBA"), [[204, 20, 31], [26, 189, 38]]),
+                 f"round {index} authored red/green boundary at capture coordinates")
     need(len(set(ids)) == 6, "distinct original identities")
     return "PASS"
+
+
+def stripe_samples_match(samples, colors):
+    return isinstance(samples, list) and len(samples) == len(colors) and all(
+        isinstance(sample, list) and len(sample) == 4
+        and all(isinstance(x, int) and 0 <= x <= 255 for x in sample)
+        and sample[3] >= 245 and all(abs(x-y) <= 30 for x,y in zip(sample[:3], expected))
+        for sample, expected in zip(samples, colors))
 
 
 def validate_owned_modes(receipt, revision):
@@ -123,8 +139,8 @@ def validate_owned_modes(receipt, revision):
     if receipt.get("sourceCommit") != revision:
         raise RuntimeError("Owned capture modes source revision mismatch")
     cases = receipt.get("cases", [])
-    if not isinstance(cases, list) or [c.get("mode") for c in cases] != ["window", "fullScreen"]:
-        raise RuntimeError("Owned capture modes require both ordered case results")
+    if not isinstance(cases, list) or [c.get("mode") for c in cases] != ["window", "fullScreen", "fullScreenDisplay"]:
+        raise RuntimeError("Owned capture modes require separate window, native-Space and display-cover case results")
     for case in cases:
         mode, status = case["mode"], case.get("status")
         if status in ("NOT_RUN", "PARTIAL"):
@@ -152,12 +168,15 @@ def validate_owned_modes(receipt, revision):
             raise RuntimeError(mode + ": invalid original identity") from None
         samples = case.get("authoredStripeSamplesRGBA")
         colors = [[204, 20, 31], [26, 189, 38], [31, 61, 214], [212, 184, 20]] * 2
-        if not isinstance(samples, list) or len(samples) != 8 or any(
-                not isinstance(sample, list) or len(sample) != 4
-                or any(not isinstance(x, int) or not 0 <= x <= 255 for x in sample)
-                or sample[3] < 245 or any(abs(x-y) > 30 for x,y in zip(sample[:3], expected))
-                for sample, expected in zip(samples, colors)):
+        if not stripe_samples_match(samples, colors):
             raise RuntimeError(mode + ": authored positional stripe evidence missing/wrong")
+        if mode == "fullScreenDisplay":
+            cover = case.get("hostedCover")
+            if (not isinstance(cover, dict) or cover.get("windowID") != case["targetWindowID"]
+                    or cover.get("level") != 101 or not isinstance(cover.get("frame"), str) or not cover["frame"]):
+                raise RuntimeError(mode + ": opaque full-display cover identity missing")
+            if cases[1].get("status") != "NOT_RUN":
+                raise RuntimeError(mode + ": fallback may not substitute for a genuine native-Space result")
     return {case["mode"]: case["status"] for case in cases}
 
 
@@ -281,7 +300,7 @@ def main():
         print(json.dumps({"captureRollover": rollover.get("status"), "reason": rollover.get("reason"),
                           "postedRegionEvents": rollover.get("postedEvents", 0), "rounds": len(rollover.get("rounds", []))}))
         try:
-            validate_capture_rollover(rollover, revision)
+            validate_capture_rollover(rollover, revision, require_hosted_cover=owned_modes)
         except RuntimeError as exc:
             print(str(exc), file=sys.stderr)
             return 3
@@ -292,7 +311,7 @@ def main():
                 "sourceCommit": revision,
                 "cases": [{"mode": mode, "status": "NOT_RUN",
                            "reason": "Whole-window/display commits require a disposable GitHub-hosted runner."}
-                          for mode in ("window", "fullScreen")]
+                          for mode in ("window", "fullScreen", "fullScreenDisplay")]
             }, indent=2) + "\n")
         try:
             modes = json.loads(owned_path.read_text())
