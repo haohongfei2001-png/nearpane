@@ -3,7 +3,30 @@ import Foundation
 import Testing
 import RiftletCore
 import RiftletAdapters
+@testable import RiftletCapture
 @testable import NearpaneTray
+
+private actor SuspendedRestoreLocation: CaptureLocationProviding {
+    let directory: URL
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var released = false
+    private(set) var waiting = false
+    init(_ directory: URL) { self.directory = directory }
+    func currentDirectory() async throws -> URL {
+        if !released {
+            waiting = true
+            await withCheckedContinuation { continuation = $0 }
+        }
+        return directory
+    }
+    func release() {
+        released = true
+        continuation?.resume()
+        continuation = nil
+    }
+    func start(onChange: @escaping @Sendable () async -> Void) async throws {}
+    func stop() async {}
+}
 
 @MainActor private final class PreparationReceiver: WebClickTargetPinning {
     private(set) var preparations = 0
@@ -22,6 +45,87 @@ import RiftletAdapters
 
 @MainActor @Suite(.serialized)
 struct TrayAttachmentPreparationTests {
+    @Test func disablingDuringSavedFolderRestoreCannotLeakAnActivationObserverIntoTheNextConnection() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-restore-observer-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = root.appendingPathComponent("library")
+        let source = root.appendingPathComponent("screenshots")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        let store = try QueueStore(databaseURL: library.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        try await store.setCapturePaused(false)
+        try CaptureFolderConsent(selected: source).save(in: library)
+        let consentURL = CaptureFolderConsent.location(in: library)
+        let originalConsent = try Data(contentsOf: consentURL)
+        let location = SuspendedRestoreLocation(source)
+        let notifications = NotificationCenter()
+        let receiver = PreparationReceiver()
+        var checks = 0
+        var opens = 0
+        let tray = TrayModule(productAttachments: true, activationNotifications: notifications) { changed, report in
+            opens += 1
+            let opened = TrayOwner(store: store, root: library, adapter: UnavailableAdapter(), policy: .init(),
+                captureEntry: true, pin: { throw CancellationError() }, permission: { ask, _ in
+                    #expect(!ask)
+                    checks += 1
+                    return .granted
+                }, notify: changed, report: report)
+            // Exercise the still-supported preflight path without a browser,
+            // TCC access or real attachment. Ordinary native clicks keep their
+            // separate no-preflight behavior in the existing tests.
+            opened.webAdapter = WebAttachmentAdapter(mediaDirectory: library.appendingPathComponent("media"),
+                executor: receiver, program: .init(sourceID: "restore-observer", functionSource: "function(){}"),
+                mode: .syntheticDevelopment)
+            return opened
+        }
+        tray.captureLocation = { location }
+        try tray.start()
+        let deadline = ContinuousClock.now + .seconds(3)
+        while !(await location.waiting), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let entered = await location.waiting
+        if !entered {
+            tray.stop()
+            await location.release()
+            await tray.finishStopping()
+        }
+        try #require(entered)
+        // Stop precisely between admitting the saved folder and returning to
+        // openConnection. With the old implementation the late continuation
+        // subscribed after disconnect had already removed its observer.
+        let firstChecks = checks // The initial warehouse refresh may prepare before folder restoration.
+        tray.stop()
+        await location.release()
+        await tray.finishStopping()
+        #expect(!tray.active && !tray.connected && !tray.collectionEnabled && checks == firstChecks)
+        #expect(try Data(contentsOf: consentURL) == originalConsent)
+
+        try tray.start()
+        let restarted = ContinuousClock.now + .seconds(3)
+        while (!tray.collectionEnabled || checks == firstChecks), ContinuousClock.now < restarted {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let ready = tray.active && tray.connected && tray.collectionEnabled && opens == 2 && checks > firstChecks
+        if !ready { tray.stop(); await tray.finishStopping() }
+        try #require(ready)
+        // Drain initial preparation before posting exactly one isolated event.
+        try await Task.sleep(for: .milliseconds(80))
+        let before = checks
+        notifications.post(name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        let delivered = ContinuousClock.now + .seconds(3)
+        while checks == before, ContinuousClock.now < delivered {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(checks == before + 1, "Only the current connection owns a browser activation")
+        #expect(try Data(contentsOf: consentURL) == originalConsent)
+        tray.stop(); await tray.finishStopping()
+        let stoppedChecks = checks
+        notifications.post(name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(checks == stoppedChecks && !tray.active && !tray.collectionEnabled)
+    }
+
     @Test(arguments: [AutomationPermissionState.granted, .denied])
     func anOlderPermissionReplyCannotRetireTheNewlyPreparedDraft(oldReply: AutomationPermissionState) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-preparation-" + UUID().uuidString)
