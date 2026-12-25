@@ -75,6 +75,9 @@ const active = () => popup || root
 let voiceEpoch = 0, micAllowed = false, asking = false
 const interruptions = new Set()
 let pendingShow, returnConversation
+// Bind each native edit menu to the current visible document. Hiding or
+// navigating invalidates it even if the same URL and renderer return.
+let editRevision = 0
 // A destroyed microphone document must never be reused. Recreate only the
 // conversation location, not its session cookies, form data or media grant.
 function restoreConversation() {
@@ -83,9 +86,13 @@ function restoreConversation() {
   createPage()
   loadHome(destination)
 }
+function isActivePage(wc) {
+  const page = active()
+  return !quitting && !interruptions.size && page && page.painted && !page.paintingError &&
+    page.webContents === wc && !wc.isDestroyed() && panel.isVisible()
+}
 function isActiveChat(wc) {
-  return !quitting && !interruptions.size && root && active() === root && root.painted && !root.login &&
-    !root.paintingError && root.webContents === wc && !wc.isDestroyed() && panel.isVisible()
+  return root && active() === root && !root.login && isActivePage(wc)
 }
 async function approveVoice() {
   const answer = await dialog.showMessageBox(panel, {
@@ -150,6 +157,7 @@ async function checkpoint() {
 }
 function concealed(hiding = false) {
   actionIdentity = undefined
+  editRevision++
   setPlaybackMuted(true)
   // Only the local status strip can be discarded on collapse. Keep the
   // existing grace period for quick switches, including during sign-in.
@@ -388,6 +396,7 @@ function resumeOpener(pending) {
 function dismissChild(child) {
   if (quitting || !child || child !== popup) return
   popup = undefined
+  editRevision++
   child.clearDelay()
   resumeOpener(false)
   if (!panel || panel.isDestroyed()) return
@@ -489,12 +498,15 @@ function notify(text) {
   message = text
   render()
 }
-// Edit only in the active conversation. The renderer performs the command
-// itself; the host never reads the selection or the system clipboard.
+// Normal native editing applies to both the conversation and the currently
+// displayed trusted login provider. No host clipboard or field data is read.
 function editMenu(wc, { isEditable, editFlags = {}, frameURL }) {
-  const current = () => isActiveChat(wc) && wc.focusedFrame === wc.mainFrame &&
-    wc.getURL() === frameURL && trusted(frameURL) && new URL(frameURL).origin === new URL(home).origin
-  if (!current()) return
+  if (!isActivePage(wc)) return
+  const page = active(), revision = editRevision, frame = wc.mainFrame
+  const current = () => isActivePage(wc) && active() === page && editRevision === revision &&
+    wc.focusedFrame === frame && wc.mainFrame === frame &&
+    wc.getURL() === frameURL && trusted(frameURL)
+  if (!frame || !current()) return
   const items = []
   for (const [id, label] of [['undo','撤销'], ['redo','重做'], ['cut','剪切'],
     ['copy','复制'], ['paste','粘贴'], ['selectAll','全选']]) {
@@ -520,8 +532,8 @@ function createPage(options = {}, child = false) {
     page.setBorderRadius(24)
     page.setBackgroundColor('#00000000')
   }
+  if (inBoard) wc.on('context-menu', (_, params) => editMenu(wc, params)?.popup({ window: panel }))
   if (inBoard && !child) {
-    wc.on('context-menu', (_, params) => editMenu(wc, params)?.popup({ window: panel }))
     // Visual zoom pans inside the same board without changing the layout
     // viewport or persisting a larger origin-wide text zoom.
     wc.on('did-finish-load', () => {
@@ -537,6 +549,7 @@ function createPage(options = {}, child = false) {
   page.setVisible(false)
   if (child) {
     popup = page
+    editRevision++
     resumeOpener(true)
     root.setVisible(false)
     wc.once('destroyed', () => dismissChild(page))
@@ -569,6 +582,7 @@ function createPage(options = {}, child = false) {
   }
   function started() {
     ++documentID
+    editRevision++
     if (page === root) voiceEpoch++
     clearDelay()
     if (page.paintingError) {
@@ -587,6 +601,7 @@ function createPage(options = {}, child = false) {
     }, 4000)
   }
   function committed(url, sameDocument = false) {
+    if (sameDocument) editRevision++
     if (page === root && !sameDocument) revokeVoice()
     if (child && url === 'about:blank') {
       page.painted = false
