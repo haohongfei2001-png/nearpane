@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 345a5cf7295d8b9c8da17be2e870f2d235bfd315
+          ref: c280a5c36c8f7db714eaa34e2c8e8aadb1d13edd
           persist-credentials: false
       - name: Verify isolated exact source and negative controls
         env:
@@ -20,8 +20,8 @@ jobs:
         run: |
           set -eo pipefail
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
-          test "$(git rev-parse HEAD)" = "345a5cf7295d8b9c8da17be2e870f2d235bfd315"
-          test "$(git hash-object Sources/NearpaneHost/ExperienceV24Acceptance.swift)" = "95fb1e6b7c9997013a61db1a5471c68931be4202"
+          test "$(git rev-parse HEAD)" = "c280a5c36c8f7db714eaa34e2c8e8aadb1d13edd"
+          test "$(git hash-object Sources/NearpaneHost/ExperienceV24Acceptance.swift)" = "a39eaae9cc922680eda87dd9a99a3fca472e629b"
           test "$(git hash-object scripts/acceptance/experience-v24.py)" = "df65120a7254768840d56543b3d6cc8f436d47cb"
           test "$(git hash-object scripts/acceptance/test-capture-continuity-receipt.py)" = "f8f5110794167640053069ca3c5b81795e637a4d"
           mkdir -p build/isolated-selector
@@ -39,7 +39,7 @@ jobs:
             .build/update-runtime
             .build/window-engine
             .build/helper-runtime
-          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-345a5cf7295d8b9c8da17be2e870f2d235bfd315
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-c280a5c36c8f7db714eaa34e2c8e8aadb1d13edd
           restore-keys: |
             stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-
