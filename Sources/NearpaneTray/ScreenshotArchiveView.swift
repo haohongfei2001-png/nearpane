@@ -18,7 +18,12 @@ private extension View {
 /// Identifiers and scroll anchors survive closing and reopening the archive.
 @MainActor @Observable public final class ScreenshotArchiveNavigationState {
     public var selectedID: UUID? {
-        didSet { if selectedID != oldValue { deletionFailures.removeAll() } }
+        didSet {
+            if selectedID != oldValue {
+                deletionFailures.removeAll()
+                if selectedID != nil { clearReturnedDetailProtection() }
+            }
+        }
     }
     // Retry scope lives as long as the selection. Recreating the archive
     // must never turn a retry into a deletion of unrelated selected rows.
@@ -46,6 +51,7 @@ private extension View {
     }
 
     func forget(_ id: UUID) {
+        if returnedDetailAnchor == id { clearReturnedDetailProtection() }
         parked.remove(id)
         selection.ids.remove(id)
         if selection.anchor == id { selection.anchor = nil }
@@ -56,6 +62,7 @@ private extension View {
             // A different query owns a different result set, even when the
             // user rapidly returns to a previous string before rendering.
             if oldValue.isEmpty { unfiltered = (scrollID, atNewest, loadedCount, throughSequence) }
+            clearReturnedDetailProtection()
             parked.formUnion(selection.ids)
             queryGeneration = UUID()
             deletionFailures.removeAll()
@@ -82,11 +89,47 @@ private extension View {
     var selecting = false
     var dragging = false
     var atNewest = true
+    private(set) var returnedDetailAnchor: UUID?
+    private var returnScrollInteraction = false
+
+    // Returning from detail must first reveal the same image, not turn
+    // the temporarily pinned history ceiling into an automatic newest jump.
+    func returnFromDetail(_ id: UUID, arrivalsMayBePending: Bool) {
+        guard selectedID == id else { return }
+        if arrivalsMayBePending {
+            returnedDetailAnchor = id
+            returnScrollInteraction = false
+            scrollID = id
+        }
+        selectedID = nil
+        if !selecting { selection = .init() }
+    }
+
+    func clearReturnedDetailProtection() {
+        guard returnedDetailAnchor != nil || returnScrollInteraction else { return }
+        returnedDetailAnchor = nil
+        returnScrollInteraction = false
+    }
+
+    func archiveScrollInteracting() {
+        guard returnedDetailAnchor != nil else { return }
+        // If already below top, a real scroll can resume the ordinary policy
+        // safely. At top, wait for actual motion away from it instead of
+        // jumping newest just because the user starts scrolling downward.
+        if atNewest { returnScrollInteraction = true }
+        else { clearReturnedDetailProtection() }
+    }
+
+    func archiveTopChanged(_ newest: Bool) {
+        atNewest = newest
+        if !newest && returnScrollInteraction { clearReturnedDetailProtection() }
+    }
 
     // A first-row ID can change when the grid reflows. Follow arrivals only
     // at the physical top, and never change what an active operation means.
     var followsArrivals: Bool {
-        atNewest && !dragging && !selecting && selection.ids.isEmpty && selectedID == nil
+        atNewest && !dragging && !selecting && selection.ids.isEmpty && selectedID == nil &&
+            returnedDetailAnchor == nil
     }
     public init() {}
 }
@@ -192,6 +235,7 @@ struct ScreenshotArchiveGridSnapshot {
     @ViewState private var requestedNewest = false
     @ViewState private var gridPosition = ScrollPosition()
     @ViewState private var loadedGeneration: UUID?
+    @ViewState private var loadedArchiveRevision: UInt64?
     @ViewState private var loadingMore = false
     @ViewState private var failedGeneration: UUID?
     @ViewState private var retry = 0
@@ -479,6 +523,7 @@ struct ScreenshotArchiveGridSnapshot {
         let token = UUID()
         let generation = navigation.queryGeneration
         let query = navigation.query
+        let sourceRevision = module.archiveRevision
         readToken = token
         failedGeneration = nil
         do {
@@ -527,7 +572,14 @@ struct ScreenshotArchiveGridSnapshot {
                 if let last {
                     if hasOlder != last.hasOlder { hasOlder = last.hasOlder }
                     if hasNewCaptures != last.hasNewCaptures { hasNewCaptures = last.hasNewCaptures }
+                    // A pending read can be unrelated to new captures. A
+                    // coherent no-arrival result must not leave the latest
+                    // archive pinned solely because the user returned.
+                    if !last.hasNewCaptures && sourceRevision == module.archiveRevision {
+                        navigation.clearReturnedDetailProtection()
+                    }
                 }
+                loadedArchiveRevision = sourceRevision
                 return
             }
             if explicit || (!pinned && entries.first?.id != refreshed.first?.id) {
@@ -555,8 +607,12 @@ struct ScreenshotArchiveGridSnapshot {
             navigation.reconcile(Set(refreshed.map(\.id)), hasOlder: last?.hasOlder ?? false)
             hasOlder = last?.hasOlder ?? false
             hasNewCaptures = last?.hasNewCaptures ?? false
+            if explicit || (last?.hasNewCaptures == false && sourceRevision == module.archiveRevision) {
+                navigation.clearReturnedDetailProtection()
+            }
             failedGeneration = nil
             loadedGeneration = generation
+            loadedArchiveRevision = sourceRevision
             await refreshDetail()
         } catch {
             if !Task.isCancelled && readToken == token && generation == navigation.queryGeneration {
@@ -680,7 +736,10 @@ struct ScreenshotArchiveGridSnapshot {
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.contentOffset.y <= geometry.contentInsets.top + 1
         } action: { _, atNewest in
-            if layout.showsLibrary { navigation.atNewest = atNewest }
+            if layout.showsLibrary { navigation.archiveTopChanged(atNewest) }
+        }
+        .onScrollPhaseChange { _, phase in
+            if layout.showsLibrary && phase == .interacting { navigation.archiveScrollInteracting() }
         }
         .accessibilityIdentifier("screenshot-archive-grid")
         .onChange(of: presentation, initial: true) { previous, current in
@@ -839,8 +898,8 @@ struct ScreenshotArchiveGridSnapshot {
             Button {
                 guard !confirmingDelete else { cancelDelete(); return }
                 guard navigation.selectedID == entry.id else { return }
-                navigation.selectedID = nil
-                if !navigation.selecting { navigation.selection = .init() }
+                navigation.returnFromDetail(entry.id, arrivalsMayBePending:
+                    hasNewCaptures || loadedArchiveRevision != module.archiveRevision)
             } label: {
                 Label("返回截图仓库", systemImage: "chevron.left").archiveGlyph()
             }

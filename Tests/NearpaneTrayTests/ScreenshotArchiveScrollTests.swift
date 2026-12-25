@@ -472,6 +472,151 @@ struct ScreenshotArchiveScrollTests {
         #expect(navigation.query == "arrival-28.png" && tile(other) == nil)
     }
 
+    @Test func returningDetailProtectionIsScopedToActualHistoryIntent() {
+        let navigation = ScreenshotArchiveNavigationState()
+        let id = UUID(), other = UUID()
+        func returned(_ pending: Bool = true) {
+            navigation.archiveTopChanged(true)
+            navigation.selectedID = id
+            navigation.selection.ids = [id]
+            navigation.returnFromDetail(id, arrivalsMayBePending: pending)
+        }
+        returned()
+        #expect(navigation.selectedID == nil && navigation.selection.ids.isEmpty)
+        #expect(navigation.returnedDetailAnchor == id && navigation.scrollID == id && !navigation.followsArrivals)
+        // A resize/reflow may report top without a real user scroll.
+        navigation.archiveTopChanged(true)
+        #expect(navigation.returnedDetailAnchor == id && !navigation.followsArrivals)
+        // A gesture starting at top must not trigger a newest jump before
+        // the user actually scrolls down.
+        navigation.archiveScrollInteracting()
+        #expect(navigation.returnedDetailAnchor == id)
+        navigation.archiveTopChanged(false)
+        #expect(navigation.returnedDetailAnchor == nil && !navigation.followsArrivals)
+        navigation.archiveTopChanged(true)
+        #expect(navigation.followsArrivals)
+
+        returned()
+        navigation.archiveTopChanged(false)
+        #expect(navigation.returnedDetailAnchor == id)
+        navigation.archiveScrollInteracting()
+        navigation.archiveTopChanged(true)
+        #expect(navigation.followsArrivals)
+        returned()
+        navigation.query = "different"
+        #expect(navigation.returnedDetailAnchor == nil)
+        returned()
+        navigation.forget(id)
+        #expect(navigation.returnedDetailAnchor == nil && navigation.followsArrivals)
+        returned()
+        navigation.selectedID = other
+        #expect(navigation.returnedDetailAnchor == nil && !navigation.followsArrivals)
+        returned(false)
+        #expect(navigation.returnedDetailAnchor == nil && navigation.followsArrivals)
+    }
+
+    @Test(arguments: [CGFloat(680), CGFloat(920)])
+    func returningFromNewestDetailDuringBurstKeepsTheSameImageUntilReveal(width: CGFloat) async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-archive-return-burst-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let now = Calendar.current.startOfDay(for: Date()).addingTimeInterval(3600)
+        func capture(_ index: Int) async throws -> AssetRecord { try await self.capture(index, at: now, in: store) }
+        _ = try await capture(1)
+        let viewed = try await capture(2)
+        let module = TrayModule { changed, report in
+            TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        try module.start(); await module.connect()
+        let navigation = ScreenshotArchiveNavigationState()
+        let window = NSPanel(contentRect: CGRect(x: 0, y: 0, width: width, height: 450),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false; window.hidesOnDeactivate = false
+        let hosting = NSHostingView(rootView: ScreenshotArchiveView(module: module, navigation: navigation)
+            .frame(width: width, height: 450).environment(\.accessibilityEnabled, true)
+            .transaction { $0.disablesAnimations = true })
+        hosting.sizingOptions = []; hosting.frame = CGRect(x: 0, y: 0, width: width, height: 450)
+        window.contentView = hosting; window.center(); window.orderFront(nil)
+        defer { window.orderOut(nil); window.close(); module.stop() }
+        let pending = "screenshot-archive-new-captures"
+        func tile(_ row: AssetRecord) -> NSObject? { node("archive-capture-" + row.id.uuidString, in: window) }
+        func visible(_ row: AssetRecord) -> Bool {
+            hosting.layoutSubtreeIfNeeded()
+            guard let item = tile(row), let scroll = nativeViews(hosting).compactMap({ $0 as? NSScrollView }).first else { return false }
+            let clip = window.convertToScreen(scroll.contentView.convert(scroll.contentView.bounds, to: nil))
+            let rect = frame(item)
+            return rect.width > 0 && rect.height > 0 && clip.insetBy(dx: -1, dy: -1).contains(rect)
+        }
+        func diagnostics() -> String {
+            let clip = nativeViews(hosting).compactMap { $0 as? NSScrollView }.first?.contentView.bounds
+            return "ceiling=\(String(describing: navigation.throughSequence)), newest=\(navigation.atNewest), "
+                + "pin=\(String(describing: navigation.returnedDetailAnchor)), "
+                + "selected=\(String(describing: navigation.selectedID)), clip=\(String(describing: clip))"
+        }
+        try await until("initial newest screenshot visible", diagnostics: diagnostics) {
+            navigation.atNewest && visible(viewed)
+        }
+        let ceiling = try #require(navigation.throughSequence)
+        #expect(press(try #require(tile(viewed))))
+        try await until("newest detail is shown", diagnostics: diagnostics) {
+            navigation.selectedID == viewed.id && node("screenshot-library-back", in: window) != nil
+        }
+        // Enough actual stored arrivals to push the previous first row well
+        // outside either the compact or wider grid's initial viewport.
+        for index in 3...31 { _ = try await capture(index) }
+        let latest = try await capture(32)
+        await module.refresh()
+        try await until("burst is pending while reading the same detail", diagnostics: diagnostics) {
+            navigation.selectedID == viewed.id && node(pending, in: window) != nil
+        }
+        #expect(navigation.throughSequence == ceiling)
+        #expect(press(try #require(node("screenshot-library-back", in: window))))
+        try await until("return reveals that exact former first image", diagnostics: diagnostics) {
+            navigation.selectedID == nil && navigation.returnedDetailAnchor == viewed.id && visible(viewed)
+        }
+        await module.refresh()
+        try await Task.sleep(for: .milliseconds(160))
+        #expect(navigation.throughSequence == ceiling && !navigation.followsArrivals)
+        #expect(visible(viewed) && tile(latest) == nil)
+        #expect(press(try #require(node(pending, in: window))))
+        try await until("explicitly viewing new captures restores live newest", diagnostics: diagnostics) {
+            navigation.returnedDetailAnchor == nil && navigation.atNewest && visible(latest)
+        }
+        let further = try await capture(33)
+        await module.refresh()
+        try await until("ordinary newest follows again without a click", diagnostics: diagnostics) { visible(further) }
+
+        // The same returned-detail policy also releases on real user scroll
+        // away from and back to the top. Exercise native wheel delivery once;
+        // the other width already verifies explicit reveal and automatic follow.
+        if width >= 900 {
+            #expect(press(try #require(tile(further))))
+            try await until("another newest detail is visible", diagnostics: diagnostics) {
+                navigation.selectedID == further.id && node("screenshot-library-back", in: window) != nil
+            }
+            for index in 34...52 { _ = try await capture(index) }
+            let later = try await capture(53)
+            await module.refresh()
+            try await until("another burst remains pending", diagnostics: diagnostics) { node(pending, in: window) != nil }
+            #expect(press(try #require(node("screenshot-library-back", in: window))))
+            try await until("second detail return keeps the prior image", diagnostics: diagnostics) {
+                navigation.returnedDetailAnchor == further.id && visible(further)
+            }
+            let scroll = try #require(nativeViews(hosting).compactMap { $0 as? NSScrollView }.first)
+            try await scrollVertically(scroll, in: window, pixels: -120)
+            try await until("real downward scroll retires return-only protection", diagnostics: diagnostics) {
+                !navigation.atNewest && navigation.returnedDetailAnchor == nil
+            }
+            try await scrollVertically(scroll, in: window, pixels: 600)
+            try await until("real return to top follows pending arrivals", diagnostics: diagnostics) {
+                navigation.atNewest && navigation.followsArrivals && visible(later)
+            }
+        }
+        module.stop(); await module.finishStopping()
+    }
+
     @Test(arguments: [CGFloat(680), CGFloat(920)])
     func selectedImageStaysVisibleThroughDetailReflowAndSettingsReturn(width: CGFloat) async throws {
         _ = NSApplication.shared
