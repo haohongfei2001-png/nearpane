@@ -35,6 +35,11 @@ on:
         type: choice
         options: [pinyin, recovery, overview, dot-offline]
         default: pinyin
+      capture_rollover:
+        description: "Exercise six real owned-region gestures and tray rollover once in the existing native candidate run"
+        type: boolean
+        required: false
+        default: true
 permissions:
   contents: read
 concurrency:
@@ -519,10 +524,42 @@ jobs:
         id: fullscreen_native
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         timeout-minutes: 10
+        env:
+          CAPTURE_ROLLOVER: ${{ inputs.capture_rollover }}
         run: |
           # This fixture uses linked screenshot/music domains and the real native
           # fullscreen reader. It does not claim signed module-install validation.
-          python3 -B scripts/acceptance/experience-v24.py build/debug/Nearpane.app --empty-desktop --output build/stable-development/fullscreen-native
+          args=(--empty-desktop)
+          if [[ "$CAPTURE_ROLLOVER" == "true" ]]; then args+=(--capture-rollover); fi
+          python3 -B scripts/acceptance/experience-v24.py build/debug/Nearpane.app "${args[@]}" --output build/stable-development/fullscreen-native
+      - name: Report actual owned screenshot rollover qualification
+        if: ${{ !cancelled() && inputs.capture_rollover }}
+        run: |
+          python3 -B - <<'PY'
+          import json, os, runpy
+          from pathlib import Path
+          path = Path('build/stable-development/fullscreen-native/capture-rollover.json')
+          try:
+              receipt = json.loads(path.read_text()) if path.is_file() else {
+                  'status': 'NOT_RUN', 'reason': 'No owned rollover receipt; inspect native fullscreen scenario.'}
+              if receipt.get('status') == 'PASS':
+                  validate = runpy.run_path('scripts/acceptance/experience-v24.py')['validate_capture_rollover']
+                  validate(receipt, os.environ['GITHUB_SHA'])
+          except (OSError, ValueError, TypeError, RuntimeError) as exc:
+              receipt = {'status': 'INCOMPLETE', 'reason': str(exc)}
+          summary = {'status': receipt.get('status', 'INCOMPLETE'),
+                     'reason': receipt.get('reason', ''),
+                     'postedEvents': receipt.get('postedEvents', 0),
+                     'recordedRounds': len(receipt.get('rounds', [])),
+                     'distinctOriginals': receipt.get('distinctOriginals'),
+                     'scope': receipt.get('scope', 'No capture evidence')}
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
+              print('### Nearpane owned Region screenshot qualification', file=out)
+              print('Status: ' + str(summary['status']), file=out)
+              print('```json\n' + json.dumps(summary, indent=2) + '\n```', file=out)
+              print('Only PASS in the separate receipt qualifies six region crops. '
+                    'NOT_RUN/PARTIAL do not qualify; this is not window/full-screen commits or flicker-film evidence.', file=out)
+          PY
       - name: Preserve the failed native fullscreen state immediately
         if: ${{ !cancelled() && steps.fullscreen_native.outcome == 'failure' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -606,13 +643,6 @@ jobs:
                   '--engineering-candidate', '--temporarily-hide-other-apps', '--fullscreen-quit', route,
                   '--output', 'build/stable-development/fullscreen-recovery/' + route], check=True)
           PY
-      - name: Observe native Screenshot controls after all desktop scenarios
-        if: ${{ !cancelled() && (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow') }}
-        timeout-minutes: 3
-        # Capability observation, not product acceptance. Run last because
-        # system-owned selector UI may outlive its CLI process; never let a
-        # later GUI fixture click through a residual system selection session.
-        run: python3 -B scripts/acceptance/native-screenshot-controls.py --output build/stable-development/native-screenshot-controls
       - name: Check developer tooling and offline Chromium policy
         if: ${{ !cancelled() && env.STABLE_FULL_CHECKS == 'true' }}
         run: |
@@ -651,6 +681,13 @@ jobs:
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
               print("Four follow-ups passed (signed fixtures, offline upgrade, first switch and fullscreen controls).", file=out)
           PY
+      - name: Observe native Screenshot controls after all desktop scenarios
+        if: ${{ !cancelled() && (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow') }}
+        timeout-minutes: 3
+        # Capability observation, not product acceptance. Run last because
+        # system-owned selector UI may outlive its CLI process; never let a
+        # later GUI fixture click through a residual system selection session.
+        run: python3 -B scripts/acceptance/native-screenshot-controls.py --output build/stable-development/native-screenshot-controls
       - name: Preserve scoped diagnostics and development candidate
         id: package
         if: always()
