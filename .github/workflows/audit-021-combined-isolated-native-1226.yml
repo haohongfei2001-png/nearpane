@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: a6a3bb6579df76a55665378d20b522c98bcd6b1d
+          ref: e770339cc44d120ea27637f9583fa61836232302
           persist-credentials: false
       - name: Verify isolated exact source and negative controls
         env:
@@ -20,11 +20,12 @@ jobs:
         run: |
           set -eo pipefail
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
-          test "$(git rev-parse HEAD)" = "a6a3bb6579df76a55665378d20b522c98bcd6b1d"
-          test "$(git hash-object Sources/NearpaneHost/ExperienceV24Acceptance.swift)" = "a39eaae9cc922680eda87dd9a99a3fca472e629b"
-          test "$(git hash-object scripts/acceptance/experience-v24.py)" = "df65120a7254768840d56543b3d6cc8f436d47cb"
-          test "$(git hash-object scripts/acceptance/test-capture-continuity-receipt.py)" = "f8f5110794167640053069ca3c5b81795e637a4d"
-          test "$(git hash-object Sources/NearpaneHost/SettingsModuleLifecycleAcceptance.swift)" = "1d265f7ddc61132c5122b96c27af4ecbd37b82cf"
+          test "$(git rev-parse HEAD)" = "e770339cc44d120ea27637f9583fa61836232302"
+          test "$(git hash-object Sources/NearpaneHost/ExperienceV24Acceptance.swift)" = "13b9d69ea3051aacb362f623f33718cddedb6df8"
+          test "$(git hash-object scripts/acceptance/experience-v24.py)" = "096d23bbbd161a1e29ee11b280af47889bbc3ac7"
+          test "$(git hash-object scripts/acceptance/test-capture-continuity-receipt.py)" = "87098b033641985b0e730f12a8209d53bb96998d"
+          test "$(git hash-object Sources/NearpaneHost/SettingsModuleLifecycleAcceptance.swift)" = "628a3f35eaf88693dea466dafb65c3456dd79680"
+          test "$(git hash-object scripts/acceptance/stable-settings/run.py)" = "6bcc1c4cdb3737d5ced7fe0013d88341f4a11dbf"
           mkdir -p build/isolated-selector
           git rev-parse HEAD | tee build/isolated-selector/source.txt
           sw_vers | tee build/isolated-selector/macos.txt
@@ -40,7 +41,7 @@ jobs:
             .build/update-runtime
             .build/window-engine
             .build/helper-runtime
-          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-a6a3bb6579df76a55665378d20b522c98bcd6b1d
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-e770339cc44d120ea27637f9583fa61836232302
           restore-keys: |
             stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-
@@ -72,7 +73,7 @@ jobs:
           import json, pathlib
           evidence = pathlib.Path('build/stable-settings-evidence')
           report = json.loads((evidence/'runner-receipt.json').read_text())
-          assert report['sourceCommit'] == 'a6a3bb6579df76a55665378d20b522c98bcd6b1d'
+          assert report['sourceCommit'] == 'e770339cc44d120ea27637f9583fa61836232302'
           assert report['status'] == 'PASS'
           native = json.loads((evidence/'native/native-settings-receipt.json').read_text())
           assert native['status'] == 'PASS'
