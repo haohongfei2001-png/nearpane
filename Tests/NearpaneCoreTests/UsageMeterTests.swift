@@ -53,6 +53,93 @@ private actor UsageRecorder {
         tomorrow.setEnabled(false)
     }
 
+    @Test(arguments: ["id", "channel", "protocol", "empty", "flags", "build",
+                      "duplicate", "outOfOrder", "old", "beforeFirst", "lastAttempt"])
+    func decodableButInvalidPersistedWindowCannotRestoreConsentOrTransmit(_ fault: String) async throws {
+        let suite = "usage-invalid-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let sink = UsageRecorder()
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let day = UsageWindow.today(date)
+        var original = UsageWindow(day: day - 2)
+        _ = original.record(.tasks, day: day - 1, build: 141)
+        _ = original.record(.notebook, day: day, build: 141)
+        var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(original)) as? [String: Any])
+        var batch = try #require(object["batch"] as? [String: Any])
+        var rows = try #require(batch["days"] as? [[String: Int]])
+        switch fault {
+        case "id": batch["id"] = "not-a-random-id-synthetic-fixture"
+        case "channel": batch["channel"] = "unknown"
+        case "protocol": batch["v"] = 2
+        case "empty": rows = []
+        case "flags": rows[0]["flags"] = 32
+        case "build": rows[0]["build"] = 0
+        case "duplicate": rows[0]["day"] = day
+        case "outOfOrder": rows.reverse()
+        case "old":
+            rows[0]["day"] = day - 7
+            batch["first"] = day - 7
+        case "beforeFirst": batch["first"] = day
+        case "lastAttempt": object["lastAttempt"] = day + 1
+        default: Issue.record("Unexpected case")
+        }
+        batch["days"] = rows
+        object["batch"] = batch
+        let damaged = try JSONSerialization.data(withJSONObject: object)
+        var decoded = try JSONDecoder().decode(UsageWindow.self, from: damaged)
+        #expect(!decoded.isValidPersistedConsent)
+        #expect(decoded.take(day: day) == nil)
+        defaults.set(damaged, forKey: UsageMeter.key)
+        let meter = UsageMeter(now: { date })
+        meter.configure(store: defaults, delay: .milliseconds(10), send: { await sink.add($0) })
+        #expect(meter.available && !meter.enabled)
+        meter.resumed()
+        meter.used(.music)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(await sink.received.isEmpty)
+        #expect(defaults.data(forKey: UsageMeter.key) == damaged)
+        // Only a new explicit choice recreates consent. No old ID or activity
+        // can come along with it, regardless of the corrupted fields.
+        meter.setEnabled(true)
+        let deadline = ContinuousClock.now + .seconds(3)
+        while await sink.received.isEmpty, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(15))
+        }
+        let sent = try #require(await sink.received.first)
+        #expect(await sink.received.count == 1)
+        #expect(sent.id != original.batch.id && sent.id != decoded.batch.id)
+        #expect(sent.channel == "stable" && sent.v == 1 && sent.first == day)
+        #expect(sent.days.count == 1 && sent.days[0].flags == 0)
+        meter.setEnabled(false)
+    }
+
+    @Test func validOlderConsentSurvivesOfflineTimeAndRetainsOnlyCurrentWindow() async throws {
+        let suite = "usage-valid-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let sink = UsageRecorder()
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let day = UsageWindow.today(date)
+        var original = UsageWindow(day: day - 30)
+        _ = original.record(.music, day: day - 30, build: 140)
+        _ = original.take(day: day - 30)
+        _ = original.record(.tasks, day: day - 29, build: 141)
+        #expect(original.isValidPersistedConsent)
+        defaults.set(try JSONEncoder().encode(original), forKey: UsageMeter.key)
+        let meter = UsageMeter(now: { date })
+        meter.configure(store: defaults, delay: .milliseconds(10), send: { await sink.add($0) })
+        #expect(meter.enabled)
+        let deadline = ContinuousClock.now + .seconds(3)
+        while await sink.received.isEmpty, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(15))
+        }
+        let sent = try #require(await sink.received.first)
+        #expect(sent.id == original.batch.id && sent.first == original.batch.first)
+        #expect(sent.days.count == 1 && sent.days[0].day == day && sent.days[0].flags == 0)
+        meter.setEnabled(false)
+    }
+
     @Test func developmentAndAutomatedInstallsCannotCreateUsage() {
         for env in ["CI", "GITHUB_ACTIONS", "NEARPANE_TRIAL", "XCTestBundlePath", "XCODE_RUNNING_FOR_PREVIEWS"] {
             #expect(!UsageMeter.allowed(distribution: true, installed: true, test: false, environment: [env:"1"]))
