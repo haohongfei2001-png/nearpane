@@ -514,24 +514,55 @@ async function requestSystemAudio() { return true }
           box.selectionEnd === 6 && files?.length === 1 && files[0].name === 'draft.txt' &&
           await files[0].text() === '附件内容'
       })()`)
+      // Aggregate only the isolated helper's actual Electron child processes.
+      // Working-set size is KiB; this is not a system-wide or unique RSS sum.
+      // Chromium/WindowServer reclaim timings vary, so record the numbers
+      // without treating an arbitrary byte threshold as a passing result.
+      const metrics = label => {
+        const processes = app.getAppMetrics()
+        const rootPID = wc.getOSProcessId()
+        const controlPID = controls?.webContents.getOSProcessId()
+        const valid = processes.filter(p => Number.isFinite(p.memory?.workingSetSize))
+        if (!valid.length || !valid.some(p => p.pid === rootPID)) throw Error('missing Electron process metrics')
+        const byType = {}
+        for (const p of valid) {
+          const type = byType[p.type] ||= {count:0, workingSetKiB:0}
+          type.count++
+          type.workingSetKiB += p.memory.workingSetSize
+        }
+        console.log('RESOURCE isolated Electron', JSON.stringify({label, rootPID, controlPID,
+          count:valid.length, workingSetKiB:valid.reduce((n,p)=>n+p.memory.workingSetSize,0), byType}))
+      }
+      notify('附件已保存')
+      await check(async () => await localAction() === '知道了', 'missing lock status')
+      const lockedControl = controls.webContents
+      metrics('visible-status-before-lock')
       powerMonitor.emit('lock-screen')
       powerMonitor.emit('suspend')
+      await check(() => !controls && lockedControl.isDestroyed(), 'locked local status renderer did not retire', 3500)
+      metrics('locked-no-status')
       powerMonitor.emit('resume')
-      if (!wc.isAudioMuted() || isActiveChat(wc)) throw Error('reactivated before unlock')
+      if (!wc.isAudioMuted() || isActiveChat(wc) || controls) throw Error('reactivated before unlock')
       powerMonitor.emit('unlock-screen')
       if (wc.isAudioMuted() || !await sameDraft()) throw Error('draft or playback not restored')
+      await check(async () => await localAction() === '知道了', 'status not restored after unlock')
+      metrics('unlocked-status')
+      await ui("document.getElementById('return').click()")
+      await check(() => !controls, 'idle controls retained after dismiss', 3500)
       const renderer = wc.getOSProcessId()
+      metrics('visible-draft')
       await hideBoard('draft collapse')
-      if (process.env.DOT_DEVICE_TEST === '1') {
-        await check(() => wc.executeJavaScript('document.hidden'), 'page not backgrounded')
-        await new Promise(resolve => setTimeout(resolve, 7200))
-      }
+      await check(() => wc.executeJavaScript('document.hidden'), 'page not backgrounded')
+      await new Promise(resolve => setTimeout(resolve, 7200))
+      if (controls || wc.isDestroyed() || renderer !== wc.getOSProcessId()) throw Error('hidden draft resource state')
+      metrics('hidden-draft-7s')
       const reopened = Date.now()
       await showBoard({x:pos.x+24,y:pos.y+24,width:185,height:420}, 'draft return')
       if (wc !== root.webContents || renderer !== wc.getOSProcessId() || !await sameDraft())
         throw Error('renderer or draft lost while switching boards')
       await wc.executeJavaScript('new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => ok(true))))')
       console.log('PASS same renderer, selection and attachment bytes; two frames (ms)',Date.now()-reopened)
+      metrics('reopened-same-draft')
       notify('附件已保存')
       await check(async () => await localAction() === '知道了', 'missing compact notice')
       await check(async () => await ui("document.documentElement.scrollWidth <= innerWidth && document.querySelector('aside').scrollHeight <= innerHeight"), 'compact notice overflow')
