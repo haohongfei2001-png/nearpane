@@ -49,18 +49,20 @@ struct VoiceParagraphExport: Sendable, Equatable {
     private let text: String
     private let missing: Int
     private let untranscribed: Int
+    private let unfinishedText: Int
 
     var summary: String {
         var result = "\(entries.count) 个片段"
         if includeAudio { result += "，\(clips.count) 个原音文件" }
         if missing > 0 { result += "，\(missing) 个片段原音缺失或不完整" }
         if untranscribed > 0 { result += "，\(untranscribed) 个片段无转写" }
+        if unfinishedText > 0 { result += "，\(unfinishedText) 个含文字的片段识别未完成" }
         return result
     }
 
     static func prepare(id: Int64, includeAudio: Bool, store: SaytileStore, keepEmpty: Bool = false) async throws -> Self {
         var entries: [TimelineEntry] = [], clips: [Clip] = [], lines: [String] = []
-        var missing = 0, untranscribed = 0
+        var missing = 0, untranscribed = 0, unfinishedText = 0
         var window = TimelineWindow.starting(at: 0)
         let time = ISO8601DateFormatter()
         while true {
@@ -76,6 +78,21 @@ struct VoiceParagraphExport: Sendable, Equatable {
                 lines.append("\(entries.count) · " + time.string(from: row.createdAt))
                 if row.text.isEmpty { untranscribed += 1 }
                 lines.append(row.text.isEmpty ? "（无转写）" : row.text)
+                // A saved preferred revision can be a partial ASR result, or
+                // an earlier final/user edit retained after a failed retry.
+                // Preserve it exactly without implying that recognition finished.
+                if !row.text.isEmpty, row.recognitionState != .completed {
+                    unfinishedText += 1
+                    let state: String
+                    switch row.recognitionState {
+                    case .queued: state = "等待识别"
+                    case .running: state = "识别尚未结束"
+                    case .failed: state = "识别失败"
+                    case .cancelled: state = "识别已取消"
+                    case .completed: state = ""
+                    }
+                    lines.append("转写状态 · " + state + "（保留已保存文字）")
+                }
                 if includeAudio {
                     let chunks = try await store.audioChunks(recordingID: row.id).filter { $0.frames > 0 }
                     var names: [String] = []
@@ -88,10 +105,20 @@ struct VoiceParagraphExport: Sendable, Equatable {
                             names.append(name)
                         }
                     }
-                    if names.isEmpty || names.count != chunks.count {
-                        missing += 1
-                        names.append("原音缺失或不完整")
-                    }
+                    let fileGap = names.isEmpty || names.count != chunks.count
+                    if fileGap { names.append("原音缺失或不完整") }
+                    // The pinned Saytile Store.reconcileAudioChunk can repair
+                    // a shorter file AND lower the indexed frames. Its explicit
+                    // persisted warning is the only remaining evidence of that
+                    // known loss. AudioCapture records an analogous interruption.
+                    // Do not expose raw diagnostics or invent an original duration.
+                    let repairedShorter = row.lastError == "原音文件曾被截断，现已恢复可读取的部分。"
+                    let captureInterrupted = row.lastError.map {
+                        $0.hasPrefix("采集已中断：") && $0.hasSuffix("。未确认的尾部不计入已保存范围。")
+                    } ?? false
+                    if repairedShorter { names.append("原音曾被截断，仅含已恢复部分") }
+                    if captureInterrupted { names.append("采集曾中断，仅含已保存部分") }
+                    if fileGap || repairedShorter || captureInterrupted { missing += 1 }
                     lines.append("原音 · " + names.joined(separator: "、"))
                 }
                 lines.append("")
@@ -102,7 +129,8 @@ struct VoiceParagraphExport: Sendable, Equatable {
         }
         guard keepEmpty || clips.count > 0 || untranscribed < entries.count else { throw Failure.empty }
         return Self(id: id, includeAudio: includeAudio, entries: entries, clips: clips,
-                    text: lines.joined(separator: "\n"), missing: missing, untranscribed: untranscribed)
+                    text: lines.joined(separator: "\n"), missing: missing, untranscribed: untranscribed,
+                    unfinishedText: unfinishedText)
     }
 
     func write(to destination: URL, store: SaytileStore, forBackup: Bool = false) async throws -> URL {
@@ -142,7 +170,7 @@ public struct VoiceBackupPlan: Sendable, Equatable {
     fileprivate struct Receipt: Sendable, Equatable {
         let id: Int64
         let digest: SHA256.Digest
-        let rows, files, incomplete, silent: Int
+        let rows, files, incomplete, silent, unfinishedText: Int
         let bytes: Int64
     }
     fileprivate let paragraphs: [Receipt]
@@ -153,10 +181,12 @@ public struct VoiceBackupPlan: Sendable, Equatable {
         let files = paragraphs.reduce(0) { $0 + $1.files }
         let incomplete = paragraphs.reduce(0) { $0 + $1.incomplete }
         let silent = paragraphs.reduce(0) { $0 + $1.silent }
+        let unfinishedText = paragraphs.reduce(0) { $0 + $1.unfinishedText }
         var info = "\(paragraphs.count) 段语音，\(rows) 个片段"
         info += includeAudio ? "，\(files) 个原音文件" : "，不含原音"
         if incomplete > 0 { info += "，\(incomplete) 个片段原音缺失或不完整" }
         if silent > 0 { info += "，\(silent) 个片段无转写" }
+        if unfinishedText > 0 { info += "，\(unfinishedText) 个含文字的片段识别未完成" }
         return info
     }
 
@@ -201,7 +231,7 @@ extension VoiceParagraphExport {
             hash.update(data: Data("\(clip.name):\(clip.inode):\(clip.size):\(clip.frames):\(clip.seconds):\(clip.nanos)\n".utf8))
         }
         return .init(id: id, digest: hash.finalize(), rows: entries.count, files: clips.count,
-                     incomplete: missing, silent: untranscribed,
+                     incomplete: missing, silent: untranscribed, unfinishedText: unfinishedText,
                      bytes: clips.reduce(Int64(text.utf8.count)) { $0 + $1.size })
     }
 }
