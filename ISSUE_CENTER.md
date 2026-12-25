@@ -82,7 +82,7 @@
 
 ### 0.0.21 最新完整候选与正文连续帧 · 2026-12-26
 
-- [588b323a 最新候选完整原生回归](https://github.com/haohongfei2001-png/nearpane/actions/runs/51830256275) 2328 项/309 套件零失败，源套件覆盖核对及反馈兼容通过；独立开发包、真实主窗双面使用、记事本退出恢复、全屏148项、普通窗口避让8项、浏览器真实全屏、原生设置均通过。Stage Manager 8 次仅 OBSERVED，正式公证、Gatekeeper、真实账户和签名授权不由此签收。4 项隔离离线恢复条件与 43 项 Dot 策略也实际通过。
+- [588b323a 最新候选完整原生回归](https://github.com/haohongfei2001-png/nearpane/actions/runs/51830256275) 2328 项/309 套件零失败，源套件覆盖核对及反馈兼容通过；独立开发包、真实主窗双面使用、记事本退出恢复、全屏148项、普通窗口避让8项、浏览器真实全屏、原生设置均通过。Stage Manager 原始 8 组回执为 OBSERVED；随后逐一读取同源 artifact 17868010919 的 16 张 1024×768 原始图和窗口回执，当前生产 join-all 及实验 auxiliary 各四组的折叠侧栏、展开记事本均完整可见，与缩略图实测净空 38–100 px（窗口边界最小 36 pt，超过 8 pt 目标），本轮 macOS 26 隔离单屏静态无遮挡通过，不等同动态动画、多边或真实混合屏。生产行为无修改。正式公证、Gatekeeper、真实账户和签名授权不由此签收。4 项隔离离线恢复条件与 43 项 Dot 策略也实际通过。
 - **Dot 冷态资源**（NP-021-DOT、NP-020-DOT-SIZE）：冷启动已收起或没有有效板几何时不再无意义地创建网站/状态栏渲染进程；首次有效展开消费既有指令，已创建页面继续保留原登录和草稿。新源 [67d21ee3](https://github.com/haohongfei2001-png/nearpane/commit/67d21ee36c71eada5ccb8a27d5e5ca63692312ae) 两项新增策略通过并含在上述完整候选；独立实际 Electron 冷隐藏→展开、附件/草稿终点 [macOS 26](https://github.com/haohongfei2001-png/nearpane/actions/runs/51827067195) 与 [macOS 27](https://github.com/haohongfei2001-png/nearpane/actions/runs/51832507984) 均因未获得机器取消，无实际运行，不把 Node 测试等同真实渲染与真实账号。保留独立候选，暂不合入正式开发主线，不发布。
 - **正文连续帧**（NP-010-NOTE-BODY-VISIBILITY-001）：[独立真实自有窗口专项](https://github.com/haohongfei2001-png/nearpane/actions/runs/51831386001) 短中文已有正文通过，51 活动帧、54 完整帧、最大间隔39.244ms、九次真实键与文字/AX一致、无强刷/遮挡。长正文九次键和实际输入阶段逐帧正文可见，内部最大间隔165.126ms，静止尾段缺帧导致最大592.801ms，未达到原200ms资格，整体专项为部分通过/长场景 NOT_QUALIFIED；没有实证正文消失。原完整工作台验收另行通过，不以采样缺口关闭此项或修改生产逻辑。
 
