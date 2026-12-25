@@ -10,6 +10,8 @@ import SaytileVoiceUI
 final class ScriptedInput: VoiceInput {
     let update: (CaptureState, Float, String?) -> Void
     var retried: UUID?
+    var archiveRetryRunning = false
+    var isArchiveRetryInProgress: Bool { archiveRetryRunning }
     var closed = false
     var onShutdown: (() -> Void)?
     var permissionDenied = false
@@ -285,6 +287,78 @@ extension VoiceTests {
         }
         #expect(calls == 2 && !view.isEditable && view.isSelectable)
         #expect(!window.isVisible && !window.isKeyWindow)
+    }
+
+    @Test func liveTranscriptKeepsOnlyAnUnchangedNativeSelection() throws {
+        _ = NSApplication.shared
+        let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 220, height: 100),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        let view = TranscriptLine.TextView(frame: panel.contentView!.bounds)
+        panel.contentView = view
+        view.isEditable = false; view.isSelectable = true
+        let selection = TranscriptSelection()
+        view.selection = selection
+        var selectionEvents = 0
+        view.onTextSelection = { selectionEvents += 1 }
+        let original = "第一段 🎶 第二段"
+        let selected = "🎶 第二"
+        view.updateTranscript(original)
+        let range = (original as NSString).range(of: selected)
+        try #require(range.location != NSNotFound)
+        view.setSelectedRange(range, affinity: .upstream, stillSelecting: false)
+        #expect(selection.text == selected)
+        #expect(selectionEvents == 1)
+        view.updateTranscript(original + " 尾部持续识别")
+        #expect(view.selectedRange() == range)
+        #expect(selection.text == selected)
+        #expect(selectionEvents == 1)
+        // A revised prefix makes native coordinates ambiguous, even if the
+        // new text is equally long. Do not silently copy the replacement.
+        view.updateTranscript("第三段 🎶 第二段 尾部持续识别")
+        #expect(selection.owner == nil)
+        #expect(selection.text == nil)
+        #expect(view.selectedRange().length == 0)
+        #expect(selectionEvents == 1)
+        #expect(!panel.isVisible && !panel.isKeyWindow)
+    }
+
+    @Test func transcriptContextMenuKeepsTheClickedRecordingResolver() throws {
+        let app = NSApplication.shared
+        let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 260, height: 130),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        let view = TranscriptLine.TextView(frame: panel.contentView!.bounds)
+        panel.contentView = view
+        view.isEditable = false; view.isSelectable = true
+        view.string = "First recording\nSecond recording"
+        view.setSelectedRange(NSRange(location: 0, length: 5))
+        let container = try #require(view.textContainer)
+        let layout = try #require(view.layoutManager)
+        layout.ensureLayout(for: container)
+        let second = (view.string as NSString).range(of: "Second")
+        let glyphRange = layout.glyphRange(forCharacterRange: second, actualCharacterRange: nil)
+        let rect = layout.boundingRect(forGlyphRange: glyphRange, in: container)
+        let local = NSPoint(x: rect.midX + view.textContainerOrigin.x,
+                            y: rect.midY + view.textContainerOrigin.y)
+        let point = view.convert(local, to: nil)
+        let clicked = view.characterIndexForInsertion(at: local)
+        try #require(clicked >= second.location && clicked <= NSMaxRange(second))
+        var offsets = [Int]()
+        view.editAtOffset = { offset, _ in offsets.append(offset) }
+        let event = try #require(NSEvent.mouseEvent(with: .rightMouseDown, location: point, modifierFlags: [],
+            timestamp: 0, windowNumber: panel.windowNumber, context: nil, eventNumber: 2, clickCount: 1, pressure: 1))
+        let menu = try #require(view.menu(for: event))
+        let edit = try #require(menu.items.first { $0.title == "修改这段文字…" })
+        let action = try #require(edit.action)
+        // A live update between opening and choosing the menu must not change
+        // the recording closure captured at the original context click.
+        view.editAtOffset = { _, _ in offsets.append(-1) }
+        #expect(app.sendAction(action, to: edit.target, from: edit))
+        #expect(offsets == [clicked])
+        #expect(!panel.isVisible && !panel.isKeyWindow)
     }
 
     @Test func failedStartsRetireTheDeviceRequestAndLeaveArchiveUsable() async throws {

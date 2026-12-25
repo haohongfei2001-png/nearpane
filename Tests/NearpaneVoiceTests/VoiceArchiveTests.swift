@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import Testing
 import Foundation
-import SaytileKit
+@testable import SaytileKit
 @testable import NearpaneVoice
 
 @MainActor @Suite struct VoiceArchiveTests {
@@ -180,6 +180,8 @@ import SaytileKit
         for i in 200...264 { try await append(i, "新") }
         await module.refresh()
         #expect(!module.boardParagraphs.contains { $0.id == paragraph.id })
+        #expect(await module.editText(first) == "修改🪴")
+        #expect(await module.editText(UUID()) == nil)
         #expect(module.copiedParagraph(paragraph.id, editing: owner, draft: "修改🪴") == expected)
         #expect(module.copiedParagraph(nil) == String(repeating: "新", count: 65))
         #expect(module.copiedParagraph(nil, editing: owner, draft: "修改🪴") == expected)
@@ -368,8 +370,10 @@ import SaytileKit
             let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: time))
             let folder = store.audioDirectory.appendingPathComponent(row.id.uuidString)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try Data(repeating: 0, count: Int(frames * 2)).write(to: folder.appendingPathComponent("0001.caf"))
-            try await store.registerAudioChunk(recordingID: row.id, relativePath: row.id.uuidString + "/0001.caf", frames: frames)
+            var audio = PCMJournal.header(frames: frames)
+            audio.append(Data(repeating: 0, count: Int(frames * 2)))
+            try audio.write(to: folder.appendingPathComponent("0001.wav"))
+            try await store.registerAudioChunk(recordingID: row.id, relativePath: row.id.uuidString + "/0001.wav", frames: frames)
             let ticket = try await store.beginRecognition(recordingID: row.id)
             if !text.isEmpty {
                 _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: false)
@@ -398,9 +402,37 @@ import SaytileKit
         #expect(module.rows.filter(\.canRetryTranscription).map(\.id) == [valid, silent])
         await module.retry(valid)
         #expect(input?.retried == valid)
+        // A real engine can be busy with a previous asynchronous retry even
+        // after the initial button action returned. Do not reset a second row.
+        input?.archiveRetryRunning = true
+        #expect(!module.canRetryArchive)
+        await module.retry(silent)
+        #expect(input?.retried == valid)
+        #expect(try await store.recording(id: silent)?.recognitionState == .failed)
+        input?.archiveRetryRunning = false
+        #expect(module.canRetryArchive)
         await module.retry(silent)
         #expect(input?.retried == silent)
-        try FileManager.default.removeItem(at: store.audioDirectory.appendingPathComponent(valid.uuidString + "/0001.caf"))
+        let validURL = store.audioDirectory.appendingPathComponent(valid.uuidString + "/0001.wav")
+        let original = try Data(contentsOf: validURL)
+        // Header corruption of the same byte count, missing samples and an
+        // appended tail all used to pass the nonempty-file-only check.
+        var badHeader = original
+        badHeader[0] = 0
+        let corruptions = [badHeader, Data(original.dropLast(2)), original + Data([0, 0])]
+        for corrupt in corruptions {
+            try corrupt.write(to: validURL)
+            await module.retry(valid)
+            #expect(input?.retried == silent)
+            #expect(module.issue?.contains("原音") == true)
+            #expect(try await store.recording(id: valid)?.text == "保留")
+            #expect(try Data(contentsOf: validURL) == corrupt)
+        }
+        try original.write(to: validURL)
+        await module.retry(valid)
+        #expect(input?.retried == valid)
+        await module.retry(silent)
+        try FileManager.default.removeItem(at: validURL)
         await module.retry(valid)
         #expect(input?.retried == silent)
         #expect(module.issue?.contains("原音") == true)
