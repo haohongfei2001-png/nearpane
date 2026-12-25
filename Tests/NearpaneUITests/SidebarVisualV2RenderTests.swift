@@ -169,6 +169,71 @@ struct SidebarVisualV2RenderTests {
         _ = try bitmap(view, name: "voice-module-setup-" + (dark ? "dark" : "light"))
     }
 
+    @Test func voiceArchiveSearchSettlesDuringSustainedRecognitionNotifications() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        for (number, text) in ["首次查询", "后续查询"].enumerated() {
+            let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(number * 120 + 120)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecording(id: row.id)
+        }
+        let module = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            Issue.record("Archive lookup must never start the microphone")
+            return V2RenderVoiceInput(changed)
+        })
+        try module.start()
+        await module.waitForTransition()
+        defer { module.stop() }
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let first = try #require(try await module.archivePage(.latest, query: "首次查询").rows.first)
+        let second = try #require(try await module.archivePage(.latest, query: "后续查询").rows.first)
+        let firstID = "voice-archive-row-" + String(first.id)
+        let secondID = "voice-archive-row-" + String(second.id)
+        let (panel, _) = try await mounted(VoiceArchiveView(module: module, pasteboard: board, openSettings: {}),
+            size: .init(width: 510, height: 400), publishAccessibility: true)
+        defer { panel.close() }
+
+        // Emit the real notification path repeatedly at less than the search's
+        // 160ms typing debounce. No spoken input, synthetic text only.
+        let initialRevision = module.archiveRevision
+        let publisher = Task { @MainActor in
+            while !Task.isCancelled {
+                NotificationCenter.default.post(name: .init("SaytileRecognitionUpdated"), object: nil)
+                do { try await Task.sleep(for: .milliseconds(40)) } catch { break }
+            }
+        }
+        defer { publisher.cancel() }
+        for _ in 0..<30 where module.archiveRevision < initialRevision + 2 {
+            try await Task.sleep(for: .milliseconds(40))
+        }
+        try #require(module.archiveRevision >= initialRevision + 2)
+
+        module.archiveLocation.query = "首次查询"
+        var firstNodes = [V2AccessibilityNode]()
+        for _ in 0..<35 {
+            try await Task.sleep(for: .milliseconds(40))
+            firstNodes = accessibility(in: panel, includeHitTests: true)
+            let ids = Set(firstNodes.compactMap { $0.accessibilityIdentifier() })
+            if ids.contains(firstID) && !ids.contains(secondID) { break }
+        }
+        let firstResults = Set(firstNodes.compactMap { $0.accessibilityIdentifier() })
+        #expect(firstResults.contains(firstID) && !firstResults.contains(secondID))
+        module.archiveLocation.query = "后续查询"
+        var secondNodes = [V2AccessibilityNode]()
+        for _ in 0..<35 {
+            try await Task.sleep(for: .milliseconds(40))
+            secondNodes = accessibility(in: panel, includeHitTests: true)
+            let ids = Set(secondNodes.compactMap { $0.accessibilityIdentifier() })
+            if ids.contains(secondID) && !ids.contains(firstID) { break }
+        }
+        let secondResults = Set(secondNodes.compactMap { $0.accessibilityIdentifier() })
+        #expect(secondResults.contains(secondID) && !secondResults.contains(firstID))
+        #expect(module.archiveRevision > initialRevision + 2 && !module.isListening)
+    }
+
     @Test(arguments: [510, 850])
     func voiceArchiveRestoresTheReadingPositionAfterDetailAndSearch(width: Int) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

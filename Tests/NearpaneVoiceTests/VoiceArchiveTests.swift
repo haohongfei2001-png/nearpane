@@ -6,6 +6,72 @@ import Foundation
 @testable import NearpaneVoice
 
 @MainActor @Suite struct VoiceArchiveTests {
+    @Test func sustainedArchiveRevisionsCoalesceWithoutStarvingUserNavigation() {
+        var refresh = VoiceArchiveRefresh()
+        let search = refresh.begin()
+        for revision in 1...1000 { refresh.changed(revision) }
+        #expect(refresh.trigger == 0 && refresh.owns(search))
+        refresh.finish(search, readRevision: 0, latestRevision: 1000, cancelled: false)
+        #expect(refresh.trigger == 1)
+        for revision in 1001...1100 { refresh.changed(revision) }
+        #expect(refresh.trigger == 1)
+        let followUp = refresh.begin()
+        // A user change replaces the old read, even if it has not returned.
+        let newQuery = refresh.begin()
+        refresh.finish(followUp, readRevision: 1000, latestRevision: 1100, cancelled: true)
+        #expect(refresh.owns(newQuery) && !refresh.owns(followUp) && refresh.trigger == 1)
+        refresh.finish(newQuery, readRevision: 1100, latestRevision: 1100, cancelled: false)
+        refresh.changed(1100) // A delayed notification for an already-read version.
+        #expect(refresh.trigger == 1)
+        refresh.changed(1101)
+        #expect(refresh.trigger == 2)
+    }
+
+    @Test func largeArchiveRetainsBoundedPagesAndCompleteParagraphCopy() async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in
+            Issue.record("Reading the synthetic archive must never start the microphone")
+            return ScriptedInput(notify)
+        })
+        let midnight = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: 1_700_000_000))
+        // Forty natural paragraphs, each twenty-five fragments. All records are
+        // synthetic text, no microphone, credentials, external audio or user data.
+        for group in 0..<40 {
+            for member in 0..<25 {
+                let date = midnight.addingTimeInterval(Double(group * 120 + member))
+                let row = try await store.createRecording(createdAt: date)
+                let ticket = try await store.beginRecognition(recordingID: row.id)
+                let text = member == 24 ? "测试终点\(group)" : "合成片段\(group)项\(member)。"
+                _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+                try await store.finishRecording(id: row.id)
+            }
+        }
+        try module.start()
+        await module.waitForTransition()
+        defer { module.stop() }
+        let clock = ContinuousClock()
+        let latestStart = clock.now
+        let latest = try await module.archivePage(.latest, query: "测试终点")
+        let latestElapsed = latestStart.duration(to: clock.now)
+        #expect(latest.rows.count == 24 && latest.hasOlder)
+        #expect(latest.rows.allSatisfy { $0.preview.contains("测试终点") && !$0.matchedHistoricalText })
+        let oldest = try #require(latest.rows.last)
+        let earlierStart = clock.now
+        let earlier = try await module.archivePage(.ending(at: oldest.id - 1), query: "测试终点")
+        let earlierElapsed = earlierStart.duration(to: clock.now)
+        #expect(earlier.rows.count == 16 && !earlier.hasOlder && earlier.hasNewer)
+        #expect(Set(earlier.rows.map(\.id)).isDisjoint(with: latest.rows.map(\.id)))
+        let newest = try #require(latest.rows.first)
+        let copyStart = clock.now
+        let full = try await module.archiveParagraphText(newest.id)
+        let copyElapsed = copyStart.duration(to: clock.now)
+        #expect(full.contains("合成片段39项0") && full.contains("合成片段39项23") && full.hasSuffix("测试终点39"))
+        #expect(!module.isListening)
+        print("Voice archive 1000-fragment synthetic read: latest=\(latestElapsed), earlier=\(earlierElapsed), whole-copy=\(copyElapsed)")
+    }
+
     @Test(arguments: ["-wal", "-shm", "-journal"])
     func orphanRecoveryFilesAreNotAnEmptyVoiceStore(_ suffix: String) async throws {
         let dir = VoiceTests().directory()
