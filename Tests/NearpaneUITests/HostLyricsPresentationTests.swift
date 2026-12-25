@@ -617,15 +617,24 @@ struct HostLyricsPresentationTests {
 
     private func timedReadingDocument(_ recording: LyricDomain.RecordingIdentity, longFirstCue: Bool = false) -> LyricDomain.Document {
         let template = readingDocument(recording)
-        let cues = (0..<70).map { index in
-            LyricDomain.Cue(id: String(index),
-                text: index == 0 && longFirstCue ? String(repeating: "自创长句原生视口实验文字 ", count: 20) : "原创阅读测试行 \(index)",
-                sourceStartMS: Int64(index * 1_000), sourceEndMS: nil, tokens: [], linkedCueID: nil, agentID: nil)
+        var cues: [LyricDomain.Cue] = []
+        for index in 0..<70 {
+            let text: String
+            if index == 0 && longFirstCue {
+                text = String(repeating: "自创长句原生视口实验文字 ", count: 20)
+            } else {
+                text = "原创阅读测试行 \(index)"
+            }
+            let identifier = String(index)
+            let start = Int64(index) * 1_000
+            let cue = LyricDomain.Cue(id: identifier, text: text, sourceStartMS: start,
+                sourceEndMS: nil, tokens: [], linkedCueID: nil, agentID: nil)
+            cues.append(cue)
         }
-        return .init(id: UUID(), schemaVersion: 1, contentHash: UUID().uuidString, recording: recording,
+        let lane = LyricDomain.Lane(id: "lead", kind: .lead, languageBCP47: nil, cues: cues)
+        return LyricDomain.Document(id: UUID(), schemaVersion: 1, contentHash: UUID().uuidString, recording: recording,
             source: template.source, originalFormat: .lrc, timingLevel: .line,
-            sourceTiming: template.sourceTiming,
-            lanes: [.init(id: "lead", kind: .lead, languageBCP47: nil, cues: cues)], instrumental: false)
+            sourceTiming: template.sourceTiming, lanes: [lane], instrumental: false)
     }
 
     private func readingDocument(_ recording: LyricDomain.RecordingIdentity) -> LyricDomain.Document {
