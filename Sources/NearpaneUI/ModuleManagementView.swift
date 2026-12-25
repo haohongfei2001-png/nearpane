@@ -178,25 +178,25 @@ struct ModuleManagementView: View {
     }
 
     private func row(_ manifest: ModuleManifest, enabled: Bool, movable: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let preparation: (() -> Void)?
+        #if canImport(NearpaneVoice)
+        preparation = enabled && manifest.id == BuiltinCatalog.voice && modules?.voice.needsLocalSetup == true
+            ? prepareVoice : nil
+        #else
+        preparation = nil
+        #endif
+        return VStack(alignment: .leading, spacing: 0) {
             ModuleManagementRow(host: host, modules: modules, switches: switches, manifest: manifest,
                 enabled: enabled, movable: movable, open: open, canOpen: canOpen,
                 openHistory: !enabled && historyIDs.contains(manifest.id) && historyCandidates.contains(manifest.id)
-                    ? { history = manifest } : nil)
-            #if canImport(NearpaneVoice)
-            if enabled, manifest.id == BuiltinCatalog.voice, modules?.voice.needsLocalSetup == true,
-               let prepareVoice {
-                Button("准备本机识别…", action: prepareVoice)
-                    .buttonStyle(.borderless).accessibilityIdentifier("voice-prepare-local")
-            }
-            #endif
+                    ? { history = manifest } : nil, prepareVoice: preparation)
             ModuleSwitchNotice(switches: switches, id: manifest.id, host: host, modules: modules)
         }
         .id(manifest.id)
     }
 }
 
-private struct ModuleManagementRow: View {
+struct ModuleManagementRow: View {
     @Environment(\.panelGlass) private var glass
     @ViewState private var hovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -210,7 +210,23 @@ private struct ModuleManagementRow: View {
     let open: (String) -> Void
     let canOpen: (String) -> Bool
     let openHistory: (() -> Void)?
+    var prepareVoice: (() -> Void)? = nil
     @ViewState private var targeted = false
+
+    init(host: HostSession, modules: EmbeddedModules?, switches: ModuleSwitchCoordinator,
+         manifest: ModuleManifest, enabled: Bool, movable: Bool, open: @escaping (String) -> Void,
+         canOpen: @escaping (String) -> Bool, openHistory: (() -> Void)?, prepareVoice: (() -> Void)? = nil) {
+        self.host = host
+        self.modules = modules
+        self.switches = switches
+        self.manifest = manifest
+        self.enabled = enabled
+        self.movable = movable
+        self.open = open
+        self.canOpen = canOpen
+        self.openHistory = openHistory
+        self.prepareVoice = prepareVoice
+    }
 
     private var hasDestination: Bool {
         (!PublicReleasePreset.hostModuleIDs.contains(manifest.id) || enabled) && canOpen(manifest.id)
@@ -264,7 +280,20 @@ private struct ModuleManagementRow: View {
             } else {
                 Color.clear.frame(width: 30, height: 1).accessibilityHidden(true)
             }
-            detail
+            VStack(alignment: .leading, spacing: 0) {
+                detail
+                if let prepareVoice {
+                    // Settings is a distinct destination from the archive. Keep
+                    // the existing preparation shortcut a sibling, not a nested
+                    // button, and align it with the other module descriptions.
+                    Button("准备本机识别…", action: prepareVoice)
+                        .buttonStyle(.plain)
+                        .font(.caption)
+                        .foregroundStyle(host.configuration.accent.color)
+                        .accessibilityIdentifier("voice-prepare-local")
+                        .padding(.leading, 45)
+                }
+            }
             if let installation = modules?.installation, PublicReleasePreset.moduleIDs.contains(manifest.id) {
                 OfficialModuleControls(host: host, modules: modules, switches: switches, installation: installation, id: manifest.id, moduleTitle: ModulePresentation.title(manifest), orderActions: movable ? AnyView(orderActions) : nil)
             } else {
@@ -405,7 +434,9 @@ private struct ModuleManagementRow: View {
                 } else if manifest.id == BuiltinCatalog.screenshots {
                     Text("截图与历史").font(.caption).foregroundStyle(.secondary)
                 } else if manifest.id == BuiltinCatalog.voice {
-                    Text("语音转文字").font(.caption).foregroundStyle(.secondary)
+                    if prepareVoice == nil {
+                        Text("语音转文字").font(.caption).foregroundStyle(.secondary)
+                    }
                 } else if manifest.id == BuiltinCatalog.lyrics {
                     Text("播放时自动显示").font(.caption).foregroundStyle(.secondary)
                 } else if !enabled {
