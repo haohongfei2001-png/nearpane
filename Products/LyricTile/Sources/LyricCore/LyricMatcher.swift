@@ -20,6 +20,15 @@ public struct LyricMatcher: LyricMatching {
             ? (candidateArtistNames.first == targetArtistNames.first || aliasMBID != nil || soundtrackEdition) : nil
         let primaryConflict = artistKnown && candidateArtists.isDisjoint(with: targetArtists)
             && aliasMBID == nil && !soundtrackEdition
+        // A missing guest credit can be incomplete catalogue metadata.
+        // Two explicitly different guest lists are evidence of different
+        // performances, even when title, lead artist and duration agree.
+        // Preserve the authored artist order; a reordered lead is not
+        // silently treated as the same recording.
+        let candidateGuests = Self.guestCredits(candidateArtistNames, title: candidate.title)
+        let targetGuests = Self.guestCredits(targetArtistNames, title: recording.title)
+        let collaborationConflict = artistMatch == true && !candidateGuests.isEmpty && !targetGuests.isEmpty
+            && !candidateGuests.isSubset(of: targetGuests) && !targetGuests.isSubset(of: candidateGuests)
         let titleSimilarity = leftTitle.flatMap { left in rightTitle.map { right in
             if soundtrackEdition { return 1.0 }
             if left != right, let lhs = localizedEdition(candidate.title),
@@ -28,8 +37,18 @@ public struct LyricMatcher: LyricMatching {
             // moves it into artist credits. Never collapse two different guests.
             if let credit = Self.feature(recording.title), Self.identityText(credit.base) == left,
                Self.featureBase(candidate.title) == nil {
-                let guests = candidateArtistNames.dropFirst()
-                if guests.contains(credit.guest) || (guests.isEmpty && Self.sameAlbumAndTime(candidate, recording)) {
+                let guests = Set(candidateArtistNames.dropFirst().map(Self.guestKey))
+                if credit.guests.isSubset(of: guests) || (guests.isEmpty && Self.sameAlbumAndTime(candidate, recording)) {
+                    return 1.0
+                }
+            }
+            // The same representation difference also occurs in the other
+            // direction: the catalogue can put the guest in its title while
+            // the player reports the guest in an artist field.
+            if let credit = Self.feature(candidate.title), Self.identityText(credit.base) == right,
+               Self.featureBase(recording.title) == nil {
+                let guests = Set(targetArtistNames.dropFirst().map(Self.guestKey))
+                if credit.guests.isSubset(of: guests) || (guests.isEmpty && Self.sameAlbumAndTime(candidate, recording)) {
                     return 1.0
                 }
             }
@@ -64,6 +83,7 @@ public struct LyricMatcher: LyricMatching {
            let isrc = candidate.isrc, !isrc.isEmpty { reasons.append("same_isrc") }
         if versionConflict { reasons.append("version_markers_differ") }
         if primaryConflict { reasons.append("main_artist_conflict") }
+        if collaborationConflict { reasons.append("collaboration_credit_conflict") }
         if delta == nil { reasons.append("duration_unknown") }
         return .init(exactProviderIdentity: exactID, titleSimilarity: titleSimilarity,
                      mainArtistMatch: artistMatch, albumMatch: albumMatch,
@@ -72,7 +92,8 @@ public struct LyricMatcher: LyricMatching {
     }
 
     public func mayAutomaticallyAccept(_ evidence: LyricDomain.MatchEvidence) -> Bool {
-        guard !evidence.versionConflict, !evidence.mainArtistConflict else { return false }
+        guard !evidence.versionConflict, !evidence.mainArtistConflict,
+              !evidence.reasons.contains("collaboration_credit_conflict") else { return false }
         // IDs support identity, but do not override an incompatible recording duration or title.
         if let delta = evidence.durationDeltaMS, delta > 5_000 { return false }
         // A verified artist alias identifies an artist, not a recording.
@@ -196,14 +217,32 @@ public struct LyricMatcher: LyricMatching {
 
     /// Strip only a trailing, explicitly marked featured-artist credit.
     /// Other parentheticals (live, remix, language, etc.) remain part of the title.
-    private static func feature(_ title: String?) -> (base: String, guest: String)? {
-        guard let title, title.last == ")", let start = title.lastIndex(of: "(") else { return nil }
+    private static func feature(_ title: String?) -> (base: String, guests: Set<String>)? {
+        let pairs: [Character: Character] = [")": "(", "）": "（"]
+        guard let title = title?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let close = title.last, let open = pairs[close],
+              let start = title.lastIndex(of: open) else { return nil }
         let suffix = title[title.index(after: start)...].dropLast()
         guard let prefix = ["feat. ", "ft. ", "featuring "].first(where: { suffix.lowercased().hasPrefix($0) }) else { return nil }
         let base = title[..<start].trimmingCharacters(in: .whitespaces)
-        let guest = identityText(String(suffix.dropFirst(prefix.count)))
-        guard !base.isEmpty, !guest.isEmpty else { return nil }
-        return (base, guest)
+        // Preserve explicit delimiters before normalizing the individual
+        // names; otherwise "Guest A & Guest B" looks like a different artist.
+        let guests = Set(artistNames([String(suffix.dropFirst(prefix.count))]).map(guestKey))
+        guard !base.isEmpty, !guests.isEmpty else { return nil }
+        return (base, guests)
+    }
+
+    private static func guestKey(_ name: String) -> String {
+        // Use exactly the same verified identity table as the main artist;
+        // never infer a translated or transliterated collaborator name.
+        if let verified = verifiedGroup(for: name) { return "verified-artist:" + verified.mbid }
+        return "literal:" + name
+    }
+
+    private static func guestCredits(_ artistNames: [String], title: String?) -> Set<String> {
+        var guests = Set(artistNames.dropFirst().map(guestKey))
+        if let credit = feature(title) { guests.formUnion(credit.guests) }
+        return guests
     }
 
     public static func featureBase(_ title: String?) -> String? { feature(title)?.base }

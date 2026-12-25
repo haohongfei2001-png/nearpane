@@ -7,7 +7,7 @@ actor NetEaseFixtureTransport: LyricsHTTPTransport {
     enum Reply: Sendable {
         case lyrics(String), uncollected, nolyric, absent, noResults
         case invalidJSON, missingResult, html, limited, cancelled, unavailable, denied
-        case variantRecovery, partialFailure, densePage, titleOnly, exhausted, denseThenTraditional
+        case variantRecovery, partialFailure, densePage, titleOnly, exhausted, denseThenTraditional, titleGuestCredit, conflictingGuest
     }
     var reply: Reply
     var detailTitle = "遠方的燈"
@@ -25,6 +25,16 @@ actor NetEaseFixtureTransport: LyricsHTTPTransport {
         if case .denied = reply { return try json(["code": 403]) }
         switch request.url?.path {
         case "/api/search/get":
+            if case .titleGuestCredit = reply {
+                var result = song(title: "遠方的燈 (feat. 合作者)")
+                result["artists"] = [["name": "示例歌手"]]
+                return try json(["code": 200, "result": ["songs": [result]]])
+            }
+            if case .conflictingGuest = reply {
+                var result = song()
+                result["artists"] = [["name": "示例歌手"], ["name": "其他合作者"]]
+                return try json(["code": 200, "result": ["songs": [result]]])
+            }
             if case .missingResult = reply { return try json(["code": 200]) }
             if case .noResults = reply { return try json(["code": 200, "result": ["songCount": 0]]) }
             if case .titleOnly = reply {
@@ -66,6 +76,8 @@ actor NetEaseFixtureTransport: LyricsHTTPTransport {
             case .nolyric: return try json(["code": 200, "nolyric": true])
             case .absent: return try json(["code": 200])
             case .exhausted: return try json(["code": 200, "uncollected": true])
+            case .titleGuestCredit, .conflictingGuest:
+                return try json(["code": 200, "lrc": ["lyric": "[00:00.00]自创合成测试\n[00:20.00]第二句"]])
             case .densePage, .titleOnly, .denseThenTraditional:
                 if id != "5" && id != "2718" { return try json(["code": 200, "uncollected": true]) }
                 return try json(["code": 200, "lrc": ["lyric": "[00:00.00]远方亮着灯"]])
@@ -171,6 +183,22 @@ struct NetEaseLyricsProviderTests {
         await transport.changeDetail(title: "Different ID", id: 3141)
         do { _ = try await source.fetch(candidate); Issue.record("A different response ID was accepted") }
         catch LyricDomain.SourceFailure.invalidServiceResponse { }
+    }
+
+    @Test func catalogueTitleCreditCanResolvePlayerArtistListButDifferentGuestStaysManual() async throws {
+        let lookup = request(artist: "示例歌手 / 合作者")
+        let source = provider(NetEaseFixtureTransport(.titleGuestCredit))
+        let candidate = try #require(try await source.search(lookup).first)
+        #expect(LyricMatcher().mayAutomaticallyAccept(candidate.evidence))
+        let doc = try await source.fetch(candidate)
+        #expect(doc.recording == lookup.selection.recording)
+        #expect(doc.timingLevel == .line)
+        #expect(doc.lanes.first?.cues.first?.text == "自创合成测试")
+
+        let conflicting = provider(NetEaseFixtureTransport(.conflictingGuest))
+        let conflict = try #require(try await conflicting.search(lookup).first)
+        #expect(conflict.evidence.reasons.contains("collaboration_credit_conflict"))
+        #expect(!LyricMatcher().mayAutomaticallyAccept(conflict.evidence))
     }
 
     @Test func emptyFirstRecordDoesNotPreventRemainingScriptQueries() async throws {

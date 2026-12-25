@@ -131,6 +131,105 @@ struct PlaybackPublicationTests {
         await controller.stop()
     }
 
+    @Test(arguments: ["artist", "album", "duration"])
+    func incompleteConflictingTrackDoesNotBorrowThePreviousSong(_ changedField: String) async throws {
+        let controller = PlaybackController(verificationArtworkCache: { key in
+            key.contains("next-recording") ? Data([2]) : Data([1])
+        })
+        let original = observation(state: .playing, position: 42_000)
+        await controller.receiveVerificationObservation(original)
+        let first = try await currentSnapshot(controller)
+        let previous = try #require(first.selection)
+        #expect(first.artwork == Data([1]))
+
+        // A genuinely sparse read remains the same recording. Its ability
+        // to follow playback does not depend on every optional tag recurring.
+        var gap = original
+        gap.title = nil; gap.platformID = nil
+        gap.artist = nil; gap.album = nil; gap.durationMS = nil
+        gap.positionMS = 43_000
+        await controller.receiveVerificationObservation(gap)
+        let continuing = try await currentSnapshot(controller)
+        #expect(continuing.selection == previous)
+        #expect(continuing.artwork == Data([1]))
+
+        // A new track's first update can report an artist, album or duration
+        // before its identifying title and ID. Showing old lyrics against that
+        // changed playhead incorrectly invents a hybrid recording.
+        var partial = gap
+        partial.positionMS = 0
+        switch changedField {
+        case "artist": partial.artist = "Other performer"
+        case "album": partial.album = "Different album"
+        default: partial.durationMS = 250_000
+        }
+        await controller.receiveVerificationObservation(partial)
+        let unresolved = try await currentSnapshot(controller)
+        #expect(unresolved.selection == nil)
+        #expect(unresolved.anchor == nil)
+        #expect(unresolved.artwork == nil)
+        #expect(unresolved.capabilities == .init())
+
+        // Another metadata gap cannot revive the previous song.
+        await controller.receiveVerificationObservation(gap)
+        let stillUnresolved = try await currentSnapshot(controller)
+        #expect(stillUnresolved.selection == nil)
+        #expect(stillUnresolved.artwork == nil)
+
+        var next = original
+        next.title = "Following track"; next.platformID = "next-recording"
+        next.artist = partial.artist ?? original.artist
+        next.album = partial.album ?? original.album
+        next.durationMS = partial.durationMS ?? original.durationMS
+        next.positionMS = 1_000
+        await controller.receiveVerificationObservation(next)
+        let current = try await currentSnapshot(controller)
+        #expect(current.selection?.recording.title == "Following track")
+        #expect(current.selection?.generation != previous.generation)
+        #expect(current.artwork == Data([2]))
+        #expect(current.anchor?.positionMS == 1_000)
+        #expect(current.capabilities.canPause)
+        await controller.stop()
+    }
+
+    @Test(arguments: [PlayerID.qqMusic, .netease])
+    func inconsistentPausedClockWaitsForARealAnchorOnUnknownClientBuilds(_ player: PlayerID) throws {
+        let process = PlayerProcess(player: player, pid: 42, startMicros: 100,
+            version: "future-fixture", build: "unqualified-fixture")
+        let wall = Date(timeIntervalSince1970: 1_000_000)
+        var fields: [String: JSONValue] = [
+            "bundleIdentifier": .string(player.bundleID), "processIdentifier": .int(42),
+            "title": .string("Fixture track"), "contentItemIdentifier": .string("fixture-id"),
+            "playing": .bool(false), "playbackRate": .double(1),
+            "elapsedTimeMicros": .int(12_000_000), "durationMicros": .int(180_000_000),
+            "timestampEpochMicros": .int(999_990_000_000)
+        ]
+        let pendingPause = try #require(MediaRemotePayload(fields: fields).observation(
+            process: process, mediaStart: 100, isCurrent: true, wallNow: wall))
+        #expect(pendingPause.state == .paused)
+        #expect(pendingPause.positionMS == nil)
+        #expect(pendingPause.quality == .unavailable && pendingPause.clockNeedsReanchor)
+        #expect(!pendingPause.capabilities.canSeek)
+
+        fields["playbackRate"] = .double(0)
+        fields["elapsedTimeMicros"] = .int(22_000_000)
+        let paused = try #require(MediaRemotePayload(fields: fields).observation(
+            process: process, mediaStart: 100, isCurrent: true, wallNow: wall))
+        #expect(paused.positionMS == 22_000)
+        #expect(paused.state == .paused && !paused.clockNeedsReanchor)
+
+        // A resumed source uses the newly supplied elapsed value and real
+        // timestamp; projection must not carry the rejected pause anchor.
+        fields["playing"] = .bool(true)
+        fields["playbackRate"] = .double(1)
+        fields["timestampEpochMicros"] = .int(999_998_000_000)
+        let resumed = try #require(MediaRemotePayload(fields: fields).observation(
+            process: process, mediaStart: 100, isCurrent: true, wallNow: wall))
+        #expect(resumed.state == .playing)
+        #expect(resumed.positionMS == 24_000)
+        #expect(!resumed.clockNeedsReanchor)
+    }
+
     private func verifyLatestWins(oldState: LyricDomain.PlaybackState,
                                  newState: LyricDomain.PlaybackState,
                                  oldPosition: Int64, newPosition: Int64) async throws {
