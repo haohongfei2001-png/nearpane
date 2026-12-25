@@ -131,6 +131,44 @@ struct SidebarVisualV2RenderTests {
             green: Double(channels[start + 1]) / maximum, blue: Double(channels[start + 2]) / maximum, alpha: alpha)
     }
 
+    @Test(arguments: [false, true])
+    func moduleVoicePreparationUsesTheDescriptionColumnAndIndependentNativeAction(dark: Bool) async throws {
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.memo, BuiltinCatalog.screenshots]
+        var config = HostConfiguration()
+        config.modules = ids.map { ModulePreference(id: $0, enabled: true) }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        let voice = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            Issue.record("Opening module settings must never activate the microphone")
+            return V2RenderVoiceInput(changed)
+        })
+        let host = HostSession(store: MemoryConfigurationStore(config), provider: UnavailableDesktopProvider(),
+            includeSampleModules: false, coreFactories: [BuiltinCatalog.voice: { voice }], publicRelease: true)
+        let manifest = try #require(host.registry.manifests.first { $0.id == BuiltinCatalog.voice })
+        var opened: [String] = []
+        var prepares = 0
+        let row = ModuleManagementRow(host: host, modules: nil, switches: ModuleSwitchCoordinator(),
+            manifest: manifest, enabled: true, movable: true, open: { opened.append($0) },
+            canOpen: { _ in true }, openHistory: nil, prepareVoice: { prepares += 1 })
+        let (panel, view) = try await mounted(row, size: .init(width: 460, height: 80), dark: dark,
+                                              publishAccessibility: true)
+        defer { panel.close() }
+        let openID = "module-open-" + BuiltinCatalog.voice
+        let nodes = try await accessibility(in: panel, requiring: [openID, "voice-prepare-local"])
+        let archive = try #require(nodes.first { $0.accessibilityIdentifier() == openID })
+        let prepare = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-prepare-local" })
+        let detail = archive.accessibilityFrame(), shortcut = prepare.accessibilityFrame()
+        #expect(panel.frame.contains(detail) && panel.frame.contains(shortcut))
+        #expect(abs(shortcut.minX - detail.minX - 45) < 4)
+        #expect(!detail.intersects(shortcut))
+        try #require(prepare.accessibilityPerformPress())
+        #expect(prepares == 1 && opened.isEmpty)
+        try #require(archive.accessibilityPerformPress())
+        #expect(prepares == 1 && opened == [BuiltinCatalog.voice])
+        _ = try bitmap(view, name: "voice-module-setup-" + (dark ? "dark" : "light"))
+    }
+
     @Test(arguments: [510, 850])
     func voiceArchiveRestoresTheReadingPositionAfterDetailAndSearch(width: Int) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
