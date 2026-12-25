@@ -4,6 +4,68 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct RetainedHistoryAvailabilityTests {
+    @Test(arguments: ["clean", "badTasks", "badNotes", "retiredField", "ambiguous", "verifiedEmptyNotes"], [false, true])
+    func disabledWritingHistoryShowsOnlyTheCompleteHealthyCollection(_ damage: String, alreadyLoaded: Bool) async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let source = SidebarNotebook(directory: root)
+        try #require(source.updateContinuousText("独立健康笔记"))
+        _ = try #require(source.appendTaskBlock(body: "未完成任务"))
+        let completed = try #require(source.appendTaskBlock(body: "已完成任务"))
+        try #require(source.setCompleted(completed, completed: true))
+        try #require(source.retrySave())
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: primary)) as? [String: Any])
+        switch damage {
+        case "badTasks": json["taskRecords"] = "cannot decode the entire task collection"
+        case "badNotes": json["days"] = "cannot decode the entire notes collection"
+        case "retiredField": json["calculation"] = ["invalid retired value"]
+        case "ambiguous":
+            let days = try #require(json["days"] as? [[String: Any]])
+            let blocks = try #require(days.first?["blocks"] as? [[String: Any]])
+            let id = try #require(blocks.first?["id"] as? String)
+            var tasks = try #require(json["taskRecords"] as? [[String: Any]])
+            tasks[0]["id"] = id
+            json["taskRecords"] = tasks
+        case "verifiedEmptyNotes":
+            json["days"] = []
+            json["undatedBlocks"] = []
+            json["taskRecords"] = "bad tasks"
+        default: break
+        }
+        let bytes = try JSONSerialization.data(withJSONObject: json)
+        try bytes.write(to: primary, options: .atomic)
+        let modules = EmbeddedModules(support: root, testSession: root)
+        if alreadyLoaded {
+            // Another writing surface may already own the (protected) model.
+            // Opening disabled history may not recreate or enable it.
+            #expect(modules.notebook.readable == (damage == "clean"))
+        }
+        let names = Set(try fm.contentsOfDirectory(atPath: root.path))
+        let requested: Set<String> = [BuiltinCatalog.memo, BuiltinCatalog.tasks]
+        #expect(await RetainedModuleHistory.available(in: modules, disabled: requested) == requested)
+        if ["badNotes", "ambiguous"].contains(damage) {
+            await #expect(throws: (any Error).self) { _ = try await modules.retainedWritingHistory(tasks: false) }
+        } else {
+            let notes = try await modules.retainedWritingHistory(tasks: false)
+            #expect(notes.text == (damage == "verifiedEmptyNotes" ? "" : "独立健康笔记"))
+            #expect(notes.incomplete == (damage != "clean"))
+            if damage != "clean" { #expect(notes.warning?.contains("完整核验") == true) }
+        }
+        if ["badTasks", "ambiguous", "verifiedEmptyNotes"].contains(damage) {
+            await #expect(throws: (any Error).self) { _ = try await modules.retainedWritingHistory(tasks: true) }
+        } else {
+            let tasks = try await modules.retainedWritingHistory(tasks: true)
+            #expect(tasks.text == "○ 未完成任务\n\n✓ 已完成任务")
+            #expect(tasks.incomplete == (damage != "clean"))
+            if damage != "clean" { #expect(tasks.warning?.contains("完整核验") == true) }
+        }
+        #expect(try Data(contentsOf: primary) == bytes)
+        #expect(try Set(fm.contentsOfDirectory(atPath: root.path)) == names)
+        #expect(!modules.hasPendingWriting)
+    }
+
     @Test(arguments: ["clean", "damagedJournal", "partialCheckpoint"])
     func incompleteEmptyWritingHistoryKeepsItsWarningReachableWithoutChangingFiles(_ scenario: String) async throws {
         let manager = FileManager.default

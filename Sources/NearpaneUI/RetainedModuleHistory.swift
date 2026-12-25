@@ -76,19 +76,47 @@ import NearpaneTray
     }
 }
 
+/// One consistent, read-only projection for a disabled writing module.
+struct RetainedWritingReadback: Sendable {
+    let text: String
+    let warning: String?
+    var incomplete: Bool { warning != nil }
+
+    init(contents: SidebarNotebook.Contents, tasks: Bool) {
+        text = tasks ? Self.taskText(contents.taskRecords) :
+            NotebookTextProjection(contents.undatedBlocks + contents.days.flatMap(\.blocks)).text
+        warning = contents.partialJournalRecovery ? "部分记录暂时无法读取。" : nil
+    }
+
+    init(isolated: NotebookExport.Isolated?, tasks: Bool) throws {
+        guard let isolated, (tasks ? isolated.tasksVerified : isolated.notesVerified) else {
+            throw NotebookStorageError.invalidContents
+        }
+        text = tasks ? Self.taskText(isolated.taskRecords) : isolated.notes?.body ?? ""
+        warning = "当前内容已完整核验，其他资料暂时无法读取。"
+    }
+
+    private static func taskText(_ records: [SidebarNotebook.Record]) -> String {
+        let newest = records.reversed().filter { !$0.isEmpty }
+        return (newest.filter { !$0.isCompleted } + newest.filter(\.isCompleted)).map {
+            ($0.isCompleted ? "✓ " : "○ ") + $0.body
+        }.joined(separator: "\n\n")
+    }
+}
+
 private struct RetainedWritingHistory: View {
     let modules: EmbeddedModules
     let tasks: Bool
     @HistoryState private var text: String?
-    @HistoryState private var incomplete = false
+    @HistoryState private var warning: String?
     @HistoryState private var failed = false
     @HistoryState private var attempt = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let text {
-                if incomplete {
-                    Text("部分记录暂时无法读取。").font(.caption).foregroundStyle(.secondary)
+                if let warning {
+                    Text(warning).font(.caption).foregroundStyle(.secondary)
                 }
                 RetainedTextReader(text: text, tasks: tasks, pasteboard: modules.workbenchPasteboard)
             } else if failed {
@@ -105,22 +133,13 @@ private struct RetainedWritingHistory: View {
         }
         .task(id: attempt) {
             do {
-                let snapshot = try await modules.retainedNotebookContents()
-                let isTask = tasks
-                let body = await Task.detached(priority: .userInitiated) {
-                    if !isTask {
-                        let records = snapshot.undatedBlocks + snapshot.days.flatMap(\.blocks)
-                        return NotebookTextProjection(records).text
-                    }
-                    let newest = snapshot.taskRecords.reversed().filter { !$0.isEmpty }
-                    return (newest.filter { !$0.isCompleted } + newest.filter(\.isCompleted)).map {
-                        ($0.isCompleted ? "✓ " : "○ ") + $0.body
-                    }.joined(separator: "\n\n")
-                }.value
+                let snapshot = try await modules.retainedWritingHistory(tasks: tasks)
                 guard !Task.isCancelled else { return }
-                incomplete = snapshot.partialJournalRecovery
-                text = body
-            } catch { failed = true }
+                warning = snapshot.warning
+                text = snapshot.text
+            } catch {
+                if !Task.isCancelled { failed = true }
+            }
         }
     }
 }
