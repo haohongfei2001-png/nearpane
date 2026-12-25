@@ -2,7 +2,7 @@
 const { app, dialog, systemPreferences, BaseWindow, Menu, powerMonitor, screen, session, WebContentsView, ipcMain } = require('electron')
 const path = require('node:path')
 const readline = require('node:readline')
-const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, boardStyle, canDownload, voiceAllowed, conversationReturnURL } = require('./policy.cjs')
+const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, boardStyle, canDownload, voiceAllowed, conversationReturnURL, onboardingObservation } = require('./policy.cjs')
 
 const inBoard = process.argv.includes('--nearpane-board')
 const home = 'https://chatgpt.com/dots'
@@ -560,40 +560,7 @@ function createPage(options = {}, child = false) {
       const previous = !!page.onboarding
       let next
       try {
-        next = await wc.executeJavaScriptInIsolatedWorld(1001, [{ code: `new Promise(resolve => {
-          const selectors = [
-            '#onetrust-banner-sdk', '[data-testid*="cookie" i]', '[id*="cookie-banner" i]',
-            '[data-testid*="login-button"]', '[data-testid*="signup-button"]',
-            '[data-testid="login-button-mobile"]', '[data-testid="log-in-button"]',
-            '[data-testid="auth-login-button"]', 'a[href^="https://auth.openai.com/"]',
-            'a[href^="/auth/login"]', 'form[action*="/auth/login"]',
-            ':is([role="dialog"],[role="alertdialog"],dialog[open]):has(a[href*="cookie" i],a[href*="privacy" i])'
-          ].join(',')
-          let pending = false
-          const check = () => {
-            pending = false
-            const visible = el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'
-            // The responsive guest header sometimes has no test IDs. Match
-            // only provider actions, never message bodies, prompts or fields.
-            const needed = Array.from(document.querySelectorAll(selectors)).some(visible) ||
-              Array.from(document.querySelectorAll('button,a[role="button"]')).some(el => {
-                if (el.closest('article,form,[role="log"],[contenteditable="true"]') || !visible(el)) return false
-                const box = el.getBoundingClientRect()
-                if (box.y > 96 && !el.closest('[role="dialog"],dialog,header,nav')) return false
-                const label = (el.getAttribute('aria-label') || el.innerText || '').trim().toLowerCase()
-                return ['登录','登入','log in','sign in','注册','sign up','接受所有 cookie','accept all cookies'].includes(label)
-              })
-            if (needed === ${previous}) return
-            observer.disconnect()
-            resolve(needed)
-          }
-          const observer = new MutationObserver(() => {
-            if (!pending) { pending = true; requestAnimationFrame(check) }
-          })
-          observer.observe(document.documentElement, { subtree: true, childList: true,
-            attributes: true, attributeFilter: ['hidden', 'open', 'aria-hidden', 'data-state'] })
-          check()
-        })` }])
+        next = await wc.executeJavaScriptInIsolatedWorld(1001, [{ code: onboardingObservation(previous) }])
       } catch { return }
       if (id !== documentID || wc.isDestroyed() || typeof next !== 'boolean' || next === previous) return
       page.onboarding = next

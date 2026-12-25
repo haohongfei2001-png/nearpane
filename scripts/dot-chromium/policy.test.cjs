@@ -125,6 +125,99 @@ test('compact rules only reflow official conversation pages at native scale', ()
   }
 })
 
+// Evaluate the exact isolated-world script with a minimal DOM/event fixture.
+// It emits only the provider-layout boolean, never captures a conversation.
+function onboardingFixture(previous, mode = 'banner') {
+  const nodes = [], frames = []
+  let scans = 0, observer
+  const actions = 'button,a[role="button"]'
+  const excluded = 'article,form,[role="log"],[contenteditable="true"]'
+  const regions = '[role="dialog"],dialog,header,nav'
+  function element(kind, parent, { marker = false, label = '', visible = true, excluded: skip = false } = {}) {
+    const el = { nodeType: 1, kind, parentElement: parent, marker, label, visible, skip,
+      contains(other) { for (let n = other; n; n = n.parentElement) if (n === this) return true; return false },
+      matches(selector) {
+        if (selector === actions) return kind === 'button'
+        if (selector === excluded) return skip
+        if (selector === regions) return kind === 'header'
+        return this.marker
+      },
+      closest(selector) { for (let n = this; n; n = n.parentElement) if (n.matches(selector)) return n; return null },
+      querySelectorAll(selector) { return nodes.filter(n => n !== this && this.contains(n) && n.matches(selector)) },
+      querySelector(selector) { return this.querySelectorAll(selector)[0] || null },
+      getClientRects() {
+        for (let n = this; n; n = n.parentElement) if (!n.visible) return []
+        return [1]
+      },
+      getBoundingClientRect() { return { y: kind === 'button' && parent?.kind === 'header' ? 12 : 180 } },
+      getAttribute(name) { return name === 'aria-label' ? this.label : '' },
+      get innerText() { if (this.closest(excluded)) throw Error('read message or prompt content'); return this.label }
+    }
+    nodes.push(el)
+    return el
+  }
+  const doc = element('document')
+  const header = element('header', doc)
+  const banner = element('section', header, { marker: mode === 'banner', visible: previous })
+  const button = element('button', header, { label: mode === 'button' && previous ? 'Log in' : 'Other', visible: true })
+  const log = element('article', doc, { excluded: true })
+  const text = { nodeType: 3, parentElement: log }
+  const unrelated = element('button', log, { label: 'Log in' })
+  const document = { documentElement: doc, querySelectorAll(selector) { scans++; return doc.querySelectorAll(selector) } }
+  const context = require('node:vm').createContext({ document,
+    getComputedStyle: () => ({ visibility: 'visible' }),
+    MutationObserver: class {
+      constructor(callback) { this.callback = callback; observer = this }
+      observe(_, options) { this.options = options }
+      disconnect() { this.disconnected = true }
+    }, requestAnimationFrame: fn => frames.push(fn)
+  })
+  const { onboardingObservation } = require('./policy.cjs')
+  const result = require('node:vm').runInContext(onboardingObservation(previous), context)
+  function emit(record) {
+    if (observer.disconnected) return
+    const options = observer.options
+    if (record.type === 'attributes' && !options.attributeFilter.includes(record.attributeName)) return
+    if (record.type === 'characterData' && !options.characterData) return
+    observer.callback([record])
+  }
+  return { banner, header, button, unrelated, log, text, result, emit,
+    scanCount: () => scans, flush() { while (frames.length) frames.shift()() },
+    disconnected: () => !!observer.disconnected }
+}
+test('a hidden provider ancestor restores the board and a newly visible banner can expand it', async () => {
+  for (const previous of [true, false]) {
+    const f = onboardingFixture(previous)
+    f.banner.visible = true
+    f.header.visible = !previous
+    f.emit({ type: 'attributes', target: f.header, attributeName: 'class' })
+    f.flush()
+    assert.equal(f.disconnected(), true)
+    assert.equal(await f.result, !previous)
+  }
+})
+test('label and marker mutations update provider visibility without scanning incoming conversation text', async () => {
+  const f = onboardingFixture(false, 'button')
+  const baseline = f.scanCount()
+  for (let i = 0; i < 50; i++) {
+    f.emit({type: 'characterData', target: f.text})
+    f.emit({type: 'attributes', target: f.unrelated, attributeName: 'class'})
+  }
+  f.flush()
+  assert.equal(f.scanCount(), baseline)
+  f.button.label = 'Sign in'
+  f.emit({type:'characterData', target:{nodeType:3,parentElement:f.button}})
+  f.flush()
+  assert.equal(f.disconnected(), true)
+  assert.equal(await f.result, true)
+  const g = onboardingFixture(true)
+  g.banner.marker = false // leave the DOM element in place
+  g.emit({type:'attributes', target:g.banner, attributeName:'data-testid'})
+  g.flush()
+  assert.equal(g.disconnected(), true)
+  assert.equal(await g.result, false)
+})
+
 // Exercise the host shell without creating a renderer.
 function shellFixture(flushStore, voice = false, board = false, name = 'nearpane-dot') {
   const paths = {}
