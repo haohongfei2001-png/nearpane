@@ -608,6 +608,31 @@ extension VoiceTests {
         await module.waitForTransition()
     }
 
+    @Test func recognitionNotificationBurstsReadOnceAndPreserveOnlyTheTrailingRead() {
+        var batch = VoiceRecognitionRefreshBatch()
+        #expect(batch.request())
+        for _ in 0..<1000 { #expect(!batch.request()) }
+        batch.beginRead()
+        #expect(!batch.finishRead()) // The waiting burst was already covered.
+
+        #expect(batch.request())
+        batch.beginRead()
+        for _ in 0..<1000 { #expect(!batch.request()) }
+        #expect(batch.finishRead()) // All arrivals during the read imply one more.
+        #expect(batch.request())
+        batch.beginRead()
+        #expect(!batch.finishRead())
+        // A profile restart discards the old pending work (generation checks
+        // protect the replaced state); the new profile can independently read.
+        #expect(batch.request())
+        batch.beginRead()
+        _ = batch.request()
+        batch = VoiceRecognitionRefreshBatch()
+        #expect(batch.request())
+        batch.beginRead()
+        #expect(!batch.finishRead())
+    }
+
     @Test func lateInputAndRevisionNotificationsCannotSurviveRepeatedRestarts() async throws {
         let dir = directory(); defer { try? FileManager.default.removeItem(at: dir) }
         weak var device: ScriptedInput?

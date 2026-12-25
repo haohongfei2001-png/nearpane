@@ -7,6 +7,30 @@ import Observation
 import SaytileKit
 import SaytileVoiceUI
 
+/// A burst of notifications denotes new durable speech, not a separate
+/// read per event. Notifications before the read begins are already covered;
+/// notifications arriving during the read need one trailing refresh.
+struct VoiceRecognitionRefreshBatch {
+    private enum Phase: Equatable { case idle, waiting, reading, readingWithPending }
+    private var phase = Phase.idle
+
+    mutating func request() -> Bool {
+        switch phase {
+        case .idle: phase = .waiting; return true
+        case .reading: phase = .readingWithPending; return false
+        case .waiting, .readingWithPending: return false
+        }
+    }
+
+    mutating func beginRead() { phase = .reading }
+
+    mutating func finishRead() -> Bool {
+        let pending = phase == .readingWithPending
+        phase = .idle
+        return pending
+    }
+}
+
 /// A presentation of Saytile's capture state, never an independent recognition state machine.
 enum PanelCaptureVisualState { case paused, standby, recognizing }
 struct PanelCapturePresentation: Equatable {
@@ -234,6 +258,7 @@ public final class VoiceModule: HostModule {
     }
     @ObservationIgnored private var revisionObserver: NSObjectProtocol?
     @ObservationIgnored private var notifiedRefresh: Task<Void, Never>?
+    @ObservationIgnored private var notificationBatch = VoiceRecognitionRefreshBatch()
     // Observed only in a dedicated acceptance session; text never leaves the domain.
     @ObservationIgnored public var acceptanceEvent: ((String) -> Void)?
     public var openRecordingIDs: [UUID] { rows.filter(\.isRecording).map(\.id) }
@@ -536,15 +561,19 @@ public final class VoiceModule: HostModule {
     }
 
     private func didPublish(_ epoch: Int) {
-        guard active, generation == epoch, notifiedRefresh == nil else { return }
+        guard active, generation == epoch, notificationBatch.request() else { return }
         notifiedRefresh = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
             guard let self, active, generation == epoch else { return }
-            notifiedRefresh = nil
+            notificationBatch.beginRead()
             let before = archiveRevision
             await refresh()
+            guard active, generation == epoch, !Task.isCancelled else { return }
             // A late revision can belong to a recording outside the panel's page.
-            if active, generation == epoch, archiveRevision == before { archiveRevision += 1 }
+            if archiveRevision == before { archiveRevision += 1 }
+            let pending = notificationBatch.finishRead()
+            notifiedRefresh = nil
+            if pending { didPublish(epoch) }
         }
     }
     public func waitForTransition() async { await transition?.value }
@@ -570,6 +599,7 @@ public final class VoiceModule: HostModule {
         active = false; generation += 1; updates?.cancel(); updates = nil
         if let revisionObserver { NotificationCenter.default.removeObserver(revisionObserver); self.revisionObserver = nil }
         notifiedRefresh?.cancel(); notifiedRefresh = nil
+        notificationBatch = VoiceRecognitionRefreshBatch()
         let closingGeneration = generation
         let previous = transition, oldInput = input, oldStore = store, writes = draftWrite
         input = nil; store = nil; audioRecoveryReady = false; rows = []; boardParagraphs = []; capture = .paused; control = .init(.paused, 0)
