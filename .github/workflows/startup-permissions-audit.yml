@@ -4,6 +4,7 @@ on:
     branches: [audit/021-round10-permissions-startup-1226]
     paths:
       - '.github/workflows/startup-permissions-audit.yml'
+      - 'Tests/NearpaneLyricsTests/PlaybackPublicationTests.swift'
 permissions:
   contents: read
 concurrency:
