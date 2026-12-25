@@ -1,0 +1,64 @@
+name: Voice startup, lyric clock and permission continuity audit (temporary)
+on:
+  push:
+    branches: [audit/021-round10-permissions-startup-1226]
+    paths:
+      - '.github/workflows/startup-permissions-audit.yml'
+permissions:
+  contents: read
+concurrency:
+  group: startup-permissions-audit-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  history-io:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify scope and actual source
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$GITHUB_REF_NAME" = "audit/021-round10-permissions-startup-1226"
+          git rev-parse HEAD
+          sw_vers
+          xcodebuild -version
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-
+            public000-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Actual native startup, playback and permission handoff regression
+        run: |
+          set -eo pipefail
+          mkdir -p build/startup-permissions-audit
+          bash scripts/test-native-appkit.sh --no-parallel --filter 'VoiceTests|VoiceArchiveTests|AsyncModuleStartTests|PlaybackPublicationTests|PlaybackSessionLifetimeTests|PlaybackCommandRetryTests|PausedSeekRecoveryTests|ProductPermissionsTests|DomainButtonBoardTests|SidebarToolRailTests|StableNotebookIntegrationTests' 2>&1 | tee build/startup-permissions-audit/native.log
+          grep -Eq 'freshVoiceStartupDoesNotPerformSQLiteOpenInline.*passed' build/startup-permissions-audit/native.log
+          grep -Eq 'retiringAnInFlightVoiceOpenClosesItsStoreBeforeRestart.*passed' build/startup-permissions-audit/native.log
+          grep -Eq 'sameTrackResumeRejectsClockThatWouldCountThePauseAsPlayback.*passed' build/startup-permissions-audit/native.log
+          grep -Eq 'newTrackDoesNotInheritTheOldTracksPausedTimestampBarrier.*passed' build/startup-permissions-audit/native.log
+          grep -Eq 'freshResumeAndQuietContinuousPlaybackKeepTheirValidAnchors.*passed' build/startup-permissions-audit/native.log
+          grep -Eq 'leavingScreenshotBoardRetiresOnlyPendingCameraOrAttachmentGuide.*with 2 test cases passed' build/startup-permissions-audit/native.log
+          grep -Eq 'rapidScreenshotReentryWhileOldReadIsPendingAndIndependentGuideSurvive.*passed' build/startup-permissions-audit/native.log
+          grep -Eq 'leavingScreenshotBoardDoesNotRetireASeparatePendingAccessibilityGuide.*passed' build/startup-permissions-audit/native.log
+          grep -Eq 'failedPermissionSettingsOpenDoesNotArmButSuccessAndEarlierHandoffArePreserved.*passed' build/startup-permissions-audit/native.log
+          grep -Eq 'Test run with [1-9][0-9]* tests?.* passed' build/startup-permissions-audit/native.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: History-IO-audit-${{ github.sha }}
+          path: build/startup-permissions-audit/native.log
+          retention-days: 7
+          if-no-files-found: ignore
