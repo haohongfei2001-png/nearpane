@@ -1,0 +1,180 @@
+name: Exact latest candidate recovery and isolated Dot qualification (temporary)
+on:
+  push:
+    branches: [audit/021-round12-full-1226]
+    paths:
+      - '.github/workflows/latest-candidate-recovery-dot-audit.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: latest-candidate-recovery-dot-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  exact-candidate:
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      DOT_TEST_LOCK: '0'
+    steps:
+      - name: Qualify this disposable hosted repository scope
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$GITHUB_REF_NAME" = "audit/021-round12-full-1226"
+          sw_vers
+      - name: Verify the exact candidate from the successful same-branch development run
+        id: package_identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: '51830256275'
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, plistlib, subprocess, zipfile
+          tmp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          run = int(os.environ['RUN'])
+          def api(path):
+              return subprocess.check_output(['gh', 'api', 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/' + path])
+          origin = json.loads(api(f'runs/{run}'))
+          assert origin['path'] == '.github/workflows/stable-006-development.yml'
+          assert origin['head_branch'] == os.environ['GITHUB_REF_NAME'] and origin['conclusion'] == 'success'
+          assert origin['head_repository']['full_name'] == os.environ['GITHUB_REPOSITORY']
+          sha = origin['head_sha']
+          assert sha == '588b323ad369f16d19025fe6030699385768ac1a'
+          artifact, = [a for a in json.loads(api(f'runs/{run}/artifacts'))['artifacts']
+                       if a['name'] == 'Nearpane-stable-development-ARM64-' + sha and not a['expired']]
+          blob = api(f"artifacts/{artifact['id']}/zip")
+          assert 'sha256:' + hashlib.sha256(blob).hexdigest() == artifact['digest']
+          outer = tmp / 'source.zip'
+          outer.write_bytes(blob)
+          with zipfile.ZipFile(outer) as z:
+              report = json.loads(z.read('stable-development/package/package-verification.json'))
+              assert (report['sourceRevision'], report['decision'], report['signing']) == (sha, 'HOLD', 'ADHOC_ENGINEERING_ONLY')
+              inner = tmp / 'candidate.zip'
+              inner.write_bytes(z.read('stable-development/Nearpane-Stable-development-only.zip'))
+          subprocess.run(['ditto', '-x', '-k', inner, tmp / 'candidate'], check=True)
+          app = tmp / 'candidate/Nearpane.app'
+          info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+          manifest = plistlib.loads(subprocess.check_output(['gh', 'api', '-H', 'Accept: application/vnd.github.raw+json',
+              f"repos/{os.environ['GITHUB_REPOSITORY']}/contents/Resources/Info.plist?ref={sha}"]))
+          version, build = manifest['CFBundleShortVersionString'], str(manifest['CFBundleVersion'])
+          assert version and build.isdecimal()
+          assert (info['NearpaneSourceRevision'], info['NearpaneReleasePreset']) == (sha, version)
+          assert str(info['CFBundleVersion']) == build and info['CFBundleShortVersionString'] == version
+          subprocess.run(['codesign', '--verify', '--deep', '--strict', app], check=True)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print(f'sha={sha}', file=output)
+          out = pathlib.Path.cwd() / 'receipts'
+          out.mkdir()
+          (out / 'origin.json').write_text(json.dumps(dict(run=run, source=sha, digest=artifact['digest'],
+              macOS=subprocess.check_output(['sw_vers', '-productVersion'], text=True).strip())))
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              for k, v in dict(USAGE_SOURCE=sha, USAGE_VERSION=version, USAGE_BUILD=build, APP=app, OUT=out).items():
+                  print(f'{k}={v}', file=env)
+          PY
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        id: candidate_source
+        with:
+          ref: ${{ steps.package_identity.outputs.sha }}
+          path: candidate-source
+          persist-credentials: false
+      - name: Exercise true fullscreen return and normal quit on the exact engineering package
+        if: ${{ !cancelled() && steps.candidate_source.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          python3 -B candidate-source/scripts/acceptance/public-boundary-107.py "$APP" \
+            --version "$USAGE_VERSION" --build "$USAGE_BUILD" --expected-source "$USAGE_SOURCE" \
+            --engineering-candidate --temporarily-hide-other-apps --fullscreen-quit return --output "$OUT/return"
+      - name: Exercise true fullscreen close-target and normal quit on the same engineering package
+        if: ${{ !cancelled() && steps.candidate_source.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          python3 -B candidate-source/scripts/acceptance/public-boundary-107.py "$APP" \
+            --version "$USAGE_VERSION" --build "$USAGE_BUILD" --expected-source "$USAGE_SOURCE" \
+            --engineering-candidate --temporarily-hide-other-apps --fullscreen-quit close-target --output "$OUT/close-target"
+      - uses: actions/setup-node@v4
+        if: ${{ !cancelled() && steps.candidate_source.outcome == 'success' }}
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: candidate-source/scripts/dot-chromium/package-lock.json
+      - name: Resolve pinned runtime cache key
+        id: electron
+        if: ${{ !cancelled() && steps.candidate_source.outcome == 'success' }}
+        working-directory: candidate-source
+        run: |
+          python3 -B - <<'PY'
+          import os, sys
+          sys.path.insert(0, 'scripts')
+          from dot_bundle import VERSION
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print('version=' + VERSION, file=out)
+          PY
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        if: ${{ !cancelled() && steps.electron.outcome == 'success' }}
+        with:
+          path: candidate-source/.build/dot/electron-v*-darwin-*.zip
+          key: dot-offline-runtime-${{ runner.os }}-${{ runner.arch }}-${{ steps.electron.outputs.version }}
+      - name: Build actual isolated Dot fixture from the exact integrated source
+        id: dot_fixture
+        if: ${{ !cancelled() && steps.electron.outcome == 'success' }}
+        working-directory: candidate-source
+        env:
+          NEARPANE_SIGN_IDENTITY: '-'
+        run: |
+          set -eo pipefail
+          mkdir -p build/dot-offline
+          python3 -B scripts/dot-chromium/build.py --fixture 2>&1 | tee build/dot-offline/build.log
+          codesign --verify --deep --strict '.build/dot/qa/Nearpane Dot QA.app'
+          python3 -B - <<'PY'
+          import hashlib, json, plistlib
+          from pathlib import Path
+          app = Path('.build/dot/qa/Nearpane Dot QA.app')
+          meta = plistlib.loads((app/'Contents/Info.plist').read_bytes())
+          assert meta['CFBundleIdentifier'] == 'com.holdsnow.nearpane.dot-chromium.fixture'
+          print(json.dumps({'source':'588b323ad369f16d19025fe6030699385768ac1a','bundle':meta['CFBundleIdentifier'],'runtime':meta['CFBundleVersion'],'asarSHA256':hashlib.sha256((app/'Contents/Resources/app.asar').read_bytes()).hexdigest(),'scope':'isolated loopback only'}))
+          PY
+      - name: Actual Electron host lifecycle and cold hide to reopen
+        if: ${{ !cancelled() && steps.dot_fixture.outcome == 'success' }}
+        working-directory: candidate-source
+        timeout-minutes: 5
+        run: |
+          set -eo pipefail
+          python3 -B scripts/dot-chromium/fixture.py --lifecycle 2>&1 | tee build/dot-offline/lifecycle.log
+          for mode in quit eof stall; do grep -E "^PASS board $mode " build/dot-offline/lifecycle.log; done
+          python3 -B scripts/dot-chromium/fixture.py 2>&1 | tee build/dot-offline/collapse.log
+          grep -F 'PASS cold host hide has no webContents or site visit' build/dot-offline/collapse.log
+          grep -F 'PASS real host pipe opens the previously cold document' build/dot-offline/collapse.log
+          grep -E '^PASS verified terminal Electron receipt collapse ' build/dot-offline/collapse.log
+      - name: Actual Electron synthetic device revocation
+        if: ${{ !cancelled() && steps.dot_fixture.outcome == 'success' }}
+        working-directory: candidate-source
+        timeout-minutes: 3
+        run: |
+          set -eo pipefail
+          python3 -B scripts/dot-chromium/fixture.py --device 2>&1 | tee build/dot-offline/revoke.log
+          grep -F 'PASS cold host hide has no webContents or site visit' build/dot-offline/revoke.log
+          grep -F 'PASS real host pipe opens the previously cold document' build/dot-offline/revoke.log
+          grep -E '^PASS verified terminal Electron receipt revoke ' build/dot-offline/revoke.log
+      - name: Actual Electron synthetic device lock and sleep
+        if: ${{ !cancelled() && steps.dot_fixture.outcome == 'success' }}
+        working-directory: candidate-source
+        timeout-minutes: 3
+        env:
+          DOT_TEST_LOCK: '1'
+        run: |
+          set -eo pipefail
+          python3 -B scripts/dot-chromium/fixture.py --device 2>&1 | tee build/dot-offline/lock.log
+          grep -F 'PASS cold host hide has no webContents or site visit' build/dot-offline/lock.log
+          grep -F 'PASS real host pipe opens the previously cold document' build/dot-offline/lock.log
+          grep -E '^PASS verified terminal Electron receipt lock ' build/dot-offline/lock.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Nearpane-exact-candidate-recovery-dot-${{ github.sha }}
+          path: |
+            receipts
+            candidate-source/build/dot-offline
+          retention-days: 7
+          if-no-files-found: ignore
