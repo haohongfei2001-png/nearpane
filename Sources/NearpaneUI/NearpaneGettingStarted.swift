@@ -23,6 +23,7 @@ enum GettingStartedLanguage {
 /// enabled by the user on its existing management row.
 @MainActor
 struct NearpaneGettingStarted: View {
+    static let scrollAnchor = "nearpane-getting-started-top"
     let navigation: SettingsNavigation
     let canUseModule: (String) -> Bool
     var language = GettingStartedLanguage.preferred()
@@ -93,6 +94,7 @@ struct NearpaneGettingStarted: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, 8)
+            .id(Self.scrollAnchor)
             DisclosureGroup(language.text("使用与故障排查", "Tips and troubleshooting")) {
                 HStack(spacing: 10) {
                     ForEach(Tool.allCases.filter { $0 != .notes }) { action($0) }
