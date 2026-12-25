@@ -74,5 +74,48 @@ class FullscreenTargetIdentityTests(unittest.TestCase):
                 runner.validate_target_identity(dict(identity(), **{field: value}), NONCE, SOURCE, PID)
 
 
+class OwnedCaptureRolloverReceiptTests(unittest.TestCase):
+    def receipt(self):
+        ids = [str(runner.uuid.UUID(int=i)) for i in range(1, 7)]
+        events = [{"kind": kind, "type": type_, "window": 42}
+                  for type_ in (1, 6, 6, 2) for kind in ("posted", "received")]
+        return {"sourceCommit": SOURCE, "status": "PASS", "postedEvents": 24,
+                "distinctOriginals": 6, "activeAfterX": False,
+                "rounds": [{"shot": i+1, "events": [dict(e) for e in events],
+                            "originalID": ident.upper(), "originalSHA256": "a"*64,
+                            "originalQualified": True, "trayOrderMatches": True,
+                            "width": 144+i*8, "height": 92+i*4,
+                            "visibleIDs": ids[max(0, i-3):i+1]}
+                           for i, ident in enumerate(ids)]}
+
+    def test_complete_owned_native_receipt(self):
+        self.assertEqual(runner.validate_capture_rollover(self.receipt(), SOURCE), "PASS")
+
+    def test_partial_and_not_run_are_explicit_not_pass(self):
+        for status in ("PARTIAL", "NOT_RUN"):
+            self.assertEqual(runner.validate_capture_rollover(
+                {"status": status, "reason": "existing permissions unavailable"}, SOURCE), status)
+            with self.assertRaisesRegex(RuntimeError, "reason"):
+                runner.validate_capture_rollover({"status": status}, SOURCE)
+
+    def test_pass_cannot_hide_missing_mouse_delivery_original_or_cleanup(self):
+        for mutate in (
+            lambda r: r.update(sourceCommit="2"*40),
+            lambda r: r.update(postedEvents=20),
+            lambda r: r.update(activeAfterX=True),
+            lambda r: r["rounds"].pop(),
+            lambda r: r["rounds"][0]["events"].pop(),
+            lambda r: r["rounds"][0]["events"][3].update(window=88),
+            lambda r: r["rounds"][0].update(originalQualified=False),
+            lambda r: r["rounds"][0].update(originalSHA256="unavailable"),
+            lambda r: r["rounds"][0].update(width=0),
+            lambda r: r["rounds"][5].update(visibleIDs=[]),
+        ):
+            with self.subTest(mutate=mutate), self.assertRaisesRegex(RuntimeError, "Incomplete"):
+                receipt = self.receipt()
+                mutate(receipt)
+                runner.validate_capture_rollover(receipt, SOURCE)
+
+
 if __name__ == '__main__':
     unittest.main()

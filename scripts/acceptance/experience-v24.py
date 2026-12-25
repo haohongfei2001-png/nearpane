@@ -69,6 +69,55 @@ def validate_target_identity(value, token, revision, pid):
             raise RuntimeError("Independent target identity mismatch: " + key)
 
 
+def validate_capture_rollover(receipt, revision):
+    """Only a complete, source-bound native receipt qualifies the six captures."""
+    status = receipt.get("status")
+    if status not in ("PASS", "NOT_RUN", "PARTIAL"):
+        raise RuntimeError("Capture rollover failed or did not finish: " + str(status))
+    if status != "PASS":
+        if not receipt.get("reason"):
+            raise RuntimeError("Incomplete capture rollover requires a reason")
+        return status
+    def need(condition, reason):
+        if not condition:
+            raise RuntimeError("Incomplete capture rollover PASS receipt: " + reason)
+    rounds = receipt.get("rounds")
+    need(receipt.get("sourceCommit") == revision, "source revision")
+    need(isinstance(rounds, list) and len(rounds) == 6, "six rounds")
+    need(receipt.get("postedEvents") == 24, "four native events per round")
+    need(receipt.get("distinctOriginals") == 6 and receipt.get("activeAfterX") is False,
+         "six originals and inactive selector after X")
+    ids = []
+    expected_types = [1, 6, 6, 2]  # left mouse down, drag twice, up.
+    for index, shot in enumerate(rounds, 1):
+        need(isinstance(shot, dict) and shot.get("shot") == index, "round order")
+        events = shot.get("events", [])
+        need(len(events) == 8 and all(isinstance(e, dict) for e in events),
+             f"round {index} native event count")
+        need([e.get("type") for e in events if e.get("kind") == "posted"] == expected_types and
+             [e.get("type") for e in events if e.get("kind") == "received"] == expected_types,
+             f"round {index} posted/witnessed mouse sequence")
+        need(all(isinstance(e.get("window"), int) and e["window"] > 0
+                 for e in events if e.get("kind") == "received") and
+             len({e["window"] for e in events if e.get("kind") == "received"}) == 1,
+             f"round {index} one receiving overlay")
+        identifier = shot.get("originalID")
+        try:
+            ids.append(str(uuid.UUID(identifier)))
+        except (TypeError, ValueError, AttributeError):
+            raise RuntimeError(f"Incomplete capture rollover PASS receipt: round {index} original identity") from None
+        sha = shot.get("originalSHA256")
+        need(isinstance(sha, str) and len(sha) == 64 and all(c in "0123456789abcdef" for c in sha),
+             f"round {index} original SHA")
+        need(shot.get("originalQualified") is True and shot.get("trayOrderMatches") is True and
+             all(isinstance(shot.get(k), int) and shot[k] > 0 for k in ("width", "height")),
+             f"round {index} original dimensions/hash and ordering")
+        need([str(i).lower() for i in shot.get("visibleIDs", [])] == ids[-4:],
+             f"round {index} retained tray order")
+    need(len(set(ids)) == 6, "distinct original identities")
+    return "PASS"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("app", type=Path)
@@ -182,7 +231,10 @@ def main():
         rollover = json.loads(rollover_path.read_text())
         print(json.dumps({"captureRollover": rollover.get("status"), "reason": rollover.get("reason"),
                           "postedRegionEvents": rollover.get("postedEvents", 0), "rounds": len(rollover.get("rounds", []))}))
-        if rollover.get("status") not in ("PASS", "NOT_RUN", "PARTIAL"):
+        try:
+            validate_capture_rollover(rollover, revision)
+        except RuntimeError as exc:
+            print(str(exc), file=sys.stderr)
             return 3
     return result or (0 if receipt.get("status") == "PASS" else 3)
 
