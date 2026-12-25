@@ -608,6 +608,46 @@ extension VoiceTests {
         await module.waitForTransition()
     }
 
+    @Test func recognitionNotificationBurstsReadOnceAndPreserveOnlyTheTrailingRead() {
+        var batch = VoiceRecognitionRefreshBatch()
+        let initial = batch.request()
+        #expect(initial)
+        for _ in 0..<1000 {
+            let queued = batch.request()
+            #expect(!queued)
+        }
+        batch.beginRead()
+        let waitingBurstCovered = batch.finishRead()
+        #expect(!waitingBurstCovered) // The waiting burst was already covered.
+
+        let started = batch.request()
+        #expect(started)
+        batch.beginRead()
+        for _ in 0..<1000 {
+            let queued = batch.request()
+            #expect(!queued)
+        }
+        let trailing = batch.finishRead()
+        #expect(trailing) // All arrivals during the read imply one more.
+        let next = batch.request()
+        #expect(next)
+        batch.beginRead()
+        let finished = batch.finishRead()
+        #expect(!finished)
+        // A profile restart discards the old pending work (generation checks
+        // protect the replaced state); the new profile can independently read.
+        let beforeRestart = batch.request()
+        #expect(beforeRestart)
+        batch.beginRead()
+        _ = batch.request()
+        batch = VoiceRecognitionRefreshBatch()
+        let afterRestart = batch.request()
+        #expect(afterRestart)
+        batch.beginRead()
+        let restartedFinished = batch.finishRead()
+        #expect(!restartedFinished)
+    }
+
     @Test func lateInputAndRevisionNotificationsCannotSurviveRepeatedRestarts() async throws {
         let dir = directory(); defer { try? FileManager.default.removeItem(at: dir) }
         weak var device: ScriptedInput?
