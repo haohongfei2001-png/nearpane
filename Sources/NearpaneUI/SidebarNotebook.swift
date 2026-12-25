@@ -89,6 +89,7 @@ import SwiftUI
     private var isolated: NotebookExport.Isolated?
     var isolatedNotes: NotebookExport.Snapshot? { isolated?.notes }
     var isolatedTasks: NotebookExport.Snapshot? { isolated?.tasks }
+    var retainedIsolatedWriting: NotebookExport.Isolated? { isolated }
     var recoveryScope: String? {
         guard recoveryAvailable, let saved = recovery?.contents else { return nil }
         let noteCount = saved.days.reduce(saved.undatedBlocks.count) { $0 + $1.blocks.count }

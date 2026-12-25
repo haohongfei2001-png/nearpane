@@ -5,9 +5,14 @@ import UniformTypeIdentifiers
 enum NotebookExport {
     // Read only on a failed v6 integrity check. Never loosen Contents'
     // decoder or admit a partial document to the normal editing/saving path.
-    struct Isolated {
+    struct Isolated: Sendable {
         let notes: Snapshot?
         let tasks: Snapshot?
+        // An empty but valid collection differs from a collection that could
+        // not be decoded. Retained history must never claim the latter is empty.
+        let notesVerified: Bool
+        let tasksVerified: Bool
+        let taskRecords: [SidebarNotebook.Record]
     }
 
     private struct FailedCheckpoint: Decodable {
@@ -15,6 +20,8 @@ enum NotebookExport {
             case schemaVersion, notebookID, partialJournalRecovery, days, undatedBlocks, writingSession, taskRecords
         }
         var checked = SidebarNotebook.Contents()
+        var notesVerified = false
+        var tasksVerified = false
         init(from decoder: Decoder) throws {
             let fields = try decoder.container(keyedBy: Keys.self)
             guard try fields.decode(Int.self, forKey: .schemaVersion) == 6,
@@ -30,13 +37,17 @@ enum NotebookExport {
                 notes.writingSession = try fields.decodeIfPresent(SidebarNotebook.WritingSession.self, forKey: .writingSession)
                 try notes.validate()
                 checked = notes
+                notesVerified = true
             } catch { /* Only independently valid tasks may be offered. */ }
             if let tasks = try? fields.decode([SidebarNotebook.Record].self, forKey: .taskRecords) {
                 let noteIDs = Set(checked.records.map(\.id))
                 guard !tasks.contains(where: { noteIDs.contains($0.id) }) else { throw NotebookStorageError.invalidContents }
                 var group = SidebarNotebook.Contents()
                 group.taskRecords = tasks
-                if (try? group.validate()) != nil { checked.taskRecords = tasks }
+                if (try? group.validate()) != nil {
+                    checked.taskRecords = tasks
+                    tasksVerified = true
+                }
             }
         }
     }
@@ -44,7 +55,8 @@ enum NotebookExport {
     static func isolated(from primary: URL, journals: [URL]) throws -> Isolated? {
         try NotebookPersistence.withUnchangedFiles([primary] + journals) {
             guard try NotebookPersistence.regularFileExists(primary) else { return nil }
-            var checked = try JSONDecoder().decode(FailedCheckpoint.self, from: NotebookPersistence.read(primary)).checked
+            let decoded = try JSONDecoder().decode(FailedCheckpoint.self, from: NotebookPersistence.read(primary))
+            var checked = decoded.checked
             // Reject ambiguous journal ownership and incomplete edit chains, even
             // when the base text was valid. Nothing here enters the live notebook.
             for url in journals where try NotebookPersistence.regularFileExists(url) {
@@ -52,10 +64,13 @@ enum NotebookExport {
                 guard !result.invalid, !result.missingRecord else { return nil }
             }
             try checked.validate()
-            let tasks = checked.taskRecords.map { ($0.isCompleted ? "[x] " : "[ ] ") + $0.body }
+            let taskRecords = checked.taskRecords
+            let tasks = taskRecords.map { ($0.isCompleted ? "[x] " : "[ ] ") + $0.body }
             checked.taskRecords.removeAll()
             return Isolated(notes: verifiedNotes(checked.records),
-                            tasks: tasks.isEmpty ? nil : Snapshot(body: tasks.joined(separator: "\n"), dateMarkers: []))
+                            tasks: tasks.isEmpty ? nil : Snapshot(body: tasks.joined(separator: "\n"), dateMarkers: []),
+                            notesVerified: decoded.notesVerified, tasksVerified: decoded.tasksVerified,
+                            taskRecords: taskRecords)
         }
     }
 

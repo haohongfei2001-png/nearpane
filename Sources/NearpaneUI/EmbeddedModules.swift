@@ -100,6 +100,57 @@ public final class EmbeddedModules {
         }
         return snapshot
     }
+    /// Disabled history never loads a writer. If the complete document is
+    /// unreadable, share the same strict per-collection recovery used for
+    /// exporting a healthy note or task group from a damaged checkpoint.
+    func retainedWritingHistory(tasks: Bool) async throws -> RetainedWritingReadback {
+        do {
+            let snapshot = try await retainedNotebookContents()
+            try Task.checkCancellation()
+            return await Task.detached(priority: .utility) {
+                RetainedWritingReadback(contents: snapshot, tasks: tasks)
+            }.value
+        } catch {
+            try Task.checkCancellation()
+            if let loadedNotebook {
+                return try await retainedLoadedWritingHistory(loadedNotebook, tasks: tasks)
+            }
+            let directory = supportDirectory
+            let readback = await Task.detached(priority: .utility) {
+                Result {
+                    let isolated = try NotebookExport.isolated(from: directory.appendingPathComponent("sidebar-notebook.json"),
+                        journals: ["sidebar-notebook.journal-v1.jsonl", "sidebar-notebook.journal-v2.jsonl"]
+                            .map { directory.appendingPathComponent($0) })
+                    // If both collections are healthy, a compaction concurrent
+                    // with the first cold read may have been the only problem.
+                    // Recheck full consistency once before displaying a warning.
+                    if let isolated, isolated.notesVerified && isolated.tasksVerified,
+                       let snapshot = try? SidebarNotebook.retainedContents(in: directory) {
+                        return RetainedWritingReadback(contents: snapshot, tasks: tasks)
+                    }
+                    return try RetainedWritingReadback(isolated: isolated, tasks: tasks)
+                }
+            }.value
+            try Task.checkCancellation()
+            if let loadedNotebook {
+                // A different surface may have loaded the same document while
+                // the cold read was running. Prefer that actual live state.
+                return try await retainedLoadedWritingHistory(loadedNotebook, tasks: tasks)
+            }
+            return try readback.get()
+        }
+    }
+
+    private func retainedLoadedWritingHistory(_ notebook: SidebarNotebook, tasks: Bool) async throws -> RetainedWritingReadback {
+        if notebook.readable {
+            let snapshot = notebook.contents
+            return await Task.detached(priority: .utility) {
+                RetainedWritingReadback(contents: snapshot, tasks: tasks)
+            }.value
+        }
+        return try RetainedWritingReadback(isolated: notebook.retainedIsolatedWriting, tasks: tasks)
+    }
+
     private weak var translation: SelectionTranslation?
     public func bindSelectionService(_ service: SelectionTranslation, generation: UUID) {
         translation = service
