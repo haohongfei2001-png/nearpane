@@ -358,11 +358,36 @@ public final class VoiceModule: HostModule {
         await toggle(requestPermission: false, pauseOnly: true)
     }
 
-    func copiedParagraph(_ id: Int64?, editing: BoardEntry? = nil, draft: String = "") -> String? {
+    /// Freeze exactly the visible revisions and reading boundary at the
+    /// user's click. No database work is done while preparing this value.
+    struct BoardCopyRequest: Sendable {
+        fileprivate let generation: Int
+        fileprivate let intent: UUID?
+        fileprivate let paragraph: Int64
+        fileprivate let through: Int64
+        fileprivate let after: Int64
+        fileprivate let displayed: [Int64: String]
+    }
+
+    @ObservationIgnored private var voiceCopyIntent: UUID?
+
+    func beginVoiceCopyIntent() -> UUID {
+        let token = UUID()
+        voiceCopyIntent = token
+        return token
+    }
+
+    func isCurrentVoiceCopy(_ token: UUID) -> Bool {
+        voiceCopyIntent == token
+    }
+
+    func prepareBoardCopy(_ id: Int64?, editing: BoardEntry? = nil, draft: String = "",
+                          intent: UUID? = nil) -> BoardCopyRequest? {
         // The rolling timeline may evict the edited recording, or even its entire
         // paragraph. Hold one stable position, never an unbounded recording list.
-        guard active, let store, let tail = boardParagraphs.last?.last,
-              let key = editing?.paragraphID ?? id ?? boardParagraphs.last?.id else { return nil }
+        guard active, store != nil, let tail = boardParagraphs.last?.last,
+              let key = editing?.paragraphID ?? id ?? boardParagraphs.last?.id,
+              intent == nil || intent == voiceCopyIntent else { return nil }
         let visible = boardParagraphs.first { $0.id == key }
         guard editing != nil || visible != nil else { return nil }
         var displayed = visible?.document.displayed ?? [:]
@@ -370,12 +395,44 @@ public final class VoiceModule: HostModule {
             guard editing.position <= tail else { return nil }
             displayed[editing.position] = draft
         }
+        return .init(generation: generation, intent: intent, paragraph: key,
+                     through: tail, after: hiddenThrough, displayed: displayed)
+    }
+
+    func copiedParagraph(_ request: BoardCopyRequest) async -> String? {
+        func stillCurrent() -> Bool {
+            active && generation == request.generation &&
+                (request.intent == nil || request.intent == voiceCopyIntent) && !Task.isCancelled
+        }
+        guard stillCurrent() else { return nil }
         do {
-            return try store.paragraphCopy(paragraphID: key, through: tail, after: hiddenThrough, displayed: displayed)
+            let result = try await withPanelRead { store in
+                // The pinned read-only SQLite has a 5s busy timeout. Keep it
+                // off the UI actor and retain the live-store read barrier until
+                // its real query finishes.
+                let read = Task.detached(priority: .userInitiated) {
+                    try Task.checkCancellation()
+                    let text = try store.paragraphCopy(paragraphID: request.paragraph, through: request.through,
+                                                       after: request.after, displayed: request.displayed)
+                    try Task.checkCancellation()
+                    return text
+                }
+                return try await withTaskCancellationHandler {
+                    try await read.value
+                } onCancel: { read.cancel() }
+            }
+            return stillCurrent() ? result : nil
+        } catch is CancellationError {
+            return nil
         } catch {
-            issue = "未能读取完整段落，剪贴板未更改。"
+            if stillCurrent() { issue = "未能读取完整段落，剪贴板未更改。" }
             return nil
         }
+    }
+
+    func copiedParagraph(_ id: Int64?, editing: BoardEntry? = nil, draft: String = "") async -> String? {
+        guard let request = prepareBoardCopy(id, editing: editing, draft: draft) else { return nil }
+        return await copiedParagraph(request)
     }
     var archiveLocation = VoiceArchiveLocation()
     private(set) var archiveRevision = 0
@@ -517,7 +574,7 @@ public final class VoiceModule: HostModule {
         let previous = transition, oldInput = input, oldStore = store, writes = draftWrite
         input = nil; store = nil; audioRecoveryReady = false; rows = []; boardParagraphs = []; capture = .paused; control = .init(.paused, 0)
         busy = false; hasEarlier = false; issue = nil; limit = 60; archiveRetry = nil; archiveRetryFailure = nil
-        hiddenThrough = 0; lastSeenPosition = 0
+        hiddenThrough = 0; lastSeenPosition = 0; voiceCopyIntent = nil
         transition = Task {
             await previous?.value
             await endingInsertion?.value

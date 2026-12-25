@@ -17,6 +17,7 @@ public struct VoiceSurface: View {
     @ViewState private var loadingEdit: Task<Void, Never>?
     @ViewState private var draft = ""
     @ViewState private var copied = false
+    @ViewState private var copyNotice: String?
     @ViewState private var textSelection = TranscriptSelection()
     @ViewState private var copySequence = 0
     @ViewState private var selectedParagraph: Int64?
@@ -207,10 +208,35 @@ public struct VoiceSurface: View {
 
     private var copyControl: some View {
         Button {
-            let selected = editing == nil ? textSelection.text : nil
-            guard let value = selected ?? module.copiedParagraph(selectedParagraph, editing: editing, draft: draft) else { return }
-            copied = copy(value, to: pasteboard)
-            copySequence &+= 1
+            guard module.active else { return }
+            let token = module.beginVoiceCopyIntent()
+            copied = false
+            copyNotice = nil
+            if editing == nil, let selected = textSelection.text {
+                copied = copy(selected, to: pasteboard)
+                copySequence &+= 1
+                return
+            }
+            guard let request = module.prepareBoardCopy(selectedParagraph, editing: editing, draft: draft,
+                                                        intent: token) else { return }
+            let clipboard = pasteboard.changeCount
+            Task { @MainActor in
+                let result = await module.copiedParagraph(request)
+                guard module.active, module.isCurrentVoiceCopy(token) else { return }
+                // A new copy in another app, or from another voice surface,
+                // supersedes this asynchronous read. Never overwrite it.
+                guard pasteboard.changeCount == clipboard else {
+                    copyNotice = "剪贴板已有新内容，未覆盖。"
+                    return
+                }
+                guard let result, !result.isEmpty else {
+                    copyNotice = "未能复制完整段落，剪贴板未更改。"
+                    return
+                }
+                copied = copy(result, to: pasteboard)
+                if !copied { copyNotice = "复制未完成，请重试。" }
+                copySequence &+= 1
+            }
         } label: {
             Group {
                 if copied {
@@ -243,7 +269,8 @@ public struct VoiceSurface: View {
                 }
             }
         }
-        .accessibilityHint(module.draftSaveIssue ?? module.insertionNotice ?? "")
+        .help(copyNotice ?? "复制选中文字或当前自然段")
+        .accessibilityHint(copyNotice ?? module.draftSaveIssue ?? module.insertionNotice ?? "")
         .task(id: copySequence) {
             guard copied else { return }
             try? await Task.sleep(for: .milliseconds(1100))
