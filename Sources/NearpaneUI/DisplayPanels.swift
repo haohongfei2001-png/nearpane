@@ -68,6 +68,7 @@ import NearpaneCore
             }
             return
         }
+        if !isSidebarMinimized { domains?.retireScreenshotBoardPresentation() }
         if host.configuration.surfaceHidden {
             await host.setSurfaceHidden(false)
         } else if fullscreen.isVisible {

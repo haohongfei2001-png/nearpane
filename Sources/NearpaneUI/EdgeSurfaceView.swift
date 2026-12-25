@@ -216,7 +216,13 @@ public struct EdgeSurfaceView: View {
             proxy.scrollTo(captureScrollAnchor, anchor: .topLeading)
             #if canImport(NearpaneTray)
             if old == BuiltinCatalog.screenshots, next != BuiltinCatalog.screenshots {
-                if display?.interactionVisible == true && display?.content != .hidden {
+                if display?.interactionVisible == true && display?.content != .hidden &&
+                    domainSelection.activeModuleID != BuiltinCatalog.screenshots {
+                    // Synchronous button actions already retire the old
+                    // intent. This also covers a still-visible programmatic
+                    // domain change, not a hidden former fullscreen surface
+                    // or a newly selected camera board.
+                    modules?.retireScreenshotBoardPresentation()
                     modules?.tray.endBoardCapture()
                 }
                 modules?.tray.dismissCaptureMenuIfIdle()
@@ -313,6 +319,7 @@ public struct EdgeSurfaceView: View {
                                                   horizontal: layout.isHorizontal)
                 TrayCollapseControl(symbol: seam.symbol) {
                     guard !captureActive, domainSelection.activeModuleID == BuiltinCatalog.screenshots else { return false }
+                    modules?.retireScreenshotBoardPresentation()
                     domainSelection.closeDomain()
                     return true
                 }

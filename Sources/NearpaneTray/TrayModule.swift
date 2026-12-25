@@ -1106,6 +1106,11 @@ public final class TrayModule: HostModule {
         guard let web = owner?.webAdapter else { return }
         Task { if case .success(let frozen) = await target.result { web.abandonFrozenTarget(frozen) } }
     }
+    /// The user left the screenshot board. Retire just its feedback and
+    /// any not-yet-presented diagnostic request, never the accepted attachment
+    /// or native drag and never its durable receipt.
+    public func retireBoardFeedbackPresentation() { dismissBoardAttachmentFeedback() }
+
     private func dismissBoardAttachmentFeedback() {
         feedbackPresentationEpoch = UUID()
         attachmentDiagnosisTask?.cancel(); attachmentDiagnosisTask = nil

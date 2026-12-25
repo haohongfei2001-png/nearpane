@@ -639,6 +639,7 @@ public final class EdgeWindowController: NSWindowController {
         guard presentationAllowed, !host.configuration.surfaceHidden, !captureSuppressed,
               hasPlacement, let placement, display.viewport?.column != nil else { return }
         if domainSelection.activeModuleID != nil {
+            if domainSelection.activeModuleID == BuiltinCatalog.screenshots { modules?.retireScreenshotBoardPresentation() }
             if window?.isKeyWindow == true { window?.makeFirstResponder(nil) }
             domainSelection.closeDomain()
         } else {
