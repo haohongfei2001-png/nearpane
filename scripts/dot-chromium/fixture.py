@@ -124,6 +124,22 @@ async function requestSystemAudio() { return true }
     test = """
     process.on('uncaughtException', err => { console.error(err.stack);app.exit(3) })
     const time = Date.now()
+    // Only synthetic state, never a URL, message, field, selection or file.
+    // Capture the ordering around native visibility events to distinguish a
+    // stale host/WindowServer notification from a blocked provider renderer.
+    const transitions = []
+    const snapshot = label => {
+      const liveRoot = root?.webContents && !root.webContents.isDestroyed()
+      transitions.push({label, at:Date.now()-time, visible:panel.isVisible(),
+        root:liveRoot ? root.webContents.id : null, painted:!!root?.painted,
+        login:!!active()?.login, controlsParked, controlsReady:!!controls?.ready,
+        micAllowed, asking, voiceEpoch, interrupted:interruptions.size, pendingShow:!!pendingShow})
+      if (transitions.length > 40) transitions.shift()
+    }
+    for (const event of ['hide','show']) {
+      panel.prependListener(event, () => snapshot('before native ' + event))
+      panel.on(event, () => snapshot('after native ' + event))
+    }
     const qa = async () => {
       if (!controls.ready) await require('node:events').once(controls.webContents, 'did-finish-load')
       const ui = script => controls?.ready ? controls.webContents.executeJavaScript(script) : Promise.resolve('')
@@ -139,6 +155,21 @@ async function requestSystemAudio() { return true }
           if (Date.now() > deadline) throw Error(why)
           await new Promise(r => setTimeout(r, 30))
         }
+      }
+      // Board interactions must use precisely the native host command
+      // entry point. A bare showInactive() can omit the explicit panelShown
+      // reconciliation, and bare hide() omits synchronous grant revocation.
+      const hideBoard = async label => {
+        snapshot('before hide ' + label)
+        command('hide')
+        await check(() => !panel.isVisible() && controlsParked, 'host did not conceal board: ' + label)
+        snapshot('after hide ' + label)
+      }
+      const showBoard = async (frame, label) => {
+        snapshot('before show ' + label)
+        command('board ' + [frame.x,frame.y,frame.width,frame.height].map(Math.round).join(' '))
+        await check(() => panel.isVisible() && !controlsParked, 'host did not show board: ' + label)
+        snapshot('after show ' + label)
       }
       const exerciseLoginEditing = async contents => {
         if (!contents.getURL().startsWith('http://localhost:') || !active().login ||
@@ -233,10 +264,10 @@ async function requestSystemAudio() { return true }
       const box = {x: 12, y: 12, width: 8, height: 8}
       panel.setAlwaysOnTop(false)
       panel.setIgnoreMouseEvents(true)
-      panel.showInactive()
+      await check(() => panel.isVisible(), 'artwork board was not visible')
       await wc.executeJavaScript('new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => ok(true))))')
       const bitmap = (await wc.capturePage(box)).toBitmap()
-      panel.hide()
+      await hideBoard('login artwork')
       if (!bitmap.length || bitmap[1] < 170 || bitmap[0] > 100 || bitmap[2] > 100) throw Error('icon not painted')
       console.log('PASS local icon rendered, width at DOM ready', earlyWidth)
       if (beforeLogin?.width !== 240 || panel.getSize()[0] < 350) throw Error('login changed the board width')
@@ -246,8 +277,9 @@ async function requestSystemAudio() { return true }
       // Verify the hidden case and exercise the visible controls after return.
       await check(() => !controls, 'login status did not retire on collapse', 3500)
       if (wc.isDestroyed() || wc !== root.webContents) throw Error('login lost on collapse')
-      panel.showInactive()
+      await showBoard(beforeLogin, 'login return')
       await check(async () => await localAction() === '重新开始', 'login controls lost on return')
+      if (root.webContents !== wc || wc.isDestroyed()) throw Error('login document replaced on return')
       await exerciseLoginEditing(wc)
       console.log('PASS local root provider native right-click editing')
       await wc.executeJavaScript("document.querySelector('button').click()")
@@ -297,7 +329,7 @@ async function requestSystemAudio() { return true }
       if (conversation !== wc || wc.isDestroyed()) throw Error('idle disposed conversation')
       console.log('PASS status renderer retired without replacing conversation')
       // Check an actual download event without saving a file or opening a sheet.
-      panel.showInactive()
+      await showBoard(panel.getBounds(), 'attachment')
       const policy = require('./policy.cjs')
       let result
       store.once('will-download', (event, item, owner) => {
@@ -356,12 +388,11 @@ async function requestSystemAudio() { return true }
       await ui("document.getElementById('return').click()")
       await check(() => !message && wc.getURL() === base+'/dots/slow', 'dismiss reloaded the page')
       console.log('PASS local attachment bytes, dismiss without navigation')
-      command('hide')
+      await hideBoard('attachment collapse')
       if (!wc.isAudioMuted()) throw Error('hidden web audio still playing')
       if (!inBoard || panel.isMovable() || panel.isResizable()) throw Error('not a board')
       const pos = screen.getPrimaryDisplay().workArea
-      panel.showInactive()
-      command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 240 144')
+      await showBoard({x:pos.x+24,y:pos.y+24,width:240,height:144}, 'attachment return')
       if (wc.isAudioMuted()) throw Error('audio not restored')
       // An immediate getBounds() misses the subsequent Stage Manager move.
       for (const x of [pos.x + 2, pos.x + pos.width - 238]) {
@@ -490,14 +521,13 @@ async function requestSystemAudio() { return true }
       powerMonitor.emit('unlock-screen')
       if (wc.isAudioMuted() || !await sameDraft()) throw Error('draft or playback not restored')
       const renderer = wc.getOSProcessId()
-      command('hide')
+      await hideBoard('draft collapse')
       if (process.env.DOT_DEVICE_TEST === '1') {
         await check(() => wc.executeJavaScript('document.hidden'), 'page not backgrounded')
         await new Promise(resolve => setTimeout(resolve, 7200))
       }
       const reopened = Date.now()
-      panel.showInactive()
-      command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 185 420')
+      await showBoard({x:pos.x+24,y:pos.y+24,width:185,height:420}, 'draft return')
       if (wc !== root.webContents || renderer !== wc.getOSProcessId() || !await sameDraft())
         throw Error('renderer or draft lost while switching boards')
       await wc.executeJavaScript('new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => ok(true))))')
@@ -519,15 +549,20 @@ async function requestSystemAudio() { return true }
         if (denied !== 'NotAllowedError' || count !== 1 || micAllowed) throw Error('decline: '+denied)
         console.log('PASS getUserMedia denied before consent')
       } else if (await grantAudio(wc,'media',audioRequest) || count !== 1) throw Error('decline')
-      panel.hide()
+      await hideBoard('declined microphone')
+      if (root?.webContents !== wc || wc.isDestroyed() || micAllowed) throw Error('declined document lost on hide')
       consent = true
       if (await grantAudio(wc,'media',audioRequest) || count !== 1) throw Error('hidden')
-      panel.showInactive()
+      await showBoard({x:pos.x+24,y:pos.y+24,width:240,height:144}, 'microphone return')
+      if (root?.webContents !== wc || wc.isDestroyed() || micAllowed || !isActiveChat(wc))
+        throw Error('declined document not active before new microphone request')
+      snapshot('visible before microphone request')
       if (device) {
         const result = await wc.executeJavaScript(`(async () => {
           window.qaStream = await navigator.mediaDevices.getUserMedia({audio:true})
           return qaStream.getAudioTracks()[0]?.readyState
         })()`, true)
+        snapshot('after synthetic device request')
         if (result !== 'live') throw Error('no audio device')
         console.log('PASS synthetic device through getUserMedia')
       } else {
@@ -666,18 +701,23 @@ async function requestSystemAudio() { return true }
         return completeReturn('lock')
       }
       if (device) await ui("document.getElementById('return').click()")
-      else command('hide')
+      else await hideBoard('authorized capture collapse')
       await closed
       if (micAllowed || (device ? !root || !panel.isVisible() : root || panel.isVisible()))
         throw Error('incorrect stop or collapse')
       console.log('PASS capture terminated by', device ? 'stop and reload' : 'board collapse')
-      if (!device) command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 240 144')
+      if (!device) await showBoard({x:pos.x+24,y:pos.y+24,width:240,height:144}, 'deep link return')
       await returnedConversation()
       console.log('PASS same synthetic Dot deep link restored without transient query or capture grant')
       console.log('PASS fake audio, media recorder bytes',audioResult.size,'camera rejected, consent and capture shutdown')
       await completeReturn(device ? 'revoke' : 'collapse')
     }
-    qa().catch(e => {console.error(e.message);app.exit(2)})
+    qa().catch(e => {
+      console.error(e.stack || e.message)
+      try { snapshot('failure') } catch {}
+      console.error('isolated board transitions', JSON.stringify(transitions))
+      app.exit(2)
+    })
     """
     marker = '  createPage()\n  loadHome()'
     assert marker in text
