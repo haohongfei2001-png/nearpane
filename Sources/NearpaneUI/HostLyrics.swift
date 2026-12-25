@@ -531,7 +531,11 @@ struct WorkbenchLyricsReader: View {
     }
     private var hit: LyricHit? { matches.indices.contains(position.index) ? matches[position.index] : nil }
     private func search() {
-        guard !position.query.isEmpty else { matches.removeAll(); return }
+        guard !position.query.isEmpty else {
+            matches.removeAll()
+            if enabled, position.following { reveal &+= 1 }
+            return
+        }
         matches = LyricHit.matches(model.leadCues.map { ($0.id, $0.text) }, query: position.query)
         if !matches.indices.contains(position.index) { position.index = 0 }
         if !matches.isEmpty { reveal &+= 1 }
@@ -596,9 +600,14 @@ struct WorkbenchLyricsReader: View {
         }.padding(.horizontal, compact ? 22 : 34).padding(.bottom, 20)
             .onAppear { lyrics.showReader(enabled) }
             .onDisappear { lyrics.showReader(false) }
-            .onChange(of: enabled) { _, value in lyrics.showReader(value) }
+            .onChange(of: enabled) { _, value in
+                lyrics.showReader(value)
+                if value, position.following, position.query.isEmpty { reveal &+= 1 }
+            }
             .onChange(of: model.document?.id, initial: true) { _, document in
                 position.switchSong(document.map { String(describing: $0) })
+                // Cue IDs may repeat between recordings. The existing reveal
+                // path must run for a newly bound document even at the same ID.
                 search()
             }
             .onChange(of: model.settings.chineseScript) { _, _ in search() }
@@ -668,8 +677,10 @@ struct WorkbenchLyricsReader: View {
                     proxy.scrollTo(next, anchor: .center)
                 }
                 .onChange(of: reveal, initial: true) { _, _ in
-                    if let id = hit?.id ?? (position.following ? playing : nil) {
+                    if let id = hit?.id {
                         proxy.scrollTo(id, anchor: .center)
+                    } else if enabled, position.following, position.query.isEmpty, let playing {
+                        proxy.scrollTo(playing, anchor: .center)
                     }
                 }
         }

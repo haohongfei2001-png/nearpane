@@ -1,5 +1,6 @@
 #if DEBUG && canImport(NearpaneLyricsModule)
 import AppKit
+import CoreGraphics
 import Foundation
 import SwiftUI
 import Testing
@@ -479,6 +480,161 @@ struct HostLyricsPresentationTests {
         #expect(position.query == "歌" && editor.string == "歌")
         editor.insertText("曲", replacementRange: editor.selectedRange())
         #expect(position.query == "歌曲" && editor.string == "歌曲")
+    }
+
+    @Test func wrappedLyricScrollHoldsTheCueAndExistingReturnResetsTheSameViewport() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let lyrics = HostLyrics(directory: directory, verificationOnly: true)
+        try lyrics.start()
+        defer { lyrics.stop() }
+        let selection = try #require(playingSnapshot().selection)
+        let model = lyrics.module.model
+        let document = timedReadingDocument(selection.recording, longFirstCue: true)
+        func paused(at milliseconds: Int64) -> PlaybackSnapshot {
+            let anchor = LyricDomain.PlaybackAnchor(selection: selection, positionMS: milliseconds,
+                observedAt: PlaybackClock.now(), playbackRate: 0, state: .paused,
+                quality: .verifiedSourceAnchor, expectedErrorMS: 0)
+            return .init(player: .appleMusic, selection: selection, anchor: anchor, state: .paused)
+        }
+        try #require(lyrics.installVerificationSnapshot(paused(at: 0), document: document))
+        let panel = NSPanel(contentRect: NSRect(x: 30000, y: 30000, width: 240, height: 144),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.orderOut(nil); panel.close() }
+        let host = NSHostingView(rootView: LyricPanelView(model: model, inheritsHostAppearance: true)
+            .frame(width: 240, height: 144).transaction { $0.disablesAnimations = true })
+        panel.contentView = host
+        panel.orderFront(nil)
+        func glyph(_ view: NSView) -> LyricGlyphView? {
+            if let view = view as? LyricGlyphView { return view }
+            return view.subviews.lazy.compactMap(glyph).first
+        }
+        for _ in 0..<100 where glyph(host) == nil {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let view = try #require(glyph(host))
+        view.layout()
+        let scroll = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel,
+            wheelCount: 1, wheel1: -60, wheel2: 0, wheel3: 0).flatMap(NSEvent.init(cgEvent:)))
+        view.scrollWheel(with: scroll)
+        #expect(view.verificationManuallyScrolled && view.verificationScrollOffset > 0)
+        #expect(model.browsedCueIndex == 0)
+        model.returnToCurrent()
+        for _ in 0..<80 where view.verificationManuallyScrolled {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(model.browsedCueIndex == nil && model.currentCue?.id == "0")
+        #expect(!view.verificationManuallyScrolled && view.verificationScrollOffset == 0)
+
+        // The next native gesture is independent; the same long line remains
+        // available while playback moves to a different authored cue.
+        try await Task.sleep(for: .milliseconds(200))
+        let nextScroll = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel,
+            wheelCount: 1, wheel1: -60, wheel2: 0, wheel3: 0).flatMap(NSEvent.init(cgEvent:)))
+        model.setControlsVisible(false)
+        view.scrollWheel(with: nextScroll)
+        model.receive(paused(at: 5_000))
+        #expect(model.playbackCue?.id == "5")
+        #expect(model.currentCue?.id == "0" && model.browsedCueIndex == 0)
+        try await Task.sleep(for: .seconds(3))
+        let before = view.verificationScrollOffset
+        let continued = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel,
+            wheelCount: 1, wheel1: -60, wheel2: 0, wheel3: 0).flatMap(NSEvent.init(cgEvent:)))
+        view.scrollWheel(with: continued)
+        #expect(view.verificationScrollOffset > before)
+        // The first 5-second deadline has elapsed, but the most recent real
+        // scroll still owns the reading position.
+        try await Task.sleep(for: .milliseconds(2300))
+        #expect(model.currentCue?.id == "0" && model.browsedCueIndex == 0)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(4))
+        while model.browsedCueIndex != nil, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        #expect(model.currentCue?.id == "5" && model.browsedCueIndex == nil)
+    }
+
+    @Test func readerRevealsCurrentLineWhenNewDocumentReusesItsCueID() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let lyrics = HostLyrics(directory: directory, verificationOnly: true)
+        try lyrics.start()
+        defer { lyrics.stop() }
+        let first = try #require(playingSnapshot().selection)
+        let second = try #require(playingSnapshot().selection)
+        func paused(_ selection: LyricDomain.Selection) -> PlaybackSnapshot {
+            let anchor = LyricDomain.PlaybackAnchor(selection: selection, positionMS: 40_000,
+                observedAt: PlaybackClock.now(), playbackRate: 0, state: .paused,
+                quality: .verifiedSourceAnchor, expectedErrorMS: 0)
+            return .init(player: .appleMusic, selection: selection, anchor: anchor, state: .paused)
+        }
+        let firstDocument = timedReadingDocument(first.recording)
+        try #require(lyrics.installVerificationSnapshot(paused(first), document: firstDocument))
+        let position = LyricReadingPosition()
+        let root = WorkbenchLyricsReader(lyrics: lyrics, model: lyrics.module.model, position: position)
+        let panel = NSPanel(contentRect: NSRect(x: 30000, y: 30000, width: 740, height: 520),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.orderOut(nil); panel.close() }
+        let host = NSHostingView(rootView: root.frame(width: 740, height: 520))
+        panel.contentView = host
+        panel.orderFront(nil)
+        func readerScroll(_ view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView, (scroll.documentView?.bounds.height ?? 0) > 800 { return scroll }
+            return view.subviews.lazy.compactMap(readerScroll).first
+        }
+        for _ in 0..<120 where (readerScroll(host)?.contentView.bounds.origin.y ?? 0) < 500 {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let scroll = try #require(readerScroll(host))
+        try #require(scroll.contentView.bounds.origin.y > 500)
+        // A hand-read bookmark is valid only within this original document.
+        position.following = false
+        position.top = "0"
+        scroll.contentView.scroll(to: .zero)
+        scroll.reflectScrolledClipView(scroll.contentView)
+        for _ in 0..<80 where scroll.contentView.bounds.origin.y > 100 {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(scroll.contentView.bounds.origin.y < 100)
+        let replacement = timedReadingDocument(second.recording)
+        try #require(lyrics.installVerificationSnapshot(paused(second), document: replacement))
+        for _ in 0..<120 where (readerScroll(host)?.contentView.bounds.origin.y ?? 0) < 500 {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(position.following)
+        #expect(position.song == String(describing: replacement.id))
+        #expect(lyrics.module.model.playbackCue?.id == "40")
+        #expect((readerScroll(host)?.contentView.bounds.origin.y ?? 0) > 500)
+    }
+
+    private func timedReadingDocument(_ recording: LyricDomain.RecordingIdentity, longFirstCue: Bool = false) -> LyricDomain.Document {
+        let template = readingDocument(recording)
+        var cues: [LyricDomain.Cue] = []
+        for index in 0..<70 {
+            let text: String
+            if index == 0 && longFirstCue {
+                text = String(repeating: "自创长句原生视口实验文字 ", count: 20)
+            } else {
+                text = "原创阅读测试行 \(index)"
+            }
+            let identifier = String(index)
+            let start = Int64(index) * 1_000
+            let cue = LyricDomain.Cue(id: identifier, text: text, sourceStartMS: start,
+                sourceEndMS: nil, tokens: [], linkedCueID: nil, agentID: nil)
+            cues.append(cue)
+        }
+        let lane = LyricDomain.Lane(id: "lead", kind: .lead, languageBCP47: nil, cues: cues)
+        return LyricDomain.Document(id: UUID(), schemaVersion: 1, contentHash: UUID().uuidString, recording: recording,
+            source: template.source, originalFormat: .lrc, timingLevel: .line,
+            sourceTiming: template.sourceTiming, lanes: [lane], instrumental: false)
     }
 
     private func readingDocument(_ recording: LyricDomain.RecordingIdentity) -> LyricDomain.Document {

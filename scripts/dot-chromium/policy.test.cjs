@@ -897,3 +897,64 @@ test('a provider return while collapsed defers attachment feedback until the boa
   f.show()
   assert.deepEqual(f.seen, ['', '附件已保存'])
 })
+
+test('a cold hosted board starts only one conversation after valid visible geometry', () => {
+  for (const startup of [undefined, 'hide', 'board 0 0 1 1', 'board 10 10 240 144']) {
+    const {run,calls,context} = powerFixture(false)
+    run(`
+      root = undefined; visible = false
+      panel.getBounds = () => ({x:0,y:0,width:240,height:144})
+      panel.getContentSize = () => [240,144]
+      panel.setBounds = () => {}
+      panel.isMinimized = () => false
+      panel.show = () => { visible = true }
+      panel.focus = () => {}
+      focusPage = () => {}; layout = () => {}; render = () => {}
+    `)
+    context.startupFixture = startup
+    run('startupCommand = startupFixture; initializeContent()')
+    const opened = startup === 'board 10 10 240 144'
+    assert.equal(run('reloads'), opened ? 1 : 0)
+    assert.equal(run('destinations.length'), opened ? 1 : 0)
+    assert.equal(run('startupCommand'), undefined)
+    if (!opened) {
+      assert.equal(run('root'), undefined)
+      assert.equal(run('visible'), false)
+      assert.equal(run('controls'), undefined)
+      run("command('hide'); command('board 50 60 240 144')")
+    }
+    assert.equal(run('reloads'), 1)
+    assert.equal(run('destinations.join()'), 'https://chatgpt.com/dots')
+    assert.equal(run('root'), context.pageStub)
+    assert.equal(run('visible'), true)
+    run("command('hide'); command('board 50 60 240 144')")
+    assert.equal(run('reloads'), 1)
+    assert.equal(run('root'), context.pageStub)
+    assert.ok(!calls.includes('closed'))
+  }
+})
+
+test('a cold board requested while locked waits until unlock and hide cancels the pending show', () => {
+  for (const cancel of [false,true]) {
+    const {run,emit} = powerFixture(false)
+    run(`
+      root = undefined; visible = false
+      panel.getBounds = () => ({x:0,y:0,width:240,height:144})
+      panel.getContentSize = () => [240,144]
+      panel.setBounds = () => {}
+      panel.isMinimized = () => false
+      panel.show = () => { visible = true }
+      panel.focus = () => {}
+      focusPage = () => {}; layout = () => {}; render = () => {}
+    `)
+    emit('lock-screen')
+    run("startupCommand = 'board 10 10 240 144'; initializeContent()")
+    assert.equal(run('root'), undefined)
+    assert.equal(run('reloads'), 0)
+    assert.equal(run('pendingShow.frame.width'), 240)
+    if (cancel) run("command('hide')")
+    emit('unlock-screen')
+    assert.equal(run('reloads'), cancel ? 0 : 1)
+    assert.equal(run('visible'), !cancel)
+  }
+})

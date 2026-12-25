@@ -237,14 +237,20 @@ public struct LyricPanelView: View {
 
     @ViewBuilder private func currentLine(fontSize: CGFloat) -> some View {
         if let cue = model.currentCue {
+            let documentID = model.displayDocumentID
             LyricGlyphText(cue: cue, anchor: model.snapshot.anchor,
                            sourceAdvanceMS: model.sourceAdvanceMS, userAdvanceMS: model.advanceMS,
                            tokenHighlight: model.frame.phase == .syncedToken && model.browsedCueIndex == nil,
                            animate: model.canAnimateTokens, fontSize: fontSize, dark: dark,
-                           browse: { model.browse(by: $0) })
+                           browse: { delta in
+                               guard model.displayDocumentID == documentID else { return }
+                               model.browse(by: delta)
+                           })
                 .panelAlignment(inheritsHostAppearance)
                 .sharingWheel(wheelSession)
-                .id(cue.id).transition(cueTransition)
+                .readingInteraction(documentID: documentID, revision: model.readingFollowRevision,
+                    onScroll: { model.readWithinCue($0, documentID: documentID) })
+                .id((documentID?.uuidString ?? "") + ":" + cue.id).transition(cueTransition)
         } else {
             let placeholder = model.snapshot.state == .paused ? LyricLocalization.text("已暂停", "Paused")
                 : model.frame.phase == .interlude ? LyricLocalization.text("间奏", "Interlude")
