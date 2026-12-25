@@ -179,6 +179,7 @@ public struct LyricPanelView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: layout.viewportHeight)
                 .clipped()
+                .lyricLayoutProbe("lyric-current-viewport")
                 if let supplement, !model.controlsVisible {
                     Text(supplement).font(.system(size: 11)).foregroundStyle(secondary)
                         .multilineTextAlignment(.center)
@@ -309,7 +310,12 @@ public struct LyricPanelView: View {
                     .focused($controlsFocused)
             }
             VStack(alignment: .leading, spacing: 2) {
-                if interactive { LyricSongMenu(model: model, dark: dark, allowsManagement: !inheritsHostAppearance, onContentUse: onContentUse).frame(height: 16) }
+                if interactive {
+                    LyricSongMenu(model: model, dark: dark, allowsManagement: !inheritsHostAppearance, onContentUse: onContentUse)
+                        .frame(height: 16)
+                        .accessibilityIdentifier("lyric-track-title")
+                        .lyricLayoutProbe("lyric-track-title")
+                }
                 else {
                     Text(model.title).font(.system(size: 12, weight: .medium)).foregroundStyle(primary)
                         .lineLimit(1).help(model.title)
@@ -344,6 +350,7 @@ public struct LyricPanelView: View {
             }
         }
         .frame(height: artworkSize)
+        .lyricLayoutProbe("lyric-track-summary")
     }
 
     private func artwork(size: CGFloat) -> some View {
@@ -362,14 +369,17 @@ public struct LyricPanelView: View {
     private func transport(compact: Bool) -> some View {
         HStack(spacing: compact ? 14 : 18) {
             transportButton("backward.end.fill", compact: compact, label: LyricLocalization.text("上一首", "Previous track"), enabled: model.snapshot.capabilities.canPrevious) { model.perform(.previous) }
+                .accessibilityIdentifier("lyric-previous-track")
             transportButton(model.snapshot.state == .playing ? "pause.fill" : "play.fill", compact: compact,
                             label: model.snapshot.state == .playing ? LyricLocalization.text("暂停", "Pause") : LyricLocalization.text("播放", "Play"),
                             enabled: model.snapshot.state == .playing ? model.snapshot.capabilities.canPause : model.snapshot.capabilities.canPlay,
                             primaryButton: true) { model.togglePlayback() }
                 .accessibilityIdentifier("lyric-playback-toggle")
             transportButton("forward.end.fill", compact: compact, label: LyricLocalization.text("下一首", "Next track"), enabled: model.snapshot.capabilities.canNext) { model.perform(.next) }
+                .accessibilityIdentifier("lyric-next-track")
         }
         .frame(maxWidth: .infinity)
+        .lyricLayoutProbe("lyric-transport-row")
         .help(model.actionMessage ?? LyricLocalization.text("控制\(model.snapshot.player?.displayName ?? "当前播放器")", "Control \(model.snapshot.player?.displayName ?? "current player")"))
     }
     private func transportButton(_ symbol: String, compact: Bool, label: String, enabled: Bool,
@@ -384,11 +394,14 @@ public struct LyricPanelView: View {
         .buttonStyle(.plain).foregroundStyle(primary)
         .disabled(!enabled || model.isPerformingCommand || !model.ownsSession)
         .accessibilityLabel(label).help(model.actionMessage ?? label).focused($controlsFocused)
+        .lyricLayoutProbe("lyric-transport-" + symbol)
     }
 
     private var progress: some View {
         HStack(spacing: 5) {
             Text(Self.time(model.seekPreviewMS ?? model.playbackPositionMS))
+                .accessibilityIdentifier("lyric-progress-elapsed")
+                .lyricLayoutProbe("lyric-progress-elapsed")
             Group {
                 if model.snapshot.capabilities.canSeek, let duration = model.durationMS, model.playbackPositionMS != nil {
                     Slider(value: Binding(get: { Double(model.seekPreviewMS ?? model.playbackPositionMS ?? 0) },
@@ -417,10 +430,14 @@ public struct LyricPanelView: View {
                     .accessibilityLabel(model.playbackPositionMS == nil ? LyricLocalization.text("当前播放器未提供进度", "This player does not report playback position") : LyricLocalization.text("当前播放器不支持拖动进度", "This player does not support seeking"))
                 }
             }.frame(maxWidth: .infinity)
+                .lyricLayoutProbe("lyric-progress-track")
             Text(Self.time(model.durationMS))
+                .accessibilityIdentifier("lyric-progress-duration")
+                .lyricLayoutProbe("lyric-progress-duration")
         }
         .font(.system(size: 10, design: .monospaced)).foregroundStyle(secondary)
         .frame(height: LyricPanelLayout.progressHeight)
+        .lyricLayoutProbe("lyric-progress-row")
     }
     public static func time(_ milliseconds: Int64?) -> String {
         guard let milliseconds, milliseconds >= 0 else { return "—:—" }
@@ -459,6 +476,18 @@ public struct LyricPanelView: View {
                   !model.songMenuIsOpen, model.seekPreviewMS == nil else { return }
             withAnimation(.easeOut(duration: reduceMotion ? 0 : 0.16)) { model.setControlsVisible(false) }
         }
+    }
+}
+
+// Native layout verification uses the existing noninteractive marker only
+// in development builds. Release controls carry no extra probe views.
+private extension View {
+    @ViewBuilder func lyricLayoutProbe(_ id: String) -> some View {
+        #if DEBUG
+        background(LyricAuxiliaryLayoutMarker(id: id))
+        #else
+        self
+        #endif
     }
 }
 

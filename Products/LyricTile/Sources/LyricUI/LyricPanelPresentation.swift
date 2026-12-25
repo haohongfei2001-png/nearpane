@@ -10,12 +10,19 @@ public enum LyricPanelContent: Equatable, Sendable {
 public enum LyricPanelLayout {
     public static let lyricsHeight: CGFloat = 192
     public static let compactHeight: CGFloat = 104
-    public static let minimumReadingHeight: CGFloat = 160
     static let verticalInset: CGFloat = 12
     static let headerHeight: CGFloat = 34
     static let transportHeight: CGFloat = 30
     static let progressGap: CGFloat = 5
     static let progressHeight: CGFloat = 14
+    static let controlReadingGutter: CGFloat = 4
+    // The native controls and one complete large-font cue need 136 pt.
+    // The Host's shared 144pt board has eight additional points for the
+    // breathing-space gutter. A fractional or manually reduced height
+    // must not revive an offscreen 160pt canvas and clip its final row.
+    public static let minimumReadingHeight: CGFloat =
+        2 * verticalInset + headerHeight + transportHeight + progressGap
+        + progressHeight + lineHeight(for: 22)
     public static let maximumHeight: CGFloat = lyricsHeight
 
     static func lineHeight(for fontSize: CGFloat) -> CGFloat {
@@ -50,8 +57,11 @@ public enum LyricPanelLayout {
             let count = min(2, requiredRows, max(1, Int(room / row)))
             let viewport = row * CGFloat(count)
             // Retain the reading centre whenever it clears both control rows.
-            let topLimit = headerHeight + viewport / 2 - innerHeight / 2
-            let bottomLimit = innerHeight / 2 - bottom - viewport / 2
+            // Give the one complete cue room to breathe. Retain the wider
+            // board's reading center whenever both control rows clear it.
+            let gutter = min(controlReadingGutter, max(0, (room - viewport) / 2))
+            let topLimit = headerHeight + viewport / 2 - innerHeight / 2 + gutter
+            let bottomLimit = innerHeight / 2 - bottom - viewport / 2 - gutter
             let preferred: CGFloat = hasSupplement ? -8 : 0
             return ReadingLayout(contextRadius: 0, viewportHeight: viewport, spacing: 0,
                                  centerOffset: max(topLimit, min(preferred, bottomLimit)))
