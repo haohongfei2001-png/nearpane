@@ -13,38 +13,47 @@ struct MainWindowPermissions: View {
     let canUseModule: (String) -> Bool
 
     var body: some View {
-        Form {
-            if navigation.showsGettingStarted {
-                NearpaneGettingStarted(navigation: navigation, canUseModule: canUseModule)
-            }
-            if let permissions = domains?.permissions {
-                if permissions.requirements.isEmpty {
-                    ProgressView("正在读取权限…")
-                } else {
-                    permissionSection("系统权限", permissions: permissions, requirements: permissions.requirements.filter {
-                        switch $0.id { case .accessibility, .screenCapture: true; case .automation: false }
-                    })
-                    #if canImport(NearpaneVoice)
-                    if host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.voice && $0.enabled }) {
-                        Section("语音板") { VoiceMicrophonePermission() }
-                    }
-                    #endif
-                    permissionSection("浏览器", permissions: permissions, requirements: permissions.requirements.filter {
-                        guard case .automation(let bundle) = $0.id else { return false }
-                        return bundle == "com.google.Chrome" || bundle == "com.microsoft.edgemac"
-                    })
-                    permissionSection("播放器", permissions: permissions, requirements: permissions.requirements.filter {
-                        guard case .automation(let bundle) = $0.id else { return false }
-                        return bundle == "com.apple.Music" || bundle == "com.spotify.client"
-                    })
+        ScrollViewReader { scroll in
+            Form {
+                if navigation.showsGettingStarted {
+                    NearpaneGettingStarted(navigation: navigation, canUseModule: canUseModule)
                 }
-            } else {
-                Text("权限状态暂时不可用").foregroundStyle(.secondary)
+                if let permissions = domains?.permissions {
+                    if permissions.requirements.isEmpty {
+                        ProgressView("正在读取权限…")
+                    } else {
+                        permissionSection("系统权限", permissions: permissions, requirements: permissions.requirements.filter {
+                            switch $0.id { case .accessibility, .screenCapture: true; case .automation: false }
+                        })
+                        #if canImport(NearpaneVoice)
+                        if host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.voice && $0.enabled }) {
+                            Section("语音板") { VoiceMicrophonePermission() }
+                        }
+                        #endif
+                        permissionSection("浏览器", permissions: permissions, requirements: permissions.requirements.filter {
+                            guard case .automation(let bundle) = $0.id else { return false }
+                            return bundle == "com.google.Chrome" || bundle == "com.microsoft.edgemac"
+                        })
+                        permissionSection("播放器", permissions: permissions, requirements: permissions.requirements.filter {
+                            guard case .automation(let bundle) = $0.id else { return false }
+                            return bundle == "com.apple.Music" || bundle == "com.spotify.client"
+                        })
+                    }
+                } else {
+                    Text("权限状态暂时不可用").foregroundStyle(.secondary)
+                }
+            }
+            .formStyle(.grouped).scrollContentBackground(.hidden)
+            .buttonBorderShape(.capsule).controlSize(.regular)
+            .onChange(of: navigation.showsGettingStarted) { _, showing in
+                if showing { scroll.scrollTo(NearpaneGettingStarted.scrollAnchor, anchor: .top) }
             }
         }
-        .formStyle(.grouped).scrollContentBackground(.hidden)
-        .buttonBorderShape(.capsule).controlSize(.regular)
-        .id(navigation.showsGettingStarted)
+        // The help is an optional section of this retained permission page.
+        // Re-identifying the Form on every toggle also runs its disappearance
+        // handler, which dismisses the very help just requested and retires
+        // the live permission read. Only the actual page/window lifecycle
+        // owns that management source.
         .onAppear {
             guard let domains else { return }
             domains.permissions.setManagementRequirements { [weak domains, weak host] in

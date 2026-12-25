@@ -294,9 +294,20 @@ struct NativeWorkbenchTests {
             }
             try await capture(key)
         }
+        func stablePermissionRows() -> [ProductPermissionRequirement] {
+            modules.permissions.requirements.filter { $0.id == .accessibility || $0.id == .screenCapture }
+        }
+        let permissionRows = stablePermissionRows()
+        #expect(permissionRows.contains { $0.id == .accessibility })
         nav.showGettingStarted()
         try await capture("start")
+        #expect(nav.page == .permissions && nav.showsGettingStarted)
+        #expect(stablePermissionRows() == permissionRows)
         nav.dismissGettingStarted()
+        try await Task.sleep(for: .milliseconds(120))
+        view.layoutSubtreeIfNeeded()
+        #expect(nav.page == .permissions && !nav.showsGettingStarted)
+        #expect(stablePermissionRows() == permissionRows)
         nav.exitSettings(availablePages: settings.availablePages)
         try await capture("returned")
         #expect(document(view) === editor)
