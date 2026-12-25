@@ -139,6 +139,33 @@ async function requestSystemAudio() { return true }
           await new Promise(r => setTimeout(r, 30))
         }
       }
+      const exerciseLoginEditing = async contents => {
+        if (!contents.getURL().startsWith('http://localhost:') || !active().login ||
+            active().webContents !== contents) throw Error('not a local login document')
+        await contents.executeJavaScript(`(() => {
+          const field = document.createElement('input')
+          field.id = 'qa-login-edit'; field.value = 'local'
+          field.style.cssText = 'position:fixed;top:0;left:0;width:180px;height:90px;z-index:999'
+          document.body.append(field); field.focus()
+          return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))
+        })()`)
+        const originalPopup = Menu.prototype.popup
+        let invoked = false
+        try {
+          Menu.prototype.popup = function () {
+            const all = this.getMenuItemById('selectAll')
+            if (all?.enabled) { invoked = true; setImmediate(() => all.click()) }
+          }
+          for (const type of ['mouseDown','mouseUp'])
+            contents.sendInputEvent({type, button:'right', x:26, y:26, clickCount:1})
+          await check(() => invoked, 'missing login context menu')
+          await check(async () => await contents.executeJavaScript(
+            "document.activeElement.id === 'qa-login-edit' && document.activeElement.selectionEnd - document.activeElement.selectionStart === 5"), 'login editing failed')
+        } finally {
+          Menu.prototype.popup = originalPopup
+          await contents.executeJavaScript("document.getElementById('qa-login-edit')?.remove()")
+        }
+      }
       const onset = Date.now()
       await check(() => {
         if (popup?.painted && popup.webContents.getURL() === 'about:blank') throw Error('blank popup presented')
@@ -179,6 +206,8 @@ async function requestSystemAudio() { return true }
       if (beforeLogin?.width !== 240 || beforeLogin.height !== 144 || panel.getSize()[0] !== Math.min(800, area.width) ||
           Math.abs(popup.webContents.getZoomFactor()-1) > 0.01) throw Error('compact login')
       console.log('PASS login follows display and keeps return size')
+      await exerciseLoginEditing(popup.webContents)
+      console.log('PASS local popup provider native right-click editing')
       panel.setSize(350, 500)
       layout()
       if (popup.getBounds().width !== panel.getContentSize()[0]) throw Error('resize')
@@ -218,6 +247,8 @@ async function requestSystemAudio() { return true }
       if (wc.isDestroyed() || wc !== root.webContents) throw Error('login lost on collapse')
       panel.showInactive()
       await check(async () => await localAction() === '重新开始', 'login controls lost on return')
+      await exerciseLoginEditing(wc)
+      console.log('PASS local root provider native right-click editing')
       await wc.executeJavaScript("document.querySelector('button').click()")
       await check(async () => await localAction() === '重新开始', 'missing exit for pending action')
       wc.emit('unresponsive')

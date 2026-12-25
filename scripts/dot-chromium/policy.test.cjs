@@ -226,6 +226,7 @@ function shellFixture(flushStore, voice = false, board = false, name = 'nearpane
   const script = require('node:fs').readFileSync(require.resolve('./main.cjs'), 'utf8')
   const calls = [], timers = new Map()
   const dialog = { showMessageBox: () => Promise.resolve({response: 1}) }
+  const Menu = { buildFromTemplate: items => items }
   const powerMonitor = new (require('node:events').EventEmitter)()
   const app = {
     enableSandbox() {}, setName(value) { this.name = value }, getName() { return this.name },
@@ -248,7 +249,7 @@ function shellFixture(flushStore, voice = false, board = false, name = 'nearpane
   }
   const context = vm.createContext({
     __dirname, process: { argv: board ? ['--nearpane-board'] : [] }, setImmediate,
-    require: id => id === 'electron' ? { app, dialog, powerMonitor, WebContentsView: LocalControls,
+    require: id => id === 'electron' ? { app, dialog, Menu, powerMonitor, WebContentsView: LocalControls,
         screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1280, height: 800 } }) } } :
       id === './package.json' ? { name } :
       id === 'node:worker_threads' ? { Worker: class { constructor() { return worker } } } :
@@ -269,6 +270,49 @@ function shellFixture(flushStore, voice = false, board = false, name = 'nearpane
   vm.runInContext(script + '\nstore=sessionStub; root=pageStub; panel=panelStub; micAllowed=voice;', context)
   return { app, paths, worker, calls, timers, context, powerMonitor, dialog, finish: () => vm.runInContext('finish(); finish(); void 0', context) }
 }
+test('active login panes get native editing without relaxing voice eligibility or stale menu delivery', () => {
+  const {context} = shellFixture(async () => {})
+  const run = code => require('node:vm').runInContext(code, context)
+  run(`let pasted = 0, visible = true, rootURL = 'https://auth.openai.com/login'
+    panel.isVisible = () => visible
+    root.painted = true
+    root.login = {}
+    const frame = {}
+    Object.assign(root.webContents, {mainFrame:frame, focusedFrame:frame,
+      getURL: () => rootURL, paste: () => pasted++})
+    const params = {isEditable:true, editFlags:{canPaste:true}, frameURL:rootURL}
+    let rootMenu = editMenu(root.webContents, params)
+  `)
+  assert.equal(run("!!rootMenu?.some(i => i.id === 'paste' && i.enabled)"), true)
+  assert.equal(!!run("isActiveChat(root.webContents)"), false)
+  run("rootMenu.find(i=>i.id==='paste').click()")
+  assert.equal(run('pasted'), 1)
+  run("concealed(true); rootMenu.find(i=>i.id==='paste').click()") // hide even if reopened immediately
+  assert.equal(run('pasted'), 1)
+  run(`rootMenu = editMenu(root.webContents, params)
+    const popupFrame = {}
+    popup = {painted:true, login:{}, webContents:{
+      isDestroyed:()=>false, mainFrame:popupFrame, focusedFrame:popupFrame,
+      getURL:()=> 'https://appleid.apple.com/sign-in', paste:()=>pasted++
+    }}
+    const popupParams = {...params, frameURL:popup.webContents.getURL()}
+    const popupMenu = editMenu(popup.webContents,popupParams)
+    rootMenu.find(i=>i.id==='paste').click()
+  `)
+  assert.equal(run('pasted'), 1)
+  assert.equal(run("!!popupMenu?.some(i=>i.id==='paste' && i.enabled)"), true)
+  run("popupMenu.find(i=>i.id==='paste').click()")
+  assert.equal(run('pasted'), 2)
+  run("editRevision++; popupMenu.find(i=>i.id==='paste').click()")
+  assert.equal(run('pasted'), 2)
+  assert.equal(run("editMenu(popup.webContents,{...popupParams,frameURL:'https://example.invalid/login'})"), undefined)
+  run("popup.webContents.focusedFrame = {}")
+  assert.equal(run("editMenu(popup.webContents,popupParams)"), undefined)
+  run("popup = undefined; rootURL = 'https://chatgpt.com/dots'; root.login = null")
+  assert.equal(!!run("isActiveChat(root.webContents)"), true)
+  assert.equal(run("!!editMenu(root.webContents,{...params,frameURL:rootURL})"), true)
+})
+
 function powerFixture(voice) {
   const fixture = shellFixture(async () => {}, voice, true)
   const run = js => require('node:vm').runInContext(js, fixture.context)
