@@ -39,7 +39,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     private var scheduler: Task<Void, Never>?
     // An unsuccessful removal of the persistent opt-in still means the
     // user asked to stop. Do not restart a scheduler in this live session.
-    private var historyPausedByFailedDisable = false
+    private var historyPausedProfiles: Set<URL> = []
     private var epoch = 0
     private var usageEpoch = 0
     private(set) var isTransferring = false
@@ -80,12 +80,14 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 
     func configure(root: URL, host: HostSession? = nil, acceptsWrites: @escaping @MainActor () -> Bool = { true },
                    prepare: @escaping @MainActor () async -> Bool) {
+        // Replacing the data profile is a service-lifecycle transition, not
+        // merely hiding the settings page. Retire the old scheduler here.
+        cancelHistoryScheduler()
         hide()
         self.acceptsWrites = acceptsWrites
         archive = PersonalArchive(root: root)
         configurationHost = host
         self.prepare = prepare
-        historyPausedByFailedDisable = false
         schedule()
     }
 
@@ -96,13 +98,16 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
 
     private func schedule(immediate: Bool = true) {
         cancelHistoryScheduler()
-        if historyPausedByFailedDisable {
+        guard let archive else { return }
+        hasHistoryFolder = archive.hasHistoryFolder
+        if historyPausedProfiles.contains(archive.root.standardizedFileURL) {
+            // The persistent opt-out failed; do not let reconfiguration of the
+            // same live profile erase the user's intent. Keep a retryable Off.
+            keepHistory = true
             historyWarning = true
             return
         }
         historyWarning = false
-        guard let archive else { return }
-        hasHistoryFolder = archive.hasHistoryFolder
         do {
             keepHistory = try archive.historyOptIn()
         } catch {
@@ -112,7 +117,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         }
         guard keepHistory else { return }
         guard hasHistoryFolder else { historyWarning = true; return }
-        scheduler = Task {
+        scheduler = Task { [weak self, daily] in
             // Clearing copies must not trigger immediate re-creation.
             if !immediate {
                 do { try await Task.sleep(for: .seconds(3600)) } catch { return }
@@ -120,9 +125,9 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
             while !Task.isCancelled {
                 do {
                     try await daily.save(archive)
-                    if !Task.isCancelled { historyWarning = false }
+                    if !Task.isCancelled { self?.historyWarning = false }
                 } catch {
-                    if !Task.isCancelled { historyWarning = true }
+                    if !Task.isCancelled { self?.historyWarning = true }
                 }
                 do { try await Task.sleep(for: .seconds(3600)) } catch { return }
             }
@@ -158,7 +163,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
             } catch {
                 if generation == epoch {
                     if !clear && !enabled {
-                        historyPausedByFailedDisable = true
+                        historyPausedProfiles.insert(archive.root.standardizedFileURL)
                         historyWarning = true
                         message(error.localizedDescription + "\n本次会话已停止生成文字副本。关闭设置尚未保存，请恢复目录权限并再次关闭，以免重启后恢复保存。", warning: true)
                     } else {
@@ -170,7 +175,7 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
             }
             if generation == epoch {
                 if clear { hasHistoryFolder = archive.hasHistoryFolder }
-                else { historyPausedByFailedDisable = false }
+                else { historyPausedProfiles.remove(archive.root.standardizedFileURL) }
                 schedule(immediate: !clear)
             }
             return true
@@ -218,7 +223,8 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
     func concealForPresentation() { leavePage() }
 
     func hide() {
-        cancelHistoryScheduler()
+        // Closing or hiding this UI never changes the user's automatic
+        // history preference or stops the background scheduler.
         reset()
         window = nil
     }
@@ -250,6 +256,8 @@ final class NearpaneDataPanel: NSObject, ObservableObject {
         canRecoverWritingOnly = false
         canBackupWritingOnly = false
     }
+
+    deinit { scheduler?.cancel() }
 
     fileprivate var selectedBytes: Int64 {
         let ordinary = report?.size ?? 0

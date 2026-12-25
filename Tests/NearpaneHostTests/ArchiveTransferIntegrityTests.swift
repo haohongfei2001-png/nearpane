@@ -91,6 +91,8 @@ struct ArchiveTransferIntegrityTests {
         defer { panel.hide() }
         panel.configure(root: root) { true }
         try #require(panel.historyIsScheduled)
+        panel.hide()
+        #expect(panel.historyIsScheduled) // Hiding settings does not opt out.
         // Keep the pre-existing recognition marker nonempty so removal fails
         // deterministically, without touching any actual user data or ACL.
         let marker = archive.history.appendingPathComponent(".enabled-v1")
@@ -104,6 +106,20 @@ struct ArchiveTransferIntegrityTests {
         #expect(try Data(contentsOf: marker) == foreign)
         // A repaired marker does not itself restore a paused scheduler.
         try Data().write(to: marker, options: .atomic)
+        // Reconfiguring the same active profile does not reinterpret its
+        // still-present marker as new consent after a failed opt-out.
+        panel.configure(root: root) { true }
+        #expect(!panel.historyIsScheduled)
+        let otherRoot = base.appendingPathComponent("other/Nearpane")
+        let otherBook = SidebarNotebook(directory: otherRoot)
+        try #require(otherBook.updateContinuousText("其他资料"))
+        try #require(await otherBook.finishSaving())
+        let other = PersonalArchive(root: otherRoot)
+        try other.setHistory(true)
+        panel.configure(root: otherRoot) { true }
+        #expect(panel.historyIsScheduled)
+        panel.configure(root: root) { true }
+        #expect(!panel.historyIsScheduled)
         if clearAfterFailure {
             panel.changeHistory(clear: true)
             let cleared = try #require(panel.historyChange)
