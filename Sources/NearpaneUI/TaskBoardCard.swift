@@ -64,9 +64,13 @@ struct TaskBoardCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task-board")
         .background(TaskUndoContext(history: notebook.taskRecovery))
-        .onAppear { _ = notebook.activate(asynchronously: true) }
+        .onAppear {
+            draft = session.draft
+            _ = notebook.activate(asynchronously: true)
+        }
         .onDisappear {
-            session.draft = draft
+            // The native field owns the transient draft up to teardown. Its
+            // visible marked text can be newer than this committed binding.
             session.showsCompleted = showsCompleted
             session.scrollID = scrollID
             session.discardMissing(in: notebook)
@@ -165,7 +169,8 @@ struct TaskBoardCard: View {
                         draft = value
                         session.draft = value
                     }), prompt: "添加待办", identifier: "task-board-draft",
-                        reference: session.composer, onSubmit: submitDraft)
+                        reference: session.composer, retainVisibleDraft: { session.draft = $0 },
+                        onSubmit: submitDraft)
                         .frame(height: 20)
                     TaskRecoveryNotice(notebook: notebook)
                 }
