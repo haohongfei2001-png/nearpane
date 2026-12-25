@@ -42,19 +42,21 @@ enum NotebookExport {
     }
 
     static func isolated(from primary: URL, journals: [URL]) throws -> Isolated? {
-        guard try NotebookPersistence.regularFileExists(primary) else { return nil }
-        var checked = try JSONDecoder().decode(FailedCheckpoint.self, from: NotebookPersistence.read(primary)).checked
-        // Reject ambiguous journal ownership and incomplete edit chains, even
-        // when the base text was valid. Nothing here enters the live notebook.
-        for url in journals where try NotebookPersistence.regularFileExists(url) {
-            let result = NotebookPersistence.replay(try NotebookPersistence.read(url), into: &checked)
-            guard !result.invalid, !result.missingRecord else { return nil }
+        try NotebookPersistence.withUnchangedFiles([primary] + journals) {
+            guard try NotebookPersistence.regularFileExists(primary) else { return nil }
+            var checked = try JSONDecoder().decode(FailedCheckpoint.self, from: NotebookPersistence.read(primary)).checked
+            // Reject ambiguous journal ownership and incomplete edit chains, even
+            // when the base text was valid. Nothing here enters the live notebook.
+            for url in journals where try NotebookPersistence.regularFileExists(url) {
+                let result = NotebookPersistence.replay(try NotebookPersistence.read(url), into: &checked)
+                guard !result.invalid, !result.missingRecord else { return nil }
+            }
+            try checked.validate()
+            let tasks = checked.taskRecords.map { ($0.isCompleted ? "[x] " : "[ ] ") + $0.body }
+            checked.taskRecords.removeAll()
+            return Isolated(notes: verifiedNotes(checked.records),
+                            tasks: tasks.isEmpty ? nil : Snapshot(body: tasks.joined(separator: "\n"), dateMarkers: []))
         }
-        try checked.validate()
-        let tasks = checked.taskRecords.map { ($0.isCompleted ? "[x] " : "[ ] ") + $0.body }
-        checked.taskRecords.removeAll()
-        return Isolated(notes: verifiedNotes(checked.records),
-                        tasks: tasks.isEmpty ? nil : Snapshot(body: tasks.joined(separator: "\n"), dateMarkers: []))
     }
 
     private static func verifiedNotes(_ records: [SidebarNotebook.Record]) -> Snapshot? {

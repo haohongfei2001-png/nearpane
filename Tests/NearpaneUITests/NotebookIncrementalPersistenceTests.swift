@@ -79,6 +79,104 @@ import Testing
         else { #expect(reopened.readable && reopened.continuousText == "文字") }
     }
 
+    @Test(arguments: ["structural", "delta", "shutdown", "replaced", "mirror"])
+    func externallyRestoredLegacyJournalCannotBeRetiredWithoutPreservingItsBytes(_ scenario: String) async throws {
+        let root = directory(), fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let initial = SidebarNotebook(directory: root)
+        try #require(initial.updateContinuousText("当前正文"))
+        try #require(await initial.finishSaving())
+        let record = try #require(initial.activeRecord)
+        let legacy = root.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        let recovery = root.appendingPathComponent("sidebar-notebook.recovery.json")
+
+        func oldEntry(_ text: String, offset: Double) throws -> Data {
+            var bytes = try JSONSerialization.data(withJSONObject: [
+                "blockID": record.id.uuidString, "body": text,
+                "updatedAt": record.updatedAt.addingTimeInterval(offset).timeIntervalSinceReferenceDate
+            ])
+            bytes.append(0x0A)
+            return bytes
+        }
+        let book: SidebarNotebook
+        if scenario == "replaced" {
+            let previouslySeen = try oldEntry("旧版已读取", offset: 10)
+            try previouslySeen.write(to: legacy)
+            book = SidebarNotebook(directory: root, migrateOnLoad: false)
+            try #require(book.continuousText == "旧版已读取")
+        } else {
+            book = initial
+        }
+        // A valid full-body v1 entry with a newer timestamp can override the
+        // active primary after restart. It was not observed by the editor.
+        let foreign = try oldEntry("外部恢复稿", offset: 20)
+        try foreign.write(to: legacy, options: scenario == "replaced" ? [] : .atomic)
+        let expected: String
+        var task: UUID?
+        switch scenario {
+        case "structural", "replaced":
+            task = try #require(book.appendTaskBlock(body: "仍须保留"))
+            expected = scenario == "replaced" ? "旧版已读取" : "当前正文"
+        case "delta", "mirror":
+            if scenario == "mirror" {
+                try fm.removeItem(at: recovery)
+                try fm.createDirectory(at: recovery, withIntermediateDirectories: false)
+            }
+            expected = "当前正文续"
+            try #require(book.acceptContinuousEdit(.init(range: NSRange(location: 4, length: 0),
+                replacement: "续"), text: expected) != nil)
+        default:
+            // The earlier structural checkpoint must not let a late v1
+            // bypass the final disk witness on an otherwise clean exit.
+            expected = "当前正文"
+        }
+        if scenario == "mirror" {
+            #expect(!(await book.finishSaving()))
+            #expect(book.continuousText == expected && book.hasUnsavedChanges)
+            #expect(try Data(contentsOf: legacy) == foreign)
+            try fm.removeItem(at: recovery)
+        }
+        #expect(await book.finishSaving())
+        #expect(!book.hasUnsavedChanges)
+        #expect(!fm.fileExists(atPath: legacy.path))
+        let preserved = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.journal-preserved-") }
+        #expect(try preserved.contains { try Data(contentsOf: $0) == foreign })
+        let reopened = SidebarNotebook(directory: root)
+        #expect(reopened.continuousText == expected)
+        if let task { #expect(reopened.record(task)?.body == "仍须保留") }
+    }
+
+    @Test(arguments: [false, true])
+    func coldReadRejectsAChangedJournalSetRatherThanReturningAStaleCheckpoint(newLegacy: Bool) async throws {
+        let root = directory(), fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        try #require(notebook.updateContinuousText("甲"))
+        try #require(notebook.acceptContinuousEdit(.init(range: NSRange(location: 1, length: 0),
+            replacement: "乙"), text: "甲乙") != nil)
+        try #require(await notebook.finishSaving())
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let delta = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+        let legacy = root.appendingPathComponent("sidebar-notebook.journal-v1.jsonl")
+        let before = try Data(contentsOf: primary)
+        // Deterministically interleave a real checkpoint or a newly restored
+        // old log after the primary read, before the cold-read transaction ends.
+        #expect(throws: (any Error).self) {
+            _ = try NotebookPersistence.withUnchangedFiles([primary, legacy, delta]) {
+                let old = try NotebookPersistence.read(primary)
+                #expect(old == before)
+                if newLegacy { try Data().write(to: legacy, options: .withoutOverwriting) }
+                else { try #require(notebook.retrySave()) }
+                return old
+            }
+        }
+        if newLegacy { try fm.removeItem(at: legacy) }
+        let snapshot = try SidebarNotebook.retainedContents(in: root)
+        #expect(snapshot.memo == "甲乙" && !snapshot.partialJournalRecovery)
+        #expect(try NotebookRecoveryText.read(in: root).contains("甲乙"))
+    }
+
     @Test(arguments: ["missing", "truncated", "same-size", "replaced"])
     func changedJournalCannotSilentlyDropAnEarlierAcceptedEdit(_ damage: String) async throws {
         let root = directory()
