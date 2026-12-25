@@ -2,11 +2,11 @@
 const { app, dialog, systemPreferences, BaseWindow, Menu, powerMonitor, screen, session, WebContentsView, ipcMain } = require('electron')
 const path = require('node:path')
 const readline = require('node:readline')
-const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, boardStyle, canDownload, voiceAllowed } = require('./policy.cjs')
+const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, boardStyle, canDownload, voiceAllowed, conversationReturnURL } = require('./policy.cjs')
 
 const inBoard = process.argv.includes('--nearpane-board')
 const home = 'https://chatgpt.com/dots'
-const partition = 'persist:dot'
+let partition = 'persist:dot'
 const preferences = {
   sandbox: true, contextIsolation: true, webSecurity: true, nodeIntegration: false,
   nodeIntegrationInWorker: false, webviewTag: false, devTools: false,
@@ -25,13 +25,19 @@ if (inBoard) {
 }
 app.enableSandbox()
 app.setName('Nearpane Dot')
-// Locally sealed engineering builds must never open the signed app's profile.
-if (require('./package.json').name === 'nearpane-dot-local') {
-  app.setName('Nearpane Dot Local')
+// Only the distribution package owns the original name, default paths and
+// persistent partition. A locally signed preview is still a preview.
+const kind = require('./package.json').name
+if (kind === 'nearpane-dot-preview' || kind === 'nearpane-dot-local') {
+  const preview = kind === 'nearpane-dot-preview'
+  app.setName(preview ? 'Nearpane Dot Preview' : 'Nearpane Dot Development')
+  if (!preview) partition = 'development-memory'
   const local = path.join(app.getPath('appData'), app.getName())
   require('node:fs').mkdirSync(local, { recursive: true, mode: 0o700 })
   app.setPath('userData', local)
   app.setPath('sessionData', local)
+} else if (kind !== 'nearpane-dot') {
+  throw Error('Unknown dot package')
 }
 // DotChromiumPanel understands this specific exit as a busy helper.
 if (!app.requestSingleInstanceLock()) app.exit(73)
@@ -68,7 +74,15 @@ const active = () => popup || root
 
 let voiceEpoch = 0, micAllowed = false, asking = false
 const interruptions = new Set()
-let pendingShow
+let pendingShow, returnConversation
+// A destroyed microphone document must never be reused. Recreate only the
+// conversation location, not its session cookies, form data or media grant.
+function restoreConversation() {
+  const destination = returnConversation || home
+  returnConversation = undefined
+  createPage()
+  loadHome(destination)
+}
 function isActiveChat(wc) {
   return !quitting && !interruptions.size && root && active() === root && root.painted && !root.login &&
     !root.paintingError && root.webContents === wc && !wc.isDestroyed() && panel.isVisible()
@@ -153,6 +167,7 @@ function concealed(hiding = false) {
   dismissChild(popup)
   releaseControls()
   const previous = root
+  returnConversation = previous.resumeURL || home
   root = undefined
   previous.clearDelay()
   panel.contentView.removeChildView(previous)
@@ -174,7 +189,7 @@ function observePower() {
     pendingShow = undefined
     if (request) show(request.frame)
     if (!panel.isVisible()) return
-    if (!root) { createPage(); loadHome() }
+    if (!root) restoreConversation()
     panelShown()
   }
   powerMonitor.on('suspend', () => pause('sleep'))
@@ -212,7 +227,7 @@ function show(frame) {
   if (quitting) return
   if (interruptions.size) { pendingShow = { frame }; return }
   const opening = !panel.isVisible()
-  if (!root) { createPage(); loadHome() }
+  if (!root) restoreConversation()
   if (frame) {
     if (sized) {
       const area = screen.getDisplayMatching(frame).workArea
@@ -382,12 +397,41 @@ function dismissChild(child) {
   render()
   focusPage()
 }
-function loadHome() {
+function loadHome(destination = home) {
   if (!root) return
   dismissChild(popup)
   message = ''
   root.stalled = ''
-  root.webContents.loadURL(home).catch(() => {})
+  // Preserve an explicitly requested conversation even if Chromium fails
+  // before its first commit. Never retain an authentication URL.
+  root.resumeURL = conversationReturnURL(destination, home)
+  root.webContents.loadURL(destination).catch(() => {})
+}
+let recovering = false
+async function recoverPage() {
+  if (!root || popup || recovering || quitting || interruptions.size || !panel.isVisible()) return
+  const page = root
+  const isRecovery = page.paintingError || page.stalled
+  if (!isRecovery) { loadHome(); return }
+  const destination = page.resumeURL || home
+  // An unresponsive renderer is not a dead renderer: it may still hold the
+  // user's unsent text and attachments. Do not inspect either. Confirm the
+  // destructive retry only in this exceptional state.
+  if (page.stalled && page.painted && page.resumeURL) {
+    const revision = actionRevision
+    recovering = true
+    let answer
+    try {
+      answer = await dialog.showMessageBox(panel, {
+        type: 'warning', buttons: ['重新载入', '取消'], defaultId: 1, cancelId: 1,
+        message: '重新载入此对话？',
+        detail: '未发送的文字和附件可能丢失。可以先取消，等待页面恢复后复制文字并保留附件原件。'
+      })
+    } catch { return } finally { recovering = false }
+    if (answer.response !== 0 || page !== root || popup || quitting || interruptions.size ||
+        !panel.isVisible() || !page.stalled || revision !== actionRevision) return
+  }
+  loadHome(destination)
 }
 function watchDownload(item, wc) {
   // Only a result flag belongs to the current document. Never retain a name,
@@ -589,6 +633,7 @@ function createPage(options = {}, child = false) {
       const u = new URL(url)
       page.stalled = ''
       page.host = u.hostname
+      page.resumeURL = conversationReturnURL(url, home)
       const wasLogin = page.login
       page.login = loginInfo(u)
       if (!sameDocument || page.login) page.downloads = {}
@@ -686,9 +731,25 @@ function createPage(options = {}, child = false) {
   if (child) started()
   return page
 }
+// Listen before creating the persistent session. Keep at most the final
+// geometry while starting up. No page or recording exists to hide yet.
+let startupCommand
+if (inBoard) {
+  const { Worker } = require('node:worker_threads')
+  const input = new Worker(path.join(__dirname, 'board-input.cjs'))
+  input.on('message', line => {
+    if (quitting) return
+    if (line === 'quit') finish()
+    else if (panel) command(line)
+    else startupCommand = line
+  })
+  input.on('error', finish)
+  input.on('exit', finish)
+}
 app.on('window-all-closed', finish)
 app.on('before-quit', e => { if (!quitting) { e.preventDefault(); finish() } })
 app.whenReady().then(() => {
+  if (quitting) return
   app.dock?.hide()
   store = session.fromPartition(partition)
   // Restrict top-level documents in this dedicated partition only. Child
@@ -746,10 +807,10 @@ app.whenReady().then(() => {
     else if (action === 'revoke') {
       if (!micAllowed) return
       concealed()
-      if (!root && !quitting) { createPage(); loadHome() }
+      if (!root && !quitting) restoreConversation()
     } else if (micAllowed || action !== 'back') return
     else if (popup) dismissChild(popup)
-    else if (root) loadHome()
+    else if (root) void recoverPage()
   })
   observePower()
   screen.on('display-removed', refit)
@@ -774,7 +835,7 @@ app.whenReady().then(() => {
     { label: 'Nearpane Dot', submenu: [{ label: '关闭 dot', click: finish }] },
     { role: 'editMenu' },
     { label: 'dot', submenu: [
-      { label: '返回 dot', click: loadHome },
+      { label: '返回 dot', click: () => loadHome() },
       { label: '后退', click() {
         if (!active()) return
         const h = active().webContents.navigationHistory
@@ -791,9 +852,12 @@ app.whenReady().then(() => {
       } }
     ] }
   ]))
-  const input = readline.createInterface({ input: process.stdin, terminal: false })
-  input.on('line', command)
-  input.on('close', finish)
+  if (!inBoard) {
+    const input = readline.createInterface({ input: process.stdin, terminal: false })
+    input.on('line', command)
+    input.on('close', finish)
+  }
   createPage()
   loadHome()
+  if (startupCommand) command(startupCommand)
 })

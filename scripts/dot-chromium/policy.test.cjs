@@ -15,7 +15,32 @@ test('reject external programs, plain HTTP, userinfo and unrelated hosts', () =>
     'https://example.org@chatgpt.com', 'about:blank', '']) assert.equal(trusted(url), false)
 })
 
-const { loginInfo, loginBounds } = require('./policy.cjs')
+const { loginInfo, loginBounds, conversationReturnURL } = require('./policy.cjs')
+test('conversation return keeps only official dot routes and stable public deep-link IDs', () => {
+  const home = 'https://chatgpt.com/dots'
+  assert.equal(conversationReturnURL(home, home), home)
+  assert.equal(conversationReturnURL(home + '/thread-123?state=temporary#other', home), home + '/thread-123')
+  assert.equal(conversationReturnURL('http://localhost:80/auth/choice', 'http://localhost:80/'), undefined)
+  const id = '12345678-1234-1234-1234-123456789abc~1234567890abcdef1234567890abcdef'
+  const message = 'Sentinel_abcdef0123456789abcdef0123456789'
+  const linked = new URL(home)
+  linked.searchParams.set('id', id); linked.searchParams.set('message_id', message)
+  const target = linked.href
+  linked.searchParams.set('state', 'temporary')
+  linked.searchParams.set('token', 'not-stored')
+  linked.hash = '#temporary'
+  assert.equal(conversationReturnURL(linked.href, home), target)
+  assert.equal(conversationReturnURL(home + '?message_id=' + message, home), home)
+  assert.equal(conversationReturnURL(home + '?id=not-a-stable-id', home), home)
+  assert.equal(conversationReturnURL(home + '?id=' + id + '&id=' + id, home), home)
+  const dotOnly = new URL(home); dotOnly.searchParams.set('id', id)
+  assert.equal(conversationReturnURL(dotOnly.href + '&message_id=invalid', home), dotOnly.href)
+  assert.equal(conversationReturnURL(dotOnly.href + '&message_id=' + message + '&message_id=' + message, home), dotOnly.href)
+  for (const value of ['https://chatgpt.com/auth/login', 'https://auth.openai.com/dots',
+    'https://chatgpt.com/dots-other', 'https://chatgpt.com:333/dots',
+    'https://chatgpt.com.evil.invalid/dots', 'https://user@chatgpt.com/dots', 'about:blank'])
+    assert.equal(conversationReturnURL(value, home), undefined)
+})
 test('only Apple warns about passkeys, normal dot has no host strip', () => {
   assert.match(loginInfo(new URL('https://appleid.apple.com/')).hint, /Apple 账户密码/)
   assert.equal(loginInfo(new URL('https://auth.openai.com/')).hint, '')
@@ -101,13 +126,18 @@ test('compact rules only reflow official conversation pages at native scale', ()
 })
 
 // Exercise the host shell without creating a renderer.
-function shellFixture(flushStore, voice = false, board = false) {
+function shellFixture(flushStore, voice = false, board = false, name = 'nearpane-dot') {
+  const paths = {}
+  const worker = new (require('node:events').EventEmitter)()
   const vm = require('node:vm')
   const script = require('node:fs').readFileSync(require.resolve('./main.cjs'), 'utf8')
   const calls = [], timers = new Map()
+  const dialog = { showMessageBox: () => Promise.resolve({response: 1}) }
   const powerMonitor = new (require('node:events').EventEmitter)()
   const app = {
-    enableSandbox() {}, setName() {}, requestSingleInstanceLock: () => true,
+    enableSandbox() {}, setName(value) { this.name = value }, getName() { return this.name },
+    getPath(key) { assert.equal(key, 'appData'); return '/test' },
+    setPath(key, value) { paths[key] = value }, requestSingleInstanceLock: () => true,
     commandLine: { getSwitchValue: () => '', appendSwitch() {} },
     on() {}, whenReady: () => new Promise(() => {}), quit: () => calls.push('quit')
   }
@@ -125,8 +155,11 @@ function shellFixture(flushStore, voice = false, board = false) {
   }
   const context = vm.createContext({
     __dirname, process: { argv: board ? ['--nearpane-board'] : [] }, setImmediate,
-    require: id => id === 'electron' ? { app, powerMonitor, WebContentsView: LocalControls,
-        screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1280, height: 800 } }) } } : id === './package.json' ? {} : require(id),
+    require: id => id === 'electron' ? { app, dialog, powerMonitor, WebContentsView: LocalControls,
+        screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1280, height: 800 } }) } } :
+      id === './package.json' ? { name } :
+      id === 'node:worker_threads' ? { Worker: class { constructor() { return worker } } } :
+      id === 'node:fs' ? { readFileSync: require(id).readFileSync, mkdirSync() {} } : require(id),
     setTimeout(fn, ms) { timers.set(fn, ms); return fn },
     clearTimeout(fn) { timers.delete(fn) },
     sessionStub: {
@@ -141,13 +174,13 @@ function shellFixture(flushStore, voice = false, board = false) {
     } }, voice
   })
   vm.runInContext(script + '\nstore=sessionStub; root=pageStub; panel=panelStub; micAllowed=voice;', context)
-  return { calls, timers, context, powerMonitor, finish: () => vm.runInContext('finish(); finish(); void 0', context) }
+  return { app, paths, worker, calls, timers, context, powerMonitor, dialog, finish: () => vm.runInContext('finish(); finish(); void 0', context) }
 }
 function powerFixture(voice) {
   const fixture = shellFixture(async () => {}, voice, true)
   const run = js => require('node:vm').runInContext(js, fixture.context)
   run(`
-    let visible = true, muted = false, reloads = 0, frames = []
+    let visible = true, muted = false, reloads = 0, frames = [], destinations = []
     panel.isVisible = () => visible
     panel.hide = () => { visible = false }
     root.painted = true
@@ -155,7 +188,7 @@ function powerFixture(voice) {
     root.webContents.isAudioMuted = () => muted
     root.webContents.setAudioMuted = value => { muted = value }
     createPage = () => { reloads++; root = pageStub }
-    loadHome = () => {}
+    loadHome = url => destinations.push(url)
     observePower()
   `)
   return { ...fixture, run, emit: event => fixture.powerMonitor.emit(event) }
@@ -193,6 +226,81 @@ test('a granted page is closed once, never recreated while locked or after hidin
     assert.equal(run('frames.join()'), hide ? '' : '180')
     assert.equal(calls.filter(x => x === 'closed').length, 1)
   }
+})
+
+test('closing an authorized document and unlocking returns to the conversation with no grant', () => {
+  const { run, emit, calls } = powerFixture(true)
+  const expected = 'https://chatgpt.com/dots?id=12345678-1234-1234-1234-123456789abc'
+  run("root.resumeURL = conversationReturnURL('" + expected + "&state=temporary', home)")
+  emit('lock-screen')
+  assert.equal(run('root'), undefined)
+  assert.equal(run('micAllowed'), false)
+  emit('unlock-screen')
+  assert.equal(run('destinations.join()'), expected)
+  assert.equal(run('micAllowed'), false)
+  assert.equal(calls.filter(x => x === 'closed').length, 1)
+})
+
+test('ordinary hidden conversation is retained; authorized collapse returns to its route once', () => {
+  for (const granted of [true, false]) {
+    const { run, calls } = powerFixture(granted)
+    run("root.resumeURL = 'https://chatgpt.com/dots/thread-123'; command('hide')")
+    run(`panel.getBounds = () => ({x:0,y:0,width:240,height:144})
+      panel.getContentSize = () => [240,144]
+      panel.isMinimized = () => false
+      panel.show = () => { visible = true }
+      panel.focus = () => {}
+      focusPage = () => {}; panelShown = () => {}; layout = () => {}
+      show(); show()`)
+    assert.equal(run('micAllowed'), false)
+    assert.equal(run('reloads'), granted ? 1 : 0)
+    assert.equal(run('destinations.join()'), granted ? 'https://chatgpt.com/dots/thread-123' : '')
+    assert.equal(calls.filter(x => x === 'closed').length, granted ? 1 : 0)
+  }
+})
+
+test('explicit recovery returns to the same failed conversation, never retries an auth form', async () => {
+  const { run } = powerFixture(false)
+  run("root.paintingError = true; root.resumeURL = 'https://chatgpt.com/dots/thread-123'")
+  await run('recoverPage()')
+  assert.equal(run('destinations.join()'), 'https://chatgpt.com/dots/thread-123')
+  run("root.resumeURL = undefined; destinations = []")
+  await run('recoverPage()')
+  assert.equal(run('destinations.join()'), 'https://chatgpt.com/dots')
+})
+
+test('an explicit conversation destination survives a network failure before the first commit', async () => {
+  const { context } = shellFixture(async () => {})
+  const run = code => require('node:vm').runInContext(code, context)
+  run(`let attempts = []
+    root.webContents.loadURL = url => { attempts.push(url); return Promise.reject(new Error('offline')) }
+    panel.isVisible = () => true
+    loadHome('https://chatgpt.com/dots/thread-456')`)
+  assert.equal(run('root.resumeURL'), 'https://chatgpt.com/dots/thread-456')
+  run('root.paintingError = true')
+  await run('recoverPage()')
+  assert.equal(run('attempts.join()'), 'https://chatgpt.com/dots/thread-456,https://chatgpt.com/dots/thread-456')
+})
+
+test('a live unresponsive conversation is never reset by dismissal or stale confirmation', async () => {
+  const fixture = powerFixture(false), { run, dialog } = fixture
+  run("root.painted = true; root.stalled = 'slow'; root.resumeURL = 'https://chatgpt.com/dots/thread-123'")
+  await run('recoverPage()') // default dialog dismissal
+  assert.equal(run('destinations.length'), 0)
+  let resolve, dialogs = 0
+  dialog.showMessageBox = () => { dialogs++; return new Promise(r => { resolve = r }) }
+  const stale = run('recoverPage()')
+  await run('recoverPage()')
+  assert.equal(dialogs, 1)
+  run("root.stalled = ''; actionRevision++")
+  resolve({response: 0})
+  await stale
+  assert.equal(run('destinations.length'), 0)
+  run("root.stalled = 'slow'")
+  const retry = run('recoverPage()')
+  resolve({response: 0})
+  await retry
+  assert.equal(run('destinations.join()'), 'https://chatgpt.com/dots/thread-123')
 })
 
 const turn = () => new Promise(resolve => setImmediate(resolve))
@@ -430,4 +538,28 @@ test('a crashed local status strip is replaced once without reopening the websit
   assert.deepEqual(calls, ['controls closed', 'controls closed'])
   run("micAllowed = false; root.hint = '登录'; concealed(true); panelShown()")
   assert.ok(run('controls'))
+})
+
+test('only the shipping build uses the 141 login profile and partition', () => {
+  function launch(name) {
+    const { app, paths, context } = shellFixture(async () => {}, false, false, name)
+    return [app.name, paths, require('node:vm').runInContext('partition', context)]
+  }
+  assert.deepEqual(launch('nearpane-dot'), ['Nearpane Dot', {}, 'persist:dot'])
+  for (const [suffix, title, partition] of [
+    ['preview', 'Nearpane Dot Preview', 'persist:dot'],
+    ['local', 'Nearpane Dot Development', 'development-memory']
+  ]) {
+    const dir = '/test/' + title
+    assert.deepEqual(launch('nearpane-dot-' + suffix), [title, {userData: dir, sessionData: dir}, partition])
+  }
+  assert.throws(() => launch('unknown'), /Unknown dot package/)
+})
+
+test('board pipe EOF and quit converge on one storage checkpoint', async () => {
+  const { worker, calls } = shellFixture(async () => {}, false, true)
+  worker.emit('message', 'quit')
+  worker.emit('exit', 0)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(calls, ['storage', 'cookies', 'closed', 'destroy', 'quit'])
 })

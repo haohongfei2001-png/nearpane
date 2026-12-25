@@ -42,7 +42,7 @@ exports.base = 'http://localhost:' + port
 exports.trusted = url => { try { return new URL(url).origin === exports.base } catch { return false } }
 """)
     file = code/'main.cjs'
-    text = file.read_text().replace("'https://chatgpt.com/dots'", "require('./policy.cjs').base + '/'")
+    text = file.read_text().replace("'https://chatgpt.com/dots'", "require('./policy.cjs').base + '/dots'")
     assert 'https://chatgpt.com' not in text
     # Only this distinct, loopback-only executable simulates consent.
     start = text.index('async function approveVoice()')
@@ -57,6 +57,13 @@ async function requestSystemAudio() { return true }
     marker = "  app.dock?.hide()"
     assert text.count(marker) == 1
     text = text.replace(marker, marker + """
+  if (process.env.DOT_FIXTURE === 'lifecycle') {
+    // Synthetic hung native call. The main loop cannot process quit or EOF.
+    const block = process.env.DOT_STALL === '1'
+    require('node:fs').writeSync(1, 'ready' + String.fromCharCode(10))
+    if (block) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000)
+    return
+  }
   if (process.env.DOT_FIXTURE === 'platform') {
     const probe = async () => {
       const isolated = session.fromPartition('platform-check')
@@ -248,7 +255,7 @@ async function requestSystemAudio() { return true }
         throw Error('missing sign-in origin')
       await delayedImage
       console.log('PASS usable before slow image completes')
-      const slow = wc.loadURL(base + '/slow')
+      const slow = wc.loadURL(base + '/dots/slow')
       await check(() => ui("document.getElementById('note').textContent.includes('较慢')"), 'no slow feedback', 5500)
       await slow
       await check(async () => root.getBounds().y === 0 && !await localAction(), 'stale status after load')
@@ -581,6 +588,14 @@ async function requestSystemAudio() { return true }
       })()`, true)
       if (!(audioResult.size > 0 && audioResult.peak > 0.001 && audioResult.packets > 0)) throw Error('silent loopback: '+JSON.stringify(audioResult))
       console.log('PASS WebRTC decoded peak', audioResult.peak, 'packets', audioResult.packets)
+      // Dot uses a stable resource ID in its public deep link, not only a
+      // path. Exercise same-document navigation then a real WebContents close
+      // and load of the loopback route. Never inspect an official account.
+      const deepLink = base + '/dots?id=12345678-1234-1234-1234-123456789abc&message_id=Sentinel_abcdef0123456789abcdef0123456789'
+      await wc.executeJavaScript('history.replaceState(null,"",' + JSON.stringify(deepLink + '&state=temporary#discard') + '); true')
+      await check(() => root.resumeURL === deepLink, 'deep link was not remembered without transient query')
+      const returnedConversation = () => check(() => root?.webContents !== wc && root?.painted &&
+        root.webContents.getURL() === deepLink && !micAllowed, 'same conversation did not return without a grant')
       const closed = require('node:events').once(wc,'destroyed')
       if (process.env.DOT_TEST_LOCK === '1') {
         powerMonitor.emit('lock-screen')
@@ -591,7 +606,8 @@ async function requestSystemAudio() { return true }
         if (root) throw Error('recreated microphone page before unlock')
         powerMonitor.emit('unlock-screen')
         if (!root || root.webContents === wc || micAllowed) throw Error('grant reused on unlock')
-        console.log('PASS simulated lock drops microphone grant; unlock recreates the document')
+        await returnedConversation()
+        console.log('PASS simulated lock drops microphone grant; unlock recreates the same deep-linked document')
         return finish()
       }
       if (device) await ui("document.getElementById('return').click()")
@@ -600,6 +616,9 @@ async function requestSystemAudio() { return true }
       if (micAllowed || (device ? !root || !panel.isVisible() : root || panel.isVisible()))
         throw Error('incorrect stop or collapse')
       console.log('PASS capture terminated by', device ? 'stop and reload' : 'board collapse')
+      if (!device) command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 240 144')
+      await returnedConversation()
+      console.log('PASS same synthetic Dot deep link restored without transient query or capture grant')
       console.log('PASS fake audio, media recorder bytes',audioResult.size,'camera rejected, consent and capture shutdown')
       finish()
     }
@@ -612,16 +631,51 @@ async function requestSystemAudio() { return true }
     start = text.index("app.setName('Nearpane Dot')")
     end = text.index("// DotChromiumPanel understands", start)
     text = text[:start] + """
-app.setName('Nearpane Dot QA')
+app.setName('Nearpane Dot Offline QA')
 const scratch = process.env.DOT_TEST_SCRATCH
-if (!scratch || !path.isAbsolute(scratch)) throw Error('Missing isolated QA folder')
+const real = require('node:fs').realpathSync
+if (!scratch || !path.isAbsolute(scratch) ||
+    path.dirname(real(scratch)) !== real(require('node:os').tmpdir()) ||
+    !path.basename(real(scratch)).startsWith('nearpane-dot-qa-')) {
+  throw Error('Missing isolated QA folder')
+}
 app.setPath('userData', scratch)
 app.setPath('sessionData', scratch)
 """ + text[end:]
     file.write_text(text)
 
+def check_lifecycle(exe):
+    import select
+    import signal
+    for action in ('quit', 'eof', 'stall'):
+        env = dict(os.environ, DOT_FIXTURE='lifecycle', DOT_STALL='1' if action == 'stall' else '0')
+        with subprocess.Popen([exe, '--nearpane-board', '1'], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, env=env) as child:
+            try:
+                if not select.select([child.stdout], [], [], 8)[0] or child.stdout.readline().strip() != b'ready':
+                    raise RuntimeError('Board did not reach lifecycle test')
+                start = time.monotonic()
+                if action == 'quit':
+                    child.stdin.write(b'quit\n')
+                    child.stdin.flush()
+                else:
+                    child.stdin.close()
+                elapsed_limit = 16 if action == 'stall' else 5
+                status = child.wait(timeout=elapsed_limit)
+                elapsed = time.monotonic() - start
+                if action == 'stall':
+                    if status != -signal.SIGKILL or elapsed < 11:
+                        raise RuntimeError(('cleanup grace', status, elapsed))
+                elif status != 0:
+                    raise RuntimeError(('unclean board exit', status))
+                print('PASS board', action, round(elapsed, 2), 's', flush=True)
+            finally:
+                if child.poll() is None: child.kill()
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--lifecycle', action='store_true', help='Only check pipe closure, quit and a blocked main thread')
     parser.add_argument('--device', action='store_true', help='Also require a Chromium fake-device capture event')
     parser.add_argument('--platform', action='store_true', help='Check macOS WebAuthn capability and expected localhost denial only')
     args = parser.parse_args()
@@ -635,7 +689,7 @@ if __name__ == '__main__':
         def do_GET(self):
             if self.path == '/capability':
                 body = '<title>Local availability check</title>'
-            elif self.path == '/':
+            elif self.path == '/dots':
                 # Returning to home inside one running helper retains the
                 # temporary test marker. A process restart must drop it.
                 temporary = tag+'session=temp' in self.headers.get('Cookie','').split('; ')
@@ -654,6 +708,9 @@ if __name__ == '__main__':
                 }
                 </script>""".replace('MARKER',tag).replace('LAUNCH',
                     "const w=window.open('about:blank');setTimeout(()=>w.location.replace('/jump'), 140)" if return_test else "window.open('/jump')")
+            elif self.path == '/dots?id=12345678-1234-1234-1234-123456789abc&message_id=Sentinel_abcdef0123456789abcdef0123456789':
+                # Known public deep-link shape with wholly synthetic identifiers.
+                body = '<title>Local conversation returned</title><main>Fixture conversation</main>'
             elif self.path == '/auth/choice':
                 body = """<script>document.addEventListener('DOMContentLoaded',()=>window.firstWidth=document.images[0].naturalWidth)</script>
                     <img src="/icon.svg"><img src="/absent.svg">
@@ -678,7 +735,7 @@ if __name__ == '__main__':
                 self.wfile.write(data)
                 self.close_connection = True
                 return
-            elif self.path == '/slow':
+            elif self.path == '/dots/slow':
                 time.sleep(5)
                 body = '<p>Ready</p>'
             elif self.path == '/jump':
@@ -706,7 +763,7 @@ if __name__ == '__main__':
             self.send_header('Content-Type','image/svg+xml' if self.path.endswith('.svg') else 'text/html')
             self.send_header('Cache-Control','no-store')
             self.send_header('Permissions-Policy','camera=(), publickey-credentials-get=(self)')
-            if self.path == '/':
+            if self.path == '/dots':
                 self.send_header('Set-Cookie', f'{tag}session=temp; Path=/; HttpOnly; SameSite=Lax')
                 age = 0 if results[-1] else 180
                 self.send_header('Set-Cookie', f'{tag}=test; Max-Age={age}; Path=/; HttpOnly; SameSite=Lax')
@@ -718,6 +775,12 @@ if __name__ == '__main__':
     scratch = tempfile.TemporaryDirectory(prefix='nearpane-dot-qa-')
     os.environ['DOT_TEST_SCRATCH'] = scratch.name
     return_test = False
+    if args.lifecycle:
+        try:
+            check_lifecycle(exe)
+        finally:
+            server.shutdown()
+        raise SystemExit(0)
     if args.platform:
         try:
             proc = subprocess.run([exe, str(server.server_port)], check=True, timeout=12,

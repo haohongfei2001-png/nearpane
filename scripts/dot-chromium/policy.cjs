@@ -84,6 +84,35 @@ exports.voiceAllowed = (page, permission, details, checkOrigin) => {
   } catch { return false }
 }
 
+// Returning to a conversation must not replay an authentication redirect,
+// a one-time query, or an unrelated website. Keep only the official route
+// and the stable resource identifiers used by Dot deep links in memory.
+const stableUUID = '(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})'
+const dotIdentifier = new RegExp('^' + stableUUID + '(?:~[0-9a-f]{32})?$', 'i')
+const messageIdentifier = new RegExp('^(?:Sentinel_[0-9a-f]{32}|' + stableUUID + ')$', 'i')
+exports.conversationReturnURL = (value, home) => {
+  try {
+    const u = new URL(value), base = new URL(home)
+    const route = base.pathname.replace(/\/$/, '')
+    if (u.origin !== base.origin || u.username || u.password ||
+        (u.pathname !== (route || '/') && (!route || !u.pathname.startsWith(route + '/')))) return undefined
+    const result = new URL(u.pathname, base.origin)
+    // The public Dot link uses /dots?id=DOT_ID&message_id=MESSAGE_ID.
+    // Require one well-formed Dot identifier; a message without its parent
+    // cannot identify a conversation. Ignore all other queries and fragments.
+    if (route && (u.pathname === route || u.pathname === route + '/')) {
+      const dots = u.searchParams.getAll('id'), messages = u.searchParams.getAll('message_id')
+      if (dots.length === 1 && dotIdentifier.test(dots[0])) {
+        result.searchParams.set('id', dots[0])
+        if (messages.length === 1 && messageIdentifier.test(messages[0])) {
+          result.searchParams.set('message_id', messages[0])
+        }
+      }
+    }
+    return result.href
+  } catch { return undefined }
+}
+
 // Layout-only rules for the official conversation document. No access to
 // page data, no synthetic actions, no selectors based on localized labels.
 exports.boardStyle = (url, home) => {

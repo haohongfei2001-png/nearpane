@@ -20,6 +20,24 @@ spec.loader.exec_module(release)
 
 
 class DotPackagingTests(unittest.TestCase):
+    def test_dot_signing_alone_never_selects_distribution(self):
+        dot = release.dot_bundle
+        identifier, package = dot.profile(True, False)
+        self.assertEqual(identifier, "com.holdsnow.nearpane.dot-chromium")
+        self.assertEqual(json.loads(package)["name"], "nearpane-dot")
+        with self.assertRaises(ValueError):
+            dot.profile(True, True)
+        preview = dot.profile(False, False, preview=True)
+        development = dot.profile(False, True)
+        self.assertEqual(dot.profile(False, False), development)
+        with self.assertRaises(ValueError):
+            dot.profile(False, True, preview=True)
+        with self.assertRaises(ValueError):
+            dot.profile(True, False, preview=True)
+        self.assertEqual(len({identifier, preview[0], development[0]}), 3)
+        self.assertEqual(json.loads(preview[1])["name"], "nearpane-dot-preview")
+        self.assertEqual(json.loads(development[1])["name"], "nearpane-dot-local")
+
     def test_both_component_and_explicit_enablement_required(self):
         with tempfile.TemporaryDirectory() as folder:
             host = Path(folder)
