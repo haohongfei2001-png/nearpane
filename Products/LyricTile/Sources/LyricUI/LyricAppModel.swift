@@ -65,6 +65,7 @@ public final class LyricAppModel: ObservableObject {
     private var lyricRetryAttempt = 0
     private var adjustment: LyricDomain.UserTimingAdjustment?
     private var documentIsBound = false
+    private var instrumentalNeedsConfirmation = false
     private var seekSelection: LyricDomain.Selection?
     private var updateTask: Task<Void, Never>?
     private(set) var lyricTask: Task<Void, Never>?
@@ -124,6 +125,7 @@ public final class LyricAppModel: ObservableObject {
         precondition(!ownsSession && startBarrier == nil && updateTask == nil)
         cancelLyricRequest(); cancelCandidateSearch(); cancelAdjustment()
         snapshot = value; self.document = document
+        instrumentalNeedsConfirmation = false
         artwork = value.artwork.flatMap { NSImage(data: $0) }
         retainedPausedPositionMS = value.state == .paused ? projectedPosition() : nil
         isResolving = false; lyricFailure = nil
@@ -634,7 +636,7 @@ public final class LyricAppModel: ObservableObject {
         // automatic lookup retries; explicit imports and choices take priority.
         if let retryAt = nextLyricRetryUptime, lookupUptime() >= retryAt,
            settings.onlineLyrics, !isResolving,
-           (document == nil || canPromoteVisiblePlainText),
+           (document == nil || canPromoteAutomaticFallback),
            lyricRequestKind == .automatic, let selection = update.selection {
             resolve(selection, recovering: true)
         }
@@ -709,8 +711,12 @@ public final class LyricAppModel: ObservableObject {
         return !document.instrumental && document.timingLevel == .none
     }
 
-    private var canPromoteVisiblePlainText: Bool {
-        isAutomaticPlainText && !isFullLyricsVisible && browsedCueIndex == nil &&
+    private var isAutomaticInstrumental: Bool {
+        !documentIsBound && document?.instrumental == true
+    }
+    private var isAutomaticFallback: Bool { isAutomaticPlainText || isAutomaticInstrumental }
+    private var canPromoteAutomaticFallback: Bool {
+        isAutomaticFallback && !isFullLyricsVisible && browsedCueIndex == nil &&
             !panelInteractionActive && !songMenuIsOpen
     }
 
@@ -718,8 +724,9 @@ public final class LyricAppModel: ObservableObject {
                          ignoringNegativeCache: Bool = false) {
         guard isCurrent(selection) else { return }
         if !recovering { lyricRetryAttempt = 0 }
-        let keepingPlainText = recovering && isAutomaticPlainText
-        let requestID = beginLyricRequest(keepingVisiblePlainText: keepingPlainText)
+        let keepingFallback = recovering && isAutomaticFallback
+        let wasInstrumental = isAutomaticInstrumental
+        let requestID = beginLyricRequest(keepingVisiblePlainText: keepingFallback)
         let candidateID = candidateRequestID
         lyricTask = Task { [weak self, repository] in
             do {
@@ -727,26 +734,28 @@ public final class LyricAppModel: ObservableObject {
                 guard let self, self.isCurrent(selection, lyricRequest: requestID) else { return }
                 switch lookup.resolution {
                 case .document(let document):
-                    if keepingPlainText && !lookup.isBound && document.timingLevel == .none {
+                    if keepingFallback && !lookup.isBound && (wasInstrumental ? document.instrumental : document.timingLevel == .none) {
+                        if wasInstrumental { self.instrumentalNeedsConfirmation = lookup.retryAfterSeconds != nil }
                         // No improvement. Leave the exact visible body and
                         // reading position untouched, even if the optional
                         // offline cache couldn't retain the preceding copy.
-                        self.keepPlainTextAfterRecovery(retryAfter: lookup.retryAfterSeconds)
-                    } else if keepingPlainText && !lookup.isBound && !self.canPromoteVisiblePlainText {
+                        self.keepFallbackAfterRecovery(retryAfter: lookup.retryAfterSeconds)
+                    } else if keepingFallback && !lookup.isBound && !self.canPromoteAutomaticFallback {
                         // The reader may have opened while the source request
                         // was suspended. Let the next eligible heartbeat use
                         // the improved result instead of moving their reading.
-                        self.keepPlainTextAfterRecovery(retryAfter: 0)
+                        self.keepFallbackAfterRecovery(retryAfter: 0)
                     } else {
                         await self.accept(document, for: selection, requestID: requestID,
-                                          isBound: lookup.isBound, retryAfter: lookup.retryAfterSeconds)
+                                          isBound: lookup.isBound, retryAfter: lookup.retryAfterSeconds,
+                                          preservingFallbackInteraction: keepingFallback)
                     }
                 case .candidates(let candidates):
                     if self.candidateRequestID == candidateID { self.candidates = candidates }
-                    if keepingPlainText { self.keepPlainTextAfterRecovery(retryAfter: nil) }
+                    if keepingFallback { self.keepFallbackAfterRecovery(retryAfter: nil) }
                     else { self.isResolving = false; self.refreshFrame() }
                 case .notFound:
-                    if keepingPlainText { self.keepPlainTextAfterRecovery(retryAfter: nil) }
+                    if keepingFallback { self.keepFallbackAfterRecovery(retryAfter: nil) }
                     else {
                         self.isResolving = false; self.document = nil
                         self.refreshFrame(); self.restartTimeline()
@@ -754,31 +763,37 @@ public final class LyricAppModel: ObservableObject {
                 }
             } catch {
                 guard let self, self.isCurrent(selection, lyricRequest: requestID) else { return }
-                if keepingPlainText {
+                if keepingFallback {
                     // A background timing upgrade never hides verified words
                     // or replaces them with a temporary service error.
-                    let delay = Self.lyricRecoveryDelay(for: error, attempt: self.lyricRetryAttempt).map { max(60, $0) }
-                    self.keepPlainTextAfterRecovery(retryAfter: delay)
+                    let delay = Self.lyricRecoveryDelay(for: error, attempt: self.lyricRetryAttempt).map { max(wasInstrumental ? 300 : 60, $0) }
+                    self.keepFallbackAfterRecovery(retryAfter: delay)
                 } else {
                     self.finishFailure(error, for: selection, requestID: requestID)
                 }
             }
         }
     }
-    private func keepPlainTextAfterRecovery(retryAfter: TimeInterval?) {
+    private func keepFallbackAfterRecovery(retryAfter: TimeInterval?) {
         nextLyricRetryUptime = retryAfter.flatMap { settings.onlineLyrics ? lookupUptime() + $0 : nil }
         isResolving = false
         refreshFrame(); restartTimeline()
     }
     private func accept(_ value: LyricDomain.Document, for selection: LyricDomain.Selection, requestID: UUID,
-                        isBound: Bool, retryAfter: TimeInterval? = nil) async {
+                        isBound: Bool, retryAfter: TimeInterval? = nil,
+                        preservingFallbackInteraction: Bool = false) async {
         let timing = await repository.adjustment(for: selection.recording, document: value)
         guard isCurrent(selection, lyricRequest: requestID) else { return }
+        if preservingFallbackInteraction && !isBound && !canPromoteAutomaticFallback {
+            keepFallbackAfterRecovery(retryAfter: 0)
+            return
+        }
         if document?.id != value.id { cancelAdjustment() }
         documentIsBound = isBound
         document = value; adjustment = timing; advanceMS = timing?.userAdvanceMS ?? 0
+        instrumentalNeedsConfirmation = isAutomaticInstrumental && retryAfter != nil
         nextLyricRetryUptime = retryAfter.flatMap {
-            isAutomaticPlainText && settings.onlineLyrics ? lookupUptime() + $0 : nil
+            isAutomaticFallback && settings.onlineLyrics ? lookupUptime() + $0 : nil
         }
         lyricRetryAttempt = 0
         isResolving = false; lyricFailure = nil; actionMessage = nil; browsedCueIndex = nil; hasRejectedLyrics = false
@@ -836,6 +851,14 @@ public final class LyricAppModel: ObservableObject {
     private func refreshFrame() {
         guard let selection = snapshot.selection else {
             frame = .init(selection: nil, phase: .noPlayback, playbackState: snapshot.state, lookupMS: nil, presentedCues: [])
+            return
+        }
+        if document?.instrumental == true && instrumentalNeedsConfirmation {
+            // A catalogue's instrumental flag is not confirmation when another
+            // source was temporarily unavailable. Keep the status honest while
+            // the existing heartbeat waits for the permitted recovery window.
+            frame = .init(selection: selection, phase: .sourceUnavailable, playbackState: snapshot.state,
+                          lookupMS: projectedPosition(), presentedCues: [])
             return
         }
         let previous = frame

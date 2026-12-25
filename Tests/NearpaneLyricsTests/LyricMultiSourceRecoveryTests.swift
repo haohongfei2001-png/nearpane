@@ -268,6 +268,103 @@ struct LyricMultiSourceRecoveryTests {
         #expect(try await resolved(fresh, song).source.providerID == "fixture.vocal")
     }
 
+    @Test(arguments: [false, true]) @MainActor
+    func provisionalInstrumentalRecoversOnSameTrackWithoutMislabelingOrOverridingOfflineChoice(
+        optOutDuringRefresh: Bool
+    ) async throws {
+        let root = temporaryRoot()
+        let suite = "nearpane-provisional-instrumental-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        var settings = LyricSettings()
+        settings.onlineLyrics = true
+        settings.save(to: defaults)
+        let instrumental = MultisourceFixtureProvider("fixture.instrumental", instrumental: true)
+        let vocal = MultisourceFixtureProvider("fixture.words", response: .transportFailure,
+            text: "[00:00.00]Synthetic morning light\n[00:05.00]Synthetic open window")
+        let repository = LyricRepository(storageURL: root, sources: [instrumental, vocal],
+            cachePolicy: .init(maximumAgeSeconds: 0))
+        var uptime: TimeInterval = 0
+        let model = LyricAppModel(repository: repository, defaults: defaults, lookupUptime: { uptime })
+        defer { model.receive(.empty) }
+        let song = selection()
+        let anchor = LyricDomain.PlaybackAnchor(selection: song, positionMS: 6_000,
+            observedAt: PlaybackClock.now(), playbackRate: 0, state: .paused,
+            quality: .verifiedSourceAnchor, expectedErrorMS: 0)
+        let snapshot = PlaybackSnapshot(player: .appleMusic, selection: song, anchor: anchor, state: .paused)
+        model.receive(snapshot)
+        await model.lyricTask?.value
+        #expect(model.document?.instrumental == true)
+        #expect(model.frame.phase == .sourceUnavailable)
+        await vocal.setResponse(.available)
+        uptime = 299
+        model.receive(snapshot)
+        #expect(await vocal.lookupCalls() == ["exact"])
+        uptime = 300
+        await vocal.suspendNextLookup()
+        model.receive(snapshot)
+        let recovery = model.lyricTask
+        for _ in 0..<100 {
+            if await vocal.hasSuspendedLookup() { break }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await vocal.hasSuspendedLookup())
+        #expect(model.frame.phase == .sourceUnavailable)
+        if optOutDuringRefresh { model.settings.onlineLyrics = false }
+        await vocal.resumeLookup()
+        await recovery?.value
+        if optOutDuringRefresh {
+            #expect(model.document?.instrumental == true)
+            #expect(model.frame.phase == .sourceUnavailable)
+        } else {
+            #expect(model.document?.instrumental == false)
+            #expect(model.frame.phase == .syncedLine)
+            #expect(model.playbackCue?.text == "Synthetic open window")
+        }
+        let count = await vocal.lookupCalls().count
+        uptime = 1_000
+        model.receive(snapshot)
+        #expect(await vocal.lookupCalls().count == count)
+    }
+
+    @Test func legacyInstrumentalRecoveryHonorsLongRateLimitAcrossRestart() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let instrumental = MultisourceFixtureProvider("fixture.instrumental", instrumental: true)
+        let words = MultisourceFixtureProvider("fixture.words", response: .longRateLimited)
+        let song = selection()
+        let prior = LyricRepository(storageURL: root, sources: [instrumental])
+        #expect(try await resolved(prior, song).instrumental)
+        try setLegacyInstrumentalRetry(in: root)
+        let initial = LyricRepository(storageURL: root, sources: [instrumental, words])
+        let first = try await initial.resolveForPlayback(song, ignoringNegativeCache: false)
+        let firstDelay = try #require(first.retryAfterSeconds)
+        #expect(firstDelay > 300)
+        let cold = LyricRepository(storageURL: root, sources: [instrumental, words])
+        let next = try await cold.resolveForPlayback(song, ignoringNegativeCache: false)
+        let pending = try #require(next.retryAfterSeconds)
+        #expect(pending > 300 && pending <= firstDelay)
+        #expect(await words.lookupCalls() == ["exact"])
+    }
+
+    @Test func confirmedInstrumentalDoesNotScheduleAnotherHeartbeatRecovery() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = MultisourceFixtureProvider("fixture.instrumental", instrumental: true)
+        let second = MultisourceFixtureProvider("fixture.words", response: .miss)
+        let repository = LyricRepository(storageURL: root, sources: [first, second])
+        let result = try await repository.resolveForPlayback(selection(), ignoringNegativeCache: false)
+        #expect(result.retryAfterSeconds == nil)
+        guard case .document(let document) = result.resolution else {
+            Issue.record("Confirmed instrumental was not returned")
+            return
+        }
+        #expect(document.instrumental)
+    }
+
     @Test func anInstrumentalResultCanStillBeUsedOfflineAfterOtherSourcesMiss() async throws {
         let root = temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
