@@ -146,7 +146,7 @@ private struct RetainedTextReader: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 NativeSearchField(text: $query, prompt: tasks ? "搜索待办" : "搜索记事本",
-                                  identifier: "history-find") { select(1) }
+                                  identifier: "history-find", onSubmit: { select(1) })
                     .frame(maxWidth: 240, minHeight: 28)
                 if !query.isEmpty {
                     Text(matches.isEmpty ? "无匹配" : "\(current + 1) / \(matches.count)")

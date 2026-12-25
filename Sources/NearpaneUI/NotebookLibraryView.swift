@@ -136,9 +136,9 @@ struct NotebookLibraryView: View {
                         LibrarySearchGlyph()
                         if openingSearch {
                             NativeSearchField(text: editableQuery, prompt: "搜索记事本",
-                                identifier: "notebook-search", focusWhenAttached: true) {
+                                identifier: "notebook-search", focusWhenAttached: true, onSubmit: {
                                 _ = selectSearchMatch(step: 1)
-                            }
+                            })
                             .frame(maxWidth: .infinity)
                         } else {
                             // Restore results without installing an editable field.
