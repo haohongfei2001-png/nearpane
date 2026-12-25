@@ -37,8 +37,8 @@ public struct LyricMatcher: LyricMatching {
             // moves it into artist credits. Never collapse two different guests.
             if let credit = Self.feature(recording.title), Self.identityText(credit.base) == left,
                Self.featureBase(candidate.title) == nil {
-                let guests = candidateArtistNames.dropFirst()
-                if guests.contains(credit.guest) || (guests.isEmpty && Self.sameAlbumAndTime(candidate, recording)) {
+                let guests = Set(candidateArtistNames.dropFirst().map(Self.guestKey))
+                if credit.guests.isSubset(of: guests) || (guests.isEmpty && Self.sameAlbumAndTime(candidate, recording)) {
                     return 1.0
                 }
             }
@@ -47,8 +47,8 @@ public struct LyricMatcher: LyricMatching {
             // the player reports the guest in an artist field.
             if let credit = Self.feature(candidate.title), Self.identityText(credit.base) == right,
                Self.featureBase(recording.title) == nil {
-                let guests = targetArtistNames.dropFirst()
-                if guests.contains(credit.guest) || (guests.isEmpty && Self.sameAlbumAndTime(candidate, recording)) {
+                let guests = Set(targetArtistNames.dropFirst().map(Self.guestKey))
+                if credit.guests.isSubset(of: guests) || (guests.isEmpty && Self.sameAlbumAndTime(candidate, recording)) {
                     return 1.0
                 }
             }
@@ -217,19 +217,31 @@ public struct LyricMatcher: LyricMatching {
 
     /// Strip only a trailing, explicitly marked featured-artist credit.
     /// Other parentheticals (live, remix, language, etc.) remain part of the title.
-    private static func feature(_ title: String?) -> (base: String, guest: String)? {
-        guard let title, title.last == ")", let start = title.lastIndex(of: "(") else { return nil }
+    private static func feature(_ title: String?) -> (base: String, guests: Set<String>)? {
+        let pairs: [Character: Character] = [")": "(", "）": "（"]
+        guard let title = title?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let close = title.last, let open = pairs[close],
+              let start = title.lastIndex(of: open) else { return nil }
         let suffix = title[title.index(after: start)...].dropLast()
         guard let prefix = ["feat. ", "ft. ", "featuring "].first(where: { suffix.lowercased().hasPrefix($0) }) else { return nil }
         let base = title[..<start].trimmingCharacters(in: .whitespaces)
-        let guest = identityText(String(suffix.dropFirst(prefix.count)))
-        guard !base.isEmpty, !guest.isEmpty else { return nil }
-        return (base, guest)
+        // Preserve explicit delimiters before normalizing the individual
+        // names; otherwise "Guest A & Guest B" looks like a different artist.
+        let guests = Set(artistNames([String(suffix.dropFirst(prefix.count))]).map(guestKey))
+        guard !base.isEmpty, !guests.isEmpty else { return nil }
+        return (base, guests)
+    }
+
+    private static func guestKey(_ name: String) -> String {
+        // Use exactly the same verified identity table as the main artist;
+        // never infer a translated or transliterated collaborator name.
+        if let verified = verifiedGroup(for: name) { return "verified-artist:" + verified.mbid }
+        return "literal:" + name
     }
 
     private static func guestCredits(_ artistNames: [String], title: String?) -> Set<String> {
-        var guests = Set(artistNames.dropFirst())
-        if let credit = feature(title) { guests.insert(credit.guest) }
+        var guests = Set(artistNames.dropFirst().map(guestKey))
+        if let credit = feature(title) { guests.formUnion(credit.guests) }
         return guests
     }
 

@@ -132,14 +132,13 @@ struct MediaRemotePayload: Sendable {
         case .netease: publishesTransientItemUUIDs = process.build == "3459"
         default: publishesTransientItemUUIDs = false
         }
-        // These observed client builds can flip the global playing flag before
-        // refreshing the playing anchor. Reusing elapsed would rewind on pause.
-        // NetEase 3459 delivered a valid rate-zero anchor in CI43, but retained
-        // its seek anchor with rate one in CI44: accept only its refreshed clock.
-        // Keep this source-clock rule separate from transient item identity.
+        // The global playing flag can change before the rate/elapsed anchor.
+        // A paused flag with a positive rate describes an inconsistent source
+        // clock, independent of the player's version. Reusing that elapsed
+        // value would rewind on pause; retain the last readable cue in the UI
+        // until an actual paused anchor arrives. Keep this clock check separate
+        // from the observed client-specific transient item IDs.
         let awaitingPauseAnchor = state == .paused && (rawRate ?? 0) > 0
-            && ((process.player == .qqMusic && (process.build == "73284" || process.build == "73285"))
-                || (process.player == .netease && process.build == "3459"))
         var currentPosition: Int64? = awaitingPauseAnchor ? nil : elapsed
         if state == .playing {
             // A quiet stream can carry an old *valid* source anchor. Rebase that

@@ -136,6 +136,16 @@ struct ChineseLyricCoverageTests {
         #expect(conflict.reasons.contains("collaboration_credit_conflict"))
         #expect(!matcher.mayAutomaticallyAccept(conflict))
 
+        // The same guests can be listed in a separate field, a combined
+        // credit, Chinese parentheses, or a specifically verified alias.
+        let joint = recording("灯火归舟", artists: ["许清", "沈遥", "周杰伦"])
+        let alternateCredit = recording("燈火歸舟（feat. 沈遙 & Jay Chou）", artists: ["許清"])
+        for (candidate, target) in [(joint, alternateCredit), (alternateCredit, joint)] {
+            let evidence = matcher.evidence(for: candidate, against: target)
+            #expect(evidence.titleSimilarity == 1)
+            #expect(matcher.mayAutomaticallyAccept(evidence))
+        }
+
         let falseTitleCredit = recording("燈火歸舟 (feat. 程林)", artists: ["許清"])
         #expect(!matcher.mayAutomaticallyAccept(matcher.evidence(for: falseTitleCredit, against: separate)))
 

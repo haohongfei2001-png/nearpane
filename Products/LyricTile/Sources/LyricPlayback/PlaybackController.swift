@@ -289,6 +289,7 @@ public actor PlaybackController {
         for id in PlayerID.allCases where found[id] == nil {
             observations.removeValue(forKey: id); errors.removeValue(forKey: id); due.removeValue(forKey: id)
             lastPlayingTransition.removeValue(forKey: id); newProcessAwaitingObservation.removeValue(forKey: id)
+            remoteClocks.removeValue(forKey: id)
         }
         prepareForNewProcesses(Set(found.filter { processes[$0.key] != $0.value }.map(\.key)))
         processes = found
@@ -392,6 +393,9 @@ public actor PlaybackController {
         for id in ids {
             observations.removeValue(forKey: id); due[id] = 0; errors.removeValue(forKey: id)
             lastPlayingTransition.removeValue(forKey: id)
+            // A new native process must not inherit a prior process's wall
+            // clock discontinuity barrier or rejected source timestamp.
+            remoteClocks.removeValue(forKey: id)
             newProcessAwaitingObservation[id] = rank
         }
     }

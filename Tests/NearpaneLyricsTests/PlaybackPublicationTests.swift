@@ -192,6 +192,44 @@ struct PlaybackPublicationTests {
         await controller.stop()
     }
 
+    @Test(arguments: [PlayerID.qqMusic, .netease])
+    func inconsistentPausedClockWaitsForARealAnchorOnUnknownClientBuilds(_ player: PlayerID) throws {
+        let process = PlayerProcess(player: player, pid: 42, startMicros: 100,
+            version: "future-fixture", build: "unqualified-fixture")
+        let wall = Date(timeIntervalSince1970: 1_000_000)
+        var fields: [String: JSONValue] = [
+            "bundleIdentifier": .string(player.bundleID), "processIdentifier": .int(42),
+            "title": .string("Fixture track"), "contentItemIdentifier": .string("fixture-id"),
+            "playing": .bool(false), "playbackRate": .double(1),
+            "elapsedTimeMicros": .int(12_000_000), "durationMicros": .int(180_000_000),
+            "timestampEpochMicros": .int(999_990_000_000)
+        ]
+        let pendingPause = try #require(MediaRemotePayload(fields: fields).observation(
+            process: process, mediaStart: 100, isCurrent: true, wallNow: wall))
+        #expect(pendingPause.state == .paused)
+        #expect(pendingPause.positionMS == nil)
+        #expect(pendingPause.quality == .unavailable && pendingPause.clockNeedsReanchor)
+        #expect(!pendingPause.capabilities.canSeek)
+
+        fields["playbackRate"] = .double(0)
+        fields["elapsedTimeMicros"] = .int(22_000_000)
+        let paused = try #require(MediaRemotePayload(fields: fields).observation(
+            process: process, mediaStart: 100, isCurrent: true, wallNow: wall))
+        #expect(paused.positionMS == 22_000)
+        #expect(paused.state == .paused && !paused.clockNeedsReanchor)
+
+        // A resumed source uses the newly supplied elapsed value and real
+        // timestamp; projection must not carry the rejected pause anchor.
+        fields["playing"] = .bool(true)
+        fields["playbackRate"] = .double(1)
+        fields["timestampEpochMicros"] = .int(999_998_000_000)
+        let resumed = try #require(MediaRemotePayload(fields: fields).observation(
+            process: process, mediaStart: 100, isCurrent: true, wallNow: wall))
+        #expect(resumed.state == .playing)
+        #expect(resumed.positionMS == 24_000)
+        #expect(!resumed.clockNeedsReanchor)
+    }
+
     private func verifyLatestWins(oldState: LyricDomain.PlaybackState,
                                  newState: LyricDomain.PlaybackState,
                                  oldPosition: Int64, newPosition: Int64) async throws {
