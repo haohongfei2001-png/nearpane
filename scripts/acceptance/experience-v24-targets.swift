@@ -13,6 +13,7 @@ import Foundation
     private var phase = "ordinary"
     private var hideAfterExit = false
     private var lastScreen: NSScreen?
+    private var captureWitness = false
 
     init(manifest: URL, nonce: String) { self.manifest = manifest; self.nonce = nonce }
 
@@ -89,6 +90,14 @@ import Foundation
             hideAfterExit = false
             NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil)
             if !window.styleMask.contains(.fullScreen), phase != "entering", phase != "exiting" { phase = "ordinary" }
+        case "capture-witness":
+            // Deliberately change only this disposable independent target, after
+            // the prior design/gallery scenarios are finished. Four authored
+            // sRGB stripes have unambiguous horizontal position in a PNG.
+            captureWitness = true
+            window.contentView = CaptureWitnessView(frame: window.contentView?.bounds ?? .zero)
+            window.contentView?.needsDisplay = true
+            window.displayIfNeeded()
         case "finish": NSApp.terminate(nil)
         default: break
         }
@@ -126,11 +135,27 @@ import Foundation
             "sourceRevision": bundle.object(forInfoDictionaryKey: "NearpaneAcceptanceSourceRevision") as? String ?? "absent",
             "command": lastCommand, "phase": phase, "nativeFullscreen": window.styleMask.contains(.fullScreen),
             "windowID": window.windowNumber, "visible": window.isVisible, "key": window.isKeyWindow,
+            "captureWitness": captureWitness,
             "displayID": number.uint32Value, "displayUUID": CFUUIDCreateString(nil, uuid) as String,
             "frame": [window.frame.minX, window.frame.minY, window.frame.width, window.frame.height],
             "source": "Owned NSWindow / real AppKit toggleFullScreen / delegate completion"]
         if let data = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: manifest, options: .atomic)
+        }
+    }
+}
+
+/// Authored flat colors; no personal image or filesystem source.
+@MainActor private final class CaptureWitnessView: NSView {
+    override var isOpaque: Bool { true }
+    override func draw(_ dirtyRect: NSRect) {
+        let colors: [(CGFloat, CGFloat, CGFloat)] = [(0.8, 0.08, 0.12), (0.10, 0.74, 0.15),
+                                                      (0.12, 0.24, 0.84), (0.83, 0.72, 0.08)]
+        for (index, color) in colors.enumerated() {
+            NSColor(srgbRed: color.0, green: color.1, blue: color.2, alpha: 1).setFill()
+            let x0 = bounds.minX + bounds.width * CGFloat(index) / 4
+            let x1 = bounds.minX + bounds.width * CGFloat(index + 1) / 4
+            NSRect(x: x0, y: bounds.minY, width: x1 - x0, height: bounds.height).fill()
         }
     }
 }
