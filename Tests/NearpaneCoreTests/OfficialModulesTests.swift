@@ -316,6 +316,57 @@ struct OfficialModulesTests {
         #expect(try Data(contentsOf: personal) == personalBytes)
     }
 
+    @Test(arguments: ["exact", "sameBuild", "olderBuild", "hash", "version", "manifest", "signature", "removed"])
+    func published141CompatibilityOnlyActivatesOnALaterHost(_ scenario: String) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let original = fixture.store()
+        try await original.install(BuiltinCatalog.screenshots)
+        try fixture.markRiftletAsPublished(141,
+            sha: scenario == "hash" ? String(repeating: "0", count: 64) : nil,
+            version: scenario == "version" ? "0.0.20-modified" : nil)
+        let manifest = fixture.installed(fixture.riftlet).appendingPathComponent("Contents/Info.plist")
+        if scenario == "manifest" {
+            var info = try #require(PropertyListSerialization.propertyList(from: Data(contentsOf: manifest),
+                format: nil) as? [String: Any])
+            info["NearpaneMaximumHostBuild"] = 142
+            try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: manifest)
+        }
+        if scenario == "removed" {
+            try Data("removed\n".utf8).write(to: fixture.tombstone(fixture.riftlet))
+        }
+        let receiptBefore = try Data(contentsOf: fixture.receipt(fixture.riftlet))
+        let manifestBefore = try Data(contentsOf: manifest)
+        let personal = fixture.userData.appendingPathComponent("old-capture.png")
+        let bytes = Data([0x89, 0x50, 0x4e, 0x47, 0x41])
+        try bytes.write(to: personal)
+        let hostBuild = scenario == "sameBuild" ? 141 : scenario == "olderBuild" ? 140 : 142
+        let probe = ModuleInstallProbe()
+        let upgraded = OfficialModuleStore(root: fixture.root,
+            catalog: .init(format: 1, hostBuild: hostBuild, modules: fixture.artifacts(for: hostBuild)),
+            hostBuild: hostBuild, verifySignature: { _, item in
+                guard item.id == BuiltinCatalog.screenshots else { return }
+                #expect(item.version == "0.0.20")
+                #expect(item.sha256 == ModuleInstallFixture.publishedSHA(141))
+                #expect(item.byteCount == 284_775)
+                #expect(item.archiveName == "Nearpane-0.0.20-141-riftlet.zip")
+                #expect(item.minimumHostBuild == 141 && item.maximumHostBuild == 141)
+                #expect(item.teamID == PublicReleasePreset.teamID && !item.preinstalled)
+                if scenario == "signature" { throw OfficialModuleError.signature }
+            }, fetch: { _ in
+                probe.fetched(); throw OfficialModuleError.unavailable
+            })
+        try #require(upgraded.catalog != nil)
+        await upgraded.prepare()
+        #expect(upgraded.isInstalled(BuiltinCatalog.screenshots) == (scenario == "exact"))
+        #expect(await upgraded.permitsStart(BuiltinCatalog.screenshots) == (scenario == "exact"))
+        #expect(probe.fetches == 0)
+        #expect(try Data(contentsOf: fixture.receipt(fixture.riftlet)) == receiptBefore)
+        #expect(try Data(contentsOf: manifest) == manifestBefore)
+        #expect(try Data(contentsOf: personal) == bytes)
+        if scenario == "removed" { #expect(upgraded.pendingCleanup.contains(BuiltinCatalog.screenshots)) }
+    }
+
     @Test(arguments: ModuleInstallFixture.publishedBuilds)
     func failedCurrentPackageDownloadRetainsTheCompatiblePreviousInstallation(previousBuild: Int) async throws {
         let fixture = try ModuleInstallFixture()
@@ -1121,12 +1172,21 @@ struct SignedRiftletUpgradeTests {
         try await verifyOfflineUpgrade(from: 140, interruptRemoval: true)
     }
 
-    private func verifyOfflineUpgrade(from previousBuild: Int, interruptRemoval: Bool = false) async throws {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_141"] != nil))
+    func signed141CanStartOfflineOnASynthetic142CatalogueAndAChangedResourceCannot() async throws {
+        // The catalogue is a test fixture for the following build. The
+        // historical bundle's real Developer ID seal is never rewritten.
+        try await verifyOfflineUpgrade(from: 141, hostBuild: max(142, PublicReleasePreset.build))
+    }
+
+    private func verifyOfflineUpgrade(from previousBuild: Int, interruptRemoval: Bool = false,
+                                      hostBuild: Int = PublicReleasePreset.build) async throws {
         let version = ModuleInstallFixture.publishedVersion(previousBuild)
         let path = try #require(ProcessInfo.processInfo.environment["NEARPANE_SIGNED_RIFTLET_\(previousBuild)"])
         let zip = URL(fileURLWithPath: path)
         let data = try Data(contentsOf: zip)
-        try #require(Int64(data.count) == ModuleInstallFixture.recentArchiveSizes[previousBuild])
+        let expectedSize: Int64? = previousBuild == 141 ? 284_775 : ModuleInstallFixture.recentArchiveSizes[previousBuild]
+        try #require(Int64(data.count) == expectedSize)
         let sha = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         try #require(sha == ModuleInstallFixture.publishedSHA(previousBuild))
         let fixture = try ModuleInstallFixture()
@@ -1144,9 +1204,8 @@ struct SignedRiftletUpgradeTests {
         let personal = fixture.userData.appendingPathComponent("my-file")
         try Data([42]).write(to: personal)
         func reopen() async -> OfficialModuleStore {
-            let build = PublicReleasePreset.build
-            let store = OfficialModuleStore(root: fixture.root, catalog: .init(format: 1, hostBuild: build,
-                modules: [fixture.music, item]), hostBuild: build, fetch: { _ in
+            let store = OfficialModuleStore(root: fixture.root, catalog: .init(format: 1, hostBuild: hostBuild,
+                modules: fixture.artifacts(for: hostBuild)), hostBuild: hostBuild, fetch: { _ in
                     Issue.record("An offline upgrade attempted a download")
                     throw OfficialModuleError.unavailable
                 })
@@ -1229,6 +1288,7 @@ private struct ModuleInstallFixture: Sendable {
         case 133: "81f47636a61967915bb50ea6e9e4f213fe40b615018539356a5d761dc924abdf"
         case 139: "0771db1bb224cad211c15e51718a7a651a39d46a22b5885585e4db18409c62d1"
         case 140: "d646bab0c6ff980e404920460b4038eff90bbdd648e154a2d08f937e54864be8"
+        case 141: "e63eba51f948a73df7af9ea57317dbb2e1f8af90d022885fca8dda519322dd4f"
         case 136: "335945430b768a7eaa5ec367c40d944e55407db9589ec850ad62baae5630ae5b"
         case 134: "98124a697da4c1c2e450fe5e11f7407acb9d4cfb33afc0022b4f93c1b6fcf142"
         default: preconditionFailure("Unknown release archive")
@@ -1250,6 +1310,7 @@ private struct ModuleInstallFixture: Sendable {
         case 133: "0.0.13"
         case 139: "0.0.18"
         case 140: "0.0.19"
+        case 141: "0.0.20"
         case 136: "0.0.15"
         case 134: "0.0.14"
         default: preconditionFailure("Unknown release version")
@@ -1301,6 +1362,24 @@ private struct ModuleInstallFixture: Sendable {
         try archiveBytes.write(to: bundled.appendingPathComponent(music.archiveName))
     }
 
+    // Construct a synthetic future Host's sealed catalogue without changing
+    // PublicReleasePreset or any published release. Old signed bounds remain
+    // the exact values from the installed receipt and manifest.
+    func artifacts(for hostBuild: Int) -> [OfficialModuleArtifact] {
+        [music, riftlet].map { item in
+            let slug = item.preinstalled ? "lyrics" : "riftlet"
+            let version = PublicReleasePreset.version
+            let archive = "Nearpane-\(version)-\(hostBuild)-\(slug).zip"
+            let tag = "nearpane-modules-\(version)-\(hostBuild)"
+            return OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier,
+                version: version, bundleName: item.bundleName, archiveName: archive,
+                sha256: item.sha256, byteCount: item.byteCount,
+                url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/" + tag + "/" + archive)!,
+                teamID: item.teamID, minimumHostBuild: hostBuild, maximumHostBuild: hostBuild,
+                preinstalled: item.preinstalled)
+        }
+    }
+
     @MainActor func store(
         signature: @escaping @Sendable (URL, OfficialModuleArtifact) throws -> Void = { _, _ in },
         fetch: (@Sendable (URL) async throws -> URL)? = nil,
@@ -1333,7 +1412,7 @@ private struct ModuleInstallFixture: Sendable {
     /// Signature verification remains injected; this models each published
     /// identity for upgrade routing, not a real signed release artifact.
     func markRiftletAsPublished(_ build: Int, sha: String? = nil, version: String? = nil) throws {
-        try #require(Self.publishedBuilds.contains(build))
+        try #require(Self.publishedBuilds.contains(build) || build == 141)
         let sha = sha ?? Self.publishedSHA(build)
         let version = version ?? Self.publishedVersion(build)
         var saved = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: receipt(riftlet))) as? [String: Any])
