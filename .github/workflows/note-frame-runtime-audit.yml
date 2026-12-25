@@ -1,0 +1,82 @@
+name: Owned notebook continuous frame acceptance (temporary)
+on:
+  push:
+    branches: [audit/021-note-frame-runtime-1226]
+    paths:
+      - '.github/workflows/note-frame-runtime-audit.yml'
+permissions:
+  contents: read
+concurrency:
+  group: notebook-frame-audit-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  owned-notebook-frames:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify disposable scope
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$GITHUB_REF_NAME" = "audit/021-note-frame-runtime-1226"
+          git rev-parse HEAD
+          sw_vers
+          xcodebuild -version
+          scripts/dev review --all
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-
+            public000-v1-${{ runner.os }}-${{ runner.arch }}-
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build independent debug candidate with opt-in probe code
+        run: |
+          set -o pipefail
+          mkdir -p build/note-frame-runtime
+          bash scripts/build-app.sh debug 2>&1 | tee build/note-frame-runtime/build.log
+          python3 scripts/verify-packages.py build/debug/Nearpane.app > build/note-frame-runtime/package.json
+          git rev-parse HEAD > build/note-frame-runtime/source-revision.txt
+      - name: Exercise the owned non-key notebook reader with native physical input
+        env:
+          NEARPANE_NOTE_BODY_FRAME_PROBE: '1'
+        timeout-minutes: 6
+        run: |
+          set -e
+          python3 -B scripts/acceptance/unified-workbench/run.py build/debug/Nearpane.app
+          python3 -B - <<'PY'
+          import json, pathlib
+          out = pathlib.Path('build/unified-workbench-evidence/native/notebook-visible-frames')
+          for name in ('short', 'long'):
+              r = json.loads((out / (name + '.json')).read_text())
+              assert r['passed'] and r['coverageQualified'], r
+              assert r['captureTarget'] == 'own-window-only' and not r['forcedDisplay']
+              assert 0 <= r['maxGapSeconds'] <= .20 and r['newPixelFrames'] >= 3
+              assert len(r['nativeKeyAndAXReadbacks']) == 9
+              assert all(v['readback'] and v['inactiveReader'] and v['sideFocused'] for v in r['nativeKeyAndAXReadbacks'])
+              print('PASS owned notebook continuous visible body', name, r['newPixelFrames'], r['maxGapSeconds'])
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Owned-notebook-frames-${{ github.sha }}
+          path: |
+            build/note-frame-runtime
+            build/unified-workbench-evidence
+          retention-days: 7
+          if-no-files-found: ignore
