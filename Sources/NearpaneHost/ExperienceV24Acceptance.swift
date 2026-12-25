@@ -2128,22 +2128,30 @@ private final class SelectionContinuitySampler: NSObject, SCStreamOutput, @unche
             let baseline = try await waitFrame(after: start - 0.01, low: false)
             result["baselineFrame"] = baseline.json
             monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .keyDown]) { event in
+                // AppKit local monitors are synchronous on the main thread.
+                // Extract values here and never transfer NSEvent/CGEvent
+                // through assumeIsolated's Sendable result or closure.
+                guard let native = event.cgEvent, native.getIntegerValueField(.eventSourceUserData) == tag else { return event }
+                let windowNumber = event.windowNumber
+                let keyDown = event.type == .keyDown
+                let keyCode = keyDown ? event.keyCode : 0
+                let location = keyDown ? CGPoint.zero : event.locationInWindow
+                let rawType = native.type.rawValue
                 MainActor.assumeIsolated {
-                    guard let native = event.cgEvent, native.getIntegerValueField(.eventSourceUserData) == tag else { return event }
-                    guard event.windowNumber == number else { wrongWindow = true; return event }
-                    if event.type == .keyDown {
-                        cancellationReceived = event.keyCode == 53
+                    guard windowNumber == number else { wrongWindow = true; return }
+                    if keyDown {
+                        cancellationReceived = keyCode == 53
                     } else {
-                        let p = panel.convertPoint(toScreen: event.locationInWindow)
+                        let p = panel.convertPoint(toScreen: location)
                         guard abs(p.x - last.x) <= 1, abs(p.y - last.y) <= 1 else {
-                            wrongWindow = true; return event
+                            wrongWindow = true; return
                         }
                         received += 1
-                        events.append(["kind": "received", "type": native.type.rawValue, "time": now(),
-                                       "windowID": event.windowNumber, "point": [Double(p.x), Double(p.y)]])
+                        events.append(["kind": "received", "type": rawType, "time": now(),
+                                       "windowID": windowNumber, "point": [Double(p.x), Double(p.y)]])
                     }
-                    return event
                 }
+                return event
             }
             try await post(.leftMouseDown, at: origin)
             let calibrationTime = now()
