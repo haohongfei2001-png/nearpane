@@ -1,5 +1,6 @@
 #if DEBUG && canImport(SaytileKit) && canImport(RiftletCore)
 import AppKit
+import CoreGraphics
 import CryptoKit
 import Foundation
 import NearpaneCore
@@ -154,7 +155,7 @@ enum SettingsModuleLifecycleAcceptance {
             let report: Facts = ["schema": 1, "status": finished ? "PASS" : "FAIL",
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
                 "fixtureSession": session.directory.lastPathComponent,
-                "scope": "Native module toggles, retained warehouse bookmarks, real menu/confirmation and removal of a local fixture ZIP installation",
+                "scope": "Native module toggles, retained warehouse bookmarks, real menu/confirmation and removal/reinstall of a local fixture ZIP installation",
                 "excluded": "Network downloads and official release signature qualification",
                 "checks": checks, "screenshots": pictures]
             if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
@@ -485,6 +486,75 @@ enum SettingsModuleLifecycleAcceptance {
         }
         try require("uninstalled-warehouse-entry-closed", !has("settings-nav-screenshotArchive") && !has("screenshot-library-copy"))
         try await image("lifecycle-uninstalled-library")
+
+        // Reinstall from the same candidate's local, hash-checked fixture ZIP.
+        // Its DEBUG fetch copies a local file, not the published network asset.
+        // Installation alone may not restore a user's explicitly disabled state.
+        let screenshotID = BuiltinCatalog.screenshots
+        let configuration = FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json"))
+        let capturePermissionBefore = CGPreflightScreenCaptureAccess()
+        try await openModules("reinstall-screenshots")
+        try await action("module-download-" + screenshotID, "native-reinstall-screenshots") {
+            installation.isInstalled(screenshotID) && !enabled(screenshotID)
+                && host.hasSavedModuleState(screenshotID, enabled: false)
+        }
+        guard let artifact = installation.artifact(screenshotID),
+              let receipt = try JSONSerialization.jsonObject(with: Data(contentsOf: installReceipt)) as? Facts else {
+            throw Failure("Missing actual screenshot reinstall receipt.")
+        }
+        let verified = await installation.permitsStart(screenshotID)
+        let savedAfterInstall = try await configuration.load()
+        try require("local-reinstall-verifies-package-and-receipt",
+            verified && receipt["format"] as? Int == 1
+                && receipt["id"] as? String == screenshotID
+                && receipt["archiveSHA256"] as? String == artifact.sha256
+                && receipt["version"] as? String == artifact.version
+                && receipt["installedAt"] != nil
+                && FileManager.default.fileExists(atPath:
+                    container.appendingPathComponent("Riftlet.nearmodule/Contents/Resources/Riftlet_RiftletAdapters.bundle").path)
+                && !FileManager.default.fileExists(atPath: tombstone.path),
+            ["receipt": receipt, "signatureScope": "Local ad-hoc fixture seal", "verifiedByInstaller": verified])
+        let capturePermissionAfter = CGPreflightScreenCaptureAccess()
+        let screenshotGuidance = modules.permissions.guidanceRequirements.contains { $0.modules.contains(screenshotID) }
+        try require("local-reinstall-preserves-disabled-state-and-permission",
+            !enabled(screenshotID) && host.registry.states[screenshotID] == .disabled
+                && savedAfterInstall.modules.contains { $0.id == screenshotID && !$0.enabled }
+                && !modules.tray.active && !modules.tray.connected
+                && capturePermissionAfter == capturePermissionBefore
+                && !modules.permissions.requesting.contains(.screenCapture) && !screenshotGuidance,
+            ["screenCapturePreflightBefore": capturePermissionBefore, "screenCapturePreflightAfter": capturePermissionAfter,
+             "screenshotGuidancePresented": screenshotGuidance, "trayActive": modules.tray.active,
+             "trayConnected": modules.tray.connected])
+        try require("reinstall-keeps-old-user-payload-bytes",
+            try userPayloads(in: session.support, files: files) == payloads
+                && modules.quickNotesVerificationState == originalNotes)
+        try await image("lifecycle-screenshots-reinstalled-disabled")
+
+        // Use the original visible toggle and never reselect the old capture:
+        // otherwise a missing retained bookmark could be concealed.
+        try await action("module-enabled-" + screenshotID, "native-enable-reinstalled-screenshots") {
+            enabled(screenshotID) && host.registry.states[screenshotID] == .resident
+                && host.hasSavedModuleState(screenshotID, enabled: true)
+        }
+        let savedAfterEnable = try await configuration.load()
+        try require("reenabled-reinstall-state-persisted",
+            savedAfterEnable.modules.contains { $0.id == screenshotID && $0.enabled })
+        try await openArchive("screenshotArchive")
+        var restoredAfterReinstall: [Facts] = []
+        let originalCaptureVisible = await waitUntil {
+            restoredAfterReinstall = UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)
+            return modules.tray.connected && screenshot.matches(restoredAfterReinstall)
+        }
+        let reinstallAccessibility = "lifecycle-screenshots-reinstalled-accessibility.json"
+        try JSONSerialization.data(withJSONObject: restoredAfterReinstall, options: [.prettyPrinted, .sortedKeys])
+            .write(to: output.appendingPathComponent(reinstallAccessibility), options: .atomic)
+        try await image("lifecycle-screenshots-original-after-reinstall")
+        try require("original-screenshot-bookmark-restored-after-reinstall", originalCaptureVisible,
+            ["expectedTitle": screenshot.title, "expectedHeading": screenshot.heading, "diagnostics": reinstallAccessibility])
+        try require("reinstalled-archive-and-unrelated-user-payloads-unchanged",
+            try userPayloads(in: session.support, files: files) == payloads
+                && modules.quickNotesVerificationState == originalNotes,
+            ["expectedPayloadSHA256": payloads])
         finished = true
         return Report(checks: checks, pictures: pictures)
     }
