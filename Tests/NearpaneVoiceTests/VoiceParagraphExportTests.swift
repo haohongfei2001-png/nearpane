@@ -32,6 +32,7 @@ import AVFoundation
         if !text.isEmpty {
             let ticket = try await store.beginRecognition(recordingID: row.id)
             _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecognition(ticket: ticket)
         }
         try await store.finishRecording(id: row.id)
         return (row.id, files)
@@ -184,6 +185,97 @@ import AVFoundation
             let folder = try await next.write(to: destination, store: store)
             let text = try String(contentsOf: folder.appendingPathComponent("语音转写.txt"), encoding: .utf8)
             #expect(text.contains("原音缺失") && text.contains("新修订"))
+        }
+    }
+
+    @Test func portableCopiesDiscloseRetainedUnfinishedTextAndKnownAudioLossWithoutDiscardingData() async throws {
+        try await fixture { store, destination in
+            let (healthy, _) = try await add(store, at: 100, text: "完整原文", chunks: 1)
+            // Real capture registers an empty rotation tail before new samples.
+            let empty = try PCMJournal(directory: store.audioDirectory, recordingID: healthy)
+            try empty.openChunk()
+            try empty.closeChunk()
+            try await store.registerAudioChunk(recordingID: healthy, relativePath: empty.relativePath, frames: 0)
+
+            let (failed, _) = try await add(store, at: 101, text: "", chunks: 1)
+            let failedTicket = try await store.beginRecognition(recordingID: failed)
+            _ = try await store.applyRecognition(ticket: failedTicket, text: "已保存的部分", isFinal: false)
+            try await store.failRecognition(ticket: failedTicket, message: "INTERNAL-RECOGNITION-DIAGNOSTIC")
+            try await store.saveDraft(recordingID: failed, text: "未保存草稿")
+
+            let (queued, _) = try await add(store, at: 102, text: "等待再次识别的旧文字", chunks: 1)
+            try await store.queueRecognition(recordingID: queued)
+            let (running, _) = try await add(store, at: 103, text: "", chunks: 1)
+            let runningTicket = try await store.beginRecognition(recordingID: running)
+            _ = try await store.applyRecognition(ticket: runningTicket, text: "正在继续的已保存文字", isFinal: false)
+
+            let (shortened, files) = try await add(store, at: 104, text: "原文字仍可用", chunks: 2)
+            let chunks = try await store.audioChunks(recordingID: shortened)
+            let damaged = try #require(files.last)
+            let indexed = try #require(chunks.last)
+            let handle = try FileHandle(forUpdating: damaged)
+            try handle.truncate(atOffset: 44 + 800 * 2)
+            try handle.close()
+            // This is the actual upstream crash-tail recovery path: a valid
+            // smaller WAV plus an updated index, not an unreadable fake file.
+            let repaired = try PCMJournal.repair(damaged, indexedFrames: indexed.frames)
+            #expect(repaired == 800 && indexed.frames == 1600)
+            try await store.reconcileAudioChunk(recordingID: shortened, path: indexed.relativePath, actualFrames: repaired)
+            #expect(try await store.recording(id: shortened)?.lastError == "原音文件曾被截断，现已恢复可读取的部分。")
+
+            let (interrupted, _) = try await add(store, at: 105, text: "中断前的文字", chunks: 1)
+            try await store.recordCaptureFailure(recordingID: interrupted,
+                message: "采集已中断：INTERNAL-CAPTURE-DIAGNOSTIC。未确认的尾部不计入已保存范围。")
+
+            let page = try await store.archiveParagraphPage(.latest, query: "", filter: .all, limit: 10)
+            #expect(page.paragraphs.count == 1)
+            let id = try #require(page.paragraphs.first?.id)
+            let module = VoiceModule(openStore: { store }, makeInput: { _, notify in
+                Issue.record("Portable export must not open the microphone")
+                return ScriptedInput(notify)
+            })
+            try module.start()
+            await module.waitForTransition()
+
+            for includeAudio in [false, true] {
+                let plan = try await VoiceParagraphExport.prepare(id: id, includeAudio: includeAudio, store: store)
+                let expected = "6 个片段" + (includeAudio ? "，7 个原音文件，2 个片段原音缺失或不完整" : "")
+                    + "，4 个含文字的片段识别未完成"
+                #expect(plan.summary == expected)
+                let folder = try await plan.write(to: destination, store: store)
+                let body = try String(contentsOf: folder.appendingPathComponent("语音转写.txt"), encoding: .utf8)
+                // A healthy completed row and its normal empty rotation tail
+                // must still export exactly like an ordinary unaffected row.
+                #expect(body.contains(includeAudio ? "完整原文\n原音 · 0001-001.wav\n\n" : "完整原文\n\n"))
+                #expect(body.contains("已保存的部分\n转写状态 · 识别失败（保留已保存文字）"))
+                #expect(body.contains("等待再次识别的旧文字\n转写状态 · 等待识别（保留已保存文字）"))
+                #expect(body.contains("正在继续的已保存文字\n转写状态 · 识别尚未结束（保留已保存文字）"))
+                #expect(body.contains("原音曾被截断，仅含已恢复部分") == includeAudio)
+                #expect(body.contains("采集曾中断，仅含已保存部分") == includeAudio)
+                #expect(!body.contains("INTERNAL-") && !body.contains("未保存草稿"))
+                #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == (includeAudio ? 8 : 1))
+                if includeAudio {
+                    let exportedRecovered = folder.appendingPathComponent("0005-002.wav")
+                    #expect(try AVAudioFile(forReading: exportedRecovered).length == 800)
+                    #expect(try Data(contentsOf: exportedRecovered) == Data(contentsOf: damaged))
+                }
+                // The whole-profile supplement consumes exactly the same
+                // paragraph formatter, records, original copies and summary.
+                let backup = try await module.previewVoiceBackup(includeAudio: includeAudio)
+                #expect(backup.summary == "1 段语音，6 个片段"
+                    + (includeAudio ? "，7 个原音文件，2 个片段原音缺失或不完整" : "，不含原音")
+                    + "，4 个含文字的片段识别未完成")
+                let stage = destination.appendingPathComponent(UUID().uuidString)
+                try FileManager.default.createDirectory(at: stage, withIntermediateDirectories: false)
+                try await module.stageVoiceBackup(backup, in: stage)
+                let copied = stage.appendingPathComponent(String(id))
+                #expect(try String(contentsOf: copied.appendingPathComponent("语音转写.txt"), encoding: .utf8) == body)
+                if includeAudio {
+                    #expect(try Data(contentsOf: copied.appendingPathComponent("0005-002.wav")) == Data(contentsOf: damaged))
+                }
+            }
+            module.stop()
+            await module.waitForTransition()
         }
     }
 }
