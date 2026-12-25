@@ -42,8 +42,31 @@ struct UsageWindow: Codable, Equatable, Sendable {
         return true
     }
 
+    /// A decoded defaults value is not yet a valid consent record. The
+    /// client can only produce canonical random identifiers, one protocol and
+    /// channel, and up to seven ordered daily rows containing five bits.
+    /// Validate this boundary before restoring consent or emitting a payload.
+    var isValidPersistedConsent: Bool {
+        guard batch.channel == "stable", batch.v == 1,
+              UUID(uuidString: batch.id)?.uuidString.lowercased() == batch.id,
+              batch.first >= 0, (1...7).contains(batch.days.count),
+              let lastDay = batch.days.last?.day, lastDay >= batch.first else { return false }
+        var previousDay: Int?
+        for row in batch.days {
+            guard row.day >= batch.first, row.day >= lastDay - 6,
+                  previousDay.map({ row.day > $0 }) ?? true,
+                  row.build > 0, (0...31).contains(row.flags) else { return false }
+            previousDay = row.day
+        }
+        if let lastAttempt, !(batch.first...lastDay).contains(lastAttempt) { return false }
+        // A valid older window can survive long offline periods or a backwards
+        // system clock adjustment. Do not silently revoke valid consent for
+        // those reasons; the ordinary per-day scheduler controls transmission.
+        return true
+    }
+
     mutating func take(day: Int) -> Batch? {
-        guard day > (lastAttempt ?? -1), batch.days.last?.day == day else { return nil }
+        guard isValidPersistedConsent, day > (lastAttempt ?? -1), batch.days.last?.day == day else { return nil }
         lastAttempt = day
         return batch
     }
@@ -135,7 +158,8 @@ private final class UsageTransport: NSObject, URLSessionTaskDelegate, Sendable {
             store.removeObject(forKey: Self.nextAllowedDayKey)
         }
         if let data = store.data(forKey: Self.key), data.count < 2048,
-           let current = try? JSONDecoder().decode(UsageWindow.self, from: data) {
+           let current = try? JSONDecoder().decode(UsageWindow.self, from: data),
+           current.isValidPersistedConsent {
             window = current
             enabled = true
             tick(nil)
