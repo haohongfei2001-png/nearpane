@@ -20,6 +20,11 @@ on:
       - '.github/workflows/public-release-000.yml'
   workflow_dispatch:
     inputs:
+      native_runner:
+        description: "Standard ARM runner for native development (macOS 27 fallback when macOS 26 is capacity-constrained)"
+        type: choice
+        options: [macos-26, xcode-27]
+        default: macos-26
       candidate_run:
         description: "Optional successful same-branch Stable run ID for isolated checks on its exact package"
         type: string
@@ -178,9 +183,9 @@ jobs:
           if-no-files-found: warn
   native:
     if: github.event_name != 'workflow_dispatch' || inputs.candidate_run == ''
-    # Match the runner used by the successful frozen Stable qualification.
-    # Record its actual SDK and architecture in the toolchain receipt below.
-    runs-on: macos-26
+    # Default to the frozen Stable qualification runner; a manual fallback
+    # uses another standard ARM runner and records its actual toolchain.
+    runs-on: ${{ inputs.native_runner || 'macos-26' }}
     # Intel's source suite and independent app build can use the former budget
     # before native UI scenarios begin. Keep each scenario's own timeout below.
     timeout-minutes: 60
@@ -208,7 +213,7 @@ jobs:
           fi
       - name: Record the actual native toolchain and source
         env:
-          NEARPANE_CI_RUNNER: macos-26
+          NEARPANE_CI_RUNNER: ${{ inputs.native_runner || 'macos-26' }}
         run: |
           python3 - <<'PY'
           import json, os, pathlib, subprocess
