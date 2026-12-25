@@ -128,6 +128,30 @@ struct ProfileFootprintTests {
         #expect(panel.diskUsage == nil)
     }
 
+    @MainActor @Test func closingUsageDuringRefreshDoesNotReopenTheRetiredMeasurement() async throws {
+        let fm = FileManager.default
+        let temp = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: temp) }
+        let root = temp.appendingPathComponent("Nearpane")
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: root.appendingPathComponent("host-configuration.json"))
+        let panel = NearpaneDataPanel()
+        defer { panel.hide() }
+        panel.configure(root: root) { true }
+        panel.measure()
+        for _ in 0..<500 where panel.busy { try await Task.sleep(for: .milliseconds(5)) }
+        try #require(panel.diskUsage != nil)
+        panel.refresh()
+        // The inventory is still useful, but this particular detailed usage
+        // view has been explicitly dismissed before it can publish.
+        panel.collapseUsage()
+        for _ in 0..<500 where panel.busy { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(!panel.busy && panel.diskUsage == nil)
+        panel.measure()
+        for _ in 0..<500 where panel.busy { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(panel.diskUsage != nil)
+    }
+
     @Test func inventoryUsesBlocksAndOnlyTheSelectedProfileWithoutChangingIt() async throws {
         let fm = FileManager.default
         let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)

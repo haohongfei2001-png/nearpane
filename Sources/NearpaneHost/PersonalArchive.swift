@@ -2,6 +2,7 @@ import Foundation
 import CryptoKit
 import Darwin
 import SQLite3
+import NearpaneUI
 
 /// An explicit allow-list keeps login state, diagnostics, feedback, binaries and
 /// unrelated Application Support folders out of a user's portable copy.
@@ -57,6 +58,9 @@ struct PersonalArchive: Sendable {
         let version: Int
         let created: Date
         let files: [String: String]
+        // Optional for compatibility with pre-021 backups. Never present a
+        // deliberately limited copy as a complete profile backup.
+        let writingOnly: Bool?
     }
     // Root is the active profile's Nearpane directory, never guessed from HOME.
     let root: URL
@@ -313,8 +317,8 @@ struct PersonalArchive: Sendable {
         let writingOnly: Bool
     }
 
-    func backup(to destination: URL) throws -> URL {
-        try transfer(from: self, destination: destination, expected: nil)
+    func backup(to destination: URL, writingOnly: Bool = false) throws -> URL {
+        try transfer(from: self, destination: destination, expected: nil, writingOnly: writingOnly)
     }
 
     /// Recover into a new private directory, not live stores. Enumerate the allowed
@@ -338,10 +342,12 @@ struct PersonalArchive: Sendable {
               manifest.created.timeIntervalSinceReferenceDate.isFinite else { throw Failure.invalid }
         // An explicit partial recovery has its own complete set of expected
         // files. Never infer it from what's left in a damaged directory.
-        let files = writingOnly ? manifest.files.filter { $0.key.hasPrefix("Nearpane/sidebar-notebook.") } : manifest.files
-        if writingOnly && files["Nearpane/sidebar-notebook.json"] == nil { throw Failure.invalid }
-        return RecoverySource(created: manifest.created, version: writingOnly ? 1 : manifest.version,
-                              files: files, index: stamp, writingOnly: writingOnly)
+        let limited = writingOnly || manifest.writingOnly == true
+        let files = limited ? manifest.files.filter { $0.key.hasPrefix("Nearpane/sidebar-notebook.") } : manifest.files
+        if manifest.writingOnly == true && (manifest.version != 1 || files != manifest.files) { throw Failure.invalid }
+        if limited && files["Nearpane/sidebar-notebook.json"] == nil { throw Failure.invalid }
+        return RecoverySource(created: manifest.created, version: limited ? 1 : manifest.version,
+                              files: files, index: stamp, writingOnly: limited)
     }
 
     struct Preview: Sendable {
@@ -375,15 +381,15 @@ struct PersonalArchive: Sendable {
         }
         let index = try Self.readIndex(source, writingOnly: writingOnly)
         let original = Self(root: source.appendingPathComponent("Nearpane"))
-        let items = try original.list(speech: index.version == 2, writingOnly: writingOnly)
+        let items = try original.list(speech: index.version == 2, writingOnly: index.writingOnly)
         guard Set(index.files.keys) == Set(items.map(\.path)), try original.matchesIndex(index) else { throw Failure.invalid }
-        let sidecars = try writingOnly ? [] : original.journalStamps(liveDatabase: false)
+        let sidecars = try index.writingOnly ? [] : original.journalStamps(liveDatabase: false)
         guard sidecars.isEmpty || (index.files[Self.database] != nil && sidecars.allSatisfy({ $0.path == Self.database + "-shm" }))
         else { throw Failure.invalid }
         let report = Report(items: items, free: try capacity(target))
         try Self.checkSpace(required: report.size, available: report.free)
         return Preview(source: source, target: target, created: index.created, report: report,
-                       writingOnly: writingOnly, index: index.index,
+                       writingOnly: index.writingOnly, index: index.index,
                        device: directory.st_dev, inode: directory.st_ino)
     }
 
@@ -445,9 +451,10 @@ struct PersonalArchive: Sendable {
     }
 
     private func transfer(from original: Self, destination: URL, expected: RecoverySource?,
-                          speech: (URL, [Item])? = nil) throws -> URL {
+                          speech: (URL, [Item])? = nil, writingOnly: Bool = false) throws -> URL {
         do {
-            return try copyVerified(from: original, destination: destination, expected: expected, speech: speech)
+            return try copyVerified(from: original, destination: destination, expected: expected,
+                                    speech: speech, writingOnly: writingOnly)
         } catch CocoaError.fileWriteOutOfSpace { throw Failure.lowSpace }
         catch POSIXError.ENOSPC { throw Failure.lowSpace }
     }
@@ -461,13 +468,19 @@ struct PersonalArchive: Sendable {
     }
 
     private func copyVerified(from original: Self, destination: URL, expected: RecoverySource?,
-                              speech: (URL, [Item])?) throws -> URL {
+                              speech: (URL, [Item])?, writingOnly requestedWritingOnly: Bool) throws -> URL {
         let target = destination.resolvingSymlinksInPath().standardizedFileURL
         try validateTarget(target, excluding: expected == nil ? [] : [original.support])
         let restoresSpeech = expected?.version == 2
         let withSpeech = restoresSpeech || speech != nil
-        let writingOnly = expected?.writingOnly == true
+        let writingOnly = expected?.writingOnly ?? requestedWritingOnly
+        guard !writingOnly || !withSpeech else { throw Failure.invalid }
         let before = Report(items: try original.list(speech: restoresSpeech, writingOnly: writingOnly), free: nil)
+        // A partial backup is an explicit, usable notebook recovery source, not
+        // a collection of stray journal or recovery files without its primary.
+        if writingOnly && !before.items.contains(where: { $0.path == "Nearpane/sidebar-notebook.json" }) {
+            throw Failure.empty
+        }
         let hasDatabase = before.items.contains { $0.path == Self.database }
         let live = expected == nil && hasDatabase
         let journal = try writingOnly ? [] : original.journalStamps(liveDatabase: live)
@@ -526,7 +539,13 @@ struct PersonalArchive: Sendable {
                 verified.append(copy.item)
             }
         }
-        let manifest = Manifest(version: withSpeech ? 2 : 1, created: Date(), files: digests)
+        if writingOnly {
+            // Read only the isolated verified copy. Its actual notebook and
+            // task records must decode and replay before publishing a backup.
+            _ = try RecoveredWriting(directory: stage.appendingPathComponent("Nearpane"))
+        }
+        let manifest = Manifest(version: withSpeech ? 2 : 1, created: Date(), files: digests,
+                                writingOnly: writingOnly ? true : nil)
         let data = try JSONEncoder().encode(manifest)
         guard data.count <= 64 * 1024 * 1024 else { throw Failure.invalid }
         let index = stage.appendingPathComponent(Self.index)
@@ -545,7 +564,8 @@ struct PersonalArchive: Sendable {
         try Task.checkCancellation()
         let date = Date().ISO8601Format().replacingOccurrences(of: ":", with: "-")
         let recoveryName = writingOnly ? "Nearpane Writing " : "Nearpane Recovered "
-        let name = (expected == nil ? "Nearpane Backup " : recoveryName) + date + "-" + id.prefix(8)
+        let backupName = writingOnly ? "Nearpane Writing Backup " : "Nearpane Backup "
+        let name = (expected == nil ? backupName : recoveryName) + date + "-" + id.prefix(8)
         let final = target.appendingPathComponent(name, isDirectory: true)
         try fm.moveItem(at: stage, to: final)
         return final
@@ -669,7 +689,12 @@ struct PersonalArchive: Sendable {
         try data.write(to: temp, options: .withoutOverwriting)
         defer { try? fm.removeItem(at: temp) }
         try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: temp.path)
+        guard historyEnabled else { return }
+        try Task.checkCancellation()
         try fm.moveItem(at: temp, to: url)
-        for old in retained.dropLast(2) { try deleteSnapshot(old) }
+        for old in retained.dropLast(2) {
+            try Task.checkCancellation()
+            try deleteSnapshot(old)
+        }
     }
 }
