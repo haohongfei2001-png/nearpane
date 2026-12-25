@@ -93,6 +93,47 @@ import RiftletCapture
         }
     }
 
+    private struct CaptureCover: Decodable {
+        let kind: String
+        let windowID: Int
+        let visible: Bool
+        let opaque: Bool
+        let level: Int
+        let frame: [Double]
+    }
+
+    private static var hostedCaptureFixture: Bool {
+        ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" &&
+            ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted"
+    }
+
+    /// A role is diagnostic metadata only. No external title, image, process
+    /// path or user-app identifier is logged. Not even a verified Apple
+    /// system owner becomes an exception to the coverage proof.
+    private static func coverageRole(pid: Int32, level: Int) -> [String: Any] {
+        var facts: [String: Any] = ["level": level,
+            "systemDockLevel": Int(CGWindowLevelForKey(.dockWindow))]
+        if hostedCaptureFixture, let app = NSRunningApplication(processIdentifier: pid),
+           let identifier = app.bundleIdentifier, identifier.hasPrefix("com.apple."),
+           [app.bundleURL, app.executableURL].compactMap({ $0?.path }).contains(where: {
+               $0.hasPrefix("/System/Library/") || $0.hasPrefix("/System/Applications/")
+           }) {
+            facts["verifiedSystemBundle"] = identifier
+        } else { facts["owner"] = "unidentified/non-system" }
+        return facts
+    }
+
+    private static func validatedCover(_ target: Target, kind: String, expected: CGRect) -> CaptureCover? {
+        guard hostedCaptureFixture, let cover = target.captureCover, cover.kind == kind,
+              cover.visible, cover.opaque, cover.windowID > 0, cover.windowID != target.windowID,
+              cover.level == NSWindow.Level.popUpMenu.rawValue,
+              cover.level < InteractiveScreenshotController.selectionWindowLevel.rawValue,
+              cover.frame.count == 4, cover.frame.allSatisfy(\.isFinite),
+              CGRect(x: cover.frame[0], y: cover.frame[1], width: cover.frame[2], height: cover.frame[3]) == expected
+        else { return nil }
+        return cover
+    }
+
     private struct Target: Decodable {
         let nonce: String
         let pid: Int32
@@ -110,6 +151,7 @@ import RiftletCapture
         let bundleNonce: String
         let sourceRevision: String
         let captureWitness: Bool?
+        let captureCover: CaptureCover?
     }
 
     private struct ApplicationVisibility {
@@ -1030,34 +1072,45 @@ import RiftletCapture
                 emptyDesktop["status"] = "PASS"
                 emptyDesktop["applicationRestorationConfirmed"] = true
             }
+            // A disposable coverage surface is explicitly created only
+            // after the selector and its raised controls are already live.
+            let hostedModes = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24_OWNED_MODES"] == nonce && Self.hostedCaptureFixture
+            func ownedCommand(_ action: String, phase: String) async throws {
+                let id = try sendTarget(action)
+                let deadline = ContinuousClock.now.advanced(by: .seconds(12))
+                while ContinuousClock.now < deadline {
+                    let target = try readTarget()
+                    if target.command == id && target.phase == phase { return }
+                    if target.phase.hasSuffix("failed") { break }
+                    try await Task.sleep(for: .milliseconds(50))
+                }
+                throw Failure("Owned target did not complete " + action)
+            }
+            func closeCaptureCover() async throws {
+                try await ownedCommand("capture-cover-close", phase: "ordinary")
+                guard try readTarget().captureCover == nil else { throw Failure("Owned cover did not close") }
+            }
             if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24_CAPTURE_ROLLOVER"] == nonce {
                 try await targetCommand("front", finalPhase: "ordinary")
                 if let board = primary.window {
+                    var prepareCover: (@MainActor () async throws -> Target)?
+                    if hostedModes {
+                        prepareCover = {
+                            try await ownedCommand("capture-region-cover", phase: "ordinary")
+                            return try readTarget()
+                        }
+                    } else { prepareCover = nil }
                     try await captureRollover(tray: modules.tray, board: board, target: readTarget(),
-                                             library: library, store: store, output: output)
+                                             library: library, store: store, output: output, prepareCover: prepareCover)
+                    if hostedModes { try await closeCaptureCover() }
                 } else {
                     let result = ["status": "NOT_RUN", "reason": "The ordinary owned board did not return."]
                     try JSONSerialization.data(withJSONObject: result).write(
                         to: output.appendingPathComponent("capture-rollover.json"), options: .atomic)
                 }
             }
-            if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24_OWNED_MODES"] == nonce,
-               ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
-               ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted" {
+            if hostedModes {
                 var cases: [[String: Any]] = []
-                // Optional trials do not append failed predicates to the earlier
-                // fullscreen receipt. They retain their own per-case outcome.
-                func ownedCommand(_ action: String, phase: String) async throws {
-                    let id = try sendTarget(action)
-                    let deadline = ContinuousClock.now.advanced(by: .seconds(12))
-                    while ContinuousClock.now < deadline {
-                        let target = try readTarget()
-                        if target.command == id && target.phase == phase { return }
-                        if target.phase.hasSuffix("failed") { break }
-                        try await Task.sleep(for: .milliseconds(50))
-                    }
-                    throw Failure("Owned target did not complete " + action)
-                }
                 do {
                     try await ownedCommand("capture-witness", phase: "ordinary")
                     if let board = primary.window {
@@ -1097,6 +1150,41 @@ import RiftletCapture
                             cases[index]["reason"] = "Owned native fullscreen return could not be confirmed."
                         }
                     }
+                }
+                // Full Screen is the product's whole-display mode, independent
+                // of whether an application occupies a native fullscreen Space.
+                // Preserve the original native-Space result; if it could not
+                // safely run, try a separate full-display opaque synthetic cover.
+                if cases.first(where: { $0["mode"] as? String == "fullScreen" })?["status"] as? String == "NOT_RUN",
+                   (try? readTarget().nativeFullscreen) == false {
+                    do {
+                        let deadline = ContinuousClock.now.advanced(by: .seconds(8))
+                        var board: NSWindow?
+                        while ContinuousClock.now < deadline {
+                            await host.refreshDesktop(); refresh()
+                            if ordinaryObserved(), let panel = primary.window, panel.isVisible { board = panel; break }
+                            try await Task.sleep(for: .milliseconds(100))
+                        }
+                        if let board {
+                            cases.append(try await commitOwnedCaptureMode(.fullScreen, tray: modules.tray, board: board,
+                                target: readTarget(), library: library, store: store, prepareCover: {
+                                    try await ownedCommand("capture-display-cover", phase: "ordinary")
+                                    return try readTarget()
+                                }))
+                            try await closeCaptureCover()
+                        } else {
+                            cases.append(["mode": "fullScreenDisplay", "status": "NOT_RUN", "reason": "Ordinary board did not return."])
+                        }
+                    } catch {
+                        if let index = cases.firstIndex(where: { $0["mode"] as? String == "fullScreenDisplay" }) {
+                            if cases[index]["status"] as? String != "FAIL" {
+                                cases[index]["status"] = "PARTIAL"; cases[index]["reason"] = error.localizedDescription
+                            }
+                        } else { cases.append(["mode": "fullScreenDisplay", "status": "NOT_RUN", "reason": error.localizedDescription]) }
+                    }
+                } else {
+                    cases.append(["mode": "fullScreenDisplay", "status": "NOT_RUN",
+                                  "reason": "Not a fallback for an actual product failure or an already completed native-Space capture."])
                 }
                 try JSONSerialization.data(withJSONObject: [
                     "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
@@ -1140,7 +1228,8 @@ import RiftletCapture
     /// Apple Screenshot or to a non-owned application. The independent opaque
     /// fixture must cover the entire candidate region, not just its endpoints.
     private static func captureRollover(tray: TrayModule, board: NSWindow, target: Target,
-                                        library: URL, store: QueueStore, output: URL) async throws {
+                                        library: URL, store: QueueStore, output: URL,
+                                        prepareCover: (@MainActor () async throws -> Target)? = nil) async throws {
         var receipt: [String: Any] = ["status": "NOT_RUN", "postedEvents": 0,
             "scope": "Nearpane region mode via real local input; six authored crops, original PNGs and tray-only samples",
             "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown"]
@@ -1164,19 +1253,27 @@ import RiftletCapture
         }
         func quartz(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x, y: main.frame.maxY - point.y) }
         let frame = CGRect(x: target.frame[0], y: target.frame[1], width: target.frame[2], height: target.frame[3])
-        let p = CGPoint(x: ceil(frame.minX + frame.width * 0.20), y: ceil(frame.minY + frame.height * 0.20))
+        // The hosted stripes deliberately cross x=25% of the cover. Each
+        // crop samples both sides of this authored boundary, not just its size.
+        let boundary = frame.minX + frame.width / 4
+        let p = CGPoint(x: prepareCover == nil ? ceil(frame.minX + frame.width * 0.20) : floor(boundary) - 40,
+                        y: ceil(frame.minY + frame.height * 0.20))
         let maxRect = CGRect(x: p.x, y: p.y, width: 200, height: 128)
+        let expectedFixtureFrame = CGRect(origin: quartz(CGPoint(x: frame.minX, y: frame.maxY)), size: frame.size)
         guard frame.insetBy(dx: 20, dy: 40).contains(maxRect),
               main.frame.contains(maxRect), board.screen?.frame == main.frame,
               !board.frame.intersects(maxRect) else {
             unavailable("No approved input/capture rectangle wholly inside the owned primary-screen fixture.")
             return
         }
+        var fixtureID = target.windowID
+        var fixtureLevel: Int?
         struct Surface {
             let id: Int
             let pid: Int32
             let level: Int
             let frame: CGRect
+            let alpha: Double
         }
         var surfaceDenial: [String: Any] = [:]
         func surfaceProof(_ region: CGRect) -> (overlay: Surface, fixture: Surface)? {
@@ -1202,20 +1299,25 @@ import RiftletCapture
                     surfaceDenial = ["reason": "unreadable-intersecting-window-identity"]
                     return nil
                 }
-                covering.append(.init(id: id, pid: pid, level: level, frame: rect))
-                if id == target.windowID && pid == target.pid { break }
+                covering.append(.init(id: id, pid: pid, level: level, frame: rect, alpha: alpha))
+                if id == fixtureID && pid == target.pid { break }
             }
             guard covering.count == 2, let overlay = covering.first, let fixture = covering.last,
                   overlay.pid == getpid(), overlay.level == InteractiveScreenshotController.selectionWindowLevel.rawValue,
-                  overlay.frame.contains(roi), fixture.id == target.windowID, fixture.pid == target.pid,
-                  fixture.frame.contains(roi),
+                  overlay.frame.contains(roi), fixture.id == fixtureID, fixture.pid == target.pid,
+                  fixture.alpha == 1, fixture.frame.contains(roi),
+                  fixtureLevel.map({ fixture.level == $0 && fixture.frame == expectedFixtureFrame }) != false,
                   NSApp.windows.contains(where: { $0.windowNumber == overlay.id && $0.isVisible && $0 is NSPanel })
             else {
                 surfaceDenial = ["reason": "stack-proof-rejected", "intersectingCount": covering.count,
                     "stack": covering.prefix(8).map { row in
-                        ["owner": row.pid == getpid() ? "host"
-                            : (row.pid == target.pid && row.id == target.windowID ? "fixture" : "other"),
-                         "level": row.level, "coversROI": row.frame.contains(roi)] as [String: Any]
+                        var facts: [String: Any] = ["owner": row.pid == getpid() ? "host"
+                            : (row.pid == target.pid && row.id == fixtureID ? "fixture" : "other"),
+                         "level": row.level, "coversROI": row.frame.contains(roi)]
+                        if row.pid != getpid() && (row.pid != target.pid || row.id != fixtureID) {
+                            facts["identityEvidence"] = Self.coverageRole(pid: row.pid, level: row.level)
+                        }
+                        return facts
                     }]
                 return nil
             }
@@ -1245,6 +1347,19 @@ import RiftletCapture
         catch { unavailable("The owned Region mode click had no verified result."); return }
         guard tray.captureSelection == .region, tray.captureSessionActive else {
             unavailable("The product did not enter Region mode."); return
+        }
+
+        if let prepareCover {
+            do {
+                let observed = try await prepareCover()
+                guard observed.pid == target.pid, observed.windowID == target.windowID,
+                      let cover = validatedCover(observed, kind: "region", expected: frame) else {
+                    unavailable("Hosted opaque region cover geometry/identity not proved."); return
+                }
+                fixtureID = cover.windowID; fixtureLevel = cover.level
+                receipt["hostedCover"] = ["windowID": cover.windowID, "level": cover.level,
+                                         "frame": NSStringFromRect(frame), "pattern": "four authored vertical sRGB stripes"]
+            } catch { unavailable(error.localizedDescription); return }
         }
 
         var ids: [UUID] = []
@@ -1320,10 +1435,10 @@ import RiftletCapture
             defer {
                 roiSampler.cancel()
                 if down {
-                    // On a lost proof, retire only our app's gesture. Never send
-                    // cleanup to an unknown frontmost consumer.
-                    if !post(.leftMouseUp, at: last),
-                       let release = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp,
+                    // Cancel the incomplete selector first. A cleanup
+                    // mouse-up must never commit even an owned synthetic crop.
+                    tray.collapseMenu()
+                    if let release = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp,
                                              mouseCursorPosition: quartz(last), mouseButton: .left) {
                         release.setIntegerValueField(.eventSourceUserData, value: tag)
                         release.postToPid(getpid())
@@ -1351,6 +1466,11 @@ import RiftletCapture
             let through = ContinuousClock.now.advanced(by: .seconds(4))
             var added: [AssetRecord] = []
             while ContinuousClock.now < through {
+                if prepareCover != nil && (surfaceProof(area.insetBy(dx: -2, dy: -2)) == nil || !CGPreflightScreenCaptureAccess()) {
+                    receipt["status"] = "PARTIAL"; receipt["surfaceDenial"] = surfaceDenial
+                    rounds.append(["shot": index, "events": events])
+                    unavailable("Owned ROI coverage or permission changed during exposure; original not inspected."); return
+                }
                 added = try await store.assets(includeUsed: true).filter { !ids.contains($0.id) }
                 if added.count > 1 || (added.count == 1 && tray.visibleIDs.last == added.first?.id) { break }
                 try await Task.sleep(for: .milliseconds(20))
@@ -1372,15 +1492,21 @@ import RiftletCapture
             let properties = decoder.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [String: Any] }
             let pixelWidth = (properties?[kCGImagePropertyPixelWidth as String] as? NSNumber)?.intValue ?? -1
             let pixelHeight = (properties?[kCGImagePropertyPixelHeight as String] as? NSNumber)?.intValue ?? -1
+            let pattern = prepareCover != nil ? decoder.map {
+                Self.witnessPixels($0, samples: [(x: 16 / Double(width), y: 0.5, color: 0),
+                                                 (x: 64 / Double(width), y: 0.5, color: 1)])
+            } : nil
             let originalsQualified = digest == image.sha256 &&
                 pixelWidth == Int((width * main.backingScaleFactor).rounded()) &&
-                pixelHeight == Int((height * main.backingScaleFactor).rounded())
+                pixelHeight == Int((height * main.backingScaleFactor).rounded()) &&
+                (prepareCover == nil || pattern?.matched == true)
             ids.append(row.id)
             let orderMatches = tray.visibleIDs == Array(ids.suffix(4))
             let samples = await roiSampler.value
             rounds.append(["shot": index, "events": events, "originalID": row.id.uuidString,
                            "originalSHA256": digest ?? "unavailable", "width": pixelWidth, "height": pixelHeight,
                            "trayOrderMatches": orderMatches, "originalQualified": originalsQualified,
+                           "authoredStripeSamplesRGBA": pattern?.pixels as Any? ?? NSNull(),
                            "releaseMS": releaseMS, "firstObservedInTrayMS": trayObservedMS,
                            "releaseToObservedTrayMS": trayObservedMS - releaseMS,
                            "overlayAfterTray": surfaceProof(area.insetBy(dx: -2, dy: -2)).map {
@@ -1390,7 +1516,7 @@ import RiftletCapture
                            "trayOnlySamples": samples.map(\.json)])
             guard originalsQualified, orderMatches, tray.captureSelection == .region else {
                 receipt["status"] = "FAIL"
-                unavailable("Delivered capture did not preserve original dimensions/hash, tray order or Region mode.")
+                unavailable("Delivered capture did not preserve original dimensions/hash, authored color boundary, tray order or Region mode.")
                 return
             }
         }
@@ -1409,29 +1535,65 @@ import RiftletCapture
         receipt["visualScope"] = "Sparse, timestamped tray-only IOSurface stills; not continuous overlay video."
     }
 
+    private static func witnessPixels(_ source: CGImageSource,
+        samples: [(x: Double, y: Double, color: Int)]) -> (matched: Bool, pixels: [[Int]]) {
+        guard let image = CGImageSourceCreateImageAtIndex(source, 0, nil), image.width >= 40, image.height >= 40,
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return (false, []) }
+        let colors = [[204, 20, 31], [26, 189, 38], [31, 61, 214], [212, 184, 20]]
+        var observed: [[Int]] = []
+        for sample in samples {
+            guard colors.indices.contains(sample.color), (0.05...0.95).contains(sample.x),
+                  (0.05...0.95).contains(sample.y) else { return (false, observed) }
+            let region = CGRect(x: Int(Double(image.width) * sample.x) - 2,
+                                y: Int(Double(image.height) * sample.y) - 2, width: 5, height: 5)
+            guard let patch = image.cropping(to: region) else { return (false, observed) }
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let rendered = pixel.withUnsafeMutableBytes { bytes -> Bool in
+                guard let context = CGContext(data: bytes.baseAddress, width: 1, height: 1,
+                    bitsPerComponent: 8, bytesPerRow: 4, space: space,
+                    bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+                context.interpolationQuality = .high
+                context.draw(patch, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+                return true
+            }
+            let values = pixel.map(Int.init)
+            observed.append(values)
+            guard rendered, values[3] >= 245,
+                  zip(values.prefix(3), colors[sample.color]).allSatisfy({ abs($0.0 - $0.1) <= 30 }) else {
+                return (false, observed)
+            }
+        }
+        return (true, observed)
+    }
+
     /// Additional opt-in hosted case: submit one real native click in each
     /// non-region mode. Every full-display pixel must be covered by the owned
     /// opaque fixture, except Host-only surfaces excluded by the real backend.
     /// Any ambiguous external surface stops the trial; no screenshot or event
     /// may be sent to a personal session or an unknown window.
     private static func commitOwnedCaptureMode(_ mode: TrayCapture, tray: TrayModule, board: NSWindow,
-        target: Target, library: URL, store: QueueStore) async throws -> [String: Any] {
+        target: Target, library: URL, store: QueueStore,
+        prepareCover: (@MainActor () async throws -> Target)? = nil) async throws -> [String: Any] {
         let full = mode == .fullScreen
-        var result: [String: Any] = ["mode": full ? "fullScreen" : "window", "status": "NOT_RUN",
-                                     "targetWindowID": target.windowID, "postedEvents": 0]
+        let coveredDisplay = full && prepareCover != nil
+        var targetID = target.windowID
+        var coverLevel: Int?
+        var result: [String: Any] = ["mode": coveredDisplay ? "fullScreenDisplay" : (full ? "fullScreen" : "window"),
+                                     "status": "NOT_RUN", "targetWindowID": targetID, "postedEvents": 0]
         func unavailable(_ reason: String, status: String = "NOT_RUN") -> [String: Any] {
             result["reason"] = reason; result["status"] = status; return result
         }
         defer { tray.collapseMenu() }
         do {
-        guard target.captureWitness == true, target.visible,
-              target.nativeFullscreen == full, target.phase == (full ? "fullscreen" : "ordinary"),
+        guard hostedCaptureFixture, target.captureWitness == true, target.visible,
+              target.nativeFullscreen == (full && !coveredDisplay),
+              target.phase == (full && !coveredDisplay ? "fullscreen" : "ordinary"),
               CGPreflightScreenCaptureAccess(), CGPreflightPostEventAccess(),
               NSScreen.screens.count == 1, let screen = NSScreen.screens.first,
               board.isVisible, board.screen?.frame == screen.frame, !tray.captureSessionActive else {
             return unavailable("Owned authored target, single display, idle selector or existing permissions unavailable.")
         }
-        let frame = CGRect(x: target.frame[0], y: target.frame[1], width: target.frame[2], height: target.frame[3])
+        let frame = coveredDisplay ? screen.frame : CGRect(x: target.frame[0], y: target.frame[1], width: target.frame[2], height: target.frame[3])
         func quartz(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x, y: screen.frame.maxY - p.y) }
         let actualTarget = CGRect(origin: quartz(CGPoint(x: frame.minX, y: frame.maxY)), size: frame.size)
         let actualDisplay = CGRect(origin: quartz(CGPoint(x: screen.frame.minX, y: screen.frame.maxY)), size: screen.frame.size)
@@ -1452,43 +1614,33 @@ import RiftletCapture
                       let rect = CGRect(dictionaryRepresentation: raw),
                       [rect.minX, rect.minY, rect.width, rect.height].allSatisfy(\.isFinite),
                       let id = (row[kCGWindowNumber as String] as? NSNumber)?.intValue,
-                      let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value else { return false }
-                guard alpha > 0, !rect.isEmpty else { continue }
-                if pid == target.pid && id == target.windowID {
-                    return rect == actualTarget && alpha == 1
+                      let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
+                      let level = (row[kCGWindowLayer as String] as? NSNumber)?.intValue else {
+                    result["coverageDenial"] = ["reason": "unreadable-windowserver-row"]; return false
                 }
-                if full && rect.intersects(actualDisplay) && pid != getpid() { return false }
+                guard alpha > 0, !rect.isEmpty else { continue }
+                if pid == target.pid && id == targetID {
+                    let match = rect == actualTarget && alpha == 1 && coverLevel.map({ $0 == level }) != false
+                    if !match { result["coverageDenial"] = ["reason": "owned-surface-frame-opacity-level"] }
+                    else { result.removeValue(forKey: "coverageDenial") }
+                    return match
+                }
+                if full && rect.intersects(actualDisplay) && pid != getpid() {
+                    result["coverageDenial"] = ["reason": "foreign-surface-before-owned-cover",
+                        "coversDisplay": rect.contains(actualDisplay),
+                        "identityEvidence": Self.coverageRole(pid: pid, level: level)]
+                    return false
+                }
             }
             return false
         }
-        guard safeStack() else { return unavailable("The WindowServer inventory does not prove the exact owned capture scope.") }
+        if !coveredDisplay && !safeStack() {
+            return unavailable("The WindowServer inventory does not prove the exact owned capture scope.")
+        }
         func patternFacts(_ source: CGImageSource) -> (matched: Bool, pixels: [[Int]]) {
-            guard let image = CGImageSourceCreateImageAtIndex(source, 0, nil), image.width >= 40, image.height >= 40,
-                  let space = CGColorSpace(name: CGColorSpace.sRGB) else { return (false, []) }
-            let colors = [[204, 20, 31], [26, 189, 38], [31, 61, 214], [212, 184, 20]]
-            var samples: [[Int]] = []
-            for y in [0.35, 0.65] {
-                for (index, expected) in colors.enumerated() {
-                    let x = (Double(index) + 0.5) / 4
-                    let region = CGRect(x: Int(Double(image.width) * x) - 2, y: Int(Double(image.height) * y) - 2,
-                                        width: 5, height: 5)
-                    guard let patch = image.cropping(to: region) else { return (false, samples) }
-                    var pixel = [UInt8](repeating: 0, count: 4)
-                    let rendered = pixel.withUnsafeMutableBytes { bytes -> Bool in
-                        guard let context = CGContext(data: bytes.baseAddress, width: 1, height: 1,
-                            bitsPerComponent: 8, bytesPerRow: 4, space: space,
-                            bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-                        context.interpolationQuality = .high
-                        context.draw(patch, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-                        return true
-                    }
-                    let values = pixel.map(Int.init)
-                    samples.append(values)
-                    guard rendered, values[3] >= 245,
-                          zip(values.prefix(3), expected).allSatisfy({ observed, expected in abs(observed - expected) <= 30 }) else { return (false, samples) }
-                }
-            }
-            return (true, samples)
+            Self.witnessPixels(source, samples: [0.35, 0.65].flatMap { y in
+                (0..<4).map { (x: (Double($0) + 0.5) / 4, y: y, color: $0) }
+            })
         }
         func size(_ source: CGImageSource) -> [Int]? {
             guard let p = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
@@ -1558,6 +1710,20 @@ import RiftletCapture
             }
         }
         guard tray.captureSelection == mode, tray.captureSessionActive else { return unavailable("Requested mode did not activate.") }
+        if let prepareCover, coveredDisplay {
+            do {
+                let observed = try await prepareCover()
+                guard observed.pid == target.pid, observed.windowID == target.windowID,
+                      let cover = validatedCover(observed, kind: "display", expected: frame) else {
+                    return unavailable("Hosted full-display cover is not a proved opaque, exact full-display surface.")
+                }
+                targetID = cover.windowID; coverLevel = cover.level
+                result["targetWindowID"] = targetID
+                result["hostedCover"] = ["windowID": targetID, "level": cover.level, "frame": NSStringFromRect(frame),
+                                         "pattern": "four authored vertical sRGB stripes"]
+            } catch { return unavailable(error.localizedDescription) }
+        }
+        guard safeStack() else { return unavailable("The WindowServer inventory does not prove the exact owned capture scope.") }
         func ownedOverlay() -> Int? {
             guard safeStack(), !CGEventSource.buttonState(.combinedSessionState, button: .right) else { return nil }
             let id = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
@@ -1572,7 +1738,7 @@ import RiftletCapture
             while visited.count <= own.count {
                 let hit = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: below)
                 guard hit > 0, visited.insert(hit).inserted else { return nil }
-                if !own.contains(hit) { return hit == target.windowID ? id : nil }
+                if !own.contains(hit) { return hit == targetID ? id : nil }
                 below = hit
             }
             return nil
