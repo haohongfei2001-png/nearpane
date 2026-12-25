@@ -1,0 +1,89 @@
+name: Combined isolated native selector and reinstall acceptance
+on:
+  push:
+    branches: [audit/021-round13-full-1226]
+    paths: ['.github/workflows/audit-021-combined-isolated-native-1226.yml']
+permissions:
+  contents: read
+jobs:
+  combined-native:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: a6a3bb6579df76a55665378d20b522c98bcd6b1d
+          persist-credentials: false
+      - name: Verify isolated exact source and negative controls
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          set -eo pipefail
+          test "$RUNNER_ENVIRONMENT" = "github-hosted"
+          test "$(git rev-parse HEAD)" = "a6a3bb6579df76a55665378d20b522c98bcd6b1d"
+          test "$(git hash-object Sources/NearpaneHost/ExperienceV24Acceptance.swift)" = "a39eaae9cc922680eda87dd9a99a3fca472e629b"
+          test "$(git hash-object scripts/acceptance/experience-v24.py)" = "df65120a7254768840d56543b3d6cc8f436d47cb"
+          test "$(git hash-object scripts/acceptance/test-capture-continuity-receipt.py)" = "f8f5110794167640053069ca3c5b81795e637a4d"
+          test "$(git hash-object Sources/NearpaneHost/SettingsModuleLifecycleAcceptance.swift)" = "1d265f7ddc61132c5122b96c27af4ecbd37b82cf"
+          mkdir -p build/isolated-selector
+          git rev-parse HEAD | tee build/isolated-selector/source.txt
+          sw_vers | tee build/isolated-selector/macos.txt
+          xcodebuild -version | tee build/isolated-selector/xcode.txt
+          python3 -B scripts/acceptance/test-capture-continuity-receipt.py 2>&1 | tee build/isolated-selector/receipt-selftest.log
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-a6a3bb6579df76a55665378d20b522c98bcd6b1d
+          restore-keys: |
+            stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-
+            public000-v1-${{ runner.os }}-${{ runner.arch }}-
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build isolated DEBUG host only
+        id: build
+        run: |
+          set -eo pipefail
+          bash scripts/build-app.sh debug 2>&1 | tee build/isolated-selector/build.log
+          python3 scripts/verify-packages.py build/debug/Nearpane.app > build/isolated-selector/package.json
+      - name: Observe the strictly owned selector window during cancelled physical drag
+        timeout-minutes: 8
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          set -eo pipefail
+          test "$RUNNER_ENVIRONMENT" = "github-hosted"
+          python3 -B scripts/acceptance/experience-v24.py build/debug/Nearpane.app --output build/selector-continuity-evidence --capture-continuity
+      - name: Verify actual local screenshot reinstall and preserved user payload
+        if: ${{ always() && steps.build.outcome == 'success' }}
+        timeout-minutes: 6
+        run: |
+          set -eo pipefail
+          python3 -B scripts/acceptance/stable-settings/run.py build/debug/Nearpane.app
+          python3 - <<'PY'
+          import json, pathlib
+          evidence = pathlib.Path('build/stable-settings-evidence')
+          report = json.loads((evidence/'runner-receipt.json').read_text())
+          assert report['sourceCommit'] == 'a6a3bb6579df76a55665378d20b522c98bcd6b1d'
+          assert report['status'] == 'PASS'
+          native = json.loads((evidence/'native/native-settings-receipt.json').read_text())
+          assert native['status'] == 'PASS'
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Nearpane-combined-isolated-native-${{ github.run_id }}
+          path: |
+            build/isolated-selector
+            build/selector-continuity-evidence
+            build/stable-settings-evidence
+          retention-days: 7
+          if-no-files-found: warn
