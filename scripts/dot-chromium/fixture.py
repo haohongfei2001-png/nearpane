@@ -119,6 +119,18 @@ async function requestSystemAudio() { return true }
     return
   }
 """)
+    # Diagnose only the isolated status renderer, not any website data.
+    status_load = "  wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(shell)).catch(() => {})"
+    assert text.count(status_load) == 1
+    text = text.replace(status_load, """
+  const qaControlID = wc.id
+  console.log('local status created', qaControlID)
+  wc.on('did-finish-load', () => console.log('local status loaded', qaControlID))
+  wc.on('did-fail-load', (_, code, description, url, main) => console.log('local status load failure', qaControlID, code, main))
+  wc.on('render-process-gone', (_, details) => console.log('local status renderer gone', qaControlID, details.reason))
+  wc.on('destroyed', () => console.log('local status destroyed', qaControlID))
+  wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(shell)).catch(() => console.log('local status load rejected', qaControlID))
+""")
     # The fixture is a separate signed bundle and can only reach loopback.
     # Confirm the packaged feedback strip actually paints, then test its exit.
     test = """
@@ -133,6 +145,8 @@ async function requestSystemAudio() { return true }
       transitions.push({label, at:Date.now()-time, visible:panel.isVisible(),
         root:liveRoot ? root.webContents.id : null, painted:!!root?.painted,
         login:!!active()?.login, visibilityConcealed, controlsParked, controlsReady:!!controls?.ready,
+        controlID:controls?.webContents.id ?? null,
+        controlLoading:controls ? controls.webContents.isLoading() : false,
         micAllowed, asking, voiceEpoch, interrupted:interruptions.size, pendingShow:!!pendingShow})
       if (transitions.length > 40) transitions.shift()
     }
@@ -397,27 +411,40 @@ async function requestSystemAudio() { return true }
       store.once('will-download', (event, item, owner) => {
         if (owner !== wc || item.getSavePath() ||
             item.getSaveDialogOptions()?.title !== '保存 dot 附件') {
+          const previouslyPrevented = !!event.defaultPrevented
           event.preventDefault()
-          started(false)
+          started({accepted:false, owner: owner === wc, manual:!item.getSavePath(),
+            sheet:item.getSaveDialogOptions()?.title === '保存 dot 附件',
+            gesture:item.hasUserGesture(), previouslyPrevented})
           return
         }
         item.setSavePath(popupFile)
         item.once('done', (_, state) => finished(state))
-        started(true)
+        started({accepted:true, gesture:item.hasUserGesture()})
       })
       await wc.executeJavaScript(`(() => {
         const a = document.createElement('a')
+        a.id='qa-popup-attachment'
+        a.textContent='Local attachment'
         a.download = 'fixture-popup.txt'
         a.href='/attachment-with-popup'
-        a.click()
-      })()`, true)
-      if (!await Promise.race([popupStarted,new Promise(r=>setTimeout(()=>r(false),3000))]))
-        throw Error('did not begin popup attachment')
+        a.style.cssText='position:fixed;top:8px;left:8px;width:140px;height:50px;z-index:1000;background:white;color:black;'
+        document.body.append(a)
+        a.focus()
+        return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))
+      })()`)
+      focusPage()
+      for (const type of ['mouseDown','mouseUp'])
+        wc.sendInputEvent({type,button:'left',x:26,y:26,clickCount:1})
+      const admission = await Promise.race([popupStarted,new Promise(r=>setTimeout(()=>r(null),3000))])
+      console.log('local popup attachment admission', JSON.stringify(admission))
+      if (!admission?.accepted || !admission.gesture)
+        throw Error(admission ? 'popup attachment event rejected' : 'missing popup will-download event')
       await wc.executeJavaScript("void window.open('/auth/choice')", true)
       await check(() => popup?.painted && popup.login, 'missing attachment login popup')
       await popup.webContents.executeJavaScript("fetch('/finish-popup-attachment').then(r=>r.ok)")
       if (await Promise.race([popupFinished,new Promise(r=>setTimeout(()=>r('timeout'),9000))]) !== 'completed' ||
-          require('node:fs').readFileSync(popupFile,'utf8') !== 'Nearpane popup 你好')
+          require('node:fs').readFileSync(popupFile,'utf8') !== 'Nearpane popup test '.repeat(4096) + '你好')
         throw Error('popup transfer did not persist')
       if (message || await localAction() !== '返回') throw Error('attachment feedback covered login form')
       await ui("document.getElementById('return').click()")
@@ -425,6 +452,7 @@ async function requestSystemAudio() { return true }
         message === '附件已保存' && await localAction() === '知道了', 'attachment result lost on provider return')
       await ui("document.getElementById('return').click()")
       await check(() => !message && root.webContents === wc, 'attachment return reset conversation')
+      await wc.executeJavaScript("document.getElementById('qa-popup-attachment')?.remove()")
       console.log('PASS actual local attachment completion waits for provider return')
       await hideBoard('attachment collapse')
       if (!wc.isAudioMuted()) throw Error('hidden web audio still playing')
@@ -912,20 +940,28 @@ if __name__ == '__main__':
                 restored.set()
                 body = 'ok'
             elif self.path == '/finish-popup-attachment':
+                print('loopback popup attachment released by provider', flush=True)
                 popup_attachment.set()
                 body = 'ok'
             elif self.path == '/attachment-with-popup':
-                data = 'Nearpane popup 你好'.encode()
+                data = ('Nearpane popup test ' * 4096 + '你好').encode()
+                print('loopback popup attachment requested', flush=True)
                 self.send_response(200)
                 self.send_header('Cache-Control', 'no-store')
                 self.send_header('Content-Type', 'application/octet-stream')
                 self.send_header('Content-Disposition', 'attachment; filename="fixture-popup.txt"')
+                self.send_header('X-Content-Type-Options', 'nosniff')
                 self.send_header('Content-Length', str(len(data)))
                 self.end_headers()
-                self.wfile.write(data[:1])
+                # Let Chromium classify and admit an actual download before
+                # waiting for the independent provider to release its tail.
+                prefix = 65536
+                self.wfile.write(data[:prefix])
                 self.wfile.flush()
+                print('loopback popup attachment prefix sent', flush=True)
                 if popup_attachment.wait(timeout=12):
-                    self.wfile.write(data[1:])
+                    self.wfile.write(data[prefix:])
+                    print('loopback popup attachment tail sent', flush=True)
                 self.close_connection = True
                 return
             elif self.path == '/attachment':
