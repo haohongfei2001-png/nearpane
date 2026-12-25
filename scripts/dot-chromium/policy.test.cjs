@@ -365,6 +365,80 @@ test('a granted page is closed once, never recreated while locked or after hidin
   }
 })
 
+// Reproduce the hosted native Electron timeline: the actual host show has
+// finished, a new grant is active, then the previous native hide arrives.
+test('a late native hide on the visible reopened board cannot revoke the new grant or draft', () => {
+  const {run,calls} = powerFixture(false)
+  run(`panel.getBounds = () => ({x:0,y:0,width:240,height:144})
+    panel.getContentSize = () => [240,144]
+    panel.setBounds = () => {}
+    panel.isMinimized = () => false
+    panel.show = () => { visible = true }
+    panel.focus = () => {}
+    focusPage = () => {}; layout = () => {}; render = () => {}
+    showDownloadResult = () => {}
+    root.resumeURL = 'https://chatgpt.com/dots/thread-123'
+    command('hide')
+    command('board 0 0 240 144')
+    micAllowed = true; asking = true
+  `)
+  assert.equal(run('visible && !controlsParked && !muted && micAllowed'), true)
+  const epoch = run('voiceEpoch'), edit = run('editRevision')
+  const initialCalls = calls.slice()
+  run('nativeHidden()') // queued notification for the previous real hide
+  assert.equal(run('root === pageStub && micAllowed && asking && !controlsParked && !muted'), true)
+  assert.equal(run('voiceEpoch'), epoch)
+  assert.equal(run('editRevision'), edit)
+  assert.deepEqual(calls, initialCalls)
+  assert.equal(calls.includes('closed'), false)
+})
+
+test('actual native invisibility closes granted content once and explicit hide always revokes before native observation', () => {
+  for (const explicit of [false,true]) {
+    const {run,calls} = powerFixture(true)
+    run("root.resumeURL = 'https://chatgpt.com/dots/thread-123'")
+    const epoch = run('voiceEpoch')
+    if (explicit) {
+      // Model a native window whose visibility has not changed yet.
+      run("panel.hide = () => {}; command('hide')")
+      assert.equal(run('visible'), true)
+    } else {
+      run('visible = false; nativeHidden()')
+    }
+    assert.equal(run('root'), undefined)
+    assert.equal(run('micAllowed'), false)
+    assert.equal(run('muted'), true)
+    assert.equal(run('controlsParked'), true)
+    assert.ok(run('voiceEpoch') > epoch)
+    assert.equal(run('returnConversation'), 'https://chatgpt.com/dots/thread-123')
+    assert.equal(calls.filter(x => x === 'closed').length, 1)
+    assert.equal(calls.filter(x => x === 'storage').length, 1)
+    const after = run('voiceEpoch')
+    run('visible = false; nativeHidden(); nativeHidden()')
+    assert.equal(run('voiceEpoch'), after)
+    assert.equal(calls.filter(x => x === 'closed').length, 1)
+    assert.equal(calls.filter(x => x === 'storage').length, 1)
+  }
+})
+
+test('an unconfirmed native show keeps playback muted and pending grant invalidation intact', () => {
+  const {run} = powerFixture(false)
+  run(`panel.getBounds = () => ({x:0,y:0,width:240,height:144})
+    panel.getContentSize = () => [240,144]
+    panel.setBounds = () => {}
+    panel.isMinimized = () => false
+    panel.show = () => {}
+    panel.focus = () => {}
+    focusPage = () => {}; layout = () => {}; render = () => {}
+    showDownloadResult = () => {}
+    command('hide')
+    command('board 0 0 240 144')
+  `)
+  assert.equal(run('muted && controlsParked && !visible && !isActiveChat(pageStub.webContents)'), true)
+  run('visible = true; panelShown()')
+  assert.equal(run('!muted && !controlsParked && isActiveChat(pageStub.webContents)'), true)
+})
+
 test('closing an authorized document and unlocking returns to the conversation with no grant', () => {
   const { run, emit, calls } = powerFixture(true)
   const expected = 'https://chatgpt.com/dots?id=12345678-1234-1234-1234-123456789abc'
@@ -596,7 +670,7 @@ test('collapse retires only the local status renderer and resumes the existing l
     release()
     initial.webContents.emit('did-finish-load')
     assert.equal(run('render(); controls'), undefined)
-    assert.deepEqual(calls, ['controls closed'])
+    assert.deepEqual(calls, ['storage', 'cookies', 'storage', 'cookies', 'controls closed'])
     visible = true
     run('panelShown()')
     assert.equal(run('root'), context.pageStub)

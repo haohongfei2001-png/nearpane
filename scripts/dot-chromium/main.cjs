@@ -75,6 +75,9 @@ const active = () => popup || root
 let voiceEpoch = 0, micAllowed = false, asking = false
 const interruptions = new Set()
 let pendingShow, returnConversation
+// The native show/hide notifications are asynchronous observations, not
+// ordered host commands. Keep one applied concealment per visible interval.
+let visibilityConcealed = false
 // Bind each native edit menu to the current visible document. Hiding or
 // navigating invalidates it even if the same URL and renderer return.
 let editRevision = 0
@@ -181,6 +184,23 @@ function concealed(hiding = false) {
   panel.contentView.removeChildView(previous)
   if (!previous.webContents.isDestroyed()) previous.webContents.close({ waitForBeforeUnload: false })
 }
+// Explicit user concealment stops recording before the native hide call.
+// A real native hide uses the same boundary; duplicate events do not repeat
+// the checkpoint or invalidate a newly started permission request.
+function concealBoard() {
+  pendingShow = undefined
+  if (visibilityConcealed && controlsParked && !micAllowed) return
+  visibilityConcealed = true
+  concealed(true)
+  void checkpoint()
+}
+function nativeHidden() {
+  // WindowServer can deliver a prior hide after the board has already shown
+  // again. The explicit hide already revoked its old grant. Never destroy
+  // the *current* visible conversation because of that outdated notification.
+  if (quitting || panel.isVisible()) return
+  concealBoard()
+}
 function observePower() {
   // Waking does not imply the screen is unlocked. Only resume once
   // every independent interruption has ended, in either order.
@@ -253,19 +273,19 @@ function show(frame) {
   } else refit()
   if (panel.isMinimized()) panel.restore()
   layout()
-  setPlaybackMuted(false)
   if (opening || !inBoard) {
     panel.show()
     panel.focus()
     focusPage()
   }
   // A rapid hide/show or an already visible panel may omit the show event.
-  if (controlsParked) panelShown()
+  // Only restore playback and controls once native visibility is confirmed.
+  panelShown()
 }
 function command(line) {
   if (line === 'quit') return finish()
   if (line === 'hide') {
-    concealed(true)
+    concealBoard()
     return panel.hide()
   }
   if (inBoard) {
@@ -478,6 +498,7 @@ function showDownloadResult() {
 }
 function panelShown() {
   if (!panel.isVisible() || quitting || interruptions.size) return
+  visibilityConcealed = false
   if (controlsParked || (controls && !actionIdentity)) {
     controlsParked = false
     render()
@@ -798,7 +819,7 @@ app.whenReady().then(() => {
   screen.on('display-removed', refit)
   screen.on('display-metrics-changed', refit)
   panel.on('focus', focusPage)
-  panel.on('hide', () => { if (!quitting) { concealed(true); checkpoint() } })
+  panel.on('hide', nativeHidden)
   panel.on('show', panelShown)
   panel.on('resize', layout)
   panel.on('will-resize', () => { sized = true; beforeLogin = undefined })
