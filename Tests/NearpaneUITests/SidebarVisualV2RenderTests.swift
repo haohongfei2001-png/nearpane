@@ -517,11 +517,14 @@ struct SidebarVisualV2RenderTests {
         await voice.waitForTransition()
         defer { voice.stop() }
         let row = try await store.createRecording()
-        let directory = store.audioDirectory.appendingPathComponent(row.id.uuidString)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let path = row.id.uuidString + "/0001.caf"
-        try Data(repeating: 0, count: 3200).write(to: store.audioDirectory.appendingPathComponent(path))
-        try await store.registerAudioChunk(recordingID: row.id, relativePath: path, frames: 1600)
+        // Use the production journal's durable PCM16 WAV, not a raw buffer
+        // labelled as CAF. The archive retry streams this canonical layout.
+        let journal = try PCMJournal(directory: store.audioDirectory, recordingID: row.id)
+        try journal.openChunk()
+        try journal.append(Data(repeating: 0, count: 3200))
+        try journal.closeChunk()
+        #expect(journal.frames == 1600)
+        try await store.registerAudioChunk(recordingID: row.id, relativePath: journal.relativePath, frames: journal.frames)
         let ticket = try await store.beginRecognition(recordingID: row.id)
         try await store.finishRecording(id: row.id)
         try await store.failRecognition(ticket: ticket, message: "RecogRejected")
