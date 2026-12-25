@@ -371,7 +371,9 @@ function ensureControls() {
     view.ready = true
     render()
   })
-  wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(shell)).catch(() => {})
+  // Electron can reject a local load without destroying its WebContents.
+  // Treat that as a lost strip too; the same bounded recovery applies.
+  wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(shell)).catch(lostControls)
 }
 function compactBar(page) {
   return !popup && !page.login && !page.hint && !page.stalled && !page.slow &&

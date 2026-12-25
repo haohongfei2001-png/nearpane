@@ -219,7 +219,7 @@ test('label and marker mutations update provider visibility without scanning inc
 })
 
 // Exercise the host shell without creating a renderer.
-function shellFixture(flushStore, voice = false, board = false, name = 'nearpane-dot') {
+function shellFixture(flushStore, voice = false, board = false, name = 'nearpane-dot', loadStatus = async () => {}) {
   const paths = {}
   const worker = new (require('node:events').EventEmitter)()
   const vm = require('node:vm')
@@ -239,7 +239,7 @@ function shellFixture(flushStore, voice = false, board = false, name = 'nearpane
     constructor() {
       const wc = new (require('node:events').EventEmitter)()
       this.webContents = Object.assign(wc, {
-        loadURL: async () => {}, setWindowOpenHandler() {}, send() {},
+        loadURL: loadStatus, setWindowOpenHandler() {}, send() {},
         isDestroyed: () => false, close: () => calls.push('controls closed')
       })
     }
@@ -957,4 +957,59 @@ test('a cold board requested while locked waits until unlock and hide cancels th
     assert.equal(run('reloads'), cancel ? 0 : 1)
     assert.equal(run('visible'), !cancel)
   }
+})
+
+test('a rejected local status load follows the one-replacement limit without tearing down the conversation', async () => {
+  const loads = []
+  const { context, calls } = shellFixture(() => Promise.resolve(), true, true, 'nearpane-dot',
+    () => new Promise((resolve,reject) => loads.push({resolve,reject})))
+  const run = code => require('node:vm').runInContext(code, context)
+  Object.assign(context.panelStub, {
+    setTitle() {}, isVisible: () => true, getContentSize: () => [240, 510]
+  })
+  context.panelStub.contentView.addChildView = () => {}
+  Object.assign(context.pageStub, { painted: true, downloads: {}, setBounds() {}, setVisible() {} })
+  Object.assign(context.pageStub.webContents, { getZoomFactor: () => 1, setZoomFactor() {} })
+  const first = run('render(); controls')
+  assert.equal(loads.length, 1)
+  loads[0].reject(new Error('synthetic load failure'))
+  await turn()
+  const second = run('controls')
+  assert.ok(second && second !== first)
+  assert.equal(loads.length, 2)
+  assert.equal(run('root'), context.pageStub)
+  assert.equal(run('micAllowed'), true)
+  loads[1].reject(new Error('synthetic replacement failure'))
+  await turn()
+  assert.equal(run('controls'), undefined)
+  assert.equal(run('controlsParked'), true)
+  assert.equal(loads.length, 2)
+  assert.deepEqual(calls, ['controls closed','controls closed'])
+  assert.equal(run('root'), context.pageStub)
+  assert.equal(run('micAllowed'), true)
+})
+
+test('a retired status load rejection cannot remove its newer visible replacement', async () => {
+  const loads = []
+  const { context, calls } = shellFixture(() => Promise.resolve(), false, true, 'nearpane-dot',
+    () => new Promise((resolve,reject) => loads.push({resolve,reject})))
+  const run = code => require('node:vm').runInContext(code, context)
+  Object.assign(context.panelStub, {
+    setTitle() {}, isVisible: () => true, getContentSize: () => [240, 510]
+  })
+  context.panelStub.contentView.addChildView = () => {}
+  Object.assign(context.pageStub, { painted: true, hint: '登录', downloads: {}, setBounds() {}, setVisible() {} })
+  Object.assign(context.pageStub.webContents, { getZoomFactor: () => 1, setZoomFactor() {} })
+  const first = run('render(); controls')
+  const second = run('releaseControls(); render(); controls')
+  assert.ok(second && second !== first)
+  loads[0].reject(new Error('retired local renderer'))
+  await turn()
+  assert.equal(run('controls'), second)
+  assert.equal(run('rebuiltControls'), false)
+  assert.equal(loads.length, 2)
+  loads[1].resolve()
+  second.webContents.emit('did-finish-load')
+  assert.equal(run('controls.ready'), true)
+  assert.deepEqual(calls, ['controls closed'])
 })

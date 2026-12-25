@@ -120,7 +120,7 @@ async function requestSystemAudio() { return true }
   }
 """)
     # Diagnose only the isolated status renderer, not any website data.
-    status_load = "  wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(shell)).catch(() => {})"
+    status_load = "  wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(shell)).catch(lostControls)"
     assert text.count(status_load) == 1
     text = text.replace(status_load, """
   const qaControlID = wc.id
@@ -129,7 +129,10 @@ async function requestSystemAudio() { return true }
   wc.on('did-fail-load', (_, code, description, url, main) => console.log('local status load failure', qaControlID, code, main))
   wc.on('render-process-gone', (_, details) => console.log('local status renderer gone', qaControlID, details.reason))
   wc.on('destroyed', () => console.log('local status destroyed', qaControlID))
-  wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(shell)).catch(() => console.log('local status load rejected', qaControlID))
+  wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(shell)).catch(() => {
+    console.log('local status load rejected', qaControlID)
+    lostControls()
+  })
 """)
     # The fixture is a separate signed bundle and can only reach loopback.
     # Confirm the packaged feedback strip actually paints, then test its exit.
