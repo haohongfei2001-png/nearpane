@@ -280,7 +280,10 @@ struct ModuleManagementRow: View {
             } else {
                 Color.clear.frame(width: 30, height: 1).accessibilityHidden(true)
             }
-            VStack(alignment: .leading, spacing: 0) {
+            // Keep independently actionable native labels separated across
+            // systems: zero visual spacing can make their fractional AX
+            // frames overlap after AppKit rounds text and button metrics.
+            VStack(alignment: .leading, spacing: 3) {
                 detail
                 if let prepareVoice {
                     // Settings is a distinct destination from the archive. Keep
