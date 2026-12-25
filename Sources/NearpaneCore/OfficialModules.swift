@@ -461,6 +461,13 @@ public final class OfficialModuleStore {
             (139, "0.0.18", 284_773, "0771db1bb224cad211c15e51718a7a651a39d46a22b5885585e4db18409c62d1"),
             // Published asset 919686796. Only the signed resource adapter is reusable.
             (140, "0.0.19", 284_769, "d646bab0c6ff980e404920460b4038eff90bbdd648e154a2d08f937e54864be8"),
+            // Public 141 readback: docs/release/0.0.20/PUBLICATION.json.
+            // The locked Riftlet adapter resources and their provenance are
+            // unchanged; capture implementation changes compile into the Host.
+            // The existing strict older-build gate keeps this pin inactive
+            // for today's 141 catalogue, and exact signature/manifest checks
+            // still apply when a future Host carries these reviewed resources.
+            (141, "0.0.20", 284_775, "e63eba51f948a73df7af9ea57317dbb2e1f8af90d022885fca8dda519322dd4f"),
         ]
         guard let pin = reviewed.first(where: {
             $0.build < hostBuild && $0.sha256 == receipt.archiveSHA256 && $0.version == receipt.version
