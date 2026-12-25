@@ -402,9 +402,9 @@ public actor LyricRepository {
             index.bindings.removeValue(forKey: recording.fingerprint)
         }
         index.notFoundUntil.removeValue(forKey: negativeCacheKey(recording))
-        do { try saveIndex() }
+        do { try saveIndex(reclaimAutomaticSpace: true) }
         catch { index = previous; throw error }
-        if let automatic { try? FileManager.default.removeItem(at: safeURL(file: automatic.file, protected: false)) }
+        if let automatic, !index.bindings.values.contains(automatic.file), !index.automatic.values.contains(where: { $0.file == automatic.file }) { try? FileManager.default.removeItem(at: safeURL(file: automatic.file, protected: false)) }
         if active?.fingerprint == recording.fingerprint { selectionRevision &+= 1 }
     }
 
@@ -428,7 +428,7 @@ public actor LyricRepository {
         let key = adjustmentKey(recording, document)
         let previous = index.adjustments[key]
         index.adjustments[key] = milliseconds == 0 ? nil : milliseconds
-        do { try saveIndex() }
+        do { try saveIndex(reclaimAutomaticSpace: true) }
         catch { index.adjustments[key] = previous; throw error }
     }
 
@@ -441,8 +441,14 @@ public actor LyricRepository {
         catch { index = previous; throw error }
         cacheEpoch &+= 1
         do {
-            if FileManager.default.fileExists(atPath: automaticURL.path) { try FileManager.default.removeItem(at: automaticURL) }
             try createPrivateDirectory(automaticURL)
+            let protectedNames = Set(index.bindings.values)
+            for file in try FileManager.default.contentsOfDirectory(at: automaticURL, includingPropertiesForKeys: nil)
+                where !protectedNames.contains(file.lastPathComponent) {
+                if let envelope = try? safeURL(file: file.lastPathComponent, protected: false) {
+                    try FileManager.default.removeItem(at: envelope)
+                }
+            }
         } catch { throw LyricRepositoryError.storageUnavailable }
         for source in sources { await source.clearMemoryCache() }
     }
@@ -555,7 +561,7 @@ public actor LyricRepository {
     private var automaticURL: URL { storageURL.appendingPathComponent("Automatic", isDirectory: true) }
     private var protectedURL: URL { storageURL.appendingPathComponent("Bindings", isDirectory: true) }
     private var indexURL: URL { storageURL.appendingPathComponent("index-v1.json") }
-    private let maximumDocumentBytes = 32 * 1024 * 1024
+    private static let maximumDocumentBytes = 32 * 1024 * 1024
     private let maximumIndexBytes = 4 * 1024 * 1024
 
     private struct CacheEntry: Codable {
@@ -579,6 +585,39 @@ public actor LyricRepository {
         var notFoundUntil: [String: Date] = [:]
         // Optional for backward-compatible decoding of the 0.0.0 index.
         var rejections: [String: Set<LyricContentRejection>]?
+        // Only discard malformed, reproducible cache metadata. The complete
+        // user-owned part must decode strictly, including saved rejections.
+        var discardedCacheMetadata = false
+        private enum CodingKeys: String, CodingKey {
+            case version, automatic, bindings, adjustments, notFoundUntil, rejections
+        }
+        private struct EntryKey: CodingKey {
+            let stringValue: String
+            var intValue: Int? { nil }
+            init?(stringValue: String) { self.stringValue = stringValue }
+            init?(intValue: Int) { return nil }
+        }
+        init() {}
+        init(from decoder: any Decoder) throws {
+            let box = try decoder.container(keyedBy: CodingKeys.self)
+            version = try box.decode(Int.self, forKey: .version)
+            bindings = try box.decode([String: String].self, forKey: .bindings)
+            adjustments = try box.decode([String: Int64].self, forKey: .adjustments)
+            rejections = try box.decodeIfPresent([String: Set<LyricContentRejection>].self, forKey: .rejections)
+            if let entries = try? box.nestedContainer(keyedBy: EntryKey.self, forKey: .automatic) {
+                for key in entries.allKeys {
+                    guard let entry = try? entries.decode(CacheEntry.self, forKey: key),
+                          entry.bytes >= 0, entry.bytes <= LyricRepository.maximumDocumentBytes else {
+                        discardedCacheMetadata = true
+                        continue
+                    }
+                    automatic[key.stringValue] = entry
+                }
+            } else { discardedCacheMetadata = true }
+            if let entries = try? box.decode([String: Date].self, forKey: .notFoundUntil) {
+                notFoundUntil = entries
+            } else { discardedCacheMetadata = true }
+        }
     }
     private struct Envelope: Codable {
         let document: LyricDomain.Document
@@ -589,8 +628,6 @@ public actor LyricRepository {
         guard !loaded else { return }
         do {
             try createPrivateDirectory(storageURL)
-            try createPrivateDirectory(automaticURL)
-            try createPrivateDirectory(protectedURL)
             if FileManager.default.fileExists(atPath: indexURL.path) {
                 let bytes = try boundedRead(indexURL, maximum: maximumIndexBytes)
                 let saved: StoreIndex
@@ -599,22 +636,42 @@ public actor LyricRepository {
                 guard validIndex(saved) else { throw LyricRepositoryError.corruptIndex }
                 index = saved
             }
+            // The automatic cache is optional, not a prerequisite to reading
+            // bindings or obtaining verified network lyrics. Binding writes
+            // retry their own directory creation and surface real failures.
+            try? createPrivateDirectory(automaticURL)
+            try? createPrivateDirectory(protectedURL)
             loaded = true
             let previous = index
             pruneAutomatic()
-            if previous.automatic.count != index.automatic.count {
+            pruneNegativeEntries()
+            if previous.automatic.count != index.automatic.count ||
+                previous.notFoundUntil.count != index.notFoundUntil.count || previous.discardedCacheMetadata {
                 do { try saveIndex() }
                 catch { index = previous }
             }
-            // A crash between writing a document and its index must not leak unbounded cache files.
-            let referenced = Set(index.automatic.values.map(\.file))
-            for file in try FileManager.default.contentsOfDirectory(at: automaticURL, includingPropertiesForKeys: nil) {
-                if !referenced.contains(file.lastPathComponent) { try? FileManager.default.removeItem(at: file) }
+            // Only delete unreferenced automatic material after its index is
+            // durable. Failed repair must preserve the old on-disk evidence.
+            if !index.discardedCacheMetadata,
+               let files = try? FileManager.default.contentsOfDirectory(at: automaticURL, includingPropertiesForKeys: nil) {
+                let referenced = Set(index.automatic.values.map(\.file)).union(index.bindings.values)
+                for file in files where !referenced.contains(file.lastPathComponent) {
+                    // This directory may contain unrelated recovery files;
+                    // only reap names created by the automatic envelope store.
+                    if let envelope = try? safeURL(file: file.lastPathComponent, protected: false) {
+                        try? FileManager.default.removeItem(at: envelope)
+                    }
+                }
             }
         } catch let error as LyricRepositoryError { throw error }
         catch { throw LyricRepositoryError.storageUnavailable }
     }
     private func createPrivateDirectory(_ url: URL) throws {
+        var isDirectory: ObjCBool = false
+        if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) {
+            guard isDirectory.boolValue else { throw LyricRepositoryError.storageUnavailable }
+            return
+        }
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
     }
@@ -631,20 +688,47 @@ public actor LyricRepository {
     // data within that same ceiling and must survive a cold restart.
     private func validIndex(_ value: StoreIndex) -> Bool {
         value.version == 1 && value.automatic.values.allSatisfy {
-            $0.bytes >= 0 && $0.bytes <= maximumDocumentBytes
+            $0.bytes >= 0 && $0.bytes <= Self.maximumDocumentBytes
         }
     }
-    private func saveIndex() throws {
+    private func saveIndex(reclaimAutomaticSpace: Bool = false) throws {
         guard validIndex(index) else { throw LyricRepositoryError.corruptIndex }
         let temp = storageURL.appendingPathComponent(".index-" + UUID().uuidString)
         do {
             let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
-            let data = try encoder.encode(index)
+            var replacement = index
+            replacement.discardedCacheMetadata = false
+            var data = try encoder.encode(replacement)
+            // User choices take precedence over every recomputable lookup
+            // cache. Never discard a binding, offset or rejection to fit.
+            if data.count > maximumIndexBytes && reclaimAutomaticSpace {
+                replacement.notFoundUntil.removeAll()
+                data = try encoder.encode(replacement)
+                if data.count > maximumIndexBytes {
+                    // Remove only enough of the least recently used copies.
+                    // Estimate their exact encoded contribution without
+                    // repeatedly encoding a multi-megabyte user index.
+                    let excess = data.count - maximumIndexBytes
+                    var removedBytes = 0
+                    let oldest = replacement.automatic.sorted { $0.value.accessedAt < $1.value.accessedAt }
+                    for (key, entry) in oldest {
+                        removedBytes += max(0, try encoder.encode([key: entry]).count - 2)
+                        replacement.automatic.removeValue(forKey: key)
+                        if removedBytes >= excess { break }
+                    }
+                    data = try encoder.encode(replacement)
+                }
+            }
             guard data.count <= maximumIndexBytes else { throw LyricRepositoryError.indexFull }
             try data.write(to: temp, options: .withoutOverwriting)
             defer { try? FileManager.default.removeItem(at: temp) }
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: temp.path)
             guard rename(temp.path, indexURL.path) == 0 else { throw LyricRepositoryError.storageUnavailable }
+            let obsolete = Set(index.automatic.values.map(\.file))
+                .subtracting(replacement.automatic.values.map(\.file))
+                .subtracting(replacement.bindings.values)
+            index = replacement
+            for file in obsolete { try? FileManager.default.removeItem(at: safeURL(file: file, protected: false)) }
         } catch let error as LyricRepositoryError { throw error }
         catch { throw LyricRepositoryError.storageUnavailable }
     }
@@ -661,14 +745,15 @@ public actor LyricRepository {
         var file = filename(document)
         // Never overwrite a committed body before the index is published,
         // even for identical bytes parsed with different settings or metadata.
-        let key = document.recording.fingerprint
-        let committed = protected ? index.bindings[key] : index.automatic[key]?.file
-        if committed == file {
+        let alreadyReferenced = index.bindings.values.contains(file) ||
+            (!protected && index.automatic.values.contains(where: { $0.file == file }))
+        if alreadyReferenced {
             file = ContentDigest.sha256(file + UUID().uuidString) + ".json"
         }
         do {
+            try createPrivateDirectory(protected ? protectedURL : automaticURL)
             let data = try JSONEncoder().encode(Envelope(document: document, raw: raw))
-            guard data.count <= maximumDocumentBytes else { throw LyricRepositoryError.storageUnavailable }
+            guard data.count <= Self.maximumDocumentBytes else { throw LyricRepositoryError.storageUnavailable }
             try data.write(to: safeURL(file: file, protected: protected), options: .atomic)
             return (file, data.count)
         } catch { throw LyricRepositoryError.storageUnavailable }
@@ -676,7 +761,7 @@ public actor LyricRepository {
     private func readDocument(file: String, protected: Bool,
                               for recording: LyricDomain.RecordingIdentity) throws -> LyricDomain.Document {
         do {
-            let bytes = try boundedRead(safeURL(file: file, protected: protected), maximum: maximumDocumentBytes)
+            let bytes = try boundedRead(safeURL(file: file, protected: protected), maximum: Self.maximumDocumentBytes)
             let envelope = try JSONDecoder().decode(Envelope.self, from: bytes)
             let document = envelope.document
             guard document.schemaVersion == 1, document.recording.fingerprint == recording.fingerprint else {
@@ -800,7 +885,7 @@ public actor LyricRepository {
         }
         // Delete superseded/evicted files only once the replacement index
         // is durable. A crash before cleanup is handled on the next open.
-        let retained = Set(index.automatic.values.map(\.file))
+        let retained = Set(index.automatic.values.map(\.file)).union(index.bindings.values)
         for obsolete in Set(previous.automatic.values.map(\.file)).union([file]).subtracting(retained) {
             try? FileManager.default.removeItem(at: safeURL(file: obsolete, protected: false))
         }
@@ -812,7 +897,7 @@ public actor LyricRepository {
         let previous = index
         index.bindings[recording.fingerprint] = file
         index.notFoundUntil.removeValue(forKey: negativeCacheKey(recording))
-        do { try saveIndex() }
+        do { try saveIndex(reclaimAutomaticSpace: true) }
         catch {
             index = previous
             if !previous.bindings.values.contains(file) {
