@@ -46,6 +46,7 @@ final class TrayOwner {
     private var selectedCapture: TrayCapture?
     private var interactiveRequestID: UUID?
     private var interactiveExposure = false
+    private var permissionLostDuringExposure = false
     private(set) var activeCapture: TrayCapture? {
         didSet {
             if oldValue != activeCapture {
@@ -294,6 +295,7 @@ final class TrayOwner {
     /// Cancels only capture work. Completed queue items and already admitted
     /// attachment work retain their own identities and lifecycle.
     func cancelCapture() {
+        permissionLostDuringExposure = false
         selectedCapture = nil
         interactiveRequestID = nil
         captureController?.cancel()
@@ -303,6 +305,32 @@ final class TrayOwner {
             job.process.terminate()
         }
         activeCapture = nil
+    }
+
+    /// Passive System Settings changes withdraw a selector that can no longer
+    /// work. An exposure already in the backend may have obtained its pixels:
+    /// let that request reach its normal result/admission boundary instead of
+    /// discarding a completed image because a later TCC read changed.
+    func observeScreenCapturePermission(_ granted: Bool) {
+        if granted {
+            permissionLostDuringExposure = false
+            return
+        }
+        guard activeCapture != nil, systemCapture == nil else { return }
+        if let captureController, captureController.isCapturing,
+           case .capturing = captureController.state {
+            permissionLostDuringExposure = true
+            return
+        }
+        cancelCapture()
+    }
+
+    private func finishPermissionObservationAfterExposure() {
+        guard permissionLostDuringExposure else { return }
+        permissionLostDuringExposure = false
+        // The user may have restored access while the admitted PNG was being
+        // returned. Recheck only on this exceptional path, never every shot.
+        if !hasCapturePermission() { observeScreenCapturePermission(false) }
     }
 
     private func restoreInteractiveExposure() {
@@ -400,6 +428,9 @@ final class TrayOwner {
                     await self.importCapture(capture.sourceURL, directory: output, firstSeenAt: firstSeenAt,
                                              source: source, issueRevision: issueRevision)
                 }
+                // This exact PNG is already admitted. Retiring the next
+                // selector cannot now withdraw the accepted import.
+                finishPermissionObservationAfterExposure()
             }
             controller.onCaptureVisibilityChanged = { [weak self] hidden in
                 guard let self, interactiveRequestID == requestID else { return }
@@ -438,6 +469,7 @@ final class TrayOwner {
                     message = error.localizedDescription
                 }
                 publishCaptureIssue(message)
+                finishPermissionObservationAfterExposure()
             }
             controller.start(mode: action.mode ?? defaultMode, options: .init())
             // Updating the next mode during a pending shot deliberately emits

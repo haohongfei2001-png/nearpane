@@ -735,6 +735,84 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test(arguments: [false, true])
+    func passiveRevocationDuringExposurePreservesTheAdmittedImage(restoredBeforeCompletion: Bool) async throws {
+        let permission = CaptureRecoveryPermission(); permission.granted = true
+        var granted = true, guides = 0
+        let f = try CaptureFixture(permission: permission, hostPermission: { granted })
+        try await f.open()
+        f.module.screenCapturePermissionRequired = { guides += 1 }
+        let session = try #require(f.controller.activeSessionID)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        #expect(f.controller.state == .capturing(.region))
+
+        // An actual frame may already exist while the backend encodes and
+        // publishes it. A later Settings read cannot discard that result.
+        granted = false; permission.granted = false
+        await f.module.refreshSystemPermissions()
+        #expect(f.controller.activeSessionID == session && f.controller.isCapturing)
+        #expect(f.output.cancellations == 0 && guides == 0)
+        if restoredBeforeCompletion {
+            granted = true; permission.granted = true
+            await f.module.refreshSystemPermissions()
+        }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        try await until { f.module.rows.count == 1 }
+        let saved = try await f.store.assets(includeUsed: true)
+        #expect(saved.count == 1 && saved.first?.id == f.module.rows.first?.id)
+        #expect(f.controller.isActive == restoredBeforeCompletion)
+        #expect(f.module.captureSessionActive == restoredBeforeCompletion)
+        #expect(guides == 0 && f.module.issue == nil && permission.requests == 0)
+        if !restoredBeforeCompletion {
+            granted = true; permission.granted = true
+            await f.module.refreshSystemPermissions()
+            #expect(!f.controller.isActive)
+            f.module.startBoardCapture()
+            #expect(f.controller.isActive && f.controller.activeSessionID != session)
+            #expect(f.module.rows.first?.id == saved.first?.id && guides == 0)
+        }
+        await f.close()
+    }
+
+    @Test func passiveRevocationDuringCountdownWithdrawsUnexposedWork() async throws {
+        var granted = true, guides = 0
+        let f = try CaptureFixture(hostPermission: { granted })
+        try await f.open()
+        f.module.screenCapturePermissionRequired = { guides += 1 }
+        f.controller.updateOptions(.init(delay: 20))
+        f.controller.submitSelection(f.target)
+        try await until { if case .countdown = f.controller.state { true } else { false } }
+        granted = false
+        await f.module.refreshSystemPermissions()
+        #expect(!f.controller.isActive && !f.module.captureSessionActive)
+        #expect(f.output.requests.isEmpty && guides == 0)
+        granted = true
+        await f.module.refreshSystemPermissions()
+        f.module.startBoardCapture()
+        #expect(f.controller.isActive && guides == 0)
+        await f.close()
+    }
+
+    @Test func nonPermissionExposureFailureStillWithdrawsPassivelyRevokedSelector() async throws {
+        var granted = true, guides = 0
+        let f = try CaptureFixture(hostPermission: { granted })
+        try await f.open()
+        f.module.screenCapturePermissionRequired = { guides += 1 }
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        granted = false
+        await f.module.refreshSystemPermissions()
+        #expect(f.controller.isActive && f.controller.isCapturing)
+        let pending = try #require(f.output.pending); f.output.pending = nil
+        pending.resume(throwing: InteractiveScreenshotError.invalidOutput)
+        try await until { !f.controller.isActive }
+        #expect(!f.module.captureSessionActive && guides == 0)
+        #expect(f.module.issue == InteractiveScreenshotError.invalidOutput.localizedDescription)
+        #expect(f.module.rows.isEmpty)
+        await f.close()
+    }
+
     @Test func permissionGuideDoesNotCoverTrayOrStealThumbnailSpace() async throws {
         var guides = 0
         let f = try CaptureFixture(hostPermission: { false })
