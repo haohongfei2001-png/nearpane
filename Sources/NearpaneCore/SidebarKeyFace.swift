@@ -17,11 +17,13 @@ extension EnvironmentValues {
 package struct SidebarKeyStyle: ButtonStyle {
     private let selected: Bool
     private let hovered: Bool
+    private let drawsSelection: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.paneAppearance) private var appearance
 
-    package init(selected: Bool, hovered: Bool) {
+    package init(selected: Bool, hovered: Bool, drawsSelection: Bool = true) {
+        self.drawsSelection = drawsSelection
         self.selected = selected
         self.hovered = hovered
     }
@@ -38,6 +40,13 @@ package struct SidebarKeyStyle: ButtonStyle {
             .animation(reduceMotion ? nil : .easeOut(duration: down ? 0.075 : 0.14), value: down)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.13), value: hovered)
             .background {
+                // A jump from notes to tasks must not highlight the camera between them.
+                // Capture modes supply their own sliding cancel cover.
+                if drawsSelection {
+                    SidebarKeyFace(selected: true, strong: edge)
+                        .opacity(selected ? 1 : 0)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.115), value: selected)
+                }
                 SidebarKeyFace(selected: false, strong: edge, pressed: down)
                     .opacity(down || (hovered && !selected) ? 1 : 0)
                     .scaleEffect(down && !reduceMotion ? 0.94 : 1)

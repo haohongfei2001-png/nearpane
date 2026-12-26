@@ -246,31 +246,8 @@ private struct DomainButtons: View {
         #endif
     }
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.paneAppearance) private var appearance
-
-    /// Only the highlight travels. Each native button and the gaps available
-    /// to the board drag gesture stay put throughout a module switch.
     private func selector(_ grid: WorkbenchButtonGrid) -> some View {
-        let items = manifests
-        let active = selection.activeModuleID
-        let position = items.firstIndex { $0.id == active }
-        let dotSelected = showsDotShortcut && active == DualSurfacePolicy.dot
-        let index = dotSelected ? items.count : position
-        return SelectorLayout(grid: grid) { cells }
-            .background(alignment: .topLeading) {
-                if let index, grid.frames.indices.contains(index),
-                   dotSelected || !ModulePresentation.needsRecovery(items[index].id, registry: host.registry,
-                                                                   installation: modules?.installation) {
-                    let frame = grid.frames[index]
-                    SidebarKeyFace(selected: true, strong: contrast == .increased || appearance.highContrast)
-                        .frame(width: frame.width, height: frame.height)
-                        .offset(x: frame.x, y: frame.y)
-                        .animation(reduceMotion ? nil : .smooth(duration: 0.19, extraBounce: 0), value: index)
-                        .allowsHitTesting(false).accessibilityHidden(true)
-                }
-            }
+        SelectorLayout(grid: grid) { cells }
     }
 
     @ViewBuilder private var cells: some View {

@@ -338,7 +338,7 @@ public struct TrayCaptureModeBoard: View {
                 }
                 .foregroundStyle(BoardSymbolStyle(accent: cancel ? accent : nil,
                     fallback: Color(nsColor: SidebarTextColor.primary).opacity(hovered || strong ? 1 : 0.82)))
-                .buttonStyle(SidebarKeyStyle(selected: cancel, hovered: hovered))
+                .buttonStyle(SidebarKeyStyle(selected: cancel, hovered: hovered, drawsSelection: false))
                 .onHover { inside in
                     if inside { hoveredMode = key.id }
                     else if hoveredMode == key.id { hoveredMode = nil }
