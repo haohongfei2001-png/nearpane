@@ -95,6 +95,9 @@ struct SpaceManagementRatios {
 
     mutating func save(_ ratio: Double, for pair: SpaceManagementPair) throws {
         guard pair.valid, ratio > 0, ratio < 1 else { throw CocoaError(.fileWriteInvalidFileName) }
+        // Never queue an edit without a known baseline. A later repair
+        // of an unreadable file may contain a newer choice for this pair.
+        try load()
         if pending.isEmpty, let values,
            (values.entries.first(where: { $0.pair == pair })?.ratio ?? 0.5) == ratio { return }
         pending.removeAll { $0.pair == pair }
@@ -104,7 +107,6 @@ struct SpaceManagementRatios {
     }
 
     private mutating func flush() throws {
-        try load()
         guard var updated = values else { throw CocoaError(.fileReadCorruptFile) }
         updated.entries.removeAll { entry in pending.contains { $0.pair == entry.pair } }
         updated.entries = Array((pending + updated.entries).prefix(128))

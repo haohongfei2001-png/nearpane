@@ -189,5 +189,13 @@ struct SpaceManagementSessionTests {
         var unknown = SpaceManagementRatios(directory: root)
         #expect(throws: (any Error).self) { try unknown.save(0.4, for: ab) }
         #expect(try Data(contentsOf: file) == future)
+        // Repair by another writer must not be mistaken for the original.
+        try FileManager.default.removeItem(at: file)
+        var repaired = SpaceManagementRatios(directory: root)
+        try repaired.save(0.7, for: ab)
+        let bytes = try Data(contentsOf: file)
+        try unknown.retry()
+        #expect(try Data(contentsOf: file) == bytes)
+        #expect(try unknown.ratio(for: ab) == 0.7)
     }
 }
