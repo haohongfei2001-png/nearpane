@@ -1,5 +1,7 @@
 #if DEBUG
 import Foundation
+import CoreGraphics
+import ImageIO
 import Testing
 @testable import LyricCore
 @testable import LyricPlayback
@@ -412,6 +414,154 @@ struct PlaybackPublicationTests {
         #expect(steadyResumption)
     }
 
+    @Test func freshNativeCoverWinsAndGenuineTrackReusesItAfterSparseReadsAndProcessRestart() async throws {
+        let old = try fixtureCover(red: 255, green: 0)
+        let updated = try fixtureCover(red: 0, green: 255)
+        let controller = PlaybackController(verificationArtworkCache: nil,
+            verificationTransport: .init(read: { _ in throw PlaybackError.unsupported },
+                send: { _, _ in throw PlaybackError.unsupported },
+                pauseIfSameRecording: { _, _ in throw PlaybackError.unsupported }, wait: { _ in }))
+        var source = observation(state: .playing, position: 42_000)
+        source.artwork = old
+        await controller.receiveVerificationObservation(source)
+        let first = try await currentSnapshot(controller)
+        #expect(first.artwork == old)
+        source.artwork = updated
+        await controller.receiveVerificationObservation(source)
+        let corrected = try await currentSnapshot(controller)
+        #expect(corrected.selection == first.selection)
+        #expect(corrected.artwork == updated)
+
+        var sparse = source
+        sparse.title = nil; sparse.artist = nil; sparse.album = nil
+        sparse.durationMS = nil; sparse.platformID = nil; sparse.artwork = nil
+        await controller.receiveVerificationObservation(sparse)
+        let sparseSnapshot = try await currentSnapshot(controller)
+        #expect(sparseSnapshot.artwork == updated)
+        sparse.artwork = Data([0x42, 0x00]) // Invalid authored bytes, not an image.
+        await controller.receiveVerificationObservation(sparse)
+        let invalidSnapshot = try await currentSnapshot(controller)
+        #expect(invalidSnapshot.artwork == updated)
+
+        let reopenedProcess = PlayerProcess(player: .appleMusic, pid: 43, startMicros: 101, version: "fixture")
+        let reopened = observation(process: reopenedProcess, state: .playing, position: 43_000)
+        await controller.receiveVerificationObservation(reopened)
+        let retained = try await currentSnapshot(controller)
+        #expect(retained.selection?.sessionID != first.selection?.sessionID)
+        #expect(retained.artwork == updated)
+        await controller.stop()
+    }
+
+    @Test func reusedNativeItemIDCannotRelabelOldCoverOrPublishPendingReplacement() async throws {
+        let old = try fixtureCover(red: 255, green: 0)
+        let delayed = try fixtureCover(red: 0, green: 0)
+        let newest = try fixtureCover(red: 0, green: 255)
+        var first = observation(state: .playing, position: 42_000)
+        first.artwork = old
+        var different = first
+        different.title = "Another authored recording"; different.album = "Another fixture album"
+        different.positionMS = 0; different.artwork = nil
+        var fetched = different
+        fetched.artwork = delayed
+        let read = SuspendedHealthRead(value: fetched, fails: false)
+        let controller = PlaybackController(verificationArtworkCache: nil,
+            verificationTransport: .init(read: { _ in try await read.read() },
+                send: { _, _ in throw PlaybackError.unsupported },
+                pauseIfSameRecording: { _, _ in throw PlaybackError.unsupported }, wait: { _ in }))
+        await controller.receiveVerificationObservation(first)
+        let original = try await currentSnapshot(controller)
+        await controller.receiveVerificationObservation(different)
+        let pending = try await currentSnapshot(controller)
+        #expect(pending.selection?.recording.fingerprint == original.selection?.recording.fingerprint)
+        #expect(pending.selection?.generation != original.selection?.generation)
+        try #require(pending.artwork == nil, "A previous cover is not evidence for a different recording with a reused native ID.")
+        await read.waitUntilSuspended()
+        different.artwork = newest
+        await controller.receiveVerificationObservation(different)
+        let freshSnapshot = try await currentSnapshot(controller)
+        #expect(freshSnapshot.artwork == newest)
+        await read.resume()
+        // Give the explicitly delayed helper completion and its cancellation
+        // an opportunity to execute before rechecking the actual cache.
+        try await Task.sleep(for: .milliseconds(50))
+        let reopenedProcess = PlayerProcess(player: .appleMusic, pid: 43, startMicros: 101, version: "fixture")
+        var reopened = observation(process: reopenedProcess, state: .playing, position: 1_000)
+        reopened.title = different.title; reopened.album = different.album
+        await controller.receiveVerificationObservation(reopened)
+        let retainedSnapshot = try await currentSnapshot(controller)
+        #expect(retainedSnapshot.artwork == newest)
+        await controller.stop()
+    }
+
+    @Test func changedCoverURLNeverBorrowsBytesFromThePreviousURL() throws {
+        var old = observation(state: .playing, position: 42_000)
+        old.artwork = try fixtureCover(red: 12, green: 34)
+        old.artworkURL = URL(string: "https://fixture.invalid/old.png")
+        var new = old
+        new.artwork = nil
+        new.artworkURL = URL(string: "https://fixture.invalid/new.png")
+        let changed = PlaybackObservationContinuity.merging(new, with: old)
+        #expect(changed.artwork == nil)
+        #expect(changed.artworkURL == new.artworkURL)
+        new.artworkURL = nil
+        let sparse = PlaybackObservationContinuity.merging(new, with: old)
+        #expect(sparse.artwork == old.artwork && sparse.artworkURL == old.artworkURL)
+    }
+
+    @Test func olderCoverCacheInsertionCannotReplaceNewerValidatedBody() async throws {
+        let cache = ArtworkLoader()
+        let first = try fixtureCover(red: 255, green: 0)
+        let newest = try fixtureCover(red: 0, green: 255)
+        let saved = await cache.insert(newest, key: "same verified recording", revision: 9)
+        let stale = await cache.insert(first, key: "same verified recording", revision: 8)
+        let invalid = await cache.insert(Data([0x42]), key: "same verified recording", revision: 10)
+        let retained = await cache.cached("same verified recording")
+        #expect(saved && !stale && !invalid)
+        #expect(retained == newest)
+    }
+
+    @Test func artworkOnlyReadCannotReleasePausedPlaybackClockBarrier() async throws {
+        let controller = PlaybackController(verificationArtworkCache: { _ in Data([1]) },
+            verificationProcessStart: { _ in 100 })
+        await controller.receiveVerificationObservation(observation(player: .qqMusic, state: .paused, position: 42_000))
+        var fields = payload(title: "Publication regression", id: "same-recording").fields
+        let old = Int64((Date().timeIntervalSince1970 - 30) * 1_000_000)
+        fields["playing"] = .bool(false); fields["playbackRate"] = .double(0)
+        fields["timestampEpochMicros"] = .int(old)
+        await controller.receiveVerificationPayload(.init(fields: fields))
+        let paused = try await currentSnapshot(controller)
+        fields["playing"] = .bool(true); fields["playbackRate"] = .double(1)
+        fields["timestampEpochMicros"] = .int(Int64(Date().timeIntervalSince1970 * 1_000_000))
+        let artworkOnly = await controller.readVerificationArtworkPayload(.init(fields: fields))
+        #expect(artworkOnly?.positionMS != nil)
+        let unchanged = try await currentSnapshot(controller)
+        #expect(unchanged == paused)
+        // The regular stream has not supplied its resumed timestamp yet.
+        fields["timestampEpochMicros"] = .int(old)
+        await controller.receiveVerificationPayload(.init(fields: fields))
+        let rejected = try await currentSnapshot(controller)
+        #expect(rejected.anchor?.positionMS == nil)
+        fields["timestampEpochMicros"] = .int(Int64(Date().timeIntervalSince1970 * 1_000_000))
+        await controller.receiveVerificationPayload(.init(fields: fields))
+        let resumed = try await currentSnapshot(controller)
+        #expect(resumed.anchor?.positionMS != nil)
+        await controller.stop()
+    }
+
+    private func fixtureCover(red: UInt8, green: UInt8) throws -> Data {
+        let bytes = Data([red, green, 64, 255])
+        let provider = try #require(CGDataProvider(data: bytes as CFData))
+        let image = try #require(CGImage(width: 1, height: 1, bitsPerComponent: 8, bitsPerPixel: 32,
+            bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        let data = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(data as CFMutableData, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        try #require(CGImageDestinationFinalize(destination))
+        return Data(bytes: data.bytes, count: data.length)
+    }
+
     private func verifyLatestWins(oldState: LyricDomain.PlaybackState,
                                  newState: LyricDomain.PlaybackState,
                                  oldPosition: Int64, newPosition: Int64) async throws {
@@ -442,10 +592,10 @@ struct PlaybackPublicationTests {
         return try #require(value)
     }
 
-    private func observation(player: PlayerID = .appleMusic, state: LyricDomain.PlaybackState,
-                             position: Int64) -> PlayerObservation {
-        let process = PlayerProcess(player: player, pid: 42, startMicros: 100, version: "fixture")
-        return PlayerObservation(process: process, mediaPID: 42, mediaProcessStart: 100,
+    private func observation(player: PlayerID = .appleMusic, process supplied: PlayerProcess? = nil,
+                             state: LyricDomain.PlaybackState, position: Int64) -> PlayerObservation {
+        let process = supplied ?? PlayerProcess(player: player, pid: 42, startMicros: 100, version: "fixture")
+        return PlayerObservation(process: process, mediaPID: process.pid, mediaProcessStart: process.startMicros,
             title: "Publication regression", artist: "Fixture", album: "Fixture", platformID: "same-recording",
             durationMS: 180_000, positionMS: position, state: state, rate: state == .playing ? 1 : 0,
             stamp: PlaybackClock.now(), capabilities: .init(canPlay: true, canPause: true),

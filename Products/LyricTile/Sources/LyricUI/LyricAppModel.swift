@@ -691,7 +691,10 @@ public final class LyricAppModel: ObservableObject {
         if sessionChanged { clearArtwork() }
         guard let selection = update.selection, let data = update.artwork,
               !data.isEmpty, data.count <= LyricArtworkDecoder.maximumInputBytes else {
-            if artworkTask != nil || artwork != nil || lastArtworkData != nil { clearArtwork() }
+            // A sparse update in the same verified recording is not proof
+            // that its known valid cover disappeared. A track change already
+            // clears both the decoder request and the previous image above.
+            if update.selection == nil, artworkTask != nil || artwork != nil || lastArtworkData != nil { clearArtwork() }
             return
         }
         guard data != lastArtworkData else { return }
@@ -699,12 +702,11 @@ public final class LyricAppModel: ObservableObject {
         artworkToken = UUID()
         let token = artworkToken
         lastArtworkData = data
-        artwork = nil
         artworkTask = Task(priority: .utility) { [weak self, artworkDecoder] in
             let thumbnail = await artworkDecoder.thumbnail(from: data)
             guard !Task.isCancelled, let self, self.ownsSession, !self.stopping,
                   self.artworkToken == token, self.isCurrent(selection), self.lastArtworkData == data else { return }
-            self.artwork = thumbnail.flatMap(NSImage.init(data:))
+            if let image = thumbnail.flatMap(NSImage.init(data:)) { self.artwork = image }
             self.artworkTask = nil
         }
     }
