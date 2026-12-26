@@ -65,7 +65,14 @@ jobs:
             fi
           done
           scope='DevelopmentModuleTests|SignedRiftletUpgradeTests'
-          scripts/dev report --filter "$scope" || test "$?" = 1
+          if scripts/dev report --filter "$scope" > "$RUNNER_TEMP/lookup.txt" 2>&1; then
+            cat "$RUNNER_TEMP/lookup.txt"
+          else
+            rc=$?
+            cat "$RUNNER_TEMP/lookup.txt"
+            test "$rc" = 2
+            grep -Fx 'No matching local receipt for this source and scope.' "$RUNNER_TEMP/lookup.txt"
+          fi
           scripts/dev test --filter "$scope"
       - name: Require all twelve previously skipped tests and retain only receipts
         if: always()
@@ -79,7 +86,7 @@ jobs:
             grep -E "$case_name.* passed" build/storage-exit/test.log
           done
           grep -E 'Test run with 12 tests in 2 suites passed' build/storage-exit/test.log
-          test "$(grep -c '^✔ Test .* passed after' build/storage-exit/test.log)" = 12
+          test "$(grep -c '^✔ Test .*() passed after' build/storage-exit/test.log)" = 12
       - name: Observe a sandboxed empty profile over two normal Host lifetimes
         if: always() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != ''
         run: |
@@ -97,7 +104,7 @@ jobs:
           off=['/usr/bin/sandbox-exec','-p','(version 1)(allow default)(deny network-outbound)(deny file-read* file-write* (regex #"/Library/Application Support/(Nearpane|Riftlet|Saytile)"))']
           sid=str(uuid.uuid4()); area=Path('build/native-acceptance')/sid
           exe=Path('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost').resolve(strict=True)
-          sp.run(off+[exe,'--verify-bundled-resources','--native-acceptance-prepare-draft',sid],check=True,timeout=70,stdout=sp.DEVNULL)
+          sp.run(off+[exe,'--verify-bundled-resources','--native-acceptance-prepare',sid],check=True,timeout=70,stdout=sp.DEVNULL)
           assert json.loads((area/'session.json').read_text())['executableSHA256']==hashlib.sha256(exe.read_bytes()).hexdigest()
           for cycle in (1,2):
               run=str(uuid.uuid4())
@@ -110,7 +117,7 @@ jobs:
                   while not readings() and time.monotonic()-start<40 and p.poll() is None: time.sleep(.05)
                   first=readings()[0]['state']
                   assert first['pid']==p.pid
-                  print('cycle',cycle,'first event seconds',round(time.monotonic()-start,3),'visible',first['visible'],flush=True)
+                  print('cycle',cycle,'first event seconds',round(time.monotonic()-start,3),'visible',first['visible'],'voice',first['voice'],'area',first.get('visibleArea'),flush=True)
                   time.sleep(5)
                   result=sp.check_output(['python3','-B','scripts/acceptance/stable-maturity/resource-budget.py','--pid',str(p.pid),'--executable',exe,'--seconds','60','--interval','5'],timeout=260)
                   print(result.decode(),flush=True)
@@ -120,7 +127,8 @@ jobs:
                       sp.run([Path(os.environ['RUNNER_TEMP'])/'quit',str(p.pid),exe],check=True,timeout=15)
                   assert p.wait(timeout=30)==0
               assert readings()[-1]['kind']=='drained'
-              print('drained',cycle,flush=True)
+              assert all(row['state']['voice']=='paused' for row in readings())
+              print('drained',cycle,'voice paused, tray count',readings()[-1]['state']['trayCount'],flush=True)
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
