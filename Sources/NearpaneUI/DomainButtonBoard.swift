@@ -401,7 +401,6 @@ private struct DotBoardKey: View {
             }
             #endif
         }
-        .help("打开或收起 dot")
         .accessibilityLabel("打开或收起 dot")
         .accessibilityIdentifier("nearpane-dot-shortcut")
     }

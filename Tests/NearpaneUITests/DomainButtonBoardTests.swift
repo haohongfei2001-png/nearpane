@@ -185,6 +185,8 @@ struct DomainButtonBoardTests {
 
         // Reopen the real More button, then repeat the now-manual domain choice.
         let more = try await requireNode("nearpane-domain-more", in: panel)
+        #expect(Self.value(more, "accessibilityLabel") as? String == "显示更多功能")
+        #expect(Self.value(more, "accessibilityHelp") == nil)
         #expect(Self.press(more))
         #expect(selection.overflowExpanded)
         let manualChoice = try await requireNode("nearpane-domain-" + BuiltinCatalog.desktop, in: panel)
@@ -887,6 +889,7 @@ struct DomainButtonBoardTests {
         defer { panel.orderOut(nil); panel.close() }
         let dot = try await requireNode("nearpane-dot-shortcut", in: panel)
         #expect(Self.value(dot, "accessibilityLabel") as? String == "打开或收起 dot")
+        #expect(Self.value(dot, "accessibilityHelp") == nil)
         let frame = try #require(Self.accessibilityHitBounds("nearpane-dot-shortcut", in: panel))
         #expect(abs(frame.width - 56) <= 4 && abs(frame.height - 56) <= 4)
         // The coarse grid above measures size. Sample both edges at pixel
