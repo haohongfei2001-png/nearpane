@@ -7,6 +7,44 @@ import Testing
 /// receiver, never post system input or start an AX worker on the user's desktop.
 @MainActor @Suite(.serialized)
 struct PanelResizeGripTests {
+    @Test(arguments: SurfaceEdge.allCases)
+    func returningToOriginalThicknessBeforeTheFirstSaveKeepsTheLastRelease(_ edge: SurfaceEdge) async throws {
+        let (host, store, controller) = await fixture(edge)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        let window = try #require(controller.window)
+        let initial = window.frame
+        let metric: DisplayMetric = edge.isHorizontal ? .panelHeight : .panelWidth
+        let original = edge.isHorizontal ? initial.height : initial.width
+        // Deliberately avoid yielding until both releases have been accepted.
+        for delta: CGFloat in [32, -32] {
+            let drag = try gesture(window, edge)
+            try drag(.leftMouseDown, 0)
+            try drag(.leftMouseDragged, delta)
+            try drag(.leftMouseUp, delta)
+        }
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        #expect(window.frame == initial)
+        #expect(store.value.displays[main.id]?.measures[metric]?.value == original)
+    }
+
+    @Test func earlierReleaseCannotEndTheNextWorkspaceHeightPreview() async throws {
+        let (host, store, controller) = await fixture(.right)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        controller.resizeNotebook(to: 190, from: 144, ended: true)
+        controller.resizeNotebook(to: 222, from: 190, ended: false)
+        for _ in 0..<40 where store.value.displays[main.id]?.notebookHeight != 190 {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await host.finishConfigurationSaving())
+        await Task.yield()
+        #expect(store.value.displays[main.id]?.notebookHeight == 190)
+        #expect(host.panelPresentationSettings(on: main.id).preferredNotebookHeight == 222)
+        controller.resizeNotebook(to: 190, from: 190, ended: true)
+        #expect(host.panelPresentationSettings(on: main.id).preferredNotebookHeight == 190)
+    }
+
     @Test func lostReleaseCannotAuthorizeTheNextApplicationDrag() {
         let pointer = PanelResizePointer()
         pointer.begin(41)

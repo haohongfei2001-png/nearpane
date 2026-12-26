@@ -110,8 +110,8 @@ struct NearpaneGettingStarted: View {
               language.text("在「模块」中安装并启用截图板，点侧栏相机截图，点 × 取消。播放音乐时，空闲侧栏会显示音乐板。",
                 "Turn tools on or off under 模块. Click a sidebar button to open a tool and click again to collapse it. Click × to cancel capture. Music appears during playback when the sidebar is idle."))
         topic(language.text("语音板", "Voice board"),
-              language.text("打开语音板不会开始录音。点收音键开始，切到其他板时右键点波形即可暂停。复制时优先取选中文字，否则复制当前整段。",
-                "Opening the voice board does not start recording. Click the microphone to begin. On another board, right-click the waveform to pause. Copy takes the selection or the current paragraph."))
+              language.text("点收音键才开始录音。切板后右键点波形，选择「暂停收音」。取景时若看不到波形，右键点取景按钮板。复制时优先取选中文字，否则复制当前整段。",
+                "Click the microphone to start recording. On another board, right-click the waveform and choose 暂停收音. If capture controls replace the waveform, right-click the capture toolbar instead. Copy takes the selection or the current paragraph."))
         topic(language.text("dot 对话", "Chat with dot"),
               language.text("在「设置 → 通用」开启 dot 按钮。登录后会回到原来的板幅。右键点 dot 可打开本地截图草稿。网页使用麦克风后，收起会结束录音并关闭该页面。",
                 "Enable dot under 设置 → 通用. Click to sign in on the web, or right-click for a local screenshot draft. After granting microphone access, hiding the page stops recording and closes it."))

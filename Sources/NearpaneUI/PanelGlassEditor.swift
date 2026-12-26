@@ -11,6 +11,7 @@ final class PanelGlassEditSession {
     private(set) var draft: PanelGlassSettings?
     private var editing = false
     private var generation: UInt64 = 0
+    private var pendingSaves = 0
 
     func begin() {
         guard !editing else { return }
@@ -32,8 +33,15 @@ final class PanelGlassEditSession {
         editing = false
         guard let value = draft else { preview(nil); return nil }
         let current = generation
+        // The snapshot handed to the view can predate a previous release.
+        // In that case the serialized store must compare against the latest value.
+        let needsSave = pendingSaves > 0 || value != saved
+        if needsSave { pendingSaves += 1 }
         return Task { @MainActor in
-            if value != saved { await apply(value) }
+            if needsSave {
+                await apply(value)
+                pendingSaves -= 1
+            }
             guard generation == current else { return }
             draft = nil
             preview(nil)
@@ -64,7 +72,7 @@ struct PanelGlassEditor: View {
             HStack {
                 Text("透明度").font(.system(size: 13, weight: .medium))
                 Spacer()
-                Picker("透明度方式", selection: Binding(get: { saved.overallTransparency != nil }, set: { custom in
+                Picker("透明度方式", selection: Binding(get: { (edit.draft ?? saved).overallTransparency != nil }, set: { custom in
                     var next = PanelGlassSettings()
                     next.overallTransparency = custom ? 24 : nil
                     edit.change(next, preview: preview)
@@ -77,7 +85,7 @@ struct PanelGlassEditor: View {
             }
             HStack(spacing: 14) {
                 NativePreferenceSlider(label: "面板透明度", identifier: "glass-overall",
-                    value: Binding(get: { edit.draft?.overallTransparency ?? saved.overallTransparency ?? 24 },
+                    value: Binding(get: { (edit.draft ?? saved).overallTransparency ?? 24 },
                     set: { value in
                         var next = saved
                         next.overallTransparency = value.rounded()
@@ -88,7 +96,7 @@ struct PanelGlassEditor: View {
                         if editing { edit.begin() }
                         else { edit.commit(saved: saved, preview: preview, apply: apply) }
                     }
-                Text("\(Int((edit.draft?.overallTransparency ?? saved.overallTransparency ?? 24).rounded()))%")
+                Text("\(Int(((edit.draft ?? saved).overallTransparency ?? 24).rounded()))%")
                     .monospacedDigit().frame(width: 58, height: 26)
                     .background(.primary.opacity(0.04), in: .rect(cornerRadius: 8))
             }

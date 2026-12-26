@@ -5,6 +5,28 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct PanelGlassSettingsTests {
+    @Test func returningToOriginalGlassBeforeTheFirstWriteCompletesWins() async {
+        let host = HostSession(store: MemoryConfigurationStore())
+        await host.start()
+        defer { host.stop() }
+        let edit = PanelGlassEditSession()
+        let preview: (PanelGlassSettings?) -> Void = { host.previewGlass($0, on: "right") }
+        let apply: @MainActor (PanelGlassSettings) async -> Void = { value in
+            await host.updateDisplaySettings(id: "right") { $0.glass = value }
+        }
+        var custom = PanelGlassSettings()
+        custom.overallTransparency = 73
+        edit.change(custom, preview: preview)
+        let first = edit.commit(saved: .init(), preview: preview, apply: apply)
+        edit.change(.init(), preview: preview)
+        let last = edit.commit(saved: .init(), preview: preview, apply: apply)
+        await first?.value
+        await last?.value
+        #expect(edit.draft == nil)
+        #expect(host.configuration.displays["right"]?.glass.overallTransparency == nil)
+        #expect(host.panelPresentationSettings(on: "right").glass == .init())
+    }
+
     @Test func draggingGlassPreviewsReversalsAndCommitsOnlyTheReleasedValue() async {
         let store = MemoryConfigurationStore()
         let host = HostSession(store: store)

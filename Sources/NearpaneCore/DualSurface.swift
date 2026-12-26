@@ -311,7 +311,9 @@ public struct DualSurfaceLayout: Equatable, Sendable {
             let sideBySide = rail || horizontal
             let gap = hasKeys && active != nil ? DualSurfacePolicy.boardGap : 0
             let availableHeight = sideBySide ? h : max(0, h - keyHeight - gap)
-            let requestedHeight = horizontal ? viewport.fittedHorizontalHeight ?? settings.preferredNotebookHeight : settings.preferredNotebookHeight
+            // Rotating just the selector into a column does not change the
+            // dock's saved height or the current ordinary-window allowance.
+            let requestedHeight = viewport.fittedHorizontalHeight ?? settings.preferredNotebookHeight
             let panelHeight = active == nil ? 0 : min(requestedHeight, availableHeight)
             let panelWidth = active == nil ? 0 : length
             let bodyHeight = sideBySide ? max(keyHeight, panelHeight) : keyHeight + gap + panelHeight

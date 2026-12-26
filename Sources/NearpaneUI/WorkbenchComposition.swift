@@ -185,7 +185,7 @@ struct WorkbenchPlacement {
             let keys = WorkbenchVisualPolicy.width(in: safe.width, settings: settings)
             let available = (edge == .top ? strip.maxY - visible.minY : visible.maxY - strip.minY)
                 - DesktopWorkArea.avoidanceClearance - PanelSizeMetrics.minimumSide
-            let height = max(stripHeight, min(max(keys, settings.preferredNotebookHeight), available, heightBudget ?? available))
+            let height = max(stripHeight, min(keys, available, heightBudget ?? available))
             if edge == .top { strip.origin.y = strip.maxY - height }
             strip.size.height = height
         }
@@ -311,7 +311,7 @@ struct WorkbenchPlacement {
             let axis = resizing != nil && !changedTracks ? width : rotatedLength
             viewport = .init(width: width, height: min(safe.height, height),
                              column: anchorRight ? .right : .left, workspaceSuppressed: workspaceSuppressed,
-                             selectorLength: axis)
+                             selectorLength: axis, fittedHorizontalHeight: edge.isHorizontal ? stripHeight : nil)
         } else {
             viewport = .init(width: max(1, band.width), height: band.height, workspaceSuppressed: workspaceSuppressed,
                              fittedHorizontalHeight: edge.isHorizontal ? stripHeight : nil)

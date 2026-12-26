@@ -573,6 +573,12 @@ public final class EdgeWindowController: NSWindowController {
             clearNotebookPreview(refit: true)
             return
         }
+        // A second drag owns its preview from its first movement, even
+        // while the previous release is still waiting for the profile store.
+        if notebookCommitPending {
+            notebookResizeGeneration = UUID()
+            notebookCommitPending = false
+        }
         notebookPreviewDisplay = id
         host.previewNotebookHeight(value, on: id)
         place(on: placement.screen, primary: placement.primary, content: placement.content)
@@ -609,9 +615,7 @@ public final class EdgeWindowController: NSWindowController {
         // kept the last drag frame, place() sent no change, so still publish
         // the final reservation and let the main window finish its fit.
         if hasPlacement, let window, window.frame == previousFrame { placementDidSettle?() }
-        let settings = host.panelPresentationSettings(on: id)
-        let original = settings.committedPanelThickness(in: edge.isHorizontal
-            ? placement.screen.visibleFrame.height : placement.screen.visibleFrame.width, edge: edge)
+        let extent = edge.isHorizontal ? placement.screen.visibleFrame.height : placement.screen.visibleFrame.width
         // A user's requested thickness and the room temporarily lent to another
         // application are different values. Release may already reapply the
         // ordinary-window budget; never save that automatic result instead.
@@ -619,14 +623,20 @@ public final class EdgeWindowController: NSWindowController {
         let ordinaryThicknessLimited = ordinaryWindowThicknessLimit.map { $0 < requestedOuterThickness } == true
         let committed = ordinaryThicknessLimited
             ? Double(value) : (presentedResizeGeometry?.thickness ?? Double(value))
-        if value == start || committed.rounded() == start || original.rounded() == committed.rounded() {
+        if value == start || committed.rounded() == start {
             previewThickness = nil
             refreshGlass(on: id)
             return
         }
         let metric: DisplayMetric = edge.isHorizontal ? .panelHeight : .panelWidth
         Task { [weak self, host] in
-            _ = await host.updateDisplaySettings(id: id) { $0.measures[metric] = .init(committed) }
+            _ = await host.updateDisplaySettings(id: id) { settings in
+                // The previous release may still be queued. Compare only once
+                // its write has settled, keeping equivalent percentage settings.
+                if settings.committedPanelThickness(in: extent, edge: edge).rounded() != committed.rounded() {
+                    settings.measures[metric] = .init(committed)
+                }
+            }
             guard let self, dragGeneration == generation else { return }
             previewThickness = nil
             refreshGlass(on: id)
