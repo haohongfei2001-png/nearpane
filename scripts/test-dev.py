@@ -87,8 +87,9 @@ class DevTests(unittest.TestCase):
     def test_full_review_checks_same_version_peer_without_switching(self):
         def git(*args):
             return subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
+        git("branch", "-m", "dev/stable-020")
         (self.root / "Resources").mkdir()
-        (self.root / "Resources/Info.plist").write_bytes(plistlib.dumps({"CFBundleShortVersionString": "0.0.20"}))
+        (self.root / "Resources/Info.plist").write_bytes(plistlib.dumps({"CFBundleShortVersionString": "0.0.19"}))
         (self.root / "Sources").mkdir()
         source = self.root / "Sources/Peer.swift"
         source.write_text("return .terminateCancel")
@@ -103,6 +104,84 @@ class DevTests(unittest.TestCase):
         self.assertIn("PEER dev/020-fixture", result)
         self.assertIn("Sources/Peer.swift:1", result)
         self.assertEqual(before, git("status", "--porcelain"))
+
+    def test_doctor_uses_development_series_even_with_shared_or_changed_build(self):
+        def git(*args):
+            subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True)
+        git("branch", "-m", "dev/stable-021")
+        with tempfile.TemporaryDirectory() as tmp:
+            for branch in ("design/021-rail", "reliability/021-core", "dev/020-previous", "audit/021-native"):
+                path = Path(tmp) / branch.split("/")[0]
+                git("worktree", "add", "-qb", branch, str(path))
+                (path / "shared.swift").touch()
+            def doctor(*args):
+                return subprocess.run(["scripts/dev", "doctor", "--paths", "shared.swift", *args],
+                                      cwd=self.root, capture_output=True, text=True).stdout
+            out = doctor()
+            self.assertIn("design/021-rail", out)
+            self.assertIn("reliability/021-core", out)
+            self.assertEqual(out.count("OVERLAP 1 shared.swift"), 2)
+            self.assertNotIn("previous", out)
+            self.assertNotIn("audit/021-native", out)
+            self.assertIn("dev/020-previous", doctor("--series", "020"))
+            self.assertIn("numeric", self.cli("doctor", "--series", "garbage", code=2))
+
+    def test_editorial_history_is_advisory_and_does_not_cover_a_build(self):
+        def commit(path):
+            subprocess.run(["git", "add", path], cwd=self.root, check=True)
+            subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                            "commit", "-qm", "edit"], cwd=self.root, check=True)
+        self.cli("verify", "panel")
+        initial = self.receipt()
+        ledger = self.root / "ISSUE_CENTER.md"
+        ledger.write_text(ledger.read_text() + "\nHistory note\n")
+        commit(ledger)
+        self.assertIn("STALE", self.cli("report", code=2))
+        related = self.cli("report", "--suite", "panel", code=2)
+        self.assertIn("RELATED", related)
+        self.assertIn(initial["source"], related)
+        self.assertNotIn("PASS", related)
+        self.assertNotIn("RELATED", self.cli("report", "--suite", "all", code=2))
+        self.assertNotIn("RELATED", self.cli("report", "--suite", "dot", code=2))
+        with patch.dict(os.environ, NEARPANE_DEVELOPMENT_APP="other"):
+            self.assertNotIn("RELATED", self.cli("report", "--suite", "panel", code=2))
+        package = self.root / "docs/release/0.0.21/INSTALL.md"
+        package.parent.mkdir(parents=True)
+        package.write_text("packaged document")
+        commit(package)
+        self.assertNotIn("RELATED", self.cli("report", "--suite", "panel", code=2))
+        self.assertEqual(initial, self.receipt())
+
+    def test_peer_hints_are_read_only_and_a_later_failure_wins(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            peer = Path(tmp) / "nonnative"
+            subprocess.run(["git", "worktree", "add", "-q", "--detach", str(peer)], cwd=self.root, check=True)
+            self.cli("-C", str(peer), "verify", "panel")
+            out = self.cli("report", "--suite", "panel", code=2)
+            self.assertIn("RELATED", out)
+            self.assertIn("nonnative", out)
+            self.assertFalse((self.root / ".build/dev/latest").exists())
+            latest = peer / (peer / ".build/dev/latest").read_text() / "report.json"
+            data = json.loads(latest.read_text())
+            data.update(state="FAIL", exit=1)
+            latest.write_text(json.dumps(data))
+            self.assertIn("CHECK newer unresolved", self.cli("report", "--suite", "panel", code=2))
+
+    def test_peer_history_does_not_shadow_a_local_verdict(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            peer = Path(tmp) / "peer"
+            subprocess.run(["git", "worktree", "add", "-q", "--detach", str(peer)], cwd=self.root, check=True)
+            self.cli("verify", "panel")
+            self.cli("-C", str(peer), "verify", "panel")
+            self.assertIn("REUSE?", self.cli("report", "--suite", "panel"))
+            other = peer / (peer / ".build/dev/latest").read_text() / "report.json"
+            other.write_text("{")
+            out = self.cli("report", "--suite", "panel")
+            self.assertIn("Ignored unreadable peer report", out)
+            self.assertIn("REUSE?", out)
+            local = self.root / (self.root / ".build/dev/latest").read_text() / "report.json"
+            local.write_text("{")
+            self.assertIn("CHECK unreadable local", self.cli("report", "--suite", "panel", code=2))
 
     def test_targeted_coverage(self):
         for group, suite in (("visual", "PaneAppearanceTests"), ("panel", "CompactRailPlacementTests"),

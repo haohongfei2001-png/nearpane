@@ -58,18 +58,28 @@ RULES = {
 
 def inventory(markdown):
     """Read declarations only. Cross-references, Beta and archived IDs are not findings."""
-    before, marker, tail = markdown.partition("## 1. 当前未关闭的 Stable 问题")
-    if not marker or "## 2. Beta" not in tail:
+    # Old snapshots also declared issues before section 1. Read them when
+    # comparing frozen releases, but keep the new ledger in one active section.
+    scope = re.split(r"(?m)^## 2\. Beta\b", markdown, maxsplit=1)
+    stable = re.split(r"(?m)^## 1\. 当前未关闭的 Stable 问题[ \t\r]*$", scope[0])
+    if len(scope) != 2 or len(stable) != 2:
         raise ValueError("ISSUE_CENTER.md: cannot identify active Stable scope")
+    before, active = stable
+    table = re.search(r"(?m)^\|\s*编号\s*\|\s*等级\s*\|\s*状态\s*\|", active)
+    prior_lines = len(before.splitlines())
     findings = {}
     # Only the declaration column is authoritative. Chinese text may follow P0 directly.
     rank = re.compile(r"^(P[0-3](?:/P[0-3])*)(?![A-Za-z0-9])")
-    for line in (before + "\n" + tail.split("## 2. Beta", 1)[0]).splitlines():
+    for number, line in enumerate((before + "\n" + active).splitlines(), 1):
         line = line.strip().replace("*", "").replace("`", "")
-        if line.startswith("|"):
-            first, second, *_ = [s.strip() for s in (line + "||").split("|")[1:]]
+        cells = []
+        if line.startswith("|") or (table and line.startswith("NP-") and "|" in line):
+            cells = [s.strip() for s in line.strip("|").split("|")]
+            first, second, *_ = cells + ["", ""]
             labels, priority = (second, first) if rank.match(first) else (first, second)
             if not labels.startswith("NP-") and not rank.match(priority):
+                if table and len(cells) == 5 and first != "编号" and not re.fullmatch(r":?-+:?", first):
+                    raise ValueError("Missing Stable issue ID or severity: " + line[:60])
                 continue
         elif line.startswith("#") and rank.match(line.lstrip("# ")):
             priority = line.lstrip("# ")
@@ -77,6 +87,11 @@ def inventory(markdown):
             labels = labels[0] if labels else ""
         else:
             continue
+        if table and (number <= prior_lines or len(cells) != 5 or not all(cells)
+                      or cells[0] != labels or not ISSUE.fullmatch(labels)
+                      or priority not in {"P0", "P1", "P2", "P3"}
+                      or cells[2] not in {"待修", "已修待验", "待核", "回归", "暂缓"}):
+            raise ValueError("Use one complete Stable table row per issue: " + line[:60])
         match = rank.match(priority)
         level = min(match[1].split("/")) if match else "UNRATED"
         ids = re.split(r"[、,，]\s*", labels)
@@ -107,7 +122,8 @@ def priorities(root, revision=None, *, include_unrated=False):
 
 def template(issues):
     # This list helps collect evidence. Never trust the template to define release scope.
-    return {"counterexample": "", "requiredCases": [*SCENARIO_CHECKS, *issues], "rows": [
+    checks = {**SCENARIO_CHECKS, **{key: CHECK_BY_ISSUE.get(key) for key in issues}}
+    return {"counterexample": "", "requiredCases": list(checks), "expectedChecks": checks, "rows": [
         dict(scope=label, covers=keys.split(), status="NOT_RUN", observation="", evidence=[])
         for label, keys in GROUPS.items()]}
 
@@ -117,19 +133,62 @@ def template(issues):
 EXIT = "host_avoidance_disable_and_nonblocking_exit"
 UPDATE = "application_automatic_update"
 NOTE = "continuous_notebook_input_and_recovery"
-CHECK_BY_ISSUE = {
-    "NP-020-EXIT": EXIT, "NP-010-QUIT-UPDATE-BLOCK-001": EXIT,
-    "NP-020-QUIT-UNCHANGED": EXIT, "NP-020-FEEDBACK-LIMIT": EXIT,
-    "NP-NOTE-SEARCH-FOCUS-001": NOTE,
-    "NP-020-START-OPTIN": "first_launch_no_unrelated_permissions",
-    "NP-020-CLOCK-ORPHAN": "restart_and_data_preservation",
-    "NP-020-UPDATE-ROLLOUT": UPDATE,
+# Keep bindings for outstanding *frozen* candidates too. The template only
+# explains this contract. The submitter cannot select a different check.
+ISSUES_BY_CHECK = {
+    EXIT: ("NP-020-EXIT NP-010-QUIT-UPDATE-BLOCK-001 NP-020-QUIT-UNCHANGED NP-020-FEEDBACK-LIMIT "
+           "NP-020-STORAGE-EXIT NP-020-FEEDBACK-EXIT NP-AVOIDANCE-CROSS-DISPLAY-001 "
+           "NP-022-SPLIT-RATIO NP-022-SPLIT-RETRY"),
+    UPDATE: "NP-020-UPDATE-ROLLOUT NP-020-INCIDENT NP-020-PREFLIGHT",
+    NOTE: ("NP-NOTE-SEARCH-FOCUS-001 NP-021-FOCUS NP-020-TASK-FOCUS NP-020-TASK-SAVE-ROUTE "
+           "NP-010-NOTE-BODY-VISIBILITY-001 NP-020-NOTE-LEGACY NP-020-NOTE-ISOLATION "
+           "NP-022-JOURNAL NP-022-WRITING-DELETE NP-022-NOTE-DATE NP-022-WRITE-TODAY "
+           "NP-022-JOURNAL-TAIL NP-022-NOTE-BASE NP-022-NOTE-NOTICE NP-022-WRITING-REPLACE"),
+    "first_launch_no_unrelated_permissions": (
+        "NP-020-START-OPTIN NP-021-START NP-020-EARLY-RESCUE"),
+    "clean_install": "NP-020-START",
+    "permission_deny_reauthorize_recover": "NP-021-GRANT NP-020-DOT-VOICE NP-020-CAPTURE-STOP",
+    "restart_and_data_preservation": (
+        "NP-020-CLOCK-ORPHAN NP-020-DOWNGRADE NP-020-DATA NP-020-RESTORE NP-020-BACKUP-PREFS "
+        "NP-020-VOICE-BACKUP NP-020-VOICE-DRAFT NP-020-VOICE-RESIDUE NP-020-PRIVATE-RECOVERY "
+        "NP-020-HISTORY NP-020-HISTORY-VERIFY NP-020-HISTORY-OPT-OUT NP-020-RETIRED-CONFIG "
+        "NP-021-DOT-KEYCHAIN NP-020-LYRIC-SAVE NP-020-LYRIC-OPTIN NP-020-TRAY-DURATION NP-022-PANEL-EDIT"),
+    "module_disable_delete_reinstall": (
+        "NP-021-MODULES NP-020-ERASE NP-MODULE-REMOVE-001 NP-011-OFFLINE-MODULE-001 NP-020-DRAFT-MODULE "
+        "NP-022-MODULES"),
+    "combined_modules": (
+        "NP-021-VOICE NP-020-SAYTILE NP-021-RAIL NP-021-DOT NP-020-DOT-LOGIN NP-020-DOT-UNSENT "
+        "NP-020-ISOLATION NP-020-SERVICE-LOSS NP-020-PAUSE NP-022-DOT-ACTION "
+        "NP-022-VOICE-JOIN NP-022-VOICE-CONFLICT NP-022-ARCHIVE-SCROLL"),
+    "four_edges_light_dark": (
+        "NP-021-FRAME NP-021-MATERIAL NP-021-INK NP-021-CONTENT NP-021-LIBRARY "
+        "NP-014-EDGE-CLEARANCE-AND-ANCHOR-001 NP-022-PANEL-HEIGHT NP-022-RAIL NP-022-BOARD-DRAG "
+        "NP-022-SCREEN NP-022-RAIL-PROOF NP-022-VOICE-DAYS NP-022-VOICE-LINES"),
+    "system_screenshot_collection": (
+        "NP-SCREENSHOT-NATIVE-EXPERIENCE-001 NP-WAREHOUSE-SCREENSHOT-001 NP-020-SHOT-START "
+        "NP-020-SHOT-ENTRY NP-020-SHOT-ARCHIVE-PREF NP-020-SHOT-REPAIR NP-020-SHOT-DELETE-RETRY "
+        "NP-022-TRAY-RESTORE"),
+    "real_browser_attachment": "NP-020-REATTACH NP-020-DOT-FILES",
+    "multiple_attachments_and_drag": "NP-TRAY-DRAG-CRASH-001 NP-022-CAPTURE-DRAG",
+    "real_artwork_and_lyrics": (
+        "NP-011-LYRICS-TITLE-001 NP-011-LYRICS-VERSION-001 NP-011-LYRICS-CACHE-READ-001 "
+        "NP-011-LYRICS-INDEX-LIMIT-001 NP-LYRICS-PERSISTENCE-001 NP-011-LYRICS-TIMING-001 "
+        "NP-011-LYRICS-OFFLINE-MENU-001"),
+    "no_unreleased_services_and_resource_health": "NP-020-SOAK",
 }
+CHECK_BY_ISSUE = {key: check for check, keys in ISSUES_BY_CHECK.items() for key in keys.split()}
 MODES = {"update_now": "immediate", "update_on_quit": "on-quit", "cancel_retry": "recovery"}
 
 
 def nonempty(value):
     return isinstance(value, str) and value.strip().lower() not in ("", "pass", "ok", "todo", "n/a")
+
+
+def evidence_check(key):
+    check = SCENARIO_CHECKS.get(key) or CHECK_BY_ISSUE.get(key)
+    if not check:
+        raise ValueError("Assign a release check in ISSUES_BY_CHECK: " + key)
+    return check
 
 
 def observations(root, paths, package, digests):
@@ -163,9 +222,9 @@ def observations(root, paths, package, digests):
         for key, item in data["productCases"].items():
             if not isinstance(item, dict) or key in result:
                 raise ValueError("Ambiguous product case: " + key)
-            check = item.get("check")
-            if (path not in paths.get(check, ()) or not nonempty(item.get("observed"))
-                    or check != SCENARIO_CHECKS.get(key, CHECK_BY_ISSUE.get(key, check))):
+            check = evidence_check(key)
+            if (item.get("check") != check or path not in paths.get(check, ())
+                    or not nonempty(item.get("observed"))):
                 raise ValueError("Wrong evidence check: " + key)
             if key == "version_delta" and (not nonempty(item.get("baseline")) or
                     item.get("baseline") == data["sourceRevision"] or not nonempty(item.get("conditions"))):
@@ -189,9 +248,9 @@ def validate(review, issues, evidence, cases):
     # Bind every measured result even when it has no separate review row.
     for key in sorted(measured):
         path, status = cases.get(key, (None, None))
-        check = SCENARIO_CHECKS.get(key, CHECK_BY_ISSUE.get(key))
-        if path not in (evidence.get(check, ()) if check else verified):
-            raise ValueError(f"Missing {check or 'verified'} evidence for {key}")
+        check = evidence_check(key)
+        if path not in evidence.get(check, ()):
+            raise ValueError(f"Missing {check} evidence for {key}")
         if status != "PASS" and not (issues.get(key) == "P1" and status == "DEFERRED"):
             raise ValueError("Unresolved product review: " + key)
     covered = Counter()
@@ -246,7 +305,7 @@ def git(*args):
 def changes(base, target=None):
     """Use line ranges from Git, including deletions. Inspect both sides with comment context."""
     scope = ("Sources", "Engine", "Products", "Resources", "Package.swift", "Dependencies", "services",
-             "Tests", "scripts")
+             "Tests", "scripts", ".github/workflows")
     revisions = [base, target] if target else [base]
     diff = git("diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "-U0",
                *revisions, "--", *scope)
@@ -275,9 +334,15 @@ def triage(base, target=None):
     tests_added = False
     for name, sides in touched.items():
         test = TEST.search(name)
-        if test and sides[0] and not sides[1] and not name.endswith((".swift", ".js", ".ts", ".py", ".m", ".rs", ".c", ".cjs")):
-            risks["移除测试或断言"].append(name)
-        if not name.endswith((".swift", ".js", ".ts", ".py", ".m", ".rs", ".c", ".cjs")):
+        if name.startswith(".github/workflows/"):
+            risks["工作流变更，核对触发条件、权限和验收范围"].append(name)
+            continue
+        patch = name.endswith((".patch", ".diff"))
+        if patch:
+            risks["依赖补丁变更，核对应用后的源码"].append(name)
+        elif not name.endswith((".swift", ".js", ".ts", ".py", ".m", ".rs", ".c", ".cjs")):
+            if test and sides[0] and not sides[1]:
+                risks["移除测试或断言"].append(name)
             continue
         for side, ranges in enumerate(sides):
             if not ranges:
@@ -285,7 +350,7 @@ def triage(base, target=None):
             rev = target if side else base
             path = Path(name)
             if rev:
-                text = git("show", rev + ":" + name)
+                text = git("show", "--no-textconv", rev + ":" + name)
             elif path.is_file() and not path.is_symlink():
                 text = path.read_text(errors="replace")
             else:
@@ -296,14 +361,21 @@ def triage(base, target=None):
                     if not line.strip():
                         continue
                     location = f"{name}:{i}"
+                    added = side
+                    if patch:
+                        # Removing a minus line restores code. Context and file headers are inert.
+                        if not line.startswith(("+", "-")) or line.startswith(("+++ ", "--- ")):
+                            continue
+                        added = side if line[0] == "+" else not side
+                        line = line[1:]
                     if test:
-                        if side:
+                        if added:
                             tests_added |= bool(re.search(r"@Test|#expect|XCTAssert|assert|def test_|test\(", line))
                         elif re.search(r"@Test|#expect|XCTAssert|assert|def test_|test\(", line):
                             risks["移除测试或断言"].append(location)
-                    elif not side and PROTECTION.search(line):
-                        risks["删除保护或保存逻辑（旧版行号）"].append(location)
-                    elif side:
+                    elif not added and PROTECTION.search(line):
+                        risks["补丁移除保护或保存逻辑" if patch else "删除保护或保存逻辑（旧版行号）"].append(location)
+                    elif added:
                         for label, pattern in RULES.items():
                             if re.search(pattern, line):
                                 risks[label].append(location)
@@ -314,7 +386,47 @@ def triage(base, target=None):
     return risks
 
 
-def scan(full=False, base=None, target=None):
+def branch_series(branch=None):
+    """Match participating work, never the version of an installed or packaged build."""
+    if branch is None:
+        branch = git("branch", "--show-current").strip()
+    match = re.fullmatch(r"(?:dev/stable-|(?:dev|fix|feature|design|reliability|quality|integrate)/)"
+                         r"([0-9]{3,})(?:-.+)?", branch)
+    return match[1] if match else None
+
+
+def peer_issues(sha, issues):
+    peer = inventory(git("show", "--no-textconv", sha + ":ISSUE_CENTER.md"))
+    pending = [k for k, level in peer.items() if level in ("P0", "P1") and level < issues.get(k, "Z")]
+    if pending:
+        print("PEER 独有或等级更高", *pending)
+
+
+def review_peers(series, issues):
+    if not series:
+        print("REVIEW 未指定开发系列，同版分支未检查。可用 --series 或 --target 明确范围。")
+        return
+    print("REVIEW 同版分支", series, "· 本地 origin 引用")
+    seen = set()
+    for row in git("for-each-ref", "--format=%(refname) %(objectname)", "refs/remotes/origin/").splitlines():
+        ref, sha = row.split()
+        name = ref.removeprefix("refs/remotes/origin/")
+        if branch_series(name) != series:
+            continue
+        fork = git("merge-base", "HEAD", sha).strip()
+        if fork == sha:
+            continue
+        print("PEER", name, sha[:10])
+        if sha in seen:
+            continue
+        seen.add(sha)
+        peer_issues(sha, issues)
+        triage(fork, sha)
+
+
+def scan(full=False, base=None, target=None, series=None):
+    if series is not None and (not re.fullmatch("[0-9]{3,}", series) or not full or target):
+        raise ValueError("--series requires --all and a numeric series such as 021, without --target")
     issues = priorities(Path.cwd(), include_unrated=True)
     def commit(ref):
         return git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").strip()
@@ -328,31 +440,18 @@ def scan(full=False, base=None, target=None):
         base = "HEAD^" if parent.returncode == 0 else "HEAD"
         if base == "HEAD":
             print("REVIEW 无父提交，差异仅覆盖未提交内容")
+        elif full:
+            print("REVIEW 默认只看上一提交以来的变化，跨提交任务请传 --base <任务起点>")
     print("REVIEW · 风险筛查，产品判断及实机结果另验 ·", base, "→", target or "工作区")
     for level in ("P0", "P1", "UNRATED"):
         ids = [k for k, v in issues.items() if v == level]
         if ids:
             print(level, len(ids), *(ids if full or level != "P1" else []))
     triage(base, target)
-    if full and not target:
-        # Audit unfinished same-version peers from this trusted checkout only.
-        # No changes to a peer, no build or invocation of its scripts.
-        from plistlib import loads
-        info = Path("Resources/Info.plist")
-        if info.exists():
-            version = "".join(loads(info.read_bytes())["CFBundleShortVersionString"].split(".")[-2:])
-            prefix = "refs/remotes/origin/dev/" + version + "-"
-            local = inventory(Path("ISSUE_CENTER.md").read_text())
-            for line in git("for-each-ref", "--format=%(refname) %(objectname)", prefix + "*").splitlines():
-                name, sha = line.split()
-                fork = git("merge-base", "HEAD", sha).strip()
-                if fork != sha:
-                    print("PEER", name.removeprefix("refs/remotes/origin/"), sha[:10])
-                    peer = inventory(git("show", sha + ":ISSUE_CENTER.md"))
-                    pending = [k for k, level in peer.items() if level in ("P0", "P1") and k not in local]
-                    if pending:
-                        print("PEER 分支独有待并入", *pending)
-                    triage(fork, sha)
+    if full and target:
+        peer_issues(target, issues)
+    elif full:
+        review_peers(series or branch_series(), issues)
     if full:
         for label, keys in {**GROUPS, **SCENARIOS}.items():
             print("REVIEW", label, keys)

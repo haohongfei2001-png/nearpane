@@ -1,7 +1,7 @@
 name: Nearpane product review
 on:
   push:
-    branches: ['dev/**', 'fix/**', 'feature/**', 'release/**', main]
+    branches: ['dev/**', 'fix/**', 'feature/**', 'design/**', 'reliability/**', 'quality/**', 'integrate/**', 'release/**', main]
   merge_group:
   pull_request:
     branches: [main, 'dev/stable-*']
@@ -24,20 +24,20 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - run: python3 -B scripts/test-product-review.py
-      - name: Include active peer branches in integration reviews
-        if: github.event_name == 'push' && startsWith(github.ref_name, 'dev/stable-')
-        run: bash scripts/fetch-review-peers.sh
-      - name: Review the complete push or merged pull request
+      - run: python3 -B scripts/test-review-peers.py
+      - name: Review the complete push, PR or merge group
+        id: scope
         env:
-          BEFORE: ${{ github.event.before }}
+          REVIEW_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          MERGE_BASE_REF: ${{ github.event.merge_group.base_ref }}
         run: |
           set -eo pipefail
-          base=()
-          if [[ "$BEFORE" =~ ^[0-9a-f]{40}$ && "$BEFORE" != 0000000000000000000000000000000000000000 ]]; then
-            git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BEFORE"
-            base=(--base "$BEFORE")
-          fi
-          scripts/dev review --all "${base[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          bash scripts/fetch-review-peers.sh --review | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Verify developer tooling and release evidence offline
+        if: steps.scope.outputs.review_tools == 'true'
+        run: |
+          python3 -B scripts/test-dev.py
+          python3 -B scripts/test-public-release.py
   distribution:
     if: >-
       (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'nearpane-v') && !github.event.release.prerelease) ||

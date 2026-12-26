@@ -1,25 +1,12 @@
 name: Stable development
 run-name: ${{ inputs.suite == 'dot-offline' && 'Dot offline Electron' || inputs.candidate_run && format('Candidate {0} / {1}', inputs.candidate_run, inputs.suite) || 'Stable native regression' }}
 on:
-  push:
-    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface, fix/stable-009-maturity, feature/stable-010-experience, feature/continuous-workbench, feature/stable-012-continuity, feature/stable-013-adaptive, pro/stable-0.0.14-continuity, pro/stable-0.0.15-workflow]
-    paths:
-      - 'Sources/**'
-      - 'Tests/**'
-      - 'Dependencies/**'
-      - 'Products/**'
-      - 'Engine/**'
-      - 'Resources/**'
-      - 'Package.swift'
-      - 'scripts/**'
-      - '!scripts/acceptance/stage-manager-coexistence.py'
-      - '!scripts/acceptance/stage-manager-control.swift'
-      - 'services/feedback/**'
-      - '.github/workflows/stable-006-development.yml'
-      - '.github/workflows/quick-notes.yml'
-      - '.github/workflows/public-release-000.yml'
   workflow_dispatch:
     inputs:
+      review_base:
+        description: "Optional full start SHA for native risk review (default: common ancestor with main)"
+        type: string
+        required: false
       native_runner:
         description: "Standard ARM runner for native development (macOS 27 fallback when macOS 26 is capacity-constrained)"
         type: choice
@@ -35,6 +22,10 @@ on:
         type: choice
         options: [pinyin, recovery, overview, dot-offline]
         default: pinyin
+      check_lyrics:
+        description: "Also verify the new native candidate in an isolated Apple Music session"
+        type: boolean
+        default: false
       capture_rollover:
         description: "Exercise six real owned-region gestures and tray rollover once in the existing native candidate run"
         type: boolean
@@ -44,14 +35,13 @@ permissions:
   contents: read
 concurrency:
   # Keep manual evidence separate by commit and candidate scenario.
-  group: stable-development-${{ github.event_name == 'workflow_dispatch' && github.sha || github.ref }}-${{ inputs.candidate_run }}-${{ inputs.suite }}
-  # Keep exact-revision native evidence in progress while the next 015 candidate queues.
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && github.ref_name != 'pro/stable-0.0.15-workflow' }}
+  group: stable-development-${{ github.sha }}-${{ inputs.candidate_run }}-${{ inputs.suite }}-${{ inputs.check_lyrics }}
+  cancel-in-progress: false
 jobs:
   dot-offline:
     # Explicitly requested only: never schedule the native application build,
     # historical package or release workflow for this isolated renderer suite.
-    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'dot-offline'
+    if: inputs.suite == 'dot-offline'
     runs-on: ${{ inputs.native_runner || 'macos-26' }}
     timeout-minutes: 24
     env:
@@ -167,7 +157,7 @@ jobs:
       fail-fast: false
       matrix:
         scenario: ${{ fromJSON(inputs.suite == 'overview' && '["stage-on","stage-off"]' || inputs.suite == 'recovery' && '["return","close-target","stage-on","stage-off"]' || '["pinyin"]') }}
-    if: github.event_name == 'workflow_dispatch' && inputs.suite != 'dot-offline' && inputs.candidate_run != ''
+    if: inputs.suite != 'dot-offline' && inputs.candidate_run != ''
     runs-on: macos-26
     timeout-minutes: 14
     permissions:
@@ -230,9 +220,9 @@ jobs:
           script = pathlib.Path('probe-ime.sh')
           if script.exists():
               probe = script.read_text()
-              if version in ('0.0.20', '0.0.21'):
+              if tuple(map(int, version.split('.'))) >= (0, 0, 20):
                   # Keep the pinned blobs and their startup hash checks intact. Only
-                  # the navigation to the real controls changed in the single-window UI.
+                  # navigation changed when the single-window UI shipped in 0.0.20.
                   import shutil
                   routed = pathlib.Path('audit-020')
                   shutil.copytree('audit', routed)
@@ -301,19 +291,14 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
   native:
-    if: github.event_name != 'workflow_dispatch' || (inputs.suite != 'dot-offline' && inputs.candidate_run == '')
+    if: inputs.suite != 'dot-offline' && inputs.candidate_run == ''
     # Default to the frozen Stable qualification runner; a manual fallback
     # uses another standard ARM runner and records its actual toolchain.
     runs-on: ${{ inputs.native_runner || 'macos-26' }}
     # Intel's source suite and independent app build can use the former budget
     # before native UI scenarios begin. Keep each scenario's own timeout below.
     timeout-minutes: 60
-    # Existing push-only legacy scenarios keep their original scopes. Current
-    # Stable runs are dispatched explicitly on integration and feature branches.
-    env:
-      STABLE_FULL_CHECKS: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'dev/') }}
     outputs:
-      check_lyrics: ${{ steps.reader_scope.outputs.check }}
       lyric_source_ready: ${{ steps.source_tests.outcome == 'success' && steps.stable_package.outcome == 'success' }}
       package_id: ${{ steps.package.outputs.artifact-id }}
     steps:
@@ -322,14 +307,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       - name: Review integrated product risks
-        run: scripts/dev review --all
-      - name: Identify changes to the lyrics reader
-        id: reader_scope
-        if: (github.ref_name == 'feature/stable-013-adaptive' || (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow'))
-        run: |
-          if [[ "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" || "$GITHUB_REF_NAME" == "pro/stable-0.0.15-workflow" ]] || ! git diff --quiet HEAD^ HEAD -- Products/LyricTile/Sources/LyricUI Tests/NearpaneLyricsTests scripts/acceptance/verify-lyric-selection.py; then
-            echo "check=true" >> "$GITHUB_OUTPUT"
-          fi
+        env:
+          REVIEW_BASE: ${{ inputs.review_base }}
+        run: bash scripts/fetch-review-peers.sh --review
       - name: Record the actual native toolchain and source
         env:
           NEARPANE_CI_RUNNER: ${{ inputs.native_runner || 'macos-26' }}
@@ -370,38 +350,17 @@ jobs:
             stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-
             public000-v1-${{ runner.os }}-${{ runner.arch }}-
-      - name: Compare screenshot history restoration on this runner
-        if: github.ref_name == 'pro/stable-0.0.15-workflow'
-        run: |
-          set -o pipefail
-          mkdir -p build/stable-development
-          xcrun swiftc -O Sources/NearpaneTray/TraySequence.swift scripts/acceptance/tray-restoration-benchmark.swift -o "$RUNNER_TEMP/tray-restoration"
-          "$RUNNER_TEMP/tray-restoration" | tee build/stable-development/tray-restoration.json
       - name: Verify shared host and module behavior
         id: source_tests
         env:
           NEARPANE_VISUAL_V2_SAMPLE_DIR: build/stable-development/native-test-images
-          NEARPANE_FILE_BOARD_POINTER_FIXTURE: ${{ github.ref_name == 'pro/stable-0.0.15-workflow' && '1' || '0' }}
-          NEARPANE_FILE_BOARD_EVIDENCE_DIR: ${{ github.workspace }}/build/stable-development/file-board-evidence
         run: |
           mkdir -p build/stable-development
           set -o pipefail
           # The independent screenshot drop receiver needs an isolated GUI session.
-          if [[ "$STABLE_FULL_CHECKS" == true || "${{ github.ref_name }}" == "feature/continuous-workbench" || "${{ github.ref_name }}" == "feature/stable-012-continuity" || "${{ github.ref_name }}" == "feature/stable-013-adaptive" || "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" || "$GITHUB_REF_NAME" == "pro/stable-0.0.15-workflow" ]]; then
-            xcrun swiftc -parse-as-library -swift-version 6 scripts/acceptance/stable-maturity/drop-fixture.swift -o build/stable-development/archive-drop-fixture
-            export NEARPANE_ARCHIVE_DRAG_FIXTURE="$PWD/build/stable-development/archive-drop-fixture"
-          fi
-          # One source suite covers the shared changes; native scenarios below
-          # exercise Stable. The separate desktop workflow retains eight-window
-          # Spaces/SCStream qualification without making it a Stable dependency.
-          # 0.0.10 and 0.0.11 change content editing, navigation and the shared button/tray surfaces.
-          # Keep the whole tray suite plus their state/data/IME regressions; unchanged
-          # R4 and ordinary-window qualification remain on their established workflows.
-          if [[ "${{ github.ref_name }}" == "feature/stable-010-experience" || "${{ github.ref_name }}" == "feature/continuous-workbench" || "${{ github.ref_name }}" == "feature/stable-012-continuity" ]]; then
-            bash scripts/test-native-appkit.sh --no-parallel --filter 'NearpaneTrayTests|NearpaneLyricsTests|DualSurfaceTests|DomainButtonBoardTests|DomainWorkspace.*Tests|NativeActionButtonTests|MainWindowNavigationTests|SettingsExperienceTests|StableNotebookIntegrationTests|Notebook.*Tests|ContinuousNotebookEditingTests|QuickNotes.*Tests|Task.*Tests|HostLyricsPresentationTests|PublicReleasePresetTests|WorkspacePanelTests|PublicBoundaryPolicyTests|PublicBoundaryPresentationTests|FullscreenRuntimeTransitionTests|FullscreenEmptyDesktopReturnTests|FullscreenRailAnchoringTests|FullscreenLyricMountTests|UpdateRelaunchTests|EmbeddedUpdateUserDriverTests|ApplicationTerminationPreparationTests|AsyncConfigurationSavingTests|PublicBoundaryStorageTests|PublicBoundaryRecoveryTests|ApplicationUpdatePolicyTests|Module.*Tests|OfficialModulesTests|AsyncModuleStartTests|ManagedWindowBoundaryTests|SidebarToolRailTests|PanelSize.*Tests|ProductFeedback.*Tests' 2>&1 | tee build/stable-development/tests.log
-          else
-            bash scripts/test-native-appkit.sh --no-parallel 2>&1 | tee build/stable-development/tests.log
-          fi
+          xcrun swiftc -parse-as-library -swift-version 6 scripts/acceptance/stable-maturity/drop-fixture.swift -o build/stable-development/archive-drop-fixture
+          export NEARPANE_ARCHIVE_DRAG_FIXTURE="$PWD/build/stable-development/archive-drop-fixture"
+          bash scripts/test-native-appkit.sh --no-parallel 2>&1 | tee build/stable-development/tests.log
           # An AppKit event can stop Swift's async-main run loop and exit 0
           # before the tests finish. Require the runner's actual final result.
           if ! grep -Eq 'Test run with [1-9][0-9]* tests?.* passed' build/stable-development/tests.log; then
@@ -409,7 +368,7 @@ jobs:
             exit 1
           fi
       - name: Check coverage against the same suites as local verification
-        if: ${{ !cancelled() && env.STABLE_FULL_CHECKS == 'true' && steps.source_tests.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.source_tests.outcome == 'success' }}
         run: |
           PYTHONPATH=scripts python3 -B - <<'PY'
           import os, runpy
@@ -424,14 +383,13 @@ jobs:
           if result.get("reason"):
               raise SystemExit(f"{result['reason']} {result.get('missing', [])}")
           PY
-      - name: Preserve native receipts before the independent application build
-        if: ${{ !cancelled() && (failure() || (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity' || (github.ref_name == 'feature/stable-013-adaptive' || (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow')))) }}
+      - name: Preserve failed native tests before building the app
+        if: ${{ failure() && !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Nearpane-stable-test-${{ (github.ref_name == 'feature/continuous-workbench' || github.ref_name == 'feature/stable-012-continuity' || (github.ref_name == 'feature/stable-013-adaptive' || (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow'))) && 'receipts' || 'failure' }}-${{ runner.arch }}-${{ github.sha }}
+          name: Nearpane-stable-test-failure-${{ runner.arch }}-${{ github.sha }}
           path: |
             build/stable-development/tests.log
-            build/stable-development/tray-restoration.json
             build/stable-development/native-test-images
           retention-days: 7
           if-no-files-found: ignore
@@ -462,11 +420,8 @@ jobs:
         if: ${{ !cancelled() && steps.debug_candidate.outputs.host_ready == 'true' }}
         run: |
           set -o pipefail
-          source_app=build/debug/Nearpane.app
-          if [[ "$STABLE_FULL_CHECKS" == true || "$GITHUB_REF_NAME" == "feature/stable-013-adaptive" || "$GITHUB_REF_NAME" == "pro/stable-0.0.14-continuity" || "$GITHUB_REF_NAME" == "pro/stable-0.0.15-workflow" ]]; then
-            python3 -B scripts/acceptance/development-modules.py
-            source_app=build/stable-development/isolated/Nearpane.app
-          fi
+          python3 -B scripts/acceptance/development-modules.py
+          source_app=build/stable-development/isolated/Nearpane.app
           python3 scripts/public-release.py prepare "$source_app" build/stable-development/package --identity - 2>&1 | tee build/stable-development/prepare.log
           host=build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost
           test -f "$host" && test -s "$host" && test -x "$host" || exit 1
@@ -479,26 +434,6 @@ jobs:
           archive, = report["artifacts"]
           shutil.copyfile(package / archive, package.parent / "Nearpane-Stable-development-only.zip")
           PYTHON
-      - name: Verify offline module install, launch checks, removal and reinstall
-        if: ${{ !cancelled() && (github.ref_name == 'feature/stable-013-adaptive' || (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow')) && steps.stable_package.outputs.host_ready == 'true' }}
-        run: |
-          set -o pipefail
-          export NEARPANE_DEVELOPMENT_APP="$PWD/build/stable-development/package/Nearpane.app"
-          export NEARPANE_SIGNED_RIFTLET_132="$NEARPANE_DEVELOPMENT_APP/Contents/Resources/DevelopmentModules/Nearpane-0.0.12-132-riftlet.zip"
-          export NEARPANE_SIGNED_RIFTLET_133="$RUNNER_TEMP/Nearpane-0.0.13-133-riftlet.zip"
-          export NEARPANE_SIGNED_RIFTLET_134="$RUNNER_TEMP/Nearpane-0.0.14-134-riftlet.zip"
-          curl --proto '=https' -fsSL --retry 3 --max-time 60 -o "$NEARPANE_SIGNED_RIFTLET_133" \
-            https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.13-133/Nearpane-0.0.13-133-riftlet.zip
-          curl --proto '=https' -fsSL --retry 3 --max-time 60 -o "$NEARPANE_SIGNED_RIFTLET_134" \
-            https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.14-134/Nearpane-0.0.14-134-riftlet.zip
-          binary_dir="$(cd .build/native/debug && pwd -P)"
-          export NEARPANE_NATIVE_TEST_BUNDLE="$binary_dir/NearpanePackageTests.xctest/Contents/MacOS/NearpanePackageTests"
-          "$binary_dir/nearpane-native-test-host" --no-parallel --filter 'DevelopmentModuleTests|SignedRiftletUpgradeTests' 2>&1 | tee build/stable-development/development-modules.log
-          grep -Eq 'isolatedDevelopmentModulesKeepTheirPublishedSeals.* passed' build/stable-development/development-modules.log
-          grep -Eq 'signed132CanStartOfflineAndAChangedResourceCannot.* passed' build/stable-development/development-modules.log
-          grep -Eq 'signed133CanStartOfflineAndAChangedResourceCannot.* passed' build/stable-development/development-modules.log
-          grep -Eq 'signed134CanStartOfflineAndAChangedResourceCannot.* passed' build/stable-development/development-modules.log
-          grep -Eq 'Test run with 4 tests .* passed' build/stable-development/development-modules.log
       - name: Save completed native compilation before GUI scenarios
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}
@@ -599,7 +534,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
       - name: Exercise ordinary window avoidance and restoration
-        if: ${{ github.ref_name != 'feature/stable-010-experience' && !cancelled() && steps.stable_package.outputs.host_ready == 'true' }}
+        if: ${{ !cancelled() && steps.stable_package.outputs.host_ready == 'true' }}
         timeout-minutes: 10
         run: |
           python3 - <<'PY'
@@ -614,7 +549,7 @@ jobs:
           PY
       - name: Exercise a real browser native fullscreen window
         id: browser_native
-        if: ${{ github.ref_name != 'feature/stable-010-experience' && !cancelled() && steps.debug_candidate.outputs.host_ready == 'true' }}
+        if: ${{ !cancelled() && steps.debug_candidate.outputs.host_ready == 'true' }}
         timeout-minutes: 5
         run: python3 -B scripts/acceptance/browser-fullscreen.py build/debug/Nearpane.app --output build/stable-development/fullscreen-browser
       - name: Preserve the failed browser fullscreen state immediately
@@ -630,51 +565,13 @@ jobs:
         timeout-minutes: 10
         run: python3 -B scripts/acceptance/stable-settings/run.py build/debug/Nearpane.app
       - name: Observe Stage Manager with the real panel on the cloud desktop
-        if: ${{ github.ref_name != 'feature/stable-010-experience' && !cancelled() && steps.debug_candidate.outputs.host_ready == 'true' }}
+        if: ${{ !cancelled() && steps.debug_candidate.outputs.host_ready == 'true' }}
         timeout-minutes: 5
         # Observation only: screenshots must establish actual thumbnail clearance.
         # Missing cloud Accessibility or a disabled system switch is NOT_RUN.
         run: python3 -B scripts/acceptance/stage-manager-coexistence.py
-      - name: Measure real workspace and content across module combinations
-        if: ${{ !cancelled() && github.ref_name == 'pro/stable-0.0.15-workflow' && steps.debug_candidate.outputs.host_ready == 'true' }}
-        timeout-minutes: 9
-        run: python3 -B scripts/acceptance/sidebar-desktop/environment.py build/debug/Nearpane.app --workspace-study
-      - name: Verify visible recovery and explicit retry across native fullscreen
-        if: ${{ !cancelled() && github.ref_name == 'pro/stable-0.0.15-workflow' && steps.stable_package.outputs.host_ready == 'true' }}
-        timeout-minutes: 8
-        run: |
-          xcrun swiftc -parse-as-library -D NEARPANE_PUBLIC_UI_LIBRARY \
-            scripts/acceptance/public-000-ui.swift scripts/acceptance/test-public-window-hit.swift \
-            -o "$RUNNER_TEMP/nearpane-public-window-hit-tests"
-          python3 - <<'PY'
-          import os, pathlib, subprocess
-          subprocess.run([os.environ['RUNNER_TEMP'] + '/nearpane-public-window-hit-tests',
-              str(pathlib.Path('build/stable-development/fullscreen-recovery/hit-test.json').resolve())], check=True, timeout=45)
-          PY
-          NEARPANE_TERMINATION_RECOVERY_DESKTOP=1 \
-          NEARPANE_TERMINATION_RECOVERY_OUTPUT="$PWD/build/stable-development/fullscreen-recovery/component.json" \
-            bash scripts/test-native-appkit.sh --skip-build --no-parallel --filter 'TerminationRecoveryDesktopTests'
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          receipt = json.loads(Path('build/stable-development/fullscreen-recovery/component.json').read_text())
-          assert receipt['status'] == 'PASS' and len(receipt['samples']) == 2
-          assert all(receipt['cleanup'].values())
-          PY
-          python3 -B scripts/acceptance/public-boundary-107.py --self-test
-          python3 - <<'PY'
-          import pathlib, plistlib, subprocess
-          app = pathlib.Path('build/stable-development/package/Nearpane.app')
-          info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
-          for route in ('return', 'close-target'):
-              subprocess.run(['python3', '-B', 'scripts/acceptance/public-boundary-107.py', str(app),
-                  '--version', info['CFBundleShortVersionString'], '--build', info['CFBundleVersion'],
-                  '--expected-source', subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
-                  '--engineering-candidate', '--temporarily-hide-other-apps', '--fullscreen-quit', route,
-                  '--output', 'build/stable-development/fullscreen-recovery/' + route], check=True)
-          PY
       - name: Check developer tooling and offline Chromium policy
-        if: ${{ !cancelled() && env.STABLE_FULL_CHECKS == 'true' }}
+        if: ${{ !cancelled() }}
         run: |
           set -eo pipefail
           python3 -B scripts/test-product-review.py
@@ -686,7 +583,7 @@ jobs:
             grep -qx "# $key 0" build/stable-development/policy.log
           done
       - name: Verify signed offline fixtures and both recovery paths
-        if: ${{ !cancelled() && env.STABLE_FULL_CHECKS == 'true' && steps.source_tests.outcome == 'success' && steps.stable_package.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.source_tests.outcome == 'success' && steps.stable_package.outcome == 'success' }}
         run: |
           set -eo pipefail
           binary_dir="$(cd .build/native/debug && pwd -P)"
@@ -711,13 +608,6 @@ jobs:
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
               print("Four follow-ups passed (signed fixtures, offline upgrade, first switch and fullscreen controls).", file=out)
           PY
-      - name: Observe native Screenshot controls after all desktop scenarios
-        if: ${{ !cancelled() && (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow') }}
-        timeout-minutes: 3
-        # Capability observation, not product acceptance. Run last because
-        # system-owned selector UI may outlive its CLI process; never let a
-        # later GUI fixture click through a residual system selection session.
-        run: python3 -B scripts/acceptance/native-screenshot-controls.py --output build/stable-development/native-screenshot-controls
       - name: Preserve scoped diagnostics and development candidate
         id: package
         if: always()
@@ -736,7 +626,6 @@ jobs:
             build/stable-development/fullscreen-browser
             build/stable-development/native-test-images
             build/stable-development/stage-manager
-            build/stable-development/native-screenshot-controls
             build/quick-notes-evidence
             build/unified-workbench-evidence
             build/stable-settings-evidence
@@ -750,7 +639,7 @@ jobs:
     needs: native
     # The exact package's independent reader exercise remains meaningful if a
     # later, unrelated desktop scenario fails. Native still fails its own job.
-    if: ${{ !cancelled() && needs.native.outputs.check_lyrics == 'true' && needs.native.outputs.lyric_source_ready == 'true' && needs.native.outputs.package_id != '' }}
+    if: ${{ !cancelled() && inputs.check_lyrics && needs.native.outputs.lyric_source_ready == 'true' && needs.native.outputs.package_id != '' }}
     runs-on: macos-26
     timeout-minutes: 12
     permissions:
@@ -760,6 +649,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
             docs/release/0.0.12
             Resources/Info.plist

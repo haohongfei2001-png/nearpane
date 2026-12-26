@@ -1,57 +1,39 @@
-# Nearpane Continuous Notebook — 2026-12-06 owner revision
+# 连续记事本与独立待办
 
-**2026-12-12 新方向（0.0.13 起）：** [连续记录与自适应桌面工作台规范 §1–2](ADAPTIVE-WORKBENCH-013.md) 保留本文件连续文档、约 30 分钟实际编辑闲置与日期归属原则，新增跨日后侧栏主动呈现今日空白、向下滚动连续访问旧笔记；待办不按天分隔。今日空白只是视口呈现，不在用户输入前创建持久化空日期段。0.0.13 起以新规范为准，不复用冲突的旧侧栏视口、仅输入后换日或历史顺序测试。以下旧版细则仍适用于 0.0.12 及此前范围；本次不改源码。
+## 同一本正文，两处直接编辑
 
-## Product contract
+记事本内置于宿主。侧栏和主窗口仓库共享一个连续文档的正文、顺序、日期元数据和编辑结果。保留段落与文档身份，正文可以自然延伸，不按日拆文件或卡片，不限制文长。每个表面独立保留原生编辑器、光标、选区、滚动位置和输入法组合，不争用同一视图。
 
-Nearpane contains one continuous notebook, not a collection of independently managed notes. The notebook and the to-do board are two separate, equal product modules. They have independent module identity, sidebar board, enable/disable state, ordering and repository content. The notebook does not contain checklist items, a checklist button, a task list, or a task management surface. Shared infrastructure is not shared product identity. The owner's latest ruling supersedes the previous inline-task design and conflicting code, fixtures and tests.
+- 侧栏始终只有可直接书写的正文。无论紧凑、全屏、悬停或聚焦，都不添加标题、日期标记、分隔线、提示、搜索、待办或仓库入口。[共同视口](NEARPANE-VISUAL-AUTHORITY.md#全产品统一设计)不随选段、输入和保存状态变化，长文在原位滚动。
+- 仓库在连续文档流内显示自然日期分隔，提供全文搜索和日期定位。日期属于结构，不混入可编辑文字或复制内容。搜索切换时保住正文和最新输入，不让迟到的查找结果覆盖编辑。
+- 两处均支持自然输入、段落编辑、选择、复制粘贴、撤销和重做。正文撤销属于同一文档，切换表面不清空历史。切板前妥善提交或保留组字，不能因迟到的焦点请求把输入带回旧窗口。仅实际改动正文的编辑器可提交撤销结果。下一操作或退出前须与最新模型一致。
 
-### Sidebar and main window: one document, different presentation
+## 日期归属与换日
 
-- The sidebar and the main-window repository are two views of the same continuous notebook, not separate products, editors or data models. They share one authoritative text body, ordering, date metadata and editing state.
-- **The sidebar never displays dates.** It shows only the clean, continuous, directly editable text. Do not render date text, date headings, date dividers, date cards, date navigation or repository controls in the sidebar, including compact, expanded, hover, focus and fullscreen states.
-- **The main-window repository displays date markers inside the same continuous document.** It is the full-document reading and editing view, not an archive list of independent daily records. Date markers are structural dividers in the document flow, not user-authored text, standalone notes, daily pages, cards or empty placeholders.
-- Both views support natural text editing: direct input, paragraph editing, selection, copy/paste, undo/redo, continuous reading and scrolling. Switching views must not create another document or lose text, ordering or editing state.
-- The main-window repository may provide full-text search and date navigation as surrounding navigation tools. Its document body must remain one natural continuous document, with date dividers inside it rather than a list of daily archive entries.
-- Do not introduce daily note cards, separate per-day documents, a separate editor popover, a preview layer or a management panel in place of direct editing. The notebook remains one continuous document in both surfaces.
+写作会话从首次实际接受的文本编辑开始，保存开始时的本地日期、时区和时刻。持久记录上次实际编辑时间。聚焦、滚动、选区移动及其他应用活动不更新计时，睡眠、重启、隐藏或停用也不重置它。约 30 分钟没有编辑后，下次真实编辑开启新会话，无须新增配置。
 
-## Timeline semantics
+| 情况 | 应有结果 |
+| --- | --- |
+| 23:50 写入，00:10 继续 | 沿用原会话日期。23:30 至次日 05:00 一直写且从未停满约半小时，仍属前一天。 |
+| 23:50 停笔，次日 00:20 已闲置约半小时 | 跨日且满足闲置条件，侧栏无需等待首次输入就显示今日空白。下滑连续访问昨天及更早的正文。 |
+| 尚未落笔或间隔数日 | 空白只是一处视口，首次新文字才追加日期段。不保存空日、不清空历史。同日再次开始不重复分隔。 |
+| 正在浏览、选字、编辑旧段或组字 | 不抢焦点或强行跳转，等当前操作安全结束。历史段内插入沿用原日期，追加到文末按当前会话归属。 |
 
-- Preserve one continuous append-forward text document, oldest first, with internal date segments. A writing session begins with the first accepted text edit after a new session boundary. The session captures its local calendar date (YYYY-MM-DD), time-zone identifier and start timestamp; subsequent edits in that continuous session retain that date even if midnight passes.
-- **Session boundary:** approximately 30 minutes with no actual text-edit activity ends the current writing session. The next accepted text edit begins a new session and captures the local date at that moment. Use the last accepted text-edit timestamp, not window focus, scrolling, selection or mere app activity, to determine inactivity. Persist the timestamp so sleep, app relaunch and restart do not silently reset the rule. The threshold is a product behavior, not a user-facing setting.
-- **Midnight example:** if writing starts at 23:30 and continues until 05:00 without a pause of approximately 30 minutes, all of that writing belongs to the previous day's segment. If editing stops for approximately 30 minutes and resumes after midnight, the resumed session belongs to the new local date. A new session on the same calendar date does not create a duplicate date divider; add a new divider only when the new session's date differs from the preceding document segment.
-- Date dividers are rendered only in the main-window repository, inside the continuous document. They are not rendered in the sidebar and are not literal user text. Empty days never create placeholders or empty segments.
-- Editing an existing historical segment does not change its original date. Text inserted within an existing historical segment inherits that segment's date; new text appended at the document end follows the current writing-session rule. Creation time is immutable on edits; edit time is metadata, not the ordering key.
-- Internal block/session IDs preserve editing, cursor and persistence identity and are never exposed as individually managed notes. Repository search traverses the complete notebook; date navigation scrolls to the selected date segment there. Opening the sidebar returns to the latest writing position.
-- Legacy text whose dates cannot be proven remains in original source order without an invented date. The repository may identify it as undated for navigation; the sidebar still shows only continuous text. Do not present file modification time as original creation time. Geometry-only instantiation of a disabled module must not commit migration.
+原文按实际顺序追加。重新显示时恢复最新书写入口，侧栏的历史浏览方向不反转段内文字。跨时区、修改与重启不重定已有日期，不按最后编辑时间重排。
 
-## Storage and independent task data
+## 待办
 
-Preserve the stable notebook identity, ordered date keys, captured time-zone metadata, paragraph identities, source text, creation/edit metadata, undated legacy text and the existing calculation draft and vocabulary data. The former Schema 3 combined note/task structure is a compatibility input, not a current product contract requiring inline tasks. Implement the smallest compatible data representation or migration that preserves the notebook and separates task ownership. Existing structured tasks must be retained in the independent to-do domain with their original identity, text, relative order, proven date metadata and completion state. Do not infer tasks from ordinary notebook text or discard original text. Preserve original bytes before any migration. Do not duplicate live ownership between the two modules or make enablement of one a dependency of the other. Exact schema numbering, package boundaries and the independent to-do board's detailed design are implementation decisions subject to the constitution.
+待办板和记事本独立启停、排序、使用和管理。待办是一个持续存在的任务集合，创建、截止和完成日期只作属性。跨日不清空、不切表、不自动归档。侧栏优先呈现未完成任务，已完成项可折叠。删除可就地撤销并支持原生编辑菜单恢复，保持原身份、文本、状态和相对顺序。结构撤销与正文撤销分离。不引入富文本、目录、标签、附件、复杂提醒、看板、协作或 AI 整理。
 
-Retain the existing durable persistence principles: text edits use a synchronized append-only write-ahead journal rather than rewriting all history on every keystroke; compact atomic primary and recovery snapshots on structural changes, startup replay or the existing bounded journal threshold. Replay valid entries before presenting data, including after an ungraceful termination, and preserve malformed journal bytes before compaction. Efficient lazy rendering and native text editing must render date dividers only in the main-window repository; the sidebar must remain a date-free continuous text surface without unnecessary block chrome or management controls.
+## 保存、兼容与恢复
 
-**Stable 0.0.6 implementation (2026-12-06):** Native editing supplies the actual UTF-16 edit range and replacement text. Each accepted edit is queued immediately to one serial background writer; journal encoding, synchronization and the existing 1 MiB compaction run off the input thread. Saved state advances only after the matching write completes, and normal shutdown/profile release drains pending edits. Failed writes retain the complete in-memory text and recover through an ordered full snapshot; no text-length limit, manual-save requirement or delayed debounce replaces persistence.
+- 原生编辑记录实际 UTF-16 范围和替换内容。每次已接受编辑立即依序交给后台串行写入，增量日志追加、同步与压实不阻塞输入。只有对应写入成功才推进已保存状态。不得用延时防抖取代持久化。正常关闭或切换资料前处理待写入内容，失败保留完整内存文本并支持有序的全量快照恢复。
+- 结构变化、启动重放或日志达到既有阈值时，单独原子保存主快照与恢复副本。先重放有效项，跳过已包含的检查点，异常中断也须恢复。日志坏尾在压实前留原件。主文件和恢复副本均可靠落盘后才清退日志。
+- 旧格式是迁移输入。按实际读写格式处理，包括 Schema 1–4、Schema 5 快照与后续版本。Schema 1 保留源顺序，无法证明的日期只在仓库标记为未知。Schema 2 按可证实的创建时间排序，旧备份能证明为迁移生成的日期不作原始日期。Schema 3 混合记录只分离真实结构化任务，保留原始正文、任务身份、顺序、可证明日期和完成状态，不从文本猜任务。
+- 保护旧快照、计算草稿、生词本及原始字节。保留旧 v1 全文和 v2 增量日志兼容，按先后重放。写入新版增量前先持久化能区分格式的快照，防止旧版把新数据当成可编辑的旧快照。未知或不可读原件不原位覆盖。版本化备份不覆盖不同备份，迁移前验证、落盘后切换，重复执行无重复数据。仅为测量布局而创建停用模块的视图不触发迁移。笔记或待办只有一组可靠时，允许只读导出健康内容，不将归属不明的增量交给编辑器。
 
-Native undo and redo reconcile the final text with the notebook model before the next command or shutdown. When several editors share a window's undo history, only an editor whose characters actually changed may publish that completion; an untouched editor must not overwrite newer text from another surface.
+## 验收
 
-The current snapshot is Schema 5 and incremental entries use the explicit v2 journal. Schema 1–4 and the v1 whole-body journal remain migration inputs, with original bytes preserved. A durable Schema 5 snapshot precedes the first v2 delta so an older app cannot silently treat newer incremental data as an older editable snapshot. Replay v1 then v2, skip entries already included in a checkpoint, and retire journals only after both primary and recovery snapshots are durable. Preserve malformed tails before writing a new checkpoint. Migration, interrupted writes and recovery-copy failure require targeted validation; implementation alone is not a crash-recovery acceptance claim.
+在有内容和全空文档中实测双向首击、首键、系统中文输入、切板、撤销重做和全文检索。对照上表检查隔夜打开、睡眠恢复、历史原位修改、日期边界和无输入空白。分别验证停用一项后另一项可用、旧数据迁移、拒写、强退重放、坏尾和恢复副本写入失败。重开后对照实际正文、日期、任务与原件。
 
-## Migration and recovery
-
-- Schema 1 legacy text/task content with no trustworthy per-item timestamp remains undated and retains its source order. Schema 2 records retain creation-time order, not edit-time order; when a preserved Schema 1 backup proves timestamps were generated during migration, mark those items undated. Any inferred date must be recorded honestly.
-- Accept existing combined Schema 3 records as legacy input where present. Separate genuine task records without losing original text, IDs, relative order, completion states or proven dates; retain non-task text in the notebook. Preserve the exact original source bytes in versioned legacy backups; never overwrite a different backup.
-- Validate and durably commit the relevant data before replacing the source, and make repeated migration idempotent. Keep calculation and vocabulary data. Keep primary and recovery documents separate. Failed persistence retains in-memory text and a recovery path; unreadable originals are not silently overwritten.
-- The user's previously unused notebook does not justify dropping compatibility or inventing a migration requirement for nonexistent personal data.
-
-## Release boundary
-
-The notebook remains embedded in the Nearpane Host. Preserve existing explicit module preferences and the already chosen new-profile default of music and notebook enabled; screenshot remains optional. The file board and to-do board are distinct product modules, but their release version, download packaging and new-profile default activation are not fixed by this ruling. They can mature and ship separately. Splitting them does not authorize removing existing data, silently changing saved preferences or blocking the release of mature modules.
-
-## Acceptance
-
-Check the real empty document, first input, nonempty existing text, cross-day writing, restart/sleep and crash recovery, native input/IME, and the same content in both views. Verify the sidebar displays no date text, date heading, date divider, date card or date navigation; verify the repository alone displays date markers inside one continuous document. Verify session assignment: 23:30 continuous writing through 05:00 without a 30-minute editing pause remains on the previous date; a pause of approximately 30 minutes followed by input after midnight starts a new date segment; a same-day new session does not duplicate a date divider; edits to historical text preserve their original segment date. Verify persisted inactivity across sleep/relaunch, and that scrolling/focus/selection do not count as text-edit activity. Confirm there are no independent daily notes, date cards, empty day placeholders, titles, suggestions, hints or task controls on the notebook. Verify independent enable/disable and reordering of the notebook and to-do board, including one enabled without the other, and non-lossy migration of any legacy task data. Verify actual persistence, editing, selection, copy/paste, undo/redo and cross-view continuity, not just the absence of UI labels in a model test. Previous inline-task, sidebar-date and daily-archive fixtures must be corrected; historical receipts retain their original scope. Documentation changes do not establish implementation or release qualification.
-
-## Sidebar viewport size (2026-12-20 owner ruling)
-
-The default viewport follows the [shared four-image panel size](NEARPANE-VISUAL-AUTHORITY.md#全产品统一设计). The sidebar notebook keeps a stable viewport while writing and reading. Changes to the document, available text width, selected paragraph, or saving state do not change the intended height. The editor scrolls internally. The user can drag to adjust width and height. Preserve existing explicit per-display choices. Space restrictions may temporarily constrain the rendered viewport without overwriting the preference. The saved height applies again when room returns.
+[旧版规范及兼容格式说明](https://github.com/haohongfei2001-png/nearpane/blob/79dce9fd694bf4e3e51904bfcf0e4abef59333c8/design/CONTINUOUS-NOTEBOOK.md)供旧版本回溯。

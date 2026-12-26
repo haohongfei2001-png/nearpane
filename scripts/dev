@@ -9,7 +9,6 @@ import json
 import os
 from pathlib import Path
 import platform
-import plistlib
 import re
 import shutil
 import subprocess
@@ -50,6 +49,21 @@ def git(*args):
     return subprocess.check_output(["git", *args]).decode().strip()
 
 
+# Only top-level editorial files. Packaged docs, fixtures, scripts, resources,
+# dependencies and every nested tree (including design assets) remain inputs.
+EDITORIAL = {b"ISSUE_CENTER.md", b"ISSUE_HISTORY.md", b"AGENTS.md", b"DEVELOPMENT_STANDARD.md",
+             b"EFFICIENCY_CENTER.md", b"REVIEW_CENTER.md", b"PRODUCT_CONSTITUTION.md",
+             b"PRODUCT_DEFINITION.md", b"README.md"}
+
+
+def test_inputs(source):
+    if "+dirty-" in source:
+        return None
+    tree = subprocess.check_output(["git", "ls-tree", "-z", source])
+    return hashlib.sha256(b"\0".join(entry for entry in tree.split(b"\0")
+        if entry.partition(b"\t")[2] not in EDITORIAL)).hexdigest()
+
+
 def snapshot():
     # Include dirty content, not just filenames. Never write source into logs.
     head = git("rev-parse", "HEAD")
@@ -85,12 +99,15 @@ def lock(path, wait=False):
         yield handle
 
 
-def release(path):
-    try:
-        info = plistlib.loads((path / "Resources/Info.plist").read_bytes())
-        return info["CFBundleShortVersionString"], str(info["CFBundleVersion"])
-    except (OSError, KeyError, plistlib.InvalidFileException):
-        return None
+def worktrees():
+    for block in git("worktree", "list", "--porcelain", "-z").rstrip("\0").split("\0\0"):
+        fields = dict(pair.split(" ", 1) for pair in block.split("\0") if " " in pair)
+        if "worktree" not in fields or "HEAD" not in fields:
+            continue
+        path = Path(fields["worktree"])
+        if path == Path.cwd() or not path.is_dir():
+            continue
+        yield path, fields.get("branch", str(path)).removeprefix("refs/heads/"), fields["HEAD"]
 
 
 def edits(path):
@@ -104,17 +121,14 @@ def edits(path):
     return {os.fsdecode(row[3:]) for row in files if row}
 
 
-def doctor(ci=False, paths=()):
-    current = release(Path.cwd())
+def doctor(ci=False, paths=(), series=None):
+    series = series or product_review.branch_series()
     ours = edits(".") | set(paths)
     head = git("rev-parse", "HEAD")
-    print("Same release (local refs, relative to this checkout):")
-    for block in git("worktree", "list", "--porcelain", "-z").rstrip("\0").split("\0\0"):
-        fields = dict(pair.split(" ", 1) for pair in block.split("\0") if " " in pair)
-        path = Path(fields["worktree"])
-        if path == Path.cwd() or not current or release(path) != current or "HEAD" not in fields:
+    print("Local worktrees:", "series " + series if series else "all (no series inferred, narrow with --series)")
+    for path, label, sha in worktrees():
+        if series and product_review.branch_series(label) != series:
             continue
-        sha = fields["HEAD"]
         behind, ahead = git("rev-list", "--left-right", "--count", "HEAD..." + sha).split()
         dirty = edits(path)
         changed = set(dirty)
@@ -124,10 +138,9 @@ def doctor(ci=False, paths=()):
             peer = set(git(*opts, head + "..." + sha).split("\0"))
             changed.update(peer.intersection(git(*opts, head, sha).split("\0")))
             changed.discard("")
-        label = fields.get("branch", str(path)).removeprefix("refs/heads/")
         differs = any((ROOT / f).is_file() and (not (path / f).is_file() or
                       (ROOT / f).read_bytes() != (path / f).read_bytes())
-                      for f in ("scripts/dev", "EFFICIENCY_CENTER.md"))
+                      for f in ("scripts/dev", "scripts/product_review.py", "EFFICIENCY_CENTER.md"))
         print(label, sha[:10], "PENDING +" + ahead if int(ahead) else "INCLUDED",
               "behind " + behind, "DIRTY" if dirty else "clean", "TOOLS DIFFER" if differs else "")
         for tag, files in (("OVERLAP", changed & ours), ("TOUCH", changed - ours)):
@@ -377,7 +390,7 @@ def execute(args):
                 raise SystemExit("SOURCE_CHANGED while waiting for AppKit. Recheck the target.")
         folder = Path(tempfile.mkdtemp(dir=str(OUT), prefix=time.strftime("%Y%m%d-%H%M%S-")))
         steps = plan(args)
-        data = dict(args=sys.argv[1:], source=source, system=platform.platform(),
+        data = dict(args=sys.argv[1:], source=source, test_inputs=test_inputs(source), system=platform.platform(),
                     suites=list(dict.fromkeys(getattr(args, "suite", []))),
                     filter=getattr(args, "filter", None),
                     environment=environment(), pending=[name for name, _ in steps],
@@ -408,29 +421,66 @@ def execute(args):
         return show(data)
 
 
+def scoped_receipts():
+    # On demand only. Read existing receipts, never run another checkout's code.
+    receipts = []
+    for root in [Path.cwd(), *(path for path, _, _ in worktrees())]:
+        out = root / OUT
+        if not out.is_dir() or out.resolve() != out:
+            continue
+        for path in out.glob("*/report.json"):
+            try:
+                if path.is_file() and path.resolve() == path:
+                    receipts.append((path.stat().st_mtime_ns, path))
+            except FileNotFoundError:
+                continue  # Peer worktree removed during discovery.
+    return [path for _, path in sorted(receipts, reverse=True)]
+
+
 def report_for(args):
-    latest = OUT / "latest"
-    if not latest.exists():
-        raise SystemExit("No local report in this worktree.")
     source = snapshot()
     runner = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     env = environment()
     requested = set(args.suite or ())
     scoped = bool(requested or args.filter)
-    # Inspect receipts only on demand. A newer failure must never reveal an older green run.
-    last = Path(latest.read_text()) / "report.json"
-    paths = [last]
     if scoped:
-        paths.extend(sorted((p for p in OUT.glob("*/report.json") if p != last),
-                            key=lambda p: p.stat().st_mtime_ns, reverse=True))
+        inputs = test_inputs(source)
+        paths = scoped_receipts()
+    else:
+        latest = OUT / "latest"
+        if not latest.exists():
+            raise SystemExit("No local report in this worktree.")
+        paths = [Path(latest.read_text()).absolute() / "report.json"]
+    hint = None
     for path in paths:
-        data = json.loads(path.read_text())
+        peer = path.parent.parent != Path.cwd() / OUT
+        try:
+            data = json.loads(path.read_text())
+            if (not isinstance(data, dict) or not isinstance(data.get("source"), str)
+                    or not isinstance(data.get("suites", []), list) or not data.get("state")):
+                raise ValueError("Invalid report")
+        except (OSError, ValueError):
+            if scoped and peer:
+                print("Ignored unreadable peer report", path)
+                continue
+            print("CHECK unreadable local report", path)
+            return 2
         suites = data.get("suites", [])
         if scoped:
-            if data["source"] != source:
+            related = peer or data["source"] != source
+            if related and (not inputs or data.get("test_inputs") != inputs
+                            or data.get("runner") != runner or data.get("environment") != env):
                 continue
             matches = (data.get("filter") == args.filter if args.filter else
                        "all" in suites or requested.issubset(suites))
+            if related:
+                # Never present a foreign receipt, a package or a prior commit as a current pass.
+                if data["state"] != "PASS" or data.get("exit") != 0 or data.get("pending"):
+                    print("CHECK newer unresolved result", data["state"], path)
+                    return 2
+                if matches and "all" not in requested and hint is None:
+                    hint = (data["source"], path)  # Prefer a local verdict, including failure.
+                continue
             if not matches:
                 if data["state"] != "PASS":
                     print("CHECK newer unresolved result", data["state"], path)
@@ -453,7 +503,11 @@ def report_for(args):
             elif args.filter:
                 print("REUSE? exact filter only — confirm unchanged inputs and scenario")
         return result
-    print("No matching local receipt for this source and scope.")
+    if hint:
+        print("RELATED matching test inputs", *hint)
+        print("Development tests only. Check scope and conditions. No current build or release verdict.")
+    else:
+        print("No matching receipt for this source and scope.")
     return 2
 
 
@@ -468,6 +522,8 @@ def main():
     review.add_argument("--all", action="store_true", help="show all release review scenarios")
     review.add_argument("--target", help="compare a parallel commit with the common ancestor, without checkout")
     review.add_argument("--base", help="compare tracked and local changes since this revision")
+    for cmd in (review, doctor_cmd):
+        cmd.add_argument("--series", help="explicit development series, e.g. 021 (review requires --all)")
     actions.add_parser("build", help="debug build and package verification")
     test = actions.add_parser("test", help="native tests")
     test.add_argument("--filter")
@@ -485,13 +541,15 @@ def main():
         parser.error("expected a Nearpane worktree root")
     if getattr(args, "filter", None) == "":
         parser.error("empty test filter")
-    if args.action == "doctor":
-        return doctor(args.ci, args.paths)
+    if getattr(args, "series", None) is not None and not re.fullmatch("[0-9]{3,}", args.series):
+        parser.error("expected a numeric development series, e.g. 021")
     try:
+        if args.action == "doctor":
+            return doctor(args.ci, args.paths, args.series)
         if args.action == "report":
             return report_for(args)
         if args.action == "review":
-            return product_review.scan(args.all, args.base, args.target)
+            return product_review.scan(args.all, args.base, args.target, args.series)
         result = execute(args)
         product_review.scan("all" in getattr(args, "suite", ()))
         return result
