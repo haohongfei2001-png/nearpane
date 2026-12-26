@@ -1,0 +1,56 @@
+name: Isolated actual voice startup transition test
+on:
+  push:
+    branches: [audit/021-round13-full-1226]
+    paths: ['.github/workflows/audit-021-voice-open-witness-1226.yml']
+permissions:
+  contents: read
+jobs:
+  voice-open-witness:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 057f5e347f0aa6d29d28ec61ee37783afe7d39ed
+          persist-credentials: false
+      - name: Verify exact source and hosted executor
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          set -eo pipefail
+          test "$RUNNER_ENVIRONMENT" = "github-hosted"
+          test "$(git rev-parse HEAD)" = "057f5e347f0aa6d29d28ec61ee37783afe7d39ed"
+          test "$(git hash-object Tests/NearpaneUITests/IntegratedHostTests.swift)" = "d6ca07724ffc52857dc2ef24ce01a889c8c3ea2d"
+          sw_vers
+          xcodebuild -version
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-057f5e347f0aa6d29d28ec61ee37783afe7d39ed
+          restore-keys: |
+            stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-
+            public000-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Verify actual integrated host voice startup and independent connected tray
+        run: |
+          set -eo pipefail
+          mkdir -p build/voice-open-witness
+          bash scripts/test-native-appkit.sh --no-parallel --filter 'IntegratedHostTests' 2>&1 | tee build/voice-open-witness/tests.log
+          grep -Eq 'standaloneVoiceTextAndDefaultsStayOutsideTheHostStore.* passed' build/voice-open-witness/tests.log
+          grep -Eq 'failingVoiceStoreCanRetryWithoutTakingDownConnectedTray.* passed' build/voice-open-witness/tests.log
+          grep -Eq 'Test run with [1-9][0-9]* tests?.* passed' build/voice-open-witness/tests.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Nearpane-voice-open-witness-${{ github.run_id }}
+          path: build/voice-open-witness
+          retention-days: 7
+          if-no-files-found: warn
