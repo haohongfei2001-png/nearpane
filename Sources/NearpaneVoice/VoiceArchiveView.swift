@@ -50,21 +50,37 @@ struct VoiceArchiveRow: Identifiable, Equatable {
 }
 
 struct VoiceArchivePage: Equatable {
-    let rows: [VoiceArchiveRow]
+    var rows: [VoiceArchiveRow]
     let hasOlder: Bool
     let hasNewer: Bool
     var query = ""
     var pinnedOnly = false
     var window: TimelineWindow = .latest
+
+    // Keep the focused native editor and any unsettled corrections mounted
+    // without stalling the rest of the results or duplicating a live row.
+    func retaining(_ retained: [VoiceArchiveRow]) -> [VoiceArchiveRow] {
+        var ids = Set(rows.map(\.id))
+        let missing = retained.filter { ids.insert($0.id).inserted }
+        guard !missing.isEmpty else { return rows }
+        var previous: TimelineParagraph?
+        return (rows + missing).sorted { $0.id > $1.id }.map { row in
+            defer { previous = row.paragraph }
+            return VoiceArchiveRow(paragraph: row.paragraph, document: row.document,
+                                   matchedHistoricalText: row.matchedHistoricalText, matchPosition: row.matchPosition,
+                                   after: previous)
+        }
+    }
 }
 
-/// Owned by the profile's module, not by the disposable list or detail view.
+/// Store only the visible range and bookmark when the reader goes away.
 /// No row contents, player or database handle survive a navigation change.
 struct VoiceArchiveLocation: Equatable {
     private struct Bookmark: Equatable {
         let window: TimelineWindow
         let anchor: Int64?
         let inset: CGFloat
+        let limit: Int
     }
     private var unfiltered: Bookmark?
     var pinnedOnly = false {
@@ -80,22 +96,45 @@ struct VoiceArchiveLocation: Equatable {
         self.inset = id == nil ? 0 : inset
     }
 
+    var includeHistory = false {
+        didSet { if oldValue != includeHistory && !query.isEmpty { move(to: .latest) } }
+    }
+    var findStep = 0
+
     var query = "" {
         didSet {
             guard oldValue != query else { return }
-            if oldValue.isEmpty { unfiltered = Bookmark(window: window, anchor: anchor, inset: inset) }
+            if oldValue.isEmpty { unfiltered = Bookmark(window: window, anchor: anchor, inset: inset, limit: limit) }
             move(to: .latest)
             if query.isEmpty, let saved = unfiltered {
                 window = saved.window
+                limit = saved.limit
                 remember(saved.anchor, inset: saved.inset)
                 unfiltered = nil
             }
         }
     }
     private(set) var window: TimelineWindow = .latest
+    private(set) var limit = 24
     mutating func move(to page: TimelineWindow) {
         window = page
+        limit = 24
         remember(nil, inset: 0)
+    }
+
+    // Sliding, overlapping windows cap native editors in long archives.
+    // Reuse the old top row and fractional offset through each shift.
+    mutating func extend(_ page: VoiceArchivePage, older: Bool) {
+        guard page.window == window, page.query == query, page.pinnedOnly == pinnedOnly,
+              older ? page.hasOlder : page.hasNewer, !page.rows.isEmpty else { return }
+        let offset = min(page.rows.count - 1, max(0, page.rows.count - 48))
+        if older {
+            let start = page.rows[offset].id
+            if offset != 0 || window != .latest { window = .ending(at: start) }
+        } else {
+            window = .starting(at: page.rows[page.rows.count - 1 - offset].id)
+        }
+        limit = min(72, page.rows.count + 24)
     }
 
     mutating func reconcile(_ page: VoiceArchivePage) {
@@ -123,9 +162,11 @@ struct VoiceArchiveCopy {
 }
 
 extension VoiceModule {
-    func archivePage(_ window: TimelineWindow, query: String, limit: Int = 24, pinnedOnly: Bool = false) async throws -> VoiceArchivePage {
+    func archivePage(_ window: TimelineWindow, query: String, limit: Int = 24,
+                     pinnedOnly: Bool = false, includeHistory: Bool = true) async throws -> VoiceArchivePage {
         try await withArchiveRead { store in
-            let page = try await store.naturalArchivePage(window, query: query, pinnedOnly: pinnedOnly, limit: limit)
+            let page = try await store.naturalArchivePage(window, query: query, pinnedOnly: pinnedOnly,
+                                                          limit: limit, includeHistory: includeHistory)
             var rows: [VoiceArchiveRow] = []
             for paragraph in page.paragraphs.reversed() {
                 try Task.checkCancellation()
@@ -153,6 +194,7 @@ extension VoiceModule {
                 } else { current = nil }
                 var match = current
                 if !query.isEmpty, current == nil {
+                    guard includeHistory else { continue }
                     match = try await store.archiveMatchPosition(paragraphID: paragraph.id, query: query)
                 }
                 rows.append(.init(paragraph: paragraph, document: document,
@@ -200,11 +242,37 @@ public struct VoiceArchiveSearch: View {
     public var body: some View {
         HStack(spacing: 10) {
             HStack(spacing: 7) {
-                LibrarySearchGlyph()
-                LibrarySearchField(text: $module.archiveLocation.query, prompt: "搜索语音",
-                                   identifier: "voice-archive-search")
+                Menu {
+                    Picker("搜索范围", selection: $module.archiveLocation.includeHistory) {
+                        Text("当前正文").tag(false)
+                        Text("含历史修订与草稿").tag(true)
+                    }.pickerStyle(.inline)
+                    if !module.archiveLocation.query.isEmpty {
+                        Divider()
+                        Button("上一处正文匹配") { module.archiveLocation.findStep &-= 1 }
+                        Button("下一处正文匹配") { module.archiveLocation.findStep &+= 1 }
+                    }
+                } label: {
+                    Image(systemName: module.archiveLocation.includeHistory ? "clock.arrow.circlepath" : "magnifyingglass")
+                        .foregroundStyle(module.archiveLocation.includeHistory ? Color.accentColor : Color.secondary)
+                }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .accessibilityLabel(module.archiveLocation.includeHistory ? "搜索范围，含历史修订与草稿" : "搜索范围，当前正文")
+                .accessibilityIdentifier("voice-archive-search-mode")
+                .help("选择搜索范围或定位匹配")
+                LibrarySearchField(text: $module.archiveLocation.query,
+                                   prompt: module.archiveLocation.includeHistory ? "搜索语音与历史" : "搜索语音",
+                                   identifier: "voice-archive-search", onSubmit: { module.archiveLocation.findStep &+= 1 })
                     .frame(minWidth: 0, maxWidth: .infinity)
                 if !module.archiveLocation.query.isEmpty {
+                    if !compact {
+                        Button { module.archiveLocation.findStep &-= 1 } label: {
+                            Image(systemName: "chevron.up").frame(width: 16, height: 22).contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityLabel("上一处正文匹配")
+                        Button { module.archiveLocation.findStep &+= 1 } label: {
+                            Image(systemName: "chevron.down").frame(width: 16, height: 22).contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityLabel("下一处正文匹配")
+                    }
                     Button { module.archiveLocation.query = "" } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.secondary)
@@ -283,11 +351,44 @@ struct VoiceArchiveRefresh {
     }
 }
 
+struct VoiceArchiveHit: Equatable {
+    let id: Int64
+    let range: NSRange
+
+    // Search only the text visible in the editor. A hit in a past revision
+    // cannot position the caret or take precedence over current writing.
+    static func next(in page: VoiceArchivePage, after previous: Self?, backwards: Bool) -> Self? {
+        guard !page.query.isEmpty else { return nil }
+        let rows = backwards ? Array(page.rows.reversed()) : page.rows
+        for row in rows where !row.matchedHistoricalText {
+            let text = row.document.text as NSString
+            var range = NSRange(location: 0, length: text.length)
+            if let previous {
+                if backwards ? row.id < previous.id : row.id > previous.id { continue }
+                if row.id == previous.id {
+                    if backwards { range.length = min(previous.range.location, text.length) }
+                    else {
+                        range.location = min(NSMaxRange(previous.range), text.length)
+                        range.length = text.length - range.location
+                    }
+                }
+            }
+            guard range.length > 0 else { continue }
+            let result = text.range(of: page.query, options: backwards ? [.caseInsensitive, .backwards] : .caseInsensitive, range: range)
+            if result.location != NSNotFound { return .init(id: row.id, range: result) }
+        }
+        return nil
+    }
+}
+
+
 private struct ArchiveRequest: Equatable {
     let window: TimelineWindow
     let revision: Int
     var query = ""
     var pinnedOnly = false
+    var includeHistory = false
+    var limit = 24
     var attempt = 0
 }
 
@@ -298,54 +399,86 @@ private struct VoiceArchiveBrowser: View {
     let inlineSearch: Bool
     private var query: String { module.archiveLocation.query }
     private var window: TimelineWindow { module.archiveLocation.window }
-    @ViewState private var editingID: Int64?
-    @ViewState private var deferredRefresh = false
+    @ViewState private var editing: VoiceArchiveRow?
+    @ViewState private var currentHit: VoiceArchiveHit?
+    @ViewState private var locateBackwards: Bool?
     @ViewState private var attempt = 0
     @ViewState private var page: VoiceArchivePage?
     @ViewState private var failed = false
     @ViewState private var refresh = VoiceArchiveRefresh()
     @ViewState private var debouncedQuery = ""
 
+    private var request: ArchiveRequest {
+        let location = module.archiveLocation
+        return .init(window: location.window, revision: refresh.trigger, query: location.query,
+                     pinnedOnly: location.pinnedOnly, includeHistory: location.includeHistory,
+                     limit: location.limit, attempt: attempt)
+    }
+
     var body: some View {
         list.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .scrollIndicators(.hidden)
         .onChange(of: query) { resetPage() }
-        .onChange(of: window) { resetPage() }
         .onChange(of: module.archiveLocation.pinnedOnly) { resetPage() }
-        .onChange(of: module.archiveRevision) {
-            if editingID == nil { refresh.changed(module.archiveRevision) }
-            else { deferredRefresh = true }
+        .onChange(of: module.archiveLocation.includeHistory) { if !query.isEmpty { resetPage() } }
+        .onChange(of: module.archiveLocation.findStep) { from, to in
+            guard let page, !query.isEmpty, query == page.query else { return }
+            locate(in: page, backwards: to < from)
         }
+        .onChange(of: module.archiveRevision) { refresh.changed(module.archiveRevision) }
         .onDisappear { module.stopArchivePlayback() }
-        .task(id: ArchiveRequest(window: window, revision: refresh.trigger, query: query, pinnedOnly: module.archiveLocation.pinnedOnly, attempt: attempt)) {
-            let ticket = refresh.begin()
-            let location = module.archiveLocation
-            var readRevision = module.archiveRevision
-            defer { refresh.finish(ticket, readRevision: readRevision, latestRevision: module.archiveRevision, cancelled: Task.isCancelled) }
-            do {
-                if location.query != debouncedQuery, !location.query.isEmpty { try await Task.sleep(for: .milliseconds(160)) }
-                try Task.checkCancellation()
-                guard refresh.owns(ticket), location.window == window, location.query == query,
-                      location.pinnedOnly == module.archiveLocation.pinnedOnly else { return }
-                debouncedQuery = location.query
-                readRevision = module.archiveRevision
-                let result = try await module.archivePage(location.window, query: location.query, pinnedOnly: location.pinnedOnly)
-                try Task.checkCancellation()
-                guard refresh.owns(ticket), location.window == window, location.query == query,
-                      location.pinnedOnly == module.archiveLocation.pinnedOnly else { return }
-                // An already running read must not remove the field editor
-                // when a saved correction no longer matches the search.
-                guard editingID == nil || page == nil else { deferredRefresh = true; return }
-                module.archiveLocation.reconcile(result)
-                if page != result { page = result }
-                failed = false
-            } catch is CancellationError {
-            } catch {
-                if !Task.isCancelled, refresh.owns(ticket), location.window == window, location.query == query,
-                   location.pinnedOnly == module.archiveLocation.pinnedOnly {
-                    if editingID != nil, page != nil { deferredRefresh = true }
-                    else { failed = true; page = nil }
-                }
+        .task(id: request) { await read(request) }
+    }
+
+    private func read(_ request: ArchiveRequest) async {
+        let ticket = refresh.begin()
+        var readRevision = module.archiveRevision
+        defer { refresh.finish(ticket, readRevision: readRevision, latestRevision: module.archiveRevision, cancelled: Task.isCancelled) }
+        do {
+            if request.query != debouncedQuery, !request.query.isEmpty { try await Task.sleep(for: .milliseconds(160)) }
+            try Task.checkCancellation()
+            guard refresh.owns(ticket), request == self.request else { return }
+            debouncedQuery = request.query
+            readRevision = module.archiveRevision
+            let result = try await module.archivePage(request.window, query: request.query, limit: request.limit,
+                                                      pinnedOnly: request.pinnedOnly, includeHistory: request.includeHistory)
+            try Task.checkCancellation()
+            guard refresh.owns(ticket), request == self.request else { return }
+            // The newest paragraph may arrive above an active editor even
+            // when the old top was at y=0. Preserve that exact reading point.
+            if editing != nil, module.archiveLocation.anchor == nil, let first = page?.rows.first,
+               first.id != result.rows.first?.id {
+                module.rememberArchivePosition(first.id, inset: 0)
+            }
+            if editing == nil || !result.rows.isEmpty { module.archiveLocation.reconcile(result) }
+            if page == nil {
+                currentHit = VoiceArchiveHit.next(in: result, after: nil, backwards: false)
+            }
+            if page != result { page = result }
+            failed = false
+            if let backwards = locateBackwards { locate(in: result, backwards: backwards) }
+        } catch is CancellationError {
+        } catch {
+            if !Task.isCancelled, refresh.owns(ticket), request == self.request { failed = true }
+        }
+    }
+
+    private func locate(in page: VoiceArchivePage, backwards: Bool) {
+        locateBackwards = nil
+        guard editing == nil else { return }
+        if let next = VoiceArchiveHit.next(in: page, after: currentHit, backwards: backwards) {
+            currentHit = next
+        } else if backwards ? page.hasNewer : page.hasOlder {
+            locateBackwards = backwards
+            module.archiveLocation.extend(page, older: !backwards)
+        } else {
+            // Wrap from the actual end, not from the end of a loaded batch.
+            if currentHit != nil && (backwards ? page.hasOlder : page.hasNewer) {
+                currentHit = nil
+                locateBackwards = backwards
+                module.archiveLocation.move(to: backwards ? .starting(at: 0) : .latest)
+            } else {
+                currentHit = VoiceArchiveHit.next(in: page, after: nil, backwards: backwards)
             }
         }
     }
@@ -353,21 +486,36 @@ private struct VoiceArchiveBrowser: View {
     private func resetPage() {
         page = nil
         failed = false
-        editingID = nil
-        deferredRefresh = false
+        editing = nil
+        currentHit = nil
+        locateBackwards = nil
     }
+
+    private var displayPage: VoiceArchivePage? {
+        let failures = module.failedArchiveEdits
+        guard page != nil || !failures.isEmpty else { return nil }
+        var result = page ?? .init(rows: [], hasOlder: false, hasNewer: false, query: query)
+        if editing != nil || !failures.isEmpty {
+            result.rows = result.retaining([editing].compactMap { $0 } + failures.map(\.sourceRow))
+        }
+        return result
+    }
+
 
     private var list: some View {
         VStack(alignment: .leading, spacing: 10) {
             if inlineSearch { VoiceArchiveSearch(module: module) }
-            if failed {
+            if failed && displayPage == nil {
                 ContentUnavailableView {
                     Label("无法读取语音仓库", systemImage: "externaldrive.badge.exclamationmark")
                 } actions: {
                     Button("重新读取") { failed = false; attempt += 1 }
                     if inlineSearch { Button("语音设置", action: openSettings) }
                 }
-            } else if let page {
+            } else if let page = displayPage {
+                if failed {
+                    Button("读取语音失败，重新读取") { failed = false; attempt &+= 1 }
+                }
                 if page.rows.isEmpty {
                     let favorites = module.archiveLocation.pinnedOnly
                     let emptyTitle = favorites ? "还没有收藏的语音" : "还没有语音记录"
@@ -380,8 +528,7 @@ private struct VoiceArchiveBrowser: View {
                         .accessibilityIdentifier("voice-archive-empty")
                 } else {
                     ScrollView {
-                        // A page has at most 24 rows. Resolve all variable-height
-                        // targets before restoring the bookmarked paragraph.
+                        // Resolve variable heights before restoring the reading point.
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(page.rows) { item in
                                 VStack(alignment: .leading, spacing: 0) {
@@ -389,12 +536,9 @@ private struct VoiceArchiveBrowser: View {
                                         VoiceDayHeading(title: title, id: item.id, first: page.rows.first?.id == item.id)
                                     }
                                     VoiceParagraphRow(module: module, item: item, pasteboard: pasteboard,
-                                                      query: page.query, first: item.id == page.rows.first?.id) { focused in
-                                        if focused { editingID = item.id }
-                                        else if editingID == item.id {
-                                            editingID = nil
-                                            if deferredRefresh { deferredRefresh = false; attempt &+= 1 }
-                                        }
+                                                      query: page.query, hit: currentHit?.id == item.id ? currentHit : nil) { focused in
+                                        if focused { editing = item }
+                                        else if editing?.id == item.id { editing = nil }
                                     }
                                 }
                                 .id(item.id)
@@ -405,25 +549,12 @@ private struct VoiceArchiveBrowser: View {
                             GeometryReader { geometry in
                                 VoiceListPosition(module: module, query: page.query, pinnedOnly: page.pinnedOnly,
                                     sourceWindow: page.window,
-                                    frames: rows.count == page.rows.count ? rows.mapValues { geometry[$0] } : [:])
+                                    frames: rows.count == page.rows.count ? rows.mapValues { geometry[$0] } : [:]) { older in
+                                        guard let source = self.page, locateBackwards == nil else { return }
+                                        module.archiveLocation.extend(source, older: older)
+                                    }
                                     .allowsHitTesting(false).accessibilityHidden(true)
                             }
-                        }
-                    }
-                    if page.hasOlder || page.hasNewer {
-                        HStack {
-                            Button("较新语音") {
-                                if let newest = page.rows.first {
-                                    self.page = nil
-                                    module.archiveLocation.move(to: .starting(at: newest.id + 1))
-                                }
-                            }.disabled(!page.hasNewer)
-                            Button("较早语音") {
-                                if let oldest = page.rows.last {
-                                    self.page = nil
-                                    module.archiveLocation.move(to: .ending(at: oldest.id - 1))
-                                }
-                            }.disabled(!page.hasOlder)
                         }
                     }
                 }
@@ -483,12 +614,13 @@ private struct VoiceParagraphRow: View {
     let item: VoiceArchiveRow
     let pasteboard: NSPasteboard
     let query: String
-    let first: Bool
+    let hit: VoiceArchiveHit?
     let focusChanged: (Bool) -> Void
 
     @ViewState private var buffer: VoiceArchiveBuffer
     @ViewState private var hovering = false
     @ViewState private var editing = false
+    @ViewState private var confirmedPin: Bool?
     @ViewState private var pinPending = false
     @ViewState private var pinFailed = false
     @ViewState private var showHistory = false
@@ -500,20 +632,20 @@ private struct VoiceParagraphRow: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @FocusState private var focusedAction: Action?
     private enum Action { case pin, copy, play, more }
-    private var pinned: Bool { item.paragraph.isPinned }
+    private var pinned: Bool { confirmedPin ?? item.paragraph.isPinned }
     private var pinLabel: String { pinned ? "取消收藏" : "收藏整段" }
     private var playing: Bool { module.archivePlaybackParagraph == item.id }
     private var revealed: Bool { hovering || editing || focusedAction != nil || voiceOver }
 
     init(module: VoiceModule, item: VoiceArchiveRow, pasteboard: NSPasteboard,
-         query: String, first: Bool, focusChanged: @escaping (Bool) -> Void) {
+         query: String, hit: VoiceArchiveHit?, focusChanged: @escaping (Bool) -> Void) {
         self.module = module
         self.item = item
         self.pasteboard = pasteboard
         self.query = query
-        self.first = first
+        self.hit = hit
         self.focusChanged = focusChanged
-        _buffer = ViewState(initialValue: module.archiveWrites[item.id] ?? VoiceArchiveBuffer(item))
+        _buffer = ViewState(initialValue: module.archiveWrites[item.id] ?? module.archiveEditingHistory.buffer(for: item))
     }
 
     private func togglePin() {
@@ -521,7 +653,7 @@ private struct VoiceParagraphRow: View {
         pinPending = true
         Task {
             defer { pinPending = false }
-            do { try await module.togglePin(item.id) }
+            do { confirmedPin = try await module.togglePin(item.id) }
             catch { pinFailed = true }
         }
     }
@@ -585,7 +717,7 @@ private struct VoiceParagraphRow: View {
                     .frame(width: 40, height: 30, alignment: .leading)
                     .accessibilityHidden(item.timeTitle == nil)
                 VoiceArchiveInlineEditor(module: module, row: item, buffer: buffer, query: query,
-                                         first: first, pasteboard: pasteboard) { active in
+                                         first: hit != nil, pasteboard: pasteboard) { active in
                     editing = active
                     focusChanged(active)
                 }
@@ -627,7 +759,13 @@ private struct VoiceParagraphRow: View {
             if playing, let issue = module.archivePlaybackIssue {
                 Text(issue).font(.caption).foregroundStyle(.secondary).padding(.leading, 46)
             }
-            if showHistory || item.matchedHistoricalText || item.document.text.isEmpty {
+            if item.matchedHistoricalText && !showHistory {
+                Button("匹配历史修订或草稿") { showHistory = true }
+                    .buttonStyle(.plain).font(.caption).foregroundStyle(.secondary)
+                    .padding(.leading, 46)
+                    .accessibilityIdentifier("voice-archive-show-match-" + String(item.id))
+            }
+            if showHistory || item.document.text.isEmpty {
                 fragments.padding(.leading, 46)
             }
         }
@@ -638,6 +776,17 @@ private struct VoiceParagraphRow: View {
         }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
+        .onChange(of: item.paragraph.isPinned) { confirmedPin = nil }
+        .task(id: hit) {
+            guard let hit else { return }
+            await Task.yield()
+            guard !Task.isCancelled, let view = buffer.editor, view.window != nil,
+                  module.focusedArchiveEditor == nil, !view.hasMarkedText(),
+                  NSMaxRange(hit.range) <= view.string.utf16.count,
+                  (view.string as NSString).substring(with: hit.range).caseInsensitiveCompare(query) == .orderedSame else { return }
+            view.scrollRangeToVisible(hit.range)
+            view.showFindIndicator(for: hit.range)
+        }
         .alert("收藏状态未能更新，请重试。", isPresented: $pinFailed) { Button("好") {} }
         .task(id: copyNotice) {
             guard copyNotice != nil else { return }
@@ -657,16 +806,13 @@ private struct VoiceParagraphRow: View {
 
     private var fragments: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if item.matchedHistoricalText {
-                Text("匹配历史修订或草稿").font(.caption).foregroundStyle(.secondary)
-            }
             ForEach(item.document.entries, id: \.id) { entry in
                 let matching = item.matchedHistoricalText && entry.position == item.matchPosition
-                if showHistory || matching || entry.value.recording.canRetryTranscription {
+                if showHistory || entry.value.recording.canRetryTranscription {
                     VoiceArchiveFragment(module: module, recording: entry.value.recording,
                         timestamp: item.detailTimestamp(entry.value.recording.createdAt, seconds: true,
                                                         offset: entry.value.groupUTCOffset),
-                        revealVersions: matching)
+                        revealVersions: matching && showHistory)
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("voice-archive-fragment-" + String(entry.position))
                 }
@@ -743,10 +889,12 @@ private struct VoiceListPosition: NSViewRepresentable {
     let pinnedOnly: Bool
     let sourceWindow: TimelineWindow
     let frames: [Int64: CGRect]
+    let extend: (Bool) -> Void
 
     func makeNSView(context: Context) -> Reader { Reader() }
     func updateNSView(_ reader: Reader, context: Context) {
         reader.module = module
+        reader.extend = extend
         if reader.query != query || reader.pinnedOnly != pinnedOnly ||
             reader.sourceWindow != sourceWindow || reader.frames != frames {
             reader.query = query
@@ -762,6 +910,8 @@ private struct VoiceListPosition: NSViewRepresentable {
         var query = ""
         var pinnedOnly = false
         var sourceWindow: TimelineWindow = .latest
+        var extend: ((Bool) -> Void)?
+        private var lastY: CGFloat = 0
         private var end: CGFloat = 0
         var frames: [Int64: CGRect] = [:] {
             // Reflow after a resize or an edit can move the target. Retain
@@ -813,7 +963,18 @@ private struct VoiceListPosition: NSViewRepresentable {
         // Once laid out, record the offset on the clip notification itself
         // so this last gesture wins over any queued layout read.
         @objc private func clipMoved() {
-            if restored { observePosition() } else { schedule() }
+            guard restored, !restoring, let clip else { schedule(); return }
+            let previous = lastY
+            observePosition()
+            // Only the user's direction can request a new batch. Restoring
+            // the old top row after a prepend must not load the opposite end.
+            let older = lastY > previous
+            let threshold = min(240, clip.bounds.height / 2)
+            guard older ? lastY + clip.bounds.height > end - threshold : (lastY < previous && lastY < threshold) else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, restored, window != nil else { return }
+                extend?(older)
+            }
         }
 
         @objc func schedule() {
@@ -850,7 +1011,8 @@ private struct VoiceListPosition: NSViewRepresentable {
             }
             let y = max(0, scroll.documentVisibleRect.minY)
             guard let row = frames.first(where: { $0.value.minY <= y && y < $0.value.maxY }) else { return }
-            let id = y > 0 ? row.key : nil
+            lastY = y
+            let id = (y > 0 || sourceWindow != .latest) ? row.key : nil
             let inset = max(0, y - row.value.minY)
             if module.archiveLocation.anchor != id || module.archiveLocation.inset != inset {
                 module.rememberArchivePosition(id, inset: inset)
