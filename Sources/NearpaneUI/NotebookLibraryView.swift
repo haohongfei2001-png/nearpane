@@ -39,6 +39,7 @@ struct NotebookLibraryView: View {
     @ViewState private var taskFilter = TaskFilter.all
     @ViewState private var taskScrollID: UUID?
     @ViewState private var taskViewportRevision: UInt64 = 0
+    @ViewState private var taskFindRequest: NotebookTextEditor.TaskFindRequest?
     @ViewState private var addedTaskID: UUID?
     @ViewState private var editingTaskID: UUID?
     @ViewState private var newTaskID: UUID?
@@ -272,20 +273,8 @@ struct NotebookLibraryView: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .accessibilityIdentifier("notebook-search-no-match")
             } else {
-                HStack(spacing: 12) {
-                    Text("\(selectedMatchIndex + 1) / \(matchingRanges.count)")
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("notebook-search-count")
-                    NativeActionButton(symbol: "chevron.up", label: "上一个匹配",
-                        identifier: "notebook-search-previous", symbolSize: 13) {
-                        selectSearchMatch(step: -1)
-                    }
-                    .frame(width: 24, height: 24)
-                    NativeActionButton(symbol: "chevron.down", label: "下一个匹配",
-                        identifier: "notebook-search-next", symbolSize: 13) {
-                        selectSearchMatch(step: 1)
-                    }
-                    .frame(width: 24, height: 24)
+                searchControls(prefix: "notebook", index: selectedMatchIndex, count: matchingRanges.count) {
+                    _ = selectSearchMatch(step: $0)
                 }
             }
         }
@@ -376,12 +365,59 @@ struct NotebookLibraryView: View {
         return true
     }
 
+    private func searchControls(prefix: String, index: Int, count: Int,
+                                move: @escaping (Int) -> Void) -> some View {
+        HStack(spacing: 12) {
+            Text("\(index + 1) / \(count)")
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .accessibilityIdentifier("\(prefix)-search-count")
+            NativeActionButton(symbol: "chevron.up", label: "上一个匹配",
+                identifier: "\(prefix)-search-previous", symbolSize: 13) {
+                move(-1)
+            }
+            .frame(width: 24, height: 24)
+            NativeActionButton(symbol: "chevron.down", label: "下一个匹配",
+                identifier: "\(prefix)-search-next", symbolSize: 13) {
+                move(1)
+            }
+            .frame(width: 24, height: 24)
+        }
+    }
+
+    private struct TaskMatches {
+        var ranges = [UUID: [NSRange]]()
+        var hits = [(id: UUID, range: NSRange)]()
+
+        func hit(at index: Int) -> (id: UUID, range: NSRange)? {
+            hits.isEmpty ? nil : hits[min(max(0, index), hits.count - 1)]
+        }
+    }
+
+    private func taskMatches(_ term: String) -> TaskMatches {
+        var result = TaskMatches()
+        guard !term.isEmpty else { return result }
+        for task in notebook.currentTasks + notebook.completedTasks where taskFilter.includes(task) {
+            guard let ranges = NotebookTextSearch.ranges(in: task.body, query: term), !ranges.isEmpty else { continue }
+            result.ranges[task.id] = ranges
+            result.hits.append(contentsOf: ranges.map { (task.id, $0) })
+        }
+        return result
+    }
+
+    private func selectTaskMatch(_ result: TaskMatches, step: Int) {
+        let count = result.hits.count
+        selectedMatchIndex = count == 0 || step == 0 ? 0 : (min(selectedMatchIndex, count - 1) + step + count) % count
+        let hit = result.hit(at: selectedMatchIndex)
+        taskScrollID = hit?.id
+        taskFindRequest = hit.map { NotebookTextEditor.TaskFindRequest(id: $0.id, range: $0.range) }
+    }
+
     private var matchesTaskFilter: (SidebarNotebook.Record) -> Bool {
         // Keep the field and its bookmark verbatim. A pasted trailing space
         // or a whitespace-only query must not hide the user's tasks.
         let term = NotebookTextSearch.normalizedQuery(query)
         let filter = taskFilter
-        return { filter.includes($0) && (term.isEmpty || $0.body.localizedStandardContains(term)) }
+        return { filter.includes($0) && (term.isEmpty || NotebookTextSearch.ranges(in: $0.body, query: term)?.isEmpty == false) }
     }
 
     // Only an edit from the native field starts a new search. Restoring a
@@ -395,12 +431,12 @@ struct NotebookLibraryView: View {
         targetBlockID = nil
         if previous.isEmpty { unfilteredTask = taskScrollID }
         if next.isEmpty {
+            selectedMatchIndex = 0
+            taskFindRequest = nil
             taskScrollID = nil
             if unfilteredTask == nil { taskViewportRevision &+= 1 }
         } else {
-            let matches = matchesTaskFilter
-            taskScrollID = notebook.currentTasks.first(where: matches)?.id
-                ?? notebook.completedTasks.first(where: matches)?.id
+            selectTaskMatch(taskMatches(next), step: 0)
         }
     }
 
@@ -415,7 +451,10 @@ struct NotebookLibraryView: View {
     }
 
     private var tasks: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let term = NotebookTextSearch.normalizedQuery(query)
+        let results = taskMatches(term)
+        let active = results.hit(at: selectedMatchIndex)
+        return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
                 Text("待办").font(.system(size: 23, weight: .semibold)).accessibilityAddTraits(.isHeader)
                 Text("\(notebook.currentTasks.count) 项未完成").font(.system(size: 12)).fixedSize().monospacedDigit()
@@ -424,7 +463,9 @@ struct NotebookLibraryView: View {
                 HStack(spacing: 7) {
                     LibrarySearchGlyph()
                     LibrarySearchField(text: Binding(get: { query }, set: { editTaskQuery($0) }),
-                                       prompt: "搜索待办", identifier: "tasks-search")
+                                       prompt: "搜索待办", identifier: "tasks-search") {
+                        selectTaskMatch(results, step: 1)
+                    }
                     if !query.isEmpty {
                         Button { editTaskQuery("") } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
@@ -459,7 +500,7 @@ struct NotebookLibraryView: View {
                     filteredAdditionID = nil
                     unfilteredTask = nil
                     taskViewportRevision &+= 1
-                    taskScrollID = nil
+                    selectTaskMatch(taskMatches(term), step: 0)
                     targetBlockID = nil
                 })) {
                     ForEach(TaskFilter.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -468,6 +509,10 @@ struct NotebookLibraryView: View {
                 .accessibilityLabel("待办状态")
                 .accessibilityIdentifier("tasks-status-filter")
                 Spacer(minLength: 0)
+                if active != nil && filteredAdditionID == nil && notebook.issue == nil {
+                    searchControls(prefix: "tasks", index: min(selectedMatchIndex, results.hits.count - 1),
+                                   count: results.hits.count) { selectTaskMatch(results, step: $0) }
+                }
                 if let id = filteredAdditionID, let task = notebook.record(id),
                    !matchesTaskFilter(task), notebook.issue == nil {
                     Text("已添加，不在当前结果中").font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -495,13 +540,13 @@ struct NotebookLibraryView: View {
             GeometryReader { geometry in
                 ScrollViewReader { proxy in
                     ScrollView {
-                        let matches = matchesTaskFilter
                         let visible = (notebook.currentTasks + notebook.completedTasks).filter {
-                            editingTaskID == $0.id || addedTaskID == $0.id || matches($0)
+                            editingTaskID == $0.id || addedTaskID == $0.id ||
+                                (term.isEmpty ? taskFilter.includes($0) : results.ranges[$0.id] != nil)
                         }
                         LazyVStack(alignment: .leading, spacing: 4) {
                             if visible.isEmpty {
-                                Text(query.isEmpty ? (taskFilter == .completed ? "还没有已完成的待办" : "没有待办") : "没有匹配的待办")
+                                Text(term.isEmpty ? (taskFilter == .completed ? "还没有已完成的待办" : "没有待办") : "没有匹配的待办")
                                     .foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 48)
                             }
                             ForEach(visible) { task in
@@ -517,6 +562,9 @@ struct NotebookLibraryView: View {
                                         if editing { editingTaskID = task.id }
                                         else { finishTask(task.id) }
                                     },
+                                    searchHighlights: results.ranges[task.id] ?? [],
+                                    activeHighlight: active?.id == task.id ? active?.range : nil,
+                                    findRequest: taskFindRequest?.id == task.id ? taskFindRequest : nil,
                                     editorSession: (navigation?.taskBoardSession ?? localTaskSession).editor(for: task.id))
                                 .id(task.id)
                             }

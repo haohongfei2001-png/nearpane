@@ -224,6 +224,16 @@ struct NotebookTextEditor: NSViewRepresentable {
     var showsWritingDate = false
     var position: Position? = nil
     var session: Session? = nil
+    // The outer list may recycle a row. A search action should scroll it only once.
+    final class TaskFindRequest {
+        let id: UUID
+        let range: NSRange
+        var consumed = false
+        init(id: UUID, range: NSRange) { self.id = id; self.range = range }
+    }
+    var taskHighlights: [NSRange] = []
+    var activeTaskHighlight: NSRange?
+    var taskFindRequest: TaskFindRequest?
     var documentHistory: NotebookDocumentHistory? = nil
     var scrollRequest: UInt64 = 0
     var scrollRange: NSRange? = nil
@@ -357,6 +367,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         if let native = editor as? TextView, !editor.hasMarkedText() { native.dateMarkers = dateMarkers }
         (scroll as? PaperScrollView)?.writingPage?.documentUpdated()
         context.coordinator.scheduleDocumentNavigation(in: editor)
+        context.coordinator.updateTaskHighlights(in: editor, force: replacedText)
         if focusRequest != context.coordinator.lastFocusRequest {
             context.coordinator.lastFocusRequest = focusRequest
             (editor as? TextView)?.requestFocusWhenAttached(focusRequest > 0)
@@ -1328,6 +1339,45 @@ struct NotebookTextEditor: NSViewRepresentable {
         private var appliedLineSpacing: CGFloat?
         private var appliedForeground: NSColor?
         init(_ parent: NotebookTextEditor) { self.parent = parent }
+
+        private var highlightedRanges: [NSRange] = []
+        private var highlightedMatch: NSRange?
+
+        func updateTaskHighlights(in editor: NSTextView, force: Bool) {
+            guard !editor.hasMarkedText(), !parent.taskHighlights.isEmpty || !highlightedRanges.isEmpty,
+                  let layout = editor.layoutManager else { return }
+            if force || highlightedRanges != parent.taskHighlights || highlightedMatch != parent.activeTaskHighlight {
+                let length = editor.string.utf16.count
+                layout.removeTemporaryAttribute(.backgroundColor, forCharacterRange: NSRange(location: 0, length: length))
+                highlightedRanges = parent.taskHighlights
+                highlightedMatch = parent.activeTaskHighlight
+                for range in highlightedRanges where NSMaxRange(range) <= length {
+                    let color = NSColor.findHighlightColor.withAlphaComponent(range == highlightedMatch ? 0.75 : 0.28)
+                    layout.addTemporaryAttribute(.backgroundColor, value: color, forCharacterRange: range)
+                }
+            }
+
+            guard let request = parent.taskFindRequest, !request.consumed else { return }
+            DispatchQueue.main.async { [weak self, weak editor] in
+                guard let self, let editor, editor.delegate === self, editor.window != nil,
+                      self.parent.taskFindRequest === request, !request.consumed,
+                      !editor.hasMarkedText(), let container = editor.textContainer,
+                      let manager = editor.layoutManager else { return }
+                request.consumed = true
+                guard request.range == self.parent.activeTaskHighlight,
+                      self.parent.revision == self.parent.liveTaskRevision?(),
+                      NSMaxRange(request.range) <= editor.string.utf16.count else { return }
+                // Search never changes the caret, undo grouping or the first responder.
+                editor.scrollRangeToVisible(request.range)
+                guard let outer = editor.enclosingScrollView?.enclosingScrollView,
+                      let document = outer.documentView else { return }
+                let glyphs = manager.glyphRange(forCharacterRange: request.range, actualCharacterRange: nil)
+                let origin = editor.textContainerOrigin
+                let rect = manager.boundingRect(forGlyphRange: glyphs, in: container)
+                    .offsetBy(dx: origin.x, dy: origin.y)
+                document.scrollToVisible(editor.convert(rect, to: document).insetBy(dx: 0, dy: -12))
+            }
+        }
 
         func scheduleDocumentNavigation(in editor: NSTextView) {
             let request = parent.scrollRequest
