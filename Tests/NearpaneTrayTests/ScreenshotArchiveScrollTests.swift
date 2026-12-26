@@ -237,14 +237,22 @@ struct ScreenshotArchiveScrollTests {
             "path=\(path), rows=\(module.warehouseRows.map { ($0.id, $0.visibilityRevision) }), retry=\(present(notice)), selected=\(navigation.selection.ids), issue=\(String(describing: module.issue))"
         }
         func pressOnce(_ id: String) async throws {
-            try await until(id, diagnostics: diagnostics) { present(id) }
-            let control = try #require(node(id, in: window))
+            // A remounted archive deliberately exposes disabled controls
+            // before its query is current. Require the actual action to become
+            // available, then press that exact element once, without retries.
+            var ready: NSObject?
+            try await until("enabled " + id, diagnostics: diagnostics) {
+                guard let action = self.node(id, in: window), self.isAXEnabled(action) != false else { return false }
+                ready = action
+                return true
+            }
+            let control = try #require(ready)
             if id == batch || id == detail {
                 let role = property(control, "accessibilityRole") as? String ?? legacyProperty(control, "AXRole") as? String
                 try #require(role == NSAccessibility.Role.button.rawValue)
             }
             // Only the fixture's accessibility object receives this action.
-            try #require(press(control))
+            try #require(press(control), "one press of \(id) in \(path)")
             if id == batch || id == detail {
                 let confirm = "screenshot-delete-confirm"
                 try await until("review before removal", diagnostics: diagnostics) { present(confirm) }
