@@ -70,7 +70,7 @@ exports.voiceAllowed = (page, permission, details, checkOrigin) => {
   try {
     const source = new URL(page)
     if (!exports.trusted(page) || !['chatgpt.com', 'www.chatgpt.com'].includes(source.hostname) ||
-        exports.loginInfo(source)) return false
+        !(source.pathname === '/dots' || source.pathname.startsWith('/dots/')) || exports.loginInfo(source)) return false
     const same = input => exports.trusted(input) && new URL(input).origin === source.origin &&
       !exports.loginInfo(new URL(input))
     if (details.embeddingOrigin && !same(details.embeddingOrigin)) return false
@@ -200,6 +200,13 @@ exports.boardStyle = (url, home) => {
         display: flex !important; flex-direction: column !important; max-block-size: 100dvh !important
       }
       main > [role="log"] { flex: 1 1 auto !important; overscroll-behavior: contain }
+      main :is([role="log"], .messages-scroll) :is(pre, table) {
+        max-inline-size: 100% !important; overflow-x: auto !important
+      }
+      main :is([role="log"], .messages-scroll) :is(img, video) {
+        max-inline-size: 100% !important; object-fit: contain
+      }
+      main :is([role="log"], .messages-scroll) :is(p, a) { overflow-wrap: anywhere }
       main :is(form, footer):has(:is(textarea, [contenteditable="true"])) {
         padding-inline: 6px !important; margin-inline: 0 !important; flex-shrink: 0 !important
       }
@@ -301,4 +308,45 @@ exports.boardStyle = (url, home) => {
       }
     }
   `
+}
+
+// CSS belongs to the current document and route, including client-side
+// navigation. Serialise asynchronous inserts and removals so a late result
+// cannot style the next page or accumulate duplicate style sheets.
+exports.boardStyleSync = (wc, styleFor) => {
+  let desired = '', applied = '', key, revision = 0, scheduled = false
+  let pending = Promise.resolve()
+  const remove = async value => {
+    if (!value || wc.isDestroyed()) return true
+    try { await wc.removeInsertedCSS(value); return true } catch { return false }
+  }
+  return (url, { newDocument = false, suspended = false } = {}) => {
+    let css = ''
+    if (!suspended) {
+      try { css = styleFor(new URL(url)) } catch { /* Preserve the official page. */ }
+    }
+    if (newDocument) { key = undefined; applied = '' }
+    if (!newDocument && desired === css && (scheduled || applied === css)) return pending
+    desired = css
+    const stamp = ++revision
+    scheduled = true
+    pending = pending.catch(() => {}).then(async () => {
+      if (stamp !== revision || wc.isDestroyed()) return
+      if (key && applied !== css) {
+        const old = key
+        if (!await remove(old)) return
+        if (key === old) { key = undefined; applied = '' }
+      }
+      if (stamp !== revision || wc.isDestroyed() || !css || key) return
+      let inserted
+      try { inserted = await wc.insertCSS(css, { cssOrigin: 'user' }) } catch { return }
+      if (stamp !== revision || wc.isDestroyed()) {
+        await remove(inserted)
+        return
+      }
+      key = inserted
+      applied = css
+    }).finally(() => { if (stamp === revision) scheduled = false })
+    return pending
+  }
 }

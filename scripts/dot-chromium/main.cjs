@@ -2,7 +2,7 @@
 const { app, dialog, systemPreferences, BaseWindow, Menu, powerMonitor, screen, session, WebContentsView, ipcMain } = require('electron')
 const path = require('node:path')
 const readline = require('node:readline')
-const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, boardStyle, canDownload, voiceAllowed, conversationReturnURL, onboardingObservation } = require('./policy.cjs')
+const { trusted, loginInfo, loginBounds, limitPasskeys, fitFrame, boardStyle, boardStyleSync, canDownload, voiceAllowed, conversationReturnURL, onboardingObservation } = require('./policy.cjs')
 
 const inBoard = process.argv.includes('--nearpane-board')
 // Match the native host's smallest complete rail stop, minus the surface insets.
@@ -76,7 +76,7 @@ const active = () => popup || root
 
 let voiceEpoch = 0, micAllowed = false, asking = false
 const interruptions = new Set()
-let pendingShow, returnConversation
+let pendingShow, returnConversation, voiceRestartNotice = false
 // The native show/hide notifications are asynchronous observations, not
 // ordered host commands. Keep one applied concealment per visible interval.
 let visibilityConcealed = false, visibilityCheckPending = false
@@ -97,7 +97,7 @@ function isActivePage(wc) {
     page.webContents === wc && !wc.isDestroyed() && panel.isVisible()
 }
 function isActiveChat(wc) {
-  return root && active() === root && !root.login && isActivePage(wc)
+  return root && active() === root && !root.login && !root.onboarding && !root.navigating && isActivePage(wc)
 }
 async function approveVoice() {
   const answer = await dialog.showMessageBox(panel, {
@@ -181,6 +181,7 @@ function concealed(hiding = false) {
   releaseControls()
   const previous = root
   returnConversation = previous.resumeURL || home
+  voiceRestartNotice = !!previous.draftAtRisk
   root = undefined
   previous.clearDelay()
   panel.contentView.removeChildView(previous)
@@ -381,6 +382,10 @@ function compactBar(page) {
   return !popup && !page.login && !page.hint && !page.stalled && !page.slow &&
     (message === '附件已保存' || (!message && micAllowed))
 }
+function setViewFrame(view, frame) {
+  const current = view.getBounds?.()
+  if (!current || Object.keys(frame).some(key => current[key] !== frame[key])) view.setBounds(frame)
+}
 function layout() {
   if (quitting || !root) return
   const page = active()
@@ -398,10 +403,10 @@ function layout() {
     if (needed) {
       clearTimeout(retire)
       retire = undefined
-      controls.setBounds({ x: 0, y: 0, width, height: page.painted ? top : height })
+      setViewFrame(controls, { x: 0, y: 0, width, height: page.painted ? top : height })
     } else scheduleControlsRelease()
   }
-  page.setBounds({ x: 0, y: top, width, height: Math.max(1, height - top) })
+  setViewFrame(page, { x: 0, y: top, width, height: Math.max(1, height - top) })
   if (inBoard && !page.webContents.isDestroyed()) {
     // A previously persisted per-origin zoom must not shrink the new board.
     if (page.webContents.getZoomFactor() !== 1) page.webContents.setZoomFactor(1)
@@ -414,8 +419,8 @@ function render() {
   const provider = inBoard && page.login ? [page.host, page.hint].filter(Boolean).join(' · ') : page.hint
   // A microphone grant outlives a call. It is not a recording indicator.
   const notice = message || page.stalled || page.slow || provider || (micAllowed ? '本页可用麦克风' : '')
-  const label = message ? '知道了' : micAllowed ? '撤销并重载' : popup ? '返回' : page.paintingError ? '重新打开' : page.hint || page.stalled ? '重新开始' :
-    page.slow && page.resumeURL ? '重新载入' : notice ? '返回 dot' : ''
+  const label = message ? '知道了' : micAllowed ? '撤销并重载' : popup ? '返回' : page.paintingError ? '重新打开' :
+    (page.stalled || page.slow) && page.resumeURL ? '重新载入' : page.hint || page.stalled ? '重新开始' : notice ? '返回 dot' : ''
   panel.setTitle(page.host ? 'dot · ' + page.host : 'Nearpane · dot')
   const action = message ? 'dismiss' : micAllowed ? 'revoke' : 'back'
   const loading = !page.painted && !page.paintingError
@@ -464,22 +469,23 @@ function loadHome(destination = home) {
   root.webContents.loadURL(destination).catch(() => {})
 }
 let recovering = false
-async function recoverPage(returnHome = false) {
+async function recoverPage(returnHome = false, back = false) {
   if (!root || popup || recovering || quitting || interruptions.size || !panel.isVisible()) return
   const page = root
   const route = page.resumeURL
   const destination = returnHome ? home : route || home
+  if (back && !page.webContents.navigationHistory?.canGoBack()) return
   // A route is an allowed reload destination, not evidence about unsent
   // edits. The visible document can contain a draft even with no safe URL.
-  if (page.painted && !page.login && !page.paintingError) {
+  if (page.draftAtRisk || (page.painted && !page.login && !page.paintingError)) {
     const revision = actionRevision, document = editRevision
     const permission = voiceEpoch, allowed = micAllowed
     recovering = true
     let answer
     try {
       answer = await dialog.showMessageBox(panel, {
-        type: 'warning', buttons: ['重新载入', '取消'], defaultId: 1, cancelId: 1,
-        message: returnHome || !route ? '返回 dot 首页？' : '重新载入此对话？',
+        type: 'warning', buttons: [back ? '返回' : '重新载入', '取消'], defaultId: 1, cancelId: 1,
+        message: back ? '返回上一页？' : returnHome || !route ? '返回 dot 首页？' : '重新载入此对话？',
         detail: '未发送的文字和附件可能丢失。可以先取消，等待页面恢复后复制文字并保留附件原件。'
       })
     } catch { return } finally { recovering = false }
@@ -488,9 +494,11 @@ async function recoverPage(returnHome = false) {
         permission !== voiceEpoch || allowed !== micAllowed) return
     // Only status-bar actions belong to the notice that offered them.
     // A download banner expiring does not invalidate a separate menu click.
-    if (!returnHome && ((!page.stalled && !page.slow) || revision !== actionRevision)) return
+    if (!returnHome && !back && ((!page.stalled && !page.slow && !page.paintingError) || revision !== actionRevision)) return
   }
-  loadHome(destination)
+  if (back) {
+    if (page.webContents.navigationHistory?.canGoBack()) page.webContents.navigationHistory.goBack()
+  } else loadHome(destination)
 }
 const downloadInterrupted = '附件下载中断，请重新下载。'
 function watchDownload(item, wc) {
@@ -611,6 +619,8 @@ function createPage(options = {}, child = false) {
   wc.setAudioMuted(!!interruptions.size || !panel.isVisible())
   if (wc.session !== store) throw new Error('Unexpected dot website partition')
   page.painted = false
+  page.navigating = true
+  page.draftAtRisk = false
   page.downloads = {}
   page.login = null
   page.hint = page.slow = page.host = page.stalled = ''
@@ -631,6 +641,11 @@ function createPage(options = {}, child = false) {
     page.slow = ''
   }
   page.clearDelay = clearDelay
+  const syncStyle = boardStyleSync(wc, url => boardStyle(url, new URL(home)))
+  function updateStyle(newDocument = false) {
+    if (!inBoard || child || wc.isDestroyed()) return
+    void syncStyle(wc.getURL(), { newDocument, suspended: !!(page.login || page.onboarding) })
+  }
   // Consent can appear asynchronously on the regular board URL. Only a
   // layout bit crosses this isolated world. Never read messages or choose consent.
   let documentID = 0
@@ -645,12 +660,14 @@ function createPage(options = {}, child = false) {
       } catch { return }
       if (id !== documentID || wc.isDestroyed() || typeof next !== 'boolean' || next === previous) return
       page.onboarding = next
+      updateStyle()
       if (page === active()) render()
     }
   }
   function started() {
     ++documentID
     editRevision++
+    page.navigating = true
     if (page === root) voiceEpoch++
     clearDelay()
     if (page.paintingError) {
@@ -686,6 +703,8 @@ function createPage(options = {}, child = false) {
       page.resumeURL = conversationReturnURL(url, home)
       const wasLogin = page.login
       page.login = loginInfo(u)
+      if (!sameDocument) page.draftAtRisk = false
+      else updateStyle()
       if (!sameDocument || page.login) page.downloads = {}
       if (!page.login && u.origin === new URL(home).origin &&
           (wasLogin || (!sameDocument && page === root))) checkpoint()
@@ -699,7 +718,17 @@ function createPage(options = {}, child = false) {
   function failed(lost = false) {
     ++documentID
     page.onboarding = false
+    page.navigating = false
     clearDelay()
+    // A failed provisional navigation may leave the previous interactive
+    // document intact. Keep it visible and require confirmation before
+    // another attempt. Only a destroyed renderer proves the old DOM is gone.
+    if (!lost && page.draftAtRisk && page.painted) {
+      page.stalled = '未能载入，请等待或重试。'
+      if (page === active()) render()
+      return
+    }
+    if (lost) page.draftAtRisk = false
     page.downloads = {}
     if (page === popup) resumeOpener(false)
     page.painted = false
@@ -716,7 +745,16 @@ function createPage(options = {}, child = false) {
     clearDelay()
     if (page.paintingError || quitting || wc.isDestroyed()) return
     page.painted = true
-    if (page === active()) { render(); focusPage() }
+    page.navigating = false
+    if (!child && !page.login && !page.onboarding && conversationReturnURL(wc.getURL(), home))
+      page.draftAtRisk = true
+    if (page === active()) {
+      if (!child && voiceRestartNotice && page.draftAtRisk && !page.login && !page.onboarding) {
+        voiceRestartNotice = false
+        notify('已停止收音。原页未发送的内容可能未保留。')
+      } else render()
+      focusPage()
+    }
   }
   wc.on('dom-ready', () => {
     if (page.paintingError || (child && !trusted(wc.getURL()))) return
@@ -725,16 +763,16 @@ function createPage(options = {}, child = false) {
       if (!trusted(wc.getURL()) || new URL(wc.getURL()).origin !== new URL(home).origin) page.onboarding = false
       void observeOnboarding(++documentID)
     }
-    if (inBoard && !child && !page.login && trusted(wc.getURL())) {
-      const css = boardStyle(new URL(wc.getURL()), new URL(home))
-      if (css) wc.insertCSS(css, { cssOrigin: 'user' }).catch(() => {})
-    }
+    updateStyle(true)
     // Let eagerly loaded artwork finish before showing an auth document.
     // Never hold an interactive form indefinitely for a slow asset.
     if (page.login && wc.isLoading()) page.reveal = setTimeout(reveal, 150)
     else reveal()
   })
   wc.on('did-finish-load', () => { if (page.reveal) reveal() })
+  wc.on('did-stop-loading', () => {
+    if (page.painted && !wc.isDestroyed() && !wc.isLoadingMainFrame()) page.navigating = false
+  })
   wc.on('did-fail-load', (_, code, __, ___, main) => { if (main && code !== -3) failed() })
   // This lives in the local shell, separate from the provider renderer.
   // Recovery is explicit. Never retry a credential submission or auto-click.
@@ -903,8 +941,10 @@ app.whenReady().then(() => {
       { label: '后退', click() {
         if (!active()) return
         const h = active().webContents.navigationHistory
-        if (h.canGoBack()) h.goBack()
-        else if (popup) dismissChild(popup)
+        if (popup) {
+          if (h.canGoBack()) h.goBack()
+          else dismissChild(popup)
+        } else if (h.canGoBack()) void recoverPage(false, true)
       } },
       { label: '切换宽度', visible: !inBoard, click() {
         const b = panel.getBounds(), s = screen.getDisplayMatching(b).workArea

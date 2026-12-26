@@ -531,6 +531,15 @@ async function requestSystemAudio() { return true }
       await check(compactReturned, 'guest layout leaked after text-only login return')
       await wc.executeJavaScript("document.querySelector('header').remove()")
       console.log('PASS login without a provider redirect and return')
+      await wc.executeJavaScript("document.body.insertAdjacentHTML('afterbegin','<main id=fixture-style-probe style=background-color:red></main>')")
+      const backgroundIs = color => wc.executeJavaScript("getComputedStyle(document.getElementById('fixture-style-probe')).backgroundColor").then(value => value === color)
+      await check(() => backgroundIs('rgba(0, 0, 0, 0)'), 'compact style not installed')
+      await wc.executeJavaScript("history.replaceState(null,'','/settings')")
+      await check(() => backgroundIs('rgb(255, 0, 0)'), 'compact style leaked into another route')
+      await wc.executeJavaScript("history.replaceState(null,'','/dots/slow')")
+      await check(() => backgroundIs('rgba(0, 0, 0, 0)'), 'compact style not restored')
+      await wc.executeJavaScript("document.getElementById('fixture-style-probe').remove()")
+      console.log('PASS compact style removed and restored during real Chromium same-document navigation')
       const usable = await wc.executeJavaScript(`(() => {
         const main = document.createElement('main')
         main.style.cssText = 'position:fixed;inset:0;background:white;z-index:999'
@@ -761,6 +770,14 @@ async function requestSystemAudio() { return true }
       await ui("document.getElementById('return').click()")
       await check(() => !controls, 'idle controls retained after dismiss', 3500)
       const renderer = wc.getOSProcessId()
+
+      // Inject only the provisional-failure event, not a forced new navigation.
+      // This proves the live DOM is retained when Chromium reports a failure.
+      wc.emit('did-fail-load', {}, -105, '', base+'/dots/failure', true)
+      if (!root.painted || !root.draftAtRisk || !root.stalled || !await sameDraft())
+        throw Error('provisional network failure hid the old draft')
+      wc.emit('responsive')
+      console.log('PASS provisional failure preserves old document, input and attached file')
       metrics('visible-draft')
       await hideBoard('draft collapse')
       await check(() => wc.executeJavaScript('document.hidden'), 'page not backgrounded')
