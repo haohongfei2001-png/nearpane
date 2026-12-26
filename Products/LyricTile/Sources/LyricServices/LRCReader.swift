@@ -20,7 +20,10 @@ enum LRCReader {
         var cueBudget = 0
         var timing = LyricDomain.SourceTiming(sourceAdvanceMS: 0, interpretation: .absent, rawOffset: nil)
         for (rowNumber, row) in rows.enumerated() {
-            var remaining = row[...]
+            // Ignore indentation before control tags only. Spaces following
+            // a timestamp are content and contribute to token offsets.
+            let line = row.drop(while: { $0 == " " || $0 == "\t" })
+            var remaining = line
             var timestamps: [Int64] = []
             while remaining.first == "[", let close = remaining.firstIndex(of: "]") {
                 let tag = String(remaining[remaining.index(after: remaining.startIndex)..<close])
@@ -31,8 +34,10 @@ enum LRCReader {
                 remaining = remaining[remaining.index(after: close)...]
             }
             if timestamps.isEmpty {
-                if row.lowercased().hasPrefix("[offset:"), row.hasSuffix("]") {
-                    let raw = String(row.dropFirst(8).dropLast()).trimmingCharacters(in: .whitespaces)
+                if line.prefix(8).lowercased() == "[offset:",
+                   let close = line.lastIndex(of: "]"),
+                   line[line.index(after: close)...].allSatisfy({ $0 == " " || $0 == "\t" }) {
+                    let raw = String(line[..<close].dropFirst(8)).trimmingCharacters(in: .whitespaces)
                     guard let value = Int64(raw) else {
                         throw LyricDomain.SourceFailure.malformedDocument(.invalidOffset(line: rowNumber + 1))
                     }
