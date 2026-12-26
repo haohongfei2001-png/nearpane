@@ -114,6 +114,17 @@
 - **语音（NP-020-VOICE-BACKUP、NP-020-RESTORE）**：保存的 preferred 文字可能来自部分识别或失败重试，原逻辑把非空文字当完成；已修复的截短 WAV 与降低后的 indexed frames 相符时，旧逻辑忽略上游保存的明确截断/中断记录。[修复](https://github.com/haohongfei2001-png/nearpane/commit/15167a94f080e714f5bcf242c23fce190d769cf7) 保留全部已保存文字和可读原音，在既有导出 TXT/摘要/备份回执分别标明最新识别未完成、已知原音缺失或不完整，不暴露原始错误诊断，不臆测原时长、不新增操作入口。正常零帧登记尾段不计损坏，上游若后续清除 lastError 不再有旧损失证据。[同源 macOS26 原生 VoiceParagraphExportTests](https://github.com/haohongfei2001-png/nearpane/actions/runs/51866428099) 5项/1套件通过（含旧分页、长段、取消、原草稿独立与哈希，以及真实 Store 和 PCMJournal 修复后的 6 段/7 WAV、2 段原音不完整、4 段含文字未完成识别，整库备份与单段导出 TXT/原音字节一致）。artifact17880204121，未开真实麦克风，非真实跨机器恢复或正式签名升级。
 - 两者精确整合源码 4dbdd481 已通过独立同源云端定向验收并正常快进开发主线；未发行。另复核更新取消和启动恢复现有源与测试（未重复执行），未找到可证生产新故障；仍待实际合法签名隔离安装/撤回及实物数据复核。
 
+### 0.0.21 接管收尾交接 · 2026-12-26 09:02（北京时间）
+
+用户明确终止本次接管。正式安装与对外发行仍保留 0.0.20（141）；不公开发行、不公证、不改变正式更新源和官网。开发主线产品源码有效成果为 `4dbdd481`，已纳入第十五轮 Dot 和语音导出修复；之前已验证的权限、数据安全、笔记、语音、音乐、性能和窗口行为均沿用。所有开发及验收证据保留，不删除历史，不把尚未通过的新代码混入主线。
+
+- **最终整合原生回归（第十五轮）**：[同产品候选 b21adbc](https://github.com/haohongfei2001-png/nearpane/actions/runs/51869582724) 实际 2,332 项/309 套件、1 项失败；失败原始 artifact 17881443520 保留。失败为 IntegratedHostTests.standaloneVoiceTextAndDefaultsStayOutsideTheHostStore 在宿主发起异步 voice store 启动后、实际 transition 完成前读到 .resident（原严格期待 .degraded）。与前一轮通过的 VoiceModule 和该测试字节相同，源码证实 Host.start 只等待启动请求而非完整 store 事务。仅在两处同因测试等待实际 waitForTransition（无 sleep 或放宽 timeout/断言），[独立真实原生复验](https://github.com/haohongfei2001-png/nearpane/actions/runs/51872979181) 10/10 项通过，原失败项及同类失败后重试分别通过，artifact 17882658261。test-only `057f5e34` 已正常合入，产品代码不变。原最终全量 FAIL 仍保留，未重新宣称全量 PASS；完整重跑待下一负责人决定。
+- 原整合运行的独立开发包构建/preset、真实主窗双面、记事本编辑恢复退出、原生全屏 148、普通避让 8、真实浏览器全屏、原生设置及 45 Node 全部实际通过；独立包 artifact 17882823568（216,907,061 B，工程构建非发行包）。Stage Manager 原始 8 组 OBSERVED，真实恢复前置设置，尚未独立审查最新图；旧第十三轮已单独审查的结果保持原范围。未执行的条件测试不可视为通过。
+- **未合入的音乐封面候选**：`fix/021-artwork-recording-integrity-1226` HEAD [64f5c1df](https://github.com/haohongfei2001-png/nearpane/commit/64f5c1df96f946928a8636c086126b20dd324290)。已通过代码审查定位缓存以复用 native ID 误用旧封面、延迟取图竞争及仅取图污染播放时钟；独立候选按可确认录音及来源 URL 隔离缓存，保留同曲稀疏读的有效图，确认新来源/新会话清空旧图。初次[定向云验收](https://github.com/haohongfei2001-png/nearpane/actions/runs/51871383067)新增合成图初始化缺 isPlanar 参数导致编译失败；只修测试参数后[复验](https://github.com/haohongfei2001-png/nearpane/actions/runs/51872797889)在实际运行前取消，未取得原生证据。保留全部独立成果及六项新增合成测试，不合入主线。继续者先对当前主线合并/重放该独立候选，再完成 PlaybackPublicationTests、LyricArtworkVisibilityTests、PlaybackSessionLifetimeTests、ResponsiveLyricBoardTests 真正原生验收，确认稳定后方可合入，不因取消就降低标准。
+- **明确剩余实际验收**：真实在线 Dot 登录及权限继承、正式签名升级及用户数据保持、连续截图拖动/动态视觉准确与混合缩放、真实音乐播放器/歌词同步覆盖、长时间实体设备性能/续航，以及问题中心原编号未闭合项。不要用单条合成或源码测试替代真实体验；不重复第十四轮已退休的连续截图夹具。未发现新证据的部分不作推测性代码改动。
+
+本次接管所有并行工作已保存；截至收尾上述三项最新 CI 均已终止（整合全量包含原失败，定向修正通过，音乐复验取消）。即日起不再启动开发、测试或主动接管，不安排自动发布。后续任由用户或其指定负责人沿用现有成果。
+
 ### 0.0.21 实机复查 · 2026-12-24
 
 保留 0.0.20（141）模块目录和升级路径。预览使用独立身份和原预览资料目录，仅限本机，不发行。以下实测替代 12 月 23 日相应的界面结论。
