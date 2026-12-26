@@ -305,6 +305,7 @@ import os
 
     let updates: AsyncStream<Update>
     let logicalSize: CGSize
+    let enrollment: DesktopPreviewOwner.Enrollment?
     private let output: Output
     private let lifetime: Lifetime
     private let nativeStream: SCStream
@@ -392,6 +393,7 @@ import os
 
         struct Result: @unchecked Sendable {
             let stream: SCStream, output: Output, updates: AsyncStream<Update>, size: CGSize
+            let enrollment: DesktopPreviewOwner.Enrollment?
         }
         struct Outcome: @unchecked Sendable {
             let result: Result?
@@ -432,7 +434,9 @@ import os
                 let failure = error as NSError
                 return .init(result: nil, failure: "addStreamOutput:\(failure.domain):\(failure.code)")
             }
-            return .init(result: Result(stream: stream, output: output, updates: events, size: size), failure: nil)
+            let enrollment = DesktopPreviewOwner.Enrollment(target.key)
+            return .init(result: Result(stream: stream, output: output, updates: events, size: size,
+                                        enrollment: enrollment), failure: nil)
         }
     }
 
@@ -463,6 +467,7 @@ import os
             return nil
         }
         logicalSize = ready.size
+        enrollment = ready.enrollment
         updates = ready.updates
         output = ready.output
         nativeStream = ready.stream

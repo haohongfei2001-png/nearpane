@@ -19,6 +19,37 @@ final class DesktopPreviewOwner {
         case found(App, bundle: String), missing(Gap), denied
     }
 
+    /// A value for just one stream construction. Only the slow Security read
+    /// crosses the actor boundary. No application object or live grant travels.
+    struct Enrollment: Sendable {
+        let key: DesktopWindowKey
+        let image: OrdinaryProcessImage
+        let digest: Data
+
+        init?(_ key: DesktopWindowKey,
+              kernel: (pid_t) throws -> OrdinaryProcessImage = OrdinaryProcessImage.read,
+              signing: (pid_t) throws -> Data = OrdinaryProcessImage.signingDigest) {
+            guard let before = try? kernel(key.pid), before.pid == key.pid, before.launch == key.birth,
+                  let signature = try? signing(key.pid), !signature.isEmpty,
+                  let after = try? kernel(key.pid), after == before else { return nil }
+            self.key = key
+            image = before
+            digest = signature
+        }
+
+        func bind(_ current: DesktopWindowKey, app: any OrdinaryApplicationReference,
+                  kernel: (pid_t) throws -> OrdinaryProcessImage = OrdinaryProcessImage.read) -> DesktopPreviewOwner? {
+            guard current == key else { return nil }
+            // Both kernel reads bracketing AppKit must still describe exactly
+            // the image whose signature was read. All later proofs sign afresh.
+            return DesktopPreviewOwner(key: current, app: app, kernel: { pid in
+                let live = try kernel(pid)
+                guard live == image else { throw WindowIdentityFailure("预览窗口所属进程已变化。") }
+                return live
+            }, signing: { _ in digest })
+        }
+    }
+
     private let identity = OrdinaryOwnerIdentity()
     private let key: DesktopWindowKey, bundle: String
 

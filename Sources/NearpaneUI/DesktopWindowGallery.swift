@@ -387,7 +387,7 @@ struct DesktopWindowTarget: Equatable {
             #if DEBUG
             let ownerBegan = ProcessInfo.processInfo.systemUptime
             #endif
-            owner = DesktopPreviewOwner(key: target.key, app: app)
+            owner = stream.enrollment?.bind(target.key, app: app)
             #if DEBUG
             IndependentStageTrace.record("preview-stream-owner-bound", [
                 "pid": target.key.pid, "window": target.key.number, "stream": identity.uuidString,
@@ -935,6 +935,15 @@ struct DesktopWindowTarget: Equatable {
             }
             let live = streams[key].flatMap { !$0.cancelled && $0.sequence > 0 && $0.publishedEpoch == $0.stream.epoch ? $0 : nil }
             let suspended = captureGate.suspended ? suspendedFrames[key] : nil
+            // With the same departure and the same stored publication there is
+            // nothing to write. This does not return an image or refresh a time.
+            // observedImage still rechecks the signed AX receiver on every use.
+            if observed, observedGroups[departure.group] == departure, let previous, previous.original != nil,
+               previous.departure == departure.stamp(for: member),
+               let displayed = stills.peek(.current(key)), displayed.use == .current,
+               previous.lifetime == displayed.lifetime, displayed.lifetime == member.appearance,
+               previous.time == displayed.time, previous.capture.image === displayed.capture.image,
+               previous.target.samePicture(as: target), displayed.target.samePicture(as: target) { continue }
             guard var still = stills.peek(.current(key)),
                   live != nil || (suspended?.incarnation == member.appearance && suspended?.target.samePicture(as: target) == true &&
                     suspended?.image === still.capture.image),
@@ -1084,6 +1093,12 @@ struct DesktopWindowTarget: Equatable {
             }
             if !remaining { observedGroups[id] = nil }
         }
+        // Optional history enrollment performs AX and signature reads for every
+        // displayed original. Keep pruning above, but let actual first frames and
+        // newly mounted cards use the UI actor before collecting that history.
+        guard !streams.values.contains(where: { live in
+            live.target.display == display && !live.cancelled && live.sequence == 0
+        }) else { return }
         guard let old, old.snapshot.revision < snapshot.revision, old.snapshot.nativeIsFresh(now:.now,uptime:now),
               now - (lastObservation[display] ?? -.infinity) >= 1 else { return }
         lastObservation[display] = now

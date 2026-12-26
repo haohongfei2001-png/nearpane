@@ -31,6 +31,30 @@ import Testing
         }
     }
 
+    @Test func enrollmentChecksBothSidesOfSigningAndBothSidesOfTheLiveApplication() throws {
+        let f = Fixture()
+        let prepared = try #require(DesktopPreviewOwner.Enrollment(f.key, kernel: f.kernel, signing: f.signed))
+        #expect(f.kernelReads == 2 && f.signatureReads == 1)
+        let bound = try #require(prepared.bind(f.key, app: f.app, kernel: f.kernel))
+        #expect(f.kernelReads == 4 && f.signatureReads == 1)
+        #expect(prepared.bind(.init(pid: f.key.pid, birth: f.key.birth, number: 401), app: f.app, kernel: f.kernel) == nil)
+        f.inode += 1
+        #expect(prepared.bind(f.key, app: f.app, kernel: f.kernel) == nil)
+        f.inode -= 1
+        f.app.isTerminated = true
+        #expect(prepared.bind(f.key, app: f.app, kernel: f.kernel) == nil)
+        f.app.isTerminated = false
+        f.digest = Data([78])
+        #expect(!bound.stillSigned(as: f.key, kernel: f.kernel, signing: f.signed))
+        let changed = DesktopPreviewOwner.Enrollment(f.key, kernel: f.kernel, signing: { pid in
+            f.inode += 1
+            return f.signed(pid)
+        })
+        #expect(changed == nil)
+        f.birth += 1
+        #expect(DesktopPreviewOwner.Enrollment(f.key, kernel: f.kernel, signing: f.signed) == nil)
+    }
+
     @Test func historicalPictureChecksOriginalSignatureAndProcessImageEvenWithALiveAppReference() throws {
         let f = Fixture(), bound = try #require(f.bind())
         #expect(bound.stillSigned(as:f.key,kernel:f.kernel,signing:f.signed))

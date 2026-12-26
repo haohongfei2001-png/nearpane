@@ -707,17 +707,21 @@ import NearpaneCore
         var previous: CaptureState?
         repeat {
             let iterationBegan = ProcessInfo.processInfo.systemUptime
-            // Do not keep forcing synchronous WindowServer audits and redraws
-            // for the first seven cards while an eighth still awaits its first
-            // publication on the same actor. No partial set counts as a sample.
-            if stable == 0, let last = observations.last?["uptime"] as? TimeInterval,
-               iterationBegan - last < 1, !frameRequirements.isEmpty,
-               frameRequirements.keys.contains(where: { number in
-                   !previews.gallery.hasPublishedDesktopFrame(for:
-                       DesktopWindowKey(pid: source.pid, birth: source.birth, number: number))
-               }) {
-                try await Task.sleep(for: .milliseconds(50))
-                continue
+            // A partial set can never satisfy the capture condition. Repeated
+            // synchronous proof of the first seven cards can itself occupy the
+            // actor needed by the last publisher. Wait on local receipts only.
+            if stable == 0, !frameRequirements.isEmpty {
+                let missing = frameRequirements.keys.filter { number in
+                    !previews.gallery.hasPublishedDesktopFrame(for:
+                        DesktopWindowKey(pid: source.pid, birth: source.birth, number: number))
+                }
+                if !missing.isEmpty {
+                    renderReadiness = ["passed": false, "pendingOriginals": missing.sorted(),
+                        "activeStreamCount": previews.gallery.activeStreamCount,
+                        "error": "Waiting for original stream publication"]
+                    try await Task.sleep(for: .milliseconds(50))
+                    continue
+                }
             }
             previews.currentDesktop?.changed()
             controller.window?.contentView?.layoutSubtreeIfNeeded()
@@ -729,7 +733,7 @@ import NearpaneCore
                 renderReadiness = facts
                 renderReadiness["stableSamples"] = stable
                 recordObservation(iterationBegan)
-                if stable >= 3 {
+                if stable >= 3, ContinuousClock.now < deadline {
                     acceptedCaptureState = state
                     return
                 }
@@ -746,6 +750,20 @@ import NearpaneCore
             try await Task.sleep(for: .milliseconds(150))
         } while ContinuousClock.now < deadline
         renderReadiness["waitEndedUptime"] = ProcessInfo.processInfo.systemUptime
+        if let pending = renderReadiness["pendingOriginals"] {
+            // Diagnostic only. Even a complete late observation cannot pass.
+            do {
+                _ = try captureObservation()
+                renderReadiness["lateObservation"] = "afterDeadline"
+            } catch {
+                var failure = (error as NSError).userInfo["captureReadiness"] as? [String: Any] ?? [:]
+                failure["error"] = error.localizedDescription
+                failure["passed"] = false
+                failure["pendingOriginals"] = pending
+                failure["waitEndedUptime"] = renderReadiness["waitEndedUptime"]
+                renderReadiness = failure
+            }
+        }
         throw NSError(domain: "Nearpane.DesktopVisual", code: 7, userInfo: [NSLocalizedDescriptionKey:
             "Native screenshot readiness timed out: \(renderReadiness)."])
     }
