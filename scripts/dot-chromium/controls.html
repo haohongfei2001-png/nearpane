@@ -37,18 +37,16 @@ progress {width:min(42vw,96px);height:4px;accent-color:#3785eb}
   button {font-size:12px;padding:6px 4px}
 }
 @media (max-width:185px) {
-  body:not(.compact) aside {flex-direction:column;justify-content:center;gap:2px}
-  span {flex:none;-webkit-line-clamp:2;text-align:center}
-  button {padding:3px 6px}
   .compact aside {padding:0 4px 0 6px;gap:2px}
   .compact span {flex:1;font-size:11px;line-height:13px;text-align:left}
   .compact button {font-size:11px;padding:6px 3px}
 }
-/* A one-key rail leaves room for two lines beside the action. Keep
-   longer notices readable by scrolling the text, never the button. */
-@media (max-height:35px), (max-width:299px) and (max-height:55px) {
+/* Height varies with the board. Keep the full notice beside its action,
+   including at the 55/56 px boundary and with enlarged text. */
+body:not(.full):not(.compact) span {display:block;max-height:100%;overflow:auto}
+@media (max-height:35px), (max-width:299px) {
   body:not(.full):not(.compact) aside {flex-direction:row;gap:3px;padding:0 4px}
-  body:not(.full):not(.compact) span {display:block;flex:1;max-height:100%;line-height:13px;overflow:auto;text-align:left}
+  body:not(.full):not(.compact) span {line-height:1.25}
   body:not(.full):not(.compact) button {height:26px;padding:0 4px}
 }
 @media (max-height:35px) {

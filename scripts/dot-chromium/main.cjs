@@ -640,6 +640,7 @@ function createPage(options = {}, child = false) {
   render()
   function clearDelay() {
     clearTimeout(page.timer)
+    page.timer = undefined
     clearTimeout(page.reveal)
     page.reveal = undefined
     page.slow = ''
@@ -775,7 +776,13 @@ function createPage(options = {}, child = false) {
   })
   wc.on('did-finish-load', () => { if (page.reveal) reveal() })
   wc.on('did-stop-loading', () => {
-    if (page.painted && !wc.isDestroyed() && !wc.isLoadingMainFrame()) page.navigating = false
+    // ERR_ABORTED may precede the replacement navigation. Retire the slow
+    // hint only once Chromium has actually stopped on the existing document.
+    if (!page.painted || !page.navigating || page.reveal || wc.isDestroyed() || wc.isLoadingMainFrame()) return
+    page.navigating = false
+    const hadHint = !!page.slow
+    clearDelay()
+    if (hadHint && page === active()) render()
   })
   wc.on('did-fail-load', (_, code, __, ___, main) => { if (main && code !== -3) failed() })
   // This lives in the local shell, separate from the provider renderer.

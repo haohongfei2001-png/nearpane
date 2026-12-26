@@ -829,6 +829,30 @@ async function requestSystemAudio() { return true }
           box.selectionEnd === 6 && files?.length === 1 && files[0].name === 'draft.txt' &&
           await files[0].text() === '附件内容'
       })()`)
+      // Cancel real provisional requests before and after the slow warning.
+      // The old document, draft, attachment and its renderer must survive.
+      for (const late of [false,true]) {
+        const request = (query = '') => wc.loadURL(base + '/dots/abort' + query).then(() => 0, e => e.errno)
+        const stopped = request()
+        await check(() => root.navigating && wc.isLoadingMainFrame(), 'missing provisional load')
+        if (late) await check(() => !!root.slow && root.getBounds().y > 0, 'missing pending slow notice', 6000)
+        // stop() may reject loadURL with ERR_FAILED and only emit
+        // did-stop-loading. Superseding a pending request may emit ERR_ABORTED.
+        const replacement = late ? request('?next') : null
+        if (replacement) {
+          if (await stopped !== -3) throw Error('expected a superseded navigation')
+          await check(() => root.navigating && !!root.timer && !root.slow &&
+            wc.isLoadingMainFrame(), 'superseded load cleared the next timer')
+        }
+        wc.stop()
+        const code = await (replacement || stopped)
+        if (![-2,-3].includes(code)) throw Error('unexpected stop result ' + code)
+        await check(() => !root.navigating && !root.timer && !root.slow && !root.stalled && root.getBounds().y === 0,
+          'cancelled navigation left a reload action')
+        if (wc.getURL() !== base+'/dots/slow' || !root.draftAtRisk || !await sameDraft())
+          throw Error('cancel dropped the original draft')
+      }
+      console.log('PASS fast and slow main-frame cancellation retain draft and remove reload action')
       // Aggregate only the isolated helper's actual Electron child processes.
       // Working-set size is KiB; this is not a system-wide or unique RSS sum.
       // Chromium/WindowServer reclaim timings vary, so record the numbers
@@ -891,6 +915,31 @@ async function requestSystemAudio() { return true }
       await check(async () => await ui("document.documentElement.scrollWidth <= innerWidth && document.querySelector('aside').scrollHeight <= innerHeight"), 'compact notice overflow')
       await ui("document.getElementById('return').click()")
       await check(() => !message && root.getBounds().y === 0, 'compact notice not dismissed')
+      notify('请在系统设置的“隐私与安全性 → 麦克风”允许访问后重开 dot。')
+      for (const width of [184,185,186]) for (const height of [87,172]) {
+        await showBoard({x:pos.x+24,y:pos.y+24,width,height}, 'narrow permission notice')
+        await check(() => ui(`(() => {
+          const note = document.getElementById('note'), button = document.getElementById('return')
+          if (innerWidth !== ${width} || innerHeight !== ${height === 87 ? 55 : 56} ||
+              !note.textContent.endsWith('重开 dot。')) return false
+          for (const size of ['', '17px']) {
+            note.style.fontSize = size
+            const b = button.getBoundingClientRect()
+            const r = document.createRange()
+            r.selectNodeContents(note)
+            note.scrollTop = note.scrollHeight
+            if (r.getBoundingClientRect().bottom > innerHeight+1 || (!size && note.scrollTop) ||
+                note.scrollWidth > note.clientWidth || b.top < 0 || b.bottom > innerHeight ||
+                !button.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))) return false
+          }
+          note.style.fontSize = ''
+          note.scrollTop = 0
+          return true
+        })()`), 'clipped notice at ' + width + 'x' + height)
+      }
+      await ui("document.getElementById('return').click()")
+      await check(() => !message, 'permission notice not dismissed')
+      console.log('PASS permission notice final line and action at 184–186 px, 55/56 px and enlarged text')
       if (!await sameDraft()) throw Error('notification reset the draft')
       command('board ' + (pos.x+24) + ' ' + (pos.y+24) + ' 240 144')
       console.log('PASS unsent draft survives simulated sleep, collapse and 185pt notice')
@@ -1235,6 +1284,11 @@ if __name__ == '__main__':
                 self.send_header('Content-Length', str(len(data)) if complete else '4096')
                 self.end_headers()
                 self.wfile.write(data)
+                self.close_connection = True
+                return
+            elif self.path in ('/dots/abort', '/dots/abort?next'):
+                # Keep the active document until the test calls stop().
+                time.sleep(8)
                 self.close_connection = True
                 return
             elif self.path == '/dots/slow':
