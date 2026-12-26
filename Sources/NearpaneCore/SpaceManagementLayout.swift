@@ -113,10 +113,17 @@ public struct SpaceManagementLayout: Equatable, Sendable {
             || (secondFlexible && across >= b.y && across < b.geometry.maxY && abs(along - b.x) <= tolerance)
     }
 
+    public func isEndStop(_ ratio: Double) -> Bool {
+        let span = axis.orient(workArea.integralInterior).width - DesktopWorkArea.avoidanceClearance
+        let cut = (ratio * span).rounded()
+        return cut == cuts.lowerBound || cut == cuts.upperBound
+    }
+
     /// Called only after a user drag. Accept one moving inner edge or a
     /// coordinated resize of both windows. A translation, a corner resize,
     /// a changed work area or a size change of a fixed window is not a ratio.
-    public func adjustedRatio(workArea: SurfaceRect, first: SurfaceRect, second: SurfaceRect) -> Double? {
+    public func adjustedRatio(workArea: SurfaceRect, first: SurfaceRect, second: SurfaceRect,
+                              dividerGesture: Bool = false) -> Double? {
         guard workArea == self.workArea, first.geometry.isValid, second.geometry.isValid else { return nil }
         let row = axis.orient(workArea.integralInterior)
         let span = row.width - DesktopWorkArea.avoidanceClearance
@@ -141,7 +148,9 @@ public struct SpaceManagementLayout: Equatable, Sendable {
         let deltaA = a.width - oldA.width, deltaB = oldB.width - b.width
         if aChanged && bChanged && abs(deltaA - deltaB) > 1 { return nil }
         let proposed = (ratio * span).rounded() + (aChanged ? deltaA : deltaB)
-        guard proposed > 0, proposed < span else { return nil }
+        // Zoom-to-fill has the same frame as a drag beyond the opposite
+        // edge. Only consume that geometry for a verified divider gesture.
+        guard proposed.isFinite, dividerGesture || (proposed > 0 && proposed < span) else { return nil }
         let cut = min(cuts.upperBound, max(cuts.lowerBound, proposed.rounded()))
         guard abs(cut - ratio * span) > 1 else { return nil }
         return cut / span

@@ -261,50 +261,59 @@ public struct LyricAuxiliaryView: View {
     @ViewBuilder private var candidates: some View {
         VStack(alignment: .leading, spacing: 14) {
             songHeading
-            Text(localized("选择与当前录音一致的版本；现场、重录与伴奏版本的时间可能不同。", "Choose the same recording. Live, re-recorded and instrumental versions may have different timing."))
-                .font(.system(size: 11)).foregroundStyle(.secondary)
-            if !model.settings.onlineLyrics {
-                ContentUnavailableView(localized("在线查找已关闭", "Online lookup is off"), systemImage: "network.slash")
-            } else if model.isSearchingCandidates && model.candidates.isEmpty {
-                HStack { ProgressView().controlSize(.small); Text(localized("正在查找版本…", "Finding versions…")).font(.system(size: 12)) }
-            } else if model.candidateFailure != nil && model.candidates.isEmpty {
-                ContentUnavailableView(localized("暂时无法查找版本", "Could not search for versions"), systemImage: "exclamationmark.triangle")
-            } else if model.candidates.isEmpty {
-                ContentUnavailableView(localized("没有找到其他版本", "No other versions found"), systemImage: "text.magnifyingglass", description: Text(localized("可以重试，或为当前歌曲导入歌词文件。", "Try again or import a lyric file for this song.")))
+            if model.snapshot.selection == nil {
+                ContentUnavailableView(localized("等待播放器提供曲目", "Waiting for a track"), systemImage: "music.note")
             } else {
-                List(model.candidates, id: \.self) { candidate in
-                    Button { model.choose(candidate) } label: {
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack(spacing: 8) {
-                                Text(candidate.recording.title ?? localized("未命名歌曲", "Untitled track"))
-                                    .font(.system(size: 13, weight: .medium)).lineLimit(2)
-                                Spacer(minLength: 2)
-                                Text(candidate.availableTiming == .token ? localized("逐字", "Word")
-                                    : candidate.availableTiming == .line ? localized("逐行", "Line") : localized("纯文本", "Plain"))
-                                    .font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
-                                    .padding(.horizontal, 6).padding(.vertical, 3)
-                                    .background(.primary.opacity(0.06), in: Capsule()).fixedSize()
-                            }
-                            Text(candidate.recording.artists.joined(separator: "、")).font(.system(size: 11)).foregroundStyle(.secondary)
-                            HStack {
-                                Text([candidate.recording.album, sourceName(candidate.providerID)]
-                                    .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                                Spacer()
-                                Text(LyricPanelView.time(candidate.recording.durationMS))
-                            }.font(.system(size: 10)).foregroundStyle(.secondary)
-                            if candidate.evidence.versionConflict || candidate.evidence.mainArtistConflict {
-                                Text(localized("与当前录音信息不同，请核对版本", "Recording details differ. Check this version.")).font(.system(size: 10)).foregroundStyle(.orange)
-                            }
-                        }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
-                    }.buttonStyle(.plain).disabled(model.isResolving)
-                }.listStyle(.inset)
-            }
-            Spacer(minLength: 0)
-            HStack {
-                if model.settings.onlineLyrics {
-                    Button(localized("重新查找", "Search again")) { model.searchCandidates() }.disabled(model.isSearchingCandidates)
+                Text(localized("选择与当前录音一致的版本；现场、重录与伴奏版本的时间可能不同。", "Choose the same recording. Live, re-recorded and instrumental versions may have different timing."))
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                if !model.settings.onlineLyrics {
+                    ContentUnavailableView(localized("在线查找已关闭", "Online lookup is off"), systemImage: "network.slash")
+                } else if model.isSearchingCandidates && model.candidates.isEmpty {
+                    HStack { ProgressView().controlSize(.small); Text(localized("正在查找版本…", "Finding versions…")).font(.system(size: 12)) }
+                } else if model.candidateFailure != nil && model.candidates.isEmpty {
+                    ContentUnavailableView(localized("暂时无法查找版本", "Could not search for versions"), systemImage: "exclamationmark.triangle")
+                } else if model.candidates.isEmpty {
+                    ContentUnavailableView(localized("没有找到其他版本", "No other versions found"), systemImage: "text.magnifyingglass", description: Text(localized("可以重试，或为当前歌曲导入歌词文件。", "Try again or import a lyric file for this song.")))
+                } else {
+                    List(model.candidates, id: \.self) { candidate in
+                        Button { model.choose(candidate) } label: {
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack(spacing: 8) {
+                                    Text(candidate.recording.title ?? localized("未命名歌曲", "Untitled track"))
+                                        .font(.system(size: 13, weight: .medium)).lineLimit(2)
+                                    Spacer(minLength: 2)
+                                    if model.isChosen(candidate) {
+                                        Label(localized("正在使用", "In use"), systemImage: "checkmark")
+                                            .font(.caption).foregroundStyle(.secondary).fixedSize()
+                                    }
+                                    Text(candidate.availableTiming == .token ? localized("逐字", "Word")
+                                        : candidate.availableTiming == .line ? localized("逐行", "Line") : localized("纯文本", "Plain"))
+                                        .font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                                        .padding(.horizontal, 6).padding(.vertical, 3)
+                                        .background(.primary.opacity(0.06), in: Capsule()).fixedSize()
+                                }
+                                Text(candidate.recording.artists.joined(separator: "、")).font(.system(size: 11)).foregroundStyle(.secondary)
+                                HStack {
+                                    Text([candidate.recording.album, sourceName(candidate.providerID)]
+                                        .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                                    Spacer()
+                                    Text(LyricPanelView.time(candidate.recording.durationMS))
+                                }.font(.system(size: 10)).foregroundStyle(.secondary)
+                                if candidate.evidence.versionConflict || candidate.evidence.mainArtistConflict {
+                                    Text(localized("与当前录音信息不同，请核对版本", "Recording details differ. Check this version.")).font(.system(size: 10)).foregroundStyle(.orange)
+                                }
+                            }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
+                        }.buttonStyle(.plain).disabled(model.isResolving)
+                            .accessibilityAddTraits(model.isChosen(candidate) ? .isSelected : [])
+                    }.listStyle(.inset)
                 }
-                Button(localized("导入歌词…", "Import lyrics…")) { model.importLyrics() }
+                Spacer(minLength: 0)
+                HStack {
+                    if model.settings.onlineLyrics {
+                        Button(localized("重新查找", "Search again")) { model.searchCandidates() }.disabled(model.isSearchingCandidates)
+                    }
+                    Button(localized("导入歌词…", "Import lyrics…")) { model.importLyrics() }
+                }
             }
         }.padding(contentInsets(22))
     }
@@ -432,6 +441,9 @@ public struct LyricAuxiliaryView: View {
         if model.snapshot.selection == nil { return localized("当前没有歌曲", "No current track") }
         if model.isResolving { return localized("正在查找歌词…", "Finding lyrics…") }
         if model.frame.phase == .instrumental { return localized("纯音乐", "Instrumental") }
+        if model.rejectedSaveFailed { return localized("仅本次隐藏，未保存停用设置", "Hidden for now. Dismissal not saved") }
+        if model.savingRejection { return localized("正在保存停用设置", "Saving dismissal") }
+        if model.hasCandidateChoices { return localized("请选择歌词版本", "Choose a version") }
         if model.hasRejectedLyrics { return localized("已停用这份歌词", "Lyric version dismissed") }
         if let message = model.lyricFailure, !message.isEmpty {
             return message == model.actionMessage ? localized("暂时无法取得歌词", "Lyrics unavailable") : message

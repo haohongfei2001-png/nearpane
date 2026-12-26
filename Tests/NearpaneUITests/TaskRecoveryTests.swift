@@ -4,6 +4,45 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor @Suite(.serialized) struct TaskRecoveryTests {
+    @Test func narrowBoardKeepsInputWidthAndTracksSuccessiveUndoTargets() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let first = try #require(notebook.appendTaskBlock(body: "取快递"))
+        let second = try #require(notebook.appendTaskBlock(body: "交材料"))
+        let session = TaskBoardSession()
+        let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook, session: session)
+            .frame(width: 240, height: 144).environment(\.accessibilityEnabled, true))
+        let panel = TaskRecoveryReferencePanel(contentRect: NSRect(x: 10000, y: 10000, width: 240, height: 144),
+            styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        panel.makeKeyAndOrderFront(nil)
+        defer { panel.close() }
+        try await settle([host], "composer mounted") { (session.composer.field?.frame.width ?? 0) > 100 }
+        let width = try #require(session.composer.field?.frame.width)
+        let history = notebook.taskRecovery
+        try #require(history.delete(first))
+        let prior = try #require(history.undoTarget?.token)
+        try #require(history.delete(second))
+        let latest = try #require(history.undoTarget?.token)
+        #expect(prior != latest)
+        let id = "tasks-undo-delete"
+        try await settle([host], "latest undo action identifies the second task") {
+            self.button(in: host, id: id)?.accessibilityLabel()?.contains("交材料") == true
+        }
+        #expect(session.composer.field?.frame.width == width)
+        history.undoManager.undo()
+        try await settle([host], "direct menu undo shows the previous task") {
+            self.button(in: host, id: id)?.accessibilityLabel()?.contains("取快递") == true
+        }
+        #expect(history.undoTarget?.token == prior)
+        history.redo()
+        #expect(history.undoTarget?.id == second)
+        #expect(await notebook.finishSaving())
+    }
+
     @Test func redoDeletionChecksOnlyItsOwnRestoredVersion() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -171,6 +210,7 @@ import Testing
         }
         #expect(button(in: host, id: control) == nil)
         let undo = try #require(button(in: host, id: "tasks-undo-completion"))
+        #expect(undo.accessibilityLabel()?.contains("review older draft") == true)
         undo.performClick(nil)
         try await settle([host], "restored task is visible without expanding completed history") {
             self.button(in: host, id: control) != nil

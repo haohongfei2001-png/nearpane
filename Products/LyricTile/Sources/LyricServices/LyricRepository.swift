@@ -371,6 +371,16 @@ public actor LyricRepository {
             fetchedAt: Date(), revisionOrETag: nil, contributorCredit: nil, rights: rights)
         let document = try parser.parse(data, format: format, recording: selection.recording, source: source)
         try ensureCurrent(selection)
+        // A repeat import is already durable. Validate the indexed body before
+        // reusing it. Don't replace it or remove protected earlier revisions.
+        if let file = index.bindings[selection.recording.fingerprint],
+           let existing = try? readDocument(file: file, protected: true, for: selection.recording),
+           existing.source.providerID == "local", existing.originalFormat == format,
+           existing.contentHash == document.contentHash, existing.lanes == document.lanes,
+           existing.instrumental == document.instrumental, existing.sourceTiming == document.sourceTiming {
+            selectionRevision &+= 1
+            return existing
+        }
         try storeBinding(document, raw: .init(format: format, bytes: data), for: selection.recording)
         return document
     }

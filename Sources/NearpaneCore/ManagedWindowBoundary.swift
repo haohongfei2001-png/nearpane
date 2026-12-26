@@ -4,6 +4,33 @@ import Foundation
 /// observation and current display ownership before issuing any AX operation. A proposed
 /// correction does not grant access to a window or authorize restoring an old frame.
 public enum ManagedWindowBoundary: Sendable {
+    /// Test the union, not its bounding rectangle or a sum of areas. A
+    /// staggered arrangement can have a hole in a single vertical slice,
+    /// and mirrored displays must not count the same pixels twice.
+    static func fullyVisible(_ frame: SurfaceRect, in areas: [SurfaceRect]) -> Bool {
+        guard frame.geometry.isValid else { return false }
+        let pieces = areas.filter { $0.geometry.isValid }.compactMap {
+            $0.geometry.intersection(frame.geometry)
+        }.sorted { $0.y < $1.y }
+        guard !pieces.isEmpty else { return false }
+        var edges: Set<Double> = [frame.x, frame.geometry.maxX]
+        for piece in pieces {
+            edges.insert(piece.x)
+            edges.insert(piece.maxX)
+        }
+        let sorted = edges.sorted()
+        for (left, right) in zip(sorted, sorted.dropFirst()) {
+            var covered = frame.y
+            for piece in pieces where piece.x <= left && piece.maxX >= right {
+                if piece.y > covered { return false }
+                covered = max(covered, piece.maxY)
+                if covered >= frame.geometry.maxY { break }
+            }
+            if covered < frame.geometry.maxY { return false }
+        }
+        return true
+    }
+
     /// Keep the current size when possible, shrink only dimensions larger than the work area,
     /// and move no farther than necessary to bring the rectangle inside that area.
     ///

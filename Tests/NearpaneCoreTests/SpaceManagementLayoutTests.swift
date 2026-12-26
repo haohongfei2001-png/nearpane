@@ -142,6 +142,32 @@ struct SpaceManagementLayoutTests {
         #expect(both.second.x - both.first.x == 500 + gap)
     }
 
+    @Test func verifiedDividerCanReachAndPassBothEndStopsButOrdinaryZoomIsIgnored() throws {
+        for vertical in [false, true] {
+            let work = vertical ? SurfaceRect(width: 350, height: 1008) : SurfaceRect(width: 1008, height: 600)
+            let size = Layout.Size.flexible(minimum: .init(width: 200, height: 200))
+            let plan = try #require(Layout(workArea: work, first: size, second: size))
+            for extent in [999.0, 1000, 1008, 1020] {
+                var first = plan.first, second = plan.second
+                if vertical {
+                    first.height = extent
+                    second.y = work.height - extent
+                    second.height = extent
+                } else {
+                    first.width = extent
+                    second.x = work.width - extent
+                    second.width = extent
+                }
+                #expect(plan.adjustedRatio(workArea: work, first: first, second: plan.second, dividerGesture: true) == 0.8)
+                #expect(plan.adjustedRatio(workArea: work, first: plan.first, second: second, dividerGesture: true) == 0.2)
+                if extent >= 1000 {
+                    #expect(plan.adjustedRatio(workArea: work, first: first, second: plan.second) == nil)
+                    #expect(plan.adjustedRatio(workArea: work, first: plan.first, second: second) == nil)
+                }
+            }
+        }
+    }
+
     @Test func minimumSizeClampsTheCutOrFallsBackToRowsWithoutCropping() throws {
         let wide = SurfaceRect(width: 661.5, height: 300)
         let clamped = try #require(Layout(workArea: area, first: normal, second: .fixed(wide), ratio: 0.7))

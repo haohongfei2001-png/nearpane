@@ -5,6 +5,17 @@ import AppKit
 @MainActor final class NotebookDocumentHistory: NSObject {
     let manager = UndoManager()
     weak var notebook: SidebarNotebook?
+
+    // Keep provenance only in this live document, never put dates, IDs or
+    // another representation of the private text on the system pasteboard.
+    struct CopiedSelection {
+        let board: NSPasteboard.Name
+        let changeCount: Int
+        let revision: UInt64
+        let range: NSRange
+    }
+    var copiedSelection: CopiedSelection?
+
     private let editors = NSHashTable<NotebookTextEditor.TextView>.weakObjects()
     private var expectedRevision: UInt64?
     private var expectedText = ""

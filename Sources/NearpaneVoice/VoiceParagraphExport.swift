@@ -69,6 +69,9 @@ struct VoiceParagraphExport: Sendable, Equatable {
             try Task.checkCancellation()
             let page = try await store.paragraphMembers(paragraphID: id, window)
             guard let last = page.entries.last else { throw Failure.changed }
+            let losses: [UUID: Set<NearpaneAudioLoss>]
+            if includeAudio { losses = try await store.nearpaneAudioLoss(for: page.entries) }
+            else { losses = [:] }
             for entry in page.entries {
                 try Task.checkCancellation()
                 let row = entry.recording
@@ -107,15 +110,10 @@ struct VoiceParagraphExport: Sendable, Equatable {
                     }
                     let fileGap = names.isEmpty || names.count != chunks.count
                     if fileGap { names.append("原音缺失或不完整") }
-                    // The pinned Saytile Store.reconcileAudioChunk can repair
-                    // a shorter file AND lower the indexed frames. Its explicit
-                    // persisted warning is the only remaining evidence of that
-                    // known loss. AudioCapture records an analogous interruption.
-                    // Do not expose raw diagnostics or invent an original duration.
-                    let repairedShorter = row.lastError == "原音文件曾被截断，现已恢复可读取的部分。"
-                    let captureInterrupted = row.lastError.map {
-                        $0.hasPrefix("采集已中断：") && $0.hasSuffix("。未确认的尾部不计入已保存范围。")
-                    } ?? false
+                    // A later successful transcription does not restore
+                    // samples already lost from a repaired recording.
+                    let repairedShorter = losses[row.id]?.contains(.truncated) == true
+                    let captureInterrupted = losses[row.id]?.contains(.interrupted) == true
                     if repairedShorter { names.append("原音曾被截断，仅含已恢复部分") }
                     if captureInterrupted { names.append("采集曾中断，仅含已保存部分") }
                     if fileGap || repairedShorter || captureInterrupted { missing += 1 }

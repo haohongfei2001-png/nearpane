@@ -14,6 +14,7 @@ public struct LyricPanelView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @ViewState private var surfaceID = UUID()
     @ViewState private var pointerInside = false
     @ViewState private var hoverTask: Task<Void, Never>?
     @ViewState private var isSeeking = false
@@ -70,7 +71,7 @@ public struct LyricPanelView: View {
                     // A new song may be resolving while the Host holds the old
                     // height for a gesture. Keep the actual controls in place.
                     if geometry.size.height < LyricPanelLayout.minimumReadingHeight
-                        || (compact && !model.controlsVisible) {
+                        || (compact && (!model.controlsVisible || model.rejectedSaveFailed)) {
                         compactPanel
                     } else {
                         if compact {
@@ -123,13 +124,13 @@ public struct LyricPanelView: View {
                 .onChange(of: model.isVisible) { _, visible in
                     if !visible {
                         hoverTask?.cancel(); pointerInside = false; controlsFocused = false; isSeeking = false
-                        model.panelInteractionActive = false
-                        model.setControlsVisible(false)
+                        model.trackInteraction(false, on: surfaceID)
+                        if !model.panelInteractionActive { model.setControlsVisible(false) }
                     } else if voiceOverEnabled { revealControls() }
                 }
                 .onDisappear {
                     hoverTask?.cancel(); pointerInside = false; controlsFocused = false; isSeeking = false
-                    model.panelInteractionActive = false
+                    model.trackInteraction(false, on: surfaceID)
                 }
             } else {
                 // The window is withdrawn by the controller. Its unloaded state is
@@ -266,7 +267,12 @@ public struct LyricPanelView: View {
     private var compactPanel: some View {
         VStack(spacing: 4) {
             trackSummary(interactive: model.controlsVisible, artworkSize: 36)
-            if model.controlsVisible {
+            if model.rejectedSaveFailed {
+                Button(LyricLocalization.text("仅本次隐藏，重试停用", "Hidden for now. Retry dismissal")) {
+                    model.rejectCurrentLyrics()
+                }.font(.system(size: 11)).buttonStyle(.plain)
+                    .accessibilityIdentifier("lyrics-dismiss-retry")
+            } else if model.controlsVisible {
                 transport(compact: true)
                 progress
             } else {
@@ -282,6 +288,8 @@ public struct LyricPanelView: View {
 
     private var compactCaption: String {
         if model.snapshot.state == .paused { return LyricLocalization.text("已暂停", "Paused") }
+        if model.savingRejection { return LyricLocalization.text("正在保存停用设置", "Saving dismissal") }
+        if model.hasCandidateChoices { return LyricLocalization.text("请选择歌词版本", "Choose a version") }
         if model.hasRejectedLyrics && !model.isResolving { return LyricLocalization.text("已停用这份歌词", "Lyric version dismissed") }
         return switch model.frame.phase {
         case .resolving: LyricLocalization.text("正在查找歌词", "Finding lyrics…")
@@ -462,8 +470,7 @@ public struct LyricPanelView: View {
         updateInteraction()
     }
     private func updateInteraction() {
-        model.panelInteractionActive = pointerInside || controlsFocused || isSeeking
-            || model.songMenuIsOpen
+        model.trackInteraction(pointerInside || controlsFocused || isSeeking || model.songMenuIsOpen, on: surfaceID)
     }
     private func revealControls() {
         hoverTask?.cancel()
@@ -479,7 +486,7 @@ public struct LyricPanelView: View {
             do { try await Task.sleep(for: .milliseconds(280)) } catch { return }
             guard !Task.isCancelled, generation == model.controlsRevealGeneration,
                   !voiceOverEnabled, !pointerInside, !isSeeking, !controlsFocused,
-                  !model.songMenuIsOpen, model.seekPreviewMS == nil else { return }
+                  !model.songMenuIsOpen, !model.panelInteractionActive, model.seekPreviewMS == nil else { return }
             withAnimation(.easeOut(duration: reduceMotion ? 0 : 0.16)) { model.setControlsVisible(false) }
         }
     }

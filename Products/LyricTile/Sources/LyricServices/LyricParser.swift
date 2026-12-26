@@ -96,7 +96,7 @@ struct ParsedLyrics {
             }
         }
         guard instrumental || lanes.contains(where: { lane in
-            lane.cues.contains { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            lane.kind == .lead && lane.cues.contains { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         }) else { throw invalid("No lyric content was found.") }
         if instrumental && lanes.contains(where: { $0.cues.contains { !$0.text.isEmpty } }) {
             throw invalid("An instrumental declaration cannot contain vocal lyrics.")

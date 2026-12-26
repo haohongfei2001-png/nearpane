@@ -279,3 +279,76 @@ import AVFoundation
         }
     }
 }
+
+extension VoiceParagraphExportTests {
+    @Test(arguments: [false, true])
+    func audioLossOutlivesFailedAndSuccessfulRecognitionAndReopen(repairedBeforeUpgrade: Bool) async throws {
+        let root = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let dir = root.appendingPathComponent("Voice")
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in
+            Issue.record("Synthetic retries must not access a microphone")
+            return ScriptedInput(notify)
+        })
+        if !repairedBeforeUpgrade {
+            try module.start()
+            await module.waitForTransition()
+        }
+        let (shortened, _) = try await add(store, at: 100, text: "原文", chunks: 1)
+        let chunk = try #require(try await store.audioChunks(recordingID: shortened).first)
+        #expect(chunk.frames == 1600)
+        try await store.registerAudioChunk(recordingID: shortened, relativePath: chunk.relativePath, frames: 3200)
+        try await store.reconcileAudioChunk(recordingID: shortened, path: chunk.relativePath, actualFrames: 1600)
+        let (interrupted, _) = try await add(store, at: 101, text: "中断前", chunks: 1)
+        try await store.recordCaptureFailure(recordingID: interrupted,
+            message: "采集已中断：INTERNAL-ONLY。未确认的尾部不计入已保存范围。")
+        _ = try await add(store, at: 102, text: "完整对照", chunks: 1)
+        if repairedBeforeUpgrade {
+            try module.start()
+            await module.waitForTransition()
+        }
+        let page = try await store.archiveParagraphPage(.latest, query: "", filter: .all, limit: 10)
+        let paragraph = try #require(page.paragraphs.first?.id)
+        let destination = root.appendingPathComponent("out")
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        for succeeds in [false, true] {
+            for id in [shortened, interrupted] {
+                let ticket = try await store.beginRecognition(recordingID: id)
+                if succeeds {
+                    _ = try await store.applyRecognition(ticket: ticket, text: "重新识别", isFinal: true)
+                    try await store.finishRecognition(ticket: ticket)
+                    #expect(try await store.recording(id: id)?.lastError == nil)
+                } else {
+                    try await store.failRecognition(ticket: ticket, message: "RETRY-ONLY")
+                    #expect(try await store.recording(id: id)?.lastError == "RETRY-ONLY")
+                }
+            }
+            let export = try await VoiceParagraphExport.prepare(id: paragraph, includeAudio: true, store: store)
+            #expect(export.summary.contains("2 个片段原音缺失或不完整"))
+            let output = try await export.write(to: destination, store: store)
+            let text = try String(contentsOf: output.appendingPathComponent("语音转写.txt"), encoding: .utf8)
+            #expect(text.contains("原音曾被截断，仅含已恢复部分"))
+            #expect(text.contains("采集曾中断，仅含已保存部分"))
+            #expect(!text.contains("INTERNAL-ONLY") && !text.contains("RETRY-ONLY"))
+            #expect(text.contains("识别失败") != succeeds)
+        }
+        module.stop()
+        await module.waitForTransition()
+        let reopened = VoiceModule(openStore: { try SaytileStore(directory: dir) },
+                                   makeInput: { _, notify in ScriptedInput(notify) })
+        try reopened.start()
+        await reopened.waitForTransition()
+        let backup = try await reopened.previewVoiceBackup(includeAudio: true)
+        #expect(backup.summary.contains("2 个片段原音缺失或不完整"))
+        let staged = root.appendingPathComponent("backup")
+        try FileManager.default.createDirectory(at: staged, withIntermediateDirectories: false)
+        try await reopened.stageVoiceBackup(backup, in: staged)
+        let index = staged.appendingPathComponent(String(paragraph)).appendingPathComponent("语音转写.txt")
+        let body = try String(contentsOf: index, encoding: .utf8)
+        #expect(body.contains("原音曾被截断，仅含已恢复部分") && body.contains("采集曾中断，仅含已保存部分"))
+        #expect(body.contains("完整对照") && !body.contains("识别失败"))
+        reopened.stop()
+        await reopened.waitForTransition()
+    }
+}

@@ -1095,3 +1095,129 @@ import Foundation
         #expect(module.archivePlaybackParagraph == nil && device.playbackID == nil && device.closed)
     }
 }
+
+extension VoiceArchiveTests {
+    @Test(arguments: [false, true])
+    func clearingDuringSpeechHidesOnlyTheObservedLiveRevision(hasWords: Bool) async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in ScriptedInput(notify) })
+        try module.start()
+        await module.waitForTransition()
+        let old = try await store.createRecording(createdAt: Date(timeIntervalSince1970: 100))
+        _ = try await store.saveEdit(recordingID: old.id, text: "此前")
+        try await store.finishRecording(id: old.id)
+        let live = try await store.createRecording(createdAt: Date(timeIntervalSince1970: 102))
+        let ticket = try await store.beginRecognition(recordingID: live.id)
+        if hasWords { _ = try await store.applyRecognition(ticket: ticket, text: "甲", isFinal: false) }
+        await module.refresh()
+        module.clearReadingSurface()
+        await module.refresh()
+        #expect(module.boardParagraphs.isEmpty)
+        #expect(await module.copiedParagraph(nil) == nil)
+        _ = try await store.applyRecognition(ticket: ticket, text: "甲乙", isFinal: false)
+        await module.refresh()
+        #expect(module.boardParagraphs.map(\.text) == ["甲乙"])
+        #expect(await module.copiedParagraph(nil) == "甲乙")
+        module.clearReadingSurface()
+        module.clearReadingSurface()
+        await module.refresh()
+        #expect(module.boardParagraphs.isEmpty)
+        _ = try await store.applyRecognition(ticket: ticket, text: "甲乙丙丁", isFinal: true)
+        try await store.finishRecording(id: live.id)
+        try await store.finishRecognition(ticket: ticket)
+        await module.refresh()
+        #expect(module.boardParagraphs.map(\.text) == ["甲乙丙丁"])
+        #expect(await module.copiedParagraph(nil) == "甲乙丙丁")
+        #expect(try await store.recording(id: old.id)?.text == "此前")
+        module.clearReadingSurface()
+        await module.refresh()
+        #expect(module.boardParagraphs.isEmpty)
+        module.stop()
+        await module.waitForTransition()
+    }
+
+    @Test func revisionFailuresBelongToTheRecordingAndClearIndependently() async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, notify in ScriptedInput(notify) })
+        try module.start()
+        await module.waitForTransition()
+        let first = try await store.createRecording()
+        try await store.finishRecording(id: first.id)
+        let second = try await store.createRecording()
+        try await store.finishRecording(id: second.id)
+        let db = try StoreDatabase(url: dir.appendingPathComponent("Saytile.sqlite"))
+        try db.execute("CREATE TRIGGER reject_revision BEFORE INSERT ON revisions BEGIN SELECT RAISE(ABORT, 'fixture'); END")
+        let before = module.issue
+        #expect(!(await module.saveEdit(first.id, text: "甲")))
+        #expect(!(await module.saveEdit(second.id, text: "乙")))
+        #expect(Set(module.boardEditFailures.keys) == [first.id, second.id])
+        #expect(module.issue == before)
+        try db.execute("DROP TRIGGER reject_revision")
+        try db.close()
+        #expect(await module.saveEdit(second.id, text: "乙"))
+        #expect(Set(module.boardEditFailures.keys) == [first.id])
+        #expect(try await store.recording(id: second.id)?.text == "乙")
+        #expect(await module.saveEdit(first.id, text: "甲"))
+        #expect(module.boardEditFailures.isEmpty && module.issue == before)
+        #expect(try await store.recording(id: first.id)?.text == "甲")
+        module.stop()
+        await module.waitForTransition()
+    }
+}
+
+extension VoiceArchiveTests {
+    @Test(arguments: [false, true])
+    func audioRemovalReportsCommittedIntentThenRetriesOrRecoversOnReopen(reopen: Bool) async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let module = VoiceModule(openStore: { try SaytileStore(directory: dir) },
+                                 makeInput: { _, notify in ScriptedInput(notify) })
+        try module.start()
+        await module.waitForTransition()
+        let (id, folder) = try await module.withPanelRead { store in
+            let row = try await store.createRecording()
+            let writer = try PCMJournal(directory: store.audioDirectory, recordingID: row.id)
+            try writer.openChunk()
+            try writer.append(Data(repeating: 0, count: 3200))
+            try writer.closeChunk()
+            try await store.registerAudioChunk(recordingID: row.id, relativePath: writer.relativePath, frames: writer.frames)
+            try await store.finishRecording(id: row.id)
+            _ = try await store.saveEdit(recordingID: row.id, text: "保留转写")
+            try await store.saveDraft(recordingID: row.id, text: "保留草稿")
+            return (row.id, store.audioDirectory.appendingPathComponent(row.id.uuidString, isDirectory: false))
+        }
+        let saved = dir.appendingPathComponent("isolated-owned-audio")
+        let files = FileManager.default
+        try files.moveItem(at: folder, to: saved)
+        // Deterministically trigger a post-admission filesystem refusal, even
+        // on a runner privileged to ignore chmod. The target is fixture-only.
+        try files.createSymbolicLink(at: folder, withDestinationURL: saved)
+        let revision = module.archiveRevision
+        #expect(try await module.removeAudioOnly(id) == .deletePending)
+        #expect(module.archiveRevision > revision && !module.busy)
+        let pending = try await module.withPanelRead { try await $0.recording(id: id)?.audioState }
+        #expect(pending == .deletePending)
+        #expect(try !files.contentsOfDirectory(atPath: saved.path).isEmpty)
+        try files.removeItem(at: folder)
+        try files.moveItem(at: saved, to: folder)
+        if reopen {
+            module.stop()
+            await module.waitForTransition()
+            try module.start()
+            await module.waitForTransition()
+        } else {
+            #expect(try await module.removeAudioOnly(id) == .deleted)
+        }
+        let current = try await module.withPanelRead { try await $0.recording(id: id) }
+        #expect(current?.audioState == .deleted && current?.text == "保留转写")
+        #expect(try await module.archiveVersions(of: id).draft == "保留草稿")
+        #expect(!files.fileExists(atPath: folder.path))
+        #expect(try await module.removeAudioOnly(id) == .deleted)
+        module.stop()
+        await module.waitForTransition()
+    }
+}

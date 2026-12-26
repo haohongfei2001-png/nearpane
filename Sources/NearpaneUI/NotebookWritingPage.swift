@@ -13,7 +13,7 @@ extension SidebarNotebook {
     func writingPage(at now: Date = Date(), timeZone: TimeZone = .current) -> NotebookWritingPage {
         let projection = continuousProjection
         let end = projection.sections.last.map { NSMaxRange($0.bodyRange) } ?? 0
-        guard end > 0, let latest = contents.days.last?.dateKey else {
+        guard end > 0, let latest = projection.sections.last(where: { $0.bodyRange.length > 0 })?.day else {
             // Legacy text without a known date remains visible in source order.
             return .init(start: 0, lineBreaks: [], isBlank: end == 0, refreshAt: nil)
         }

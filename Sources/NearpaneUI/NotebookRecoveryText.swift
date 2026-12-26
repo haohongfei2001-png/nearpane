@@ -63,6 +63,17 @@ public enum NotebookRecoveryText {
         }
     }
 
+    // A checkbox at column zero always starts a new task. Prefix each
+    // continuation, including blank and already-indented lines, exactly once.
+    static func taskText(_ record: SidebarNotebook.Record) -> String {
+        var line = record.isCompleted ? "[x] " : "[ ] "
+        for character in record.body {
+            line.append(character)
+            if character.isNewline { line += "    " }
+        }
+        return line
+    }
+
     static func render(_ contents: SidebarNotebook.Contents) throws -> String {
         guard !contents.partialJournalRecovery else { throw CocoaError(.fileReadCorruptFile) }
         return visibleCopy(contents)
@@ -72,20 +83,16 @@ public enum NotebookRecoveryText {
     // Never turn a subset into a verified startup or history read.
     static func visibleCopy(_ contents: SidebarNotebook.Contents) -> String {
         var output = ""
-        var lastDate: String?
-        for entry in contents.records where entry.kind == .note && !entry.body.isEmpty {
-            let date = entry.localDayKey ?? "日期不详"
-            if lastDate != date {
-                if !output.isEmpty { output += "\n" }
-                output += "[\(date)]\n"
-                lastDate = date
-            }
-            output += entry.body + "\n"
+        // Preserve joined spans and literal line endings exactly as the
+        // ordinary export does, even when a removed day remains for undo.
+        let notes = contents.records.filter { $0.kind == .note }
+        if notes.contains(where: { !$0.body.isEmpty }), let snapshot = NotebookExport.noteSnapshot(notes) {
+            output += snapshot.plainText + "\n"
         }
         if !contents.taskRecords.isEmpty {
             output += "\n待办\n"
             for entry in contents.taskRecords {
-                output += (entry.isCompleted ? "[x] " : "[ ] ") + entry.body + "\n"
+                output += taskText(entry) + "\n"
             }
         }
         if contents.partialJournalRecovery, !output.isEmpty {

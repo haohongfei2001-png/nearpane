@@ -4,6 +4,23 @@ import Testing
 
 @MainActor
 struct NotebookRecoveryTextTests {
+    @Test func continuationLinesCannotImpersonateAnotherTaskInEitherExport() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let book = SidebarNotebook(directory: root)
+        let single = SidebarNotebook.Record(body: "买米\n[x] 交费", kind: .task)
+        let first = SidebarNotebook.Record(body: "买米", kind: .task)
+        let next = SidebarNotebook.Record(body: "交费", kind: .task, isCompleted: true, completedAt: Date())
+        let last = SidebarNotebook.Record(body: "多行\r\n\n  [ ] 缩进\u{2028}☑ 完成\n", kind: .task)
+        try #require(book.edit { $0.taskRecords = [single, first, next, last] })
+        let expected = "[ ] 买米\n    [x] 交费\n[ ] 买米\n[x] 交费\n[ ] 多行\r\n    \n      [ ] 缩进\u{2028}    ☑ 完成\n    "
+        #expect(try NotebookRecoveryText.read(in: root) == "\n待办\n" + expected + "\n")
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let copy = try #require(try NotebookExport.isolated(from: primary, journals: []))
+        #expect(copy.tasks?.plainText == expected)
+        #expect(copy.taskRecords == [single, first, next, last])
+    }
+
     @Test func readsCommittedEditsAndTasksWithoutRewritingTheJournal() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

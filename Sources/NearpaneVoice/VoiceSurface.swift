@@ -109,6 +109,10 @@ public struct VoiceSurface: View {
                             releaseEditorFocus?()
                             releaseEditorFocus = nil
                         }
+                    if let failure = module.boardEditFailures[id] {
+                        Text(failure).font(.caption).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("voice-edit-failure-" + id.uuidString)
+                    }
                     HStack {
                         if let conflict = module.boardEditConflicts[id] {
                             Button("核对两稿") { reviewing = conflict }

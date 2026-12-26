@@ -750,14 +750,22 @@ struct NotebookTextEditor: NSViewRepresentable {
                 return super.writeSelection(to: pboard, type: type)
             }
             let range = selectedRange()
-            let projection = notebook.continuousProjection
+            guard let rendered = datedCopy(notebook.continuousProjection, range: range) else {
+                return super.writeSelection(to: pboard, type: type)
+            }
+            guard pboard.setString(rendered, forType: type) else { return false }
+            documentHistory?.copiedSelection = .init(board: pboard.name, changeCount: pboard.changeCount,
+                revision: notebook.textRevision, range: range)
+            return true
+        }
+
+        // nil means AppKit can copy the original bytes unchanged.
+        private func datedCopy(_ projection: NotebookTextProjection, range: NSRange) -> String? {
             let source = string as NSString
             guard range.location != NSNotFound, range.length > 0, range.location <= source.length,
                   range.length <= source.length - range.location,
                   projection.dayBreaks.contains(where: { $0 > range.location && $0 < NSMaxRange(range) }),
-                  projection.text.utf16.elementsEqual(string.utf16) else {
-                return super.writeSelection(to: pboard, type: type)
-            }
+                  projection.text.utf16.elementsEqual(string.utf16) else { return nil }
             var start = range.location
             let end = NSMaxRange(range)
             var result = ""
@@ -767,13 +775,38 @@ struct NotebookTextEditor: NSViewRepresentable {
                 result += "\n"
                 start = offset
             }
+            guard start != range.location else { return nil }
             result += source.substring(with: NSRange(location: start, length: end - start))
-            return pboard.setString(result, forType: type)
+            return result
+        }
+
+        // External plain text can be byte-identical to our dated rendering.
+        // Only the same board generation, selection and unedited document
+        // prove these newlines were synthesized here. A return is always real.
+        private func acceptsOriginalCopy(_ pboard: NSPasteboard) -> Bool {
+            guard isEditable, !hasMarkedText(), selectedRanges.count == 1,
+                  let stamp = documentHistory?.copiedSelection, stamp.board == pboard.name,
+                  stamp.changeCount == pboard.changeCount, stamp.range == selectedRange(),
+                  let notebook = documentHistory?.notebook, stamp.revision == notebook.textRevision,
+                  let expected = datedCopy(notebook.continuousProjection, range: stamp.range),
+                  let plain = pboard.string(forType: .string), plain.utf16.elementsEqual(expected.utf16),
+                  pboard.changeCount == stamp.changeCount else { return false }
+            setSelectedRange(NSRange(location: NSMaxRange(stamp.range), length: 0))
+            return true
+        }
+
+        override func readSelection(from pboard: NSPasteboard) -> Bool {
+            acceptsOriginalCopy(pboard) || super.readSelection(from: pboard)
+        }
+
+        override func readSelection(from pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+            if (type == .string || type.rawValue == "NSStringPboardType"), acceptsOriginalCopy(pboard) { return true }
+            return super.readSelection(from: pboard, type: type)
         }
 
         override func paste(_ sender: Any?) {
             synchronizePendingEdit()
-            super.paste(sender)
+            if !acceptsOriginalCopy(.general) { super.paste(sender) }
         }
 
         override func cut(_ sender: Any?) {

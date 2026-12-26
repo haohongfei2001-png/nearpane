@@ -19,6 +19,15 @@ public final class LyricAppModel: ObservableObject {
     @Published public private(set) var isPerformingCommand = false
     @Published public private(set) var isSavingAdjustment = false
     @Published public private(set) var hasRejectedLyrics = false
+    @Published public private(set) var rejectedSaveFailed = false
+    @Published public private(set) var savingRejection = false
+    private var pendingRejection: LyricDomain.Document?
+    private func clearRejection() {
+        hasRejectedLyrics = false
+        pendingRejection = nil
+        rejectedSaveFailed = false
+        savingRejection = false
+    }
     @Published public private(set) var ownsSession = false
     @Published public private(set) var ownershipMessage: String?
     @Published public private(set) var artwork: NSImage?
@@ -35,13 +44,30 @@ public final class LyricAppModel: ObservableObject {
     @Published public var actionMessage: String?
     @Published public private(set) var playbackFeedback: LyricPlaybackFeedback?
     @Published public var lyricFailure: String?
-    @Published public var presentation: LyricAuxiliaryPage?
+    @Published public var presentation: LyricAuxiliaryPage? {
+        didSet {
+            if oldValue == .candidates && presentation != .candidates { cancelCandidateSearch() }
+        }
+    }
     @Published public var controlsVisible = false
     // A second surface can reveal already-visible controls without a new
     // publication. A pending hide on the first surface then becomes stale.
     private(set) var controlsRevealGeneration: UInt64 = 0
     /// Actual pointer/keyboard interaction, separate from accessibility's always-visible controls.
     @Published public var panelInteractionActive = false
+    private var interactingSurfaces = Set<UUID>()
+
+    func trackInteraction(_ active: Bool, on surface: UUID) {
+        if active { interactingSurfaces.insert(surface) }
+        else if interactingSurfaces.remove(surface) == nil { return }
+        let interacting = !interactingSurfaces.isEmpty
+        if panelInteractionActive != interacting { panelInteractionActive = interacting }
+    }
+
+    public func retirePanelInteractions() {
+        interactingSurfaces.removeAll()
+        if panelInteractionActive { panelInteractionActive = false }
+    }
     @Published public var songMenuIsOpen = false
     @Published public var isVisible = false { didSet { if oldValue != isVisible { restartTimeline(refreshImmediately: isVisible) } } }
     private(set) var isFullLyricsVisible = false
@@ -211,10 +237,10 @@ public final class LyricAppModel: ObservableObject {
             // Already sent transport commands must drain before the new owner may dispatch.
             if let commandTask { await commandTask.value }
             await playback.stop()
-            snapshot = .empty; document = nil; retainedPausedPositionMS = nil; hasRejectedLyrics = false
+            snapshot = .empty; document = nil; retainedPausedPositionMS = nil; clearRejection()
             candidates = []; adjustment = nil; advanceMS = 0; seekPreviewMS = nil; seekSelection = nil
             isResolving = false; isSearchingCandidates = false
-            controlsVisible = false; panelInteractionActive = false; songMenuIsOpen = false; isVisible = false; browsedCueIndex = nil
+            controlsVisible = false; retirePanelInteractions(); songMenuIsOpen = false; isVisible = false; browsedCueIndex = nil
             refreshFrame()
             lease.release()
             ownsSession = false
@@ -258,10 +284,14 @@ public final class LyricAppModel: ObservableObject {
     }
     public var translationText: String? {
         guard settings.showTranslation, let cue = currentCue else { return nil }
-        let translations = displayLaneCache.filter { $0.kind == .translation }.flatMap(\.cues)
-        if let linked = translations.first(where: { $0.linkedCueID == cue.id }) { return linked.text }
-        guard let start = cue.sourceStartMS, leadCues.filter({ $0.sourceStartMS == start }).count == 1 else { return nil }
-        return translations.first { $0.linkedCueID == nil && $0.sourceStartMS == start }?.text
+        return translationsByCue[cue.id]
+    }
+
+    private var translationsByCue = [String: String]()
+
+    public func readingText(for cue: LyricDomain.Cue) -> String {
+        guard settings.showTranslation, let translated = translationsByCue[cue.id] else { return cue.text }
+        return cue.text + "\n" + translated
     }
     public var backgroundText: String? {
         guard browsedCueIndex == nil else { return nil }
@@ -493,8 +523,13 @@ public final class LyricAppModel: ObservableObject {
     /// The song continues normally. Only the wrong lyric version is withdrawn,
     /// immediately, and a later retry must not redisplay the rejected bytes.
     public func rejectCurrentLyrics() {
-        guard !stopping, canRejectCurrentLyrics, let selection = snapshot.selection, let rejected = document else { return }
+        guard !stopping, !savingRejection, !isResolving, let selection = snapshot.selection,
+              let rejected = canRejectCurrentLyrics ? document : pendingRejection,
+              selection.recording.fingerprint == rejected.recording.fingerprint else { return }
+        pendingRejection = rejected
         let requestID = beginLyricRequest()
+        savingRejection = true
+        rejectedSaveFailed = false
         cancelCandidateSearch(); cancelAdjustment(); browseTask?.cancel()
         document = nil; adjustment = nil; advanceMS = 0; candidates = []; browsedCueIndex = nil
         pausedPanelContent = nil; isResolving = false; hasRejectedLyrics = true
@@ -505,14 +540,30 @@ public final class LyricAppModel: ObservableObject {
                 // cancels display work while this actor call is queued.
                 try await repository.reject(rejected, for: selection.recording)
                 guard let self, self.isCurrent(selection, lyricRequest: requestID) else { return }
+                self.pendingRejection = nil
+                self.savingRejection = false
                 self.actionMessage = LyricLocalization.text("已停用这份歌词。可为当前歌曲导入歌词。",
                     "These lyrics are no longer used. You can import lyrics for this track.")
             } catch {
                 guard let self, self.isCurrent(selection, lyricRequest: requestID) else { return }
-                self.actionMessage = Self.message(for: error)
+                self.savingRejection = false
+                self.hasRejectedLyrics = false
+                self.rejectedSaveFailed = true
+                self.actionMessage = LyricLocalization.text("本次已隐藏，未能保存停用设置。请重试。", "Hidden for now. Could not save this choice. Please retry.")
             }
         }
     }
+
+    public var hasCandidateChoices: Bool {
+        settings.onlineLyrics && snapshot.selection != nil && candidates.contains { $0.request.selection == snapshot.selection }
+    }
+
+    public func isChosen(_ candidate: LyricDomain.Candidate) -> Bool {
+        guard documentIsBound, candidate.request.selection == snapshot.selection,
+              let source = document?.source else { return false }
+        return candidate.providerID == source.providerID && candidate.providerRecordID == source.providerRecordID
+    }
+
     public func searchCandidates() {
         guard settings.onlineLyrics, !stopping, let selection = snapshot.selection else { return }
         cancelCandidateSearch()
@@ -540,6 +591,14 @@ public final class LyricAppModel: ObservableObject {
                 guard self?.isCurrent(selection, lyricRequest: requestID) == true else { return }
                 try await repository.bind(result, to: selection.recording)
                 await self?.accept(result, for: selection, requestID: requestID, isBound: true)
+                guard let self, self.isCurrent(selection, lyricRequest: requestID), self.isChosen(candidate),
+                      let index = self.candidates.firstIndex(of: candidate) else { return }
+                let feedback = LyricLocalization.text("正在使用第 \(index + 1) 个版本", "Using version \(index + 1)")
+                self.actionMessage = feedback
+                if self.presentation == .candidates {
+                    NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
+                        userInfo: [.announcement: feedback, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+                }
             } catch { self?.finishFailure(error, for: selection, requestID: requestID, reportAction: true) }
         }
     }
@@ -662,7 +721,7 @@ public final class LyricAppModel: ObservableObject {
             cancelLyricRequest(); cancelCandidateSearch(); cancelAdjustment(); browseTask?.cancel()
             importPanel?.cancel(nil); importPanel = nil
             document = nil; adjustment = nil; advanceMS = 0; candidates = []; browsedCueIndex = nil
-            lyricFailure = nil; actionMessage = nil; seekPreviewMS = nil; seekSelection = nil; hasRejectedLyrics = false
+            lyricFailure = nil; actionMessage = nil; seekPreviewMS = nil; seekSelection = nil; clearRejection()
             isResolving = false; isSearchingCandidates = false
             if let selection = update.selection { resolve(selection) }
         } else if metadataChanged, let selection = update.selection {
@@ -752,6 +811,21 @@ public final class LyricAppModel: ObservableObject {
         displayLaneCache = projected
         let cues = displayLaneCache.filter { $0.kind == .lead }.flatMap(\.cues)
             .filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        // Prefer an explicit cue link. A bare timestamp is usable only if
+        // exactly one lead line owns it, including for simultaneous singers.
+        let timed = Dictionary(grouping: cues.compactMap { cue in cue.sourceStartMS.map { ($0, cue.id) } }, by: { $0.0 })
+        var linked = [String: String](), inferred = [String: String]()
+        for lane in displayLaneCache where lane.kind == .translation {
+            for cue in lane.cues where !cue.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if let id = cue.linkedCueID {
+                    if linked[id] == nil { linked[id] = cue.text }
+                } else if let time = cue.sourceStartMS, let matches = timed[time], matches.count == 1 {
+                    let id = matches[0].1
+                    if inferred[id] == nil { inferred[id] = cue.text }
+                }
+            }
+        }
+        translationsByCue = linked.merging(inferred) { explicit, _ in explicit }
         let timedCues = document?.lanes.filter { $0.kind == .lead || $0.kind == .background }.flatMap(\.cues) ?? []
         cueBoundaryCache = Array(Set(timedCues.flatMap {
             [$0.sourceStartMS, $0.sourceEndMS].compactMap { $0 }
@@ -779,7 +853,7 @@ public final class LyricAppModel: ObservableObject {
 
     private func resolve(_ selection: LyricDomain.Selection, recovering: Bool = false,
                          ignoringNegativeCache: Bool = false) {
-        guard isCurrent(selection) else { return }
+        guard isCurrent(selection), pendingRejection == nil else { return }
         if !recovering { lyricRetryAttempt = 0 }
         let keepingFallback = recovering && isAutomaticFallback
         let wasInstrumental = isAutomaticInstrumental
@@ -853,7 +927,7 @@ public final class LyricAppModel: ObservableObject {
             isAutomaticFallback && settings.onlineLyrics ? lookupUptime() + $0 : nil
         }
         lyricRetryAttempt = 0
-        isResolving = false; lyricFailure = nil; actionMessage = nil; browsedCueIndex = nil; hasRejectedLyrics = false
+        isResolving = false; lyricFailure = nil; actionMessage = nil; browsedCueIndex = nil; clearRejection()
         refreshFrame(); restartTimeline()
     }
     private func finishFailure(_ error: Error, for selection: LyricDomain.Selection, requestID: UUID, reportAction: Bool = false) {
@@ -887,6 +961,11 @@ public final class LyricAppModel: ObservableObject {
         return lyricRequestID
     }
     private func cancelLyricRequest() {
+        if savingRejection {
+            savingRejection = false
+            rejectedSaveFailed = pendingRejection != nil
+            hasRejectedLyrics = false
+        }
         nextLyricRetryUptime = nil
         lyricRequestID = UUID()
         lyricTask?.cancel(); lyricTask = nil

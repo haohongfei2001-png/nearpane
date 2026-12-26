@@ -19,6 +19,19 @@ struct ManagedWindowBoundaryTests {
         }
     }
 
+    @Test func visibleUnionRequiresEverySliceWithoutDoubleCountingMirrors() {
+        let frame = SurfaceRect(x: -800, y: 50, width: 1600, height: 750)
+        let left = SurfaceRect(x: -1000, width: 1000, height: 900)
+        let upper = SurfaceRect(width: 900, height: 500)
+        let lower = SurfaceRect(y: 500, width: 900, height: 500)
+        let gap = SurfaceRect(y: 500.25, width: 900, height: 500)
+        #expect(ManagedWindowBoundary.fullyVisible(frame, in: [left, upper, lower]))
+        #expect(ManagedWindowBoundary.fullyVisible(frame, in: [lower, left, upper, left]))
+        #expect(!ManagedWindowBoundary.fullyVisible(frame, in: [left, left, upper, gap]))
+        #expect(!ManagedWindowBoundary.fullyVisible(frame, in: [left, left]))
+        #expect(!ManagedWindowBoundary.fullyVisible(frame, in: []))
+    }
+
     @Test func oversizeDimensionsShrinkOnlyAsFarAsRequired() throws {
         let wide = SurfaceRect(x: -800, y: 100, width: 800, height: 240)
         #expect(try ManagedWindowBoundary.correction(frame: wide, in: work, minimum: minimum)

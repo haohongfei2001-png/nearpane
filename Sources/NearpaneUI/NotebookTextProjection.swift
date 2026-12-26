@@ -6,7 +6,8 @@ struct NotebookTextProjection {
     struct Section {
         let id: UUID
         var bodyRange: NSRange
-        let startsNewDay: Bool
+        let day: String?
+        var startsNewDay: Bool
     }
     var text: String
     var sections: [Section]
@@ -18,20 +19,36 @@ struct NotebookTextProjection {
         text = ""
         sections = []
         var offset = 0
-        var previousDay: String?
         for record in records {
             if !sections.isEmpty && !record.joinsPrevious {
                 text += "\n"
                 offset += 1
             }
             let length = (record.body as NSString).length
-            let newDay = !sections.isEmpty && record.localDayKey != previousDay
-            if newDay { dayBreaks.append(offset) }
-            previousDay = record.localDayKey
             sections.append(.init(id: record.id, bodyRange: NSRange(location: offset, length: length),
-                                  startsNewDay: newDay))
+                                  day: record.localDayKey, startsNewDay: false))
             text += record.body
             offset += length
+        }
+        refreshDayBreaks()
+    }
+
+    // An erased day remains a storage section for undo. It has no heading
+    // and must not split its two visible neighbours in copy or search.
+    private mutating func refreshDayBreaks() {
+        dayBreaks.removeAll(keepingCapacity: true)
+        var previous: String?
+        var hasPrevious = false
+        for index in sections.indices {
+            let item = sections[index]
+            let visible = item.bodyRange.length > 0
+            let startsDay = visible && hasPrevious && item.day != previous
+            sections[index].startsNewDay = startsDay
+            if startsDay { dayBreaks.append(item.bodyRange.location) }
+            if visible {
+                previous = item.day
+                hasPrevious = true
+            }
         }
     }
 
@@ -57,9 +74,11 @@ struct NotebookTextProjection {
             for following in (index + 1)..<next.sections.count {
                 next.sections[following].bodyRange.location += delta
             }
-            if delta != 0, !dayBreaks.isEmpty {
-                next.dayBreaks = next.sections.compactMap { $0.startsNewDay ? $0.bodyRange.location : nil }
-            }
+        }
+        if (sections[index].bodyRange.length == 0) != (length == 0) {
+            next.refreshDayBreaks()
+        } else if delta != 0, index + 1 < next.sections.count, !dayBreaks.isEmpty {
+            next.dayBreaks = next.sections.compactMap { $0.startsNewDay ? $0.bodyRange.location : nil }
         }
         return next
     }

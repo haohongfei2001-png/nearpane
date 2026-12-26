@@ -67,16 +67,16 @@ enum NotebookExport {
             }
             try checked.validate()
             let taskRecords = checked.taskRecords
-            let tasks = taskRecords.map { ($0.isCompleted ? "[x] " : "[ ] ") + $0.body }
+            let tasks = taskRecords.map(NotebookRecoveryText.taskText)
             checked.taskRecords.removeAll()
-            return Isolated(notes: verifiedNotes(checked.records),
+            return Isolated(notes: noteSnapshot(checked.records),
                             tasks: tasks.isEmpty ? nil : Snapshot(body: tasks.joined(separator: "\n"), dateMarkers: []),
                             notesVerified: decoded.notesVerified, tasksVerified: decoded.tasksVerified,
                             taskRecords: taskRecords)
         }
     }
 
-    private static func verifiedNotes(_ records: [SidebarNotebook.Record]) -> Snapshot? {
+    static func noteSnapshot(_ records: [SidebarNotebook.Record]) -> Snapshot? {
         let projection = NotebookTextProjection(records)
         guard !projection.text.isEmpty else { return nil }
         var markers: [Snapshot.DateMarker] = []

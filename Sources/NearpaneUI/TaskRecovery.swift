@@ -39,7 +39,28 @@ import SwiftUI
 
     var canUndo: Bool { _ = revision; return undoManager.canUndo }
     var canRedo: Bool { _ = revision; return undoManager.canRedo }
-    var undoAction: Action? { canUndo ? Action(rawValue: undoManager.undoActionName) : nil }
+    struct Target {
+        let token = UUID()
+        let action: Action
+        let id: UUID
+        let title: String
+    }
+    private var currentTarget: Target?
+    var undoTarget: Target? { canUndo ? currentTarget : nil }
+    var undoAction: Action? { undoTarget?.action }
+
+    private static func title(_ record: SidebarNotebook.Record) -> String {
+        let prefix = record.body.drop(while: { $0.isWhitespace }).prefix(49)
+        let preview = prefix.prefix(while: { !$0.isNewline })
+        return String(preview.prefix(48)) + (preview.count > 48 ? "…" : "")
+    }
+
+    func title(for target: Target) -> String {
+        if target.action != .delete, let row = notebook?.record(target.id), !row.isEmpty {
+            return Self.title(row)
+        }
+        return target.title
+    }
 
     @discardableResult func toggleCompletion(_ id: UUID) -> Bool {
         guard let row = notebook?.record(id), row.kind == .task else { return false }
@@ -54,7 +75,7 @@ import SwiftUI
         let previousCompletion = row.completedAt, previousUpdate = row.updatedAt
         _ = notebook.setTaskCompletion(id, completedAt: completedAt, updatedAt: updatedAt, asynchronously: true)
         guard let changed = notebook.record(id), changed.completedAt == completedAt else { return false }
-        register(action) { history in
+        register(action, record: row) { history in
             guard let current = history.notebook?.record(id), current.completedAt == completedAt else { return }
             // A subsequent text edit owns its new modification date. Only the
             // original transition may move that date back along with its flag.
@@ -72,7 +93,7 @@ import SwiftUI
             followingID: index + 1 < records.count ? records[index + 1].id : nil)
         _ = notebook.deleteRecord(id, asynchronously: true)
         guard notebook.record(id) == nil else { return false }
-        register(.delete) { $0.restore(removed) }
+        register(.delete, record: removed.record) { $0.restore(removed) }
         return true
     }
 
@@ -87,17 +108,33 @@ import SwiftUI
         // Text edits use a different undo manager. Redo is authorized only
         // for the exact revision restored here, including after focus moves.
         let restored = deleted.record
-        register(.delete) { history in
+        register(.delete, record: restored) { history in
             guard history.notebook?.record(restored.id) == restored else { return }
             _ = history.delete(restored.id)
         }
     }
 
-    private func register(_ operation: Action, _ action: @escaping @MainActor (TaskRecovery) -> Void) {
+    private func register(_ operation: Action, record: SidebarNotebook.Record,
+                          _ action: @escaping @MainActor (TaskRecovery) -> Void) {
+        // Capture the previous target on the real undo item. This survives
+        // direct menu undo/redo, branch replacement and the history limit.
+        // Keep the task text out of the application's global Edit menu.
+        let previous = undoTarget
+        if !undoManager.isUndoing {
+            currentTarget = Target(action: operation, id: record.id, title: Self.title(record))
+        }
         let needsGroup = !undoManager.isUndoing && !undoManager.isRedoing
         if needsGroup { undoManager.beginUndoGrouping() }
         undoManager.registerUndo(withTarget: self) { target in
-            MainActor.assumeIsolated { action(target) }
+            MainActor.assumeIsolated {
+                if target.undoManager.isUndoing {
+                    target.currentTarget = previous
+                    target.noticeExpiry?.cancel()
+                    target.notice = nil
+                }
+                action(target)
+                target.revision &+= 1
+            }
         }
         undoManager.setActionName(operation.rawValue)
         if needsGroup { undoManager.endUndoGrouping() }
@@ -162,23 +199,34 @@ struct TaskUndoContext: NSViewRepresentable {
 
 struct TaskRecoveryNotice: View {
     let notebook: SidebarNotebook
+    var dedicatedRow = false
+    var compact = false
+
     var body: some View {
         let history = notebook.taskRecovery
-        if let action = history.undoAction {
+        if let target = history.undoTarget {
+            let title = history.title(for: target)
+            let label = "撤销" + target.action.rawValue + "「" + title + "」"
             HStack(spacing: 4) {
-                if let notice = history.notice {
+                if dedicatedRow {
+                    Text((history.notice ?? target.action.message) + " · " + title)
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Spacer(minLength: 0)
+                } else if !compact, let notice = history.notice {
                     Text(notice).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
-                NativeActionButton(title: "撤销", label: "撤销" + action.rawValue,
-                    identifier: action == .delete ? "tasks-undo-delete" : "tasks-undo-completion",
+                NativeActionButton(symbol: compact ? "arrow.uturn.backward" : nil,
+                    title: compact ? "" : "撤销", label: label,
+                    identifier: target.action == .delete ? "tasks-undo-delete" : "tasks-undo-completion",
                     windowAction: { window in
-                    guard history.undoAction == action else { return false }
+                    guard history.undoTarget?.token == target.token else { return false }
                     history.takeFocus(in: window)
+                    guard history.undoTarget?.token == target.token else { return false }
                     history.undo()
                     return true
                 })
-                .frame(width: 36, height: 28)
-                .help("撤销" + action.rawValue)
+                .frame(width: compact ? 24 : 36, height: 28)
+                .help(label)
             }
         }
     }

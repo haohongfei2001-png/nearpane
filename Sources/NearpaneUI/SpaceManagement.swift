@@ -13,7 +13,7 @@ struct SpaceManagementInput: Sendable {
         static let lifetime: TimeInterval = 6
 
         func matches(_ layout: SpaceManagementLayout, ratio: Double, now: TimeInterval) -> Bool {
-            guard now >= uptime, now - uptime < Self.lifetime, layout.isDividerPoint(from) else { return false }
+            guard now >= uptime, now - uptime < Self.lifetime, layout.isDividerPoint(from, tolerance: 6) else { return false }
             let horizontal = layout.axis == .horizontal
             let delta = horizontal ? to.x - from.x : to.y - from.y
             let area = layout.workArea.integralInterior
@@ -22,7 +22,7 @@ struct SpaceManagementInput: Sendable {
             guard abs(delta) > 1, delta * movement > 0 else { return false }
             // A prompt read can be shortened by an application's minimum.
             // A small drag cannot explain a much larger programmatic resize.
-            if now - uptime < 2 { return abs(movement) <= abs(delta) + 2 }
+            if now - uptime < 2, layout.isEndStop(ratio) { return abs(movement) <= abs(delta) + 2 }
             return abs(movement - delta) <= 2
         }
     }
@@ -130,6 +130,7 @@ struct SpaceManagementSession {
         let pair: SpaceManagementPair
         let layout: SpaceManagementLayout
         let learned: Double?
+        var awaitingPeer = false
     }
     enum Decision {
         case edgesOnly, noRoom, refused, split(Plan)
@@ -139,7 +140,7 @@ struct SpaceManagementSession {
     private var displacedRail: SurfaceRect?
     private var confirmedRatio: Double?
     private var consumedDrag: TimeInterval?
-    private var pending: (area: SurfaceRect, ratio: Double)?
+    private var pending: (layout: SpaceManagementLayout, ratio: Double)?
     private var refused: (area: SurfaceRect, members: [SpaceManagementMember])?
 
     mutating func retryAdjustments() {
@@ -176,26 +177,56 @@ struct SpaceManagementSession {
         }
         if let refused, refused.area == area, refused.members == [first, second] { return .refused }
         refused = nil
-        if pending?.area != area { pending = nil }
+        if pending?.layout.workArea != area { pending = nil }
         let pair = SpaceManagementPair(first: first.bundle, second: second.bundle)
-        if let confirmed, let drag, consumedDrag != drag.uptime,
-           let value = confirmed.adjustedRatio(workArea: area, first: first.frame, second: second.frame),
-           drag.matches(confirmed, ratio: value, now: now) {
-            consumedDrag = drag.uptime
-            pending = (area, value)
+        var learned = pending?.ratio
+        // A second drag can begin after the first AX writes but before the
+        // final compositor acknowledgement. Test its two live frames against
+        // that provisional cut, never against the older persisted divider.
+        if let baseline = pending?.layout ?? confirmed, baseline.workArea == area,
+           let drag, consumedDrag != drag.uptime, baseline.isDividerPoint(drag.from, tolerance: 6) {
+            if PublicBoundaryPolicy.close(first.frame, baseline.first),
+               PublicBoundaryPolicy.close(second.frame, baseline.second) {
+                // Both AX and WindowServer have already reported the old pair.
+                // An unrelated future resize cannot inherit this mouse-up.
+                consumedDrag = drag.uptime
+            } else if let value = baseline.adjustedRatio(workArea: area, first: first.frame, second: second.frame,
+                                                         dividerGesture: true),
+                      drag.matches(baseline, ratio: value, now: now) {
+                consumedDrag = drag.uptime
+                learned = value
+            } else if let pending, let previous = confirmed {
+                // A second user edge movement is visible, but its peer still
+                // presents the previous cut. Neither overwrite nor save it.
+                let onlyA = baseline.adjustedRatio(workArea: area, first: first.frame,
+                                                   second: baseline.second, dividerGesture: true)
+                let onlyB = baseline.adjustedRatio(workArea: area, first: baseline.first,
+                                                   second: second.frame, dividerGesture: true)
+                let laggingA = PublicBoundaryPolicy.close(first.frame, previous.first) &&
+                    onlyB.map { drag.matches(baseline, ratio: $0, now: now) } == true
+                let laggingB = PublicBoundaryPolicy.close(second.frame, previous.second) &&
+                    onlyA.map { drag.matches(baseline, ratio: $0, now: now) } == true
+                if laggingA || laggingB {
+                    return .split(.init(first: first, second: second, pair: pair, layout: pending.layout,
+                                        learned: nil, awaitingPeer: true))
+                }
+            }
         }
         guard let layout = SpaceManagementLayout(workArea: area, first: first.size, second: second.size,
-                                                  ratio: pending?.ratio ?? confirmedRatio ?? ratio(pair),
+                                                  ratio: learned ?? confirmedRatio ?? ratio(pair),
                                                   avoiding: displacedRail) else {
             pending = nil
             confirmed = nil
             return .noRoom
         }
-        return .split(.init(first: first, second: second, pair: pair, layout: layout, learned: pending?.ratio))
+        pending = learned.map { (layout, $0) }
+        return .split(.init(first: first, second: second, pair: pair, layout: layout, learned: learned))
     }
 
     /// Wait for both AX and WindowServer to agree before learning a drag.
     mutating func confirm(_ plan: Plan) -> Double? {
+        guard !plan.awaitingPeer, order == [plan.first.id, plan.second.id], plan.learned == pending?.ratio,
+              pending == nil || pending?.layout == plan.layout else { return nil }
         confirmed = plan.layout
         // A failed disk save must never snap this live pair back on the next tick.
         if let learned = plan.learned { confirmedRatio = learned }

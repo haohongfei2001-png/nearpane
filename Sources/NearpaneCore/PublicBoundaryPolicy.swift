@@ -245,11 +245,19 @@ public enum PublicBoundaryPolicy {
                                            minimumWindowThickness: Double, visibleAreas: [SurfaceRect]) -> PublicBoundaryThicknessConstraint? {
         guard var result = PublicBoundaryThicknessConstraint(reservation: reservation,
                 minimumWindowThickness: minimumWindowThickness) else { return nil }
-        let basis = record.flatMap { $0.owns(frame) ? $0.original : nil } ?? frame
+        var basis = record.flatMap { $0.owns(frame) ? $0.original : nil } ?? frame
         let center = WindowGeometryCore.Point(basis.x + basis.width / 2, basis.y + basis.height / 2)
-        guard !reservation.overlapsReservedStrip(basis),
-              visibleAreas.contains(where: { !$0.geometry.contains(center) && $0.geometry.intersection(basis.geometry) != nil }) else { return result }
-        if reservations.contains(where: { $0.overlapsReservedStrip(basis) }) {
+        guard visibleAreas.contains(where: { !$0.geometry.contains(center) && $0.geometry.intersection(basis.geometry) != nil }) else { return result }
+        if reservation.overlapsReservedStrip(basis) {
+            // A confirmed full-size span also leaves this edge free after
+            // translating. Do not collapse the rail on the following tick
+            // merely because the minimum exceeded a single display.
+            guard let fit = try? correction(basis, reservations: reservations, visibleAreas: visibleAreas),
+                  fit.width == basis.width, fit.height == basis.height,
+                  ManagedWindowBoundary.fullyVisible(fit, in: visibleAreas),
+                  !reservation.overlapsReservedStrip(fit) else { return result }
+            basis = fit
+        } else if reservations.contains(where: { $0.overlapsReservedStrip(basis) }) {
             // A neighbour may need a vertical move while the window already
             // leaves enough width here (and vice versa). In particular, the
             // journal keeps that original overlap even after a successful move.
@@ -355,33 +363,43 @@ public enum PublicBoundaryPolicy {
                     area.geometry.intersection(frame.geometry) != nil
             }
             if (!containsCenter(reservation) || spansDisplays), let home = homeArea() {
-                // The neighbouring strip may be perpendicular to the seam. A
-                // translation normal to that strip could lose the title bar
-                // entirely. Check boundaries from every affected display:
-                // translating to the first edge may still hit the deeper
-                // strip across the seam. Keep the centre on its home display.
-                var candidates = [SurfaceRect]()
-                for boundary in ordered where boundary.overlapsReservedStrip(frame) {
+                guard minimum.width.isFinite, minimum.height.isFinite,
+                      minimum.width > 0, minimum.height > 0,
+                      frame.width >= minimum.width, frame.height >= minimum.height
+                else { throw WorkspaceFailure.minimumSize }
+                let areas = visibleAreas.isEmpty ? ordered.map(\.usable) : visibleAreas
+                // The nearest legal translation is bounded by a strip, an
+                // exposed display edge, or the unchanged coordinate. A
+                // staggered neighbour may require shifting both axes.
+                var xs: Set<Double> = [frame.x], ys: Set<Double> = [frame.y]
+                for area in areas where area.geometry.isValid {
+                    xs.formUnion([area.x, area.geometry.maxX - frame.width])
+                    ys.formUnion([area.y, area.geometry.maxY - frame.height])
+                }
+                for boundary in ordered where boundary.ordinary != boundary.usable {
                     let strip = boundary.strip
-                    for x in [strip.x - frame.width, strip.geometry.maxX]
-                        where x >= home.x && x + frame.width <= home.geometry.maxX {
-                        candidates.append(.init(x: x, y: frame.y, width: frame.width, height: frame.height))
+                    xs.formUnion([strip.x - frame.width, strip.geometry.maxX])
+                    ys.formUnion([strip.y - frame.height, strip.geometry.maxY])
+                }
+                var best: SurfaceRect?
+                var distance = Double.infinity
+                let rows = ys.sorted()
+                for x in xs.sorted() {
+                    for y in rows {
+                        let shift = abs(x - frame.x) + abs(y - frame.y)
+                        guard shift < distance, home.geometry.contains(.init(x + frame.width / 2, y + frame.height / 2))
+                        else { continue }
+                        let moved = SurfaceRect(x: x, y: y, width: frame.width, height: frame.height)
+                        guard ordered.allSatisfy({ !$0.overlapsReservedStrip(moved) }),
+                              titleIsReachable(moved, in: areas),
+                              ManagedWindowBoundary.fullyVisible(moved, in: areas) else { continue }
+                        best = moved
+                        distance = shift
                     }
-                    for y in [strip.y - frame.height, strip.geometry.maxY]
-                        where y >= home.y && y + frame.height <= home.geometry.maxY {
-                        candidates.append(.init(x: frame.x, y: y, width: frame.width, height: frame.height))
-                    }
                 }
-                func displacement(_ candidate: SurfaceRect) -> Double {
-                    abs(candidate.x - frame.x) + abs(candidate.y - frame.y)
-                }
-                if let best = candidates.filter({ candidate in
-                    home.geometry.contains(.init(candidate.x + candidate.width / 2, candidate.y + candidate.height / 2))
-                        && (visibleAreas.isEmpty || titleIsReachable(candidate, in: visibleAreas))
-                        && ordered.allSatisfy { candidate.geometry.intersection($0.strip.geometry) == nil }
-                }).min(by: { displacement($0) < displacement($1) }) {
-                    return close(frame, best) ? nil : best
-                }
+                // The input has positive strip overlap. AX readback
+                // tolerance must not discard a valid one-point correction.
+                if let best { return best }
                 return try ManagedWindowBoundary.correction(frame: frame, in: home, minimum: minimum)
             }
             if let next = try correction(result, reservation: reservation, minimum: minimum), !close(result, next) {

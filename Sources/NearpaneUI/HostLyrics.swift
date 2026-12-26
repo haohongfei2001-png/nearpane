@@ -108,7 +108,7 @@ final class HostLyrics: HostModule {
         // A disappearing SwiftUI slider need not send an editing-ended event.
         // Retire the preview and the seek's track identity together.
         module.model.cancelSeek()
-        if module.model.panelInteractionActive { module.model.panelInteractionActive = false }
+        module.model.retirePanelInteractions()
         module.model.setControlsVisible(false)
     }
     private func scheduleRefresh() {
@@ -538,7 +538,7 @@ struct WorkbenchLyricsReader: View {
             if enabled, position.following { reveal &+= 1 }
             return
         }
-        matches = LyricHit.matches(model.leadCues.map { ($0.id, $0.text) }, query: position.query)
+        matches = LyricHit.matches(model.leadCues.map { ($0.id, model.readingText(for: $0)) }, query: position.query)
         if !matches.indices.contains(position.index) { position.index = 0 }
         if !matches.isEmpty { reveal &+= 1 }
     }
@@ -591,6 +591,16 @@ struct WorkbenchLyricsReader: View {
                         VStack(spacing: 10) {
                             if model.isResolving { ProgressView("正在查找歌词…") }
                             else if model.frame.phase == .instrumental { Text("纯音乐") }
+                            else if model.rejectedSaveFailed {
+                                Text("本次已隐藏，停用设置未保存。").foregroundStyle(.secondary)
+                                Button("重试停用") { model.rejectCurrentLyrics() }
+                            } else if model.savingRejection {
+                                ProgressView("正在保存…")
+                            } else if model.hasCandidateChoices {
+                                Text("有多个版本，请选择适合这首歌的歌词。").foregroundStyle(.secondary)
+                                Button("选择歌词版本") { model.show(.candidates) }
+                                    .accessibilityIdentifier("lyrics-reader-candidates")
+                            }
                             else {
                                 Text(model.lyricFailure ?? "还没有歌词").foregroundStyle(.secondary)
                                 Button("重新查找") { model.retryLyrics() }.disabled(!model.ownsSession)
@@ -613,6 +623,7 @@ struct WorkbenchLyricsReader: View {
                 search()
             }
             .onChange(of: model.settings.chineseScript) { _, _ in search() }
+            .onChange(of: model.settings.showTranslation) { _, _ in search() }
             .onChange(of: position.query) { _, _ in search() }
     }
 
@@ -656,7 +667,7 @@ struct WorkbenchLyricsReader: View {
                 LazyVStack(alignment: .leading, spacing: compact ? 18 : 24) {
                     ForEach(model.leadCues, id: \.id) { cue in
                         let active = cue.id == playing
-                        Text(line(cue.text, id: cue.id))
+                        Text(line(model.readingText(for: cue), id: cue.id))
                             .font(.system(size: (compact ? 17 : 20) + (model.settings.largeText ? 3 : 0), weight: active ? .semibold : .regular))
                             .foregroundStyle(active ? Color.primary : Color.primary.opacity(0.66))
                             .textSelection(.enabled)
@@ -708,6 +719,11 @@ struct HostLyricsManagementView: View {
             // Match the current Host interface, without changing the standalone
             // module's language defaults or the process-wide macOS preferences.
             lyrics.module.managementView(for: destination, language: .chinese).id(destination)
+                .onDisappear {
+                    if destination == .candidates, lyrics.module.model.presentation == .candidates {
+                        lyrics.module.model.presentation = nil
+                    }
+                }
         }
     }
 }

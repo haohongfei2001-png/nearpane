@@ -595,12 +595,41 @@ struct LyricContentRecoveryTests {
         await model.lyricTask?.value
         let replacement = try #require(model.document?.id)
         try #require(replacement != secondID)
+        #expect(model.isChosen(candidate))
         try invokeReject(previousVersionMenu)
         #expect(model.document?.id == replacement && !model.hasRejectedLyrics)
         try invokeReject(coordinator.makeMenu())
         await model.lyricTask?.value
         #expect(model.document == nil && model.hasRejectedLyrics)
         model.receive(.empty)
+    }
+
+    @Test @MainActor func aFailedDismissalIsRetryableAndNeverPresentedAsDurable() async throws {
+        let root = temporaryRoot()
+        let suite = "nearpane-lyric-dismiss-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { try? FileManager.default.removeItem(at: root); defaults.removePersistentDomain(forName: suite) }
+        let store = repository(root, transport: ContentRecoveryTransport())
+        let model = LyricAppModel(repository: store, defaults: defaults)
+        model.receive(.init(player: .appleMusic, selection: selection(), anchor: nil, state: .playing))
+        await model.lyricTask?.value
+        try #require(model.canRejectCurrentLyrics)
+        let index = root.appendingPathComponent("index-v1.json")
+        let backup = root.appendingPathComponent("preserved-index")
+        let fm = FileManager.default
+        if fm.fileExists(atPath: index.path) { try fm.moveItem(at: index, to: backup) }
+        try fm.createDirectory(at: index, withIntermediateDirectories: true)
+        try Data([0]).write(to: index.appendingPathComponent("block"))
+        model.rejectCurrentLyrics()
+        await model.lyricTask?.value
+        #expect(model.rejectedSaveFailed && !model.hasRejectedLyrics && model.document == nil)
+        try fm.removeItem(at: index)
+        if fm.fileExists(atPath: backup.path) { try fm.moveItem(at: backup, to: index) }
+        model.rejectCurrentLyrics()
+        await model.lyricTask?.value
+        #expect(model.hasRejectedLyrics && !model.rejectedSaveFailed && !model.savingRejection)
+        model.receive(.empty)
+        #expect(!model.hasRejectedLyrics && !model.rejectedSaveFailed)
     }
 
     @Test @MainActor func dismissingWrongLyricsImmediatelyPreservesPausedSongAndPlaybackSurface() async throws {

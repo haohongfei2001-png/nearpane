@@ -785,7 +785,8 @@ private struct VoiceParagraphRow: View {
                     .padding(.leading, 46)
                     .accessibilityIdentifier("voice-archive-show-match-" + String(item.id))
             }
-            if showHistory || item.document.text.isEmpty {
+            if showHistory || item.document.text.isEmpty ||
+                item.document.entries.contains(where: { $0.value.recording.audioState == .deletePending }) {
                 fragments.padding(.leading, 46)
             }
         }
@@ -832,7 +833,7 @@ private struct VoiceParagraphRow: View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(item.document.entries, id: \.id) { entry in
                 let matching = item.matchedHistoricalText && entry.position == item.matchPosition
-                if showHistory || entry.value.recording.canRetryTranscription {
+                if showHistory || entry.value.recording.canRetryTranscription || entry.value.recording.audioState == .deletePending {
                     VoiceArchiveFragment(module: module, recording: entry.value.recording,
                         timestamp: item.detailTimestamp(entry.value.recording.createdAt, seconds: true,
                                                         offset: entry.value.groupUTCOffset),
@@ -1140,15 +1141,29 @@ private struct VoiceArchiveFragment: View {
     @ViewState private var draftGeneration = 0
     @ViewState private var refresh = VoiceArchiveRefresh()
     @ViewState private var confirmAudioRemoval = false
-    @ViewState private var removalFailed = false
     @ViewState private var failed = false
+    @ViewState private var removalFailed = false
+    @ViewState private var removalState: AudioState?
+    private var audioState: AudioState { removalState ?? recording.audioState }
+
+    private func removeAudio() {
+        Task {
+            do { removalState = try await module.removeAudioOnly(recording.id) }
+            catch { removalFailed = true }
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(timestamp)
                 Text(state)
-                if recording.canRetryTranscription {
+                if audioState == .deletePending {
+                    Button("重试清理", action: removeAudio)
+                        .disabled(!module.canPlayArchive || module.archivePlaybackParagraph != nil ||
+                                  module.isEditingOnBoard || module.inserting)
+                        .accessibilityIdentifier("voice-archive-delete-retry-" + recording.id.uuidString)
+                } else if audioState == .available, recording.canRetryTranscription {
                     Button("重新识别") {
                         Task { await module.retry(recording.id) }
                     }
@@ -1158,21 +1173,24 @@ private struct VoiceArchiveFragment: View {
                 }
             }.font(.caption).foregroundStyle(.secondary)
             .contextMenu {
-                if recording.audioState == .available, !recording.isRecording {
+                if audioState == .available, !recording.isRecording {
                     Button("仅删除此条原音…", role: .destructive) { confirmAudioRemoval = true }
                         .disabled(!module.canPlayArchive || module.archivePlaybackParagraph != nil)
                 }
             }
             .confirmationDialog("仅删除此条原音？", isPresented: $confirmAudioRemoval) {
-                Button("删除原音", role: .destructive) {
-                    Task {
-                        do { try await module.removeAudioOnly(recording.id) }
-                        catch { removalFailed = true }
-                    }
-                }
+                Button("删除原音", role: .destructive, action: removeAudio)
                 Button("取消", role: .cancel) {}
             } message: { Text("原音无法恢复。转写、修订和草稿将保留。") }
-            .alert("原音未能删除", isPresented: $removalFailed) { Button("好") {} }
+            .onChange(of: recording.audioState) { removalState = nil }
+            .alert("暂时无法处理删除请求", isPresented: $removalFailed) {
+                Button("好") {}
+            } message: { Text("请结束收音、回听或识别后查看当前原音状态。") }
+            if audioState == .deletePending {
+                Text("删除请求已登记。重新打开语音板时会继续清理原音，文字和草稿会保留。")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("voice-archive-delete-pending-" + recording.id.uuidString)
+            }
             if let failure = module.archiveRetryFailure, failure.recordingID == recording.id {
                 Text(failure.message).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1226,6 +1244,8 @@ private struct VoiceArchiveFragment: View {
     }
 
     private var state: String {
+        if audioState == .deletePending { return "原音待清理" }
+        if audioState == .deleted { return "原音已删除" }
         if recording.isRecording { return "收音中" }
         return switch recording.recognitionState {
         case .queued: "等待识别"

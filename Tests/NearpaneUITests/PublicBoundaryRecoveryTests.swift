@@ -188,6 +188,20 @@ struct PublicBoundaryRecoveryTests {
             PublicBoundaryPolicy.reservations(configuration: configuration, screens: [screen]))
     }
 
+    @Test func aOnePointMoveCannotSucceedByLeavingTheWindowInsideTheStrip() {
+        let screen = SurfaceRect(width: 1440, height: 900)
+        let reserved = PublicBoundaryReservation(displayID: "left", screen: screen, usable: screen,
+            ordinary: .init(x: 248, width: 1192, height: 900))
+        let target = SurfaceRect(x: 248, y: 40, width: 1800, height: 500)
+        var old = target, rounded = target
+        old.x -= 1
+        rounded.x += 1
+        #expect(PublicBoundaryPolicy.close(old, target))
+        #expect(!PublicBoundarySurface.acceptsAdjustment(old, to: target, clearing: [reserved]))
+        #expect(PublicBoundarySurface.acceptsAdjustment(target, to: target, clearing: [reserved]))
+        #expect(PublicBoundarySurface.acceptsAdjustment(rounded, to: target, clearing: [reserved]))
+    }
+
     @Test func stageTileAndRestoredWindowShareAnIdentityButNeverAnAdjustmentFrame() {
         let screen = SurfaceRect(width: 1920, height: 1080)
         let right = PublicBoundaryReservation(displayID: "main", screen: screen, usable: screen,

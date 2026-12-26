@@ -55,8 +55,9 @@ struct TaskBoardCard: View {
         GeometryReader { bounds in
             // Preserve a complete 28 pt task and the add/undo controls even
             // in the smallest work area. Trim empty paper before content.
-            let margin = max(0, (bounds.size.height - 70) / 2)
-            board.padding(.horizontal, 13)
+            let separateUndo = notebook.taskRecovery.undoTarget != nil && bounds.size.height >= 88
+            let margin = max(0, (bounds.size.height - (separateUndo ? 88 : 70)) / 2)
+            board(separateUndo: separateUndo).padding(.horizontal, 13)
                 .padding(.top, min(8, margin))
                 .padding(.bottom, min(10, margin))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -95,7 +96,7 @@ struct TaskBoardCard: View {
         showsCompleted = false
     }
 
-    private var board: some View {
+    private func board(separateUndo: Bool) -> some View {
         let current = notebook.currentTasks
         let addsEmptyRow = draftText.isEmpty
         let completed = notebook.completedTasks
@@ -151,6 +152,7 @@ struct TaskBoardCard: View {
                         }
                     }
                 }
+                if separateUndo { TaskRecoveryNotice(notebook: notebook, dedicatedRow: true) }
                 HStack(spacing: 6) {
                     Button {
                         guard !session.isComposing else { return }
@@ -177,7 +179,7 @@ struct TaskBoardCard: View {
                         reference: session.composer, retainVisibleDraft: { session.draft = $0 },
                         onSubmit: submitDraft)
                         .frame(height: 20)
-                    TaskRecoveryNotice(notebook: notebook)
+                    if !separateUndo { TaskRecoveryNotice(notebook: notebook, compact: true) }
                 }
                 .background {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)

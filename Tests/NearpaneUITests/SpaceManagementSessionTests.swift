@@ -12,6 +12,58 @@ struct SpaceManagementSessionTests {
               size: .flexible(minimum: .init(width: 200, height: 120)))
     }
 
+    @Test func aThirdWindowCanObstructThePairFromEitherSideOfTheSeam() {
+        let screen = SurfaceRect(width: 1440, height: 900)
+        let left = PublicBoundaryReservation(displayID: "left", screen: screen, usable: screen,
+            ordinary: .init(x: 248, width: 1192, height: 900))
+        // The adjacent display does not itself require a reservation.
+        let third = SurfaceRect(x: 1290, y: 90, width: 500, height: 350)
+        #expect(left.affectsSplit(third))
+        #expect(left.affectsSplit(.init(x: 1439, width: 300, height: 200)))
+        #expect(!left.affectsSplit(.init(x: 1440, width: 300, height: 200)))
+        #expect(!left.affectsSplit(.init(x: 1480, width: 300, height: 200)))
+        #expect(left.affectsSplit(.init(x: 1100, y: 899, width: 320, height: 250)))
+        #expect(!left.affectsSplit(.init(x: 1100, y: 900, width: 320, height: 250)))
+        let stale = SurfaceRect(x: 1450, y: 90, width: 500, height: 350)
+        #expect(!left.affectsSplit(stale))
+        // Both an unreadable CG frame and a stale AX/CG pair must block.
+        #expect([third].contains(where: left.affectsSplit))
+        #expect([stale, third].contains(where: left.affectsSplit))
+    }
+
+    @Test func refusedShrinkIsAnAxisFloorAndCanLearnALaterExpansion() throws {
+        let current = SurfaceRect(x: -92, y: area.y, width: 600, height: area.height)
+        let target = SurfaceRect(x: 8, y: area.y, width: 500, height: area.height)
+        #expect(SplitGrowthRefusal(target: target, actual: current) == nil)
+        let larger = SurfaceRect(x: -192, y: area.y, width: 700, height: area.height)
+        let fixed = try #require(SplitGrowthRefusal(target: larger, actual: current))
+        #expect(fixed.applies(to: current))
+        #expect(!fixed.applies(to: larger))
+        for declared in [false, true] {
+            var demand = PublicBoundaryWindowMinimum(frame: current)
+            if declared { demand.observe(frame: current, declared: .init(width: 600, height: 120)) }
+            else { demand.observeRefusal(target: target, actual: current) }
+            #expect(demand.minimum.width == 600)
+            var session = SpaceManagementSession()
+            func observe(_ frame: SurfaceRect, drag: SpaceManagementInput.Drag? = nil) throws -> SpaceManagementSession.Plan {
+                demand.observe(frame: frame, declared: nil)
+                let a = member("a", 1, .init(x: area.x, y: area.y, width: 400, height: area.height))
+                let b = SpaceManagementMember(id: "b", bundle: "b", number: 2, frame: frame,
+                                               size: .flexible(minimum: demand.minimum))
+                guard case .split(let p) = session.propose([a,b], area: area, drag: drag, now: 1.1, ratio: { _ in 0.5 })
+                else { throw CocoaError(.featureUnsupported) }
+                return p
+            }
+            let first = try observe(current)
+            #expect(first.layout.second.width == 600)
+            _ = session.confirm(first)
+            let drag = SpaceManagementInput.Drag(from: .init(x: -92, y: 120), to: .init(x: -192, y: 120), uptime: 1)
+            let changed = try observe(larger, drag: drag)
+            #expect(changed.layout.first.width == 300 && changed.layout.second.width == 700)
+            #expect(session.confirm(changed) == 0.3)
+        }
+    }
+
     @Test func appearanceWinsOverFocusAndEnumerationAndReverseIsIndependent() throws {
         let a = member("a", 90), b = member("b", 33), c = member("c", 12)
         var session = SpaceManagementSession()
@@ -111,6 +163,58 @@ struct SpaceManagementSessionTests {
         #expect(try learn(45, after: 3.1) == nil)
         #expect(try learn(100, after: 6.1) == nil)
         #expect(try learn(100, after: 3.1) == 0.6)
+    }
+
+    @Test func completeUnchangedReadConsumesDragAndInteriorSelectionNeverLearns() throws {
+        for start in [-10.0, 0] {
+            var session = SpaceManagementSession()
+            let drag = SpaceManagementInput.Drag(from: .init(x: start, y: 120), to: .init(x: 160, y: 120), uptime: 1)
+            func read(_ width: Double, _ gesture: SpaceManagementInput.Drag?, _ now: Double) throws -> SpaceManagementSession.Plan {
+                let a = member("a", 1, .init(x: area.x, y: area.y, width: width, height: area.height))
+                let b = member("b", 2, .init(x: 8, y: area.y, width: 500, height: area.height))
+                guard case .split(let p) = session.propose([a,b], area: area, drag: gesture, now: now, ratio: { _ in 0.5 })
+                else { throw CocoaError(.featureUnsupported) }
+                return p
+            }
+            let initial = try read(500, nil, 0)
+            _ = session.confirm(initial)
+            let unchanged = try read(500, drag, 1.1)
+            #expect(session.confirm(unchanged) == nil)
+            #expect(try read(540, drag, 1.75).learned == nil)
+            #expect(try read(660 - start, drag, 1.8).learned == nil)
+            let short = SpaceManagementInput.Drag(from: .init(x: 0, y: 120), to: .init(x: 5, y: 120), uptime: 2)
+            #expect(try read(505, short, 2.1).learned == 0.505)
+        }
+    }
+
+    @Test func secondGestureUsesPresentedProvisionalEdgesAndSupersedesFirstSave() throws {
+        for width in [640.0, 560, 500] {
+            var session = SpaceManagementSession()
+            func read(_ aWidth: Double, _ bWidth: Double, _ start: Double?, _ time: Double,
+                      peer: String = "b") throws -> SpaceManagementSession.Plan {
+                let a = member("a", 1, .init(x: area.x, y: area.y, width: aWidth, height: area.height))
+                let b = member(peer, 2, .init(x: 508 - bWidth, y: area.y, width: bWidth, height: area.height))
+                let drag = start.map { SpaceManagementInput.Drag(from: .init(x: $0 - 500, y: 120),
+                    to: .init(x: aWidth - 500, y: 120), uptime: time) }
+                guard case .split(let p) = session.propose([a,b], area: area, drag: drag, now: time + 0.1, ratio: { _ in 0.5 })
+                else { throw CocoaError(.featureUnsupported) }
+                return p
+            }
+            let baseline = try read(500, 500, nil, 0)
+            _ = session.confirm(baseline)
+            let first = try read(600, 500, 500, 1)
+            #expect(first.learned == 0.6)
+            if width != 500 {
+                let lagging = try read(width, 500, 600, 2)
+                #expect(lagging.awaitingPeer && lagging.learned == nil)
+                #expect(session.confirm(lagging) == nil)
+            }
+            let second = try read(width, 400, 600, 2)
+            #expect(second.layout.first.width == width && second.layout.second.width == 1000 - width)
+            #expect(session.confirm(first) == nil)
+            #expect(session.confirm(second) == width / 1000)
+            #expect(try read(620, 1000 - width, width, 3, peer: "replacement").learned == nil)
+        }
     }
 
     @Test func promptDragCanClampInEitherDirectionButCannotAmplifyMotion() throws {

@@ -582,6 +582,22 @@ final class PublicBoundaryPreferenceSignal: @unchecked Sendable {
     func permits(_ revision: UInt64) -> Bool { lock.withLock { enabled && self.revision == revision } }
 }
 
+/// A refused shrink is evidence of a floor on that axis, not of a fixed
+/// window. Only retain an observed growth refusal while its size is unchanged.
+struct SplitGrowthRefusal: Sendable {
+    private let width, height: Double
+
+    init?(target: SurfaceRect, actual: SurfaceRect) {
+        guard actual.width < target.width - 1 || actual.height < target.height - 1 else { return nil }
+        width = actual.width
+        height = actual.height
+    }
+
+    func applies(to frame: SurfaceRect) -> Bool {
+        abs(width - frame.width) <= 1 && abs(height - frame.height) <= 1
+    }
+}
+
 /// Only visible ordinary windows participate in current-edge avoidance.
 struct PublicBoundarySurface: Sendable {
     let pid: Int32, number: UInt32
@@ -598,6 +614,14 @@ struct PublicBoundarySurface: Sendable {
     func presentsWindow(at axFrame: SurfaceRect) -> Bool {
         onScreen && frame.geometry.isValid && axFrame.geometry.isValid &&
             PublicBoundaryPolicy.close(frame, axFrame, tolerance: 2)
+    }
+
+    // AppKit may round by one point on the safe side. An unchanged frame
+    // one point inside a strip is still a refusal, even for a tiny move.
+    static func acceptsAdjustment(_ actual: SurfaceRect, to target: SurfaceRect,
+                                  clearing reservations: [PublicBoundaryReservation]) -> Bool {
+        PublicBoundaryPolicy.close(actual, target) &&
+            !reservations.contains { $0.overlapsReservedStrip(actual) }
     }
 
     // A successful AX write can be one compositor transaction ahead.
@@ -655,11 +679,12 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         let pid: Int32, launch: UInt64, number: UInt32, bundle: String
         let element: AXUIElement
         let frame: SurfaceRect
+        let compositorFrame: SurfaceRect
         let presented: Bool
         var id: String { "\(pid):\(launch):\(number)" }
     }
     private var sessions = [String: SpaceManagementSession]()
-    private var fixedWindows = Set<String>()
+    private var fixedWindows = [String: SplitGrowthRefusal]()
     private var ratios: SpaceManagementRatios
     private var ratioIssue: String?
 
@@ -771,7 +796,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 unavailable += 1; issue = "应用未允许调整这扇窗口。"; continue
             }
             do {
-                if try adjust(window, to: target) { adjusted += 1 }
+                if try adjust(window, to: target, clearing: reservations) { adjusted += 1 }
             } catch WindowWriteError.refused(let actual) {
                 refusedAdjustments[window.id] = (actual, target)
                 demand.observeRefusal(target: target, actual: actual)
@@ -835,7 +860,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             : "暂时无法确认系统窗口状态，已暂缓避让。"
     }
 
-    private func adjust(_ window: Window, to target: SurfaceRect, heldLease: OrdinaryFileLease? = nil) throws -> Bool {
+    private func adjust(_ window: Window, to target: SurfaceRect, heldLease: OrdinaryFileLease? = nil,
+                        clearing reservations: [PublicBoundaryReservation] = []) throws -> Bool {
         guard preference.permits(currentPreferenceRevision), !Task.isCancelled else { return false }
         try verifyProcess(window.pid, launch: window.launch, bundle: window.bundle)
         guard ordinaryDesktop(), !PanelResizePointer.otherDrag,
@@ -856,7 +882,9 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             return false
         }
         guard surface.presentsWindow(at: actual), ordinaryDesktop() else { throw WindowWriteError.inaccessible }
-        guard PublicBoundaryPolicy.close(actual, target) else { throw WindowWriteError.refused(actual) }
+        guard PublicBoundarySurface.acceptsAdjustment(actual, to: target, clearing: reservations) else {
+            throw WindowWriteError.refused(actual)
+        }
         refusedAdjustments[window.id] = nil
         return true
     }
@@ -949,7 +977,9 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 guard candidates.count == 1, let candidate = candidates.first else { continue }
                 let matchedID = "\(process.pid):\(birth):\(candidate.number)"
                 if index >= 128, windowDemands[matchedID] == nil { continue }
-                guard (includePairs && candidate.onScreen && reservations.contains(where: { $0.ownsCenter(of: rectangle) }))
+                guard (includePairs && candidate.onScreen && reservations.contains(where: {
+                    $0.affectsSplit(rectangle) || $0.affectsSplit(candidate.frame)
+                }))
                         || candidate.needsDetails(axFrame: rectangle, reservations: reservations,
                     recovering: windowDemands[matchedID] != nil) else {
                     used.insert(candidate.number)
@@ -964,7 +994,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 }
                 guard ordinary(element), used.insert(candidate.number).inserted else { continue }
                 result.append(.init(pid: process.pid, launch: birth, number: candidate.number, bundle: process.bundle,
-                    element: element, frame: rectangle, presented: candidate.presentsWindow(at: rectangle)))
+                    element: element, frame: rectangle, compositorFrame: candidate.frame,
+                    presented: candidate.presentsWindow(at: rectangle)))
             }
             unmatchedVisibleFrames += owned.filter { $0.onScreen && !used.contains($0.number) }.map(\.frame)
         }
@@ -1060,8 +1091,14 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     }
 }
 
-private extension PublicBoundaryReservation {
-    func ownsCenter(of frame: SurfaceRect) -> Bool {
+extension PublicBoundaryReservation {
+    // Ownership controls where we can move a window. An obstruction on the
+    // other side of a display seam can still prevent this pair from tiling.
+    func affectsSplit(_ frame: SurfaceRect) -> Bool {
+        ownsCenter(of: frame) || ordinary.geometry.intersection(frame.geometry) != nil
+    }
+
+    fileprivate func ownsCenter(of frame: SurfaceRect) -> Bool {
         let x = frame.x + frame.width / 2, y = frame.y + frame.height / 2
         return x >= screen.x && x < screen.geometry.maxX && y >= screen.y && y < screen.geometry.maxY
     }
@@ -1081,17 +1118,21 @@ private extension PublicBoundaryWorker {
         var result = SplitResult()
         guard spaceSnapshotComplete else { return result }
         sessions = sessions.filter { id, _ in reservations.contains { $0.displayID == id } }
-        fixedWindows.formIntersection(windows.map(\.id))
+        let live = Set(windows.map(\.id))
+        fixedWindows = fixedWindows.filter { live.contains($0.key) }
         for reservation in reservations {
             guard preference.permits(currentPreferenceRevision), !Task.isCancelled else { break }
             let id = reservation.displayID
-            let group = windows.filter { reservation.ownsCenter(of: $0.frame) }
+            let group = windows.filter {
+                reservation.affectsSplit($0.frame) || reservation.affectsSplit($0.compositorFrame)
+            }
             // Do not tile a guessed pair through an unreadable third window,
             // a stale compositor frame or a window spanning two displays.
-            guard !unmatchedVisibleFrames.contains(where: { reservation.ownsCenter(of: $0) }),
+            guard !unmatchedVisibleFrames.contains(where: { reservation.affectsSplit($0) }),
                   group.allSatisfy({ window in
-                      window.presented && !visibleAreas.contains { area in
-                          area != reservation.usable && area.geometry.intersection(window.frame.geometry) != nil
+                      reservation.ownsCenter(of: window.frame) && window.presented && !visibleAreas.contains { area in
+                          area != reservation.usable && (area.geometry.intersection(window.frame.geometry) != nil ||
+                              area.geometry.intersection(window.compositorFrame.geometry) != nil)
                       }
                   }) else {
                 if input.drag != nil { needsFollowup = true }
@@ -1102,10 +1143,14 @@ private extension PublicBoundaryWorker {
                 let size: SpaceManagementLayout.Size
                 if group.count == 2 {
                     var writable = DarwinBoolean(false)
-                    let resizable = AXUIElementIsAttributeSettable(window.element, kAXSizeAttribute as CFString,
-                        &writable) == .success && writable.boolValue && !fixedWindows.contains(window.id)
+                    let writableSize = AXUIElementIsAttributeSettable(window.element, kAXSizeAttribute as CFString,
+                        &writable) == .success && writable.boolValue
+                    if let refusal = fixedWindows[window.id], !refusal.applies(to: window.frame) {
+                        fixedWindows[window.id] = nil
+                    }
+                    let resizable = writableSize && fixedWindows[window.id] == nil
                     var demand = windowDemands[window.id]?.demand ?? .init(frame: window.frame)
-                    demand.observe(frame: window.frame, declared: resizable ? minimum(window.element) : window.frame)
+                    demand.observe(frame: window.frame, declared: writableSize ? minimum(window.element) : window.frame)
                     rememberDemand(demand, window: window)
                     size = resizable ? .flexible(minimum: demand.minimum) : .fixed(window.frame)
                 } else {
@@ -1128,6 +1173,11 @@ private extension PublicBoundaryWorker {
             case .refused:
                 result.issue = "应用未接受分屏，已暂停该组合的调整。"
             case .split(let plan):
+                if plan.awaitingPeer {
+                    result.handled.formUnion([plan.first.id, plan.second.id])
+                    needsFollowup = true
+                    continue
+                }
                 guard let a = group.first(where: { $0.id == plan.first.id }),
                       let b = group.first(where: { $0.id == plan.second.id }) else { continue }
                 do {
@@ -1194,13 +1244,7 @@ private extension PublicBoundaryWorker {
                 var demand = windowDemands[window.id]?.demand ?? .init(frame: window.frame)
                 demand.observeRefusal(target: target, actual: actual)
                 rememberDemand(demand, window: window)
-                // Some apps expose AXSize as writable yet keep a natural size.
-                // A ceiling or a completely ignored resize needs position only.
-                if actual.width < target.width - 1 || actual.height < target.height - 1 ||
-                    (actual.width == window.frame.width && actual.height == window.frame.height &&
-                     (target.width != actual.width || target.height != actual.height)) {
-                    fixedWindows.insert(window.id)
-                }
+                fixedWindows[window.id] = SplitGrowthRefusal(target: target, actual: actual)
                 throw WindowWriteError.refused(actual)
             }
         }

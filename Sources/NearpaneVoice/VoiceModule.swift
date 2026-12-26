@@ -270,6 +270,7 @@ public final class VoiceModule: HostModule {
     @ObservationIgnored private var boardEditBases: [UUID: BoardEditBase] = [:]
     @ObservationIgnored private var failedDraftBases: [UUID: BoardEditBase] = [:]
     private(set) var boardEditConflicts: [UUID: BoardEditConflict] = [:]
+    private(set) var boardEditFailures: [UUID: String] = [:]
     // Archive corrections and independent recording drafts have different lifetimes.
     // A filtered-out paragraph still owns its unsaved text until its write succeeds.
     var failedArchiveEdits: [VoiceArchiveBuffer] {
@@ -303,10 +304,20 @@ public final class VoiceModule: HostModule {
     private var limit = 60
     private var hiddenThrough: Int64 = 0
     private var lastSeenPosition: Int64 = 0
+    // An in-progress recording keeps its position as speech arrives. Hide
+    // only the observed revision, never a future correction or final result.
+    private struct LiveTail {
+        let position: Int64
+        let id: UUID
+        let revision: UUID?
+    }
+    @ObservationIgnored private var liveTail: LiveTail?
+    @ObservationIgnored private var clearedLive: LiveTail?
 
     func clearReadingSurface() {
         guard active, !isEditingOnBoard, !inserting else { return }
-        hiddenThrough = lastSeenPosition
+        clearedLive = liveTail
+        hiddenThrough = max(hiddenThrough, liveTail.map { $0.position - 1 } ?? lastSeenPosition)
         boardParagraphs = []
         hasEarlier = false
         limit = 60
@@ -321,21 +332,37 @@ public final class VoiceModule: HostModule {
         return pinned
     }
 
-    func removeAudioOnly(_ id: UUID) async throws {
+    @discardableResult func removeAudioOnly(_ id: UUID) async throws -> AudioState {
         guard canPlayArchive, !isEditingOnBoard, !inserting, archivePlaybackParagraph == nil else {
             throw StoreError.recordingActive
         }
+        let epoch = generation
         busy = true
-        defer { busy = false }
-        try await withPanelRead { store in
-            guard let current = try await store.recording(id: id), !current.isRecording,
-                  current.recognitionState != .running, current.audioState == .available else {
-                throw StoreError.recordingActive
+        defer { if generation == epoch { busy = false } }
+        let state = try await withPanelRead { store -> AudioState in
+            guard let current = try await store.recording(id: id) else { throw StoreError.missingRecording }
+            if current.audioState == .deleted { return .deleted }
+            guard !current.isRecording, current.recognitionState != .running else { throw StoreError.recordingActive }
+            guard current.audioState == .available || current.audioState == .deletePending else {
+                throw StoreError.audioUnavailable
             }
-            try await store.deleteAudio(recordingID: id)
+            // Saytile commits the erasure intent before touching the file.
+            // A lease can defer removal without throwing, and a filesystem
+            // error can throw after admission. Retry only this recording.
+            do { try await store.deleteAudio(recordingID: id) }
+            catch {
+                if let state = try await store.recording(id: id)?.audioState,
+                   state == .deletePending || state == .deleted { return state }
+                throw error
+            }
+            guard let state = try await store.recording(id: id)?.audioState else { throw StoreError.missingRecording }
+            return state
         }
-        archiveRevision += 1
-        await refresh()
+        if active, generation == epoch {
+            archiveRevision += 1
+            await refresh()
+        }
+        return state
     }
 
     public private(set) var active = false
@@ -451,7 +478,7 @@ public final class VoiceModule: HostModule {
             displayed[editing.position] = draft
         }
         return .init(generation: generation, intent: intent, paragraph: key,
-                     through: tail, after: hiddenThrough, displayed: displayed)
+                     through: tail, after: clearedLive?.position ?? hiddenThrough, displayed: displayed)
     }
 
     func copiedParagraph(_ request: BoardCopyRequest) async -> String? {
@@ -608,6 +635,8 @@ public final class VoiceModule: HostModule {
     private func recoverOnOpen(_ epoch: Int) async {
         guard active, generation == epoch, let store else { return }
         do {
+            try await store.installNearpaneAudioIntegrity()
+            guard active, generation == epoch else { return }
             _ = try await AudioDiagnostics.recoverAudio(store: store)
             guard active, generation == epoch else { return }
             audioRecoveryReady = true
@@ -687,6 +716,8 @@ public final class VoiceModule: HostModule {
         input = nil; store = nil; audioRecoveryReady = false; rows = []; boardParagraphs = []; capture = .paused; control = .init(.paused, 0)
         busy = false; hasEarlier = false; issue = nil; limit = 60; archiveRetry = nil; archiveRetryFailure = nil
         hiddenThrough = 0; lastSeenPosition = 0
+        liveTail = nil; clearedLive = nil
+        boardEditFailures.removeAll()
         boardEditBases.removeAll()
         boardEditConflicts.removeAll()
         transition = Task {
@@ -977,12 +1008,24 @@ public final class VoiceModule: HostModule {
                 let rows = (text.prefix { $0.position < start } + recent).map(\.recording)
                 var retry: Recording?
                 if let tracked { retry = try await store.recording(id: tracked.id) }
-                return (text, page.hasOlder || count > requested, rows, retry, recent.last?.position ?? 0)
+                return (text, page.hasOlder || count > requested, rows, retry, recent.last)
             }
             guard active, generation == epoch, request > publishedRefresh else { return }
             publishedRefresh = request
-            lastSeenPosition = max(lastSeenPosition, tail)
-            let readable = entries.filter { $0.position > hiddenThrough }
+            lastSeenPosition = max(lastSeenPosition, tail?.position ?? 0)
+            if let tail, tail.recording.isRecording {
+                // The text query can predate the lifecycle query. Only the
+                // revision actually shown is eligible to be cleared.
+                let shown = entries.last(where: { $0.id == tail.id })?.recording.preferredRevisionID
+                liveTail = LiveTail(position: tail.position, id: tail.id, revision: shown)
+            } else { liveTail = nil }
+            // Recognition can revise the entire sentence. Redisplay the
+            // complete new revision, without cutting by character offset.
+            if let cleared = clearedLive, entries.contains(where: {
+                $0.id == cleared.id && $0.recording.preferredRevisionID != cleared.revision
+            }) { clearedLive = nil }
+            let boundary = clearedLive?.position ?? hiddenThrough
+            let readable = entries.filter { $0.position > boundary }
             let paragraphs = BoardParagraph.group(readable)
             // Another explicit retry may have been admitted while this read
             // was suspended. An older observation must not retire that job.
@@ -1269,7 +1312,7 @@ public final class VoiceModule: HostModule {
     func discardDraft(_ id: UUID, reviewed: BoardEditConflict? = nil) async -> Bool {
         let epoch = generation
         if let reviewed, boardEditConflicts[id]?.id != reviewed.id { return false }
-        guard let change = queueEdit(failure: "无法取消修改草稿。", { [self] store in
+        guard let change = queueEdit(failure: "无法取消修改草稿。", recording: id, { [self] store in
             if let reviewed {
                 do {
                     try await store.discardReviewedBoardDraft(recordingID: id, text: reviewed.local,
@@ -1302,7 +1345,7 @@ public final class VoiceModule: HostModule {
             guard reviewed.saved.id == id, reviewed.local.utf16.elementsEqual(text.utf16),
                   boardEditConflicts[id]?.id == reviewed.id else { return false }
         }
-        guard let change = queueEdit(failure: "修改尚未保存，请重试。", { [self] store in
+        guard let change = queueEdit(failure: "修改尚未保存，请重试。", recording: id, { [self] store in
             let draft = try await store.archiveDraft(recordingID: id)
             // A broken autosave path must not block an explicit revision.
             // Retire only the exact older draft from the same failed session.
@@ -1390,19 +1433,27 @@ public final class VoiceModule: HostModule {
     }
 
     /// Every admitted edit participates in both user ordering and the store-close barrier.
-    func queueEdit(failure: String?, _ operation: @escaping @MainActor (SaytileStore) async throws -> Void) -> Task<Bool, Never>? {
+    func queueEdit(failure: String?, recording: UUID? = nil, _ operation: @escaping @MainActor (SaytileStore) async throws -> Void) -> Task<Bool, Never>? {
         guard active, let store else { return nil }
         let previous = draftWrite, epoch = generation
         let change = Task { [weak self] in
             _ = await previous?.value
-            do { try await operation(store); return true }
+            do {
+                try await operation(store)
+                if self?.generation == epoch, let recording { self?.boardEditFailures[recording] = nil }
+                return true
+            }
             catch StoreError.archiveEditingConflict(_) {
+                if self?.generation == epoch, let recording { self?.boardEditFailures[recording] = nil }
                 // The editor has its own review UI. Do not leave a generic
                 // capture failure behind after a successful resolution.
                 return false
             }
             catch {
-                if self?.generation == epoch, let failure { self?.issue = failure }
+                if self?.generation == epoch, let failure {
+                    if let recording { self?.boardEditFailures[recording] = failure }
+                    else { self?.issue = failure }
+                }
                 return false
             }
         }

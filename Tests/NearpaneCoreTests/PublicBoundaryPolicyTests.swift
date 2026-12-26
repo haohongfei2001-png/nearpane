@@ -208,6 +208,56 @@ struct PublicBoundaryPolicyTests {
         #expect(try PublicBoundaryPolicy.correction(.init(x: -900, y: 100, width: 600, height: 500), reservation: reservation) == nil)
     }
 
+    @Test(arguments: [false, true])
+    func onePointIntrusionCanMoveAcrossVisibleDisplaysWithoutShrinking(stacked: Bool) throws {
+        func rect(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> SurfaceRect {
+            stacked ? .init(x: y, y: x, width: height, height: width)
+                    : .init(x: x, y: y, width: width, height: height)
+        }
+        let first = rect(0, 0, 1440, 900), next = rect(1440, 0, 1440, 900)
+        let owner = PublicBoundaryReservation(displayID: "first", screen: first, usable: first,
+            ordinary: rect(248, 0, 1192, 900))
+        let outside = PublicBoundaryReservation(displayID: "next", screen: next, usable: next,
+            ordinary: rect(1440, 0, 1192, 900))
+        let input = rect(247, 100, 1800, 500), target = rect(248, 100, 1800, 500)
+        let minimum = rect(0, 0, 1600, 300)
+        for rules in [[owner], [owner, outside], [outside, owner]] {
+            for areas in [[first, next], [next, first]] {
+                #expect(try PublicBoundaryPolicy.correction(input, reservations: rules,
+                    visibleAreas: areas) == target)
+                #expect(try PublicBoundaryPolicy.correction(input, reservations: rules,
+                    minimum: minimum, visibleAreas: areas) == target)
+                #expect(try PublicBoundaryPolicy.correction(target, reservations: rules,
+                    minimum: minimum, visibleAreas: areas) == nil)
+                let budget = try #require(PublicBoundaryPolicy.thicknessConstraint(for: input, record: nil,
+                    reservation: owner, reservations: rules, minimumWindowThickness: 1600, visibleAreas: areas))
+                #expect(budget.maximumThickness == 248 - DesktopWorkArea.avoidanceClearance)
+            }
+        }
+        let offset = rect(1440, 180, 1440, 900)
+        let inset = PublicBoundaryReservation(displayID: "inset", screen: offset, usable: offset,
+            ordinary: rect(1440, 220, 1440, 860))
+        #expect(try PublicBoundaryPolicy.correction(input, reservations: [owner], minimum: minimum,
+            visibleAreas: [first, offset]) == rect(248, 180, 1800, 500))
+        #expect(try PublicBoundaryPolicy.correction(input, reservations: [inset, owner], minimum: minimum,
+            visibleAreas: [offset, first]) == rect(248, 220, 1800, 500))
+        let inward = PublicBoundaryReservation(displayID: "next", screen: next, usable: next,
+            ordinary: rect(1688, 0, 1192, 900))
+        #expect(throws: WorkspaceFailure.minimumSize) {
+            try PublicBoundaryPolicy.correction(input, reservations: [owner, inward], minimum: minimum,
+                visibleAreas: [first, next])
+        }
+        for other in [rect(1441, 0, 1440, 900), rect(1440, 540, 1440, 900)] {
+            let areas = [first, other]
+            #expect(try PublicBoundaryPolicy.correction(input, reservations: [owner],
+                visibleAreas: areas) == rect(248, 100, 1192, 500))
+            #expect(throws: WorkspaceFailure.minimumSize) {
+                try PublicBoundaryPolicy.correction(input, reservations: [owner], minimum: minimum,
+                    visibleAreas: areas)
+            }
+        }
+    }
+
     @Test func owningStripOnlyMovesTheAffectedAxisAcrossTheSeam() throws {
         for vertical in [false, true] {
             func rect(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> SurfaceRect {

@@ -142,6 +142,63 @@ actor MultisourceFixtureProvider: ManagedLyricSource {
 }
 
 struct LyricMultiSourceRecoveryTests {
+    @Test @MainActor func repeatedBilingualImportsRetainOneReadableVerifiedBinding() async throws {
+        let root = temporaryRoot()
+        let suite = "nearpane-lyric-binding-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { try? FileManager.default.removeItem(at: root); defaults.removePersistentDomain(forName: suite) }
+        let song = selection()
+        let store = LyricRepository(storageURL: root, onlineEnabled: false)
+        let bytes = Data("[00:01.00]Alpha【样本甲】\n[00:01.00]Beta【样本乙】\n[00:02.00]Gamma".utf8)
+        let original = try await store.importLyrics(bytes, format: .lrcx, for: song)
+        for _ in 0..<11 {
+            let next = try await store.importLyrics(bytes, format: .lrcx, for: song)
+            #expect(next.id == original.id)
+        }
+        for invalid in ["[00:00.00][tr:zh]附属内容", "[00:01.00]【仅有译文】"] {
+            do {
+                _ = try await store.importLyrics(Data(invalid.utf8), format: .lrcx, for: song)
+                Issue.record("Accepted lyrics with no readable primary line")
+            } catch is LyricDomain.SourceFailure {}
+        }
+        let files = try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("Bindings").path)
+        #expect(files.filter { $0.hasSuffix(".json") }.count == 1)
+        let reopened = LyricRepository(storageURL: root, onlineEnabled: false)
+        let value = try await resolved(reopened, song)
+        #expect(value.id == original.id)
+        let model = LyricAppModel(repository: reopened, defaults: defaults)
+        model.receive(.init(player: .appleMusic, selection: song, anchor: nil, state: .paused))
+        await model.lyricTask?.value
+        model.settings.showTranslation = true
+        try #require(model.leadCues.count == 3)
+        #expect(model.readingText(for: model.leadCues[0]) == "Alpha\n样本甲")
+        #expect(model.readingText(for: model.leadCues[1]) == "Beta\n样本乙")
+        #expect(model.readingText(for: model.leadCues[2]) == "Gamma")
+        model.settings.showTranslation = false
+        #expect(model.readingText(for: model.leadCues[1]) == "Beta")
+    }
+
+    @Test @MainActor func twoPanelsReleaseOnlyTheirOwnInteraction() throws {
+        let suite = "nearpane-lyric-panels-" + UUID().uuidString, root = temporaryRoot()
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { try? FileManager.default.removeItem(at: root); defaults.removePersistentDomain(forName: suite) }
+        let model = LyricAppModel(repository: LyricRepository(storageURL: root, onlineEnabled: false), defaults: defaults)
+        let one = UUID(), two = UUID()
+        model.trackInteraction(true, on: one)
+        model.trackInteraction(true, on: two)
+        model.trackInteraction(false, on: one)
+        model.trackInteraction(false, on: one)
+        #expect(model.panelInteractionActive)
+        model.trackInteraction(false, on: two)
+        #expect(!model.panelInteractionActive)
+        model.trackInteraction(true, on: one)
+        model.retirePanelInteractions()
+        #expect(!model.panelInteractionActive)
+        model.presentation = .candidates
+        model.presentation = nil
+        #expect(!model.hasCandidateChoices && !model.isSearchingCandidates)
+    }
+
     @Test @MainActor
     func missingLegacyFieldsDoNotOptBackInOnTrackChangeOrRelaunch() async throws {
         let root = temporaryRoot()
