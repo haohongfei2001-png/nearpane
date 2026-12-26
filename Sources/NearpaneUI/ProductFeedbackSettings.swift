@@ -6,6 +6,15 @@ import RiftletFeedback
 
 private typealias ViewState<Value> = State<Value>
 
+private extension FeedbackEngine {
+    // Keep the check for an idle engine and the start of the query on the
+    // same actor. A hop back through the UI would let a retry take the slot.
+    func refreshAfterDelivery(id: String) async throws {
+        await finishCurrentFlight()
+        try await refresh(id: id)
+    }
+}
+
 private extension FeedbackStore {
     // Serialize the decision and the mutation on the same actor as
     // beginAttempt. A stale “cancel” must never enqueue a remote DELETE.
@@ -258,14 +267,12 @@ public final class ProductFeedbackController: ObservableObject {
         defer { refreshingID = nil }
         let requestedRevision = revision
         await priorFlight?.value
-        guard !stopping, self.engine === engine else { return }
-        // A GET offered while the engine is posting a different record
-        // would otherwise return without querying the service.
-        await Task { await engine.finishCurrentFlight() }.value
         guard !stopping, self.engine === engine, !Task.isCancelled else { return }
         let unavailable = "暂时无法取得最新回执，本机记录已保留。"
         do {
-            try await engine.refresh(id: id)
+            // The pinned engine checks its own stopped state before querying.
+            // Isolate its wait from cancellation of a disappearing settings view.
+            try await Task { try await engine.refreshAfterDelivery(id: id) }.value
             if !stopping, self.engine === engine, revision == requestedRevision, notice == unavailable {
                 notice = nil
             }
