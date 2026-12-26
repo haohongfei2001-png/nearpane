@@ -831,7 +831,10 @@ async function requestSystemAudio() { return true }
       })()`)
       // Cancel real provisional requests before and after the slow warning.
       // The old document, draft, attachment and its renderer must survive.
-      for (const late of [false,true]) {
+      // Exercise the four-second warning once in the conversation run.
+      // Keep the independent device runs within their existing exit budget.
+      const device = process.env.DOT_DEVICE_TEST === '1'
+      for (const late of device ? [false] : [false,true]) {
         const request = (query = '') => wc.loadURL(base + '/dots/abort' + query).then(() => 0, e => e.errno)
         const stopped = request()
         await check(() => root.navigating && wc.isLoadingMainFrame(), 'missing provisional load')
@@ -852,7 +855,7 @@ async function requestSystemAudio() { return true }
         if (wc.getURL() !== base+'/dots/slow' || !root.draftAtRisk || !await sameDraft())
           throw Error('cancel dropped the original draft')
       }
-      console.log('PASS fast and slow main-frame cancellation retain draft and remove reload action')
+      console.log('PASS main-frame cancellation retains draft and removes reload action', device ? 'early' : 'early and slow')
       // Aggregate only the isolated helper's actual Electron child processes.
       // Working-set size is KiB; this is not a system-wide or unique RSS sum.
       // Chromium/WindowServer reclaim timings vary, so record the numbers
@@ -945,7 +948,6 @@ async function requestSystemAudio() { return true }
       console.log('PASS unsent draft survives simulated sleep, collapse and 185pt notice')
       const audioRequest = {isMainFrame:true, requestingUrl:wc.getURL(),mediaTypes:['audio']}
       if (await grantAudio(wc,'media',{...audioRequest,mediaTypes:['video']}) || count) throw Error('camera')
-      const device = process.env.DOT_DEVICE_TEST === '1'
       if (device) {
         const denied = await wc.executeJavaScript(`navigator.mediaDevices.getUserMedia({audio:true})
           .then(() => 'unexpected access', e => e.name)`, true)
