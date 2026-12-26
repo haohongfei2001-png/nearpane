@@ -9,8 +9,8 @@
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
     <key>CFBundleLocalizations</key><array><string>zh-Hans</string></array>
-    <key>CFBundleShortVersionString</key><string>0.0.20</string>
-    <key>CFBundleVersion</key><string>141</string>
+    <key>CFBundleShortVersionString</key><string>0.0.21</string>
+    <key>CFBundleVersion</key><string>143</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>NearpaneNativeAcceptanceSchema</key><integer>2</integer>
     <key>NSMicrophoneUsageDescription</key><string>语音板收音时将讲话转为文字。仅当你允许 dot 使用语音时，麦克风音频才会发送给 ChatGPT。</string>

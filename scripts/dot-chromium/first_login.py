@@ -24,4 +24,4 @@ app.setPath('sessionData', scratch)
   }
 """)
     source.write_text(js)
-    (code/'package.json').write_text('{"main":"main.cjs","name":"nearpane-dot-first-login","version":"0.0.20"}')
+    (code/'package.json').write_text('{"main":"main.cjs","name":"nearpane-dot-first-login","version":"0.0.21"}')
