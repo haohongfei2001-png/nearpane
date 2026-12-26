@@ -1,0 +1,91 @@
+{
+  "version": "0.0.21",
+  "build": 143,
+  "sourceRevision": "5ecb8d326ba75dd38e5a5fded5836beb21ffce99",
+  "executableSHA256": "ee3bffd0f506dca1d6a667a63546cbb5938f4eaaba93353f6255aff4b3acc9e0",
+  "signing": "DEVELOPER_ID",
+  "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+  "gatekeeper": "PASS",
+  "scope": "Signed installation, restart and isolated Sparkle upgrades. No full product acceptance claimed.",
+  "decision": "GO_UPDATE_QUALIFIED",
+  "fullProductAcceptance": "INCOMPLETE",
+  "fullGate": {
+    "exitCode": 1,
+    "firstIncompleteCheck": "first_launch_no_unrelated_permissions",
+    "acceptanceSHA256": "3b758b613b16302d40c864d1b1d4ec522a8afed45264e06abb2b172419f2b949"
+  },
+  "ownerDirective": "2026-12-26 所有者确认按安装与升级的限定范围发行 0.0.21（143）。保留未测项，不签收完整产品，不包含独立空间调度。",
+  "artifacts": {
+    "Nearpane-0.0.21-143-arm64.dmg": {
+      "byteCount": 209419162,
+      "sha256": "d9111441c5093799da30a74c87bf56ffa8fe1aa470af2d91b5d27ca2e584d111"
+    },
+    "Nearpane-0.0.21-143-arm64.zip": {
+      "byteCount": 188659628,
+      "sha256": "e203d4567fa60b995e755904d22983aa5cf3ac2d8381384eb2a3c37c89880781"
+    }
+  },
+  "installation": {
+    "run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/51911162494",
+    "receiptSHA256": "7506464ccf379219798a5a059fca264d7f7cddae23379b096afe63623f631f84",
+    "scope": "Finder installation with quarantine, first launch, normal quit, second launch and writer release on a fresh hosted Mac."
+  },
+  "combinedInstallRestart": "PASS",
+  "updates": [
+    {
+      "fromBuild": 141,
+      "toBuild": 143,
+      "installMode": "immediate",
+      "run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/51912821812/attempts/2",
+      "receiptSHA256": "118d6af6c6cea1ad29000c14f43c254f7d5225047e45868a68920b1e4ac92502"
+    },
+    {
+      "fromBuild": 141,
+      "toBuild": 143,
+      "installMode": "on-quit",
+      "run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/51912832480",
+      "receiptSHA256": "72911d7e71b2df5a3b2b6279ec99ab66198ca93e0b875fc9702a107361fe92fb"
+    },
+    {
+      "fromBuild": 141,
+      "toBuild": 143,
+      "installMode": "recovery",
+      "run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/51912846920",
+      "receiptSHA256": "026061491c94ba5a80826c67194607b3362ba0a47273ebae00d435e5372a277e"
+    },
+    {
+      "fromBuild": 143,
+      "toBuild": 144,
+      "installMode": "immediate",
+      "run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/51914615164/attempts/2",
+      "receiptSHA256": "65c104d824fdfc8cf5a66dfd76abf8af5cfaf8a4ab99e1d8f4a781214e37238b"
+    },
+    {
+      "fromBuild": 143,
+      "toBuild": 144,
+      "installMode": "on-quit",
+      "run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/51914627186",
+      "receiptSHA256": "bd6748f1f9893e435512fb3309af6db0afeaf45428121c1f1f48bd1747cc0b26"
+    },
+    {
+      "fromBuild": 143,
+      "toBuild": 144,
+      "installMode": "recovery",
+      "run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/51914636398",
+      "receiptSHA256": "b031b575f68f8e45b734e68f9a3c14f0fdf5ce84a1061578ddf41e523073baba"
+    }
+  ],
+  "updateScope": "Isolated signed feed only. Confirmed note readback after replacement. Recovery exercised cancellation, HTTP 503, restart and retry. 144 is a private successor only.",
+  "roundTrip": {
+    "run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/51913007282/job/160502394478",
+    "receiptSHA256": "bb054e05ca159ef33b05c9d4aede7f383b0eff1ca2c70ce93808ce5b4307e0ac",
+    "scope": "Synthetic note and settings survived 143 to 141 and back. Tasks and screenshot index not tested."
+  },
+  "limitations": [
+    "Onboarding prompts and real permission continuity unverified",
+    "No real dot account, attachments, microphone or private data tested",
+    "Music, timed lyrics, full-screen capture, mixed displays and sustained resource use not certified",
+    "Signed window avoidance with Accessibility granted blocked on hosted runner. Stage Manager enabled minimized exit failed to establish the minimized state in both controls.",
+    "Capture pause guidance corrected externally. In-app guidance does not cover the alternate menu."
+  ]
+}

@@ -2,11 +2,11 @@
 
 ## 1. 当前未关闭的 Stable 问题
 
-**当前正式版**　[0.0.21（143）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.21) 于 2026-12-26 发布。验收限安装和升级，未完成完整产品验收。[验收范围](https://github.com/haohongfei2001-png/nearpane/blob/bfe94df203d94e1535623994d524a79100527f51/docs/release/0.0.21/UPDATE-RELEASE.json) · [成品与更新源](https://github.com/haohongfei2001-png/nearpane/blob/bfe94df203d94e1535623994d524a79100527f51/docs/release/0.0.21/PUBLICATION.json) · [使用说明](https://github.com/haohongfei2001-png/nearpane/blob/bfe94df203d94e1535623994d524a79100527f51/docs/release/0.0.21/INSTALL.md) · [隐私说明](https://github.com/haohongfei2001-png/nearpane/blob/bfe94df203d94e1535623994d524a79100527f51/docs/release/0.0.21/PRIVACY.md)
+**当前正式版**　[0.0.21（143）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.21) 于 2026-12-26 发布。验收限安装和升级，未完成完整产品验收。[验收范围](docs/release/0.0.21/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.21/PUBLICATION.json) · [使用说明](docs/release/0.0.21/INSTALL.md) · [隐私说明](docs/release/0.0.21/PRIVACY.md)
 
 **范围**　按实际候选和上一正式版验证。编号中的版本仅表示首次登记。142 和 144 是隔离测试构建，不是正式版。发行状态以 [Releases](https://github.com/haohongfei2001-png/nearpane/releases) 和对应成品回执为准。
 
-**优先处理**　先排查启动、退出、升级、资料和权限。台前调度开启时对照组也未确认最小化，不能归因于产品。真实账号、授权延续、混合缩放、整屏截图、真实曲库和长期资源仍有证据缺口。语音按授权仅做静音、文件和模拟状态验证。[本轮交接][交接] · [141 → 143 升级基线](https://github.com/haohongfei2001-png/nearpane/blob/bfe94df203d94e1535623994d524a79100527f51/docs/release/0.0.21/UPDATE-RELEASE.json)
+**优先处理**　先排查启动、退出、升级、资料和权限。台前调度开启时对照组也未确认最小化，不能归因于产品。真实账号、授权延续、混合缩放、整屏截图、真实曲库和长期资源仍有证据缺口。语音按授权仅做静音、文件和模拟状态验证。[0.0.21 发行交接][交接] · [141 → 143 升级基线](docs/release/0.0.21/UPDATE-RELEASE.json)
 
 **读表**　待修表示有明确缺陷，已修待验表示改动仍缺目标环境验证，待核表示风险或结果尚不确定，回归表示已有分项证据仍需确认候选，暂缓仅限已授权范围。等级代表后果，状态不自动解除[发行检查](REVIEW_CENTER.md)。同场景可合测，分编号记录实际结果。依据链接标明旧表原始行号，历史结论限于受测版本。
 
@@ -164,7 +164,7 @@
 | 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
 |---|---|---|---|---|
 | NP-021-DOT | P0 | 待核 | 143 登录后头像在 236 × 153 pt 盖住输入框。022 分开操作区与输入区，消息和草稿调整至 14 px。Mac 签名组件沿用原会话，七档实测输入和九个按钮命中，消息可滚动。236 × 153、236 × 134 pt 下消息净高各 69、50 pt，58 pt 高时原提示条可能只给网页留下 2 pt。限制提示条高度，给网页保留至少 32 pt。多行草稿仅验隔离页。022 专项统一同文档导航与登录/同意页的 CSS 生命周期，避免重复样式或污染站内其他页面；Mac Electron 45.8.2 六档输入、消息滚动、单键提示条、同文档切换回归通过。真实账号发送、附件上传与网页收音仍分开签收。 | [L178][双板] [紧凑模式][紧凑022] [提示条](scripts/dot-chromium/fixture.py) |
-| NP-021-DOT-KEYCHAIN | P1 | 已修待验 | 正式、预览和测试身份共存时验钥匙串归属、续聊与退出清理，不迁移或删除旧资料。 | [L200][钥匙串] |
+| NP-021-DOT-KEYCHAIN | P1 | 已修待验 | 已在主线隔离登录资料并处理宿主退出后的进程清理。正式、预览和测试身份共存时仍需核对签名整包升级后的钥匙串归属、续聊和退出，不迁移或删除旧资料。 | [L200][钥匙串] · [原提案 #116](https://github.com/haohongfei2001-png/nearpane/pull/116) · [主线实现](https://github.com/haohongfei2001-png/nearpane/commit/126a9bcc8ac2d5a10709235ab5a06677c538bd44) |
 | NP-020-DOT-UNSENT | P1 | 待核 | 分开核验保留登录、原页面、文字和附件。网页获麦权限后收起会关页，必须停止采集，风险提示不能证明保稿。 022 可见页面无安全恢复地址时也保护草稿。菜单返回、浏览历史后退与慢加载、卡顿恢复共用确认和过期检查；预提交导航失败时保留仍在的旧页面。Mac 隔离页验证带附件草稿在模拟失败、休眠、收起中保留，录音权限撤销或收起后页面关闭仍可能丢稿，重开明确提示。 | [L224][风险] [L26][复用022] |
 | NP-020-DOT-VOICE | P1 | 待核 | 022 仅允许可见且已就绪的 Dot 对话主框架申请音频，登录和加载时拒绝。Mac Electron 45.8.2 隔离测试（假设备、禁实际麦克风）完成 WebRTC 回环有解码包及录制字节、撤销/收起/模拟锁屏终止页面与恢复原安全链接。拒绝后续权限仍不能结束已存活的轨道，保留关闭授权页面的安全边界。真实服务收音、自然结束与打断待实测。 | [L288][主窗] |
 | NP-020-DOT-LOGIN | P1 | 待核 | 实测 Apple 登录、必要确认、取消重试、通行密钥、重开及跨版续聊，主动退出后不自动登录。 | [L289][主窗] |
@@ -247,7 +247,7 @@ Beta R4 继续独立于 Stable 开发和发行，不得把其问题混入 Stable
 [0.0.11 审查](ISSUE_HISTORY.md#stable-011-product-review)
 
 [全本]: https://github.com/haohongfei2001-png/nearpane/blob/79dce9fd694bf4e3e51904bfcf0e4abef59333c8/ISSUE_CENTER.md
-[交接]: https://github.com/haohongfei2001-png/nearpane/blob/79dce9fd694bf4e3e51904bfcf0e4abef59333c8/ISSUE_CENTER.md#L153-L160
+[交接]: https://github.com/haohongfei2001-png/nearpane/blob/875b68ee833c1fd4e893dda6632fb933431b8ac9/ISSUE_CENTER.md#L153-L164
 [双板]: https://github.com/haohongfei2001-png/nearpane/blob/79dce9fd694bf4e3e51904bfcf0e4abef59333c8/ISSUE_CENTER.md#L174-L186
 [钥匙串]: https://github.com/haohongfei2001-png/nearpane/blob/79dce9fd694bf4e3e51904bfcf0e4abef59333c8/ISSUE_CENTER.md#L200-L202
 [退出]: https://github.com/haohongfei2001-png/nearpane/blob/79dce9fd694bf4e3e51904bfcf0e4abef59333c8/ISSUE_CENTER.md#L204-L210
