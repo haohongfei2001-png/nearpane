@@ -801,6 +801,12 @@ import NearpaneCore
         }
         host.updatePanelContents(Dictionary(uniqueKeysWithValues: plans.map { ($0.id, $0.content) }))
         // Resolve roles in the real topology even when an isolated trial may present on only one display.
+        // Ordinary and fullscreen hosts hand presentation to one another
+        // inside the same layer transaction. A display change must not expose
+        // a resized mask separately from the newly placed content.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
         let visiblePlans = plans.filter { displayID == nil || $0.id == displayID }
         let spacesPlans = visiblePlans.filter { !$0.primary && $0.content != .hidden }
         let spaceIDs = Set(spacesPlans.map(\.id))

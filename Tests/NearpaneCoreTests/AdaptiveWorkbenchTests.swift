@@ -23,6 +23,26 @@ struct AdaptiveWorkbenchTests {
         }
     }
 
+    @Test func everyScrollStopContainsOnlyWholeTargetsIncludingWideFiveKeyLayouts() {
+        for h in [68.0, 124, 182, 240, 280] {
+            for width in [220.0, 240, 268, 320] {
+                for count in 1...9 {
+                    let grid = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68,
+                        transposedLength: width, railViewportHeight: h)
+                    let step = WorkbenchButtonGrid.railStep(in: h)
+                    let padding = grid.scrollInset(in: h)
+                    #expect((grid.height - h).truncatingRemainder(dividingBy: step) == 0)
+                    for offset in stride(from: 0.0, through: grid.height - h, by: step) {
+                        let top = offset + padding, bottom = offset + h - padding
+                        let visible = grid.frames.filter { $0.y < bottom && $0.y + $0.height > top }
+                        #expect(!visible.isEmpty)
+                        #expect(visible.allSatisfy { $0.y >= top && $0.y + $0.height <= bottom })
+                    }
+                }
+            }
+        }
+    }
+
     @Test func switchContentWithoutMovingTheOuterFrame() throws {
         let modules = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks,
             BuiltinCatalog.voice, BuiltinCatalog.clock, BuiltinCatalog.lyrics, DualSurfacePolicy.dot, "future"]

@@ -37,7 +37,12 @@ struct NotebookSearchFocusTests {
     func returningToPaperAfterFindCompletesRetiresOnlyTheQueuedMatch(focusBeforeUpdate: Bool) async throws {
         _ = NSApplication.shared
         var text = "今天明天，继续写"
-        let window = makeWindow()
+        // This case exercises a precise interleaving of main-queue turns.
+        // Keep the native responder chain but never route the user's physical
+        // keyboard into the test while a deferred selection is outstanding.
+        let window = SearchHandoffPanel(contentRect: .init(x: 0, y: 0, width: 740, height: 420),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
         defer { window.close() }
         let host = try #require(window.contentView)
         let paper = NotebookTextEditor.TextView(frame: CGRect(x: 10, y: 10, width: 300, height: 180))
@@ -49,9 +54,11 @@ struct NotebookSearchFocusTests {
         let search = NativeSearchField.Field(frame: CGRect(x: 10, y: 220, width: 180, height: 28))
         host.addSubview(paper)
         host.addSubview(search)
-        window.makeKeyAndOrderFront(nil)
+        window.activateForTest()
         try #require(window.makeFirstResponder(search))
+        try #require(window.isKeyWindow && !window.isVisible)
         try #require(window.firstResponder !== paper)
+        try #require(window.firstResponder === search.currentEditor())
 
         // The search is complete. Only its deferred AppKit selection remains.
         let match = NSRange(location: 2, length: 2)
@@ -65,6 +72,7 @@ struct NotebookSearchFocusTests {
         paper.setSelectedRange(caret)
         await nextMainTurn()
         #expect(paper.selectedRange() == caret)
+        #expect(owner.lastScrollRequest == 1 && paper.string == "今天明天，继续写")
         owner.scheduleDocumentNavigation(in: paper)
         await nextMainTurn()
         let receiver = try #require(window.firstResponder as? NSTextView)

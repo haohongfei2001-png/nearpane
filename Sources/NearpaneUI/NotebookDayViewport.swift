@@ -137,7 +137,7 @@ import AppKit
             scroll.restoredOrigin = nil
             followEnd = true
         } else if atEnd && ((newBlank && wasAtBottom) || (opening && scroll.restoredOrigin == nil) ||
-                            (document && previousMarker != nil && editor.writingMarker == nil)) {
+                            (document && wasAtBottom && previousMarker != nil && editor.writingMarker == nil)) {
             followEnd = true
         }
         // Browsing, historical edits and selection keep the viewport still.
@@ -193,8 +193,14 @@ import AppKit
             let previous = start - 1
             manager.ensureLayout(forCharacterRange: NSRange(location: previous, length: 1))
             let glyph = manager.glyphIndexForCharacter(at: previous)
-            paperTop = ceil(editor.textContainerOrigin.y + manager.lineFragmentRect(forGlyphAt: glyph,
-                effectiveRange: nil).maxY)
+            var bottom = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).maxY
+            // TextKit adds paragraph line spacing to a line terminated by
+            // Return, but omits it at the unterminated end of a document.
+            // Give the pending heading the same baseline in either case.
+            if document && !NotebookTextProjection.isLineSeparator((storage.string as NSString).character(at: previous)) {
+                bottom += editor.defaultParagraphStyle?.lineSpacing ?? 0
+            }
+            paperTop = ceil(editor.textContainerOrigin.y + bottom)
         } else { paperTop = 0 }
         let blank = document ? editor.writingMarker != nil : page.isBlank
         let minimum: CGFloat

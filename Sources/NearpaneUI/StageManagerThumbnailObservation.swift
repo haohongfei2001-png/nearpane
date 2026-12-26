@@ -31,8 +31,9 @@ struct StageManagerThumbnailObservation {
             let pad = min(16, max(0, (display.height / 2 - frame.height) / 2))
             return clipped.insetBy(dx: -16, dy: -pad).intersection(side)
         }.sorted(by: Self.precedes)
-        reserved = next
-        return coalesced(next, on: displays)
+        let settled = coalesced(next, on: displays)
+        reserved = settled
+        return settled
     }
 
     nonisolated static func read(menuBarScreenTop: CGFloat) -> [CGRect]? {

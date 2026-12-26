@@ -10,6 +10,9 @@ import SwiftUI
 final class ModuleSwitchCoordinator {
     typealias PrepareSpaces = @MainActor (@escaping @MainActor () -> Bool) async throws -> Void
     private(set) var changing = Set<String>()
+    // Keep the affected card in its original section while the runtime
+    // drains. This never changes whether the module can actually run.
+    private(set) var removalOrigins = [String: ModuleManagementSection]()
     private(set) var issues = [String: String]()
     @ObservationIgnored private let navigation: NativeSidebarNavigation
     @ObservationIgnored private let prepareSpacesOverride: PrepareSpaces?
@@ -122,10 +125,13 @@ final class ModuleSwitchCoordinator {
             issues[id] = "当前设置只读，未删除模块。请先恢复设置。"
             return
         }
+        let enabled = host.registry.preferences.contains { $0.id == id && $0.enabled }
+        removalOrigins[id] = installation.isInstalled(id) ? (enabled ? .enabled : .disabled) : .available
         changing.insert(id); issues[id] = nil
         Task { @MainActor [weak self, weak host, weak modules] in
-            guard let self, let host else { return }
-            defer { changing.remove(id) }
+            guard let self else { return }
+            defer { removalOrigins[id] = nil; changing.remove(id) }
+            guard let host else { return }
             guard await host.handle(.setEnabled(id, false)) == .accepted, host.hasSavedModuleState(id, enabled: false) else {
                 issues[id] = "尚未保存停用状态，请重试后删除。"; return
             }

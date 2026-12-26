@@ -204,11 +204,11 @@ private extension View {
 
 /// The loaded records and their derived day rows are published together.
 struct ScreenshotArchiveGridSnapshot {
-    let entries: [ScreenshotArchiveEntry]
-    let orderedIDs: [UUID]
-    private let offsets: [UUID: Int]
-    private let calendar: Calendar
-    private let groupedDays: [ScreenshotArchiveDay]
+    private(set) var entries: [ScreenshotArchiveEntry]
+    private(set) var orderedIDs: [UUID]
+    private var offsets: [UUID: Int]
+    private var calendar: Calendar
+    private var groupedDays: [ScreenshotArchiveDay]
 
     init(_ entries: [ScreenshotArchiveEntry] = [], calendar: Calendar = .current) {
         self.entries = entries
@@ -217,6 +217,36 @@ struct ScreenshotArchiveGridSnapshot {
                              uniquingKeysWith: { first, _ in first })
         self.calendar = calendar
         self.groupedDays = ScreenshotArchiveDay.sections(entries, calendar: calendar)
+    }
+
+    /// Pages arrive in descending capture order. Reuse the previous
+    /// groups and merge only the day shared at the page boundary.
+    mutating func append(_ page: [ScreenshotArchiveEntry], calendar: Calendar = .current) {
+        var fresh = [ScreenshotArchiveEntry]()
+        for entry in page where offsets[entry.id] == nil {
+            offsets[entry.id] = entries.count
+            entries.append(entry)
+            orderedIDs.append(entry.id)
+            fresh.append(entry)
+        }
+        if self.calendar != calendar {
+            self.calendar = calendar
+            groupedDays = ScreenshotArchiveDay.sections(entries, calendar: calendar)
+            return
+        }
+        let days = ScreenshotArchiveDay.sections(fresh, calendar: calendar)
+        guard let first = days.first else { return }
+        if let last = groupedDays.last, first.date >= last.date {
+            if first.date > last.date {
+                // A non-monotone source must still match a fresh projection.
+                groupedDays = ScreenshotArchiveDay.sections(entries, calendar: calendar)
+            } else {
+                groupedDays[groupedDays.count - 1] = .init(date: last.date, entries: last.entries + first.entries)
+                groupedDays.append(contentsOf: days.dropFirst())
+            }
+        } else {
+            groupedDays.append(contentsOf: days)
+        }
     }
 
     // SwiftUI does not promise ordered visibility notifications. Consult
@@ -674,10 +704,11 @@ struct ScreenshotArchiveGridSnapshot {
             let next = try await module.archiveBatch(query: HistoryQuery(text: query), offset: entries.count,
                 throughSequence: navigation.throughSequence, session: session)
             guard !Task.isCancelled, token == readToken, generation == navigation.queryGeneration else { return }
-            let appended = next.entries.filter { gridSnapshot.index(of: $0.id) == nil }
-            if !appended.isEmpty { gridSnapshot = ScreenshotArchiveGridSnapshot(entries + appended) }
+            gridSnapshot.append(next.entries)
             navigation.loadedCount = entries.count
-            navigation.reconcile(Set(gridSnapshot.orderedIDs), hasOlder: next.hasOlder)
+            if !navigation.parked.isEmpty || !navigation.selection.ids.isEmpty || navigation.selection.anchor != nil {
+                navigation.reconcile(Set(gridSnapshot.orderedIDs), hasOlder: next.hasOlder)
+            }
             hasOlder = next.hasOlder
             hasNewCaptures = next.hasNewCaptures
         } catch {

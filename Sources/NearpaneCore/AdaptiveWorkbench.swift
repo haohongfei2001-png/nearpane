@@ -32,6 +32,18 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
     /// A full target is 56 pt. The narrowest four-key row has 5 pt at
     /// either end and 2 pt between targets. Use that same rhythm for paging.
     public static let railPitch = 58.0
+    /// A short rail pages by whole keys. Keep the outer margins outside
+    /// the scroll clip so no part of the following row can peek through.
+    package static func railStep(in visible: Double) -> Double {
+        if visible == DisplaySettings.notebookHeightRange.upperBound { return 68 }
+        return visible == WorkbenchViewport.columnWidth ? 60 : railPitch
+    }
+
+    package func scrollInset(in visible: Double) -> Double {
+        guard height > visible else { return 0 }
+        return (Self.railStep(in: visible) + 8 - 56) / 2
+    }
+
     public static func railLength(available: Double, manual: Double? = nil) -> Double {
         let normal = WorkbenchVisualPolicy.panelWidth
         let desired = manual.flatMap { $0.isFinite ? $0 : nil } ?? normal
@@ -61,10 +73,10 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
                 // In a short opening, align every lane to the same rows. A
                 // staggered 3+2 group otherwise leaves half a key on screen.
                 let rows = DualSurfacePolicy.buttonBoardColumns(count: total, horizontal: false, thickness: length)
-                let step = Self.railPitch
-                let content = Double(rows - 1) * step + 66
-                height = max(visible, content)
-                let inset = (max(visible, content) - content) / 2 + 5
+                let step = Self.railStep(in: visible)
+                let extent = Double(rows - 1) * step + 56
+                height = max(visible, Double(rows) * step + 8)
+                let inset = (height - extent) / 2
                 frames = original.frames.enumerated().map { index, key in
                     SurfaceRect(x: key.y, y: inset + Double(index % rows) * step, width: key.height, height: key.width)
                 }
@@ -80,8 +92,8 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
         let columns = DualSurfacePolicy.buttonBoardColumns(count: total, horizontal: horizontal,
                                                             thickness: thickness)
         let rows = (total + columns - 1) / columns
-        // Prefer quarter points for a pair. Leave exactly enough room for
-        // a third key to appear in the middle without moving the camera.
+        // A normal pair occupies the middle two slots. On a narrow board,
+        // reserve the centre for camera takeover instead.
         let pairLayout = !horizontal && idle == 2 && thickness.isFinite && thickness >= 188
         let tightPair = pairLayout && thickness >= 240
         let widePair = pairLayout && !tightPair && camera == nil

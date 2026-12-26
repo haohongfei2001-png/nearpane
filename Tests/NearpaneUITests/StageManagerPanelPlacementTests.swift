@@ -27,6 +27,8 @@ struct StageManagerPanelPlacementTests {
             let larger = thumb.insetBy(dx: -amount, dy: -amount)
             #expect(observer.placementFrames([larger], on: [visible]) == first)
         }
+        #expect(observer.placementFrames([], on: [visible]) == first)
+        #expect(observer.placementFrames([thumb.insetBy(dx: -11, dy: -11)], on: [visible]) == first)
         let added = thumb.offsetBy(dx: 0, dy: -160)
         let crowded = observer.placementFrames([thumb, added], on: [visible])
         #expect(crowded.count == 2)

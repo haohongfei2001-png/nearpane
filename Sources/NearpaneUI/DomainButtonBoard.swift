@@ -11,10 +11,9 @@ private typealias BoardState<Value> = SwiftUI.State<Value>
 /// On short rails a trackpad may rest between targets. Settle on a whole
 /// row, while still allowing continuous movement under the fingers.
 private struct KeyRowSnap: ScrollTargetBehavior {
-    let enabled: Bool
+    let step: Double?
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        guard enabled, context.contentSize.height > context.containerSize.height else { return }
-        let step = WorkbenchButtonGrid.railPitch
+        guard let step, context.contentSize.height > context.containerSize.height else { return }
         let last = context.contentSize.height - context.containerSize.height
         target.rect.origin.y = min(last, max(0, (target.rect.minY / step).rounded() * step))
     }
@@ -138,12 +137,15 @@ private struct DomainButtons: View {
                 anchoredAtBottom: keyAlignment == .bottom, centeredVertically: keyAlignment == .center,
                 transposedLength: transposedLength,
                 railViewportHeight: transposedLength == nil ? nil : bounds.size.height)
+            let inset = transposedLength == nil ? 0 : grid.scrollInset(in: bounds.size.height)
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
                     board(grid)
                         .frame(maxWidth: .infinity, minHeight: bounds.size.height, alignment: keyAlignment)
+                        .padding(.vertical, -inset)
                 }
-                .scrollTargetBehavior(KeyRowSnap(enabled: transposedLength != nil))
+                .padding(.vertical, inset)
+                .scrollTargetBehavior(KeyRowSnap(step: inset > 0 ? WorkbenchButtonGrid.railStep(in: bounds.size.height) : nil))
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.never)
                 #if canImport(NearpaneTray)
