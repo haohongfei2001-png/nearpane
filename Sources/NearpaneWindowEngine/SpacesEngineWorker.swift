@@ -54,6 +54,39 @@ actor SpacesEngineWorker {
         request.systemOverviewReturn = systemOverviewReturn
         return try await submit(request, timeoutMilliseconds: 9_000, expectedEpoch: expectedEpoch)
     }
+    struct PollStats: Sendable {
+        var attempts = 0, completed = 0, queueMS: Double = 0
+        var priorities = Set<UInt8>(), waitPriorities = Set<UInt8>()
+    }
+
+    // Exactly one detached consumer per accepted ticket. The cancellation
+    // message travels independently of the exchange lock. Keep draining until
+    // terminal evidence or a transport error, even on a cancelled parent.
+    nonisolated static func drain<Reply: Sendable>(priority: TaskPriority, tracing: Bool,
+        onCancel: @escaping @Sendable () -> Void, poll: @escaping @Sendable (Int, TimeInterval, TimeInterval) throws -> Reply?)
+        async -> (Result<Reply, Error>, PollStats) {
+        await withTaskCancellationHandler {
+            let created = tracing ? ProcessInfo.processInfo.systemUptime : 0
+            return await Task.detached(priority: priority) { () -> (Result<Reply, Error>, PollStats) in
+                let entered = tracing ? ProcessInfo.processInfo.systemUptime : 0
+                var stats = PollStats()
+                stats.queueMS = (entered - created) * 1000
+                do {
+                    while true {
+                        stats.attempts += 1
+                        let reply = try poll(stats.attempts, created, entered)
+                        stats.completed += 1
+                        if tracing { stats.priorities.insert(Task.currentPriority.rawValue) }
+                        if let reply { return (.success(reply), stats) }
+                        if tracing { stats.waitPriorities.insert(Task.currentPriority.rawValue) }
+                        try? await Task.sleep(for: .milliseconds(2), tolerance: .microseconds(200))
+                        if tracing { stats.waitPriorities.insert(Task.currentPriority.rawValue) }
+                    }
+                } catch { return (.failure(error), stats) }
+            }.value
+        } onCancel: { onCancel() }
+    }
+
     func submit(_ input: NativeStageEngineRequest, timeoutMilliseconds: UInt32 = 1000,
                 expectedEpoch: UInt64? = nil, minimizationSibling: MinimizationSibling? = nil, originalInput: [UInt32]? = nil, originalHeld: NativeStageEngineRequest? = nil) async throws -> NativeStageEngineReceipt {
         let priority = Task.currentPriority, started = ProcessInfo.processInfo.systemUptime
@@ -62,8 +95,7 @@ actor SpacesEngineWorker {
         let epoch = try expectedEpoch ?? channel.currentEpoch()
         let intent = input.intent.uuidString
         let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] == "1"
-        var pollCount = 0, completedPollCount = 0, maxPollQueueMS: Double = 0
-        var pollPriorities = Set<UInt8>(), waitPriorities = Set<UInt8>()
+        var polls = PollStats()
         var step = "submit", terminal: NativeStageEngineReceipt?
         defer {
             if tracing {
@@ -71,9 +103,9 @@ actor SpacesEngineWorker {
                     "requestStartUptime": started, "durationMS": (ProcessInfo.processInfo.systemUptime - started) * 1000,
                     "requestedPriority": priority.rawValue, "returnPriority": Task.currentPriority.rawValue,
                     "step": step, "cancelled": Task.isCancelled, "terminalReceipt": terminal != nil,
-                    "pollCount": pollCount, "completedPollCount": completedPollCount,
-                    "pollPriorities": pollPriorities.sorted(), "waitPriorities": waitPriorities.sorted()]
-                if completedPollCount > 0 { facts["maxPollQueueMS"] = maxPollQueueMS }
+                    "pollCount": polls.attempts, "completedPollCount": polls.completed,
+                    "pollPriorities": polls.priorities.sorted(), "waitPriorities": polls.waitPriorities.sorted()]
+                if polls.completed > 0 { facts["maxPollQueueMS"] = polls.queueMS }
                 if let terminal {
                     facts["status"] = terminal.status; facts["detail"] = terminal.detail
                     facts["owned"] = terminal.owned; facts["flags"] = terminal.flags
@@ -111,52 +143,29 @@ actor SpacesEngineWorker {
             throw NativeStageEngineError.transport(accepted.transport)
         }
         let ticket = accepted.ticket
-        return try await withTaskCancellationHandler {
-            // A cancellation still consumes the native terminal receipt. If the
-            // channel itself fails, the worker consumes it before releasing leases.
-            while true {
-                step = "poll"; pollCount += 1
-                let firstPoll = pollCount == 1, created = tracing ? ProcessInfo.processInfo.systemUptime : 0
-                let (response, entered, actualPriority, resumedPriority) = try await Task.detached(priority: priority) {
-                    let entered = tracing ? ProcessInfo.processInfo.systemUptime : 0
-                    let actualPriority = Task.currentPriority.rawValue
-                    if firstPoll {
-                        SpacesWorkerLifecycle.trace("worker-request-poll-started", ["intent": intent, "operation": input.operation,
-                            "epoch": epoch, "ticket": ticket, "requestStartUptime": started,
-                            "taskCreatedUptime": created, "taskStartedUptime": entered, "taskPriority": actualPriority])
-                    }
-                    let response = try channel.exchange(UInt32(NP_SW_POLL), ticket: ticket,
-                                                        request: originalInput == nil ? nil : payload)
-                    // Sleep on the same detached task. Cancellation still reaches
-                    // the worker immediately, without a second actor round trip
-                    // per pending reply or a busy loop on a cancelled parent.
-                    if response.transport == NP_PENDING {
-                        try? await Task.sleep(for: .milliseconds(2), tolerance: .microseconds(200))
-                    }
-                    return (response, entered, actualPriority, Task.currentPriority.rawValue)
-                }.value
-                if tracing {
-                    completedPollCount += 1
-                    maxPollQueueMS = max(maxPollQueueMS, (entered - created) * 1000)
-                    pollPriorities.insert(actualPriority)
-                }
-                if response.transport == NP_PENDING {
-                    if tracing { waitPriorities.insert(actualPriority); waitPriorities.insert(resumedPriority) }
-                    continue
-                }
-                step = "terminal-receipt"
-                guard response.transport == NP_OK else {
-                    throw NativeStageEngineError.transport(response.transport)
-                }
-                let result = response.receipt
-                guard result.intent == input.intent, result.epoch == epoch else {
-                    channel.disconnect()
-                    throw NativeStageEngineError.correlation
-                }
-                terminal = result; step = "complete"
-                return result
+        step = "poll"
+        let pollRequest = originalInput == nil ? nil : payload
+        let (outcome, stats) = await Self.drain(priority: priority, tracing: tracing,
+            onCancel: { channel.cancel(ticket) }) { count, created, entered -> SpacesWorkerResponse? in
+            if count == 1 && tracing {
+                SpacesWorkerLifecycle.trace("worker-request-poll-started", ["intent": intent, "operation": input.operation,
+                    "epoch": epoch, "ticket": ticket, "requestStartUptime": started,
+                    "taskCreatedUptime": created, "taskStartedUptime": entered, "taskPriority": Task.currentPriority.rawValue])
             }
-        } onCancel: { channel.cancel(ticket) }
+            let response = try channel.exchange(UInt32(NP_SW_POLL), ticket: ticket, request: pollRequest)
+            return response.transport == NP_PENDING ? nil : response
+        }
+        polls = stats
+        let response = try outcome.get()
+        step = "terminal-receipt"
+        guard response.transport == NP_OK else { throw NativeStageEngineError.transport(response.transport) }
+        let result = response.receipt
+        guard result.intent == input.intent, result.epoch == epoch else {
+            channel.disconnect()
+            throw NativeStageEngineError.correlation
+        }
+        terminal = result; step = "complete"
+        return result
     }
     func close() async -> Bool {
         let channel = channel

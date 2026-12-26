@@ -479,11 +479,13 @@ struct CrossSpaceFocusContinuity {
         guard dispatchAvailable, stage || !stageOwnsWindowDispatch() else {
             completion?.finish(.failure(StageSwitchError.interrupted)); return nil
         }
-        if selection && pending.last?.selection == true {
-            let discarded = pending.removeLast()
-            RapidStageSelectionEvidence.active?.discarded(discarded.token)
-            discarded.activity?.completeJob()
-            discarded.completion?.finish(.failure(StageSwitchError.superseded))
+        let discarded = selection && pending.last?.selection == true ? pending.removeLast() : nil
+        if let discarded { RapidStageSelectionEvidence.active?.discarded(discarded.token) }
+        // Activity and outcome callbacks may synchronously choose another
+        // group. Publish this job first so that newer choice always wins.
+        defer {
+            discarded?.activity?.completeJob()
+            discarded?.completion?.finish(.failure(StageSwitchError.superseded))
         }
         guard pending.count < 8 else {
             issue = "已有操作在等待，请稍后再试。"
@@ -503,7 +505,6 @@ struct CrossSpaceFocusContinuity {
         ])
         let activity = userActivity ? SidebarUserActivity(job: generation, end: beginUserActivity()) : nil
         latestUserActivity = activity
-        if let prepare { prepare() } else { windowSwitch.cancel() }
         let submitted = Job(token: generation, epoch: ownershipEpoch, selection: selection, stage: stage,
                             needsInitialObservation: needsInitialObservation,
                             holdsObserverAdmissionUntilCompletion: stage && needsInitialObservation && holdsObserverAdmissionUntilCompletion,
@@ -512,6 +513,7 @@ struct CrossSpaceFocusContinuity {
                             completion: completion,
                             tryVisibleMemberFocus: stage && selection ? tryVisibleMemberFocus : nil, run: work)
         pending.append(submitted)
+        if let prepare { prepare() } else { windowSwitch.cancel() }
         if !blocksObserverAdmission { finishObserverWaits(true) }
         guard !running else { return submitted.token }
         running = true

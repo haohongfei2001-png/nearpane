@@ -599,6 +599,24 @@ extension Reader {
             result.native?.boundWindowReadComplete = inventory != nil && complete && Self.confirmsBoundWindowRead(bound,
                 first: first, second: second, firstBoundary: firstBoundary, lastBoundary: lastBoundary,
                 firstActive: activeBeforeRead, lastActive: activeAfterRead)
+            if diagnostic != nil, result.native?.boundWindowReadComplete == false {
+                // Count only existing observations. No extra IPC, titles or content.
+                let expected = Set(bound.map(\.number))
+                func coverage(_ list: List) -> [String: Any] {
+                    let classified = Set(list.windows.map(\.windowID))
+                    return ["rawComplete": list.boundScopeComplete,
+                        "rawMissing": list.enumeratedWindowNumbers.map { expected.subtracting($0).count } ?? -1,
+                        "classifiedMissing": expected.subtracting(classified).count,
+                        "additional": classified.subtracting(expected).count]
+                }
+                let facts: [String: Any] = ["event": "desktopBoundCoverageRejected",
+                    "requestRevision": request.revision, "required": bound.count,
+                    "inventory": inventory != nil, "complete": complete,
+                    "opening": coverage(first), "closing": coverage(second)]
+                if var data = try? JSONSerialization.data(withJSONObject: facts, options: [.sortedKeys]) {
+                    data.append(0x0a); try? FileHandle.standardError.write(contentsOf: data)
+                }
+            }
         }
         result.native?.catalogIssues = catalogIssues.isEmpty ? nil : catalogIssues
         result.native?.catalogIssueWindows = catalogIssueWindows.isEmpty ? nil : catalogIssueWindows

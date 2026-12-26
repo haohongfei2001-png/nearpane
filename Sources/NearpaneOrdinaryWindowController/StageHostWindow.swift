@@ -442,17 +442,27 @@ private struct StageHostPhysicalReadResult: Sendable {
 }
 
 private actor StageHostPhysicalReader {
-    private let original: StageOriginalAXReceiver
-    init(_ original: StageOriginalAXReceiver) { self.original = original }
-    func read(_ id: ManagedWindowID, home: OrdinaryDesktopIdentity, allowMinimizedWithoutDescription: Bool,
+    private let retained: StagePreparedHostWindow
+    private let owner = OrdinaryOwnerIdentity()
+    init(_ retained: StagePreparedHostWindow) { self.retained = retained }
+    func read(home: OrdinaryDesktopIdentity, allowMinimizedWithoutDescription: Bool,
               tracing: Bool) -> StageHostPhysicalReadResult {
         let entered = tracing ? ProcessInfo.processInfo.systemUptime : nil
         var began: TimeInterval?, ended: TimeInterval?
         let outcome = Result<StageWindowPhysicalObservation, Error> {
             try Task.checkCancellation()
+            // This reader belongs to exactly one retained AX object. Verify the
+            // original process here, immediately before its read. Sibling readers
+            // never share mutable identity state or block the input actor.
+            let id = retained.id
+            try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: retained.bundle,
+                           find: { $0 == id.pid ? retained.application : nil })
+            guard let live = owner.verifiedIdentity, live.image == retained.image,
+                  live.digest == retained.digest else { throw StageSwitchError.ownership }
+            try Task.checkCancellation()
             if tracing { began = ProcessInfo.processInfo.systemUptime }
             defer { if tracing { ended = ProcessInfo.processInfo.systemUptime } }
-            return try StageWindowPhysicalReader.read(id, original: original.element, home: home,
+            return try StageWindowPhysicalReader.read(id, original: retained.original.element, home: home,
                 retainedStandardWindow: true, allowMinimizedWithoutDescription: allowMinimizedWithoutDescription)
         }
         return .init(outcome: outcome, actorEnteredUptime: entered,
@@ -595,8 +605,7 @@ package struct StagePreparedHostWindow: Sendable {
         phase = "handoff-signature"
         guard identity.digest == prepared.digest else { throw StageSwitchError.ownership }
         completed = true
-        return StageHostWindow(id: prepared.id, original: prepared.original.element, bundle: prepared.bundle,
-            owner: owner, lifetime: lifetime, home: home, engine: engine, access: access)
+        return StageHostWindow(prepared, owner: owner, lifetime: lifetime, home: home, engine: engine, access: access)
     }
 
     nonisolated private static func traceBindingFailure(_ window: NativeSpaceWindow, phase: String, error: (any Error)?) {
@@ -610,13 +619,14 @@ package struct StagePreparedHostWindow: Sendable {
         }
     }
 
-    private init(id: ManagedWindowID, original: AXUIElement, bundle: String, owner: OrdinaryOwnerIdentity,
+    private init(_ prepared: StagePreparedHostWindow, owner: OrdinaryOwnerIdentity,
                  lifetime: UUID?, home: OrdinaryDesktopIdentity, engine: StageEngineOwner, access: StageHostAccess) {
+        let id = prepared.id, bundle = prepared.bundle, original = prepared.original.element
         self.id = id; self.bundle = bundle; self.owner = owner; self.lifetime = lifetime
         self.home = home; self.engine = engine; self.access = access
         monitor = WindowMonitor(id: id, bundle: bundle, element: original, parent: getppid(), owner: owner, signalParent: false)
         retainedElement = original
-        physicalReader = StageHostPhysicalReader(.init(element: original))
+        physicalReader = StageHostPhysicalReader(prepared)
     }
 
     package func layoutConstraint(preferences: WorkspacePreferences, area: SurfaceRect) throws -> StageWindowLayoutConstraint? {
@@ -704,7 +714,12 @@ package struct StagePreparedHostWindow: Sendable {
                         facts["actorEnteredUptime"] = entered
                         if let submittedUptime { facts["actorQueueMS"] = (entered - submittedUptime) * 1000 }
                     }
-                    if let nativeBegan = physicalRead.nativeBeganUptime { facts["nativeBeganUptime"] = nativeBegan }
+                    if let nativeBegan = physicalRead.nativeBeganUptime {
+                        facts["nativeBeganUptime"] = nativeBegan
+                        if let entered = physicalRead.actorEnteredUptime {
+                            facts["readerOwnerCheckMS"] = (nativeBegan - entered) * 1000
+                        }
+                    }
                     if let nativeEnded = physicalRead.nativeEndedUptime {
                         facts["nativeEndedUptime"] = nativeEnded
                         if let nativeBegan = physicalRead.nativeBeganUptime {
@@ -727,13 +742,11 @@ package struct StagePreparedHostWindow: Sendable {
         }
         enter("access-before")
         try access.check()
-        enter("owner-before")
-        try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
         accessPhase = .reading
         defer { accessPhase = .idle }
         enter("physical-await")
         if tracing { submittedUptime = ProcessInfo.processInfo.systemUptime }
-        let read = await physicalReader.read(id, home: home,
+        let read = await physicalReader.read(home: home,
             allowMinimizedWithoutDescription: allowMinimizedWithoutDescription, tracing: tracing)
         if tracing {
             resumedUptime = ProcessInfo.processInfo.systemUptime
@@ -861,8 +874,12 @@ package struct StagePreparedHostWindow: Sendable {
               number(original) == n else { throw StageSwitchError.ownership }
         let matches = try windows(id.pid).filter { number($0) == n }
         guard matches.count == 1, CFEqual(matches[0], original) else { throw StageSwitchError.ownership }
-        let child = StageHostWindow(id: .init(pid: id.pid, launch: id.launch, number: n, element: UUID()),
-            original: original, bundle: bundle, owner: owner, lifetime: nil, home: home, engine: engine, access: access)
+        guard let application = owner.retainedApplication as? NSRunningApplication,
+              let identity = owner.verifiedIdentity else { throw StageSwitchError.ownership }
+        let childID = ManagedWindowID(pid: id.pid, launch: id.launch, number: n, element: UUID())
+        let prepared = StagePreparedHostWindow(id: childID, original: .init(element: original), bundle: bundle,
+            application: application, image: identity.image, digest: identity.digest)
+        let child = StageHostWindow(prepared, owner: owner, lifetime: nil, home: home, engine: engine, access: access)
         let sample = try child.observation(home: home)
         guard sample.onscreen, !sample.minimized, sample.membership == UInt64(home.record) else { throw StageSwitchError.ownership }
         return child

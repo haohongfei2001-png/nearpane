@@ -7,6 +7,45 @@ import Testing
 struct SpacesWorkerLifecycleTests {
     private typealias Lifecycle = SpacesWorkerLifecycle
 
+    @Test func cancellationNotifiesOnceAndStillDrainsTheAcceptedTicket() async throws {
+        let (changes, events) = AsyncStream<String>.makeStream()
+        let cancelled = DispatchSemaphore(value: 0)
+        let task = Task {
+            await SpacesEngineWorker.drain(priority: .userInitiated, tracing: true,
+                onCancel: { events.yield("cancel"); cancelled.signal() }) { attempt, _, _ -> Int? in
+                if attempt == 1 { events.yield("started") }
+                #expect(!Task.isCancelled)
+                // The final reply is unavailable until the control message.
+                // A busy test runner cannot finish this ticket before cancel.
+                guard attempt < 1500 else { throw CancellationError() }
+                return attempt >= 4 && cancelled.wait(timeout: .now()) == .success ? 47 : nil
+            }
+        }
+        var iterator = changes.makeAsyncIterator()
+        let first = await iterator.next()
+        #expect(first == "started")
+        task.cancel()
+        let (result, stats) = await task.value
+        events.finish()
+        let cancel = await iterator.next(), extra = await iterator.next()
+        #expect(cancel == "cancel" && extra == nil)
+        #expect(try result.get() == 47)
+        #expect(stats.attempts >= 4 && stats.completed == stats.attempts)
+        #expect(!stats.waitPriorities.isEmpty && !stats.priorities.isEmpty)
+    }
+
+    @Test func pollTransportFailureNeverResubmitsOrReturnsAPartialReceipt() async {
+        struct BrokenPipe: Error {}
+        let (result, stats) = await SpacesEngineWorker.drain(priority: .utility, tracing: false,
+            onCancel: { Issue.record("unexpected cancellation") }) { attempt, _, _ -> Int? in
+            if attempt == 1 { return nil }
+            throw BrokenPipe()
+        }
+        #expect(throws: BrokenPipe.self) { try result.get() }
+        #expect(stats.attempts == 2 && stats.completed == 1)
+        #expect(stats.priorities.isEmpty && stats.waitPriorities.isEmpty)
+    }
+
     @Test func candidateProfileAcceptsSystemTemporaryPathAliasesWithoutWeakeningInstalledPaths() throws {
         let name = "nearpane-worker-profile-" + UUID().uuidString.lowercased()
         let profile = URL(fileURLWithPath: "/private/tmp").appendingPathComponent(name)

@@ -44,8 +44,9 @@ struct Reader {
         let byNumber = Dictionary(uniqueKeysWithValues: originals.map { ($0.number, $0.pid) })
         var selected = [[String: Any]](), seen = Set<UInt32>(), complete = true
         for row in rows {
-            let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
-            let number = (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value
+            let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)
+                .flatMap(SpaceInventory.windowNumber).flatMap { Int32(exactly: $0) }
+            let number = (row[kCGWindowNumber as String] as? NSNumber).flatMap(SpaceInventory.windowNumber)
             // An unidentifiable surface cannot be asserted to be unrelated.
             guard let pid, pid > 0, let number, number > 0 else { complete = false; continue }
             guard owners.contains(pid) || byNumber[number] != nil else { continue }
@@ -59,6 +60,20 @@ struct Reader {
             selected.append(row)
         }
         return (selected, complete && Set(byNumber.keys).isSubset(of: seen))
+    }
+
+    /// A parked original can be missing from both the public list and
+    /// AppKit's ordering. Include its number in the existing exact CG batch.
+    /// This is a read request only. Never add an ID to any observed list.
+    static func missingNumbers(ordered: Set<UInt32>, known: Set<UInt32>,
+                               originals: [NativeSpaceWindow]?) -> Set<UInt32> {
+        var missing = ordered.subtracting(known)
+        if let originals, DesktopReadRequest.validBoundWindows(originals) {
+            for target in originals where !known.contains(target.number) {
+                missing.insert(target.number)
+            }
+        }
+        return missing
     }
 
     /// Missing AppKit numbers share one public WindowServer request. A missing
@@ -173,7 +188,9 @@ struct Reader {
             result.observedAcrossSpaces = Self.windowNumberSet(NSWindow.windowNumbers(options: [.allApplications, .allSpaces]))
             result.orderedAcrossSpaces = result.observedAcrossSpaces ?? []
             diagnostic?("window-list/missing-records")
-            for row in Self.missingWindowRows(result.orderedAcrossSpaces.subtracting(known)) {
+            let missing = Self.missingNumbers(ordered: result.orderedAcrossSpaces, known: known,
+                                              originals: request.boundWindows)
+            for row in Self.missingWindowRows(missing) {
                 list.append(row)
                 if let number = row[kCGWindowNumber as String] as? UInt32 { known.insert(number) }
             }

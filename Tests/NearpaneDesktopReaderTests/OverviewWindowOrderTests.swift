@@ -74,6 +74,31 @@ struct OverviewWindowOrderTests {
         #expect(rows.count == 2 && rows.allSatisfy { $0[kCGWindowOwnerPID as String] as? Int32 == 43 })
     }
 
+    @Test @MainActor func parkedOriginalUsesOneExactBatchWithoutGivingItAnOrdering() {
+        let keys = [NativeSpaceWindow(pid: 41, birth: 1, number: 86), .init(pid: 41, birth: 1, number: 156)]
+        let known: Set<UInt32> = [86], ordered: Set<UInt32> = [86, 200]
+        let missing = Reader.missingNumbers(ordered: ordered, known: known, originals: keys)
+        #expect(missing == [156, 200])
+        #expect(Reader.missingNumbers(ordered: ordered, known: known, originals: nil) == [200])
+        #expect(Reader.missingNumbers(ordered: ordered, known: known, originals: keys + keys) == [200])
+        let rows = Reader.missingWindowRows(missing, batch: {
+            #expect($0 == [156, 200])
+            return [row(200, pid: 42), row(156, pid: 41)]
+        }, single: { _ in Issue.record("no second query"); return nil })
+        let selected = Reader.boundWindowRows([row(86, pid: 41)] + rows, originals: keys)
+        #expect(selected.complete && selected.rows.count == 2)
+        #expect(!ordered.contains(156))
+    }
+
+    @Test(arguments: [true, false])
+    @MainActor func absentOrReusedParkedNumberStillNeedsAFullDirectory(_ reused: Bool) {
+        let keys = [NativeSpaceWindow(pid: 41, birth: 1, number: 156)]
+        let missing = Reader.missingNumbers(ordered: [], known: [], originals: keys)
+        let rows = Reader.missingWindowRows(missing, batch: { _ in reused ? [row(156, pid: 42)] : [] },
+            single: { _ in nil })
+        #expect(!Reader.boundWindowRows(rows, originals: keys).complete)
+    }
+
     @Test @MainActor func anUnrelatedTemporarySurfaceCannotInvalidateTheSameBoundOwnerCensus() {
         let originals = [NativeSpaceWindow(pid: 41, birth: 1, number: 86), .init(pid: 41, birth: 1, number: 156)]
         let stable = [row(86, pid: 41), row(156, pid: 41)]
@@ -87,7 +112,7 @@ struct OverviewWindowOrderTests {
         #expect(ranks[86] == 1) // Still uses the new full compositor order.
     }
 
-    @Test(arguments: ["missingOriginal", "reusedNumber", "duplicate", "unknownOwner"])
+    @Test(arguments: ["missingOriginal", "reusedNumber", "duplicate", "unknownOwner", "truncatedPID", "truncatedID"])
     @MainActor func aChangedOwnerOrUnidentifiableSurfaceRequiresTheFullDirectory(_ change: String) {
         let originals = [NativeSpaceWindow(pid: 41, birth: 1, number: 86), .init(pid: 41, birth: 1, number: 156)]
         var rows = [row(86, pid: 41), row(156, pid: 41)]
@@ -95,6 +120,8 @@ struct OverviewWindowOrderTests {
         case "missingOriginal": rows.removeLast()
         case "reusedNumber": rows[0] = row(86, pid: 42)
         case "duplicate": rows.append(rows[0])
+        case "truncatedPID": rows[0][kCGWindowOwnerPID as String] = NSNumber(value: UInt64(UInt32.max) + 42)
+        case "truncatedID": rows[0][kCGWindowNumber as String] = NSNumber(value: UInt64(UInt32.max) + 87)
         default: rows.append([kCGWindowNumber as String: NSNumber(value: 99)])
         }
         #expect(!Reader.boundWindowRows(rows, originals: originals).complete)

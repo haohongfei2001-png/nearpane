@@ -552,6 +552,31 @@ import Testing
         #expect(effects == ["group"])
     }
 
+    @Test(arguments: ["outcome", "prepare", "activity"])
+    func synchronousNewChoiceCannotBeOverwrittenByTheReturningSubmission(_ source: String) async throws {
+        var effects = [String](), superseded = [String](), newest: UUID?
+        var onEnd: (() -> Void)?
+        let router = NativeSidebarNavigation(beginUserActivity: { { onEnd?() } })
+        func chooseNewest() {
+            newest = router.submit(stage: true) { _ in effects.append("newest") }
+        }
+        router.submit(stage: true, outcome: { result in
+            if case .failure(StageSwitchError.superseded) = result { superseded.append("first") }
+            if source == "outcome" { chooseNewest() }
+        }) { _ in effects.append("first") }
+        if source == "activity" { onEnd = { onEnd = nil; chooseNewest() } }
+        let middle = router.submit(stage: true, prepare: {
+            if source == "prepare" { chooseNewest() }
+        }, outcome: { result in
+            if case .failure(StageSwitchError.superseded) = result { superseded.append("middle") }
+        }) { _ in effects.append("middle") }
+        let last = try #require(newest)
+        #expect(middle != last && router.isCurrent(last))
+        while router.isDispatching { await Task.yield() }
+        #expect(effects == ["newest"])
+        #expect(superseded.sorted() == ["first", "middle"])
+    }
+
     @Test func newerChoiceSuppressesOldPostSwitchFocusAndCoalescesIntermediateIntent() async {
         let router = NativeSidebarNavigation()
         var resume: CheckedContinuation<Void, Never>?, effects = [String]()
