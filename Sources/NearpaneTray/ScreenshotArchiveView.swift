@@ -139,6 +139,7 @@ private extension View {
     private let openSettings: (() -> Void)?
     private let navigation: ScreenshotArchiveNavigationState?
     @ViewState private var localNavigation = ScreenshotArchiveNavigationState()
+    var copyPasteboard: NSPasteboard?
 
     public init(module: TrayModule, openSettings: (() -> Void)? = nil,
                 navigation: ScreenshotArchiveNavigationState? = nil) {
@@ -155,7 +156,8 @@ private extension View {
 
     @ViewBuilder private var content: some View {
         if let session = module.archiveSession {
-            ArchiveBrowser(module: module, session: session, navigation: navigation ?? localNavigation)
+            ArchiveBrowser(module: module, session: session, navigation: navigation ?? localNavigation,
+                           copyPasteboard: copyPasteboard)
                 .id(session)
         } else if module.connecting || module.archiveOpening {
             ProgressView("正在连接截图资料库…").frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -274,6 +276,7 @@ struct ScreenshotArchiveGridSnapshot {
     let session: UUID
     let navigation: ScreenshotArchiveNavigationState
     var readOnly = false
+    var copyPasteboard: NSPasteboard?
     @ViewState private var gridSnapshot = ScreenshotArchiveGridSnapshot()
     private var entries: [ScreenshotArchiveEntry] { gridSnapshot.entries }
     @ViewState private var selectedEntry: ScreenshotArchiveEntry?
@@ -290,15 +293,17 @@ struct ScreenshotArchiveGridSnapshot {
     @ViewState private var detailPresentation = UUID()
     @ViewState private var copyNotice: String?
     @ViewState private var copyID: UUID?
-    private struct RestorationKey: Equatable {
-        let id: UUID
-        let revision: Int64
-        let operation: UUID?
-        let duration: TimeInterval?
-        let retry: Int
+    private struct ActionTarget {
+        let entry: ScreenshotArchiveEntry
+        let generation: UUID
+        let presentation: UUID
+        let selectedID: UUID?
+        let inline: Bool
     }
-    @ViewState private var restoration: (key: RestorationKey, title: String)?
+    @ViewState private var recoveryTarget: ActionTarget?
+    @ViewState private var restoring = false
     @ViewState private var restorationRetry = 0
+    @ViewState private var exportTarget: ActionTarget?
     private var deleting: Bool { navigation.deleting }
     private var deletionFailures: Set<UUID> { navigation.deletionFailures }
     @ViewState private var openingOriginal = false
@@ -316,6 +321,24 @@ struct ScreenshotArchiveGridSnapshot {
             // Batch controls and notices reduce the scroll clip, never the
             // tile size. Entering selection must not move the user's target.
             browser(gridHeight: max(0, viewport.size.height - headerHeight - 10))
+        }
+        // A save panel or recovery confirmation outlives hover and lazy cell reuse.
+        .fileExporter(isPresented: $showExport, item: exporting,
+                      defaultFilename: exportTarget.map { "截图 \($0.entry.record.sequence)" }) { result in
+            defer { exporting = nil; exportTarget = nil }
+            guard let target = exportTarget, isCurrent(target) else { return }
+            switch result {
+            case .success: copyNotice = "已导出图片"
+            case .failure: copyNotice = "导出失败，请检查原图和保存位置。"
+            }
+        } onCancellation: { exporting = nil; exportTarget = nil }
+        .confirmationDialog("核对后重新附加", isPresented: Binding(
+            get: { recoveryTarget != nil }, set: { if !$0 { recoveryTarget = nil } }
+        ), presenting: recoveryTarget) { target in
+            Button("已核对，允许再次附加") { restore(target, confirmedRecovery: true) }
+            Button("取消", role: .cancel) {}
+        } message: { target in
+            Text("截图 \(target.entry.record.sequence) · 先检查原草稿，避免重复。确认后回到目标草稿，点托盘里的原图附加。")
         }
     }
 
@@ -409,10 +432,12 @@ struct ScreenshotArchiveGridSnapshot {
             cancelDelete()
             requestedNewest = false
             copyNotice = nil
+            recoveryTarget = nil
         }
         .onChange(of: navigation.selectedID) { _, _ in
             cancelDelete()
             copyNotice = nil
+            recoveryTarget = nil
             detailPresentation = UUID()
             zoomOffset = nil
         }
@@ -741,7 +766,7 @@ struct ScreenshotArchiveGridSnapshot {
                     ForEach(gridSnapshot.sections()) { section in
                         Section {
                             ForEach(section.entries) { entry in
-                                captureButton(entry, previewHeight: previewHeight)
+                                captureButton(entry, previewHeight: previewHeight, visible: layout.showsLibrary)
                             }
                         } header: {
                             Text(section.title()).font(.system(size: 13, weight: .medium))
@@ -814,7 +839,7 @@ struct ScreenshotArchiveGridSnapshot {
         }
     }
 
-    private func captureButton(_ entry: ScreenshotArchiveEntry, previewHeight: CGFloat) -> some View {
+    private func captureButton(_ entry: ScreenshotArchiveEntry, previewHeight: CGFloat, visible: Bool) -> some View {
         Button {
             select(entry, flags: ArchiveSelectionInput.currentModifiers())
         } label: {
@@ -870,12 +895,88 @@ struct ScreenshotArchiveGridSnapshot {
             }
             .foregroundStyle(.secondary).font(.caption).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).id(entry.id)
+        .buttonStyle(.plain)
         .draggable(containerItemID: entry.id)
-        .help(entry.date.formatted(date: .complete, time: .standard))
+        .help("查看大图 · \(entry.date.formatted(date: .complete, time: .standard))")
         .accessibilityLabel("截图 \(entry.record.sequence)，\(entry.date.formatted())\(entry.attachment.map { "，" + $0 } ?? "")")
         .accessibilityIdentifier("archive-capture-\(entry.id.uuidString)")
         .accessibilityAction { select(entry, flags: []) }
+        .modifier(ArchiveTileTools(listMode: navigation.listMode,
+            enabled: visible && !showingSelectionControls && !navigation.dragging &&
+                !confirmingDelete && !deleting) {
+            let target = actionTarget(entry, inline: true)
+            HStack(spacing: 0) {
+                ArchiveTileButton(title: "复制原图", icon: "doc.on.doc", id: "copy", entry: entry) { copy(target) }
+                if !readOnly {
+                    ArchiveTileButton(title: "导出图片", icon: "square.and.arrow.up", id: "export", entry: entry) { export(target) }
+                    restoreButton(target)
+                }
+            }
+            .padding(2).background(.regularMaterial, in: Capsule())
+        })
+        .id(entry.id)
+    }
+
+    private func actionTarget(_ entry: ScreenshotArchiveEntry, inline: Bool = false) -> ActionTarget {
+        ActionTarget(entry: entry, generation: navigation.queryGeneration, presentation: detailPresentation,
+                     selectedID: navigation.selectedID, inline: inline)
+    }
+
+    private func isCurrent(_ target: ActionTarget) -> Bool {
+        guard currentSnapshot, navigation.queryGeneration == target.generation,
+              detailPresentation == target.presentation, module.archiveSession == session,
+              !confirmingDelete, !deleting else { return false }
+        let entry = target.entry
+        guard target.inline else { return navigation.selectedID == entry.id }
+        guard navigation.selectedID == target.selectedID, !showingSelectionControls, !navigation.dragging,
+              let index = gridSnapshot.index(of: entry.id) else { return false }
+        return entries[index].record.image == entry.record.image
+    }
+
+    private func copy(_ target: ActionTarget) {
+        guard isCurrent(target) else { return }
+        let request = ArchiveCopyRequest(copyPasteboard ?? .general)
+        copyID = request.id
+        copyNotice = nil
+        Task {
+            let copied = await module.copyArchiveImage(target.entry.record.image, session: session, request: request)
+            guard copyID == request.id, isCurrent(target) else { return }
+            if copied { copyNotice = "已复制原图" }
+            else if !request.superseded { copyNotice = "原图暂时不可用" }
+        }
+    }
+
+    private func export(_ target: ActionTarget) {
+        guard !readOnly, isCurrent(target), !showExport else { return }
+        exporting = ArchiveImageExport.group([target.entry.record.image], module: module, session: session).first
+        if exporting != nil { exportTarget = target; showExport = true }
+        else { copyNotice = "原图暂时无法导出" }
+    }
+
+    private func restoreButton(_ target: ActionTarget) -> some View {
+        ArchiveRestoreButton(module: module, session: session, entry: target.entry, inline: target.inline,
+                             retry: restorationRetry) { requiresReview in
+            guard isCurrent(target), !readOnly else { return }
+            if target.inline && requiresReview { recoveryTarget = target }
+            else { restore(target, confirmedRecovery: requiresReview) }
+        }.disabled(restoring || !currentSnapshot || confirmingDelete || deleting)
+    }
+
+    private func restore(_ target: ActionTarget, confirmedRecovery: Bool) {
+        guard !readOnly, !restoring, isCurrent(target) else { return }
+        restoring = true
+        Task {
+            defer { restoring = false; restorationRetry += 1 }
+            guard isCurrent(target) else { return }
+            let current = target.inline ? gridSnapshot.index(of: target.entry.id).map { entries[$0] } : selectedEntry
+            guard current?.record == target.entry.record else { return }
+            let restored = await module.restoreArchiveImage(target.entry.record, session: session,
+                                                            confirmedRecovery: confirmedRecovery)
+            guard isCurrent(target) else { return }
+            copyNotice = restored
+                ? (confirmedRecovery ? "请回到目标草稿，点原图附加。" : "已恢复到托盘")
+                : "未能恢复，原图已保留。"
+        }
     }
 
     private func select(_ entry: ScreenshotArchiveEntry, flags: NSEvent.ModifierFlags) {
@@ -997,40 +1098,14 @@ struct ScreenshotArchiveGridSnapshot {
                     .help("在系统应用中查看完整分辨率原图")
                     .accessibilityIdentifier("screenshot-library-open-original")
                 }
-                Button {
-                    guard currentSnapshot, navigation.selectedID == entry.id else { return }
-                    let presentation = detailPresentation
-                    let request = ArchiveCopyRequest(.general)
-                    copyID = request.id
-                    copyNotice = nil
-                    Task {
-                        let copied = await module.copyArchiveImage(entry.record.image, session: session, request: request)
-                        guard copyID == request.id, isCurrentDetail(entry.id, presentation: presentation) else { return }
-                        if copied { copyNotice = "已复制原图" }
-                        else if !request.superseded { copyNotice = "原图暂时不可用" }
-                    }
-                } label: { Label("复制", systemImage: "doc.on.doc").archiveGlyph() }
+                Button { copy(actionTarget(entry)) } label: { Label("复制", systemImage: "doc.on.doc").archiveGlyph() }
                 .accessibilityIdentifier("screenshot-library-copy").help("复制原图")
                 if !readOnly {
-                    Button {
-                        guard currentSnapshot, navigation.selectedID == entry.id else { return }
-                        exporting = ArchiveImageExport.group([entry.record.image], module: module, session: session).first
-                        if exporting != nil { showExport = true }
-                        else { copyNotice = "原图暂时无法导出" }
-                    } label: {
+                    Button { export(actionTarget(entry)) } label: {
                         Label("导出图片", systemImage: "square.and.arrow.up").archiveGlyph()
                     }
                     .help("导出图片")
                     .accessibilityIdentifier("screenshot-library-export")
-                    .fileExporter(isPresented: $showExport, item: exporting,
-                                  defaultFilename: "截图 \(entry.record.sequence)") { result in
-                        defer { exporting = nil }
-                        guard navigation.selectedID == entry.id, module.archiveSession == session else { return }
-                        switch result {
-                        case .success: copyNotice = "已导出图片"
-                        case .failure: copyNotice = "导出失败，请检查原图和保存位置。"
-                        }
-                    } onCancellation: { exporting = nil }
                     Divider().frame(height: 18).padding(.horizontal, 3)
                     Button(role: .destructive) {
                         guard navigation.selectedID == entry.id else { return }
@@ -1092,9 +1167,7 @@ struct ScreenshotArchiveGridSnapshot {
     }
 
     private func detail(_ entry: ScreenshotArchiveEntry) -> some View {
-        let key = RestorationKey(id: entry.id, revision: entry.record.visibilityRevision,
-            operation: entry.record.activeOperationID, duration: module.screenshotDisplaySeconds, retry: restorationRetry)
-        return VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
             GeometryReader { preview in
                 let size = preview.size
                 let geometry = ScreenshotArchivePreview(for: entry.record.image, in: size)
@@ -1125,51 +1198,108 @@ struct ScreenshotArchiveGridSnapshot {
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("screenshot-library-preview")
             detailFooter(entry)
-            if !readOnly, let offer = restoration, offer.key == key {
-                let requiresReview = offer.title == "核对后重新附加"
-                if requiresReview {
-                    Text("先检查原草稿，避免重复。确认后回到目标草稿，点托盘里的原图附加。")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Button(requiresReview ? "已核对，允许再次附加" : offer.title) {
-                    let presentation = detailPresentation
-                    Task {
-                        guard isCurrentDetail(entry.id, presentation: presentation), !confirmingDelete, !deleting,
-                              restoration?.key == key else { return }
-                        self.restoration = nil
-                        let restored = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: requiresReview)
-                        guard isCurrentDetail(entry.id, presentation: presentation) else { return }
-                        copyNotice = restored
-                            ? (requiresReview ? "请回到目标草稿，点原图附加。" : "已恢复到托盘")
-                            : "未能恢复，原图已保留。"
-                        // A deadline or receipt may have changed since the tap.
-                        if !restored { restorationRetry += 1 }
-                    }
-                }.disabled(!currentSnapshot || confirmingDelete || deleting)
-                .accessibilityIdentifier("screenshot-library-restore")
-            }
+            if !readOnly { restoreButton(actionTarget(entry)) }
         }.font(.callout).frame(maxWidth: .infinity, alignment: .leading)
-            .onReceive(NotificationCenter.default.publisher(for: .NSSystemClockDidChange)) { _ in
-                restorationRetry += 1
+    }
+}
+
+/// The preview and its actions are sibling controls. Only the preview selects
+/// or starts a drag. Revealing an action never changes the scroll geometry.
+@MainActor private struct ArchiveTileTools<Actions: View>: ViewModifier {
+    let listMode: Bool
+    let enabled: Bool
+    @ViewBuilder var actions: () -> Actions
+    @ViewState private var hovered = false
+    @FocusState private var focused: Bool
+    @Environment(\.accessibilityEnabled) private var accessibilityEnabled
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .topLeading) {
+                if enabled && (hovered || focused || accessibilityEnabled) {
+                    actions().padding(listMode ? 4 : 7)
+                }
             }
-            .task(id: key) {
-                restoration = nil
-                guard !readOnly else { return }
-                let title = await module.archiveRestoration(entry.record, session: session)
-                guard !Task.isCancelled, navigation.selectedID == entry.id, module.archiveSession == session,
-                      let title else { return }
-                restoration = (key, title)
-                // Expiry is a presentation change. It does not advance the
-                // stored visibility revision or otherwise reload this detail.
-                guard title == "恢复到托盘", let duration = key.duration else { return }
-                let remaining = entry.record.image.importedAt.addingTimeInterval(duration).timeIntervalSince(module.visibilityNow())
-                do { try await Task.sleep(for: .seconds(max(0, min(86_400, remaining)))) } catch { return }
-                guard restoration?.key == key else { return }
-                let current = await module.archiveRestoration(entry.record, session: session)
-                guard !Task.isCancelled, navigation.selectedID == entry.id, module.archiveSession == session,
-                      restoration?.key == key else { return }
-                restoration = current.map { (key, $0) }
+            .focused($focused)
+            .onHover { hovered = $0 }
+    }
+}
+
+@MainActor private struct ArchiveTileButton: View {
+    let title: String
+    let icon: String
+    let id: String
+    let entry: ScreenshotArchiveEntry
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 13, weight: .medium))
+                .frame(width: 26, height: 26).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).help(title)
+        .accessibilityLabel("\(title)，截图 \(entry.record.sequence)")
+        .accessibilityIdentifier("screenshot-inline-\(id)-\(entry.id.uuidString)")
+    }
+}
+
+@MainActor private struct ArchiveRestoreButton: View {
+    let module: TrayModule
+    let session: UUID
+    let entry: ScreenshotArchiveEntry
+    let inline: Bool
+    let retry: Int
+    let action: (Bool) -> Void
+
+    private struct RestorationKey: Equatable {
+        let id: UUID
+        let revision: Int64
+        let operation: UUID?
+        let duration: TimeInterval?
+        let retry: Int
+    }
+    @ViewState private var restoration: (key: RestorationKey, title: String)?
+    @ViewState private var clockChanges = 0
+
+    var body: some View {
+        let key = RestorationKey(id: entry.id, revision: entry.record.visibilityRevision,
+            operation: entry.record.activeOperationID, duration: module.screenshotDisplaySeconds, retry: retry + clockChanges)
+        VStack(alignment: .leading, spacing: 8) {
+            if let offer = restoration, offer.key == key {
+                let requiresReview = offer.title == "核对后重新附加"
+                if inline {
+                    ArchiveTileButton(title: offer.title, icon: "tray.and.arrow.down", id: "restore", entry: entry) {
+                        guard restoration?.key == key else { return }
+                        action(requiresReview)
+                    }
+                } else {
+                    if requiresReview {
+                        Text("先检查原草稿，避免重复。确认后回到目标草稿，点托盘里的原图附加。")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Button(requiresReview ? "已核对，允许再次附加" : offer.title) {
+                        guard restoration?.key == key else { return }
+                        action(requiresReview)
+                    }
+                    .accessibilityIdentifier("screenshot-library-restore")
+                }
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemClockDidChange)) { _ in clockChanges += 1 }
+        .task(id: key) {
+            restoration = nil
+            let title = await module.archiveRestoration(entry.record, session: session)
+            guard !Task.isCancelled, module.archiveSession == session, let title else { return }
+            restoration = (key, title)
+            // Expiry neither advances the stored revision nor reloads the archive.
+            guard title == "恢复到托盘", let duration = key.duration else { return }
+            let remaining = entry.record.image.importedAt.addingTimeInterval(duration).timeIntervalSince(module.visibilityNow())
+            do { try await Task.sleep(for: .seconds(max(0, min(86_400, remaining)))) } catch { return }
+            guard restoration?.key == key else { return }
+            let current = await module.archiveRestoration(entry.record, session: session)
+            guard !Task.isCancelled, module.archiveSession == session, restoration?.key == key else { return }
+            restoration = current.map { (key, $0) }
+        }
     }
 }
 

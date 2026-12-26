@@ -28,6 +28,73 @@ struct ScreenshotArchiveScrollTests {
             capturedAt: day.addingTimeInterval(Double(index)), origin: .synthetic))
     }
 
+    @Test func gridAndListActOnOriginalWithoutOpeningOrSelectingIt() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let media = root.appendingPathComponent("media", isDirectory: true)
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let row = try await capture(1, at: .now, in: store, media: media)
+        let ticket = try await store.beginTraySelection(assetID: row.id, expectedRevision: row.visibilityRevision, fromHistory: false)
+        await store.endTraySelection(ticket)
+        let original = try Data(contentsOf: media.appendingPathComponent(row.image.fileName))
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let module = TrayModule { changed, report in
+            TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        try module.start()
+        await module.connect()
+        let navigation = ScreenshotArchiveNavigationState()
+        let window = NSPanel(contentRect: CGRect(x: 10_000, y: 10_000, width: 680, height: 450),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.hidesOnDeactivate = false
+        var archive = ScreenshotArchiveView(module: module, navigation: navigation)
+        archive.copyPasteboard = board
+        window.contentView = NSHostingView(rootView: archive.frame(width: 680, height: 450)
+            .environment(\.accessibilityEnabled, true).transaction { $0.disablesAnimations = true })
+        window.orderFront(nil)
+        defer { window.orderOut(nil); window.close(); module.stop(); module.closeArchive() }
+        func action(_ name: String) -> NSObject? {
+            node("screenshot-inline-\(name)-\(row.id.uuidString)", in: window)
+        }
+        func diagnostics() -> String {
+            "list=\(navigation.listMode), selected=\(String(describing: navigation.selectedID)), issue=\(String(describing: module.issue))"
+        }
+        let tile = "archive-capture-" + row.id.uuidString
+        try await until("grid actions", diagnostics: diagnostics) {
+            action("copy") != nil && action("export") != nil && action("restore") != nil && node(tile, in: window) != nil
+        }
+        let grid = frame(try #require(node(tile, in: window)))
+        try #require(press(try #require(action("copy"))))
+        try await until("original PNG copied", diagnostics: diagnostics) { board.data(forType: .png) == original }
+        #expect(navigation.selectedID == nil && navigation.selection.ids.isEmpty)
+
+        navigation.listMode = true
+        try await until("list actions", diagnostics: diagnostics) {
+            guard let cell = node(tile, in: window) else { return false }
+            return frame(cell).width > grid.width && action("copy") != nil && action("export") != nil && action("restore") != nil
+        }
+        let stale = try #require(action("restore"))
+        navigation.selecting = true
+        _ = press(stale)
+        try await until("batch mode hides single actions", diagnostics: diagnostics) {
+            action("copy") == nil && action("restore") == nil && action("export") == nil
+        }
+        #expect(try await store.asset(id: row.id)?.visibility != .visible)
+        navigation.finishSelection()
+        try await until("restore available", diagnostics: diagnostics) { action("restore") != nil }
+        try #require(press(try #require(action("restore"))))
+        try await until("restored in list", diagnostics: diagnostics) {
+            action("restore") == nil && action("copy") != nil
+        }
+        #expect(try await store.asset(id: row.id)?.visibility == .visible)
+        #expect(navigation.listMode && navigation.selectedID == nil && navigation.selection.ids.isEmpty)
+    }
+
     @Test func openDetailRetractsExpiredRestoreWithoutChangingSelectionOrHistory() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
