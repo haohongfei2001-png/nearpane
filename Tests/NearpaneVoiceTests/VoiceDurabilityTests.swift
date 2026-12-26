@@ -156,7 +156,16 @@ struct VoiceDurabilityTests {
         let directory = directory()
         let phrases = ["今天测试语音", "窗外正在下雨", "蓝色雨伞放在门口"]
         defer { try? FileManager.default.removeItem(at: directory) }
-        let availability = await AppleSpeechService.availability()
+        // Apple can report the locale as ready only for the identity that
+        // reserved it. Never change system assets on a status-only run.
+        let prepare = ProcessInfo.processInfo.environment["NEARPANE_P4_PREPARE_ZH_ASSETS"] == "1"
+        let before = await AppleSpeechService.availability()
+        var availability = before
+        if prepare && before.supported && !before.installed {
+            do { try await AppleSpeechService.prepare() }
+            catch { Issue.record("Could not prepare the local Chinese speech model: \(error.localizedDescription)") }
+            availability = await AppleSpeechService.availability()
+        }
         var records = [[String: Any]]()
         if availability.installed {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -219,6 +228,7 @@ struct VoiceDurabilityTests {
             "system": ProcessInfo.processInfo.operatingSystemVersionString,
             "engine": "Saytile default local SpeechAnalyzer / Chinese SpeechTranscriber",
             "input": "file only, 3 synthetic unprimed Tingting phrases; new controller and database per phrase in one process",
+            "prepareRequested": prepare, "installedBefore": before.installed,
             "reachable": availability.supported, "installed": availability.installed,
             "status": availability.installed ? (records.allSatisfy { $0["result"] as? String == "PASS" } ? "PASS" :
                 (records.contains { $0["result"] as? String == "FAIL" } ? "FAIL" : "UNKNOWN")) : "BLOCKED",
@@ -226,6 +236,12 @@ struct VoiceDurabilityTests {
         ]
         try JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys])
             .write(to: URL(fileURLWithPath: file), options: .atomic)
+        // Save the receipt first so missing assets, a recognition mismatch,
+        // and failed durable readback remain distinguishable on failure.
+        if prepare || availability.installed {
+            #expect(records.count == phrases.count)
+            #expect(report["status"] as? String == "PASS")
+        }
     }
 
     @Test func corruptWavAndErasureCannotBecomeFinal() async throws {
