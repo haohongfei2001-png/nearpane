@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "product": "Nearpane",
-  "version": "0.0.20",
-  "build": 141,
+  "version": "0.0.21",
+  "build": 143,
   "status": "GO",
-  "publishedAt": "2026-12-23T01:21:19Z",
-  "sourceCommit": "8d70b9f5cd4596e24b132b10025a7959ce36a592",
+  "publishedAt": "2026-12-26T08:06:46Z",
+  "sourceCommit": "5ecb8d326ba75dd38e5a5fded5836beb21ffce99",
   "minimumMacOS": "26.0",
   "architecture": "arm64",
-  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.20",
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.21",
   "download": {
-    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.20/Nearpane-0.0.20-141-arm64.dmg",
-    "bytes": 152197673,
-    "sha256": "4d10f1a8af200fb25d7e5cbee35cadda34a7089c9c1147cbc6a4a7eb7a9578a5"
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.21/Nearpane-0.0.21-143-arm64.dmg",
+    "bytes": 209419162,
+    "sha256": "d9111441c5093799da30a74c87bf56ffa8fe1aa470af2d91b5d27ca2e584d111"
   },
   "verification": {
     "signed": true,
@@ -21,10 +21,11 @@
     "cleanInstall": true,
     "automaticUpdate": true,
     "updateDataPreservation": true,
-    "realMusicPlayback": true,
+    "realMusicPlayback": false,
     "realScreenshotAttachment": false,
     "updateFailureRecovery": true,
-    "combinedInstallRestart": false
+    "combinedInstallRestart": true,
+    "outgoingUpdate": true
   },
   "compatibility": {
     "players": [
@@ -41,6 +42,6 @@
   "acceptanceScope": {
     "result": "GO_UPDATE_QUALIFIED",
     "fullProductAcceptance": "INCOMPLETE",
-    "limitation": "DMG copy and first launch of identical signed bytes verified separately. Apple Music playback and update from 140 verified. Timed lyrics, full screenshot, dot sign-in, voice and desktop coverage remain incomplete."
+    "limitation": "Signed installation, restart and isolated Sparkle upgrades in both directions were verified with synthetic notes. Full onboarding and permissions, account continuity, microphone, music, attachments and desktop coverage remain incomplete."
   }
 }

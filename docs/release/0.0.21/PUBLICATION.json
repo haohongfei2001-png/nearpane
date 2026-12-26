@@ -1,0 +1,79 @@
+{
+  "format": 1,
+  "scope": "signed_feed_preparation_not_publication",
+  "decision": "READY_FOR_PUBLIC_READBACK",
+  "qualification": "GO_UPDATE_QUALIFIED",
+  "fullProductAcceptance": "INCOMPLETE",
+  "rollout": "phased",
+  "phasedRolloutInterval": 86400,
+  "feedURL": "https://nearpane.com/updates/nearpane/appcast.xml",
+  "feedSHA256": "03ccd8c286c47b12c1d13338cb2de63ae69f695cb6cb659c25bb205c33cf1fee",
+  "feedByteCount": 1428,
+  "itemCount": 1,
+  "signatureVerification": "PASS",
+  "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+  "sparkleVersion": "2.10.1",
+  "publishingToolsArchiveSHA256": "1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27",
+  "sourceRevision": "5ecb8d326ba75dd38e5a5fded5836beb21ffce99",
+  "acceptanceSHA256": "3b758b613b16302d40c864d1b1d4ec522a8afed45264e06abb2b172419f2b949",
+  "publicHostReadback": {
+    "releaseID": 498174215,
+    "assetID": 945202525,
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.21/Nearpane-0.0.21-143-arm64.zip",
+    "byteCount": 188659628,
+    "sha256": "e203d4567fa60b995e755904d22983aa5cf3ac2d8381384eb2a3c37c89880781",
+    "anonymousReadback": "PASS",
+    "verificationRun": "https://github.com/haohongfei2001-png/nearpane/actions/runs/51919544952"
+  },
+  "publicDownloads": {
+    "sourceRevision": "5ecb8d326ba75dd38e5a5fded5836beb21ffce99",
+    "artifacts": {
+      "Nearpane-0.0.21-143-arm64.dmg": {
+        "byteCount": 209419162,
+        "sha256": "d9111441c5093799da30a74c87bf56ffa8fe1aa470af2d91b5d27ca2e584d111"
+      },
+      "Nearpane-0.0.21-143-arm64.zip": {
+        "byteCount": 188659628,
+        "sha256": "e203d4567fa60b995e755904d22983aa5cf3ac2d8381384eb2a3c37c89880781"
+      },
+      "Nearpane-0.0.21-143-lyrics.zip": {
+        "byteCount": 66062,
+        "sha256": "ecb1ad0478410801a996ad5799d22964fd273e8832516d516459ddf9bfd6868a"
+      },
+      "Nearpane-0.0.21-143-riftlet.zip": {
+        "byteCount": 284773,
+        "sha256": "865bb7753075a7b8239b837b28acd9db2521b6f36904c3040d897aa5347572db"
+      }
+    },
+    "host": {
+      "assets": {
+        "Nearpane-0.0.21-143-arm64.dmg": 945202524,
+        "Nearpane-0.0.21-143-arm64.zip": 945202525
+      },
+      "id": 498174215,
+      "publishedAt": "2026-12-26T08:06:46Z",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.21"
+    },
+    "modules": {
+      "assets": {
+        "Nearpane-0.0.21-143-lyrics.zip": 945241041,
+        "Nearpane-0.0.21-143-riftlet.zip": 945241244,
+        "published-modules-pin.json": 945241530
+      },
+      "id": 498180700,
+      "publishedAt": "2026-12-26T08:06:32Z",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-modules-0.0.21-143"
+    },
+    "modulePinSHA256": "ad5edf5ecf7f4de10af7eb576a9722d4351c4ae717c243484d1ca6949ff3e69f",
+    "hostVerificationRun": "https://github.com/haohongfei2001-png/nearpane/actions/runs/51919544952",
+    "moduleVerification": "Anonymous HTTPS downloads on the signing Mac matched both ZIPs and the pin.",
+    "result": "PASS",
+    "scope": "Public download size and SHA-256 only. Full application acceptance incomplete."
+  },
+  "outgoingRehearsal": {
+    "target": "144, private only",
+    "immediate": 51914615164,
+    "on-quit": 51914627186,
+    "recovery": 51914636398
+  }
+}

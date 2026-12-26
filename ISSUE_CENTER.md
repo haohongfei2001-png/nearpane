@@ -1,11 +1,11 @@
 # Nearpane 当前问题中心
 
 **职责：** 本文件是唯一的当前状态、优先级和下一步工作入口；不再重复存放长篇巡检日志。
-**当前正式版**　[0.0.20（141）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.20) 于 2026-12-23 发布。按本次决定限定在安装和升级范围，未完成完整产品签收。[发行核对](docs/release/0.0.20/UPDATE-RELEASE.json) · [使用说明](docs/release/0.0.20/INSTALL.md) · [隐私说明](docs/release/0.0.20/PRIVACY.md)
+**当前正式版**　[0.0.21（143）](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.21) 于 2026-12-26 发布。按所有者决定限定在安装和升级范围，完整产品验收未完成。[验收范围](docs/release/0.0.21/UPDATE-RELEASE.json) · [成品与更新源](docs/release/0.0.21/PUBLICATION.json) · [使用说明](docs/release/0.0.21/INSTALL.md) · [隐私说明](docs/release/0.0.21/PRIVACY.md)
 
 ## 0.0.21 接续
 
-从 140 退出时更新以及取消、HTTP 503 后重试立即安装均成功，自动重启后能读回笔记。安装磁盘复制与干净环境首次打开分开实测，应用内容完全相同。Apple Music 播放、切歌、暂停与恢复已过，歌词导入后的逐行阅读未通过。未授权时窗口不动，授权后的避让退出、dot 真实账号保持、麦克风、附件、回退兼容性仍需补验。141 向隔离测试包 142 的[立即安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/51216880728)和[退出安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/51216869746)均通过。下文按原问题编号继续追踪，不因发行自动关闭。
+上一版 0.0.20 的验收记录如下。从 140 退出时更新以及取消、HTTP 503 后重试立即安装均成功，自动重启后能读回笔记。安装磁盘复制与干净环境首次打开分开实测，应用内容完全相同。Apple Music 播放、切歌、暂停与恢复已过，歌词导入后的逐行阅读未通过。未授权时窗口不动，授权后的避让退出、dot 真实账号保持、麦克风、附件、回退兼容性仍需补验。141 向隔离测试包 142 的[立即安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/51216880728)和[退出安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/51216869746)均通过。下文按原问题编号继续追踪，不因发行自动关闭。
 
 ### 0.0.21 接管集成 · 2026-12-25
 
@@ -154,12 +154,12 @@
 
 - **集成范围**　核心 `1475cd9f` 已在 `12944715`。设计产品 `6347fc7d` 和驱动 `01d5e774` 进入 `3cd7faa2`，随后 `ab93f3ab` 保留语音收藏检索与原生试验修复。[可靠性 #117](https://github.com/haohongfei2001-png/nearpane/pull/117) 的 `e21fac78` 经 `d1e71cd3` 合入，`51fec41e`、`ebf87f11`、`0bb1a14b`、`c9fd5cce`、`03ff73e3`、`f686f308` 全部保留。独立 R4、Dot 及验收专用分支未并入。分批清理 35 条远端旧分支、2 条本地旧分支和约 750 MiB 重复资料。34 条远端分支的提交已保留，另 1 条指向相同提交，`f75bd14c` 仍有同提交分支，三项补丁在主线均有等效实现。
 - **联合验证**　`e20c55bf` 在 Mac 的 `scripts/dev verify all` 为 PARTIAL。Chromium 47/47，原生 2335 通过、23 跳过，调试构建和包校验通过。历史签名兼容另测 11 项通过。首轮云端在查找文件时超时，修正工作流和窗口取证后，[开发 CI](https://github.com/haohongfei2001-png/nearpane/actions/runs/51898880230) 对 `89acdd0d` 实测原生 2336 通过、22 跳过，四组音乐回归、档案拖动、普通避让、设置、窗口及区域截图通过。整屏取证未执行或不完整。[恢复专项](https://github.com/haohongfei2001-png/nearpane/actions/runs/51902622423) 全屏返回、关闭目标、台前调度关闭时最小化退出通过。台前调度开启时，两个对照组均未获得最小化状态，此项失败，尚不能归因于产品。
-- **同版边界**　[候选 0.0.21（143）](https://github.com/haohongfei2001-png/nearpane/commit/5ecb8d326ba75dd38e5a5fded5836beb21ffce99) 从正式 141 验证升级，142 已用于上一版隔离验收。144 仅作私有后继。[发行候选 CI](https://github.com/haohongfei2001-png/nearpane/actions/runs/51902689621) 通过，原生 2335 通过、23 跳过，优化编译、工程包及资源校验通过。应用、音乐模块、安装镜像均已通过 Apple 公证，Gatekeeper 通过。DMG SHA-256 为 `d9111441c5093799da30a74c87bf56ffa8fe1aa470af2d91b5d27ca2e584d111`，ZIP 为 `e203d4567fa60b995e755904d22983aa5cf3ac2d8381384eb2a3c37c89880781`。更新包较 141 增大约 48 MiB，主要来自本地语音运行组件。
+- **同版边界**　[正式版 0.0.21（143）](https://github.com/haohongfei2001-png/nearpane/commit/5ecb8d326ba75dd38e5a5fded5836beb21ffce99) 从正式 141 验证升级，142 已用于上一版隔离验收。144 仅作私有后继。[发行候选 CI](https://github.com/haohongfei2001-png/nearpane/actions/runs/51902689621) 通过，原生 2335 通过、23 跳过，优化编译、工程包及资源校验通过。应用、音乐模块、安装镜像均已通过 Apple 公证，Gatekeeper 通过。DMG SHA-256 为 `d9111441c5093799da30a74c87bf56ffa8fe1aa470af2d91b5d27ca2e584d111`，ZIP 为 `e203d4567fa60b995e755904d22983aa5cf3ac2d8381384eb2a3c37c89880781`。更新包较 141 增大约 48 MiB，主要来自本地语音运行组件。
 - **安装与升级**　最初命令行复制触发 App Translocation。保留隔离属性后以 [Finder 拖入应用程序](https://github.com/haohongfei2001-png/nearpane/actions/runs/51911162494)，首次打开、重启和正常退出通过。隔离 Sparkle 的 141 → 143 [立即安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/51912821812/attempts/2)、[退出安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/51912832480)与[取消、503、重开重试](https://github.com/haohongfei2001-png/nearpane/actions/runs/51912846920)均读回隔离笔记。立即安装首次因测试机 DNS 受阻，仅计第二次。
 - **退出方**　隔离环境中以 143 为旧版，对私有 144（`28855a00`）的[立即安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/51914615164/attempts/2)、[退出安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/51914627186)、[取消与 503 恢复](https://github.com/haohongfei2001-png/nearpane/actions/runs/51914636398)通过，更新后能读回合成笔记。立即安装首次排队结束时未执行。仅在验收分支还原完整签名包，核对原 ZIP 散列后由 Sparkle 安装。未改生产更新源。
 - **资料与窗口**　[143 → 141 → 143](https://github.com/haohongfei2001-png/nearpane/actions/runs/51913007282/job/160502394478) 读回合成笔记和设置，不能外推到待办、截图索引或 140，NP-020-DOWNGRADE 保持打开。[签名版窗口测试](https://github.com/haohongfei2001-png/nearpane/actions/runs/51913007282/job/160502393862) 未获辅助功能授权，窗口未被移位，授权后退出仍受阻，NP-020-EXIT 保持打开。
 - **收音暂停**　保留 `ef595a87` 的反馈。已修正 143 的[使用说明](docs/release/0.0.21/INSTALL.md)与[隐私说明](docs/release/0.0.21/PRIVACY.md)。取景时若波形键被替换，右键点取景板选择「暂停收音」。`DomainButtonBoard` 两条路径调用同一暂停动作。开发 CI 验证了键位和模拟暂停，未验证两、三、四键各自的实际菜单操作。143 内置中英文引导仍缺该说明，NP-021-RAIL 保持打开。
-- **发行范围**　所有者确认按[安装与升级验收](docs/release/0.0.21/UPDATE-RELEASE.json)限定发行 143。完整产品 `gate --prepublish` 停在 `first_launch_no_unrelated_permissions`。首启成功只能证明可以打开，未逐项核对引导中的权限请求。保留全部未测项，不据此关闭问题。
+- **发行范围**　所有者确认按[安装与升级验收](docs/release/0.0.21/UPDATE-RELEASE.json)限定发行 143。完整产品 `gate --prepublish` 停在 `first_launch_no_unrelated_permissions`。首启成功只能证明可以打开，未逐项核对引导中的权限请求。保留全部未测项，不据此关闭问题。 [公开安装包和更新包](https://github.com/haohongfei2001-png/nearpane/actions/runs/51919544952)、两份模块及校验清单已从公开地址取回并核对，均与签名时一致。
 - **未签收**　NP-021-DOT、NP-021-GRANT、NP-021-VOICE 保留。未测真实登录、跨版会话、在线附件、麦克风和系统权限延续。语音仅测静音与文件，六组合成样本的原音与重开回读相同，不算识别准确率。实机混合屏、真实曲库、长时资源和台前调度开启时的退出仍缺证据。审查清单不等于新增缺陷数。
 - **0.0.22 接续**　NP-020-FOOTPRINT 统计细分、NP-020-SUPPORT 反馈进度、NP-020-DOT-SIZE 进一步减包、NP-020-VISUAL 非阻塞视觉细节及 NP-020-OPERATIONS 的英文与长期指标留给下一版。保留原问题编号，不把未测项标为通过。启动、退出、升级、资料和权限问题不随一般优化顺延。
 
