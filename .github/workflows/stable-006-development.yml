@@ -2,7 +2,7 @@ name: Stable development
 run-name: ${{ inputs.suite == 'dot-offline' && 'Dot offline Electron' || inputs.candidate_run && format('Candidate {0} / {1}', inputs.candidate_run, inputs.suite) || 'Stable native regression' }}
 on:
   push:
-    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface, fix/stable-009-maturity, feature/stable-010-experience, feature/continuous-workbench, feature/stable-012-continuity, feature/stable-013-adaptive, pro/stable-0.0.14-continuity, pro/stable-0.0.15-workflow]
+    branches: [feature/0.0.6-stable-maturity, feature/stable-006-integration, feature/stable-007-core-experience, feature/stable-008-dual-surface, fix/stable-009-maturity, feature/stable-010-experience, feature/continuous-workbench, feature/stable-012-continuity, feature/stable-013-adaptive, pro/stable-0.0.14-continuity, pro/stable-0.0.15-workflow, audit/021-round15-full-1226]
     paths:
       - 'Sources/**'
       - 'Tests/**'
@@ -311,7 +311,7 @@ jobs:
     # Existing push-only legacy scenarios keep their original scopes. Current
     # Stable runs are dispatched explicitly on integration and feature branches.
     env:
-      STABLE_FULL_CHECKS: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'dev/') }}
+      STABLE_FULL_CHECKS: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'dev/') || github.ref_name == 'audit/021-round15-full-1226' }}
     outputs:
       check_lyrics: ${{ steps.reader_scope.outputs.check }}
       lyric_source_ready: ${{ steps.source_tests.outcome == 'success' && steps.stable_package.outcome == 'success' }}
