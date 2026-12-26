@@ -80,6 +80,48 @@ jobs:
           done
           grep -E 'Test run with 12 tests in 2 suites passed' build/storage-exit/test.log
           test "$(grep -c '^✔ Test .* passed after' build/storage-exit/test.log)" = 12
+      - name: Observe a sandboxed empty profile over two normal Host lifetimes
+        if: always() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != ''
+        run: |
+          set -eo pipefail
+          cat > "$RUNNER_TEMP/quit.swift" <<'SWIFT'
+          import AppKit
+          let args=CommandLine.arguments
+          guard let pid=Int32(args[1]),let app=NSRunningApplication(processIdentifier:pid),
+                app.executableURL?.resolvingSymlinksInPath().path==args[2],app.terminate() else {exit(2)}
+          SWIFT
+          xcrun swiftc "$RUNNER_TEMP/quit.swift" -o "$RUNNER_TEMP/quit"
+          python3 -B - <<'PY'
+          import os,uuid,time,hashlib,subprocess as sp,json
+          from pathlib import Path
+          off=['/usr/bin/sandbox-exec','-p','(version 1)(allow default)(deny network-outbound)(deny file-read* file-write* (regex #"/Library/Application Support/(Nearpane|Riftlet|Saytile)"))']
+          sid=str(uuid.uuid4()); area=Path('build/native-acceptance')/sid
+          exe=Path('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost').resolve(strict=True)
+          sp.run(off+[exe,'--verify-bundled-resources','--native-acceptance-prepare-draft',sid],check=True,timeout=70,stdout=sp.DEVNULL)
+          assert json.loads((area/'session.json').read_text())['executableSHA256']==hashlib.sha256(exe.read_bytes()).hexdigest()
+          for cycle in (1,2):
+              run=str(uuid.uuid4())
+              events=area/('events-'+run+'.jsonl')
+              def readings():
+                  return [json.loads(line) for line in events.read_bytes().splitlines(keepends=True) if line.endswith(b'\n')] if events.exists() else []
+              start=time.monotonic()
+              p=sp.Popen(off+[exe,'--native-acceptance-session',sid],env=dict(os.environ,NEARPANE_ACCEPTANCE_RUN=run),stdout=sp.DEVNULL,stderr=sp.DEVNULL)
+              try:
+                  while not readings() and time.monotonic()-start<40 and p.poll() is None: time.sleep(.05)
+                  first=readings()[0]['state']
+                  assert first['pid']==p.pid
+                  print('cycle',cycle,'first event seconds',round(time.monotonic()-start,3),'visible',first['visible'],flush=True)
+                  time.sleep(5)
+                  result=sp.check_output(['python3','-B','scripts/acceptance/stable-maturity/resource-budget.py','--pid',str(p.pid),'--executable',exe,'--seconds','60','--interval','5'],timeout=260)
+                  print(result.decode(),flush=True)
+                  Path('build/storage-exit/idle-'+str(cycle)+'.json').write_bytes(result)
+              finally:
+                  if p.poll() is None:
+                      sp.run([Path(os.environ['RUNNER_TEMP'])/'quit',str(p.pid),exe],check=True,timeout=15)
+                  assert p.wait(timeout=30)==0
+              assert readings()[-1]['kind']=='drained'
+              print('drained',cycle,flush=True)
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
