@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import QuartzCore
 
 /// Owned ordinary/fullscreen window in an independent process. AppKit performs
 /// real native fullscreen transitions; the product must observe them itself.
@@ -96,10 +97,14 @@ import Foundation
             // Deliberately change only this disposable independent target, after
             // the prior design/gallery scenarios are finished. Four authored
             // sRGB stripes have unambiguous horizontal position in a PNG.
+            // The host may ask WindowServer for a reference as soon as it
+            // sees this command acknowledged. Commit the replacement view first.
+            let witness = CaptureWitnessView(frame: window.contentView?.bounds ?? .zero)
+            window.contentView = witness
+            witness.layoutSubtreeIfNeeded()
+            window.display()
+            CATransaction.flush()
             captureWitness = true
-            window.contentView = CaptureWitnessView(frame: window.contentView?.bounds ?? .zero)
-            window.contentView?.needsDisplay = true
-            window.displayIfNeeded()
         case "capture-region-cover", "capture-display-cover":
             // This is a disposable hosted fixture only. Do not create a
             // high-level cover in any user's real Mac session.

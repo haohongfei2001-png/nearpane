@@ -445,15 +445,21 @@ jobs:
           set -o pipefail
           node --experimental-sqlite --test services/feedback/*.test.mjs 2>&1 | tee build/stable-development/feedback-tests.log
       - name: Build an isolated development candidate
+        id: debug_candidate
         if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           bash scripts/build-app.sh debug 2>&1 | tee build/stable-development/build.log
+          # Check the exact executable once. Repeated hashFiles walks of the
+          # expanded build tree can time out before a GUI scenario even starts.
+          host=build/debug/Nearpane.app/Contents/MacOS/NearpaneHost
+          test -f "$host" && test -s "$host" && test -x "$host" || exit 1
+          echo 'host_ready=true' >> "$GITHUB_OUTPUT"
           python3 scripts/verify-packages.py build/debug/Nearpane.app > build/stable-development/package.json
           git rev-parse HEAD > build/stable-development/source-revision.txt
       - name: Assemble the Stable preset for isolated native use
         id: stable_package
-        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ !cancelled() && steps.debug_candidate.outputs.host_ready == 'true' }}
         run: |
           set -o pipefail
           source_app=build/debug/Nearpane.app
@@ -462,6 +468,9 @@ jobs:
             source_app=build/stable-development/isolated/Nearpane.app
           fi
           python3 scripts/public-release.py prepare "$source_app" build/stable-development/package --identity - 2>&1 | tee build/stable-development/prepare.log
+          host=build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost
+          test -f "$host" && test -s "$host" && test -x "$host" || exit 1
+          echo 'host_ready=true' >> "$GITHUB_OUTPUT"
           # Preserve the exact signed bytes recorded by prepare, including resource forks.
           python3 - <<'PYTHON'
           import json, pathlib, shutil
@@ -471,7 +480,7 @@ jobs:
           shutil.copyfile(package / archive, package.parent / "Nearpane-Stable-development-only.zip")
           PYTHON
       - name: Verify offline module install, launch checks, removal and reinstall
-        if: ${{ !cancelled() && (github.ref_name == 'feature/stable-013-adaptive' || (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow')) && hashFiles('build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ !cancelled() && (github.ref_name == 'feature/stable-013-adaptive' || (github.ref_name == 'pro/stable-0.0.14-continuity' || github.ref_name == 'pro/stable-0.0.15-workflow')) && steps.stable_package.outputs.host_ready == 'true' }}
         run: |
           set -o pipefail
           export NEARPANE_DEVELOPMENT_APP="$PWD/build/stable-development/package/Nearpane.app"
@@ -505,7 +514,7 @@ jobs:
           key: ${{ steps.native-cache.outputs.cache-primary-key }}
       - name: Exercise main-window navigation and native dual-surface editing
         id: dual_workbench_native
-        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ !cancelled() && steps.debug_candidate.outputs.host_ready == 'true' }}
         timeout-minutes: 5
         run: python3 -B scripts/acceptance/unified-workbench/run.py build/debug/Nearpane.app
       - name: Preserve the failed native workbench state immediately
@@ -517,12 +526,12 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
       - name: Verify native notebook editing, recovery and normal exit
-        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ !cancelled() && steps.debug_candidate.outputs.host_ready == 'true' }}
         timeout-minutes: 10
         run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app
       - name: Exercise native fullscreen presentation and same-surface tools
         id: fullscreen_native
-        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ !cancelled() && steps.debug_candidate.outputs.host_ready == 'true' }}
         timeout-minutes: 10
         env:
           CAPTURE_ROLLOVER: ${{ inputs.capture_rollover }}
@@ -590,7 +599,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
       - name: Exercise ordinary window avoidance and restoration
-        if: ${{ github.ref_name != 'feature/stable-010-experience' && !cancelled() && hashFiles('build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ github.ref_name != 'feature/stable-010-experience' && !cancelled() && steps.stable_package.outputs.host_ready == 'true' }}
         timeout-minutes: 10
         run: |
           python3 - <<'PY'
@@ -605,7 +614,7 @@ jobs:
           PY
       - name: Exercise a real browser native fullscreen window
         id: browser_native
-        if: ${{ github.ref_name != 'feature/stable-010-experience' && !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ github.ref_name != 'feature/stable-010-experience' && !cancelled() && steps.debug_candidate.outputs.host_ready == 'true' }}
         timeout-minutes: 5
         run: python3 -B scripts/acceptance/browser-fullscreen.py build/debug/Nearpane.app --output build/stable-development/fullscreen-browser
       - name: Preserve the failed browser fullscreen state immediately
@@ -617,21 +626,21 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
       - name: Exercise integrated settings and permission management
-        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ !cancelled() && steps.debug_candidate.outputs.host_ready == 'true' }}
         timeout-minutes: 10
         run: python3 -B scripts/acceptance/stable-settings/run.py build/debug/Nearpane.app
       - name: Observe Stage Manager with the real panel on the cloud desktop
-        if: ${{ github.ref_name != 'feature/stable-010-experience' && !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ github.ref_name != 'feature/stable-010-experience' && !cancelled() && steps.debug_candidate.outputs.host_ready == 'true' }}
         timeout-minutes: 5
         # Observation only: screenshots must establish actual thumbnail clearance.
         # Missing cloud Accessibility or a disabled system switch is NOT_RUN.
         run: python3 -B scripts/acceptance/stage-manager-coexistence.py
       - name: Measure real workspace and content across module combinations
-        if: ${{ !cancelled() && github.ref_name == 'pro/stable-0.0.15-workflow' && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ !cancelled() && github.ref_name == 'pro/stable-0.0.15-workflow' && steps.debug_candidate.outputs.host_ready == 'true' }}
         timeout-minutes: 9
         run: python3 -B scripts/acceptance/sidebar-desktop/environment.py build/debug/Nearpane.app --workspace-study
       - name: Verify visible recovery and explicit retry across native fullscreen
-        if: ${{ !cancelled() && github.ref_name == 'pro/stable-0.0.15-workflow' && hashFiles('build/stable-development/package/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        if: ${{ !cancelled() && github.ref_name == 'pro/stable-0.0.15-workflow' && steps.stable_package.outputs.host_ready == 'true' }}
         timeout-minutes: 8
         run: |
           xcrun swiftc -parse-as-library -D NEARPANE_PUBLIC_UI_LIBRARY \
