@@ -311,7 +311,7 @@ public struct LyricMatcher: LyricMatching {
     /// A narrower search variant for explicit collaboration credits. Don't
     /// split common band names containing an ampersand or a comma for lookup.
     public static func primaryArtistQuery(_ value: String) -> String? {
-        let separated = ["、", "，", "／", " / ", " feat. ", " featuring "].reduce(value) { text, separator in
+        let separated = (["、", "，", "／", " / "] + featureSeparators).reduce(value) { text, separator in
             text.replacingOccurrences(of: separator, with: "\u{1f}", options: .caseInsensitive)
         }
         let credits = separated.components(separatedBy: "\u{1f}")
@@ -320,11 +320,15 @@ public struct LyricMatcher: LyricMatching {
         return first
     }
 
+    // Keep credited performers consistent when the same guest moves
+    // between a parenthesized title credit and a provider's artist field.
+    private static let featureSeparators = [" feat. ", " ft. ", " featuring "]
+
     private static func artistNames(_ values: [String]) -> [String] {
         values.flatMap { value in
             // Only explicit list separators, never a slash inside an artist
             // name. Preserve the order of the primary and collaborating artists.
-            let separated = ["、", "，", "／", " / ", " & ", " feat. ", " featuring "]
+            let separated = (["、", "，", "／", " / ", " & "] + featureSeparators)
                 .reduce(value) { text, separator in
                     text.replacingOccurrences(of: separator, with: "\u{1f}", options: .caseInsensitive)
                 }
@@ -380,9 +384,13 @@ public struct LyricMatcher: LyricMatching {
     }
 
     private func versionMarkers(_ recording: LyricDomain.RecordingIdentity) -> Set<String> {
-        let source = RecordingText.normalize(([recording.title ?? "", recording.album ?? ""] + recording.versionTags).joined(separator: " "))
-        let padded = " " + source + " "
-        var result = Set(Self.groups.filter { _, terms in terms.contains(where: padded.contains) }.map(\.0))
+        // A title ending in "Radio" and an album beginning with "Edit"
+        // must not fabricate a radio edit. Keep field boundaries intact.
+        let fields = [recording.title, recording.album].compactMap { $0 } + recording.versionTags
+        let padded = fields.map { " " + RecordingText.normalize($0) + " " }
+        var result = Set(Self.groups.compactMap { marker, terms in
+            padded.contains { field in terms.contains(where: field.contains) } ? marker : nil
+        })
         // An explicit version field is evidence, even if the vocabulary above does not know it.
         for tag in recording.versionTags {
             let normalized = RecordingText.normalize(tag)

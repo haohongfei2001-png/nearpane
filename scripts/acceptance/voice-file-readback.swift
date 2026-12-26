@@ -44,11 +44,15 @@ import SaytileKit
                 String(text.filter { !$0.isWhitespace && !$0.isPunctuation })
             }
             let heard = rows.sorted { $0.createdAt < $1.createdAt }.map(\.text).joined()
-            let exact = normalize(heard) == normalize(expected)
+            let reference = normalize(expected)
+            let recognized = normalize(heard)
+            let exact = recognized == reference
             let good = rows.allSatisfy { $0.recognitionState == .completed && $0.audioState == .available }
-            print(url.lastPathComponent, "count", rows.count, "onset", onset ?? -1, "preview", preview, "completed", good, "exact", exact, "chars", heard.count)
+            print(url.lastPathComponent, "count", rows.count, "onset", onset ?? -1, "preview", preview, "completed", good, "exact", exact, "chars", heard.count,
+                  "reference", reference.count, "recognized", recognized.count,
+                  "seconds", Date().timeIntervalSince(began))
             for r in rows where r.recognitionState != .completed { print("failure", r.displayedError ?? "unknown") }
-            if !exact { print("fixture mismatch",heard) }
+            if !exact { print("fixture mismatch", url.lastPathComponent) }
             if !good || !exact || (expected.isEmpty && !rows.isEmpty) { failed = true }
         }
         let old = try await store.listRecordings()
@@ -65,8 +69,11 @@ import SaytileKit
         try await store.close()
         try module.start()
         await module.waitForTransition()
-        let copied = module.copiedParagraph(nil)
-        let ok = module.rows == old.reversed() && copied?.isEmpty == false
+        let copied = await module.copiedParagraph(nil)
+        // Compare the complete reopened text, not just a non-empty prefix.
+        // All fixtures in this check fit the 60-entry visible window.
+        let visible = module.boardParagraphs.last?.text
+        let ok = module.rows == old.reversed() && copied?.isEmpty == false && copied == visible
         print("reopen",ok,"copy",copied?.count ?? 0,"records",old.count)
         module.stop()
         await module.waitForTransition()
@@ -99,7 +106,7 @@ import SaytileKit
                 await retry.refresh()
                 if retry.rows.first?.recognitionState == .completed || retry.issue != nil { break }
             }
-            let result = retry.copiedParagraph(nil)?.filter { !$0.isWhitespace && !$0.isPunctuation }
+            let result = await retry.copiedParagraph(nil)?.filter { !$0.isWhitespace && !$0.isPunctuation }
             let same = try originals.allSatisfy { try Data(contentsOf: $0.0) == $0.1 }
             let recovered = retry.rows.count == 1 && retry.rows.first?.id == r.id &&
                 retry.rows.first?.recognitionState == .completed && result == "今天测试语音" && same
