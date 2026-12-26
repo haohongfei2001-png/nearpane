@@ -677,6 +677,113 @@ struct SidebarVisualV2RenderTests {
         await module.waitForTransition()
     }
 
+    @Test func voiceLongTranscriptKeepsWholeLinesAtTheLatestPosition() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            Issue.record("Reading a long transcript must not activate audio input")
+            return V2RenderVoiceInput(changed)
+        })
+        try module.start()
+        defer { module.stop() }
+        await module.waitForTransition()
+        let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: 1))
+        let ticket = try await store.beginRecognition(recordingID: row.id)
+        let sample = """
+        早上先到车站取票，行李就放在寄存柜里，轻装去逛老街。上回路过的时候，那家卖手工明信片的小店还没有开门。
+        这次可以多留一点时间，看看能不能挑到一张画着灯塔的。午饭后再去坐船，船票已经买好了。
+        回来以后把这一趟的照片按日期整理一下，最好能把每张照片是在哪里拍的也一起写下来。我想选几张洗出来，和明信片一起寄回家。
+        明天出发前，记得带上旧相机。到海边的时候，天应该还没黑。我们可以沿着码头慢慢走，等到太阳落山，再坐最后一班船回去。
+        """
+        _ = try await store.applyRecognition(ticket: ticket, text: sample, isFinal: true)
+        try await store.finishRecording(id: row.id)
+        await module.refresh()
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        func lineFrames(_ text: NSTextView) throws -> [CGRect] {
+            let container = try #require(text.textContainer)
+            let layout = try #require(text.layoutManager)
+            layout.ensureLayout(for: container)
+            var lines = [CGRect]()
+            layout.enumerateLineFragments(forGlyphRange: NSRange(location: 0, length: layout.numberOfGlyphs)) {
+                _, used, _, _, _ in
+                lines.append(used.offsetBy(dx: text.textContainerOrigin.x, dy: text.textContainerOrigin.y))
+            }
+            return lines
+        }
+        func snapshot(_ height: CGFloat, width: CGFloat = 240) -> some View {
+            VoiceWorkspaceScroll {
+                VoiceSurface(module, pasteboard: board).frame(width: width, height: height)
+                    .surfaceCard(width: width, settings: .init(), moduleID: BuiltinCatalog.voice)
+            }.frame(width: width, height: height)
+                .environment(\.colorScheme, .light)
+                .transaction { $0.disablesAnimations = true }
+                .environment(\.accessibilityEnabled, true)
+        }
+        let (panel, hosting) = try await mounted(snapshot(161), size: CGSize(width: 240, height: 161),
+                                                  publishAccessibility: true)
+        defer { panel.close() }
+        var initialText: TranscriptLine.TextView?
+        for height: CGFloat in [161, 144, 68, 80, 112, 124, 182, 240, 280, 163] {
+            let width: CGFloat = height == 182 ? 192 : 240
+            hosting.rootView = AnyView(snapshot(height, width: width))
+            panel.setContentSize(CGSize(width: width, height: height))
+            hosting.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(100))
+            hosting.layoutSubtreeIfNeeded()
+            let text = try #require(nativeViews(in: hosting).compactMap { $0 as? TranscriptLine.TextView }.first)
+            if let initialText { #expect(initialText === text) } else { initialText = text }
+            let clip = text.visibleRect
+            let lines = try lineFrames(text)
+            let visible = lines.filter { $0.intersects(clip) }
+            let last = try #require(lines.last)
+            _ = try bitmap(hosting, name: "voice-long-\(Int(height))")
+            let frame = clip.insetBy(dx: -0.5, dy: -0.5)
+            let first = try #require(visible.first)
+            #expect(frame.contains(first), "First line \(first) in \(clip) at \(height) pt")
+            #expect(frame.contains(last), "Last line \(last) in \(clip) at \(height) pt")
+            try #require(lines.count >= 2)
+            let pitch = lines[1].minY - lines[0].minY
+            let space = height - VoiceControlMetrics.transcriptTop - VoiceControlMetrics.bottom
+                - VoiceControlMetrics.captureSize.height - DisplaySettings.voiceFooterGap - 1
+            let capacity = Int(floor((space - last.height) / pitch)) + 1
+            #expect(visible.count == capacity, "Expected \(capacity) full lines at \(height) pt")
+            #expect(text.string == sample && module.capture == .paused)
+        }
+
+        let next = try await store.createRecording(createdAt: Date(timeIntervalSince1970: 181))
+        let recognition = try await store.beginRecognition(recordingID: next.id)
+        _ = try await store.applyRecognition(ticket: recognition, text: "还要多带一卷胶片。", isFinal: true)
+        try await store.finishRecording(id: next.id)
+        await module.refresh()
+        try await Task.sleep(for: .milliseconds(150))
+        hosting.layoutSubtreeIfNeeded()
+        _ = try bitmap(hosting, name: "voice-short-after-long")
+        let rows = nativeViews(in: hosting).compactMap { $0 as? TranscriptLine.TextView }
+        let latest = try #require(rows.first { $0.string == "还要多带一卷胶片。" })
+        #expect(latest.visibleRect.insetBy(dx: -0.5, dy: -0.5).contains(latest.bounds))
+        let text = try #require(initialText)
+        // Four lines from the previous paragraph and one new line fit at 163 pt.
+        let previousLines = try lineFrames(text)
+        let previousLine = try #require(previousLines.dropLast(3).last)
+        #expect(text.visibleRect.insetBy(dx: -0.5, dy: -0.5).contains(previousLine))
+
+        // Reading and selecting an earlier passage opts out of following the tail.
+        let selection = NSRange(location: 0, length: 2)
+        text.setSelectedRange(selection, affinity: .downstream, stillSelecting: false)
+        text.scrollRangeToVisible(selection)
+        try await Task.sleep(for: .milliseconds(100))
+        try #require(text.visibleRect.minY <= 1 && !text.followsTail)
+        hosting.rootView = AnyView(snapshot(124))
+        panel.setContentSize(CGSize(width: 240, height: 124))
+        try await Task.sleep(for: .milliseconds(100))
+        hosting.layoutSubtreeIfNeeded()
+        #expect(text.visibleRect.minY <= 1)
+        #expect(text.selectedRange() == selection)
+        #expect(text.window === panel && !text.followsTail)
+    }
+
     @Test func voiceWorkspaceIdentityBelongsToTheOuterNativeScrollAndBothFooterControls() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

@@ -132,6 +132,9 @@ public struct VoiceSurface: View {
                                                 beginEdit(paragraph, offset: 0, window: window)
                                             }
                                             .background {
+                                                GeometryReader { proxy in
+                                                    Color.clear.preference(key: TranscriptHeights.self, value: [proxy.size.height])
+                                                }
                                                 if selectedParagraph == paragraph.id && paragraph.id != module.boardParagraphs.last?.id {
                                                     RoundedRectangle(cornerRadius: 7, style: .continuous)
                                                         .fill(Color.accentColor.opacity(0.10))
@@ -139,17 +142,25 @@ public struct VoiceSurface: View {
                                                         .allowsHitTesting(false)
                                                 }
                                             }
-                                            .padding(.bottom, paragraph.id == module.boardParagraphs.last?.id ? 0 : 6)
+                                            .padding(.bottom, paragraph.id == module.boardParagraphs.last?.id ? 0 : TranscriptViewport.paragraphGap)
                                             .id(paragraph.id)
                                     }
                                 }
-                                Color.clear.frame(height: 1).id("voice-tail")
+                                Color.clear.frame(height: TranscriptViewport.tail).id("voice-tail")
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        // The first layout can finish after the model publishes its
-                        // latest paragraph. Anchor only the initial scroll position.
+                        // A resize or a new wrap can move the last line without
+                        // publishing a new paragraph. Leave manual reading alone.
                         .defaultScrollAnchor(.bottom, for: .initialOffset)
                         .defaultScrollAnchor(.top, for: .alignment)
+                        .onScrollGeometryChange(for: CGSize.self) { geometry in
+                            geometry.containerSize
+                        } action: { _, _ in
+                            if followsTail && textSelection.text == nil {
+                                proxy.scrollTo("voice-tail", anchor: .bottom)
+                            }
+                        }
+                        .modifier(TranscriptViewport(fontSize: fontSize, lineSpacing: lineSpacing))
                         .scrollIndicators(.hidden)
                         .accessibilityActions {
                             if module.hasEarlier {
@@ -396,6 +407,51 @@ private func transcriptFont(_ explicitSize: Double?) -> NSFont {
     if let explicitSize { return .systemFont(ofSize: max(1, explicitSize)) }
     let size = DisplayMetric.textSize.factory.value
     return NSFont(name: "PingFangSC-Regular", size: size) ?? .systemFont(ofSize: size)
+}
+
+private struct TranscriptHeights: PreferenceKey {
+    static let defaultValue: [CGFloat] = []
+    static func reduce(value: inout [CGFloat], nextValue: () -> [CGFloat]) {
+        value += nextValue()
+    }
+}
+
+/// Count back from the newest text. A paragraph break is wider than a line
+/// break, so subtract whole measured paragraphs before fitting the first row.
+private struct TranscriptViewport: ViewModifier {
+    static let tail: CGFloat = 1
+    static let paragraphGap: CGFloat = 6
+    private static let metrics = NSLayoutManager()
+    let fontSize: Double?
+    let lineSpacing: Double?
+    @ViewState private var heights: [CGFloat] = []
+
+    func body(content: Content) -> some View {
+        GeometryReader { proxy in
+            let height = proxy.size.height
+            content.frame(height: fittedHeight(in: height))
+                .frame(height: height, alignment: .center)
+        }
+        .onPreferenceChange(TranscriptHeights.self) { [rows = $heights] in rows.wrappedValue = $0 }
+    }
+
+    private func fittedHeight(in available: CGFloat) -> CGFloat {
+        var used = Self.tail
+        for (index, height) in heights.reversed().enumerated() {
+            let gap = index == 0 ? 0 : Self.paragraphGap
+            let remaining = available - used - gap
+            if height > remaining {
+                let line = Self.metrics.defaultLineHeight(for: transcriptFont(fontSize))
+                let spacing = lineSpacing ?? 0
+                let count = floor((remaining + spacing) / (line + spacing))
+                if count < 1 { return index == 0 ? available : used }
+                return used + gap + count * (line + spacing) - spacing
+            }
+            used += gap + height
+        }
+        // When everything fits, keep the original top inset.
+        return available
+    }
 }
 
 struct TranscriptEditor: View {
