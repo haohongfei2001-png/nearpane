@@ -20,6 +20,10 @@ struct TrayPress {
     var failureProbe: TrayAttachmentFailureProbe? = nil
 }
 
+enum DragNoticeKind: String {
+    case retry = "拖出失败", deleting = "删除中", refresh = "显示未更新"
+}
+
 enum TrayFeedbackRecovery: Equatable, Sendable {
     case attachmentPermission, reloadWarehouse, retryAttachment(UUID)
 
@@ -104,16 +108,36 @@ public final class TrayModule: HostModule {
     // cannot outlive the physical press. Never retain a recycled thumbnail.
     @ObservationIgnored weak var pressedThumbnail: ThumbnailHit.HitView? {
         didSet {
-            heldNotice = pressedThumbnail == nil ? nil : (boardFeedback, imageRowCount)
+            heldNotice = pressedThumbnail == nil ? nil : currentNotice
         }
     }
     // Target pinning may clear an old failure on mouse-down. A late read
     // may also add one. Keep just the presentation stable until mouse-up,
     // cancellation or native drag handoff; live receipts continue updating.
-    private var heldNotice: (message: String?, rows: Int)?
-    var trayNotice: (message: String?, rows: Int) {
+    private var heldNotice: (message: String?, rows: Int, summary: String)?
+    var trayNotice: (message: String?, rows: Int, summary: String) {
         if let heldNotice, pressedThumbnail != nil { return heldNotice }
-        return (boardFeedback, imageRowCount)
+        return currentNotice
+    }
+    private var currentNotice: (message: String?, rows: Int, summary: String) {
+        let message = boardFeedback
+        return (message, imageRowCount, message == nil ? "" : compactNotice)
+    }
+    private var compactNotice: String {
+        if captureIssue != nil { return "截图\n异常" }
+        if let issue = dragPreparationIssue {
+            switch issue.kind {
+            case .retry: return "再拖\n一次"
+            case .deleting: return "正在\n删除"
+            case .refresh: return "显示\n异常"
+            }
+        }
+        switch boardFeedbackRecovery {
+        case .attachmentPermission: return "检查\n权限"
+        case .reloadWarehouse: return "读取\n失败"
+        case .retryAttachment: return "附加\n失败"
+        case nil: return presentedAttachmentFeedback != nil && !presentsGeneralIssue ? "核对\n草稿" : "查看\n原因"
+        }
     }
     @ObservationIgnored private var activationGeneration: UInt64 = 0
     @ObservationIgnored private var browserActivation: NSObjectProtocol?
@@ -317,7 +341,7 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var generalIssueIsCollection = false
     private var backgroundAttachmentIssue: String?
     private var warehouseReadIssue: String?
-    private var dragPreparationIssue: (assetID: UUID, message: String, badge: String)?
+    private var dragPreparationIssue: (assetID: UUID, message: String, kind: DragNoticeKind)?
     private var presentsGeneralIssue = true
     private var generalIssue: String? {
         get { storedGeneralIssue }
@@ -1313,12 +1337,12 @@ public final class TrayModule: HostModule {
     }
 
     func dragBadge(for assetID: UUID) -> String? {
-        dragPreparationIssue?.assetID == assetID ? dragPreparationIssue?.badge : nil
+        dragPreparationIssue?.assetID == assetID ? dragPreparationIssue?.kind.rawValue : nil
     }
 
-    func reportDragPreparationIssue(_ message: String?, assetID: UUID, session: UUID, badge: String = "拖出失败") {
+    func reportDragPreparationIssue(_ message: String?, assetID: UUID, session: UUID, kind: DragNoticeKind = .retry) {
         guard active, session == archiveSession else { return }
-        if let message { dragPreparationIssue = (assetID, message, badge) }
+        if let message { dragPreparationIssue = (assetID, message, kind) }
         else if dragPreparationIssue?.assetID == assetID { dragPreparationIssue = nil }
     }
 
@@ -1383,7 +1407,7 @@ public final class TrayModule: HostModule {
             await refresh()
         } catch {
             guard self.owner === owner, session == archiveSession else { return }
-            reportDragPreparationIssue("图片已拖出，但托盘显示暂时未能更新。", assetID: row.id, session: session, badge: "显示未更新")
+            reportDragPreparationIssue("图片已拖出，但托盘显示暂时未能更新。", assetID: row.id, session: session, kind: .refresh)
         }
     }
     func archivePage(offset: Int, session: UUID) async throws -> ScreenshotArchivePage {
@@ -1496,6 +1520,11 @@ public final class TrayModule: HostModule {
             }
             owner.thumbnails.clear()
             if session == archiveSession {
+                if let issue = dragPreparationIssue,
+                   removed.contains(issue.assetID) ||
+                    (issue.kind == .deleting && admitted.contains { $0.id == issue.assetID }) {
+                    dragPreparationIssue = nil
+                }
                 localDraft.invalidate(removed)
                 archiveRevision &+= 1
                 if active, connected {

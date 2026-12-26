@@ -65,6 +65,7 @@ struct TrayWarehouseTests {
         tray.reportDragPreparationIssue(nil, assetID: id, session: session)
         #expect(tray.boardFeedback == nil)
         #expect(tray.trayNotice.message == notice)
+        #expect(tray.trayNotice.summary == "再拖\n一次")
         host.layoutSubtreeIfNeeded()
         #expect(hit.convert(hit.bounds, to: nil) == original)
         hit.abort()

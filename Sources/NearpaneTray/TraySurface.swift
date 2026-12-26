@@ -80,8 +80,9 @@ public struct TraySurface: View {
                 }
                 .frame(width: warehouseViewport.width, height: warehouseViewport.height)
                 if let message {
-                    TrayFeedbackView(module: module, message: message, onContentUse: onContentUse, compact: compactNotice)
-                        .frame(width: compactNotice ? noticeWidth : viewport.width, height: feedbackHeight)
+                    TrayFeedbackView(module: module, message: message, summary: notice.summary, onContentUse: onContentUse, compact: compactNotice)
+                        .frame(width: compactNotice ? noticeWidth : viewport.width,
+                               height: compactNotice ? min(56, viewport.height) : feedbackHeight)
                 }
             }
             .contentShape(Rectangle())
@@ -208,6 +209,7 @@ private struct OriginalReadNotice: View {
 private struct TrayFeedbackView: View {
     let module: TrayModule
     let message: String
+    let summary: String
     let onContentUse: () -> Void
     let compact: Bool
     @ViewState private var showingDetails = false
@@ -217,8 +219,8 @@ private struct TrayFeedbackView: View {
             HStack(spacing: 5) {
                 if compact {
                     VStack(spacing: 3) {
-                        Image(systemName: "exclamationmark.circle").font(.system(size: 14))
-                        Text("详情").fixedSize()
+                        Image(systemName: "info.circle").font(.system(size: 14))
+                        Text(summary).multilineTextAlignment(.center).fixedSize()
                     }.padding(.trailing, 6)
                 } else {
                     Image(systemName: "exclamationmark.circle")
@@ -1080,7 +1082,7 @@ struct ThumbnailHit: NSViewRepresentable {
             }
             guard let use = module.beginNativeDrag(row, session: session) else {
                 if module.archiveDeletionIsPending(row.id) {
-                    module.reportDragPreparationIssue("这张截图正在删除。", assetID: row.id, session: session, badge: "删除中")
+                    module.reportDragPreparationIssue("这张截图正在删除。", assetID: row.id, session: session, kind: .deleting)
                 }
                 abort()
                 return

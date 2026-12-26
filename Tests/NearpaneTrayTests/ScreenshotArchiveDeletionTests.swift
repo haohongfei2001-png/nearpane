@@ -66,7 +66,10 @@ struct ScreenshotArchiveDeletionTests {
         let fixture = try Fixture()
         let row = try await fixture.open()
         let session = try #require(fixture.module.archiveSession)
+        fixture.module.reportDragPreparationIssue("无法读取原图", assetID: row.id, session: session)
+        #expect(fixture.module.boardFeedback == "无法读取原图")
         #expect(await fixture.module.deleteArchiveImage(row, session: session))
+        #expect(fixture.module.dragNotice(for: row.id) == nil)
         #expect(!FileManager.default.fileExists(atPath: fixture.media.path))
         #expect(try Data(contentsOf: fixture.trash.appendingPathComponent(fixture.media.lastPathComponent)) == fixture.bytes)
         #expect(try Data(contentsOf: fixture.external) == fixture.bytes)
@@ -151,8 +154,10 @@ struct ScreenshotArchiveDeletionTests {
         let deletion = Task { await fixture.module.deleteArchiveImage(row, session: session) }
         defer { fixture.module.releaseDragOriginal(use); deletion.cancel() }
         try await awaitDeleteAdmission(row.id, module: fixture.module)
+        fixture.module.reportDragPreparationIssue("正在删除", assetID: row.id, session: session, kind: .deleting)
         deletion.cancel()
         #expect(await !deletion.value)
+        #expect(fixture.module.dragNotice(for: row.id) == nil)
         #expect(!fixture.module.archiveDeletionIsPending(row.id))
         #expect(try Data(contentsOf: fixture.media) == fixture.bytes)
         #expect(try await !fixture.store.isRetiredMedia(row.id))
