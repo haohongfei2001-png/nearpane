@@ -180,8 +180,13 @@ private final class UsageTransport: NSObject, URLSessionTaskDelegate, Sendable {
         available = false
         enabled = false
         window = nil
-        store = nil
-        send = { _ in }
+    }
+
+    // A refused quit can restart this same HostSession after its final
+    // save. Re-read consent instead of reviving the retired window.
+    func resumeIfConfigured() {
+        guard !available, let store else { return }
+        configure(store: store, delay: delay, send: send)
     }
 
     public func setEnabled(_ value: Bool) {

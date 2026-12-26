@@ -176,6 +176,7 @@ public final class HostSession {
         guard starting == refreshGeneration else { return }
         guard !Task.isCancelled else { registry.stopAll(); return }
         isRunning = true
+        usage.resumeIfConfigured()
         providerFailed = false
         if let mock = provider as? MockDesktopObservationProvider { mock.fixture = configuration.fixture }
         diagnostics.record(.hostStarted)

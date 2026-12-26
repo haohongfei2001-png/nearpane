@@ -203,6 +203,12 @@ private actor UsageRecorder {
         #expect(!old.available && !old.enabled)
         #expect(defaults.data(forKey: UsageMeter.key) == consent)
 
+        // Cancelling a late quit restarts the original host. It must
+        // restore the user's saved choice, including a later withdrawal.
+        await host.start()
+        #expect(old.available && old.enabled)
+        #expect(defaults.data(forKey: UsageMeter.key) == consent)
+        host.stop()
         let current = UsageMeter()
         current.configure(store: defaults, delay: .seconds(60), send: { await sink.add($0) })
         try #require(current.enabled)
@@ -214,6 +220,9 @@ private actor UsageRecorder {
         let reopened = UsageMeter()
         reopened.configure(store: defaults, delay: .seconds(60), send: { await sink.add($0) })
         #expect(!reopened.enabled)
+        await host.start()
+        #expect(old.available && !old.enabled)
+        host.stop()
         #expect(await sink.received.isEmpty)
     }
 
