@@ -1527,11 +1527,6 @@ public final class TrayModule: HostModule {
             }
             owner.thumbnails.clear()
             if session == archiveSession {
-                if let issue = dragPreparationIssue,
-                   removed.contains(issue.assetID) ||
-                    (issue.kind == .deleting && admitted.contains { $0.id == issue.assetID }) {
-                    dragPreparationIssue = nil
-                }
                 localDraft.invalidate(removed)
                 archiveRevision &+= 1
                 if active, connected {
@@ -1547,6 +1542,13 @@ public final class TrayModule: HostModule {
             }
             // Also resolve joiners if owner shutdown rejected the entire batch.
             for record in admitted { archiveDeletions.removeValue(forKey: record.id)?.finish(false) }
+            // A second drag can report “deleting” while refresh() suspends, even
+            // after a cancelled delete. Release admission and its notice together.
+            if session == archiveSession, let issue = dragPreparationIssue,
+               removed.contains(issue.assetID) ||
+                (issue.kind == .deleting && admitted.contains { $0.id == issue.assetID }) {
+                dragPreparationIssue = nil
+            }
         }
         for pending in joined {
             if await pending.completed() { removed.insert(pending.image.id) }
