@@ -441,9 +441,7 @@ private struct VoiceDayHeading: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(title).font(.system(size: 13, weight: .semibold)).fixedSize()
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("voice-archive-day-" + String(id))
+            VoiceDayLabel(title: title, id: id).fixedSize()
             Rectangle().fill(Color.primary.opacity(contrast == .increased ? 0.54 : 0.18))
                 .frame(height: contrast == .increased ? 1 : 1 / max(1, scale))
                 .accessibilityHidden(true)
@@ -451,6 +449,28 @@ private struct VoiceDayHeading: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 8)
         .padding(.top, first ? 4 : 18).padding(.bottom, 6)
+    }
+}
+
+// Keep the day as a real heading in AppKit. SwiftUI can flatten static
+// labels inside the same scroll content as editable text views.
+private struct VoiceDayLabel: NSViewRepresentable {
+    let title: String
+    let id: Int64
+
+    func makeNSView(context: Context) -> NSTextField {
+        let field = NSTextField(labelWithString: title)
+        field.font = .systemFont(ofSize: 13, weight: .semibold)
+        field.textColor = .secondaryLabelColor
+        field.setAccessibilityElement(true)
+        field.setAccessibilityRole(NSAccessibility.Role(rawValue: "AXHeading"))
+        return field
+    }
+
+    func updateNSView(_ field: NSTextField, context: Context) {
+        field.stringValue = title
+        field.setAccessibilityLabel(title)
+        field.setAccessibilityIdentifier("voice-archive-day-" + String(id))
     }
 }
 
@@ -670,22 +690,23 @@ private struct VoiceParagraphRow: View {
                 .focused($focusedAction, equals: .pin).disabled(pinPending)
                 .help(pinLabel).accessibilityLabel(pinLabel)
                 .accessibilityIdentifier("voice-archive-pin-" + String(item.id))
-            Menu {
-                Button(showHistory ? "收起原音与修订" : "查看原音与修订") { showHistory.toggle() }
+            Button {
+                var choices: [(String, () -> Void)] = [
+                    (showHistory ? "收起原音与修订" : "查看原音与修订", { showHistory.toggle() })
+                ]
                 if let exportTask {
-                    Button("取消导出") { picker?.cancel(nil); exportTask.cancel() }
+                    choices.append(("取消导出", { picker?.cancel(nil); exportTask.cancel() }))
                 } else {
-                    Button("导出转写文字…") { export(includeAudio: false) }
-                    Button("导出转写与原音…") { export(includeAudio: true) }
+                    choices.append(("导出转写文字…", { export(includeAudio: false) }))
+                    choices.append(("导出转写与原音…", { export(includeAudio: true) }))
                 }
+                exportOwner.present(choices)
             } label: { mark("ellipsis", active: showHistory || exportTask != nil) }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 26, height: 30)
                 .focused($focusedAction, equals: .more)
                 .help("原音、修订与导出").accessibilityLabel("原音、修订与导出")
                 .accessibilityIdentifier("voice-library-more-" + String(item.id))
                 .background {
-                    VoiceExportAnchor(owner: exportOwner).frame(width: 1, height: 1)
-                        .allowsHitTesting(false).accessibilityHidden(true)
+                    VoiceExportAnchor(owner: exportOwner).allowsHitTesting(false)
                 }
         }
         .buttonStyle(.plain)
@@ -729,8 +750,8 @@ private struct VoiceListPosition: NSViewRepresentable {
         var sourceWindow: TimelineWindow = .latest
         private var end: CGFloat = 0
         var frames: [Int64: CGRect] = [:] {
-            // Reflowing the left column when a wide detail opens may move
-            // the target. Retain the same paragraph instead of a raw offset.
+            // Reflow after a resize or an edit can move the target. Retain
+            // the same paragraph instead of a raw offset.
             didSet {
                 restored = false
                 end = frames.values.lazy.map(\.maxY).max() ?? 0
@@ -750,7 +771,7 @@ private struct VoiceListPosition: NSViewRepresentable {
             guard window != nil, let content = enclosingScrollView?.contentView else { return }
             clip = content
             content.postsBoundsChangedNotifications = true
-            NotificationCenter.default.addObserver(self, selector: #selector(schedule),
+            NotificationCenter.default.addObserver(self, selector: #selector(clipMoved),
                 name: NSView.boundsDidChangeNotification, object: content)
             if let document = content.documentView {
                 document.postsFrameChangedNotifications = true
@@ -758,6 +779,13 @@ private struct VoiceListPosition: NSViewRepresentable {
                     name: NSView.frameDidChangeNotification, object: document)
             }
             schedule()
+        }
+
+        // A query can immediately follow scrolling within one paragraph.
+        // Once laid out, record the offset on the clip notification itself
+        // so this last gesture wins over any queued layout read.
+        @objc private func clipMoved() {
+            if restored { observePosition() } else { schedule() }
         }
 
         @objc func schedule() {
@@ -778,14 +806,15 @@ private struct VoiceListPosition: NSViewRepresentable {
                   end > 0,
                   document.bounds.height >= end - 1 else { return }
             if !restored {
-                restored = true
                 if let id = module.archiveLocation.anchor, let row = frames[id] {
                     let relative = min(module.archiveLocation.inset, max(0, row.height - 1))
                     let maximum = max(0, document.bounds.height - clip.bounds.height)
                     let y = min(maximum, row.minY + relative)
                     clip.scroll(to: CGPoint(x: clip.bounds.minX, y: y))
                     scroll.reflectScrolledClipView(clip)
+                    guard abs(scroll.documentVisibleRect.minY - y) <= 1 else { return }
                 }
+                restored = true
             }
             let y = max(0, scroll.documentVisibleRect.minY)
             guard let row = frames.first(where: { $0.value.minY <= y && y < $0.value.maxY }) else { return }
@@ -801,8 +830,31 @@ private struct VoiceListPosition: NSViewRepresentable {
 /// A menu can be invoked while the sidebar is key. Follow the actual
 /// archive hierarchy across asynchronous preparation and sheet dismissal.
 struct VoiceExportAnchor: NSViewRepresentable {
-    @MainActor final class Owner {
+    @MainActor final class Owner: NSObject {
         weak var view: NSView?
+        private var actions = [() -> Void]()
+
+        // Use the same 26-point button as the other paragraph actions. A
+        // separate SwiftUI Menu can draw its own always-visible glyph.
+        func present(_ choices: [(String, () -> Void)]) {
+            guard let view, window != nil, actions.isEmpty else { return }
+            let menu = NSMenu()
+            actions = choices.map { $0.1 }
+            defer { actions = [] }
+            for (index, choice) in choices.enumerated() {
+                let option = menu.addItem(withTitle: choice.0, action: #selector(choose(_:)), keyEquivalent: "")
+                option.target = self
+                option.tag = index
+            }
+            let y = view.isFlipped ? view.bounds.maxY : view.bounds.minY
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: y), in: view)
+        }
+
+        @objc private func choose(_ item: NSMenuItem) {
+            guard actions.indices.contains(item.tag) else { return }
+            actions[item.tag]()
+        }
+
         var window: NSWindow? {
             guard let window = view?.window, window.isVisible, !window.isMiniaturized else { return nil }
             return window
@@ -811,6 +863,7 @@ struct VoiceExportAnchor: NSViewRepresentable {
     let owner: Owner
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
+        view.setAccessibilityElement(false)
         owner.view = view
         return view
     }

@@ -148,6 +148,14 @@ private struct DomainButtons: View {
                 .scrollTargetBehavior(KeyRowSnap(step: inset > 0 ? WorkbenchButtonGrid.railStep(in: bounds.size.height) : nil))
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.never)
+                .onChange(of: bounds.size, initial: true) { _, size in
+                    // Reveal the selected tool when the rail loses rows. A tap
+                    // on an already visible key must not move it under the pointer.
+                    if transposedLength != nil, !showsModes, grid.height > size.height,
+                       let selected = selection.activeModuleID {
+                        proxy.scrollTo(selected)
+                    }
+                }
                 #if canImport(NearpaneTray)
                 .onChange(of: modules?.tray.captureSelection, initial: true) { _, mode in
                     if let mode, showsModes, grid.height > bounds.size.height {
@@ -276,7 +284,7 @@ private struct DomainButtons: View {
                 recoveryID = nil
                 if selection.activeModuleID == BuiltinCatalog.screenshots { modules?.retireScreenshotBoardPresentation() }
                 NotebookTextEditor.finishSidebarEditing()
-            }
+            }.id(DualSurfacePolicy.dot)
         }
         if overflow || hasOverflow { moreButton }
     }

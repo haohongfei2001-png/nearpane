@@ -43,6 +43,19 @@ struct AdaptiveWorkbenchTests {
         }
     }
 
+    @Test func threeRowRailKeepsThePairInPlaceWhenCameraTakesOver() throws {
+        for width in [220.0, 240, 308] {
+            let idle = WorkbenchButtonGrid(count: 2, horizontal: false, thickness: 68,
+                transposedLength: width, railViewportHeight: 182)
+            for camera in 0...1 {
+                let active = WorkbenchButtonGrid(count: 2, horizontal: false, thickness: 68,
+                    captureIndex: camera, transposedLength: width, railViewportHeight: 182)
+                let slot = try #require(active.captureSlot)
+                #expect(idle.frames[camera] == active.frames[slot])
+            }
+        }
+    }
+
     @Test func switchContentWithoutMovingTheOuterFrame() throws {
         let modules = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks,
             BuiltinCatalog.voice, BuiltinCatalog.clock, BuiltinCatalog.lyrics, DualSurfacePolicy.dot, "future"]

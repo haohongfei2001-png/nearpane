@@ -302,7 +302,7 @@ struct SidebarVisualV2RenderTests {
         let rowID = "voice-archive-row-" + String(page.rows[2].id)
         let nodes = try await accessibility(in: panel, requiring: dayIDs.union([pinID, rowID]))
         let days = Set(nodes.compactMap { $0.accessibilityIdentifier() }.filter { $0.hasPrefix("voice-archive-day-") })
-        #expect(days == dayIDs)
+        #expect(days == dayIDs, "found \(days), expected \(dayIDs)")
         let star = try #require(nodes.first { $0.accessibilityIdentifier() == pinID })
         let open = try #require(nodes.first { $0.accessibilityIdentifier() == rowID })
         #expect(!open.accessibilityFrame().intersects(star.accessibilityFrame()))
@@ -486,7 +486,7 @@ struct SidebarVisualV2RenderTests {
         module.archiveLocation.query = ""
         try await Task.sleep(for: .milliseconds(80))
         let again = try await list().documentVisibleRect.minY
-        #expect(abs(again - next) <= 1)
+        #expect(abs(again - next) <= 1, "restored \(again), expected \(next), bookmark \(module.archiveLocation)")
     }
 
     @Test(arguments: [510, 850])
@@ -990,15 +990,17 @@ struct SidebarVisualV2RenderTests {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         for dark in [false, true] {
+            let height = WorkbenchButtonGrid.railLength(available: 480)
             let panel = HStack(alignment: .top, spacing: 8) {
                 VoiceSurface(voice, pasteboard: board, settings: .init())
-                    .frame(width: 256, height: 207)
-                    .surfaceCard(width: 256, settings: .init(), moduleID: BuiltinCatalog.voice)
+                    .frame(width: 240, height: height)
+                    .surfaceCard(width: 240, settings: .init(), moduleID: BuiltinCatalog.voice)
                 DomainButtonBoard(host: host, selection: selection, preferences: config.modules,
-                    edge: .right, thickness: 72, settings: .init(), modules: nil, captureSessionActive: false)
-                    .frame(width: 72, height: 264)
+                    edge: .right, thickness: 68, settings: .init(), modules: nil, captureSessionActive: false,
+                    transposedLength: 240)
+                    .frame(width: 68, height: height)
             }.padding(12)
-            let (window, surface) = try await mounted(panel, size: CGSize(width: 360, height: 288),
+            let (window, surface) = try await mounted(panel, size: CGSize(width: 340, height: height + 24),
                                                        dark: dark, publishAccessibility: true)
             defer { window.close() }
             let name = dark ? "Voice-History-Dark" : "Voice-History-Light"
