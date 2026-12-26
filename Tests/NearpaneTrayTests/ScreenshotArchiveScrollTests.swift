@@ -28,6 +28,50 @@ struct ScreenshotArchiveScrollTests {
             capturedAt: day.addingTimeInterval(Double(index)), origin: .synthetic))
     }
 
+    @Test func openDetailRetractsExpiredRestoreWithoutChangingSelectionOrHistory() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let row = try await capture(1, at: .now, in: store)
+        let ticket = try await store.beginTraySelection(assetID: row.id, expectedRevision: row.visibilityRevision, fromHistory: false)
+        await store.endTraySelection(ticket)
+        let saved = try #require(try await store.asset(id: row.id))
+        let module = TrayModule { changed, report in
+            TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
+        }
+        var now = row.image.importedAt.addingTimeInterval(45)
+        module.visibilityNow = { now }
+        try module.start()
+        await module.connect()
+        let navigation = ScreenshotArchiveNavigationState()
+        navigation.selectedID = row.id
+        let window = NSPanel(contentRect: CGRect(x: 10_000, y: 10_000, width: 680, height: 450),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.hidesOnDeactivate = false
+        window.contentView = NSHostingView(rootView: ScreenshotArchiveView(module: module, navigation: navigation)
+            .frame(width: 680, height: 450).environment(\.accessibilityEnabled, true)
+            .transaction { $0.disablesAnimations = true })
+        window.orderFront(nil)
+        defer { window.orderOut(nil); window.close(); module.stop(); module.closeArchive() }
+        func offered() -> Bool { node("screenshot-library-restore", in: window) != nil }
+        func diagnostics() -> String { "selected=\(String(describing: navigation.selectedID)), now=\(now)" }
+        try await until("unexpired detail", diagnostics: diagnostics) { offered() }
+        module.setScreenshotDisplaySeconds(30)
+        try await until("shorter duration retires restoration", diagnostics: diagnostics) { !offered() }
+        now = row.image.importedAt.addingTimeInterval(59.25)
+        module.setScreenshotDisplaySeconds(60)
+        try await until("longer duration permits restoration", diagnostics: diagnostics) { offered() }
+        now = row.image.importedAt.addingTimeInterval(60)
+        try await until("open detail reaches deadline", diagnostics: diagnostics) { !offered() }
+        #expect(navigation.selectedID == row.id)
+        #expect(node("screenshot-library-copy", in: window) != nil)
+        #expect(try await store.asset(id: row.id)?.visibilityRevision == saved.visibilityRevision)
+        #expect(try await store.asset(id: row.id)?.image == saved.image)
+    }
+
     @Test func changingQueryRetiresOldSelectionAndOperationsBeforeNewResultsArrive() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)

@@ -161,6 +161,7 @@ public final class TrayModule: HostModule {
     func displayedRow(_ id: UUID) -> AssetRecord? { warehouse[id] }
     @ObservationIgnored private var exitingRows: [AssetRecord] = []
     @ObservationIgnored private var screenshotExpiry: Task<Void, Never>?
+    var hasScheduledScreenshotExpiry: Bool { screenshotExpiry != nil }
     @ObservationIgnored private var lifecycleObservers: [(NotificationCenter, NSObjectProtocol)] = []
     @ObservationIgnored var visibilityNow: () -> Date = { .now }
     private var displayPreferences = TrayDisplayPreferences()
@@ -1087,6 +1088,7 @@ public final class TrayModule: HostModule {
     private func observeVisibilityClock() {
         guard lifecycleObservers.isEmpty else { return }
         for (center, name) in [(NSWorkspace.shared.notificationCenter, NSWorkspace.didWakeNotification),
+                               (NotificationCenter.default, Notification.Name.NSSystemClockDidChange),
                                (NotificationCenter.default, NSApplication.didBecomeActiveNotification)] {
             let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 Task { @MainActor in
@@ -1111,10 +1113,12 @@ public final class TrayModule: HostModule {
         if !returned.isEmpty {
             sequence.retainAfterFailures(returned, chronology: chronology, eligible: ids)
         }
-        guard let duration = displayPreferences.screenshotSeconds else { return }
-        let next = rows.map { $0.image.importedAt.addingTimeInterval(duration) }.min()
-        // A bounded wall-clock refresh also catches time-zone/manual clock changes.
-        let delay = max(0.02, min(60, next?.timeIntervalSince(now) ?? 60))
+        // Only a current image can expire. Exit animations have their own
+        // completion, and a static history needs no recurring scan. Clock
+        // changes, wake and activation re-evaluate the absolute deadline.
+        guard let duration = displayPreferences.screenshotSeconds,
+              let first = current.lazy.map({ $0.image.importedAt }).min() else { return }
+        let delay = max(0.02, min(86_400, first.addingTimeInterval(duration).timeIntervalSince(now)))
         screenshotExpiry = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(delay)) } catch { return }
             self?.recomputeVisibleScreenshots()

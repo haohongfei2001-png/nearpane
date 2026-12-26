@@ -1104,6 +1104,10 @@ struct ThumbnailHit: NSViewRepresentable {
             } else {
                 startDragging(item, event: downEvent)
             }
+            // A real handoff uses the image just like a click. Retire the
+            // selector only once AppKit owns the source, so its overlay will
+            // not cover the drop target or intercept the user's next click.
+            if activeDragUse == use, module.archiveSession == session { module.endBoardCapture() }
         }
 
         /// A single-pixel strip from a long capture can fit into a fraction

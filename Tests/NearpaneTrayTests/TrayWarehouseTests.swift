@@ -295,6 +295,32 @@ struct TrayWarehouseTests {
         }
     }
 
+    @Test func emptyAndExpiredWarehousesDoNotPollAndTheNextImportRearmsExpiry() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let tray = module(root, store: store)
+        var now = Date()
+        tray.visibilityNow = { now }
+        try tray.start(); await tray.connect()
+        #expect(!tray.hasScheduledScreenshotExpiry)
+        let first = image(0, at: now)
+        _ = try await store.importAsset(first)
+        await tray.refresh()
+        #expect(tray.hasScheduledScreenshotExpiry && tray.visibleIDs == [first.id])
+        now = now.addingTimeInterval(3600)
+        NotificationCenter.default.post(name: .NSSystemClockDidChange, object: nil)
+        for _ in 0..<50 where !tray.visibleIDs.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(!tray.hasScheduledScreenshotExpiry && tray.visibleIDs.isEmpty && tray.warehouseRows.count == 1)
+        let next = image(1, at: now)
+        _ = try await store.importAsset(next)
+        await tray.refresh()
+        #expect(tray.hasScheduledScreenshotExpiry && tray.visibleIDs == [next.id])
+        tray.setScreenshotDisplaySeconds(nil)
+        #expect(!tray.hasScheduledScreenshotExpiry && tray.visibleIDs == [first.id, next.id])
+        tray.stop(); await tray.finishStopping()
+    }
+
     @Test func deadlinesArePerImportAndSettingsRestartWakeDoNotDeleteOrResetThem() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-warehouse-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

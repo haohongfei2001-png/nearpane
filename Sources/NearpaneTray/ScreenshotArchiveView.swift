@@ -243,7 +243,15 @@ struct ScreenshotArchiveGridSnapshot {
     @ViewState private var detailPresentation = UUID()
     @ViewState private var copyNotice: String?
     @ViewState private var copyID: UUID?
-    @ViewState private var restoration: String?
+    private struct RestorationKey: Equatable {
+        let id: UUID
+        let revision: Int64
+        let operation: UUID?
+        let duration: TimeInterval?
+        let retry: Int
+    }
+    @ViewState private var restoration: (key: RestorationKey, title: String)?
+    @ViewState private var restorationRetry = 0
     private var deleting: Bool { navigation.deleting }
     private var deletionFailures: Set<UUID> { navigation.deletionFailures }
     @ViewState private var openingOriginal = false
@@ -888,11 +896,6 @@ struct ScreenshotArchiveGridSnapshot {
         currentSnapshot && navigation.selectedID == id && detailPresentation == presentation && module.archiveSession == session
     }
 
-    private func constrain(_ start: CGSize, _ shift: CGSize, in size: CGSize) -> CGSize {
-        CGSize(width: min(size.width / 2, max(-size.width / 2, start.width + shift.width)),
-               height: min(size.height / 2, max(-size.height / 2, start.height + shift.height)))
-    }
-
     private func detailHeader(_ entry: ScreenshotArchiveEntry) -> some View {
         HStack(spacing: 8) {
             Button {
@@ -1043,26 +1046,29 @@ struct ScreenshotArchiveGridSnapshot {
     }
 
     private func detail(_ entry: ScreenshotArchiveEntry) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let key = RestorationKey(id: entry.id, revision: entry.record.visibilityRevision,
+            operation: entry.record.activeOperationID, duration: module.screenshotDisplaySeconds, retry: restorationRetry)
+        return VStack(alignment: .leading, spacing: 8) {
             GeometryReader { preview in
                 let size = preview.size
+                let geometry = ScreenshotArchivePreview(for: entry.record.image, in: size)
+                let magnification = ScreenshotArchivePreview.magnification
                 let photo = ArchiveImage(module: module, session: session, entry: entry,
-                    pixels: ScreenshotArchivePreview.pixels(for: entry.record.image, in: size, displayScale: displayScale * (zoomOffset == nil ? 1 : 2)))
+                    pixels: ScreenshotArchivePreview.pixels(for: entry.record.image, in: size, displayScale: displayScale * (zoomOffset == nil ? 1 : magnification)))
                     .frame(width: size.width, height: size.height)
                 if let offset = zoomOffset {
-                    photo.scaleEffect(2)
-                        .offset(constrain(offset, pan, in: size))
+                    photo.scaleEffect(magnification)
+                        .offset(geometry.offset(offset, translatedBy: pan))
                         .clipped().contentShape(Rectangle())
                         .gesture(DragGesture(minimumDistance: 3)
                             .updating($pan) { value, state, _ in state = value.translation }
-                            .onEnded { value in zoomOffset = constrain(offset, value.translation, in: size) })
+                            .onEnded { value in zoomOffset = geometry.offset(offset, translatedBy: value.translation) })
                         .onTapGesture { zoomOffset = nil }
                         .accessibilityAction(named: "还原大小") { zoomOffset = nil }
                 } else {
                     photo.contentShape(Rectangle())
                         .onTapGesture { point in
-                            zoomOffset = constrain(.zero, CGSize(width: size.width - point.x * 2,
-                                                                  height: size.height - point.y * 2), in: size)
+                            zoomOffset = geometry.zoomOffset(at: point)
                         }
                         .accessibilityAction(named: "放大") { zoomOffset = .zero }
                         .onDrag {
@@ -1073,13 +1079,13 @@ struct ScreenshotArchiveGridSnapshot {
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("screenshot-library-preview")
             detailFooter(entry)
-            if !readOnly, let restoration {
-                let requiresReview = restoration == "核对后重新附加"
+            if !readOnly, let offer = restoration, offer.key == key {
+                let requiresReview = offer.title == "核对后重新附加"
                 if requiresReview {
                     Text("先检查原草稿，避免重复。确认后回到目标草稿，点托盘里的原图附加。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Button(requiresReview ? "已核对，允许再次附加" : restoration) {
+                Button(requiresReview ? "已核对，允许再次附加" : offer.title) {
                     let presentation = detailPresentation
                     self.restoration = nil
                     Task {
@@ -1088,18 +1094,33 @@ struct ScreenshotArchiveGridSnapshot {
                         copyNotice = restored
                             ? (requiresReview ? "请回到目标草稿，点原图附加。" : "已恢复到托盘")
                             : "未能恢复，原图已保留。"
-                        if !restored { self.restoration = restoration }
+                        // A deadline or receipt may have changed since the tap.
+                        if !restored { restorationRetry += 1 }
                     }
                 }.disabled(!currentSnapshot)
                 .accessibilityIdentifier("screenshot-library-restore")
             }
         }.font(.callout).frame(maxWidth: .infinity, alignment: .leading)
-            .task(id: entry.record.id.uuidString + "-" + String(entry.record.visibilityRevision)) {
+            .onReceive(NotificationCenter.default.publisher(for: .NSSystemClockDidChange)) { _ in
+                restorationRetry += 1
+            }
+            .task(id: key) {
                 restoration = nil
                 guard !readOnly else { return }
-                let nextRestoration = await module.archiveRestoration(entry.record, session: session)
-                guard !Task.isCancelled, navigation.selectedID == entry.id, module.archiveSession == session else { return }
-                restoration = nextRestoration
+                let title = await module.archiveRestoration(entry.record, session: session)
+                guard !Task.isCancelled, navigation.selectedID == entry.id, module.archiveSession == session,
+                      let title else { return }
+                restoration = (key, title)
+                // Expiry is a presentation change. It does not advance the
+                // stored visibility revision or otherwise reload this detail.
+                guard title == "恢复到托盘", let duration = key.duration else { return }
+                let remaining = entry.record.image.importedAt.addingTimeInterval(duration).timeIntervalSince(module.visibilityNow())
+                do { try await Task.sleep(for: .seconds(max(0, min(86_400, remaining)))) } catch { return }
+                guard restoration?.key == key else { return }
+                let current = await module.archiveRestoration(entry.record, session: session)
+                guard !Task.isCancelled, navigation.selectedID == entry.id, module.archiveSession == session,
+                      restoration?.key == key else { return }
+                restoration = current.map { (key, $0) }
             }
     }
 }
@@ -1139,7 +1160,7 @@ struct ScreenshotArchiveGridSnapshot {
                 }
             if let image, renderedAsset == entry.record.image {
                 Image(decorative: image, scale: 1).resizable().scaledToFit()
-                    .padding(thumbnail ? (selected ? 3 : 1) : 10)
+                    .padding(thumbnail ? (selected ? 3 : 1) : ScreenshotArchivePreview.inset)
                     .clipShape(shape)
             } else if loaded && renderedAsset == entry.record.image {
                 Label("图像不可用", systemImage: "photo").foregroundStyle(.secondary).font(.caption)

@@ -27,6 +27,26 @@ struct ScreenshotArchivePreviewTests {
         #expect(returned.libraryWidth == compact.libraryWidth && returned.detailWidth == 0)
     }
 
+    @Test(arguments: [true, false])
+    func zoomUsesActualImageEdgesAndIgnoresBlankMargins(landscape: Bool) throws {
+        let image = ImportedAsset(sourceKey: "strip", fileName: "strip.png",
+            sha256: String(repeating: "a", count: 64), byteCount: 3,
+            pixelWidth: landscape ? 4000 : 400, pixelHeight: landscape ? 400 : 4000,
+            mediaType: "image/png", origin: .synthetic)
+        let fitted = ScreenshotArchivePreview(for: image, in: CGSize(width: 520, height: 520))
+        let first = landscape ? CGPoint(x: 12, y: 245) : CGPoint(x: 245, y: 12)
+        let blank = landscape ? CGPoint(x: 260, y: 30) : CGPoint(x: 30, y: 260)
+        #expect(fitted.zoomOffset(at: blank) == nil)
+        #expect(fitted.zoomOffset(at: CGPoint(x: 260, y: 260)) == .zero)
+        let offset = try #require(fitted.zoomOffset(at: first))
+        #expect(offset == (landscape ? CGSize(width: 240, height: 0) : CGSize(width: 0, height: 240)))
+        let far = fitted.offset(offset, translatedBy: CGSize(width: -900, height: -900))
+        #expect(far == (landscape ? CGSize(width: -240, height: 0) : CGSize(width: 0, height: -240)))
+        let resized = ScreenshotArchivePreview(for: image, in: CGSize(width: 320, height: 320))
+        let back = resized.offset(offset, translatedBy: CGSize(width: -5, height: -5))
+        #expect(back == (landscape ? CGSize(width: 135, height: 0) : CGSize(width: 0, height: 135)))
+    }
+
     @Test(arguments: [(3200, 1600), (1600, 3200)])
     func fittedRetinaPreviewIsSharpWithoutDecodingBeyondTheOriginal(width: Int, height: Int) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-preview-" + UUID().uuidString)

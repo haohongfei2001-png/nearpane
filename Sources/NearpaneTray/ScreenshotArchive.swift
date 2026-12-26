@@ -100,15 +100,48 @@ struct ScreenshotArchiveLayout {
     }
 }
 
-enum ScreenshotArchivePreview {
+struct ScreenshotArchivePreview {
+    static let inset: CGFloat = 10
+    static let magnification: CGFloat = 2
+    let frame: CGRect
+    private let bounds: CGSize
+
+    init(for image: ImportedAsset, in bounds: CGSize) {
+        self.bounds = bounds
+        let width = CGFloat(image.pixelWidth), height = CGFloat(image.pixelHeight)
+        let available = CGRect(origin: .zero, size: bounds).insetBy(dx: Self.inset, dy: Self.inset)
+        guard width > 0, height > 0, !available.isEmpty else { frame = .zero; return }
+        let scale = min(available.width / width, available.height / height)
+        let size = CGSize(width: width * scale, height: height * scale)
+        frame = CGRect(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2,
+                       width: size.width, height: size.height)
+    }
+
+    func zoomOffset(at point: CGPoint) -> CGSize? {
+        guard !frame.isEmpty, frame.contains(point) else { return nil }
+        return offset(CGSize(width: (frame.midX - point.x) * Self.magnification,
+                             height: (frame.midY - point.y) * Self.magnification))
+    }
+
+    // Only the part of the scaled image beyond the viewport can be panned.
+    // Re-clamp the old origin before applying a drag after a window resize.
+    func offset(_ start: CGSize, translatedBy shift: CGSize = .zero) -> CGSize {
+        func clamp(_ origin: CGFloat, _ delta: CGFloat, image: CGFloat, viewport: CGFloat) -> CGFloat {
+            let limit = max(0, (image * Self.magnification - viewport) / 2)
+            let current = min(limit, max(-limit, origin))
+            return min(limit, max(-limit, current + delta))
+        }
+        return CGSize(width: clamp(start.width, shift.width, image: frame.width, viewport: bounds.width),
+                      height: clamp(start.height, shift.height, image: frame.height, viewport: bounds.height))
+    }
+
     /// Decode for the image's fitted size on this display, preserving its
     /// aspect ratio. Buckets avoid a new bitmap for every point of live resize.
     static func pixels(for image: ImportedAsset, in bounds: CGSize, displayScale: CGFloat) -> Int {
-        guard image.pixelWidth > 0, image.pixelHeight > 0, bounds.width > 20, bounds.height > 20 else { return 0 }
-        let scale = min((bounds.width - 20) / CGFloat(image.pixelWidth),
-                        (bounds.height - 20) / CGFloat(image.pixelHeight)) * max(1, displayScale)
+        let frame = Self(for: image, in: bounds).frame
+        guard !frame.isEmpty else { return 0 }
         let original = max(image.pixelWidth, image.pixelHeight)
-        let fitted = min(CGFloat(original), ceil(CGFloat(original) * scale))
+        let fitted = min(CGFloat(original), ceil(max(frame.width, frame.height) * max(1, displayScale)))
         return min(original, max(1, Int(ceil(fitted / 512)) * 512))
     }
 }

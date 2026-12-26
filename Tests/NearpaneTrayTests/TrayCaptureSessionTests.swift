@@ -1223,6 +1223,61 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    private final class CaptureDragSource: ThumbnailHit.HitView {
+        var activeAtRegistration: Bool?
+        override func startDragging(_ item: NSDraggingItem, event: NSEvent) {
+            activeAtRegistration = module?.captureSessionActive
+        }
+    }
+
+    @Test func draggingAnExistingImageEndsSelectionOnlyAfterNativeAdmission() async throws {
+        let f = try CaptureFixture()
+        try f.module.start()
+        await f.module.connect()
+        f.module.startBoardCapture()
+        let session = try #require(f.controller.activeSessionID)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"))
+        try await until { f.module.rows.count == 1 }
+        let original = try #require(f.module.rows.first)
+        let panel = NSPanel(contentRect: CGRect(x: 10_000, y: 10_000, width: 100, height: 60),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        let hit = CaptureDragSource(frame: CGRect(x: 0, y: 0, width: 100, height: 60))
+        panel.contentView = hit
+        panel.orderFront(nil)
+        defer { hit.abort(); _ = hit.finishDrag([]); panel.orderOut(nil); panel.close(); f.module.stop() }
+        hit.configure(row: original, module: f.module)
+        hit.mouseButtonIsDown = { true }
+        hit.mouseReleaseCount = { 17 }
+        func mouse(_ type: NSEvent.EventType, x: CGFloat) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: 16),
+                modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        hit.mouseDown(with: try mouse(.leftMouseDown, x: 12))
+        hit.mouseDragged(with: try mouse(.leftMouseDragged, x: 32))
+        let read = try #require(hit.dragLoad)
+        #expect(f.controller.activeSessionID == session && hit.activeAtRegistration == nil)
+        hit.mouseUp(with: try mouse(.leftMouseUp, x: 32))
+        await read.value
+        try #require(hit.dragURL != nil)
+        #expect(f.controller.activeSessionID == session && hit.activeAtRegistration == nil)
+        hit.mouseDown(with: try mouse(.leftMouseDown, x: 12))
+        hit.mouseDragged(with: try mouse(.leftMouseDragged, x: 32))
+        #expect(hit.activeAtRegistration == true)
+        #expect(!f.controller.isActive && !f.module.captureSessionActive && f.module.captureSelection == nil)
+        #expect(f.module.dragOriginalInUse(original.id))
+        f.module.startBoardCapture()
+        let next = try #require(f.controller.activeSessionID)
+        #expect(hit.finishDrag([]) == nil)
+        #expect(!f.module.dragOriginalInUse(original.id) && f.controller.activeSessionID == next)
+        #expect(try await f.store.asset(id: original.id)?.visibility == .visible)
+        #expect(try await f.store.historySnapshot().allSatisfy { $0.operation == nil })
+        await f.close()
+    }
+
     @Test func selectingScreenshotDomainWaitsForTheExistingConnectionWithoutStartingCapture() async throws {
         let gate = AsyncStream<Void>.makeStream()
         let entered = AsyncStream<Void>.makeStream()
