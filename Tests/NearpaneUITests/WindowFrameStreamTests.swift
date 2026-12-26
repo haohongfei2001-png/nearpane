@@ -242,6 +242,34 @@ import Testing
         #expect(resumed.repeats(decoded))
     }
 
+    @Test func returningTheNativeSurfaceCannotChangeAPendingOrPublishedCard() async throws {
+        let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        defer { events.finish() }
+        let output = WindowFrameStream.Output(events, width: 4, height: 4)
+        var next = updates.makeAsyncIterator()
+        let source = try sample(38), native = try #require(source.imageBuffer)
+        output.receive(source, status: .started, now: 1)
+        // Simulate immediate recycling before UI consumption. Only one visible
+        // byte changes, and the next native damage list is empty.
+        try #require(CVPixelBufferLockBaseAddress(native, []) == kCVReturnSuccess)
+        if let base = CVPixelBufferGetBaseAddress(native) {
+            base.assumingMemoryBound(to: UInt8.self)[0] = 39
+        }
+        CVPixelBufferUnlockBaseAddress(native, [])
+        guard case let .frame(first)? = await next.next() else { Issue.record("No initial card"); return }
+        let reference = try sample(38)
+        let expected = try #require(WindowFrameStream.Frame(sample: reference, received: 1, epoch: 0, sequence: 1).image())
+        #expect(first.repeats(expected))
+        output.published(first)
+        output.receive(source, status: .complete, now: 6, hasDamage: false)
+        guard case let .frame(edit)? = await next.next() else { Issue.record("Lost an edit with empty damage"); return }
+        #expect(!edit.repeats(expected) && first.repeats(expected))
+        #expect(edit.sequence == first.sequence + 1 && edit.received == 6)
+        output.published(edit)
+        output.receive(source, status: .complete, now: 11, hasDamage: false)
+        guard case .idle(edit.epoch, 11)? = await next.next() else { Issue.record("Republished duplicate"); return }
+    }
+
     @Test func aQueuedDuplicateCanCatchUpWithoutBorrowingAnOldFrameAfterAChange() async throws {
         let (updates, events) = AsyncStream<WindowFrameStream.Update>.makeStream(bufferingPolicy: .bufferingNewest(1))
         defer { events.finish() }

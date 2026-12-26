@@ -10,18 +10,51 @@ import os
     static let longestEdge: CGFloat = 420
 
     struct Frame: @unchecked Sendable {
-        // ScreenCaptureKit owns the immutable sample. Retaining it keeps its pixel buffer alive.
-        let sample: CMSampleBuffer
+        // The consumer can await membership or UI work for many refreshes. Carry
+        // only our own thumbnail storage across that boundary. Neither the pending
+        // update, the comparison baseline nor an image provider pins an SC surface.
+        fileprivate let pixels: CVPixelBuffer?
         let received: TimeInterval
         let epoch: UInt64
         let sequence: UInt64
-        // Delivery may outrun a busy consumer. A newer buffer can then have
-        // bypassed serial-queue deduplication before the prior one was stored.
-        var overlappedPublication = false
+        let overlappedPublication: Bool
+
+        init(sample: CMSampleBuffer, received: TimeInterval, epoch: UInt64, sequence: UInt64,
+             overlappedPublication: Bool = false) {
+            self.received = received
+            self.epoch = epoch
+            self.sequence = sequence
+            self.overlappedPublication = overlappedPublication
+            pixels = sample.isValid ? sample.imageBuffer.flatMap { Self.detachedPixels($0) } : nil
+        }
+
+        private static func detachedPixels(_ source: CVPixelBuffer) -> CVPixelBuffer? {
+            let width = CVPixelBufferGetWidth(source), height = CVPixelBufferGetHeight(source)
+            let format = CVPixelBufferGetPixelFormatType(source)
+            guard width > 0, height > 0, width <= Int.max / 4, !CVPixelBufferIsPlanar(source),
+                  format == kCVPixelFormatType_32BGRA || format == kCVPixelFormatType_32ARGB else { return nil }
+            var storage: CVPixelBuffer?
+            guard CVPixelBufferCreate(nil, width, height, format, nil, &storage) == kCVReturnSuccess,
+                  let copy = storage else { return nil }
+            let bytes = width * 4, srcStride = CVPixelBufferGetBytesPerRow(source)
+            let dstStride = CVPixelBufferGetBytesPerRow(copy)
+            guard srcStride >= bytes, dstStride >= bytes,
+                  CVPixelBufferLockBaseAddress(source, .readOnly) == kCVReturnSuccess else { return nil }
+            defer { CVPixelBufferUnlockBaseAddress(source, .readOnly) }
+            guard CVPixelBufferLockBaseAddress(copy, []) == kCVReturnSuccess else { return nil }
+            defer { CVPixelBufferUnlockBaseAddress(copy, []) }
+            guard let src = CVPixelBufferGetBaseAddress(source),
+                  let dst = CVPixelBufferGetBaseAddress(copy) else { return nil }
+            for row in 0..<height {
+                memcpy(dst.advanced(by: row * dstStride), src.advanced(by: row * srcStride), bytes)
+            }
+            CVBufferPropagateAttachments(source, copy)
+            return copy
+        }
 
         func image(reusing previous: CGImage? = nil) -> CGImage? {
             if let previous, repeats(previous) { return previous }
-            guard sample.isValid, let buffer = sample.imageBuffer else { return nil }
+            guard let buffer = pixels else { return nil }
             var image: CGImage?
             guard VTCreateCGImageFromCVPixelBuffer(buffer, options: nil, imageOut: &image) == noErr else { return nil }
             return image
@@ -30,7 +63,7 @@ import os
         /// Compare a resumed or overlapping buffer with its already-decoded card.
         /// Padding is allocator-specific. Compare every visible BGRA byte, including alpha.
         func repeats(_ image: CGImage) -> Bool {
-            guard sample.isValid, let buffer = sample.imageBuffer,
+            guard let buffer = pixels,
                   CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA,
                   image.width == CVPixelBufferGetWidth(buffer), image.height == CVPixelBufferGetHeight(buffer),
                   image.bitsPerComponent == 8, image.bitsPerPixel == 32,
@@ -148,26 +181,20 @@ import os
             }
         }
 
-        /// ScreenCaptureKit may report a complete damaged frame even when every
-        /// pixel is unchanged. Compare the original BGRA buffers on this output's
-        /// serial queue before scheduling any UI or native-window work. Retaining
-        /// one published sample keeps that buffer immutable; no decoded copy is
-        /// needed, and allocator padding never participates in the comparison.
-        private func repeatsPublishedPixels(_ sample: CMSampleBuffer, hasDamage: Bool?) -> Bool {
+        /// A static card needs no new buffer. An empty damage list is only a
+        /// hint. Verify the visible bytes against the detached published copy.
+        private func repeatsPublishedPixels(_ sample: CMSampleBuffer) -> Bool {
             let prior = delivery.withLock { state in
                 state.published == state.issued ? state.publishedFrame : nil
             }
-            guard let prior, sample.isValid, prior.sample.isValid,
-                  let current = sample.imageBuffer, let original = prior.sample.imageBuffer,
+            guard let prior, sample.isValid,
+                  let current = sample.imageBuffer, let original = prior.pixels,
                   CVPixelBufferGetPixelFormatType(current) == kCVPixelFormatType_32BGRA,
                   CVPixelBufferGetPixelFormatType(original) == kCVPixelFormatType_32BGRA,
                   !CVPixelBufferIsPlanar(current), !CVPixelBufferIsPlanar(original),
                   CVPixelBufferGetWidth(current) == width, CVPixelBufferGetHeight(current) == height,
                   CVPixelBufferGetWidth(original) == width, CVPixelBufferGetHeight(original) == height,
                   width > 0, height > 0, width <= Int.max / 4 else { return false }
-            // Empty dirtyRects only describe damage within a compatible frame.
-            // They cannot validate a different format or a retired size.
-            if hasDamage == false { return true }
             let visibleBytes = width * 4
             let currentStride = CVPixelBufferGetBytesPerRow(current)
             let originalStride = CVPixelBufferGetBytesPerRow(original)
@@ -207,10 +234,9 @@ import os
             guard sample.isValid, let rows = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false)
                     as? [[SCStreamFrameInfo: Any]], let value = rows.first?[.status] as? Int,
                   let status = SCFrameStatus(rawValue: value) else { unavailable(.invalidMetadata); return }
-            let dirty = rows.first?[.dirtyRects] as? NSArray
-            receive(sample, status: status, now: ProcessInfo.processInfo.systemUptime, hasDamage: dirty.map { $0.count > 0 })
+            receive(sample, status: status, now: ProcessInfo.processInfo.systemUptime)
         }
-        func receive(_ sample: CMSampleBuffer, status: SCFrameStatus, now: TimeInterval, hasDamage: Bool? = nil) {
+        func receive(_ sample: CMSampleBuffer, status: SCFrameStatus, now: TimeInterval, hasDamage _: Bool? = nil) {
             #if DEBUG
             delivery.withLock {
                 $0.latestSampleReceived = now
@@ -221,7 +247,7 @@ import os
             case .complete, .started:
                 guard sample.isValid, let pixel = sample.imageBuffer, CVPixelBufferGetWidth(pixel) == width,
                       CVPixelBufferGetHeight(pixel) == height else { unavailable(.invalidBuffer, now: now); return }
-                if status == .complete, repeatsPublishedPixels(sample, hasDamage: hasDamage) {
+                if status == .complete, repeatsPublishedPixels(sample) {
                     idle(now)
                     return
                 }
@@ -232,14 +258,13 @@ import os
                     #if DEBUG
                     $0.latestFrameReceived = now
                     #endif
-                    // A changed frame makes the old pixel comparison ineligible.
-                    // Release its native buffer instead of occupying a third
-                    // pool slot beside the consumer and newest queued sample.
+                    // A changed frame makes the old comparison baseline ineligible.
                     $0.publishedFrame = nil
                     return ($0.epoch, $0.issued, pending)
                 }
                 let frame = Frame(sample: sample, received: now, epoch: epoch, sequence: sequence,
                                   overlappedPublication: overlapped)
+                guard frame.pixels != nil else { unavailable(.invalidBuffer, now: now); return }
                 diagnostic?.note(status == .started ? .started : .complete, epoch: frame.epoch, uptime: now)
                 lastSignal = now
                 events.yield(.frame(frame))

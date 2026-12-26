@@ -368,6 +368,7 @@ import SaytileKit
                         // input and still observe its ordinary zero-window return.
                         checks["\(edge.rawValue)-\(count)-scroll"] = false
                         sample["scrollFailure"] = failure.localizedDescription
+                        sample["scrollFailureObservation"] = native.pressureScrollObservation
                     }
                     #if NEARPANE_LEGACY_FILES
                     if count == 3 { lastFullCards = visibleCards.count }

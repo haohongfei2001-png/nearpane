@@ -431,6 +431,16 @@ import NearpaneCore
     }
 
     public var pressureReaderEvidence: [String: Any] { ["packagedReader": source.pressureReader, "sidebarFeed": pressureFeedReadback] }
+    public var pressureScrollObservation: [String: Any] {
+        guard let feed = previews.currentDesktop else { return ["feed": false] }
+        let now = ProcessInfo.processInfo.systemUptime, current = feed.snapshot
+        return ["observer": feed.verificationObserverState, "uptime": now,
+            "panelVisible": controller.window?.isVisible == true,
+            "renderedGroups": controller.renderedGroupCount.map { $0 as Any } ?? NSNull(),
+            "revision": current.map { $0.revision as Any } ?? NSNull(),
+            "sourceCount": current?.windows.count ?? 0,
+            "fresh": current?.nativeIsFresh(now: .now, uptime: now) ?? false]
+    }
     public var pressureFixturePID: Int32 { source.pid }
     public var pressureNotesIdle: Bool { !modules.notebook.isUsingBoard && !modules.notebook.hasUnsavedChanges }
 
