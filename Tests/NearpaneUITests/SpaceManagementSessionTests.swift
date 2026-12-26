@@ -1,0 +1,113 @@
+import Foundation
+import NearpaneCore
+import Testing
+@testable import NearpaneUI
+
+struct SpaceManagementSessionTests {
+    private let area = SurfaceRect(x: -500, y: 32, width: 1008, height: 600)
+    private func member(_ name: String, _ number: UInt32, _ frame: SurfaceRect? = nil,
+                        bundle: String? = nil) -> SpaceManagementMember {
+        .init(id: name, bundle: bundle ?? name, number: number,
+              frame: frame ?? .init(x: 0, y: 100, width: 420, height: 320),
+              size: .flexible(minimum: .init(width: 200, height: 120)))
+    }
+
+    @Test func appearanceWinsOverFocusAndEnumerationAndReverseIsIndependent() throws {
+        let a = member("a", 90), b = member("b", 33), c = member("c", 12)
+        var session = SpaceManagementSession()
+        func read(_ windows: [SpaceManagementMember]) -> SpaceManagementSession.Plan? {
+            let result = session.propose(windows, area: area, drag: nil, now: 2) { pair in
+                pair == .init(first: "a", second: "b") ? 0.63 : 0.5
+            }
+            guard case .split(let plan) = result else { return nil }
+            return plan
+        }
+        #expect(read([a]) == nil)
+        let ab = try #require(read([b, a]))
+        #expect(ab.first.id == "a" && ab.layout.first.width == 630)
+        #expect(read([a, b])?.layout == ab.layout)
+        #expect(read([b, c, a]) == nil)
+        #expect(read([b, a])?.layout == ab.layout)
+        #expect(read([b]) == nil)
+        let ba = try #require(read([a, b]))
+        #expect(ba.first.id == "b" && ba.layout.first.width == 500)
+        #expect(read([]) == nil)
+        #expect(read([member("newA", 50, bundle: "a"), member("newB", 88, bundle: "b")])?.layout == ab.layout)
+        #expect(read([a, a]) == nil)
+    }
+
+    @Test func onlyAConfirmedGestureCanChangeTheSavedSplit() throws {
+        var session = SpaceManagementSession()
+        let a = member("a", 1), b = member("b", 2)
+        let edited = member("a", 1, .init(x: -500, y: 32, width: 600, height: 600))
+        func plan(_ first: SpaceManagementMember) throws -> SpaceManagementSession.Plan {
+            let result = session.propose([b, first], area: area, drag: nil, now: 10) { _ in 0.5 }
+            guard case .split(let plan) = result else { throw CocoaError(.featureUnsupported) }
+            return plan
+        }
+        let baseline = try plan(a)
+        let near = SpaceManagementInput.Drag(from: .init(x: 0, y: 200), to: .init(x: 100, y: 200), uptime: 9.9)
+        let wrong = SpaceManagementInput.Drag(from: .init(x: 44, y: 200), to: near.to, uptime: 9.9)
+        let stale = SpaceManagementInput.Drag(from: near.from, to: near.to, uptime: 2)
+        let movedB = member("b", 2, baseline.layout.second)
+        func update(_ drag: SpaceManagementInput.Drag?, _ work: SurfaceRect? = nil) throws -> SpaceManagementSession.Plan {
+            let result = session.propose([edited, movedB], area: work ?? area, drag: drag, now: 10) { _ in 0.5 }
+            guard case .split(let next) = result else { throw CocoaError(.featureUnsupported) }
+            return next
+        }
+        #expect(try update(near).learned == nil)
+        #expect(session.confirm(baseline) == nil)
+        #expect(try update(nil).learned == nil)
+        #expect(try update(wrong).learned == nil)
+        #expect(try update(stale).learned == nil)
+        #expect(try update(near, .init(x: -500, y: 32, width: 908, height: 600)).learned == nil)
+        let proposal = try update(near)
+        #expect(proposal.layout.first.width == 600 && proposal.layout.second.width == 400)
+        let followup = try update(nil)
+        #expect(session.confirm(followup) == 0.6)
+        // The next refresh still sees an old disk value (e.g. a failed save).
+        let retained = try update(near)
+        #expect(retained.layout.first.width == 600)
+        #expect(retained.learned == nil)
+        #expect(try update(nil).learned == nil)
+    }
+
+    @Test func rejectedPairWaitsForGeometryChangeAndImpossiblePairHasNoPlan() {
+        var session = SpaceManagementSession()
+        let a = member("a", 1), b = member("b", 2)
+        func decision(_ work: SurfaceRect) -> SpaceManagementSession.Decision {
+            session.propose([a, b], area: work, drag: nil, now: 1) { _ in 0.5 }
+        }
+        guard case .split(let plan) = decision(area) else { Issue.record("Missing initial pair"); return }
+        session.decline(plan)
+        guard case .refused = decision(area) else { Issue.record("Retried unchanged refusal"); return }
+        guard case .noRoom = decision(.init(width: 390, height: 220)) else { Issue.record("Forced overlap"); return }
+        guard case .split = decision(area) else { Issue.record("Did not recover"); return }
+    }
+
+    @Test func orderedRatiosSurviveRelaunchButNeverOverwriteAnUnknownFile() throws {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let ab = SpaceManagementPair(first: "com.example.notes", second: "com.example.web")
+        let ba = SpaceManagementPair(first: ab.second, second: ab.first)
+        var store = SpaceManagementRatios(directory: root)
+        #expect(try store.ratio(for: ab) == 0.5)
+        #expect(!FileManager.default.fileExists(atPath: root.path))
+        try store.save(0.62, for: ab)
+        var opened = SpaceManagementRatios(directory: root)
+        #expect(try opened.ratio(for: ab) == 0.62)
+        #expect(try opened.ratio(for: ba) == 0.5)
+        try opened.save(0.46, for: ba)
+        #expect(throws: (any Error).self) { try store.save(0.55, for: ab) }
+        var restored = SpaceManagementRatios(directory: root)
+        #expect(try restored.ratio(for: ba) == 0.46)
+        #expect(try restored.ratio(for: ab) == 0.62)
+        let file = root.appendingPathComponent("split-ratios.json")
+        let future = Data(#"{"format":2,"entries":[]}"#.utf8)
+        try future.write(to: file, options: .atomic)
+        var unknown = SpaceManagementRatios(directory: root)
+        #expect(throws: (any Error).self) { try unknown.save(0.4, for: ab) }
+        #expect(try Data(contentsOf: file) == future)
+    }
+}
