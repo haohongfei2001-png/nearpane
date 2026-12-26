@@ -597,7 +597,11 @@ final class NotebookPersistence: @unchecked Sendable {
                     let edit = NotebookTextChange(range: NSRange(location: start, length: length), replacement: replacement)
                     guard previous == block.updatedAt, previousLength == (block.body as NSString).length,
                           edit.isValid(in: block.body) else { result.invalid = true; return }
-                    block.body = (block.body as NSString).replacingCharacters(in: edit.range, with: replacement)
+                    if start == previousLength && length == 0 {
+                        block.body.append(contentsOf: replacement)
+                    } else {
+                        block.body = (block.body as NSString).replacingCharacters(in: edit.range, with: replacement)
+                    }
                 } else { result.invalid = true; return }
                 block.updatedAt = entry.updatedAt
                 result.applied = true

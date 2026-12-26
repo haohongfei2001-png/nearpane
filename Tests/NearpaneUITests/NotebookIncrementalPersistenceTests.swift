@@ -327,7 +327,8 @@ import Testing
         let before = try Data(contentsOf: file)
         let inputStarted = ContinuousClock.now
         for index in 0..<120 {
-            let insertion = "\(index)继续"
+            // The first two appends cross a grapheme boundary in separate entries.
+            let insertion = index == 0 ? "e" : (index == 1 ? "\u{301}🧪" : "\(index)继续")
             let change = NotebookTextChange(range: NSRange(location: (text as NSString).length, length: 0),
                                             replacement: insertion)
             text += insertion
@@ -344,7 +345,9 @@ import Testing
         #expect(journal.count < 100_000)
         #expect(journal.split(separator: 0x0A).count == 120)
         print("Notebook native-range submission: 120 edits, \(inputDuration), journal \(journal.count) bytes, checkpoint \(before.count) bytes")
-        #expect(SidebarNotebook(directory: root).continuousText == text)
+        let restored = SidebarNotebook(directory: root).continuousText
+        #expect(restored == text)
+        #expect(restored.utf8.elementsEqual(text.utf8))
     }
 
     @Test func queuedRangeEditsKeepOrderAcrossUnicodeUndoAndStructuralSave() async throws {

@@ -4,6 +4,34 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct RecoveredWritingTests {
+    @Test func reopeningTheSameUnmigratedBackupDoesNotImportGeneratedIDsTwice() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let old = root.appendingPathComponent("old"), live = root.appendingPathComponent("live")
+        try fm.createDirectory(at: old, withIntermediateDirectories: true)
+        let file = old.appendingPathComponent("sidebar-notebook.json")
+        let id = UUID()
+        let source: [String: Any] = ["memo": "旧笔记", "calculation": "", "words": [],
+            "tasks": [["id": id.uuidString, "title": "第一项", "done": true],
+                      ["id": id.uuidString, "title": "第二项", "done": false]]]
+        let bytes = try JSONSerialization.data(withJSONObject: source)
+        try bytes.write(to: file)
+        let target = SidebarNotebook(directory: live)
+        let initial = try await target.reviewWriting(RecoveredWriting(directory: old))
+        try #require(initial.notes == 1 && initial.tasks == 2)
+        try await target.addWriting(initial)
+        let reopened = SidebarNotebook(directory: live)
+        let retry = try await reopened.reviewWriting(RecoveredWriting(directory: old))
+        #expect(!retry.canAdd && retry.duplicates == 3)
+        #expect(reopened.taskRecords.map(\.body) == ["第一项", "第二项"])
+        #expect(reopened.record(id)?.isCompleted == true)
+        #expect(try Data(contentsOf: file) == bytes)
+        let migrated = SidebarNotebook(directory: old)
+        #expect(migrated.contents.records.map(\.id) == reopened.contents.records.map(\.id))
+        #expect(try Data(contentsOf: old.appendingPathComponent("sidebar-notebook.v1-backup.json")) == bytes)
+    }
+
     @Test(arguments: [false, true])
     func importIsAdditiveEditableAndIdempotent(existing: Bool) async throws {
         let fm = FileManager.default
