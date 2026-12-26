@@ -121,6 +121,7 @@ struct Fake {
     unrelated_space_on_create: Option<u64>,
     unrelated_space_on_destroy: Option<u64>,
     defer_space_destroy: bool,
+    stale_destroy_reads: Cell<u32>,
     next: u64,
     connection: i32,
     no_effect: bool,
@@ -363,6 +364,10 @@ impl Platform for Fake {
         self.inventory_reads.set(self.inventory_reads.get() + 1);
         if let Some(ids) = self.inventory_snapshots.borrow_mut().pop_front() { return Ok(ids); }
         let mut ids: Vec<_> = self.spaces.iter().copied().collect();
+        if let Some(&sid) = self.destroyed.last().filter(|_| self.stale_destroy_reads.get() > 0) {
+            self.stale_destroy_reads.set(self.stale_destroy_reads.get() - 1);
+            ids.push(sid);
+        }
         if let Some(id) = self
             .repeated_fullscreen
             .filter(|_| !self.lose_repeat_after_create || self.next == 100)
@@ -3588,6 +3593,20 @@ fn canary_close_observes_unsettled_cg_then_two_complete_absence_reads() {
     assert_eq!(s.route, Some(Route::Bridge));
 }
 #[test]
+fn launch_observes_a_delayed_space_destruction_within_the_close_budget() {
+    let (mut s, mut guard) = setup();
+    guard.approved = Some(Route::Bridge);
+    s.sys.stale_destroy_reads.set(50); // 200 ms, longer than a normal move acknowledgement
+    let began = s.sys.now();
+    let result = s.run(&launch_request(LAUNCH), &guard);
+    assert_eq!((result.status, result.owned), (PASS, 0));
+    assert!(s.sys.now() - began < launch::CLOSE_CONFIRMATION_BUDGET);
+    assert_eq!(s.sys.probe_absence_reads.get(), 2);
+    assert_eq!(s.sys.probe_closes, 1);
+    assert_eq!(s.sys.destroyed, vec![101]);
+    assert!(s.slots.is_empty() && s.route == Some(Route::Bridge));
+}
+#[test]
 fn canary_close_allows_two_slow_appkit_observations_without_resending_close() {
     for ms in [0, 155, 295] {
         let (mut s, mut guard) = setup();
@@ -3603,6 +3622,22 @@ fn canary_close_allows_two_slow_appkit_observations_without_resending_close() {
         assert!(elapsed >= s.sys.after_close_read_cost * 2);
         assert!(elapsed < s.sys.after_close_read_cost * 2 + DEADLINE);
     }
+}
+#[test]
+fn launch_close_does_not_restart_the_budget_after_a_slow_read() {
+    let (mut s, mut guard) = setup();
+    guard.approved = Some(Route::Bridge);
+    s.sys.after_close_read_cost = Duration::from_millis(280);
+    s.sys.stale_destroy_reads.set(45);
+    let result = s.run(&launch_request(LAUNCH), &guard);
+    assert_eq!((result.status, result.detail), (UNKNOWN, Why::Cleanup as u32));
+    assert!(s.route.is_none());
+    assert_eq!(s.sys.destroyed, vec![101]);
+    s.sys.after_close_read_cost = Duration::ZERO;
+    assert_eq!(s.run(&launch_request(CLEAN_LAUNCH), &guard).status, PASS);
+    assert_eq!(s.sys.probe_closes, 1);
+    assert_eq!(s.sys.destroyed, vec![101]);
+    assert!(s.route.is_none());
 }
 #[test]
 fn canary_close_unknown_reaches_fixed_deadline_and_retains_space_for_cleanup() {

@@ -2890,23 +2890,23 @@ import NearpaneOrdinaryWindowRuntime
                 if !permission.allowed { guardRejection = permission.rejection }
                 return permission.allowed
             }
-            let enrolling = try await StagePhysicalReadBatch.bindOriginals(Array(keys)) { key -> Binding? in
+            let enrolling = try await StagePhysicalReadBatch.bindOriginals(Array(keys), prepare: { siblings in
+                guard enrollmentCurrent(), siblings.allSatisfy({ key in
+                    lifetimes[key] != nil && feed.groupLifetime(of: desktopKey(key)) == lifetimes[key]
+                }) else { throw StageSwitchError.interrupted }
+                return try await StageHostWindow.prepareOriginals(siblings, access: access)
+            }) { key, originals -> Binding? in
                 do {
                     let k = desktopKey(key)
                     guard let life = lifetimes[key], feed.groupLifetime(of: k) == life, enrollmentCurrent()
                     else { throw StageSwitchError.interrupted }
-                    let monitor: StageHostWindow?
-                    if classifyingAtInitialBinding, authorized[key] != nil {
-                        monitor = try await DesktopWindowSelection.bindStageIfOrdinary(k, lifetime: life,
-                            home: desktop, owner: owner, access: access)
-                    } else {
-                        monitor = try await DesktopWindowSelection.bindStage(k, lifetime: life,
-                            home: desktop, owner: owner, access: access)
+                    guard let original = originals[key] else {
+                        guard classifyingAtInitialBinding, authorized[key] != nil else { throw StageSwitchError.ownership }
+                        return nil
                     }
+                    let monitor = try StageHostWindow.bindPrepared(original, window: key, lifetime: life,
+                        home: desktop, engine: owner, access: access)
                     guard enrollmentCurrent(), feed.groupLifetime(of: k) == life else { throw StageSwitchError.ownership }
-                    guard let monitor else { return nil }
-                    guard monitor.id.pid == key.pid, monitor.id.launch == key.birth, monitor.id.number == key.number
-                    else { throw StageSwitchError.ownership }
                     return Binding(lifetime: life, monitor: monitor, readOnly: authorized[key] != life)
                 } catch {
                     if reading == nil { reading = key }

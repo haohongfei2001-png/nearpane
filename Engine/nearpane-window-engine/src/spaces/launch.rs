@@ -449,13 +449,19 @@ impl<P: Platform> State<P> {
                 // acknowledge the close. A pending close retains the slot for recovery.
                 if let Some(l) = lease.filter(|l| self.slots.contains_key(&l.slot)) {
                     let top = self.topology(c, l.slot.home)?;
-                    self.cleanup(c, l.slot, WindowScope::Transaction(&top), a)?;
+                    let result = self.cleanup_until(c, l.slot, WindowScope::Transaction(&top), a, Some(end));
+                    trace_result("close-parking-space", &result, self.launch.as_ref());
+                    result?;
                 }
                 let run = self.launch.as_ref().unwrap();
                 let parking_absent = match run.parking {
                     Some(sid) => !self.sys.all(c)?.contains(&sid),
                     None => true,
                 };
+                a.observation()?;
+                if self.sys.now() >= end {
+                    return Err(unknown(Why::Cleanup));
+                }
                 if parking_absent && self.slots.is_empty() && self.owned.is_empty()
                 {
                     streak += 1;

@@ -82,7 +82,8 @@ import Testing
         let sibling = NativeSpaceWindow(pid: first.pid, birth: first.birth, number: 102)
         let batch = Task {
             defer { gate.batchReturned = true }
-            return try await StagePhysicalReadBatch.bindOriginals([first, sibling, other]) { key -> NativeSpaceWindow? in
+            return try await StagePhysicalReadBatch.bindOriginals([first, sibling, other], prepare: { $0 }) { key, roster -> NativeSpaceWindow? in
+                #expect(roster == (key == other ? [other] : [first, sibling]))
                 _ = try await gate.observe(key)
                 return key == first ? nil : key
             }
@@ -107,7 +108,8 @@ import Testing
         let sibling = NativeSpaceWindow(pid: first.pid, birth: first.birth, number: 102)
         let batch = Task {
             defer { gate.batchReturned = true }
-            return try await StagePhysicalReadBatch.bindOriginals([first, sibling, other]) { key -> NativeSpaceWindow? in
+            return try await StagePhysicalReadBatch.bindOriginals([first, sibling, other], prepare: { $0 }) { key, roster -> NativeSpaceWindow? in
+                #expect(roster == (key == other ? [other] : [first, sibling]))
                 _ = try await gate.observe(key)
                 return key
             }

@@ -355,8 +355,24 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
         return app
     }
 
-    nonisolated fileprivate static func original(_ window: NativeSpaceWindow,
-        diagnostic: ((String, Int?, [String: Any]?) -> Void)? = nil) throws -> (OrdinaryOwnerIdentity, String, AXUIElement) {
+    /// One fresh inventory, scoped to this process generation and this enrollment.
+    nonisolated static func resolveOriginals<Element>(_ targets: [NativeSpaceWindow],
+        list: (pid_t) throws -> [Element], identify: (Element) -> UInt32?) throws -> [NativeSpaceWindow: Element] {
+        guard let first = targets.first, targets.allSatisfy({
+            $0.pid == first.pid && $0.birth == first.birth && $0.number != 0
+        }), Set(targets.map(\.number)).count == targets.count else { throw StageSwitchError.ownership }
+        let requested = Dictionary(uniqueKeysWithValues: targets.map { ($0.number, $0) })
+        var resolved = [NativeSpaceWindow: Element]()
+        for element in try list(first.pid) {
+            guard let n = identify(element), let target = requested[n] else { continue }
+            guard resolved.updateValue(element, forKey: target) == nil else { throw StageSwitchError.incomplete }
+        }
+        guard resolved.count == targets.count else { throw StageSwitchError.incomplete }
+        return resolved
+    }
+
+    nonisolated fileprivate static func checkedApplication(_ window: NativeSpaceWindow,
+        diagnostic: ((String, Int?, [String: Any]?) -> Void)? = nil) throws -> (OrdinaryOwnerIdentity, String) {
         diagnostic?("application", nil, nil)
         let app = try originalApplication(window, retrying: { diagnostic?("application-retry", nil, nil) },
                                           diagnostic: { diagnostic?($0, nil, nil) })
@@ -371,6 +387,12 @@ package struct StageUnmanagedFocusObservation: Equatable, Sendable {
         // another PID lookup can transiently omit it without new identity evidence.
         try checkOwner(owner, pid: window.pid, launch: window.birth, bundle: bundle,
                        find: { $0 == window.pid ? app : nil })
+        return (owner, bundle)
+    }
+
+    nonisolated fileprivate static func original(_ window: NativeSpaceWindow,
+        diagnostic: ((String, Int?, [String: Any]?) -> Void)? = nil) throws -> (OrdinaryOwnerIdentity, String, AXUIElement) {
+        let (owner, bundle) = try checkedApplication(window, diagnostic: diagnostic)
         diagnostic?("window-list", nil, nil)
         let listed = try windows(window.pid)
         let found: [AXUIElement]
@@ -439,12 +461,12 @@ private actor StageHostPhysicalReader {
     }
 }
 
-private struct StagePreparedHostWindow: Sendable {
-    let id: ManagedWindowID, original: StageOriginalAXReceiver, bundle: String
+package struct StagePreparedHostWindow: Sendable {
+    fileprivate let id: ManagedWindowID, original: StageOriginalAXReceiver, bundle: String
     // AppKit declares NSRunningApplication Sendable; its live properties are
     // atomic. The mutable OrdinaryOwnerIdentity remains local to each actor.
-    let application: NSRunningApplication
-    let image: OrdinaryProcessImage, digest: Data
+    fileprivate let application: NSRunningApplication
+    fileprivate let image: OrdinaryProcessImage, digest: Data
 }
 
 @MainActor package final class StageHostWindow {
@@ -497,60 +519,59 @@ private struct StagePreparedHostWindow: Sendable {
     /// taking and discarding another full physical sample here repeats that work.
     package static func bind(_ window: NativeSpaceWindow, lifetime: UUID, home: OrdinaryDesktopIdentity,
                              engine: StageEngineOwner, access: StageHostAccess) async throws -> StageHostWindow {
-        guard let bound = try await bindIfOrdinary(window, lifetime: lifetime, home: home, engine: engine, access: access)
-        else { throw StageSwitchError.ownership }
-        return bound
+        let originals = try await prepareOriginals([window], access: access)
+        guard let prepared = originals[window] else { throw StageSwitchError.ownership }
+        return try bindPrepared(prepared, window: window, lifetime: lifetime, home: home, engine: engine, access: access)
     }
 
-    /// Initial enrollment classifies and retains each original in one read.
-    /// Only a positively identified nonordinary role is excluded; an unreadable
-    /// or changed original still fails the entire read.
-    package static func bindIfOrdinary(_ window: NativeSpaceWindow, lifetime: UUID, home: OrdinaryDesktopIdentity,
-                                       engine: StageEngineOwner, access: StageHostAccess) async throws -> StageHostWindow? {
-        let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
+    /// One live owner brackets the full AX census and role reads. The map
+    /// omits only positively classified nonordinary receivers. Every retained
+    /// receiver still has a fresh owner check at handoff and its original
+    /// physical sample before any write.
+    package static func prepareOriginals(_ targets: [NativeSpaceWindow], access: StageHostAccess)
+        async throws -> [NativeSpaceWindow: StagePreparedHostWindow] {
+        guard let first = targets.first, !Task.isCancelled else { throw StageSwitchError.interrupted }
         try access.check()
-        let prepared = try await Task.detached(priority: .userInitiated) { () throws -> StagePreparedHostWindow? in
-            var phase = "preparation-cancellation"
+        let work = Task.detached(priority: .userInitiated) {
+            var active = first
+            var phase = "preparation-access"
             do {
                 try Task.checkCancellation()
-                phase = "preparation-access"
                 try access.check()
-                let originalDiagnostic: ((String, Int?, [String: Any]?) -> Void)? = tracing ? { step, _, _ in
-                    phase = "original-" + step
-                } : nil
-                let (owner, bundle, element) = try StageHostAccess.original(window, diagnostic: originalDiagnostic)
-                phase = "preparation-role"
-                let ordinary = try StageHostAccess.role(element)
-                let id = ManagedWindowID(pid: window.pid, launch: window.birth, number: window.number, element: UUID())
-                phase = "preparation-owner-after"
-                try checkOwner(owner, pid: window.pid, launch: window.birth, bundle: bundle)
-                if !ordinary {
-                    // Preserve role(of:)'s final original-number check even when
-                    // this optional participant has no ordinary-window binding.
-                    phase = "preparation-final-number"
-                    guard number(element) == window.number else { throw StageSwitchError.ownership }
-                    try access.check()
-                    return nil
-                }
-                phase = "preparation-access-after"
-                try access.check()
-                phase = "preparation-retained-application"
+                phase = "preparation-application"
+                let (owner, bundle) = try StageHostAccess.checkedApplication(first)
                 guard let application = owner.retainedApplication as? NSRunningApplication,
-                      let identity = owner.verifiedIdentity else {
-                    throw StageSwitchError.ownership
+                      let identity = owner.verifiedIdentity else { throw StageSwitchError.ownership }
+                phase = "preparation-list"
+                let receivers = try StageHostAccess.resolveOriginals(targets, list: windows, identify: number)
+                var result = [NativeSpaceWindow: StagePreparedHostWindow]()
+                for window in targets {
+                    active = window
+                    try Task.checkCancellation()
+                    phase = "preparation-role"
+                    guard let element = receivers[window] else { throw StageSwitchError.incomplete }
+                    let ordinary = try StageHostAccess.role(element)
+                    guard number(element) == window.number else { throw StageSwitchError.ownership }
+                    if ordinary {
+                        let id = ManagedWindowID(pid: window.pid, launch: window.birth, number: window.number, element: UUID())
+                        result[window] = StagePreparedHostWindow(id: id, original: .init(element: element), bundle: bundle,
+                            application: application, image: identity.image, digest: identity.digest)
+                    }
                 }
-                return StagePreparedHostWindow(id: id, original: .init(element: element), bundle: bundle,
-                    application: application, image: identity.image, digest: identity.digest)
+                phase = "preparation-owner-after"
+                try checkOwner(owner, pid: first.pid, launch: first.birth, bundle: bundle)
+                try access.check()
+                return result
             } catch {
-                traceBindingFailure(window, phase: phase, error: error)
+                traceBindingFailure(active, phase: phase, error: error)
                 throw error
             }
-        }.value
-        guard let prepared else {
-            guard !Task.isCancelled else { throw StageSwitchError.interrupted }
-            try access.check()
-            return nil
         }
+        return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+    }
+
+    package static func bindPrepared(_ prepared: StagePreparedHostWindow, window: NativeSpaceWindow,
+        lifetime: UUID, home: OrdinaryDesktopIdentity, engine: StageEngineOwner, access: StageHostAccess) throws -> StageHostWindow {
         var phase = "handoff-identity", completed = false
         defer { if !completed { traceBindingFailure(window, phase: phase, error: nil) } }
         guard !Task.isCancelled, prepared.id.pid == window.pid, prepared.id.launch == window.birth,

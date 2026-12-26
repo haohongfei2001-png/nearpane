@@ -17,6 +17,39 @@ private final class OriginalApplicationLookup: OrdinaryApplicationReference {
 }
 
 @MainActor struct StageHostWindowAccessTests {
+    @Test func oneCensusPerProcessBindsSiblingsByNumberAndNeverRetainsAFormerList() throws {
+        let keys = (1...8).map { NativeSpaceWindow(pid: 114, birth: 19, number: UInt32($0)) }
+        var reads = 0, lookups = 0
+        func resolve(_ rows: [Int]) throws -> [NativeSpaceWindow: Int] {
+            try StageHostAccess.resolveOriginals(keys, list: { pid in
+                #expect(pid == 114)
+                reads += 1
+                return rows
+            }, identify: { row in
+                lookups += 1
+                return UInt32(exactly: row)
+            })
+        }
+        let found = try resolve([99, -1] + Array((1...8).reversed()))
+        #expect(reads == 1 && lookups == 10)
+        #expect(keys.allSatisfy { found[$0] == Int($0.number) })
+        #expect(throws: StageSwitchError.incomplete) { try resolve(Array(1...7)) }
+        #expect(throws: StageSwitchError.incomplete) { try resolve(Array(1...8) + [5]) }
+        #expect(reads == 3)
+    }
+
+    @Test func censusRejectsMixedGenerationsProcessesAndRepeatedTargetsBeforeListing() {
+        let first = NativeSpaceWindow(pid: 75, birth: 19, number: 11)
+        for second in [first, .init(pid: 75, birth: 20, number: 12), .init(pid: 76, birth: 19, number: 12)] {
+            #expect(throws: StageSwitchError.ownership) {
+                try StageHostAccess.resolveOriginals([first, second], list: { _ -> [UInt32] in
+                    Issue.record("invalid cohort reached native enumeration")
+                    return []
+                }, identify: { $0 })
+            }
+        }
+    }
+
     @Test func ordinaryRoleUsesOneBatchAndRetriesOnlyUnavailableAttributes() throws {
         let expected = [kAXRoleAttribute, kAXSubroleAttribute, kAXModalAttribute, "AXFullScreen"]
         let ordinary: [AnyObject] = [kAXWindowRole as NSString, kAXStandardWindowSubrole as NSString,

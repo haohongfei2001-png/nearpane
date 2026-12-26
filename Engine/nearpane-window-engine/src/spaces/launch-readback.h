@@ -16,3 +16,16 @@ static inline uint64_t np_launch_readback_left(uint32_t op, uint64_t enqueued,
     if (op != 1 || !ordered || !np_launch_phase_left(enqueued, ordered)) return 0;
     return np_launch_phase_left(ordered, now);
 }
+
+// Only an on-time, configured, invisible probe may finish its final focus
+// guard and issue its single order. Neither a wake nor a poll resets a clock.
+// The entire Open still has at most two phases of wall time.
+static inline uint64_t np_launch_open_left(uint32_t op, uint64_t enqueued,
+                                          uint64_t configured, uint64_t ordered, uint64_t now) {
+    if (op != 1 || !configured || !np_launch_phase_left(enqueued, configured) ||
+        now < configured || now - enqueued >= 2 * NP_LAUNCH_PHASE_NS) return 0;
+    uint64_t total = 2 * NP_LAUNCH_PHASE_NS - (now - enqueued);
+    uint64_t left = ordered ? np_launch_readback_left(op, configured, ordered, now)
+                            : np_launch_phase_left(configured, now);
+    return left < total ? left : total;
+}

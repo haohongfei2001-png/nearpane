@@ -7,19 +7,20 @@ import NearpaneCore
 @MainActor enum StagePhysicalReadBatch {
     static let maximumConcurrentReads = 4
 
-    /// Discovering an original enumerates the application's AX window list.
-    /// Overlap different applications, never two enumerations of one process.
-    /// Only a positively classified nonordinary window may return nil.
-    static func bindOriginals<Value: Sendable>(_ windows: [NativeSpaceWindow],
-        bind: @escaping @MainActor @Sendable (NativeSpaceWindow) async throws -> Value?)
+    /// Resolve all requested originals from one inventory per live application.
+    static func bindOriginals<Inventory: Sendable, Value: Sendable>(_ windows: [NativeSpaceWindow],
+        prepare: @escaping @MainActor @Sendable ([NativeSpaceWindow]) async throws -> Inventory,
+        bind: @escaping @MainActor @Sendable (NativeSpaceWindow, Inventory) async throws -> Value?)
         async throws -> [NativeSpaceWindow: Value] {
         guard Set(windows).count == windows.count else { throw StageSwitchError.incomplete }
         let perProcess = Dictionary(grouping: windows, by: \.pid)
         let groups = try await collect(Array(perProcess.keys)) { pid in
+            let siblings = perProcess[pid, default: []]
+            let inventory = try await prepare(siblings)
             var originals = [NativeSpaceWindow: Value]()
-            for window in perProcess[pid, default: []] {
+            for window in siblings {
                 guard !Task.isCancelled else { throw StageSwitchError.interrupted }
-                if let value = try await bind(window) { originals[window] = value }
+                if let value = try await bind(window, inventory) { originals[window] = value }
             }
             return originals
         }

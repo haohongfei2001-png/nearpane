@@ -625,6 +625,12 @@ impl<P: Platform> State<P> {
         Ok(sid)
     }
     fn cleanup(&mut self, c: i32, slot: Slot, scope: WindowScope<'_>, a: &impl Authority) -> Check<()> {
+        self.cleanup_until(c, slot, scope, a, None)
+    }
+    // Only the launch probe may share its close confirmation deadline.
+    // Normal Space changes retain the original acknowledgement budget.
+    fn cleanup_until(&mut self, c: i32, slot: Slot, scope: WindowScope<'_>, a: &impl Authority,
+                     close_end: Option<Instant>) -> Check<()> {
         let Some(s) = self.slots.get(&slot) else {
             return Ok(());
         };
@@ -655,13 +661,16 @@ impl<P: Platform> State<P> {
         if !self.sys.members(c, sid)?.is_empty() {
             return Err(unknown(Why::NotEmpty));
         }
+        if close_end.is_some_and(|end| self.sys.now() >= end) {
+            return Err(unknown(Why::Cleanup));
+        }
         a.active()?;
         self.slots.get_mut(&slot).unwrap().destroy_issued = true;
         if self.sys.destroy(c, sid) == Delivery::Refused {
             self.slots.get_mut(&slot).unwrap().destroy_issued = false;
             return Err(fail(Why::NoDelivery));
         }
-        let until = self.sys.now() + DEADLINE;
+        let until = close_end.unwrap_or_else(|| self.sys.now() + DEADLINE);
         loop {
             self.window_scope(c, slot.home, scope, a)?;
             if !self.scope_inventory(c, scope)?.contains(&sid) {
