@@ -19,3 +19,22 @@
 +                JOIN timeline_paragraphs p ON p.position=prior.position
                  WHERE prior.position<NEW.position ORDER BY prior.position DESC LIMIT 1),NEW.position));
                UPDATE recordings SET pinned=1 WHERE id=NEW.recording_id AND EXISTS(
+@@ -227,5 +228,17 @@
+                                      filter: RecordingFilter = .transcribed, limit: Int = 32,
+                                      editingID: Int64? = nil) throws -> TimelineParagraphPage {
+-        var (match, values) = Self.archivePredicate(query: query, filter: filter)
++        // Legacy favorites may have just one starred member. Search all live
++        // members of those paragraphs before limiting or paging the result.
++        let pinnedSearch = filter == .pinned && !query.isEmpty
++        var (match, values) = Self.archivePredicate(query: query, filter: pinnedSearch ? .all : filter)
++        if pinnedSearch {
++            match += """
++                 AND p.paragraph_start IN (
++                    SELECT fav.paragraph_start FROM timeline_paragraphs fav
++                    JOIN transcript_timeline ft ON ft.position=fav.position
++                    JOIN recordings fr ON fr.id=ft.recording_id
++                    WHERE fr.deleted=0 AND fr.pinned=1)
++                """
++        }
+         if let editingID {
+             let (keep, _) = Self.archivePredicate(query: "", filter: filter == .transcribed ? .all : filter)

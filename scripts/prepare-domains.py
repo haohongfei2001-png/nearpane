@@ -246,7 +246,7 @@ def voice_bindings(cache, pin, updates=None):
     suffix = "-" + adjustment["compiledSHA256"] if adjustment else ""
     paragraph = pin.get("naturalParagraph")
     if paragraph:
-        # Bind only the new-recording trigger. Never rewrite stored paragraphs.
+        # Adapt new-recording grouping and archive reads. Never rewrite stored paragraphs.
         require(not updates, "Review the paragraph adaptation before changing the voice pin")
         suffix += "-" + paragraph["compiledSHA256"]
     dest = cache / ("voice-" + key(pin) + ("-" + key(updates) if updates else "") + suffix)
