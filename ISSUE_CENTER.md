@@ -85,8 +85,8 @@
 
 | 编号 | 等级 | 状态 | 影响与下一步 | 依据 |
 |---|---|---|---|---|
-| NP-020-EXIT | P0 | 已修待验 | d98abf58 同一开发包的全屏返回和关闭目标各通过 6 项，退出清理完成。Mac 原生全屏恢复控件另测通过。保留外部应用移窗或换路径、权限撤销和实际升级后的重开复核。 | [L204][退出] [退出](https://github.com/haohongfei2001-png/nearpane/actions/runs/51961088519) |
-| NP-010-QUIT-UPDATE-BLOCK-001 | P0 | 待核 | 开启台前调度时，Mac 上独立测试程序两次尝试最小化自身后台窗口均未成功。云端 macOS 27.0.1 中，不启动 Nearpane 时系统和辅助功能都未确认最小化，启动后也在此前提失败，清理完成。当前不能归因于产品。仍须在可稳定最小化的环境复测退出与升级。 | [L414][回归] [开发包与对照](https://github.com/haohongfei2001-png/nearpane/actions/runs/51963452141) |
+| NP-020-EXIT | P0 | 已修待验 | d98abf58 在两套系统中，全屏返回和关闭目标分别通过 6 项，退出清理完成。Mac 原生全屏恢复控件另测通过。保留外部应用移窗或换路径、权限撤销和实际升级后的重开复核。 | [L204][退出] [26.7.3](https://github.com/haohongfei2001-png/nearpane/actions/runs/51961088519) [27.0.1](https://github.com/haohongfei2001-png/nearpane/actions/runs/51963452141) |
+| NP-010-QUIT-UPDATE-BLOCK-001 | P0 | 待核 | 云端 macOS 26.7.3 和 27.0.1 关闭台前调度时，最小化和退出各通过 8 项。开启后，不启动 Nearpane 时 AppKit 和辅助功能均未确认最小化，启动后同样失败，两组清理均完成。Mac 独立程序的两次后台窗口对照也失败。当前证据不足以归因于 Nearpane。需在开启状态下确认真实最小化后复测退出和升级。 | [L414][回归] [26.7.3](https://github.com/haohongfei2001-png/nearpane/actions/runs/51961088519) [27.0.1](https://github.com/haohongfei2001-png/nearpane/actions/runs/51963452141) |
 | NP-020-QUIT-UNCHANGED | P0 | 回归 | Mac 已验偏好写入被拒后退出不会强写，真实模块修改仍保存。另验暂存安装与普通退出相互独立、失败重试、迟到的保存完成不会误关宿主。保留候选退出安装复核。 | [L347][用户选择] |
 | NP-020-FEEDBACK-LIMIT | P0 | 回归 | Mac 复测含头部的 UTF-8 草稿在 131,072 字节时可保存，多 1 字节时连续两次退出均保留编辑。中文和表情长文可完整复制，旧的丢弃确认无效，缩短可保存，未发请求。 | [L348][用户选择] [边界用例](Tests/NearpaneUITests/ProductFeedbackTests.swift) |
 | NP-020-UPDATE-ROLLOUT | P1 | 待核 | 以实际正式包升级到候选，再用候选退出升到私有后继。覆盖跨版、满盘、中断、取消、失败重试及资料与授权回读。 | [L261][系统] |
@@ -94,7 +94,7 @@
 | NP-020-PREFLIGHT | P1 | 已修待验 | 去掉重复预检后，核对请求失效、异步收尾期间的新增编辑及取消安装后继续编辑。 | [L243][减法] |
 | NP-020-STORAGE-EXIT | P1 | 已修待验 | 大目录只读统计不挡退出或安装。真实备份和取回仍需完成或安全取消。 | [L244][减法] |
 | NP-020-FEEDBACK-EXIT | P1 | 已修待验 | 反馈排队、查询、删除失败不否决退出。保护未保存草稿与正在写入的更改。 | [L256][系统] |
-| NP-AVOIDANCE-CROSS-DISPLAY-001 | P1 | 待核 | 对照无宿主场景，核对台前调度、总览、混合缩放及拔插，区分系统重排和产品干预，退出不回写。 | [L416][回归] |
+| NP-AVOIDANCE-CROSS-DISPLAY-001 | P1 | 待核 | 单屏临时桌面通过应用窗口总览和调度中心后正常退出，两窗保留当前位置，未回写旧布局。macOS 27.0.1 开启与关闭台前调度均通过，26.7.3 仅完成关闭场景，开启场景三次未分到执行机。真实混合缩放、跨屏及拔插另验。 | [L416][回归] [27.0.1](https://github.com/haohongfei2001-png/nearpane/actions/runs/51963456072) [26.7.3](https://github.com/haohongfei2001-png/nearpane/actions/runs/51961084355) |
 | NP-014-EDGE-CLEARANCE-AND-ANCHOR-001 | P1 | 已修待验 | 核对四边切换、顶部贴合、全屏避障和缩略图动态间距，保留用户宽度与锚点。 | [L419][回归] |
 | NP-020-UPDATE-FOCUS | P2 | 回归 | 主动检查只定位一次，发现、准备及失败提示不抢走当前页面或焦点。 | [L372][恢复] |
 
