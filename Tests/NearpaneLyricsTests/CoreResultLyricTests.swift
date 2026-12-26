@@ -16,6 +16,15 @@ struct CoreResultLyricTests {
         }
     }
 
+    @Test func adjacentOffsetTagsAreNotSilentlyIgnored() throws {
+        do {
+            _ = try LRCReader.parse("[00:01]甲\n  [offset:+40][offset:+90]  ", format: .lrc)
+            Issue.record("Two offsets on one line must not silently reset the clock")
+        } catch LyricDomain.SourceFailure.malformedDocument(.invalidOffset(let line)) {
+            #expect(line == 2)
+        }
+    }
+
     @Test func metadataCannotFormAnEditionAcrossUnrelatedFields() {
         let matcher = LyricMatcher()
         func recording(_ title: String, _ artist: String, _ album: String) -> LyricDomain.RecordingIdentity {

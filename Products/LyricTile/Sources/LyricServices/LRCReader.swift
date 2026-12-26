@@ -35,7 +35,7 @@ enum LRCReader {
             }
             if timestamps.isEmpty {
                 if line.prefix(8).lowercased() == "[offset:",
-                   let close = line.firstIndex(of: "]"),
+                   let close = line.lastIndex(of: "]"),
                    line[line.index(after: close)...].allSatisfy({ $0 == " " || $0 == "\t" }) {
                     let raw = String(line[..<close].dropFirst(8)).trimmingCharacters(in: .whitespaces)
                     guard let value = Int64(raw) else {
