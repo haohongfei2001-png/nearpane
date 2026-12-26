@@ -25,10 +25,15 @@ struct AdaptiveWorkbenchTests {
 
     @Test func everyScrollStopContainsOnlyWholeTargetsIncludingWideFiveKeyLayouts() {
         for h in [68.0, 124, 182, 240, 280] {
-            for width in [220.0, 240, 268, 320] {
+            for width in [68.0, 220, 240, 268, 320] {
                 for count in 1...9 {
                     let grid = WorkbenchButtonGrid(count: count, horizontal: false, thickness: 68,
                         transposedLength: width, railViewportHeight: h)
+                    if width == 68 {
+                        #expect(grid.width == 68 && grid.frames.count == count)
+                        #expect(grid.frames.allSatisfy { $0.x == 6 && $0.width == 56 })
+                        #expect(Set(grid.frames.map(\.y)).count == count)
+                    }
                     let step = WorkbenchButtonGrid.railStep(in: h)
                     let padding = grid.scrollInset(in: h)
                     #expect((grid.height - h).truncatingRemainder(dividingBy: step) == 0)
@@ -39,6 +44,19 @@ struct AdaptiveWorkbenchTests {
                         #expect(visible.allSatisfy { $0.y >= top && $0.y + $0.height <= bottom })
                     }
                 }
+            }
+        }
+    }
+
+    @Test func aPairWithoutCameraNeverReservesAnEmptyMiddleKey() {
+        for width in [220.0, 239, 240, 280] {
+            let pair = WorkbenchButtonGrid(count: 2, horizontal: false, thickness: width, reservesCamera: false)
+            #expect((58...60).contains(pair.frames[1].x - pair.frames[0].x))
+            for height in [124.0, 182, 240, 280] {
+                let rail = WorkbenchButtonGrid(count: 2, horizontal: false, thickness: 68,
+                    transposedLength: width, railViewportHeight: height, reservesCamera: false)
+                #expect((58...60).contains(rail.frames[1].y - rail.frames[0].y))
+                #expect(rail.frames[0].y + rail.frames[1].y + 56 == height)
             }
         }
     }

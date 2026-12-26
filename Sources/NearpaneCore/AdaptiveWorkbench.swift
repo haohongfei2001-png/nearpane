@@ -57,23 +57,29 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
 
     public init(count: Int, horizontal: Bool, thickness: Double, captureIndex: Int? = nil,
                 anchoredAtBottom: Bool = false, centeredVertically: Bool = false, transposedLength: Double? = nil,
-                railViewportHeight: Double? = nil) {
+                railViewportHeight: Double? = nil, reservesCamera: Bool = true) {
         let idle = max(0, count)
         let camera = captureIndex.flatMap { (0..<idle).contains($0) ? $0 : nil }
         // Recording never changes the grid. A fourth live key is possible
         // only when a fourth target already exists before camera takeover.
         let total = camera == nil ? idle : max(3, idle)
         if let length = transposedLength ?? (Self.isRail(horizontal: horizontal, thickness: thickness)
-            ? WorkbenchVisualPolicy.panelWidth : nil), length.isFinite, length > WorkbenchViewport.columnWidth {
-            let original = Self(count: idle, horizontal: false, thickness: length, captureIndex: camera)
-            width = original.height
+            ? WorkbenchVisualPolicy.panelWidth : nil), length.isFinite, length >= WorkbenchViewport.columnWidth {
+            // At the minimum axis width the selector itself is one scrolling
+            // lane. Share this geometry with drawing, hit testing and capture.
+            let singleLane = length == WorkbenchViewport.columnWidth
+            let original = Self(count: idle, horizontal: false,
+                                thickness: singleLane ? WorkbenchVisualPolicy.panelWidth : length,
+                                captureIndex: camera, reservesCamera: reservesCamera)
+            width = singleLane && total > 0 ? length : original.height
             captureSlot = original.captureSlot
             let visible = railViewportHeight ?? length
-            if let railViewportHeight, total > 0, original.width > railViewportHeight {
+            if total > 0, singleLane || (railViewportHeight != nil && original.width > visible) {
                 // In a short opening, align every lane to the same rows. A
                 // staggered 3+2 group otherwise leaves half a key on screen.
-                let reserveMiddle = total == 2 && length >= 188 && visible == 182
-                let rows = reserveMiddle ? 3 : DualSurfacePolicy.buttonBoardColumns(count: total, horizontal: false, thickness: length)
+                let reserveMiddle = reservesCamera && total == 2 && (singleLane ? visible >= 182 : visible == 182 && length >= 188)
+                let tracks = singleLane ? total : DualSurfacePolicy.buttonBoardColumns(count: total, horizontal: false, thickness: length)
+                let rows = reserveMiddle ? 3 : tracks
                 let step = Self.railStep(in: visible)
                 let extent = Double(rows - 1) * step + 56
                 height = max(visible, Double(rows) * step + 8)
@@ -82,7 +88,7 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
                     // If the middle slot will become the third capture mode,
                     // leave it free now. The cancel key must not move on press.
                     let position = reserveMiddle ? index * 2 : index % rows
-                    return SurfaceRect(x: key.y, y: inset + Double(position) * step, width: key.height, height: key.width)
+                    return SurfaceRect(x: singleLane ? 6 : key.y, y: inset + Double(position) * step, width: key.height, height: key.width)
                 }
             } else {
                 let offset = (visible - original.width) / 2
@@ -100,7 +106,7 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
         // reserve the centre for camera takeover instead.
         let pairLayout = !horizontal && idle == 2 && thickness.isFinite && thickness >= 188
         let tightPair = pairLayout && thickness >= 240
-        let widePair = pairLayout && !tightPair && camera == nil
+        let widePair = pairLayout && !tightPair && camera == nil && reservesCamera
         let tracks = widePair ? 3 : columns
         let pitch: Double
         if horizontal || tracks < 2 || !thickness.isFinite {

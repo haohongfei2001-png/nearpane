@@ -251,6 +251,48 @@ struct PanelResizeGripTests {
         #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
     }
 
+    @Test(arguments: [SurfaceEdge.left, .right])
+    func constrainedTwoLaneRailKeepsAllKeysAndTheReleasedWorkspaceWidth(_ edge: SurfaceEdge) async throws {
+        let (host, store, controller) = await fixture(edge)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        try #require(await host.setShowsDotShortcut(true))
+        try #require(await host.updateDisplaySettings(id: main.id) { $0.measures[.panelWidth] = Measure(240) })
+        let window = try #require(controller.window)
+        func fit(_ allowance: Double?) {
+            controller.ordinaryWindowThicknessLimit = allowance
+            controller.place(on: main, primary: main.id, content: .toolsOnly)
+        }
+        controller.domainSelection.closeDomain()
+        fit(100)
+        #expect(window.frame.width == 68)
+        try #require(await host.setSurfaceMinimized(true))
+        fit(nil)
+        let original = store.value
+        for allowance in [68.0, 100, 127, 128] {
+            fit(allowance)
+            #expect(window.frame.width == (allowance < 128 ? 68 : 128))
+        }
+        controller.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        fit(100)
+        #expect(window.frame.width == 68 && controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+        fit(nil)
+        #expect(window.frame.width == 376 && store.value == original)
+        fit(360)
+        #expect(window.frame.width == 360)
+        let drag = try gesture(window, edge)
+        try drag(.leftMouseDown, 0)
+        try drag(.leftMouseDragged, 20)
+        #expect(window.frame.width == 380 && store.value == original)
+        try drag(.leftMouseUp, 20)
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        fit(360)
+        #expect(window.frame.width == 360)
+        #expect(store.value.displays[main.id]?.measures[.panelWidth] == Measure(244))
+        fit(nil)
+        #expect(window.frame.width == 380)
+    }
+
     @Test(arguments: [SurfaceEdge.top, .bottom])
     func heightNegotiationKeepsButtonEntryAndRestoresSelectionAndRequestedSize(_ edge: SurfaceEdge) async throws {
         let (host, store, controller) = await fixture(edge)

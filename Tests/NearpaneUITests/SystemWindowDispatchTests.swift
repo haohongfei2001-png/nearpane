@@ -5,6 +5,35 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct SystemWindowDispatchTests {
+    @Test func unknownPreferenceAndSpaceChangeRetireReadsWithoutReleasingTheRail() async throws {
+        @MainActor final class InertDot: DotPanelLifecycle {
+            func hide() {}
+            func stop() {}
+        }
+        _ = NSApplication.shared
+        let host = HostSession(store: MemoryConfigurationStore())
+        let primary = EdgeWindowController(host: host)
+        let panels = DisplayPanels(host: host, primary: primary, readStagePreference: { true },
+                                   dotPanel: InertDot(), present: { _ in })
+        defer { panels.stop(); primary.close() }
+        let rail = [CGRect(x: 12, y: 200, width: 160, height: 80)]
+        panels.setNativeStageThumbnailFrames(rail)
+        // Retire these reads on the same main-actor turn, before either can
+        // consult WindowServer. A new Space can have identical display bounds.
+        let first = try #require(panels.pollNativeStageThumbnails(enabled: true))
+        panels.pollNativeStageThumbnails(enabled: nil)
+        #expect(first.isCancelled && primary.nativeStageThumbnailFrames == rail)
+        let second = try #require(panels.pollNativeStageThumbnails(enabled: true))
+        #expect(!second.isCancelled)
+        panels.nativeDesktopChanged()
+        #expect(second.isCancelled)
+        await first.value
+        await second.value
+        #expect(primary.nativeStageThumbnailFrames == rail)
+        panels.pollNativeStageThumbnails(enabled: false)
+        #expect(primary.nativeStageThumbnailFrames.isEmpty)
+    }
+
     @Test func suspendedOwnershipMonitorStopsRunLoopReadsAndResumesWithAFreshWitness() async throws {
         @MainActor final class InertDot: DotPanelLifecycle {
             func hide() {}

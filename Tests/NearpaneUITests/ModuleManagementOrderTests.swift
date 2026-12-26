@@ -33,6 +33,61 @@ import NearpaneCore
         }
     }
 
+    @Test func recoveryKeyKeepsActualButtonNumbersUntilDisabled() async throws {
+        let camera = BuiltinCatalog.screenshots, memo = BuiltinCatalog.memo, tasks = BuiltinCatalog.tasks
+        var config = HostConfiguration()
+        config.modules = [camera, memo, tasks].map { .init(id: $0, enabled: true) }
+        let store = MemoryConfigurationStore(config)
+        let host = HostSession(store: store, publicRelease: true, moduleMayStart: { $0 != camera })
+        await host.start()
+        defer { host.stop() }
+        let switches = ModuleSwitchCoordinator()
+        let page = ModuleManagementInventory(manifests: host.registry.manifests,
+            preferences: host.registry.preferences, missing: [camera])
+        #expect(page.buttons == [memo, tasks])
+        #expect(page.available.map(\.id) == [camera])
+        try #require(host.registry.states[camera] == .degraded)
+        let rows = page.enabled.map { manifest in
+            ModuleManagementRow(host: host, modules: nil, switches: switches, manifest: manifest,
+                enabled: true, movable: true, open: { _ in }, canOpen: { _ in false }, openHistory: nil)
+        }
+        #expect(rows.compactMap(\.buttonNumber) == [2, 3])
+        #expect(await host.moveModule(tasks, before: memo))
+        #expect(rows.compactMap(\.buttonNumber) == [3, 2])
+        await switches.setEnabled(camera, false, host: host, modules: nil)
+        #expect(host.hasSavedModuleState(camera, enabled: false))
+        #expect(rows.compactMap(\.buttonNumber) == [2, 1])
+        #expect(DualSurfacePolicy.buttons(host.registry.preferences).map(\.id) == [tasks, memo])
+    }
+
+    @Test func missingModuleOffersMatchRecoveryIntentAndBusyStates() throws {
+        for bundled in [true, false] {
+            for enabled in [true, false] {
+                for state: OfficialModuleInstallation in [.notInstalled, .failed("请重试")] {
+                    let offer = try #require(ModuleInstallOffer(state: state, enabled: enabled,
+                        bundled: bundled, needsApplication: false))
+                    #expect(offer.canDisable == enabled)
+                    #expect(!offer.needsApplication)
+                    if enabled {
+                        #expect(offer.title == (bundled ? "重新安装并启用" : "下载并启用"))
+                    } else if state == .notInstalled {
+                        #expect(offer.title == (bundled ? "安装" : "下载并安装"))
+                    } else {
+                        #expect(offer.title == (bundled ? "重新安装" : "重新下载"))
+                    }
+                    let replacement = try #require(ModuleInstallOffer(state: state, enabled: enabled,
+                        bundled: bundled, needsApplication: true))
+                    #expect(replacement.needsApplication && replacement.title == "获取完整应用")
+                    #expect(replacement.canDisable == enabled)
+                }
+                for state: OfficialModuleInstallation in [.verifying, .downloading, .installed(version: "1")] {
+                    #expect(ModuleInstallOffer(state: state, enabled: enabled,
+                        bundled: bundled, needsApplication: false) == nil)
+                }
+            }
+        }
+    }
+
     @Test func uninstallSkipsTheIntermediateOffSectionUntilRemovalOrFailure() {
         let camera = BuiltinCatalog.screenshots, memo = BuiltinCatalog.memo
         let ids = [camera, memo]

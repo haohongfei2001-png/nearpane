@@ -101,6 +101,7 @@ struct WorkbenchResizeGeometry {
     let band: CGRect
     let viewport: WorkbenchViewport
     let thickness: Double
+    let railInset: Double
 }
 
 /// The position refers to the original compact key stack. A larger editor
@@ -156,12 +157,11 @@ struct WorkbenchPlacement {
         // Keep normal controls readable. Below the existing temporary readable
         // workspace width, keep the real selector instead of clipping a board.
         let minimumWorkspaceWidth = 168.0
-        let needsSpaceRail = widthBudget.map { $0 < minimumWorkspaceWidth && source.activeID != nil } == true
+        let needsSpaceRail = widthBudget.map { $0 < minimumWorkspaceWidth } == true
         // Keep the selected tool available while it has a usable viewport.
         // At smaller heights the original selector is preferable to a clipped
         // editor, empty screenshot card or inaccessible playback controls.
         let minimumWorkspaceHeight = DisplaySettings.notebookHeightRange.lowerBound
-        let needsHeightRail = heightBudget.map { $0 < minimumWorkspaceHeight && source.activeID != nil } == true
         if !edge.isHorizontal, let requested = resizing?.thickness ?? widthBudget {
             let width = resizing == nil ? min(full.width, max(WorkbenchViewport.columnWidth, requested)) : max(1, requested)
             if edge == .right { strip.origin.x = strip.maxX - width }
@@ -182,18 +182,22 @@ struct WorkbenchPlacement {
         // thickness separate, including when a workspace is open for resizing.
         let stripHeight = strip.height
         if edge.isHorizontal, source.selection.prefersColumn {
-            let keys = WorkbenchButtonGrid.railLength(available: safe.height,
-                manual: settings.measures[.panelHeight] == nil ? nil : stripHeight)
             let available = (edge == .top ? strip.maxY - visible.minY : visible.maxY - strip.minY)
                 - DesktopWorkArea.avoidanceClearance - PanelSizeMetrics.minimumSide
-            let height = min(keys, available, heightBudget ?? available)
+            // Obstacles and tool eligibility must use the same whole-key
+            // height as the rendered boards, not the unsnapped allowance.
+            let allowance = max(WorkbenchViewport.columnWidth, heightBudget ?? available)
+            let height = WorkbenchButtonGrid.railLength(available: min(safe.height, available, allowance),
+                manual: settings.measures[.panelHeight] == nil ? nil : stripHeight)
             if edge == .top { strip.origin.y = strip.maxY - height }
             strip.size.height = height
         }
         var band: CGRect
         var constraintMessage: String?
         var ordinaryConstraintMessage: String?
-        var workspaceSuppressed = resizing?.viewport.workspaceSuppressed ?? (needsSpaceRail || needsHeightRail)
+        let needsHeightRail = edge.isHorizontal && strip.height < minimumWorkspaceHeight
+        var workspaceSuppressed = resizing?.viewport.workspaceSuppressed
+            ?? (source.activeID != nil && (needsSpaceRail || needsHeightRail))
         var needsAnchoredColumn = false
         if let resizing {
             band = edge.isHorizontal
@@ -221,7 +225,15 @@ struct WorkbenchPlacement {
         let range = settings.panelExtentRange(for: edge.isHorizontal ? .panelHeight : .panelWidth, on: screen, edge: edge)
         var maximumThickness = range.upperBound
         let rotatedLength = resizing?.viewport.selectorLength ?? WorkbenchVisualPolicy.width(in: safe.width, settings: settings)
-        let railWidth = WorkbenchButtonGrid(count: source.visibleButtonCount, horizontal: false, thickness: rotatedLength).height
+        // A 3+2 selector occupies 128 pt. If even the selector cannot fit,
+        // page all its keys in one lane without changing the saved width.
+        let keyCount = source.visibleButtonCount
+        let normalWidth = WorkbenchButtonGrid(count: keyCount, horizontal: false, thickness: rotatedLength).height
+        let coverWidth = source.selection.overflowExpanded
+            ? WorkbenchButtonGrid(count: source.preferences.count + 1, horizontal: false, thickness: rotatedLength).height : 0
+        let railBudget = max(WorkbenchViewport.columnWidth, widthBudget ?? safe.width)
+        let singleLane = column && railBudget < max(normalWidth, coverWidth)
+        let railWidth = singleLane ? WorkbenchViewport.columnWidth : normalWidth
         let railInset = railWidth + DualSurfacePolicy.boardGap
         if column {
             // The expanded column includes both the workspace and selector.
@@ -309,7 +321,8 @@ struct WorkbenchPlacement {
             guard height >= WorkbenchViewport.columnWidth else { return nil }
             let changedTracks = WorkbenchButtonGrid(count: source.visibleButtonCount, horizontal: false,
                                                      thickness: width).height != railWidth
-            let axis = resizing != nil && !changedTracks ? width : rotatedLength
+            let axis = singleLane ? WorkbenchViewport.columnWidth
+                : (resizing != nil && !changedTracks ? width : rotatedLength)
             // Feed a stable capacity into the observable surface. Distinct
             // thumbnail gaps within one step must not relayout live text.
             let capacity = WorkbenchButtonGrid.railLength(available: min(safe.height, height),
@@ -322,7 +335,7 @@ struct WorkbenchPlacement {
                              fittedHorizontalHeight: edge.isHorizontal ? stripHeight : nil)
         }
         if let widthBudget {
-            let preferred = column ? (source.activeID == nil ? WorkbenchViewport.columnWidth
+            let preferred = column ? (source.activeID == nil ? normalWidth
                 : WorkbenchVisualPolicy.width(in: safe.width, settings: settings) + railInset) : full.width
             if widthBudget < WorkbenchViewport.columnWidth {
                 ordinaryConstraintMessage = "当前应用所需宽度与按钮板无法同时容纳。已保留按钮，可在此调整停靠边缘或关闭窗口避让；原有宽度与资料均已保留。"
@@ -335,7 +348,7 @@ struct WorkbenchPlacement {
         if let heightBudget {
             if heightBudget < WorkbenchViewport.columnWidth {
                 ordinaryConstraintMessage = "当前应用所需高度与按钮板无法同时容纳。已保留按钮，可调整停靠边缘或关闭窗口避让；原有尺寸与资料均已保留。"
-            } else if full.height > heightBudget {
+            } else if workspaceSuppressed || full.height > heightBudget {
                 ordinaryConstraintMessage = workspaceSuppressed
                     ? "当前应用需要更多高度，呈现板已暂时收起并保留按钮。空间恢复后会自动还原。"
                     : "当前应用需要更多高度，侧栏已暂时降低高度。空间恢复后会自动恢复保存的尺寸。"
@@ -345,7 +358,8 @@ struct WorkbenchPlacement {
         let initialThickness = edge.isHorizontal ? resizing?.viewport.height : resizing?.viewport.width
         let minimumThickness = min(range.lowerBound, initialThickness ?? visibleThickness, maximumThickness)
         resizeRange = minimumThickness...maximumThickness
-        resizeGeometry = .init(band: band, viewport: viewport, thickness: visibleThickness)
+        resizeGeometry = .init(band: band, viewport: viewport, thickness: visibleThickness,
+                               railInset: column && !edge.isHorizontal ? railInset : 0)
         layout = source.measure(in: viewport, settings: settings, edge: edge).0
         guard layout.buttonBoard != nil || layout.activeModuleID == BuiltinCatalog.lyrics else { return nil }
         let messages = [ordinaryConstraintMessage, constraintMessage].compactMap { $0 }

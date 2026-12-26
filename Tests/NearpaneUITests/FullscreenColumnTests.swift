@@ -219,6 +219,65 @@ struct FullscreenColumnTests {
         #expect(!old.enabled && old.verticalFraction == nil)
     }
 
+    @Test func dockReflowKeepsExpandedContentButRejectsAnOldDesktopReturn() async throws {
+        let app = NSApplication.shared
+        let screen = try #require(SystemScreens.geometry().first)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root.appendingPathComponent("Nearpane"), testSession: root)
+        var config = HostConfiguration()
+        config.modules = BuiltinCatalog.productManifests.map {
+            .init(id: $0.id, enabled: [BuiltinCatalog.memo, BuiltinCatalog.tasks].contains($0.id))
+        }
+        let host = modules.makeHost(store: MemoryConfigurationStore(config))
+        await host.start()
+        let view = FullscreenPresentation(host: host, domains: modules)
+        defer { view.hide(); host.stop() }
+        let session = UUID(), start = ProcessInfo.processInfo.systemUptime
+        let window = ManagedWindowID(pid: getpid(), launch: 1, number: 7, element: UUID())
+        var events = [String]()
+        view.management = { _, event, _ in events.append(event) }
+        view.updateTopology([screen], uptime: start)
+        let native = FullscreenDisplaySample(session: session, revision: 1, validUntil: start + 12,
+            observation: .native(window: window), beganUptime: start)
+        try #require(view.sample(screen: screen, override: native, now: Date(), uptime: start))
+        // Exercise the real panel without drawing over the desktop or accepting input.
+        let prior = Set(app.windows.map { ObjectIdentifier($0) })
+        view.present(on: screen, allowed: true, concealedForCapture: true)
+        let panel = try #require(app.windows.compactMap { $0 as? ToolPanel }.first {
+            !prior.contains(ObjectIdentifier($0))
+        })
+        let rootView = try #require(panel.contentView)
+        let collapsedWidth = panel.frame.width
+        try #require(view.toggleMinimization())
+        view.present(on: screen, allowed: true, concealedForCapture: true)
+        let expandedWidth = panel.frame.width
+        try #require(expandedWidth > collapsedWidth)
+
+        var usable = screen.visibleFrame
+        usable.x += 32
+        usable.width -= 64
+        let inset = ScreenGeometry(id: screen.id, frame: screen.frame, visibleFrame: usable,
+            rotationDegrees: screen.rotationDegrees, backingScale: screen.backingScale)
+        let stale = FullscreenDisplaySample(session: session, revision: 2, validUntil: start + 12,
+            observation: .ordinary(workspace: nil), beganUptime: start)
+        for (index, area) in [inset, screen, inset, screen].enumerated() {
+            let tick = start + Double(index + 1)
+            view.updateTopology([area], uptime: tick)
+            #expect(view.isVisible && !view.isCollapsed && panel.contentView === rootView)
+            #expect(view.sample(screen: area, override: stale, now: Date(), uptime: tick))
+            view.present(on: area, allowed: true, concealedForCapture: true)
+            #expect(panel.isVisible && panel.alphaValue == 0 && panel.ignoresMouseEvents)
+            #expect(panel.contentView === rootView && panel.frame.width == expandedWidth)
+            #expect(panel.frame.minX >= area.visibleFrame.x && panel.frame.maxX <= area.visibleFrame.x + area.visibleFrame.width)
+        }
+        #expect(events == ["hold", "unknown"])
+        view.updateTopology([], uptime: start + 5)
+        #expect(!view.isVisible && !panel.isVisible && panel.contentView == nil)
+        host.stop()
+        await modules.finishStopping()
+    }
+
     /// A nonactivating panel mounted on a real screen, using isolated modules.
     /// This exercises the production presenter without changing another app's
     /// fullscreen Space, desktop reservations, settings or first responder.
@@ -279,6 +338,15 @@ struct FullscreenColumnTests {
             #expect(panel.frame.width == 316 && controller.domainSelection.activeModuleID == tool.moduleID)
             #expect(panel.contentView === container && controller.window === panel && !panel.isKeyWindow)
         }
+        // Reflow retires the old hit geometry without letting automatic
+        // toolbar avoidance override the position the user just chose.
+        var usable = screen.visibleFrame
+        usable.y += 32
+        usable.height -= 32
+        let inset = ScreenGeometry(id: screen.id, frame: screen.frame, visibleFrame: usable,
+            rotationDegrees: screen.rotationDegrees, backingScale: screen.backingScale)
+        controller.show(on: inset, expanded: .notes, presentationID: session, open: { _ in }, close: {})
+        #expect(!controller.permitsAutomaticPlacement && panel.contentView === container)
         show(nil)
         #expect(panel.frame == moved && modules.selectedDomainID == nil)
         controller.hide()

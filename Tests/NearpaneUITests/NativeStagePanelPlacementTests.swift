@@ -7,6 +7,44 @@ import Testing
 /// This does not claim that the operating system moved its Stage Manager UI.
 @MainActor @Suite(.serialized)
 struct NativeStagePanelPlacementTests {
+    @Test func magnifyingThumbnailsDoNotResizeOrRemountTheExpandedPanel() async throws {
+        _ = NSApplication.shared
+        let (host, store) = await makeHost(edge: .right, minimized: true)
+        let controller = EdgeWindowController(host: host)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        let screen = fixtureScreen
+        func place() { controller.place(on: screen, primary: screen.id, content: .toolsOnly) }
+        place()
+        controller.domainSelection.selectManually(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        place()
+        let initial = try #require(controller.requestedFrame)
+        let saved = store.value
+        var observation = StageManagerThumbnailObservation()
+        let thumb = CGRect(x: visibleFrame.maxX - 138, y: initial.maxY - 272, width: 112, height: 112)
+        func update(_ frames: [CGRect]) {
+            controller.nativeStageThumbnailFrames = observation.placementFrames(frames, on: [visibleFrame])
+            place()
+        }
+        update([thumb])
+        let settled = try #require(controller.requestedFrame)
+        let window = try #require(controller.window)
+        let content = try #require(window.contentView)
+        let native = window.frame
+        try #require(settled.height < initial.height && settled.width > WorkbenchViewport.columnWidth)
+        for step in 0..<64 {
+            let delta = CGFloat(abs(15 - (step % 31)))
+            let hover = thumb.insetBy(dx: -delta, dy: -delta)
+            update(step == 32 ? [] : [hover])
+            #expect(controller.requestedFrame == settled && window.frame == native)
+            #expect(window.contentView === content && !settled.intersects(hover))
+        }
+        update([])
+        #expect(controller.requestedFrame == settled)
+        update([])
+        #expect(controller.requestedFrame == initial)
+        #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo && store.value == saved)
+    }
+
     @Test func aBlockedWorkspaceKeepsTheSelectorAndRestoresTheSelectedDomainWithoutSavingGeometry() async throws {
         _ = NSApplication.shared
         let (host, store) = await makeHost(edge: .right)

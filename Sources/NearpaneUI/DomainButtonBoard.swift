@@ -136,7 +136,8 @@ private struct DomainButtons: View {
                 captureIndex: showsModes ? manifests.firstIndex { $0.id == BuiltinCatalog.screenshots } : nil,
                 anchoredAtBottom: keyAlignment == .bottom, centeredVertically: keyAlignment == .center,
                 transposedLength: transposedLength,
-                railViewportHeight: transposedLength == nil ? nil : bounds.size.height)
+                railViewportHeight: transposedLength == nil ? nil : bounds.size.height,
+                reservesCamera: manifests.contains { $0.id == BuiltinCatalog.screenshots })
             let inset = transposedLength == nil ? 0 : grid.scrollInset(in: bounds.size.height)
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {

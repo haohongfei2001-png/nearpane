@@ -217,9 +217,12 @@ struct ExcludedSidebarPresentation {
         if let previous = topology {
             for screen in screens where previous[screen.id] != screen {
                 changedAt[screen.id] = uptime
-                transitions[screen.id]?.invalidatePresentation()
+                let sameDisplay = previous[screen.id]?.sharesFullscreenDisplay(with: screen) == true
+                // Even a work-area change requires fresh window evidence. Only a
+                // display change retires the user's tool and its mounted editor.
+                if !sameDisplay { transitions[screen.id]?.invalidatePresentation() }
                 revokeManagementWitness(on: screen.id)
-                if visibleOn == screen.id { hide() }
+                if !sameDisplay && visibleOn == screen.id { hide() }
             }
         }
         topology = current
