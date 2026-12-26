@@ -560,14 +560,16 @@ private struct VoiceArchiveBrowser: View {
                                     }
                                 }
                                 .id(item.id)
-                                .anchorPreference(key: VoiceRowBounds.self, value: .bounds) { [item.id: $0] }
+                                .transformAnchorPreference(key: VoiceRowBounds.self, value: .bounds) {
+                                    $0.anchors[item.id] = $1
+                                }
                             }
                         }
                         .backgroundPreferenceValue(VoiceRowBounds.self) { rows in
                             GeometryReader { geometry in
                                 VoiceListPosition(module: module, query: page.query, pinnedOnly: page.pinnedOnly,
-                                    sourceWindow: page.window,
-                                    frames: rows.count == page.rows.count ? rows.mapValues { geometry[$0] } : [:]) { older in
+                                    sourceWindow: page.window, initial: rows.initial,
+                                    frames: rows.anchors.count == page.rows.count ? rows.anchors.mapValues { geometry[$0] } : [:]) { older in
                                         guard let source = self.page, locateBackwards == nil else { return }
                                         module.archiveLocation.extend(source, older: older)
                                     }
@@ -795,23 +797,19 @@ private struct VoiceParagraphRow: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onChange(of: item.paragraph.isPinned) { confirmedPin = nil }
+        .preference(key: VoiceRowBounds.self, value: .init(initial: hit.flatMap {
+            $0.initial ? VoiceInitialMatch(buffer: buffer, range: $0.range) : nil
+        }))
         .task(id: hit) {
-            guard let hit else { return }
+            guard let hit, !hit.initial else { return }
             await Task.yield()
             guard !Task.isCancelled, let view = buffer.editor, view.window != nil,
                   module.focusedArchiveEditor == nil, !view.hasMarkedText(),
                   NSMaxRange(hit.range) <= view.string.utf16.count,
                   VoiceArchiveTextSearch.searchable((view.string as NSString).substring(with: hit.range))
                     .compare(query, options: VoiceArchiveTextSearch.options) == .orderedSame else { return }
-            // Only the row chooses a scroll target. Highlighting a query in
-            // NSTextView must not enqueue a second, competing scroll.
-            if hit.initial {
-                guard module.archiveLocation.anchor == nil else { return }
-                view.revealArchiveMatch(hit.range, fromTop: true)
-            } else {
-                view.revealArchiveMatch(hit.range)
-                view.showFindIndicator(for: hit.range)
-            }
+            view.revealArchiveMatch(hit.range)
+            view.showFindIndicator(for: hit.range)
         }
         .alert("收藏状态未能更新，请重试。", isPresented: $pinFailed) { Button("好") {} }
         .task(id: copyNotice) {
@@ -902,10 +900,21 @@ private struct VoiceParagraphRow: View {
 // The clip can emit partial visibility lists before SwiftUI has resolved
 // all the variable-height rows. Read one complete layout in document space
 // instead. The bookmark identifies the paragraph and the distance into it.
+private struct VoiceInitialMatch {
+    let buffer: VoiceArchiveBuffer
+    let range: NSRange
+}
+
 private struct VoiceRowBounds: PreferenceKey {
-    static var defaultValue: [Int64: Anchor<CGRect>] { [:] }
-    static func reduce(value: inout [Int64: Anchor<CGRect>], nextValue: () -> [Int64: Anchor<CGRect>]) {
-        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    struct Value {
+        var anchors: [Int64: Anchor<CGRect>] = [:]
+        var initial: VoiceInitialMatch?
+    }
+    static var defaultValue: Value { .init() }
+    static func reduce(value: inout Value, nextValue: () -> Value) {
+        let next = nextValue()
+        value.anchors.merge(next.anchors, uniquingKeysWith: { _, new in new })
+        if let initial = next.initial { value.initial = initial }
     }
 }
 
@@ -914,6 +923,7 @@ private struct VoiceListPosition: NSViewRepresentable {
     let query: String
     let pinnedOnly: Bool
     let sourceWindow: TimelineWindow
+    let initial: VoiceInitialMatch?
     let frames: [Int64: CGRect]
     let extend: (Bool) -> Void
 
@@ -921,6 +931,10 @@ private struct VoiceListPosition: NSViewRepresentable {
     func updateNSView(_ reader: Reader, context: Context) {
         reader.module = module
         reader.extend = extend
+        if reader.query != query || reader.pinnedOnly != pinnedOnly {
+            reader.didPositionQuery = false
+        }
+        reader.initial = initial
         if reader.query != query || reader.pinnedOnly != pinnedOnly ||
             reader.sourceWindow != sourceWindow || reader.frames != frames {
             reader.query = query
@@ -936,6 +950,8 @@ private struct VoiceListPosition: NSViewRepresentable {
         var query = ""
         var pinnedOnly = false
         var sourceWindow: TimelineWindow = .latest
+        var initial: VoiceInitialMatch?
+        var didPositionQuery = false
         var extend: ((Bool) -> Void)?
         private var lastY: CGFloat = 0
         private var end: CGFloat = 0
@@ -1022,24 +1038,34 @@ private struct VoiceListPosition: NSViewRepresentable {
                   end > 0,
                   document.bounds.height >= end - 1 else { return }
             if !restored {
+                // Decide the first search position in the same completed layout
+                // as bookmark restoration. A later frame callback must never
+                // reset a freshly revealed match to the document origin.
+                let maximum = max(0, document.bounds.height - clip.bounds.height)
+                var y: CGFloat = 0
                 if let id = module.archiveLocation.anchor {
                     guard let row = frames[id], row.height > 0 else { return }
+                    let relative = min(module.archiveLocation.inset, max(0, row.height - 1))
+                    y = min(maximum, row.minY + relative)
+                } else if !didPositionQuery, let initial, module.focusedArchiveEditor == nil {
+                    guard let field = initial.buffer.editor, field.window === window,
+                          field.enclosingScrollView === scroll, !field.bounds.isEmpty else { return }
+                    if let rect = field.archiveMatchBounds(initial.range, in: document),
+                       rect.maxY > clip.bounds.height,
+                       VoiceArchiveTextSearch.searchable((field.string as NSString).substring(with: initial.range))
+                        .compare(query, options: VoiceArchiveTextSearch.options) == .orderedSame {
+                        let padding = min(8, max(0, clip.bounds.height - rect.height) / 2)
+                        y = min(maximum, max(0, rect.minY - padding), rect.maxY - clip.bounds.height + padding)
+                    }
+                }
+                if scroll.documentVisibleRect.minY != y {
                     restoring = true
                     defer { restoring = false }
-                    let relative = min(module.archiveLocation.inset, max(0, row.height - 1))
-                    let maximum = max(0, document.bounds.height - clip.bounds.height)
-                    let y = min(maximum, row.minY + relative)
                     clip.scroll(to: CGPoint(x: clip.bounds.minX, y: y))
                     scroll.reflectScrolledClipView(clip)
                     guard abs(scroll.documentVisibleRect.minY - y) <= 1 else { return }
-                } else if scroll.documentVisibleRect.minY != 0 {
-                    // A newly mounted clip can inherit a nonzero origin while
-                    // SwiftUI measures its rows. Never turn it into a bookmark.
-                    restoring = true
-                    defer { restoring = false }
-                    clip.scroll(to: CGPoint(x: clip.bounds.minX, y: 0))
-                    scroll.reflectScrolledClipView(clip)
                 }
+                didPositionQuery = true
                 restored = true
             }
             let y = max(0, scroll.documentVisibleRect.minY)

@@ -590,13 +590,17 @@ struct SidebarVisualV2RenderTests {
         let range = (field.string as NSString).range(of: term)
         try #require(range.location != NSNotFound)
         let scroll = try #require(field.enclosingScrollView)
-        // The first hit is deep in a long paragraph. Reveal it without
-        // changing focus, then repeat the request while it is already visible.
+        // The first hit is deep in a long paragraph. Let the list reveal it
+        // during initial layout, without a test-driven scroll or change of focus.
         for _ in 0..<50 where scroll.documentVisibleRect.minY <= 0 {
             try await Task.sleep(for: .milliseconds(20))
         }
         let reached = scroll.documentVisibleRect.minY
         #expect(reached > 0)
+        #expect(panel.firstResponder !== field && module.focusedArchiveEditor == nil)
+        #expect(module.archiveLocation.anchor == paragraph.id)
+        host.layoutSubtreeIfNeeded()
+        #expect(scroll.documentVisibleRect.minY == reached)
         let manager = try #require(field.layoutManager)
         let container = try #require(field.textContainer)
         let glyphs = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)

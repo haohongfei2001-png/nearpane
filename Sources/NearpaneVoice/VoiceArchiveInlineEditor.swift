@@ -445,30 +445,21 @@ final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
     /// NSTextView adds its own context margin when asked to scroll even a
     /// visible match. In a short row that can move the whole outer archive.
     /// Compare glyphs in the document's coordinates before requesting motion.
-    func revealArchiveMatch(_ range: NSRange, fromTop: Bool = false) {
+    func archiveMatchBounds(_ range: NSRange, in document: NSView) -> CGRect? {
         guard range.location != NSNotFound, range.length > 0,
-              NSMaxRange(range) <= string.utf16.count, !hasMarkedText() else { return }
-        if let manager = layoutManager, let container = textContainer,
-           let scroll = enclosingScrollView, let document = scroll.documentView {
-            let glyphs = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
-            let origin = textContainerOrigin
-            let rect = manager.boundingRect(forGlyphRange: glyphs, in: container)
-                .offsetBy(dx: origin.x, dy: origin.y)
-            let target = convert(rect, to: document)
-            let visible = scroll.documentVisibleRect
-            if !target.isEmpty {
-                // New, unbookmarked results start at the document origin
-                // when the entire match fits in the first viewport.
-                if fromTop && target.minY >= 0 && target.maxY <= visible.height {
-                    if visible.minY != 0 {
-                        scroll.contentView.scroll(to: CGPoint(x: visible.minX, y: 0))
-                        scroll.reflectScrolledClipView(scroll.contentView)
-                    }
-                    return
-                }
-                if visible.contains(target) { return }
-            }
-        }
+              NSMaxRange(range) <= string.utf16.count, !hasMarkedText(),
+              let manager = layoutManager, let container = textContainer else { return nil }
+        let glyphs = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+        let origin = textContainerOrigin
+        let rect = manager.boundingRect(forGlyphRange: glyphs, in: container)
+            .offsetBy(dx: origin.x, dy: origin.y)
+        return rect.isEmpty ? nil : convert(rect, to: document)
+    }
+
+    func revealArchiveMatch(_ range: NSRange) {
+        guard let scroll = enclosingScrollView, let document = scroll.documentView,
+              let target = archiveMatchBounds(range, in: document),
+              !scroll.documentVisibleRect.contains(target) else { return }
         scrollRangeToVisible(range)
     }
 
