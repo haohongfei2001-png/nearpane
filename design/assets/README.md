@@ -29,6 +29,20 @@
 
 初次校准已阅读上列三张图册；后续只有新的实际对照能补充可复用判断时，才在这里链接原证据及值得继承的关系。每个具体问题仍用本轮 PR/问题记录，不积累孤立截图、不覆盖更好的历史证据、不提交个人或未经授权的数据。
 
+## 外部卓越设计参考
+
+选取与 Nearpane 的桌面原生性、高频使用、信息表达和专业精修直接相关的一手资料；这些不是外观授权或新规范。依据本次任务实际对照，优先学习处理原理，再用独立设计体现自己的产品语言。
+
+| 参考资料 | 应学习的处理和用于 Nearpane 的判断 |
+| --- | --- |
+| Apple HIG：[Design principles](https://developer.apple.com/design/human-interface-guidelines/design-principles/)、[Designing for macOS](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos/) | 简洁不等同于极简；从人的需要出发，设计细节精致，对系统习惯、并行窗口、真实输入方式及辅助功能有充分理解。保持 macOS 自然性，同时让核心操作直接可达。 |
+| Apple HIG：[Layout](https://developer.apple.com/design/human-interface-guidelines/layout)、[Typography](https://developer.apple.com/design/human-interface-guidelines/typography)、[Motion](https://developer.apple.com/design/human-interface-guidelines/motion)、[Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) | 根据重要性组织内容，兼顾阅读性、不同显示条件、用户偏好；动效解释状态与反馈，不为装饰而动。用于校准实物的层次、尺寸、观感和操作可及性，不能用通用指南覆盖产品已经确认的参数。 |
+| Linear：[2024 UI 重构](https://linear.app/now/how-we-redesigned-the-linear-ui)、[2026 精修复盘](https://linear.app/now/behind-the-latest-design-refresh) | 比较多个真实界面状态来选择方向、调整光学对齐和信息密度；次级导航不夺走用户工作的重点，分隔和层次表达关系而不是堆线。同样关注长期积累的微小不一致，用真实实现前后对照迭代。从这种处理方法学习，不复制 Linear 的 SaaS 导航或界面样式。 |
+| Things：[Mac Quick Entry](https://culturedcode.com/things/support/articles/2249437/)、[Features](https://culturedcode.com/things/features/) | 原任务不被打断，捕捉内容并立即返回；信息集中、必要的补充操作随手可达，动作状态有连续反馈。对 Nearpane 尤其有价值的是降低工作迁移成本，而不是照搬快捷键主导的入口或待办界面。 |
+| Raycast：[A fresh look and feel](https://www.raycast.com/blog/a-fresh-look-and-feel)、[Native UI component guidance](https://developers.raycast.com/api-reference/user-interface) | 高频工具可根据真实任务收紧呈现，在保留核心行为时做减法；选择适合内容的列表、网格、详情或录入表面，共享原生控件，先呈现有效内容而不让等待占据界面。Nearpane 保持自己的直接鼠标入口、双板结构和无中转工作方式，不复刻启动器。 |
+
+这些资料仅用于建立有依据的审美参照，未将第三方界面、图像或品牌导入 Nearpane。原始产品文章和文档会演进，遇到新任务可针对具体问题重新校准；不为凑参考数量维护大而全的外部图库。
+
 ## 既有实现与安装包的对应关系（历史来源记录）
 
 以下记录解释旧资产的实现与打包来源，不将旧设计重新列为当前品牌权威，也不表示新蓝色方案已完成安装包集成。
