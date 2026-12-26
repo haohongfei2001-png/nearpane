@@ -274,7 +274,7 @@ struct NotebookLibraryView: View {
                     .accessibilityIdentifier("notebook-search-no-match")
             } else {
                 searchControls(prefix: "notebook", index: selectedMatchIndex, count: matchingRanges.count) {
-                    _ = selectSearchMatch(step: $0)
+                    selectSearchMatch(step: $0)
                 }
             }
         }
@@ -366,7 +366,7 @@ struct NotebookLibraryView: View {
     }
 
     private func searchControls(prefix: String, index: Int, count: Int,
-                                move: @escaping (Int) -> Void) -> some View {
+                                move: @escaping (Int) -> Bool) -> some View {
         HStack(spacing: 12) {
             Text("\(index + 1) / \(count)")
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
@@ -511,7 +511,10 @@ struct NotebookLibraryView: View {
                 Spacer(minLength: 0)
                 if active != nil && filteredAdditionID == nil && notebook.issue == nil {
                     searchControls(prefix: "tasks", index: min(selectedMatchIndex, results.hits.count - 1),
-                                   count: results.hits.count) { selectTaskMatch(results, step: $0) }
+                                   count: results.hits.count) {
+                        selectTaskMatch(results, step: $0)
+                        return true
+                    }
                 }
                 if let id = filteredAdditionID, let task = notebook.record(id),
                    !matchesTaskFilter(task), notebook.issue == nil {

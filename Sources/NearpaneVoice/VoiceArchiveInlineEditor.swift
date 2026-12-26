@@ -426,7 +426,7 @@ final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
         guard !search.isEmpty else { return }
         var firstHit: NSRange?
         while remaining.length > 0 {
-            let hit = source.range(of: search, options: .caseInsensitive, range: remaining)
+            let hit = source.range(of: search, options: [.caseInsensitive, .widthInsensitive], range: remaining)
             guard hit.location != NSNotFound, hit.length > 0 else { break }
             if firstHit == nil { firstHit = hit }
             manager.addTemporaryAttribute(.backgroundColor, value: NSColor.findHighlightColor.withAlphaComponent(0.45),
