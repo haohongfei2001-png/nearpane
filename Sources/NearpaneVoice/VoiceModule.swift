@@ -249,13 +249,23 @@ public final class VoiceModule: HostModule {
     // Only failed autosaves live here. The serial writer is the sole owner of
     // settlement, so a later edit can clear only its own recording's failure.
     private var failedDrafts: [UUID: String] = [:]
-    public var pendingDraftCopy: String? {
-        guard !failedDrafts.isEmpty else { return nil }
-        return failedDrafts.sorted { $0.key.uuidString < $1.key.uuidString }
-            .map(\.value).joined(separator: "\n\n")
+    // Archive corrections and independent recording drafts have different lifetimes.
+    // A filtered-out paragraph still owns its unsaved text until its write succeeds.
+    var failedArchiveEdits: [VoiceArchiveBuffer] {
+        archiveWrites.values.filter { $0.failure != nil }.sorted { $0.id > $1.id }
     }
-    var draftSaveIssue: String? {
-        failedDrafts.isEmpty ? nil : "语音草稿未保存。请恢复写入后重试。"
+
+    public var pendingDraftCopy: String? {
+        var drafts = failedDrafts.sorted { $0.key.uuidString < $1.key.uuidString }.map(\.value)
+        for edit in failedArchiveEdits {
+            drafts.append(edit.text.isEmpty ? "（语音段落 \(edit.id) 的正文已清空，尚未保存）" : edit.text)
+        }
+        return drafts.isEmpty ? nil : drafts.joined(separator: "\n\n")
+    }
+
+    public var draftSaveIssue: String? {
+        if !failedArchiveEdits.isEmpty { return "语音仓库有未保存的修改，请回到仓库核对或重试。" }
+        return failedDrafts.isEmpty ? nil : "语音草稿未保存。请恢复写入后重试。"
     }
     @ObservationIgnored private var revisionObserver: NSObjectProtocol?
     @ObservationIgnored private var notifiedRefresh: Task<Void, Never>?
@@ -283,10 +293,11 @@ public final class VoiceModule: HostModule {
         publishedRefresh = refreshID
     }
 
-    func togglePin(_ id: Int64) async throws {
-        _ = try await withArchiveRead { store in try await store.toggleParagraphPinned(paragraphID: id) }
+    @discardableResult func togglePin(_ id: Int64) async throws -> Bool {
+        let pinned = try await withArchiveRead { store in try await store.toggleParagraphPinned(paragraphID: id) }
         archiveRevision += 1
         await refresh()
+        return pinned
     }
 
     func removeAudioOnly(_ id: UUID) async throws {
@@ -476,7 +487,7 @@ public final class VoiceModule: HostModule {
 
     // A pending paragraph belongs to its profile even if the browser is
     // dismissed or the module retires while an asynchronous lease is opening.
-    @ObservationIgnored var archiveWrites = [Int64: VoiceArchiveBuffer]()
+    var archiveWrites = [Int64: VoiceArchiveBuffer]()
     @ObservationIgnored weak var focusedArchiveEditor: VoiceArchiveTextView?
     func archiveEditDidCommit() {
         if active { didPublish(generation) }
@@ -658,7 +669,7 @@ public final class VoiceModule: HostModule {
             // Keep the old store open across all awaits until that reader has left.
             if panelReads != 0 { await withCheckedContinuation { waitingForPanelReads = $0 } }
             if let oldStore {
-                for paragraph in pendingParagraphs {
+                for paragraph in pendingParagraphs where paragraph.conflicts.isEmpty {
                     do { try paragraph.commit(to: oldStore, module: self) }
                     catch { paragraph.retain(error) }
                 }
@@ -1270,7 +1281,7 @@ public final class VoiceModule: HostModule {
             await retry.value
         }
         await drainEdits()
-        return failedDrafts.isEmpty
+        return failedDrafts.isEmpty && archiveWrites.isEmpty && focusedArchiveEditor?.hasMarkedText() != true
     }
 
     /// Every admitted edit participates in both user ordering and the store-close barrier.
