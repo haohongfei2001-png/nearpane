@@ -9,6 +9,7 @@ struct VoiceArchiveRow: Identifiable {
     let paragraph: TimelineParagraph
     let preview: String
     let matchedHistoricalText: Bool
+    let matchPosition: Int64?
     var id: Int64 { paragraph.id }
 
     // A recording keeps its original civil day and timezone when the Mac travels.
@@ -77,11 +78,13 @@ struct VoiceArchiveLocation: Equatable {
     }
 
     mutating func select(_ id: Int64, in page: VoiceArchivePage) {
-        guard page.rows.contains(where: { $0.id == id }), selectedID != id else { return }
+        guard let row = page.rows.first(where: { $0.id == id }), selectedID != id else { return }
         // Pin this page while reading. Incoming paragraphs cannot evict its last row.
         if let newest = page.rows.first { window = .ending(at: newest.id) }
         selectedID = id
-        detail = .starting(at: 0)
+        // Use the actual timeline key, never a page index or a row offset.
+        // Later background revisions must not move a reader who has paged away.
+        detail = .starting(at: row.matchPosition ?? 0)
     }
 
     mutating func leaveDetail() {
@@ -123,7 +126,7 @@ extension VoiceModule {
                 try Task.checkCancellation()
                 let preview = try await Self.archivePreview(paragraph, query: query, store: store)
                 rows.append(.init(paragraph: paragraph, preview: preview.text,
-                                  matchedHistoricalText: preview.historicalOnly))
+                                  matchedHistoricalText: preview.historicalOnly, matchPosition: preview.position))
             }
             return VoiceArchivePage(rows: rows, hasOlder: page.hasOlder, hasNewer: page.hasNewer, query: query)
         }
@@ -134,7 +137,7 @@ extension VoiceModule {
     /// match when possible, not an unrelated first recording or an old draft.
     /// Page only the selected paragraph, and stop as soon as its preview is known.
     private static func archivePreview(_ paragraph: TimelineParagraph, query: String,
-                                       store: SaytileStore) async throws -> (text: String, historicalOnly: Bool) {
+                                       store: SaytileStore) async throws -> (text: String, historicalOnly: Bool, position: Int64?) {
         var first: String?
         var window = TimelineWindow.starting(at: paragraph.firstPosition)
         // Most ordinary rows start with text: preserve the cheap one-member
@@ -149,10 +152,10 @@ extension VoiceModule {
                 guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
                 if first == nil {
                     first = text
-                    if query.isEmpty { return (previewSnippet(text), false) }
+                    if query.isEmpty { return (previewSnippet(text), false, nil) }
                 }
                 if !query.isEmpty, let match = text.range(of: query, options: .caseInsensitive) {
-                    return (previewSnippet(text, match: match), false)
+                    return (previewSnippet(text, match: match), false, entry.position)
                 }
             }
             guard page.hasNewer, let last = page.entries.last, last.position < Int64.max else { break }
@@ -161,7 +164,8 @@ extension VoiceModule {
         }
         // The existing archive predicate also matches historical revisions and
         // unsaved drafts. Keep current text truthful and distinguish that match.
-        return (first.map { previewSnippet($0) } ?? "", !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        let position = query.isEmpty ? nil : try await store.archiveMatchPosition(paragraphID: paragraph.id, query: query)
+        return (first.map { previewSnippet($0) } ?? "", position != nil, position)
     }
 
     private static func previewSnippet(_ text: String, match: Range<String.Index>? = nil) -> String {
@@ -382,8 +386,11 @@ private struct VoiceArchiveBrowser: View {
                 }
             } else if let page {
                 if page.rows.isEmpty {
-                    ContentUnavailableView(query.isEmpty && !module.archiveLocation.pinnedOnly ? "还没有语音记录" : "没有匹配的语音", systemImage: "waveform",
-                        description: query.isEmpty ? Text("完成一次收音后，可以在这里查看文字和修订。") : nil)
+                    let favorites = module.archiveLocation.pinnedOnly
+                    let title = favorites ? "还没有收藏的语音" : "还没有语音记录"
+                    let hint = favorites ? "点星标切回全部语音，右键点击记录即可收藏整段。" : "完成一次收音后，可以在这里查看文字和修订。"
+                    ContentUnavailableView(query.isEmpty ? title : "没有匹配的语音", systemImage: "waveform",
+                        description: query.isEmpty ? Text(hint) : nil)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
@@ -715,7 +722,8 @@ private struct VoiceArchiveDetail: View {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         ForEach(members.entries) { entry in
                             VoiceArchiveFragment(module: module, recording: entry.recording,
-                                                 timestamp: row.detailTimestamp(entry.recording.createdAt, seconds: true))
+                                                 timestamp: row.detailTimestamp(entry.recording.createdAt, seconds: true),
+                                                 revealVersions: row.matchedHistoricalText && entry.position == row.matchPosition)
                                 .accessibilityElement(children: .contain)
                                 .accessibilityIdentifier("voice-archive-fragment-" + String(entry.position))
                             Divider()
@@ -779,7 +787,15 @@ private struct VoiceArchiveFragment: View {
     let module: VoiceModule
     let recording: Recording
     let timestamp: String
-    @ViewState private var expanded = false
+    @ViewState private var expanded: Bool
+
+    init(module: VoiceModule, recording: Recording, timestamp: String, revealVersions: Bool) {
+        self.module = module
+        self.recording = recording
+        self.timestamp = timestamp
+        _expanded = ViewState(initialValue: revealVersions)
+    }
+
     @ViewState private var versions: [TranscriptRevision]?
     @ViewState private var draft: String?
     @ViewState private var draftGeneration = 0

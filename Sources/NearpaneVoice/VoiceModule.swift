@@ -245,6 +245,7 @@ public final class VoiceModule: HostModule {
     @ObservationIgnored private var transition: Task<Void, Never>?
     @ObservationIgnored private var updates: Task<Void, Never>?
     @ObservationIgnored private var draftWrite: Task<Bool, Never>?
+    @ObservationIgnored private var draftSearchRefresh: Task<Void, Never>?
     // Only failed autosaves live here. The serial writer is the sole owner of
     // settlement, so a later edit can clear only its own recording's failure.
     private var failedDrafts: [UUID: String] = [:]
@@ -571,16 +572,22 @@ public final class VoiceModule: HostModule {
             do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
             guard let self, active, generation == epoch else { return }
             notificationBatch.beginRead()
-            let before = archiveRevision
-            await refresh()
+            await refreshPublishedRevision(epoch)
             guard active, generation == epoch, !Task.isCancelled else { return }
-            // A late revision can belong to a recording outside the panel's page.
-            if archiveRevision == before { archiveRevision += 1 }
             let pending = notificationBatch.finishRead()
             notifiedRefresh = nil
             if pending { didPublish(epoch) }
         }
     }
+    // Recognition and manual edits can both change a recording outside
+    // the rolling panel. The open archive still needs to read that revision.
+    private func refreshPublishedRevision(_ epoch: Int) async {
+        let before = archiveRevision
+        await refresh()
+        guard active, generation == epoch, !Task.isCancelled else { return }
+        if archiveRevision == before { archiveRevision += 1 }
+    }
+
     public func waitForTransition() async { await transition?.value }
 
     public func stop() {
@@ -604,6 +611,7 @@ public final class VoiceModule: HostModule {
         active = false; generation += 1; updates?.cancel(); updates = nil
         if let revisionObserver { NotificationCenter.default.removeObserver(revisionObserver); self.revisionObserver = nil }
         notifiedRefresh?.cancel(); notifiedRefresh = nil
+        draftSearchRefresh?.cancel(); draftSearchRefresh = nil
         notificationBatch = VoiceRecognitionRefreshBatch()
         let closingGeneration = generation
         let previous = transition, oldInput = input, oldStore = store, writes = draftWrite
@@ -1099,6 +1107,19 @@ public final class VoiceModule: HostModule {
     // on every keystroke. No additional transcript cache survives the row.
     let draftChanges = PassthroughSubject<(id: UUID, text: String?), Never>()
 
+    // The list searches persisted drafts, but ordinary previews never display
+    // them. Debounce only active searches, never the write or live detail row.
+    private func refreshDraftSearch() {
+        guard active, !archiveLocation.query.isEmpty else { return }
+        draftSearchRefresh?.cancel()
+        draftSearchRefresh = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(160)) } catch { return }
+            guard let self, active, !archiveLocation.query.isEmpty else { return }
+            archiveRevision += 1
+            draftSearchRefresh = nil
+        }
+    }
+
     func currentDraft(_ id: UUID, in store: SaytileStore) async throws -> String? {
         _ = await draftWrite?.value
         if let retained = failedDrafts[id] { return retained }
@@ -1129,6 +1150,7 @@ public final class VoiceModule: HostModule {
             do {
                 try await store.saveDraft(recordingID: id, text: text)
                 settleDraft(id)
+                refreshDraftSearch()
             } catch {
                 failedDrafts[id] = text
                 throw error
@@ -1141,6 +1163,8 @@ public final class VoiceModule: HostModule {
         guard let change = queueEdit(failure: "无法取消修改草稿。", { [self] store in
             try await store.clearDraft(recordingID: id)
             settleDraft(id)
+            draftSearchRefresh?.cancel(); draftSearchRefresh = nil
+            if !archiveLocation.query.isEmpty { archiveRevision += 1 }
             draftChanges.send((id, nil))
         }) else { return false }
         let saved = await change.value
@@ -1154,10 +1178,11 @@ public final class VoiceModule: HostModule {
         guard let change = queueEdit(failure: "修改尚未保存，请重试。", { [self] store in
             _ = try await store.saveEdit(recordingID: id, text: text)
             settleDraft(id)
+            draftSearchRefresh?.cancel(); draftSearchRefresh = nil
             draftChanges.send((id, nil))
         }),
               await change.value, epoch == generation else { return false }
-        await refresh()
+        await refreshPublishedRevision(epoch)
         return epoch == generation
     }
 
@@ -1170,6 +1195,7 @@ public final class VoiceModule: HostModule {
             do {
                 try await store.saveDraft(recordingID: id, text: text)
                 settleDraft(id)
+                refreshDraftSearch()
             } catch { continue } // Keep this draft and still try other recordings.
         }
     }

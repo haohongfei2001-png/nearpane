@@ -961,14 +961,16 @@ public final class LyricAppModel: ObservableObject {
         }
     }
     func nextRefreshDelay(at now: LyricDomain.MonotonicStamp = PlaybackClock.now()) -> Double {
-        if controlsVisible { return 0.25 }
         guard let anchor = snapshot.anchor, anchor.state == .playing,
               let position = projectedPosition(at: now) else { return 1 }
         let ageSeconds = Double(now.nanoseconds - anchor.observedAt.nanoseconds) / 1_000_000_000
         // Wake when this exact source anchor expires even without lyrics. The
         // extra millisecond crosses the timeline's inclusive freshness limit.
         var delay = max(0.025, Double(timeline.maximumPlayingAnchorAgeMS + 1) / 1000 - ageSeconds)
-        if frame.phase == .syncedToken { delay = min(1, delay) }
+        // Hover updates the progress readout at least four times per second.
+        // A nearer line boundary or anchor expiry still takes precedence.
+        if controlsVisible { delay = min(0.25, delay) }
+        else if frame.phase == .syncedToken { delay = min(1, delay) }
         if anchor.playbackRate > 0, durationMS.map({ position < $0 }) ?? true {
             let lookup = Double(position) + Double(sourceAdvanceMS) + Double(advanceMS)
             var low = 0, high = cueBoundaryCache.count

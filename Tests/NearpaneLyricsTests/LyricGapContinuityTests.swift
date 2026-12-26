@@ -149,6 +149,40 @@ struct LyricGapContinuityTests {
     }
 
     #if DEBUG
+    @Test @MainActor func controlsRespectShortCueBoundariesAndAnchorExpiry() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "nearpane-lyric-boundary-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let model = LyricAppModel(storageURL: root, defaults: defaults)
+        let source = document(lanes: [.init(id: "lead", kind: .lead, languageBCP47: nil, cues: [
+            cue("a", start: 0, end: 1_000),
+            cue("b", start: 1_000, end: 1_080),
+            cue("c", start: 1_080, end: 40_000)
+        ])])
+        let playback = anchor(at: 0)
+        model.installVerificationSnapshot(.init(player: .appleMusic, selection: playback.selection,
+            anchor: playback, state: .playing), document: source)
+        func delay(_ milliseconds: UInt64) -> Double {
+            let start = playback.observedAt
+            return model.nextRefreshDelay(at: .init(nanoseconds: start.nanoseconds + milliseconds * 1_000_000,
+                clockDomainID: start.clockDomainID))
+        }
+        // The progress readout is a maximum interval, never a substitute
+        // for a nearer cue boundary or the end of a valid playback clock.
+        #expect(abs(delay(900) - 0.1) < 0.001)
+        model.setControlsVisible(true)
+        #expect(abs(delay(0) - 0.25) < 0.001)
+        #expect(abs(delay(900) - 0.1) < 0.001)
+        #expect(abs(delay(1_000) - 0.08) < 0.001)
+        #expect(abs(delay(14_900) - 0.101) < 0.001)
+        model.setControlsVisible(false)
+        #expect(delay(0) > 0.25)
+    }
+
     @Test @MainActor func fullLyricsInitiallyRevealsDistantPausedLine() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
