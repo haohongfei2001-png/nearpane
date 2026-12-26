@@ -21,7 +21,7 @@ struct TrayPress {
 }
 
 enum DragNoticeKind: String {
-    case retry = "拖出失败", notReady = "请重试", deleting = "删除中", refresh = "显示未更新"
+    case retry = "拖出失败", notReady = "请重试", missedDrop = "未拖出", deleting = "删除中", refresh = "显示未更新"
 }
 
 enum TrayFeedbackRecovery: Equatable, Sendable {
@@ -127,7 +127,7 @@ public final class TrayModule: HostModule {
         if captureIssue != nil { return "截图\n异常" }
         if let issue = dragPreparationIssue {
             switch issue.kind {
-            case .retry, .notReady: return "再拖\n一次"
+            case .retry, .notReady, .missedDrop: return "再拖\n一次"
             case .deleting: return "正在\n删除"
             case .refresh: return "显示\n异常"
             }
@@ -1344,6 +1344,13 @@ public final class TrayModule: HostModule {
         guard active, session == archiveSession else { return }
         if let message { dragPreparationIssue = (assetID, message, kind) }
         else if dragPreparationIssue?.assetID == assetID { dragPreparationIssue = nil }
+    }
+
+    func originalBecameReady(_ id: UUID, session: UUID) {
+        guard let notice = dragPreparationIssue, notice.assetID == id, notice.kind == .notReady else { return }
+        // The previous release did not deliver anything. Only retire the stale
+        // readiness reason, keeping the same notice slot until the next action.
+        reportDragPreparationIssue("上次未拖出，原图已就绪。请重新拖动。", assetID: id, session: session, kind: .missedDrop)
     }
 
     func archiveDeletionIsPending(_ id: UUID) -> Bool { archiveDeletions[id] != nil }

@@ -858,8 +858,9 @@ struct ThumbnailHit: NSViewRepresentable {
 
         func originalPrepared(_ url: URL?) {
             dragURL = url; originalReadFailed = url == nil
-            // Prefetch succeeding on hover does not complete a failed drop.
-            // The next admitted drag or click retires the previous notice.
+            if url != nil, let module, let row, let session = module.archiveSession {
+                module.originalBecameReady(row.id, session: session)
+            }
             needsDisplay = true
             guard awaitingDrag else { return }
             if url != nil { beginPreparedDrag() }

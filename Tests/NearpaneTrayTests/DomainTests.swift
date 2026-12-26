@@ -2669,6 +2669,8 @@ extension TrayDomainTests {
         #expect(tray.issue == pendingIssue) // An unrelated prefetch cannot dismiss this drag's warning.
         view.originalPrepared(dir.appendingPathComponent("media/released.png"))
         #expect(tray.issue != pendingIssue)
+        #expect(tray.dragBadge(for: row.id) == "未拖出")
+        #expect(tray.dragNotice(for: row.id)?.contains("请重新拖动") == true)
         #expect(view.launches.isEmpty && view.activeDrag == nil)
         #expect(try await store.asset(id: row.id)?.visibility == .visible)
         #expect(try await store.historySnapshot().allSatisfy { $0.operation == nil })
