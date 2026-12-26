@@ -1186,3 +1186,80 @@ test('a one-key rail keeps painted chat and its status action usable together', 
     assert.equal(run('stripFrame.height'), 58)
   }
 })
+
+test('compact CSS follows same-document navigation and consent, without duplicate insertion', async () => {
+  const { boardStyleSync } = require('./policy.cjs')
+  const history = []
+  let next = 0, finish
+  const wc = {
+    isDestroyed: () => false,
+    insertCSS: css => {
+      history.push(['insert', css])
+      return new Promise(resolve => { finish = () => resolve('key' + ++next) })
+    },
+    removeInsertedCSS: async key => { history.push(['remove', key]) }
+  }
+  const sync = boardStyleSync(wc, url => url.pathname === '/dots' ? 'compact' : '')
+  const dot = 'https://chatgpt.com/dots'
+  const first = sync(dot, { newDocument: true })
+  await turn()
+  assert.equal(sync(dot), first, 'identical requests must share the in-flight update')
+  const exit = sync('https://chatgpt.com/settings')
+  finish()
+  await exit
+  assert.deepEqual(history, [['insert', 'compact'], ['remove', 'key1']])
+  const back = sync(dot)
+  await turn(); finish(); await back
+  await sync(dot)
+  await sync(dot, { suspended: true })
+  assert.deepEqual(history.slice(2), [['insert', 'compact'], ['remove', 'key2']])
+  const newPage = sync(dot, { newDocument: true })
+  await turn(); finish(); await newPage
+  const another = sync(dot, { newDocument: true })
+  await turn(); finish(); await another
+  assert.deepEqual(history.slice(4), [['insert', 'compact'], ['insert', 'compact']])
+})
+
+test('back and a failed provisional navigation cannot bypass visible draft protection', async () => {
+  const { run, dialog } = powerFixture(false)
+  run("root.draftAtRisk = true; root.paintingError = true; root.painted = false; root.resumeURL = 'https://chatgpt.com/dots/thread-123'")
+  await run('recoverPage()')
+  assert.equal(run('destinations.length'), 0)
+  run("root.webContents.navigationHistory = {canGoBack: () => true, goBack: () => destinations.push('back')}")
+  await run('recoverPage(false, true)')
+  assert.equal(run('destinations.length'), 0)
+  let confirm
+  dialog.showMessageBox = () => new Promise(resolve => { confirm = resolve })
+  const stale = run('recoverPage(false, true)')
+  run('editRevision++')
+  confirm({response: 0})
+  await stale
+  assert.equal(run('destinations.length'), 0)
+  const current = run('recoverPage(false, true)')
+  confirm({response: 0})
+  await current
+  assert.equal(run('destinations.join()'), 'back')
+})
+
+test('voice requests are limited to the visible, interactive Dot route', () => {
+  const {run} = powerFixture(false)
+  assert.ok(run('isActiveChat(pageStub.webContents)'))
+  for (const field of ['navigating', 'onboarding']) {
+    run('root.' + field + ' = true')
+    assert.ok(!run('isActiveChat(pageStub.webContents)'))
+    run('root.' + field + ' = false')
+  }
+  const url = 'https://chatgpt.com/settings'
+  assert.equal(voiceAllowed(url, 'media', {
+    isMainFrame: true, mediaTypes: ['audio'], requestingUrl: url, securityOrigin: url
+  }), false)
+})
+
+test('unchanged geometry does not trigger another Chromium view resize', () => {
+  const {run} = powerFixture(false)
+  run("let resizeCount = 0; let bounds = {x:0,y:0,width:240,height:144}; root.getBounds = () => bounds; root.setBounds = frame => {bounds = frame; resizeCount++}")
+  run('layout(); layout()')
+  assert.equal(run('resizeCount'), 0)
+  run("panel.getContentSize = () => [236,153]; layout(); layout()")
+  assert.equal(run('resizeCount'), 1)
+})
