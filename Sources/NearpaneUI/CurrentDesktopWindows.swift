@@ -815,17 +815,17 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         }
         var identity: ReadIdentity
         var minimizationAttempt: IdleObserverReadAttempt?
-        let navigationEpoch: UUID, selection: NativeSidebarNavigation.R4DisplayStamp?
+        let navigationEpoch: UUID, barrier: UUID?
         var disposition = Disposition.observer
         init(epoch: UUID, revision: UInt64, navigation: NativeSidebarNavigation) {
             identity = .init(epoch: epoch, revision: revision, producer: nil)
             navigationEpoch = navigation.ownershipEpoch
-            selection = navigation.lastAcceptedR4Selection
+            barrier = navigation.lastR4ObserverBarrier
         }
         func mayPublish(_ navigation: NativeSidebarNavigation) -> Bool {
             guard case .observer = disposition else { return false }
             guard navigation.ownershipEpoch == navigationEpoch,
-                  navigation.lastAcceptedR4Selection == selection else {
+                  navigation.lastR4ObserverBarrier == barrier else {
                 disposition = .superseded; return false
             }
             return true
@@ -846,8 +846,8 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         case .superseded: return false
         case .initialSelection(let admitted): boundary = admitted
         case .observer:
-            if publication.selection == navigation.lastAcceptedR4Selection { return true }
-            boundary = navigation.lastAcceptedR4Selection.flatMap { navigation.initialR4ReadBoundary(for: $0.job) }
+            if publication.barrier == navigation.lastR4ObserverBarrier { return true }
+            boundary = navigation.lastR4ObserverBarrier.flatMap { navigation.initialR4ReadBoundary(for: $0) }
         }
         guard let boundary, let value, value.native?.catalogComplete == true,
               value.native?.windowLimitReached == false,

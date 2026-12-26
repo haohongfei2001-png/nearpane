@@ -217,6 +217,9 @@ struct CrossSpaceFocusContinuity {
     /// Retain the accepted input identity after completion/cancellation so an
     /// older observer cannot regain its publication right when the lane empties.
     @ObservationIgnored private(set) var lastAcceptedR4Selection: R4DisplayStamp?
+    /// Both protected choices and hidden-group edits supersede old observers.
+    /// An edit never receives the display or initial-read rights of a choice.
+    @ObservationIgnored private(set) var lastR4ObserverBarrier: UUID?
     private(set) var generation = UUID()
     private var activeSelection: NativeSelectionPermit?
     private(set) var dispatchAvailable = true
@@ -498,6 +501,9 @@ struct CrossSpaceFocusContinuity {
             ? R4InitialReadBoundary(stamp: .init(job: generation, epoch: ownershipEpoch), date: Date(),
                 uptime: ProcessInfo.processInfo.systemUptime, input: NativeSelectionPermit.inputCounters()) : nil
         if let initialReadBoundary { lastAcceptedR4Selection = initialReadBoundary.stamp }
+        if initialReadBoundary != nil || (stage && !selection && needsInitialObservation) {
+            lastR4ObserverBarrier = generation
+        }
         IndependentStageTrace.record("navigation-selection-accepted", [
             "job": generation.uuidString, "stage": stage, "selection": selection,
             "epoch": ownershipEpoch.uuidString, "pending": pending.count, "running": running,

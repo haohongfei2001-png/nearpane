@@ -414,7 +414,7 @@ import Testing
             confirming = true; activity.signal.changed(); await confirmation.wait(); return true
         }
         let ticket = IndependentStageGroupEditing.enqueue(navigation: navigation, current: { true }, input: { [1, 2] }) { current in
-            #expect(current() && navigation.isDispatching && !navigation.blocksObserverAdmission)
+            #expect(current() && navigation.isDispatching && navigation.blocksObserverAdmission)
             #expect(Task.currentPriority.rawValue >= TaskPriority.userInitiated.rawValue)
             #expect(activity.begun == 1 && activity.ended == 0)
             entered = true; activity.signal.changed(); await work.wait()
@@ -427,7 +427,7 @@ import Testing
         }
         defer { waiting.cancel() }
         try await activity.signal.until { confirming }
-        #expect(ticket.job != nil && !entered && !returned && !navigation.blocksObserverAdmission)
+        #expect(ticket.job != nil && !entered && !returned && navigation.blocksObserverAdmission)
         confirmation.open()
         try await activity.signal.until { entered }
         #expect(!returned && activity.ended == 0)
@@ -435,6 +435,7 @@ import Testing
         if fails { await #expect(throws: StageSwitchError.ownership) { try await waiting.value } }
         else { try await waiting.value }
         #expect(returned && outcomeObservedAfterActivity && !navigation.isDispatching)
+        #expect(!navigation.blocksObserverAdmission)
         #expect((navigation.issue != nil) == fails)
     }
 

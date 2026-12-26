@@ -161,6 +161,68 @@ import Testing
 }
 
 @MainActor struct StageHostForegroundPublicationTests {
+    @Test(.timeLimit(.minutes(1)), arguments: ["producer", "publication", "nil", "owner", "session"])
+    func heldEditRetiresAnEarlierObserverBeforePreviewDrain(_ timing: String) async throws {
+        let race = ForegroundPublicationRace(blockHints: true)
+        let confirmation = ForegroundPublicationHold(), publication = ForegroundPublicationHold()
+        defer { confirmation.open(); publication.open(); race.close() }
+        let seed = try await race.start(), samples = race.didSample
+        race.feed.changed()
+        let old = try await race.nextRequest(after: seed.revision)
+        let incomplete = race.sample(old, complete: false)
+        if timing == "publication" {
+            race.publicationHolds[old.revision] = publication
+            race.deliver(old, incomplete)
+            try await race.until { race.publishing.count == 2 }
+        }
+        var confirming = false, entered = false
+        race.navigation.confirmDispatch = {
+            confirming = true; race.signal()
+            await confirmation.wait()
+            return true
+        }
+        let ticket = IndependentStageGroupEditing.enqueue(navigation: race.navigation,
+            current: { true }, input: { [1] }) { current in
+            guard current() else { throw StageSwitchError.interrupted }
+            entered = true
+        }
+        let job = try #require(ticket.job)
+        #expect(race.navigation.blocksObserverAdmission)
+        try await race.until { confirming }
+        #expect(race.navigation.lastAcceptedR4Selection == nil)
+        #expect(race.navigation.activeR4DisplayStamp == nil)
+        #expect(race.navigation.initialR4ReadBoundary(for: job) == nil)
+        if timing == "owner" { race.navigation.setDispatchAvailable(false) }
+        if timing == "session" { race.sessionAvailable = false }
+        if timing == "publication" { publication.open() }
+        else { race.deliver(old, timing == "nil" ? nil : incomplete) }
+        try await race.until { race.finishedPublishing.count == 2 }
+        #expect(race.didSample == samples && race.feed.snapshot == seed)
+        #expect(race.feed.prepareInitialDirectory(seed, current: { true }) == nil)
+        if timing == "owner" || timing == "session" {
+            #expect(race.feed.managementSnapshot == nil)
+            ticket.cancel()
+        } else {
+            // A finished producer keeps its actual management result. Its
+            // delayed UI callback has no right to cancel the accepted edit.
+            #expect(race.feed.managementSnapshot == (timing == "publication" ? incomplete : seed))
+        }
+        confirmation.open()
+        if timing == "owner" || timing == "session" {
+            await #expect(throws: (any Error).self) { try await ticket.value() }
+            #expect(!entered)
+        } else {
+            try await ticket.value()
+            #expect(entered && !race.navigation.blocksObserverAdmission)
+            race.feed.changed()
+            let next = try await race.nextRequest(after: old.revision)
+            let fresh = race.sample(next)
+            race.deliver(next, fresh)
+            try await race.until { race.finishedPublishing.count == 3 }
+            #expect(race.feed.snapshot == fresh && race.didSample == samples + 1)
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: ["beforeInput", "incomplete", "nil",
         "newChoice", "jobFinished", "ownership", "session"])
     func anOldObserverDrainsWithoutReplacingTheNewSelectionsRosterOrEnvironment(_ change: String) async throws {

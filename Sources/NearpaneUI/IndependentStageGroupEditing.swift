@@ -59,7 +59,11 @@ import NearpaneCore
                         input: @escaping @MainActor () -> [UInt32] = NativeSelectionPermit.inputCounters,
                         operation: @escaping @MainActor (@escaping @MainActor () -> Bool) async throws -> Void) -> Ticket {
         let ticket = Ticket(), counters = input()
-        let job = navigation.submit(selection: false, stage: true, outcome: { ticket.finish($0) }) { token in
+        // Protect the held originals from a pre-edit observer while capture
+        // drains and the engine returns them. The edit reads the live directory
+        // itself before writing. It never borrows a selection's display stamp.
+        let job = navigation.submit(selection: false, stage: true, needsInitialObservation: true,
+                                    outcome: { ticket.finish($0) }) { token in
             try await operation {
                 !ticket.isCancelled && current() && navigation.isCurrent(token) && counters == input()
             }
