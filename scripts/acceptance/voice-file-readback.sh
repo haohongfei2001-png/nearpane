@@ -16,8 +16,18 @@ cat > "$app/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.holdsnow.nearpane.voice-file-check</string><key>CFBundleExecutable</key><string>VoiceCheck</string><key>CFBundleVersion</key><string>1</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
 EOF
-grep -E '/(NearpaneVoice|NearpaneCore|WindowGeometryCore|CAudio|SaytileKit|SaytileVoiceUI)\.build/' "$b/NearpaneHost.product/Objects.LinkFileList" > "$d/objects"
-swiftc -swift-version 6 -parse-as-library -target arm64-apple-macosx26.0 -I "$b/Modules" -Xcc "-fmodule-map-file=$b/CAudio.build/module.modulemap" -I "$src/../CSQLite" "$root/scripts/acceptance/voice-file-readback.swift" -Xlinker -filelist -Xlinker "$d/objects" -lc++ -lsqlite3 -o "$bin"
+if [[ -f "$b/NearpaneVoice.o" ]]; then
+ # Swift Build can compile just NearpaneVoice. Use all six objects from the
+ # same build, never combine its modules with SwiftPM's per-file objects.
+ modules="$b"
+ audio_map="$PWD/.build/native/out/Intermediates.noindex/GeneratedModuleMaps/CAudio.modulemap"
+ printf '%s\n' "$b"/{NearpaneVoice,NearpaneCore,WindowGeometryCore,CAudio,SaytileKit,SaytileVoiceUI}.o > "$d/objects"
+else
+ modules="$b/Modules"
+ audio_map="$b/CAudio.build/module.modulemap"
+ grep -E '/(NearpaneVoice|NearpaneCore|WindowGeometryCore|CAudio|SaytileKit|SaytileVoiceUI)\.build/' "$b/NearpaneHost.product/Objects.LinkFileList" > "$d/objects"
+fi
+swiftc -swift-version 6 -parse-as-library -target arm64-apple-macosx26.0 -I "$modules" -Xcc "-fmodule-map-file=$audio_map" -I "$src/../CSQLite" "$root/scripts/acceptance/voice-file-readback.swift" -Xlinker -filelist -Xlinker "$d/objects" -lc++ -lsqlite3 -o "$bin"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict "$app"
 cd "$d/files"
