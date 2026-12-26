@@ -130,7 +130,13 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
     // A settings visit is one reversible step, independent of detail links.
     private var origin: Destination?
-    @ObservationIgnored private var originHistory: [Destination] = []
+    // A contextual trip from preferences to module management must return
+    // to that preference over its original workspace, not over management.
+    private struct BackStep {
+        let destination: Destination
+        let workspace: Destination?
+    }
+    @ObservationIgnored private var originHistory: [BackStep] = []
     @ObservationIgnored weak var workWindow: NSWindow?
     @ObservationIgnored private weak var editor: NSView?
     @ObservationIgnored private var selection: NSRange?
@@ -139,15 +145,17 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     var returnLabel: String { workspacePage.navigationLabel }
     public var hasSettingsOrigin: Bool { origin != nil }
 
-    private func crossing(to next: Destination) {
+    private func crossing(to next: Destination, restoring workspace: Destination? = nil) {
         focusRevision &+= 1
         if next.page.section == .settings, section != .settings {
-            origin = destination
+            origin = workspace ?? destination
             originHistory = history
             if let text = workWindow?.firstResponder as? NSTextView {
                 NotebookTextEditor.finishMarkedText()
-                selection = text.selectedRange()
-                editor = text.isFieldEditor ? text.delegate as? NSView : text
+                if workspace == nil {
+                    selection = text.selectedRange()
+                    editor = text.isFieldEditor ? text.delegate as? NSView : text
+                }
                 workWindow?.makeFirstResponder(nil)
             }
         } else if next.page.section != .settings, section == .settings {
@@ -191,7 +199,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
 
     private var destination: Destination
-    private var history: [Destination] = []
+    private var history: [BackStep] = []
     private var notebookBookmarks: [SettingsPage: NotebookBookmark] = [:]
     @ObservationIgnored let notebookEditorSession = NotebookTextEditor.Session()
     @ObservationIgnored let taskBoardSession = TaskBoardSession()
@@ -231,7 +239,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     var selectedDisplayID: String? { page == .displays ? destination.displayID : nil }
     public var selectedSectionIdentifier: String { section.rawValue }
     public var canGoBack: Bool { !history.isEmpty }
-    public var backTitle: String? { history.last.map { title(for: $0) } }
+    public var backTitle: String? { history.last.map { title(for: $0.destination) } }
     public var moduleID: String? {
         switch page {
         case .voice: BuiltinCatalog.voice
@@ -286,9 +294,10 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         history.removeAll()
     }
     public func goBack() {
-        guard let previous = history.popLast() else { return }
+        guard let step = history.popLast() else { return }
+        let previous = step.destination
         NotebookTextEditor.finishMarkedText()
-        crossing(to: previous)
+        crossing(to: previous, restoring: step.workspace)
         destination = previous
         remember(previous)
         if previous.page.section == .library { notebookNavigationRevision &+= 1 }
@@ -297,9 +306,11 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         // Opening content dismisses the settings overlay, even for a deep
         // link. Only the underlying work belongs in the library's Back path.
         // Explicit module management still returns to its calling preference.
-        let openingContent = section == .settings && next.page.section == .library
+        let leavingSettings = section == .settings && next.page.section != .settings
+        let openingContent = leavingSettings && next.page.section == .library
         let previous = openingContent ? origin : destination
-        if openingContent { history = originHistory }
+        let workspace = leavingSettings && !openingContent ? origin : nil
+        if leavingSettings { history = originHistory }
         crossing(to: next)
         hasNavigated = true
         if !rememberingOrigin { history.removeAll() }
@@ -308,7 +319,9 @@ enum SettingsPage: String, CaseIterable, Identifiable {
             remember(next)
             return
         }
-        if rememberingOrigin, let previous, previous != next { history.append(previous) }
+        if rememberingOrigin, let previous, previous != next {
+            history.append(BackStep(destination: previous, workspace: workspace))
+        }
         NotebookTextEditor.finishMarkedText()
         destination = next
         remember(next)

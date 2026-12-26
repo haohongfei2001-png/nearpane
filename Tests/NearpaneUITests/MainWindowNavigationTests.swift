@@ -108,6 +108,44 @@ import NearpaneCore
         #expect(navigation.managedModuleID == nil && !navigation.canGoBack)
     }
 
+    @Test func returningFromModuleManagementKeepsTheOriginalArchiveAndItsHistory() {
+        let navigation = SettingsNavigation()
+        let record = UUID()
+        navigation.select(.modules)
+        navigation.showNotebookRecord(record)
+        navigation.select(.settings)
+        navigation.selectModule(BuiltinCatalog.screenshots)
+        navigation.manageModule(BuiltinCatalog.screenshots)
+        #expect(navigation.backTitle == "截图")
+        navigation.goBack()
+        #expect(navigation.page == .tray && navigation.returnLabel == "记事本")
+        navigation.showPermissions()
+        navigation.exitSettings(availablePages: [.memoArchive, .modules, .tray, .permissions])
+        #expect(navigation.page == .memoArchive && navigation.selectedNotebookRecordID == record)
+        #expect(navigation.backTitle == "模块")
+        navigation.goBack()
+        #expect(navigation.page == .modules && !navigation.canGoBack)
+    }
+
+    @Test func archiveAfterManagementReturnSkipsPreferencesAndHandlesDisabledOrigin() {
+        for disabled in [false, true] {
+            let navigation = SettingsNavigation()
+            navigation.page = .screenshotArchive
+            navigation.showModule(BuiltinCatalog.screenshots)
+            navigation.manageModule(BuiltinCatalog.screenshots)
+            navigation.goBack()
+            if disabled {
+                navigation.exitSettings(availablePages: [.memoArchive, .modules, .general])
+            } else {
+                navigation.showNotebookLibrary()
+                #expect(navigation.backTitle == "截图")
+                navigation.goBack()
+            }
+            #expect(navigation.page == (disabled ? .memoArchive : .screenshotArchive))
+            #expect(!navigation.hasSettingsOrigin && !navigation.canGoBack)
+        }
+    }
+
     @Test func screenshotSettingsDistinguishDownloadFromActivationAndDoNotAdvertiseASecondDownload() {
         func action(_ state: OfficialModuleInstallation, enabled: Bool = false) -> ModuleSettingsAction {
             ModuleSettingsAction(id: BuiltinCatalog.screenshots, installation: state, enabled: enabled)
