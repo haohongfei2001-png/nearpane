@@ -80,6 +80,7 @@ struct MainWindowPermissions: View {
 
     private func permissionRow(_ requirement: ProductPermissionRequirement, permissions: ProductPermissions) -> some View {
         let state = permissions.state(for: requirement.id)
+        let status = permissions.needsSettingsCheck(requirement.id) ? "尚未生效" : state.label
         let identifier = identifier(for: requirement.id)
         return HStack {
             VStack(alignment: .leading, spacing: 3) {
@@ -93,9 +94,9 @@ struct MainWindowPermissions: View {
                 }
             }
             Spacer(minLength: 12)
-            Text(permissions.needsSettingsCheck(requirement.id) ? "尚未生效" : state.label).foregroundStyle(.secondary)
-                .accessibilityLabel(requirement.title + "：" + state.label)
-                .accessibilityValue(state.label)
+            Text(status).foregroundStyle(.secondary)
+                .accessibilityLabel(requirement.title)
+                .accessibilityValue(status)
                 .accessibilityIdentifier(identifier)
             if permissions.requesting.contains(requirement.id) {
                 ProgressView().controlSize(.small)
@@ -107,9 +108,12 @@ struct MainWindowPermissions: View {
             } else if state.needsAuthorization {
                 Button(permissions.authorizationActionTitle(for: requirement.id)) {
                     permissions.beginAuthorization(requirement.id)
-                }.accessibilityIdentifier(identifier + "-action")
+                }
+                .accessibilityLabel(requirement.title + "，" + permissions.authorizationActionTitle(for: requirement.id))
+                .accessibilityIdentifier(identifier + "-action")
             } else if state == .unavailable {
                 Button("重新检查") { Task { await permissions.refresh() } }
+                    .accessibilityLabel("重新检查" + requirement.title)
                     .accessibilityIdentifier(identifier + "-refresh")
             } else if state == .granted {
                 Button { permissions.openSystemSettings(for: requirement.id) } label: {

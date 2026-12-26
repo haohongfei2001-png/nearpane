@@ -428,10 +428,8 @@ struct ModuleManagementRow: View {
                         Text("更多").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
                     }
                 }
-                if manifest.id == BuiltinCatalog.tasks && !enabled {
+                if manifest.id == BuiltinCatalog.tasks {
                     Text("添加和处理待办").font(.caption).foregroundStyle(.secondary)
-                } else if manifest.id == BuiltinCatalog.tasks, let notebook = modules?.notebook, notebook.readable {
-                    Text("\(notebook.currentTasks.filter { !$0.isEmpty }.count) 项未完成").font(.caption).foregroundStyle(.secondary)
                 } else if manifest.id == BuiltinCatalog.memo {
                     Text("连续记录").font(.caption).foregroundStyle(.secondary)
                 } else if manifest.id == BuiltinCatalog.screenshots {
