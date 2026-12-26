@@ -521,7 +521,8 @@ struct WorkbenchLyricsReader: View {
     let lyrics: HostLyrics
     @ObservedObject var model: LyricAppModel
     @Bindable var position: LyricReadingPosition
-    @Environment(\.workbenchCompact) private var compact
+    @Environment(\.workbenchLayout) private var layout
+    private var compact: Bool { layout.compact }
     @Environment(\.isEnabled) private var enabled
     @ViewState private var matches = [LyricHit]()
     @ViewState private var reveal = 0
@@ -574,16 +575,16 @@ struct WorkbenchLyricsReader: View {
                     LibrarySearchField(text: Binding(get: { position.query }, set: { position.update(query: $0) }),
                                        prompt: "搜索歌词", identifier: "lyrics-search", onSubmit: { step(1) })
                     if !position.query.isEmpty {
-                        Button { position.update(query: "") } label: { Image(systemName: "xmark.circle.fill") }
-                            .foregroundStyle(.secondary).accessibilityLabel("清除歌词搜索")
+                        Button { position.update(query: "") } label: { LibraryClearGlyph() }
+                            .accessibilityLabel("清除歌词搜索")
                     }
-                }.padding(.horizontal, 12).frame(width: compact ? 164 : 205, height: 32).modifier(LibrarySearchChrome())
-            }.buttonStyle(.plain).frame(height: compact ? 64 : 80)
+                }.padding(.leading, 10).padding(.trailing, 4).frame(width: layout.searchWidth, height: 32).modifier(LibrarySearchChrome())
+            }.buttonStyle(.plain).frame(height: layout.headerHeight)
             if model.snapshot.selection == nil {
                 HostLyricsIdleCard(lyrics: lyrics, model: model, onContentUse: {})
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                HStack(alignment: .top, spacing: compact ? 20 : 32) {
+                HStack(alignment: .top, spacing: layout.columnSpacing) {
                     song
                     if model.leadCues.isEmpty {
                         VStack(spacing: 10) {
@@ -597,7 +598,7 @@ struct WorkbenchLyricsReader: View {
                     } else { lines }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-        }.padding(.horizontal, compact ? 22 : 34).padding(.bottom, 20)
+        }.padding(.horizontal, layout.gutter).padding(.bottom, 20)
             .onAppear { lyrics.showReader(enabled) }
             .onDisappear { lyrics.showReader(false) }
             .onChange(of: enabled) { _, value in
@@ -635,7 +636,7 @@ struct WorkbenchLyricsReader: View {
                     reveal &+= 1
                 }.accessibilityIdentifier("lyrics-current-line")
             }
-        }.frame(width: compact ? 150 : 212).padding(.vertical, 10)
+        }.frame(width: layout.readingColumn).padding(.vertical, 10)
     }
 
     private var lines: some View {

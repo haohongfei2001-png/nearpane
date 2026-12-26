@@ -154,13 +154,13 @@ struct ModuleManagementView: View {
         return ids
     }
 
-    @Environment(\.workbenchCompact) private var compact
+    @Environment(\.workbenchLayout) private var layout
     var body: some View {
         let page = inventory
         let historyCandidates = historyCandidates(in: page)
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: compact ? 18 : 24) {
+                VStack(alignment: .leading, spacing: layout.sectionSpacing) {
                     if let issue = modules?.installation?.catalogIssue {
                         Label(issue, systemImage: "exclamationmark.circle").font(.callout)
                     }
@@ -189,7 +189,7 @@ struct ModuleManagementView: View {
                         }
                     }
                 }
-                .padding(.horizontal, compact ? 22 : 34).padding(.bottom, 24)
+                .padding(.horizontal, layout.gutter).padding(.bottom, 24)
             }
             .scrollIndicators(.never)
             .accessibilityElement(children: .contain)
@@ -329,7 +329,7 @@ struct ModuleManagementRow: View {
         Button("下移") { move(.down) }.disabled(!canMove(.down))
     }
 
-    @Environment(\.workbenchCompact) private var compact
+    @Environment(\.workbenchLayout) private var layout
     private var packaged: Bool {
         modules?.installation != nil && PublicReleasePreset.moduleIDs.contains(manifest.id)
     }
@@ -344,12 +344,12 @@ struct ModuleManagementRow: View {
         guard !enabled, packaged, switches.removalOrigins[manifest.id] == nil,
               let installation = modules?.installation, !installation.isInstalled(manifest.id) else { return false }
         if case .failed = installation.state(manifest.id) { return true }
-        return awaitingRecovery || installation.pendingCleanup.contains(manifest.id) || (compact && openHistory != nil)
+        return awaitingRecovery || installation.pendingCleanup.contains(manifest.id) || (layout.compact && openHistory != nil)
     }
 
     var body: some View {
         let expanded = separateActions
-        VStack(alignment: .leading, spacing: compact ? 10 : 14) {
+        VStack(alignment: .leading, spacing: layout.cardSpacing) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
                     detail
@@ -404,8 +404,8 @@ struct ModuleManagementRow: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: enabled ? .infinity : nil, alignment: .topLeading)
-        .padding(.horizontal, compact ? 14 : 17)
-        .padding(.vertical, enabled ? (compact ? 13 : 17) : 12)
+        .padding(.horizontal, layout.cardInset)
+        .padding(.vertical, enabled ? (layout.cardSpacing + 3) : 12)
         .modifier(ModuleCardFinish(enabled: enabled, targeted: targeted, accent: host.configuration.accent.color))
         .contentShape(Rectangle())
         .dropDestination(for: String.self) { ids, _ in
@@ -462,9 +462,9 @@ struct ModuleManagementRow: View {
             .accessibilityIdentifier("module-enabled-" + manifest.id)
             if movable {
                 Menu { orderActions } label: {
-                    Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold))
-                        .frame(width: 24, height: 24).contentShape(Rectangle())
-                }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().frame(width: 24)
+                    ModuleActionGlyph()
+                }.modifier(ModuleActionMenu())
+                    .help("调整" + ModulePresentation.title(manifest) + "顺序")
                     .accessibilityLabel("调整" + ModulePresentation.title(manifest) + "顺序")
             } else {
                 Color.clear.frame(width: 24, height: 1).accessibilityHidden(true)
@@ -575,6 +575,26 @@ struct ModuleManagementRow: View {
             }
             Spacer(minLength: 2)
         }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+    }
+}
+
+private struct ModuleActionGlyph: View {
+    var body: some View {
+        Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold))
+            .frame(width: 24, height: 24).contentShape(Rectangle())
+    }
+}
+
+private struct ModuleActionMenu: ViewModifier {
+    @Environment(\.colorSchemeContrast) private var contrast
+    @ViewState private var hovering = false
+
+    func body(content: Content) -> some View {
+        content.menuStyle(.borderlessButton).menuIndicator(.hidden)
+            .fixedSize().frame(width: 24, height: 24)
+            .tint(contrast == .increased || hovering ? Color.primary : Color.secondary)
+            .background(Color.primary.opacity(hovering ? 0.08 : 0), in: Circle())
+            .onHover { hovering = $0 }
     }
 }
 
@@ -749,12 +769,9 @@ struct OfficialModuleControls: View {
                         Button("卸载模块", role: .destructive) { confirmsUninstall = true }
                             .accessibilityIdentifier("module-uninstall-" + id)
                     } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.system(size: 13, weight: .semibold))
-                            .frame(width: 24, height: 24)
-                            .contentShape(Rectangle())
+                        ModuleActionGlyph()
                     }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().frame(width: 24)
+                    .modifier(ModuleActionMenu())
                     .help(moduleTitle + "操作")
                     .accessibilityLabel(moduleTitle + "操作")
                     .accessibilityIdentifier("module-actions-" + id)

@@ -5,6 +5,22 @@ import Testing
 import NearpaneCore
 
 @MainActor struct SurfaceGlassTests {
+    @Test func keySelectionIsACircleInsideTheLargerHitTarget() async throws {
+        let pixels = try await nativeWindowPixels(
+            SidebarKeyFace(selected: true, strong: false).environment(\.colorScheme, .light),
+            size: CGSize(width: 56, height: 56), name: "selected-key-face")
+        func alpha(_ x: Int, _ y: Int) throws -> CGFloat {
+            try #require(pixels.colorAt(x: x * pixels.pixelsWide / 56,
+                                         y: y * pixels.pixelsHigh / 56)).alphaComponent
+        }
+        // Cardinal samples bracket the 22 pt radius. The diagonal is
+        // outside that circle but inside the previous continuous rectangle.
+        #expect(try alpha(28, 8) > 0.5)
+        #expect(try alpha(28, 4) < 0.15)
+        #expect(try alpha(11, 11) < 0.15)
+        #expect(try alpha(14, 14) > 0.5)
+    }
+
     @Test func sidebarForegroundUsesOpaqueNeutralColorsInBothAppearances() throws {
         let cases: [(NSAppearance.Name, NSColor, [Int])] = [
             (.aqua, SidebarTextColor.primary, [36, 36, 36]),

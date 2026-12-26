@@ -314,7 +314,7 @@ struct ScreenshotArchiveGridSnapshot {
     private var currentSnapshot: Bool { loadedGeneration == navigation.queryGeneration }
     private var currentFailure: Bool { failedGeneration == navigation.queryGeneration }
 
-    private var headerHeight: CGFloat { readOnly ? 36 : compact ? 64 : 80 }
+    private var headerHeight: CGFloat { readOnly ? 36 : layout.headerHeight }
 
     var body: some View {
         GeometryReader { viewport in
@@ -444,7 +444,8 @@ struct ScreenshotArchiveGridSnapshot {
         .onDisappear { detailPresentation = UUID() }
     }
 
-    @Environment(\.workbenchCompact) private var compact
+    @Environment(\.workbenchLayout) private var layout
+    private var compact: Bool { layout.compact }
     @ViewState private var pendingDelete: [AssetRecord] = []
     @ViewState private var pendingGeneration: UUID?
     @ViewState private var confirmingDelete = false
@@ -484,10 +485,7 @@ struct ScreenshotArchiveGridSnapshot {
                 LibrarySearchField(text: $navigation.query, prompt: "搜索截图", identifier: "screenshot-archive-search")
                 if !navigation.query.isEmpty {
                     Button { navigation.query = "" } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                            .frame(width: 24, height: 24)
-                            .contentShape(Rectangle())
+                        LibraryClearGlyph()
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("清除截图搜索")
@@ -497,7 +495,7 @@ struct ScreenshotArchiveGridSnapshot {
             .padding(.leading, 10).padding(.trailing, 4)
             .frame(minHeight: 32)
             .modifier(LibrarySearchChrome())
-            .frame(maxWidth: compact ? 164 : 205)
+            .frame(maxWidth: layout.searchWidth)
             Picker("显示方式", selection: $navigation.listMode) {
                 Image(systemName: "square.grid.2x2").accessibilityLabel("网格").tag(false)
                 Image(systemName: "list.bullet").accessibilityLabel("列表").tag(true)
@@ -872,7 +870,6 @@ struct ScreenshotArchiveGridSnapshot {
                         Text("截图 \(entry.record.sequence)").font(.body).foregroundStyle(.primary)
                         Text("\(entry.record.image.pixelWidth) × \(entry.record.image.pixelHeight)").monospacedDigit()
                     }.layoutPriority(1)
-                    Spacer(minLength: 4)
                 }
                 let time = Text(entry.date.formatted(date: .omitted, time: navigation.listMode ? .standard : .shortened))
                     .monospacedDigit().fontWeight(.medium).foregroundStyle(.primary)
@@ -881,23 +878,38 @@ struct ScreenshotArchiveGridSnapshot {
                         Text(notice)
                     }
                 }
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) {
-                        time
-                        Spacer(minLength: 0)
-                        status
-                    }.fixedSize(horizontal: false, vertical: true)
-                    VStack(alignment: .leading, spacing: 3) {
+                if navigation.listMode {
+                    // Keep one trailing time column even with mixed sequence
+                    // lengths. An attachment never shifts another row's time.
+                    VStack(alignment: .trailing, spacing: 5) {
                         time
                         status.fixedSize(horizontal: false, vertical: true)
                     }
-                }.padding(.horizontal, 3)
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, 3)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            time
+                            Spacer(minLength: 0)
+                            status
+                        }.fixedSize(horizontal: false, vertical: true)
+                        VStack(alignment: .leading, spacing: 3) {
+                            time
+                            status.fixedSize(horizontal: false, vertical: true)
+                        }
+                    }.padding(.horizontal, 3)
+                }
             }
             .foregroundStyle(.secondary).font(.caption).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .draggable(containerItemID: entry.id)
-        .help("查看大图 · \(entry.date.formatted(date: .complete, time: .standard))")
+        .help(navigation.selecting
+            ? (navigation.selection.ids.contains(entry.id) ? "取消选择" : "选择截图")
+            : "查看大图 · \(entry.date.formatted(date: .complete, time: .standard))")
+        .accessibilityAddTraits(navigation.selection.ids.contains(entry.id) ? .isSelected : [])
         .accessibilityLabel("截图 \(entry.record.sequence)，\(entry.date.formatted())\(entry.attachment.map { "，" + $0 } ?? "")")
         .accessibilityIdentifier("archive-capture-\(entry.id.uuidString)")
         .accessibilityAction { select(entry, flags: []) }

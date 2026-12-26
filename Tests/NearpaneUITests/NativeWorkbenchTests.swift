@@ -373,7 +373,8 @@ struct NativeWorkbenchTests {
         }
         func sample(_ name: String, _ id: String, _ content: AnyView,
                     fourth: Bool = false, column: Bool = false) async throws {
-            let height = DisplaySettings().preferredNotebookHeight
+            // The live vertical pair must use the same full-key height for both panels.
+            let height = column ? WorkbenchButtonGrid.railHeight(fourth ? 4 : 3) : DisplaySettings().preferredNotebookHeight
             let selected = DualSurfaceSelection()
             if id != BuiltinCatalog.lyrics { selected.selectManually(id, favoriteIDs: Set(ids)) }
             let board: AnyView
@@ -395,7 +396,7 @@ struct NativeWorkbenchTests {
                     thickness: column ? WorkbenchViewport.columnWidth : 240, settings: .init(), modules: modules,
                     captureSessionActive: false, showsDotShortcut: fourth, keyAlignment: column ? .center : .top)
                     .frame(width: column ? WorkbenchViewport.columnWidth : 240,
-                           height: column ? 240 : DualSurfacePolicy.buttonBoardExtent(itemCount: fourth ? 4 : 3, horizontal: false, showsOverflow: false, thickness: 240))
+                           height: column ? height : DualSurfacePolicy.buttonBoardExtent(itemCount: fourth ? 4 : 3, horizontal: false, showsOverflow: false, thickness: 240))
             }
             let panel = content.frame(width: 240, height: height).surfaceCard(width: 240, settings: .init(), moduleID: id)
             let directory = ProcessInfo.processInfo.environment["NEARPANE_LIVE_WORKBENCH_DIR"]
@@ -404,7 +405,7 @@ struct NativeWorkbenchTests {
                 else { VStack(spacing: 8) { board; panel } }
             }.padding(14).background(directory == nil ? Color(nsColor: .windowBackgroundColor) : Color.clear)
             let (window, surface) = try await mounted(layout, size: CGSize(
-                width: column ? 276 + WorkbenchViewport.columnWidth : 268, height: column ? 268 : 104 + height))
+                width: column ? 276 + WorkbenchViewport.columnWidth : 268, height: column ? height + 28 : 104 + height))
             defer { window.close() }
             try await Task.sleep(for: .milliseconds(200))
             if let directory {

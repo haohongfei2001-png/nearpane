@@ -359,6 +359,7 @@ private struct DomainButtons: View {
         .buttonStyle(SidebarKeyStyle(selected: false, hovered: moreHovered))
         .onHover { moreHovered = $0 }
         .boardActivationEvents()
+        .help(overflow ? "收起更多功能" : "显示更多功能")
         .accessibilityLabel(overflow ? "收起更多功能" : "显示更多功能")
         .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-close" : "nearpane-domain-more")
     }
@@ -432,6 +433,7 @@ private struct DomainButtonCell: View {
         .buttonStyle(SidebarKeyStyle(selected: selected, hovered: hovered))
         .onHover { hovered = $0 }
         .boardActivationEvents()
+        .help(ModulePresentation.title(manifest))
         .accessibilityLabel(ModulePresentation.title(manifest))
         #if canImport(NearpaneVoice)
         .accessibilityValue(announcesCapture ? "正在收音" : "")

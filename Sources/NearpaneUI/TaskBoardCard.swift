@@ -77,9 +77,11 @@ struct TaskBoardCard: View {
         }
     }
 
+    private var draftText: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     private func submitDraft() {
         guard !session.isComposing else { return }
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = draftText
         guard !text.isEmpty, let id = notebook.appendTaskBlock(body: text, asynchronously: true) else { return }
         // Reveal the accepted row without issuing the empty-row focus request.
         // The user can keep typing the next task in this same composer.
@@ -95,6 +97,7 @@ struct TaskBoardCard: View {
 
     private var board: some View {
         let current = notebook.currentTasks
+        let addsEmptyRow = draftText.isEmpty
         let completed = notebook.completedTasks
         return VStack(alignment: .leading, spacing: 2) {
             if notebook.readable {
@@ -152,18 +155,20 @@ struct TaskBoardCard: View {
                     Button {
                         guard !session.isComposing else { return }
                         NotebookTextEditor.finishMarkedText { $0.hasPrefix("task-board-editor-") }
-                        if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        if draftText.isEmpty {
                             addedTaskID = notebook.appendTaskBlock(asynchronously: true)
                             if addedTaskID != nil { addRevision &+= 1 }
                         } else { submitDraft() }
                     } label: {
-                        Image(systemName: draft.isEmpty ? "plus" : "arrow.up.circle.fill")
-                            .font(.system(size: draft.isEmpty ? 14 : 18, weight: .medium))
+                        Image(systemName: addsEmptyRow ? "plus" : "arrow.up.circle.fill")
+                            .font(.system(size: addsEmptyRow ? 14 : 18, weight: .medium))
                             .foregroundStyle(BoardSymbolStyle(accent: .accentColor, fallback: .primary))
                             .frame(width: 24, height: 28).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .help(addsEmptyRow ? "新建空白待办" : "添加此待办")
                     .accessibilityLabel("添加待办")
+                    .accessibilityHint(addsEmptyRow ? "新建空白待办" : "添加此待办")
                     .accessibilityIdentifier("task-board-add")
                     NativeSearchField(text: Binding(get: { draft }, set: { value in
                         draft = value
@@ -176,7 +181,7 @@ struct TaskBoardCard: View {
                 }
                 .background {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.primary.opacity(draft.isEmpty ? 0.018 : 0.045))
+                        .fill(Color.primary.opacity(addsEmptyRow ? 0.018 : 0.045))
                         .padding(.horizontal, -3)
                         .padding(.vertical, -2)
                         .allowsHitTesting(false)

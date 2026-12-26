@@ -127,7 +127,8 @@ public final class TrayModule: HostModule {
         if captureIssue != nil { return "截图\n异常" }
         if let issue = dragPreparationIssue {
             switch issue.kind {
-            case .retry, .notReady, .missedDrop: return "再拖\n一次"
+            // The thumbnail names the failure. This button opens the explanation.
+            case .retry, .notReady, .missedDrop: return "详情"
             case .deleting: return "正在\n删除"
             case .refresh: return "显示\n异常"
             }

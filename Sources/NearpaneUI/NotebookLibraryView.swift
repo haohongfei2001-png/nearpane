@@ -14,7 +14,8 @@ struct NotebookLibraryView: View {
     let kind: NotebookLibraryKind
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var navigation: SettingsNavigation?
-    @Environment(\.workbenchCompact) private var compact
+    @Environment(\.workbenchLayout) private var layout
+    private var compact: Bool { layout.compact }
     @ViewState private var unfilteredTask: UUID?
     @ViewState private var query = ""
     @ViewState private var selectedDate: Date?
@@ -98,8 +99,8 @@ struct NotebookLibraryView: View {
                 timeline
             }
         }
-        .padding(.horizontal, compact ? 22 : 34)
-        .padding(.bottom, compact ? 16 : 26)
+        .padding(.horizontal, layout.gutter)
+        .padding(.bottom, layout.navigationInset + 4)
         .onAppear(perform: restoreNavigation)
         .onDisappear(perform: rememberNavigation)
         .onChange(of: navigation?.notebookNavigationRevision) { _, _ in applyNavigation() }
@@ -170,12 +171,12 @@ struct NotebookLibraryView: View {
                         .frame(width: 28, height: 28)
                     }
                     .padding(.leading, 10).padding(.trailing, 2).padding(.vertical, 2)
-                    .frame(maxWidth: 218)
+                    .frame(maxWidth: layout.searchWidth)
                     .modifier(LibrarySearchChrome())
                 } else {
                     NativeActionButton(label: "搜索记事本", identifier: "notebook-show-search",
                                        windowAction: { _ in beginSearch() })
-                        .frame(width: compact ? 164 : 205, height: 32)
+                        .frame(width: layout.searchWidth, height: 32)
                         .modifier(LibrarySearchChrome())
                         .overlay {
                             HStack(spacing: 7) {
@@ -231,7 +232,7 @@ struct NotebookLibraryView: View {
                 }
                 .help("回到记事本末尾，继续书写")
             }
-            .frame(height: compact ? 64 : 80)
+            .frame(height: layout.headerHeight)
 
             if compact && !searchRequest.query.isEmpty { searchResults.frame(maxWidth: .infinity, alignment: .trailing) }
             if selectedDate != nil, searchNavigation == .inactive, documentNavigationRange == nil {
@@ -486,11 +487,11 @@ struct NotebookLibraryView: View {
                     }
                     if !query.isEmpty {
                         Button { editTaskQuery("") } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                            LibraryClearGlyph()
                         }.buttonStyle(.plain).accessibilityLabel("清除待办搜索")
                             .accessibilityIdentifier("tasks-search-clear")
                     }
-                }.padding(.horizontal, 12).frame(width: compact ? 164 : 205, height: 32)
+                }.padding(.leading, 10).padding(.trailing, 4).frame(width: layout.searchWidth, height: 32)
                     .modifier(LibrarySearchChrome())
                 Button {
                     NotebookTextEditor.finishMarkedText()
@@ -510,7 +511,7 @@ struct NotebookLibraryView: View {
                 }
                 .buttonStyle(.plain).accessibilityLabel("添加待办")
                 .accessibilityIdentifier("tasks-add")
-            }.frame(height: compact ? 64 : 80)
+            }.frame(height: layout.headerHeight)
             HStack(spacing: 8) {
                 Picker("待办状态", selection: Binding(get: { taskFilter }, set: {
                     guard taskFilter != $0 else { return }

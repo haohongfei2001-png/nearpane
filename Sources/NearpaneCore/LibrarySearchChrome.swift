@@ -34,14 +34,53 @@ public struct LibrarySearchGlyph: View {
     }
 }
 
-private enum WorkbenchCompactKey: EnvironmentKey {
-    static let defaultValue = false
+/// Horizontal space determines what fits. Changing only the window height
+/// must not move the search field, rewrap text or hide a toolbar action.
+package struct WorkbenchLayout: Equatable, Sendable {
+    package let compact: Bool
+    private let horizontal: CGFloat
+    private let vertical: CGFloat
+
+    package init(size: CGSize) {
+        compact = size.width < 850
+        horizontal = min(1, max(0, (size.width - 790) / 130))
+        vertical = min(1, max(0, (size.height - 540) / 120))
+    }
+
+    package var gutter: CGFloat { 22 + 12 * horizontal }
+    package var searchWidth: CGFloat { 164 + 41 * horizontal }
+    package var headerHeight: CGFloat { 64 + 16 * vertical }
+    package var navigationInset: CGFloat { 12 + 8 * vertical }
+    package var sectionSpacing: CGFloat { 18 + 6 * vertical }
+    package var cardSpacing: CGFloat { 10 + 4 * vertical }
+    package var cardInset: CGFloat { 14 + 3 * horizontal }
+    package var readingColumn: CGFloat { 150 + 62 * horizontal }
+    package var columnSpacing: CGFloat { 20 + 12 * horizontal }
 }
 
-public extension EnvironmentValues {
-    var workbenchCompact: Bool {
-        get { self[WorkbenchCompactKey.self] }
-        set { self[WorkbenchCompactKey.self] = newValue }
+private enum WorkbenchLayoutKey: EnvironmentKey {
+    static let defaultValue = WorkbenchLayout(size: CGSize(width: 920, height: 660))
+}
+
+extension EnvironmentValues {
+    package var workbenchLayout: WorkbenchLayout {
+        get { self[WorkbenchLayoutKey.self] }
+        set { self[WorkbenchLayoutKey.self] = newValue }
+    }
+
+    public var workbenchCompact: Bool {
+        get { workbenchLayout.compact }
+        set { workbenchLayout = newValue ? WorkbenchLayout(size: .zero) : WorkbenchLayoutKey.defaultValue }
+    }
+}
+
+package struct LibraryClearGlyph: View {
+    package init() {}
+    package var body: some View {
+        Image(systemName: "xmark.circle.fill")
+            .foregroundStyle(.secondary)
+            .frame(width: 24, height: 24)
+            .contentShape(Rectangle())
     }
 }
 

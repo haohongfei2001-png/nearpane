@@ -81,7 +81,7 @@ package struct SidebarKeyStyle: ButtonStyle {
             let side = min(box.size.width, box.size.height) < 48 ? 36.0 : 44.0
             let dark = scheme == .dark
             let solid = reducedTransparency || appearance.opaque
-            let face = RoundedRectangle(cornerRadius: side * 0.38, style: .continuous)
+            let face = Circle()
             let tint = Color.white.opacity(solid ? (dark ? 0.21 : 1) : (dark ? 0.115 : 0.68))
             ZStack {
                 if selected {

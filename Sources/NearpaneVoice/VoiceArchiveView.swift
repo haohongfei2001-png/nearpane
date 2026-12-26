@@ -244,7 +244,8 @@ extension VoiceModule {
 /// Uses the same recording store and generation as the edge panel. Opening the archive never starts capture.
 public struct VoiceArchiveSearch: View {
     @Bindable private var module: VoiceModule
-    @Environment(\.workbenchCompact) private var compact
+    @Environment(\.workbenchLayout) private var layout
+    private var compact: Bool { layout.compact }
     public init(module: VoiceModule) { self.module = module }
     public var body: some View {
         HStack(spacing: 10) {
@@ -283,10 +284,7 @@ public struct VoiceArchiveSearch: View {
                             .accessibilityIdentifier("voice-archive-search-next")
                     }
                     Button { module.archiveLocation.query = "" } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                            .frame(width: 24, height: 24)
-                            .contentShape(Rectangle())
+                        LibraryClearGlyph()
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("清除搜索")
@@ -294,7 +292,7 @@ public struct VoiceArchiveSearch: View {
                 }
             }
             .padding(.leading, 10).padding(.trailing, 4)
-            .frame(minWidth: 108, maxWidth: compact ? 164 : 205, minHeight: 32, maxHeight: 32)
+            .frame(minWidth: 108, maxWidth: layout.searchWidth, minHeight: 32, maxHeight: 32)
             .modifier(LibrarySearchChrome())
             Picker("语音范围", selection: $module.archiveLocation.pinnedOnly) {
                 Text("全部").tag(false)

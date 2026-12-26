@@ -118,14 +118,14 @@ public struct SettingsView: View {
     /// Keep both panes growing as the window widens. SwiftUI places the shared
     /// boundary on the display grid, without a 20 pt jump at the old breakpoint.
     static func sidebarWidth(for windowWidth: CGFloat) -> CGFloat {
-        min(180, max(161, 161 + (windowWidth - 800) * 0.14))
+        min(195, max(164, 164 + (windowWidth - 800) * 0.10))
     }
 
     public var body: some View {
         GeometryReader { bounds in
             let sidebarWidth = Self.sidebarWidth(for: bounds.size.width)
             let inSettings = navigation.section == .settings
-            let tight = bounds.size.width < 850 || bounds.size.height < 600
+            let layout = WorkbenchLayout(size: bounds.size)
             let page = navigation.workspacePage
             HStack(spacing: 0) {
                 sidebar.frame(width: sidebarWidth)
@@ -136,10 +136,10 @@ public struct SettingsView: View {
                     if !inSettings || mountedWork {
                         VStack(alignment: .leading, spacing: 0) {
                             if !page.hasLibraryToolbar || emptyLibrary {
-                                if inSettings { Color.clear.frame(height: tight ? 64 : 80) }
-                                else { pageHeader(compact: tight).frame(minHeight: tight ? 64 : 80) }
+                                if inSettings { Color.clear.frame(height: layout.headerHeight) }
+                                else { pageHeader(layout: layout).frame(minHeight: layout.headerHeight) }
                             }
-                            content(for: page)
+                            content(for: page, layout: layout)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         }
                         .accessibilityElement(children: .contain)
@@ -154,8 +154,8 @@ public struct SettingsView: View {
                     }
                     if inSettings {
                         VStack(alignment: .leading, spacing: 0) {
-                            pageHeader(compact: tight).frame(minHeight: tight ? 64 : 80)
-                            content(for: navigation.page)
+                            pageHeader(layout: layout).frame(minHeight: layout.headerHeight)
+                            content(for: navigation.page, layout: layout)
                                 // Keep the native grouped rows, with a single
                                 // window material behind every preference page.
                                 .scrollContentBackground(.hidden)
@@ -168,7 +168,7 @@ public struct SettingsView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background { Rectangle().fill(.clear) }
             }
-            .environment(\.workbenchCompact, tight)
+            .environment(\.workbenchLayout, layout)
             // The window reference only needs attachment, never a hit region.
             .background(WindowReference(navigation: navigation, opacity: material.materialOpacity, dark: colorScheme == .dark).frame(width: 0, height: 0))
         }
@@ -222,7 +222,7 @@ public struct SettingsView: View {
 
     private struct Sidebar: View {
         let owner: SettingsView
-        @Environment(\.workbenchCompact) var compact
+        @Environment(\.workbenchLayout) var layout
         private var navigation: SettingsNavigation { owner.navigation }
 
         var body: some View {
@@ -261,7 +261,7 @@ public struct SettingsView: View {
                     HStack(spacing: 9) {
                         BundledApplicationIconView().frame(width: 28, height: 28).accessibilityHidden(true)
                         Text("Nearpane").font(.system(size: 16, weight: .semibold))
-                    }.padding(.leading, 9).padding(.bottom, compact ? 22 : 30)
+                    }.padding(.leading, 9).padding(.bottom, layout.navigationInset + 10)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 4) {
                             if navigation.canGoBack && navigation.page.hasLibraryToolbar && !owner.emptyLibrary {
@@ -283,8 +283,8 @@ public struct SettingsView: View {
                                            identifier: "main-nav-settings", glyph: .settings) { navigation.select(.settings) }
                 }
             }
-            .padding(.horizontal, 12).padding(.top, compact ? 40 : 48)
-            .padding(.bottom, compact ? 12 : 20)
+            .padding(.horizontal, 12).padding(.top, layout.navigationInset + 28)
+            .padding(.bottom, layout.navigationInset)
         }
 
         private func sectionLabel(_ label: String) -> some View {
@@ -352,7 +352,7 @@ public struct SettingsView: View {
         }
     }
 
-    private func pageHeader(compact: Bool) -> some View {
+    private func pageHeader(layout: WorkbenchLayout) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 if navigation.canGoBack && navigation.section != .settings {
@@ -394,7 +394,7 @@ public struct SettingsView: View {
                       systemImage: "exclamationmark.circle")
                     .font(.callout).foregroundStyle(.orange)
             }
-        }.padding(.horizontal, navigation.page == .modules ? (compact ? 22 : 34) : 28).padding(.vertical, 12)
+        }.padding(.horizontal, navigation.section == .settings ? 28 : layout.gutter).padding(.vertical, 12)
     }
 
     @ViewBuilder private var headerAction: some View {
@@ -540,7 +540,7 @@ public struct SettingsView: View {
         #endif
     }
 
-    @ViewBuilder private func content(for page: SettingsPage) -> some View {
+    @ViewBuilder private func content(for page: SettingsPage, layout: WorkbenchLayout) -> some View {
         if page.section == .library && !availablePages.contains(where: { $0.section == .library }) {
             VStack(spacing: 16) {
                 MainWindowEmptyState(symbol: "tray", title: "暂时没有启用的资料库",
@@ -554,15 +554,15 @@ public struct SettingsView: View {
             MainWindowEmptyState(symbol: "square.grid.2x2", title: "此版本未提供这个模块",
                                  message: "请在「模块」中选择可用的工具。已有资料会继续保留。")
         } else {
-            pageContent(for: page)
+            pageContent(for: page, layout: layout)
         }
     }
 
-    @ViewBuilder private func pageContent(for page: SettingsPage) -> some View {
+    @ViewBuilder private func pageContent(for page: SettingsPage, layout: WorkbenchLayout) -> some View {
         switch page {
         case .voiceArchive:
             #if canImport(NearpaneVoice)
-            if let domains { VoiceArchiveView(module: domains.voice, pasteboard: domains.workbenchPasteboard, inlineSearch: false, openSettings: { navigation.showModule(BuiltinCatalog.voice) }).padding(.horizontal, 28).padding(.bottom, 12) }
+            if let domains { VoiceArchiveView(module: domains.voice, pasteboard: domains.workbenchPasteboard, inlineSearch: false, openSettings: { navigation.showModule(BuiltinCatalog.voice) }).padding(.horizontal, layout.gutter).padding(.bottom, 12) }
             #else
             EmptyView()
             #endif
@@ -570,7 +570,7 @@ public struct SettingsView: View {
             #if canImport(NearpaneTray)
             if let domains {
                 ScreenshotArchiveView(module: domains.tray, openSettings: { navigation.showModule(BuiltinCatalog.screenshots) },
-                                      navigation: navigation.screenshotArchive).padding(.horizontal, 28).padding(.bottom, 12)
+                                      navigation: navigation.screenshotArchive).padding(.horizontal, layout.gutter).padding(.bottom, 12)
             }
             #else
             EmptyView()

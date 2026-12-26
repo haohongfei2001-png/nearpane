@@ -9,8 +9,8 @@ import LyricPlayback
 
 @MainActor struct SettingsExperienceTests {
     @Test func settingsPanesGrowTogetherThroughThePreviousBreakpoint() {
-        #expect(SettingsView.sidebarWidth(for: 720) == 161)
-        #expect(SettingsView.sidebarWidth(for: 790) == 161)
+        #expect(SettingsView.sidebarWidth(for: 720) == 164)
+        #expect(SettingsView.sidebarWidth(for: 790) == 164)
         #expect(SettingsView.sidebarWidth(for: 960) == 180)
         for halfPoint in 1440...1919 {
             let width = CGFloat(halfPoint) / 2
@@ -18,6 +18,25 @@ import LyricPlayback
             let nextLeft = SettingsView.sidebarWidth(for: width + 0.5)
             #expect(nextLeft >= left)
             #expect(width + 0.5 - nextLeft >= width - left)
+        }
+    }
+
+    @Test func resizingTheWindowKeepsReadingAndSearchAnchorsContinuous() {
+        func layout(_ width: CGFloat, _ height: CGFloat) -> WorkbenchLayout {
+            WorkbenchLayout(size: CGSize(width: width, height: height))
+        }
+        let small = layout(740, 520), large = layout(920, 660)
+        #expect(small.headerHeight == 64 && large.headerHeight == 80)
+        #expect(small.gutter == 22 && large.gutter == 34)
+        #expect(small.searchWidth == 164 && large.searchWidth == 205)
+        #expect(SettingsView.sidebarWidth(for: 1600) == 195)
+        for width in stride(from: CGFloat(740), through: 960, by: 1) {
+            let a = layout(width, 599), b = layout(width + 1, 599), taller = layout(width, 600)
+            #expect(a.gutter == taller.gutter && a.searchWidth == taller.searchWidth)
+            #expect(a.compact == taller.compact && a.readingColumn == taller.readingColumn)
+            #expect(a.headerHeight == b.headerHeight && taller.headerHeight - a.headerHeight < 1)
+            #expect(b.searchWidth >= a.searchWidth && b.searchWidth - a.searchWidth < 1)
+            #expect(b.gutter >= a.gutter && b.gutter - a.gutter < 1)
         }
     }
 
