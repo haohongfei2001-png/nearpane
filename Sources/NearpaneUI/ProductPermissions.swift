@@ -107,6 +107,7 @@ public final class ProductPermissions {
     public private(set) var states: [ProductPermission: ProductPermissionState] = [:]
     public private(set) var requesting = Set<ProductPermission>()
     public private(set) var applicationOpeningIssues: [ProductPermission: String] = [:]
+    private var failedSettingsOpens: [ProductPermission: ProductPermissionState] = [:]
     public private(set) var isGuidancePresented = false
     @ObservationIgnored public var changed: ((Set<ProductPermission>) -> Void)?
     @ObservationIgnored public var openGuidance: (() -> Void)?
@@ -230,6 +231,11 @@ public final class ProductPermissions {
         permission == .screenCapture && requested.contains(permission) && state(for: permission) == .notGranted
     }
 
+    func openingIssue(for permission: ProductPermission) -> String? {
+        if failedSettingsOpens[permission] != nil { return "未能打开系统设置，请重试。" }
+        return applicationOpeningIssues[permission]
+    }
+
     public func canOpenTargetApplication(for permission: ProductPermission) -> Bool {
         guard state(for: permission) == .targetNotRunning, case .automation(let bundle) = permission else { return false }
         return isApplicationInstalled(bundle)
@@ -314,6 +320,7 @@ public final class ProductPermissions {
         requirements.removeAll(); states.removeAll()
         requested.removeAll(); requesting.removeAll(); authorizationRequirements.removeAll()
         applicationOpeningIssues.removeAll()
+        failedSettingsOpens.removeAll()
         runtimeRequirementIDs.removeAll()
     }
 
@@ -451,6 +458,10 @@ public final class ProductPermissions {
         if states != snapshot { states = snapshot }
         let openingIssues = applicationOpeningIssues.filter { snapshot[$0.key] == .targetNotRunning }
         if applicationOpeningIssues != openingIssues { applicationOpeningIssues = openingIssues }
+        // A failed handoff belongs to the action the user can still retry.
+        // A grant, removal or change of action retires it, a passive reread does not.
+        let failures = failedSettingsOpens.filter { snapshot[$0.key] == $0.value }
+        if failedSettingsOpens != failures { failedSettingsOpens = failures }
         requested.formIntersection(Set(snapshot.keys))
         requested.subtract(Set(snapshot.filter { $0.value == .granted }.map(\.key)))
         authorizationRequirements = authorizationRequirements.filter { requested.contains($0.key) }
@@ -509,11 +520,10 @@ public final class ProductPermissions {
             // The actual open result owns the pending handoff. If the system
             // refuses the URL, never hide our sidebar on a later unrelated
             // visit to Settings, nor retire an already-live earlier handoff.
-            guard openRelatedSystemSettings({ openSettings(permission) }) else {
+            guard openPermissionPane(permission, state: live) else {
                 if lifecycle == currentLifecycle { await refresh() }
                 return
             }
-            guard lifecycle == currentLifecycle else { return }
             requested.insert(permission)
             authorizationRequirements[permission] = requirement
         } else {
@@ -528,12 +538,19 @@ public final class ProductPermissions {
         observeAuthorizationChange()
     }
 
+    private func openPermissionPane(_ permission: ProductPermission, state: ProductPermissionState) -> Bool {
+        let session = lifecycle
+        let opened = openRelatedSystemSettings { openSettings(permission) }
+        guard lifecycle == session else { return false }
+        failedSettingsOpens[permission] = opened ? nil : state
+        return opened
+    }
+
     public func openSystemSettings(for permission: ProductPermission) {
         let state = state(for: permission)
         guard state != .targetNotRunning, state != .unavailable,
               let requirement = actionableRequirement(permission) else { return }
-        let currentLifecycle = lifecycle
-        guard openRelatedSystemSettings({ openSettings(permission) }), lifecycle == currentLifecycle else { return }
+        guard openPermissionPane(permission, state: state) else { return }
         requested.insert(permission)
         authorizationRequirements[permission] = requirement
         observeAuthorizationChange()

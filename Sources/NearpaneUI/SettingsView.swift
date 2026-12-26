@@ -156,6 +156,9 @@ public struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             pageHeader(compact: tight).frame(minHeight: tight ? 64 : 80)
                             content(for: navigation.page)
+                                // Keep the native grouped rows, with a single
+                                // window material behind every preference page.
+                                .scrollContentBackground(.hidden)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         }
                         .accessibilityElement(children: .contain)

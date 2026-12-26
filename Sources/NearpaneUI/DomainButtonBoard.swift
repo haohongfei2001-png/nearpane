@@ -89,6 +89,7 @@ private struct DomainButtons: View {
     let overflow: Bool
     var showsDotShortcut = false
     @BoardState private var recoveryID: String?
+    @BoardState private var moreHovered = false
     var keyAlignment: Alignment = .top
     var transposedLength: Double? = nil
 
@@ -351,9 +352,10 @@ private struct DomainButtons: View {
                 .font(.system(size: 20, weight: .regular))
                 .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.primary.opacity(0.035), in: Capsule())
+                .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SidebarKeyStyle(selected: false, hovered: moreHovered))
+        .onHover { moreHovered = $0 }
         .boardActivationEvents()
         .accessibilityLabel(overflow ? "收起更多功能" : "显示更多功能")
         .accessibilityIdentifier(overflow ? "nearpane-domain-overflow-close" : "nearpane-domain-more")
@@ -381,7 +383,7 @@ private struct DotBoardKey: View {
                 .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .background { DotWindowReader(anchor: anchor).allowsHitTesting(false).accessibilityHidden(true) }
         }
-        .buttonStyle(DomainKeyFinish(selected: selected, hovered: hovered))
+        .buttonStyle(SidebarKeyStyle(selected: selected, hovered: hovered))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .onHover { hovered = $0 }
         .boardActivationEvents()
@@ -425,7 +427,7 @@ private struct DomainButtonCell: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
-        .buttonStyle(DomainKeyFinish(selected: selected, hovered: hovered))
+        .buttonStyle(SidebarKeyStyle(selected: selected, hovered: hovered))
         .onHover { hovered = $0 }
         .boardActivationEvents()
         .accessibilityLabel(ModulePresentation.title(manifest))
@@ -447,39 +449,6 @@ private struct DomainButtonCell: View {
     private var symbol: some View {
         SidebarMark(.module(manifest.id), fallback: manifest.symbol, selected: selected,
                     accent: host.configuration.accent.color, hovered: hovered)
-    }
-}
-
-/// Only the paint animates. A parent layout change must never interpolate
-/// the button's event target away from the anchored point on the desktop.
-private struct DomainKeyFinish: ButtonStyle {
-    let selected: Bool
-    let hovered: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.paneAppearance) private var appearance
-
-    func makeBody(configuration: Configuration) -> some View {
-        let edge = contrast == .increased || appearance.highContrast
-        let down = configuration.isPressed
-        let inkScale: CGFloat = reduceMotion ? 1 : (down ? 0.93 : (hovered && !selected ? 1.035 : 1))
-        return configuration.label
-            // Animate only the ink. Layout, hit testing and the drag strips stay fixed.
-            .visualEffect { content, _ in
-                content.scaleEffect(inkScale)
-            }
-            .animation(reduceMotion ? nil : .easeOut(duration: down ? 0.075 : 0.14), value: down)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.13), value: hovered)
-            .background {
-                SidebarKeyFace(selected: false, strong: edge, pressed: down)
-                    .opacity(down || (hovered && !selected) ? 1 : 0)
-                    .scaleEffect(down && !reduceMotion ? 0.94 : 1)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.09), value: down)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
     }
 }
 

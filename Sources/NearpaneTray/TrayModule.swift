@@ -102,7 +102,19 @@ public final class TrayModule: HostModule {
     @ObservationIgnored var pointer = TrayPointerSelection()
     // A drag awaiting its original outlives the attachment selection, but
     // cannot outlive the physical press. Never retain a recycled thumbnail.
-    @ObservationIgnored weak var pressedThumbnail: ThumbnailHit.HitView?
+    @ObservationIgnored weak var pressedThumbnail: ThumbnailHit.HitView? {
+        didSet {
+            heldNotice = pressedThumbnail == nil ? nil : (boardFeedback, imageRowCount)
+        }
+    }
+    // Target pinning may clear an old failure on mouse-down. A late read
+    // may also add one. Keep just the presentation stable until mouse-up,
+    // cancellation or native drag handoff; live receipts continue updating.
+    private var heldNotice: (message: String?, rows: Int)?
+    var trayNotice: (message: String?, rows: Int) {
+        if let heldNotice, pressedThumbnail != nil { return heldNotice }
+        return (boardFeedback, imageRowCount)
+    }
     @ObservationIgnored private var activationGeneration: UInt64 = 0
     @ObservationIgnored private var browserActivation: NSObjectProtocol?
     @ObservationIgnored private let activationNotifications: NotificationCenter

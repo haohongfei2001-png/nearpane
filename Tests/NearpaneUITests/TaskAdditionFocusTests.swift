@@ -126,6 +126,70 @@ struct TaskAdditionFocusTests {
         #expect(SidebarNotebook.taskRowLayout("", width: 60, isSidebar: true).height == 28)
     }
 
+    @Test(arguments: [false, true])
+    func aPeerTaskEditBeforeRedrawSurvivesTheNextNativeInput(composing: Bool) async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let id = try #require(notebook.appendTaskBlock(body: "校对附图"))
+        let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook).frame(width: 240, height: 144))
+        let panel = makePanel(size: CGSize(width: 240, height: 144))
+        defer { panel.close() }
+        panel.contentView = host
+        panel.makeKeyAndOrderFront(nil)
+        let identifier = "task-board-editor-" + id.uuidString
+        try await settle(host) { editor(in: host, id: identifier) != nil }
+        let row = try #require(editor(in: host, id: identifier))
+        try #require(panel.makeFirstResponder(row))
+        row.setSelectedRange(NSRange(location: 2, length: 2))
+        // No render, focus change or run-loop turn between surfaces.
+        try #require(notebook.updateRecord(id, body: "今晚校对附图", asynchronously: true))
+        if composing {
+            row.setMarkedText("zhai", selectedRange: NSRange(location: 4, length: 0),
+                              replacementRange: row.selectedRange())
+            try #require(row.hasMarkedText())
+            #expect(row.string == "今晚校对zhai")
+            #expect(notebook.record(id)?.body == "今晚校对附图")
+            row.insertText("摘要", replacementRange: row.markedRange())
+        } else {
+            row.insertText("摘要", replacementRange: row.selectedRange())
+        }
+        #expect(row.string == "今晚校对摘要")
+        #expect(row.selectedRange() == NSRange(location: 6, length: 0))
+        #expect(notebook.record(id)?.body == "今晚校对摘要")
+        try #require(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).record(id)?.body == "今晚校对摘要")
+    }
+
+    @Test(arguments: [false, true])
+    func taskUndoBeforeRedrawOnlyKeepsHistoryForUnchangedRows(sameRow: Bool) async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let other = try #require(notebook.appendTaskBlock(body: "投稿"))
+        let id = try #require(notebook.appendTaskBlock(body: "校对"))
+        let host = NSHostingView(rootView: TaskBoardCard(notebook: notebook).frame(width: 240, height: 144))
+        let panel = makePanel(size: CGSize(width: 240, height: 144))
+        defer { panel.close() }
+        panel.contentView = host
+        panel.makeKeyAndOrderFront(nil)
+        let identifier = "task-board-editor-" + id.uuidString
+        try await settle(host) { editor(in: host, id: identifier) != nil }
+        let row = try #require(editor(in: host, id: identifier))
+        try #require(panel.makeFirstResponder(row))
+        row.insertText("附图", replacementRange: NSRange(location: 2, length: 0))
+        try #require(notebook.record(id)?.body == "校对附图")
+        try #require(notebook.updateRecord(sameRow ? id : other, body: "另一处已改完", asynchronously: true))
+        row.undo(nil)
+        let expected = sameRow ? "另一处已改完" : "校对"
+        #expect(row.string == expected)
+        #expect(notebook.record(id)?.body == expected)
+        try #require(await notebook.finishSaving())
+        #expect(SidebarNotebook(directory: directory).record(id)?.body == expected)
+    }
+
     @Test func escapeCancelsAnExistingTaskRewriteButNeverRollsBackANewerPeerEdit() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

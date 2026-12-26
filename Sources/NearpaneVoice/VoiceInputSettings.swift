@@ -168,6 +168,25 @@ struct VoiceRouteObserver: ViewModifier {
     private func update() { route = VoiceInputRoute.current() }
 }
 
+/// A nonactivating board need not make Nearpane the active application
+/// when the user leaves System Settings. Re-read the grant even if the
+/// default input device itself did not change.
+struct VoiceGrantObserver: ViewModifier {
+    @Binding var microphone: AVAuthorizationStatus
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { refresh() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didDeactivateApplicationNotification)) { note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                if app?.bundleIdentifier == "com.apple.systempreferences" { refresh() }
+            }
+    }
+
+    private func refresh() { microphone = AVCaptureDevice.authorizationStatus(for: .audio) }
+}
+
 /// One live system grant, shared by both settings surfaces. Reading never starts capture.
 public struct VoiceMicrophonePermission: View {
     @ViewState private var microphone = AVCaptureDevice.authorizationStatus(for: .audio)
@@ -185,10 +204,9 @@ public struct VoiceMicrophonePermission: View {
                 }
             }
         }
-        .onAppear { refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
+        .modifier(VoiceGrantObserver(microphone: $microphone))
     }
-    private func refresh() { microphone = AVCaptureDevice.authorizationStatus(for: .audio) }
+
     private var permissionLabel: String {
         switch microphone {
         case .authorized: "已允许"

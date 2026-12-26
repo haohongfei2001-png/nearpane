@@ -638,10 +638,16 @@ struct DomainButtonBoardTests {
             let button = try await requireNode("module-open-" + key, in: panel)
             #expect(Self.press(button))
         }
-        #expect(!Self.nodes(in: panel).contains {
-            Self.identifier($0) == "module-complete-" + task.uuidString ||
-            (Self.value($0, "accessibilityLabel") as? String)?.contains("整理照片") == true
-        })
+        _ = try await requireNode("module-open-" + BuiltinCatalog.tasks, in: panel)
+        let nodes = Self.nodes(in: panel)
+        let strings = nodes.flatMap { node in
+            ["accessibilityLabel", "accessibilityTitle", "accessibilityValue"].compactMap {
+                Self.value(node, $0) as? String
+            }
+        }
+        #expect(strings.contains { $0.contains("添加和处理待办") })
+        #expect(!strings.contains { $0.contains("整理照片") || $0.contains("项未完成") })
+        #expect(!nodes.contains { Self.identifier($0) == "module-complete-" + task.uuidString })
         #expect(notebook.record(task)?.isCompleted == false)
         panel.contentView = NSHostingView(rootView: TaskBoardCard(notebook: notebook)
             .frame(width: 300, height: 220).environment(\.accessibilityEnabled, true))

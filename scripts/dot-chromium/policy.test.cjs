@@ -535,6 +535,41 @@ test('an explicit conversation destination survives a network failure before the
   assert.equal(run('attempts.join()'), 'https://chatgpt.com/dots/thread-456,https://chatgpt.com/dots/thread-456')
 })
 
+test('slow navigation cannot quietly replace a still-visible draft with the home page', async () => {
+  const { run, dialog } = powerFixture(false)
+  run("root.slow = '加载较慢，请稍候'; root.resumeURL = 'https://chatgpt.com/dots/thread-123'; render()")
+  await run('recoverPage()') // close the warning
+  assert.equal(run('destinations.length'), 0)
+  assert.equal(run('JSON.parse(actionIdentity)[2]'), '重新载入')
+  let resolve
+  dialog.showMessageBox = () => new Promise(r => { resolve = r })
+  const stale = run('recoverPage()')
+  run("root.slow = ''; render()") // the page recovered while the sheet was open
+  resolve({ response: 0 })
+  await stale
+  assert.equal(run('destinations.length'), 0)
+  run("root.slow = '加载较慢，请稍候'; render()")
+  const moved = run('recoverPage()')
+  run("editRevision++; root.resumeURL = 'https://chatgpt.com/dots/thread-789'; render()")
+  resolve({ response: 0 })
+  await moved
+  assert.equal(run('destinations.length'), 0)
+  const retry = run('recoverPage()')
+  resolve({ response: 0 })
+  await retry
+  assert.equal(run('destinations.join()'), 'https://chatgpt.com/dots/thread-789')
+})
+
+test('slow first paint retries the original safe destination with no unnecessary prompt', async () => {
+  const { run, dialog } = powerFixture(false)
+  let prompts = 0
+  dialog.showMessageBox = async () => { prompts++; return { response: 1 } }
+  run("root.painted = false; root.slow = '加载较慢，请稍候'; root.resumeURL = 'https://chatgpt.com/dots/thread-456'")
+  await run('recoverPage()')
+  assert.equal(prompts, 0)
+  assert.equal(run('destinations.join()'), 'https://chatgpt.com/dots/thread-456')
+})
+
 test('a live unresponsive conversation is never reset by dismissal or stale confirmation', async () => {
   const fixture = powerFixture(false), { run, dialog } = fixture
   run("root.painted = true; root.stalled = 'slow'; root.resumeURL = 'https://chatgpt.com/dots/thread-123'")

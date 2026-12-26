@@ -1,17 +1,6 @@
 import NearpaneCore
 import SwiftUI
 
-private struct PaneAppearanceKey: EnvironmentKey {
-    static let defaultValue = PaneAppearance()
-}
-
-extension EnvironmentValues {
-    var paneAppearance: PaneAppearance {
-        get { self[PaneAppearanceKey.self] }
-        set { self[PaneAppearanceKey.self] = newValue }
-    }
-}
-
 extension PaneAppearance {
     var scheme: ColorScheme? {
         switch mode {

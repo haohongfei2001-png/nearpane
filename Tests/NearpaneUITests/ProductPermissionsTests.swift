@@ -222,6 +222,38 @@ struct ProductPermissionsTests {
         #expect(permissions.state(for: .screenCapture) == .denied)
     }
 
+    @Test func settingsLaunchFailureTracksOnlyTheCurrentPermissionAction() async {
+        var state = ProductPermissionState.denied
+        var enabled = true
+        var succeeds = false
+        let permissions = ProductPermissions(read: { _ in state },
+            request: { _ in Issue.record("Opening Settings must not request a new grant") },
+            openResult: { _ in succeeds })
+        permissions.start(presentAutomaticGuidance: false) { enabled ? [capture] : [] }
+        defer { permissions.stop() }
+        await settled(permissions)
+        await permissions.authorize(.screenCapture)
+        await permissions.refresh()
+        #expect(permissions.openingIssue(for: .screenCapture) != nil)
+        #expect(permissions.openingIssue(for: .accessibility) == nil)
+        state = .granted
+        await permissions.refresh()
+        #expect(permissions.openingIssue(for: .screenCapture) == nil)
+        permissions.openSystemSettings(for: .screenCapture)
+        #expect(permissions.openingIssue(for: .screenCapture) != nil)
+        #expect(permissions.state(for: .screenCapture) == .granted)
+        succeeds = true
+        permissions.openSystemSettings(for: .screenCapture)
+        #expect(permissions.openingIssue(for: .screenCapture) == nil)
+        await permissions.refresh()
+        succeeds = false
+        permissions.openSystemSettings(for: .screenCapture)
+        #expect(permissions.openingIssue(for: .screenCapture) != nil)
+        enabled = false
+        await permissions.refresh()
+        #expect(permissions.openingIssue(for: .screenCapture) == nil)
+    }
+
     @Test func failedPermissionSettingsOpenDoesNotArmButSuccessAndEarlierHandoffArePreserved() async {
         var succeeds = false, opens = 0, requests = 0
         let permissions = ProductPermissions(read: { _ in .denied },
@@ -238,11 +270,13 @@ struct ProductPermissionsTests {
         permissions.openSystemSettings(for: .screenCapture)
         permissions.observeSettingsHandoff(.settings)
         #expect(opens == 2 && requests == 0 && changes.isEmpty && !permissions.yieldsSidebarToSettings)
+        #expect(permissions.openingIssue(for: .screenCapture) != nil)
         succeeds = true
         await permissions.authorize(.screenCapture)
         permissions.observeSettingsHandoff(.settings)
         permissions.observeSettingsHandoff(.transient)
         #expect(opens == 3 && permissions.yieldsSidebarToSettings && changes == [true])
+        #expect(permissions.openingIssue(for: .screenCapture) == nil)
         succeeds = false
         permissions.openSystemSettings(for: .screenCapture)
         permissions.observeSettingsHandoff(.transient)

@@ -221,7 +221,7 @@ struct TaskBoardRow: View {
                 identifier: "task-board-editor-" + task.id.uuidString,
                 accessibilityHelp: isSidebar ? nil : (task.localDayKey ?? "日期不详"),
                 isSidebarEditor: isSidebar,
-                fontSize: SidebarNotebook.taskFontSize(width: editorWidth, isSidebar: isSidebar, compact: compact), lineSpacing: NotebookTextEditor.taskLineSpacing,
+                fontSize: SidebarNotebook.taskFontSize(isSidebar: isSidebar, compact: compact), lineSpacing: NotebookTextEditor.taskLineSpacing,
                 foreground: task.isCompleted && !completedOnly ? SidebarTextColor.secondary : SidebarTextColor.primary,
                 focusRequest: focusRequest,
                 onFocusRequestFinished: onFocusRequestFinished,
@@ -230,7 +230,8 @@ struct TaskBoardRow: View {
                     notebook.endTaskEditing(id)
                     onFocusChanged(false)
                 },
-                revision: notebook.taskRevision, session: editorSession,
+                revision: notebook.taskRevision, liveTaskRevision: { [notebook] in notebook.taskRevision },
+                session: editorSession,
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
                 .frame(height: layout.height, alignment: .top)
                 .offset(y: isSidebar ? 2 : 0)

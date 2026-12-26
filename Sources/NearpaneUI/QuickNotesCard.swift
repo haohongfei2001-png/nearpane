@@ -25,16 +25,15 @@ extension SidebarNotebook {
             size: QuickNotesMetrics.bodySize, spacing: QuickNotesMetrics.bodySpacing)))
     }
 
-    /// Wrapping is the expensive part while the sidebar is being resized.
-    /// The editor and overflow cue must use the same type size. On narrow
-    /// sidebars leave enough room for short Chinese phrases before wrapping.
-    static func taskFontSize(width: CGFloat, isSidebar: Bool, compact: Bool) -> CGFloat {
-        if isSidebar { return width < 128 ? 13 : 13.5 }
+    /// Resize by wrapping at the new width. The editor and its TextKit
+    /// measurement must keep the same font while the pointer is moving.
+    static func taskFontSize(isSidebar: Bool, compact: Bool) -> CGFloat {
+        if isSidebar { return 13.5 }
         return compact ? 13 : 15
     }
 
     static func taskRowLayout(_ body: String, width: Double, isSidebar: Bool, compact: Bool = false) -> (height: Double, overflows: Bool) {
-        let font = taskFontSize(width: width, isSidebar: isSidebar, compact: compact)
+        let font = taskFontSize(isSidebar: isSidebar, compact: compact)
         guard !body.isEmpty else { return (28, false) }
         // NSString.boundingRect and a hard 80 pt height do not describe the
         // actual editable TextKit line breaks or fallback-font line heights.

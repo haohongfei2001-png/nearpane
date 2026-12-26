@@ -408,7 +408,8 @@ function render() {
   const provider = inBoard && page.login ? [page.host, page.hint].filter(Boolean).join(' · ') : page.hint
   // A microphone grant outlives a call. It is not a recording indicator.
   const notice = message || page.stalled || page.slow || provider || (micAllowed ? '本页可用麦克风' : '')
-  const label = message ? '知道了' : micAllowed ? '撤销并重载' : popup ? '返回' : page.paintingError ? '重新打开' : page.hint || page.stalled ? '重新开始' : notice ? '返回 dot' : ''
+  const label = message ? '知道了' : micAllowed ? '撤销并重载' : popup ? '返回' : page.paintingError ? '重新打开' : page.hint || page.stalled ? '重新开始' :
+    page.slow && page.resumeURL ? '重新载入' : notice ? '返回 dot' : ''
   panel.setTitle(page.host ? 'dot · ' + page.host : 'Nearpane · dot')
   const action = message ? 'dismiss' : micAllowed ? 'revoke' : 'back'
   const loading = !page.painted && !page.paintingError
@@ -460,14 +461,13 @@ let recovering = false
 async function recoverPage() {
   if (!root || popup || recovering || quitting || interruptions.size || !panel.isVisible()) return
   const page = root
-  const isRecovery = page.paintingError || page.stalled
+  const isRecovery = page.paintingError || page.stalled || (page.slow && page.resumeURL)
   if (!isRecovery) { loadHome(); return }
   const destination = page.resumeURL || home
-  // An unresponsive renderer is not a dead renderer: it may still hold the
-  // user's unsent text and attachments. Do not inspect either. Confirm the
-  // destructive retry only in this exceptional state.
-  if (page.stalled && page.painted && page.resumeURL) {
-    const revision = actionRevision
+  // A slow navigation can leave the previous document on screen. Treat it
+  // like a stalled renderer: it may still hold unsent text and attachments.
+  if ((page.stalled || page.slow) && page.painted && page.resumeURL) {
+    const revision = actionRevision, document = editRevision
     recovering = true
     let answer
     try {
@@ -478,7 +478,8 @@ async function recoverPage() {
       })
     } catch { return } finally { recovering = false }
     if (answer.response !== 0 || page !== root || popup || quitting || interruptions.size ||
-        !panel.isVisible() || !page.stalled || revision !== actionRevision) return
+        !panel.isVisible() || !(page.stalled || page.slow) || revision !== actionRevision ||
+        document !== editRevision || destination !== page.resumeURL) return
   }
   loadHome(destination)
 }

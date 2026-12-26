@@ -81,12 +81,14 @@ public actor PlaybackController {
     /// Isolated source regression: feed synthetic observations through the real
     /// reconciler and suspend its cache boundary without starting native players,
     /// pollers, helpers or transport. The fixture cache supplies the artwork.
-    init(verificationArtworkCache: @escaping @Sendable (String) async -> Data?,
+    init(verificationArtworkCache: (@Sendable (String) async -> Data?)?,
          verificationProcessStart: @escaping @Sendable (Int32) async -> UInt64 = { _ in 0 },
          verificationTransport: VerificationTransport? = nil) {
         remote = MediaRemoteClient()
-        artworkLoader = ArtworkLoader()
-        cachedArtwork = verificationArtworkCache
+        let loader = ArtworkLoader()
+        artworkLoader = loader
+        if let verificationArtworkCache { cachedArtwork = verificationArtworkCache }
+        else { cachedArtwork = { key in await loader.cached(key) } }
         currentSourceProcessStart = verificationProcessStart
         self.verificationTransport = verificationTransport
         running = true
@@ -111,6 +113,12 @@ public actor PlaybackController {
     func receiveVerificationPayload(_ payload: MediaRemotePayload) async {
         precondition(loopTask == nil && observer == nil && streamTask == nil)
         await streamUpdate(payload, epoch: lifecycle, sampleEpoch: observationEpoch)
+    }
+
+    func readVerificationArtworkPayload(_ payload: MediaRemotePayload) -> PlayerObservation? {
+        guard let player = payload.player, let process = processes[player] else { return nil }
+        return remoteObservation(payload, process: process, mediaStart: sourcePIDStart,
+                                 isCurrent: sourcePIDStart != 0, artworkOnly: true)
     }
 
     func receiveVerificationPlayerHealthPoll(_ process: PlayerProcess) async {
@@ -427,13 +435,16 @@ public actor PlaybackController {
         // superseded poll must not leave a rejected timestamp behind either.
         if let pollScope, !pollIsCurrent(process, scope: pollScope) { throw PlaybackError.selectionChanged }
         let isCurrent = payload.player == currentSource?.player && payload.pid == currentSource?.pid && start != 0 && start == sourcePIDStart
-        guard let result = remoteObservation(payload, process: process, mediaStart: start, isCurrent: isCurrent) else { throw PlaybackError.malformedPayload }
+        guard let result = remoteObservation(payload, process: process, mediaStart: start, isCurrent: isCurrent, artworkOnly: artwork) else { throw PlaybackError.malformedPayload }
         return result
     }
     private func remoteObservation(_ payload: MediaRemotePayload, process: PlayerProcess,
-                                   mediaStart: UInt64, isCurrent: Bool) -> PlayerObservation? {
+                                   mediaStart: UInt64, isCurrent: Bool, artworkOnly: Bool = false) -> PlayerObservation? {
         let wall = Date(); let now = PlaybackClock.now()
         guard var value = payload.observation(process: process, mediaStart: mediaStart, isCurrent: isCurrent, now: now, wallNow: wall) else { return nil }
+        // A helper read verifies artwork identity, not playback. Its delayed
+        // state must never open/close the real source's clock barrier.
+        if artworkOnly { return value }
         var continuity = remoteClocks[process.player] ?? RemoteClockContinuity()
         if let previous = observations[process.player],
            previous.process != value.process || previous.mediaPID != value.mediaPID ||
@@ -474,7 +485,11 @@ public actor PlaybackController {
         let id = incoming.process.player
         let previous = observations[id]
         let firstPlaybackRank = newProcessAwaitingObservation.removeValue(forKey: id)
-        let continuous = PlaybackObservationContinuity.merging(incoming, with: observations[id])
+        var checked = incoming
+        if let data = incoming.artwork, data != previous?.artwork, !ArtworkLoader.isUsable(data) {
+            checked.artwork = nil
+        }
+        let continuous = PlaybackObservationContinuity.merging(checked, with: previous)
         let observation = qualifications.applying(to: continuous, systemBuild: systemBuild)
         if observation.state == .playing, observation.hasRecording,
            previous?.state != .playing || previous?.hasRecording != true {
@@ -600,8 +615,9 @@ public actor PlaybackController {
         let anchor = selection.map { LyricDomain.PlaybackAnchor(selection: $0, positionMS: observation.positionMS,
             observedAt: observation.stamp, playbackRate: observation.rate, state: observation.state,
             quality: sleeping ? .stale : observation.quality, expectedErrorMS: observation.expectedErrorMS) }
+        let artworkKey = selection.map { Self.artworkKey(for: $0, observation: observation) }
         let cover: Data?
-        if let selection { cover = await cachedArtwork(selection.recording.fingerprint) } else { cover = nil }
+        if let artworkKey { cover = await cachedArtwork(artworkKey) } else { cover = nil }
         // A newer pause, resume or seek can retain the same song identity. Its
         // publication must also win over a suspended older cache lookup.
         guard running, lifecycle == epoch, reconciliationRevision == revision,
@@ -613,21 +629,45 @@ public actor PlaybackController {
         else if observation.positionMS == nil && selection != nil { message = LyricLocalization.text("播放器不提供进度", "This player does not report playback position.") }
         else { message = nil }
         publish(PlaybackSnapshot(player: chosen, selection: selection, anchor: anchor, state: observation.state,
-            capabilities: capabilities, artwork: selection == nil ? nil : (cover ?? observation.artwork), statusMessage: message,
+            capabilities: capabilities, artwork: selection == nil ? nil : (observation.artwork ?? cover),
+            artworkSourceURL: selection == nil ? nil : observation.artworkURL, statusMessage: message,
             requiresAuthorization: errors[chosen] == .authorizationDenied))
-        if let selection, cover == nil { requestArtwork(observation, selection: selection) }
+        guard let selection, let artworkKey else { return }
+        if let data = observation.artwork {
+            // The current native artwork wins over a previous cached body.
+            // A correction received while a helper is fetching is definitive.
+            artworkTask?.cancel(); artworkTask = nil; artworkRequest = nil; artworkRequestID = nil
+            if data != cover { await artworkLoader.insert(data, key: artworkKey, revision: revision) }
+        } else if cover == nil {
+            requestArtwork(observation, selection: selection, key: artworkKey, revision: revision)
+        }
     }
     private func publish(_ value: PlaybackSnapshot) {
         if value.player == nil && value == snapshot { return }
         snapshot = value
         for continuation in continuations.values { continuation.yield(value) }
     }
-    private func requestArtwork(_ observation: PlayerObservation, selection: LyricDomain.Selection) {
+    private static func artworkKey(for selection: LyricDomain.Selection, observation: PlayerObservation) -> String {
+        // Some native players reuse a content ID after changing its title,
+        // performer or edition. Do not let such an ID relabel a cached cover.
+        let recording = selection.recording
+        let title = recording.title ?? ""
+        let artist = recording.artists.joined(separator: "\u{1f}")
+        var fields = [recording.fingerprint, title, artist, recording.album ?? "",
+                      recording.durationMS.map { String($0 / 1000) } ?? "",
+                      observation.artworkURL?.absoluteString ?? ""]
+        // With no corroborating title/artist, a bare reused source ID is
+        // insufficient evidence for carrying a cover across native sessions.
+        if title.isEmpty || artist.isEmpty { fields.append(selection.sessionID.uuidString + ":" + String(selection.generation)) }
+        return fields.map { "\($0.utf8.count):\($0)" }.joined(separator: "|")
+    }
+    private func requestArtwork(_ observation: PlayerObservation, selection: LyricDomain.Selection,
+                                key: String, revision: UInt64) {
         guard running, !sleeping else { return }
-        let key = selection.recording.fingerprint
         let now = ProcessInfo.processInfo.systemUptime
         guard artworkRequest != key, now >= (artworkAttempts[key] ?? 0) else { return }
         if artworkAttempts.count > 128 { artworkAttempts.removeAll() }
+        artworkTask?.cancel()
         artworkAttempts[key] = now + 30; artworkRequest = key
         let requestID = UUID(); artworkRequestID = requestID
         let epoch = lifecycle
@@ -644,7 +684,7 @@ public actor PlaybackController {
                     data = fresh.artwork
                 }
                 try Task.checkCancellation()
-                if let data { await self.artworkReady(data, selection: selection, epoch: epoch) }
+                if let data { await self.artworkReady(data, selection: selection, key: key, requestID: requestID, revision: revision, epoch: epoch) }
             } catch { /* Cover absence must not replace valid lyrics with an error. */ }
             await self.finishArtwork(key: key, requestID: requestID)
         }
@@ -652,11 +692,19 @@ public actor PlaybackController {
     private func finishArtwork(key: String, requestID: UUID) {
         if artworkRequest == key && artworkRequestID == requestID { artworkRequest = nil; artworkRequestID = nil; artworkTask = nil }
     }
-    private func artworkReady(_ data: Data, selection: LyricDomain.Selection, epoch: UUID) async {
-        guard running, lifecycle == epoch, PlaybackSelectionTracker.matches(tracker.selection, selection) else { return }
-        await artworkLoader.insert(data, key: selection.recording.fingerprint)
-        guard PlaybackSelectionTracker.matches(tracker.selection, selection) else { return }
+    private func artworkReady(_ data: Data, selection: LyricDomain.Selection, key: String,
+                              requestID: UUID, revision: UInt64, epoch: UUID) async {
+        guard artworkIsCurrent(selection, key: key, requestID: requestID, epoch: epoch) else { return }
+        guard await artworkLoader.insert(data, key: key, revision: revision) else { return }
+        guard artworkIsCurrent(selection, key: key, requestID: requestID, epoch: epoch) else { return }
         await reconcile()
+    }
+    private func artworkIsCurrent(_ selection: LyricDomain.Selection, key: String, requestID: UUID, epoch: UUID) -> Bool {
+        guard running, !sleeping, lifecycle == epoch, artworkRequest == key, artworkRequestID == requestID,
+              let current = tracker.selection, PlaybackSelectionTracker.matches(current, selection),
+              let player = chosenPlayer(), player.bundleID == current.playerBundleID,
+              let observation = observations[player], observation.artwork == nil else { return false }
+        return Self.artworkKey(for: current, observation: observation) == key
     }
 
     public func perform(_ command: TransportCommand, expected: LyricDomain.Selection) async throws {

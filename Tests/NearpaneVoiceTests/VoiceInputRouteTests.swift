@@ -24,6 +24,29 @@ struct VoiceInputRouteTests {
         #expect(reason(.denied)?.contains("无法访问麦克风") == true)
     }
 
+    @Test func theBoardCanStopAnArmedSessionEvenWhenNeitherDeviceNorGrantIsAvailable() {
+        for microphone: AVAuthorizationStatus in [.authorized, .notDetermined, .denied, .restricted] {
+            for route: VoiceInputRoute in [.available, .unknown, .disconnected, .lidClosed] {
+                #expect(VoiceCaptureAction.resolve(running: true, armed: true, route: route, microphone: microphone) == .pause)
+                let interrupted = VoiceCaptureAction.resolve(running: false, armed: true, route: route, microphone: microphone)
+                #expect(interrupted == .stopReconnect && !interrupted.blocked)
+            }
+        }
+    }
+
+    @Test func theBoardSeparatesSystemRestrictionsFromAUserReversibleDenial() {
+        func action(_ permission: AVAuthorizationStatus, _ route: VoiceInputRoute = .available) -> VoiceCaptureAction {
+            .resolve(running: false, armed: false, route: route, microphone: permission)
+        }
+        #expect(action(.denied) == .settings && !action(.denied).blocked)
+        #expect(action(.restricted) == .restricted && action(.restricted).blocked)
+        #expect(action(.authorized) == .start)
+        #expect(action(.notDetermined) == .start)
+        #expect(action(.authorized, .unknown) == .start)
+        #expect(action(.authorized, .disconnected) == .noDevice)
+        #expect(action(.denied, .lidClosed).blocked)
+    }
+
     @Test func defaultMustBeAliveAndHaveAnInputStream() {
         let size = UInt32(MemoryLayout<AudioStreamID>.size)
         #expect(VoiceInputRoute.read(defaultDevice: { 2 }, alive: { _ in 1 }, streamBytes: { _ in size }) == .available)
