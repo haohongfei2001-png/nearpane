@@ -160,7 +160,13 @@ import Testing
             let boundary = PublicBoundaryAvoidance(support: root.appendingPathComponent("support"), worker: nil)
             defer { boundary.stopForExit() }
             boundary.setSpaceManagementEnabled(true)
+            // A real mouse press suspends the production writer. Do not spend
+            // the fixture's geometry checks or inject a release during that press.
+            func idlePointer() async throws {
+                try await wait("BLOCKED: desktop pointer in use") { !PanelResizePointer.otherDrag }
+            }
             func refresh(_ owners: [Owner]) async throws {
+                try await idlePointer()
                 guard AXIsProcessTrusted(), owners.allSatisfy({ $0.child.isRunning }) else { throw Failure("Fixture or permission lost") }
                 await boundary.refresh(processes: owners.map(\.app), reservations: [reservation], visibleAreas: [region], trusted: true)
                 try await Task.sleep(for: .milliseconds(100))
@@ -184,14 +190,16 @@ import Testing
                     if try a.frame() == left && b.frame() == right { break }
                 }
                 try await refresh([a, b])
-                try #require(try a.frame() == left, "First window changed slot or width. \(boundary.status)")
-                try #require(try b.frame() == right, "Companion did not occupy its own slot. \(boundary.status)")
+                let observedA = try a.frame(), observedB = try b.frame()
+                try #require(observedA == left, "First window changed slot or width. \(boundary.status)")
+                try #require(observedB == right, "Companion did not occupy its own slot. \(boundary.status)")
             }
             if !fixed {
                 try await check(356)
                 let edited = CGRect(x: x, y: y, width: 304, height: 330)
                 try a.move(edited)
                 try await wait("owner resize") { try a.frame() == edited }
+                try await idlePointer()
                 boundary.recordDividerDrag(from: .init(x: x + 356, y: y + 165), to: .init(x: x + 304, y: y + 165))
             }
             try await check(304)
