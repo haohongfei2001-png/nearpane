@@ -159,7 +159,7 @@ struct NotebookSaveStatus: View {
                     .font(.caption).buttonStyle(.borderless)
                     .accessibilityIdentifier("notebook-recover-saved-copy")
             }
-            if allowsRecoveryReview, notebook.readable, notebook.hasPartialJournalRecovery {
+            if allowsRecoveryReview, notebook.readable, notebook.hasPartialJournalRecovery || notebook.hasPreservedExternalEdit {
                 HStack(spacing: 12) {
                     Button("查看保留记录") { notebook.revealPreservedJournalRecords() }
                         .accessibilityIdentifier("notebook-reveal-preserved-journal")

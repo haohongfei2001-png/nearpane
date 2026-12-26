@@ -192,6 +192,10 @@ import Testing
         try fm.removeItem(at: mirror)
         try #require(await resumed.finishSaving())
         #expect(!resumed.hasUnsavedChanges && !fm.fileExists(atPath: journal.path))
+        #expect(resumed.hasPreservedExternalEdit && resumed.issue?.contains("未自动合并") == true)
+        #expect(resumed.acknowledgePartialJournalRecovery())
+        #expect(await resumed.finishSaving())
+        #expect(resumed.issue == nil)
         let originals = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.journal-preserved-") }
         #expect(originals.count == 1)
@@ -346,18 +350,34 @@ import Testing
         #expect(SidebarNotebook(directory: root).continuousText == (when == "retry" ? "甲" : "甲乙"))
     }
 
-    @Test(arguments: [false, true])
-    func retiredJournalRequiresAnExactReplayOfNotesAndTasks(otherWriterEdited: Bool) async throws {
+    @Test(arguments: [false, true], [false, true])
+    func retiredJournalRequiresAnExactReplayOfNotesAndTasks(otherWriterEdited: Bool, afterConflict: Bool) async throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
         let book = SidebarNotebook(directory: root)
         try #require(book.updateContinuousText("甲"))
         let task = try #require(book.appendTaskBlock(body: "初始"))
+        if afterConflict {
+            let record = try #require(book.record(task))
+            let foreign = NotebookJournalEntry(blockID: task,
+                change: .init(range: NSRange(location: 0, length: 2), replacement: "另存"),
+                previousUpdatedAt: record.updatedAt, previousLength: 2,
+                updatedAt: record.updatedAt.addingTimeInterval(20))
+            let log = root.appendingPathComponent("sidebar-notebook.journal-v2.jsonl")
+            try JSONEncoder().encode(foreign).write(to: log, options: .atomic)
+            try #require(book.retrySave())
+            #expect(book.hasPreservedExternalEdit && book.record(task)?.body == "初始")
+        }
         try #require(book.acceptContinuousEdit(.init(range: NSRange(location: 1, length: 0),
             replacement: "乙"), text: "甲乙") != nil)
         try #require(await book.finishSaving())
         let reader = SidebarNotebook(directory: root)
         try #require(reader.continuousText == "甲乙")
+        if afterConflict {
+            let copies = try FileManager.default.contentsOfDirectory(atPath: root.path)
+                .filter { $0.hasPrefix("sidebar-notebook.journal-preserved-") }
+            #expect(copies.count == 1)
+        }
         if otherWriterEdited { try #require(reader.updateRecord(task, body: "修改") && reader.retrySave()) }
         try #require(book.acceptContinuousEdit(.init(range: NSRange(location: 2, length: 0),
             replacement: "丙"), text: "甲乙丙") != nil)

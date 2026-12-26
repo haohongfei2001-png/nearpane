@@ -77,7 +77,8 @@ struct NotebookUndoRoutingTests {
         #expect(SidebarNotebook(directory: fixture.directory).continuousText == Fixture.original + "alphabravo")
     }
 
-    @Test(arguments: ["deleteBackward:", "deleteForward:", "deleteWordBackward:", "delete:"], [false, true])
+    @Test(arguments: ["deleteBackward:", "deleteForward:", "deleteWordBackward:", "delete:",
+                      "deleteWordForward:", "deleteToEndOfLine:", "deleteToEndOfParagraph:"], [false, true])
     func deletionUsesOnlyTheStillSelectedPeerText(command: String, overlap: Bool) async throws {
         let fixture = try Fixture()
         defer { fixture.close() }

@@ -76,11 +76,13 @@ import SwiftUI
     @ObservationIgnored var lastStructuralEdit: NotebookStructuralEdit?
     private(set) var contents = Contents()
     private var storageIssue: String?
+    private(set) var hasPreservedExternalEdit = false
     var hasPartialJournalRecovery: Bool { contents.partialJournalRecovery }
     var issue: String? {
         let recovery = hasPartialJournalRecovery
             ? "增量记录受损，正文可能不完整。原始记录已保留。" : nil
-        let messages = [storageIssue, recovery].compactMap { $0 }
+        let conflict = hasPreservedExternalEdit ? "另有一份外部编辑记录已单独保留，未自动合并。" : nil
+        let messages = [storageIssue, recovery, conflict].compactMap { $0 }
         return messages.isEmpty ? nil : messages.joined(separator: "\n")
     }
     private(set) var readable = true
@@ -212,7 +214,9 @@ import SwiftUI
 
     /// Acknowledgement changes only the notice, never the retained journal.
     @discardableResult func acknowledgePartialJournalRecovery() -> Bool {
-        guard readable, hasPartialJournalRecovery, !hasUnsavedChanges else { return false }
+        guard readable, hasPartialJournalRecovery || hasPreservedExternalEdit, !hasUnsavedChanges else { return false }
+        hasPreservedExternalEdit = false
+        guard hasPartialJournalRecovery else { return true }
         return edit(asynchronously: true) { $0.partialJournalRecovery = false }
     }
 
@@ -417,7 +421,9 @@ import SwiftUI
     /// callback. A late successful write cannot mark newer text as saved.
     private func completeSave(_ result: NotebookPersistence.Result) {
         guard result.sequence >= completedSaveSequence else { return }
+        let newCompletion = result.sequence > completedSaveSequence
         completedSaveSequence = result.sequence
+        if newCompletion && result.preservedExternalEdit { hasPreservedExternalEdit = true }
         if let error = result.error {
             needsSnapshotAfterFailure = true
             hasUnsavedChanges = true

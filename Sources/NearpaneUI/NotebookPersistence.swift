@@ -132,6 +132,7 @@ final class NotebookPersistence: @unchecked Sendable {
         var error: String?
         var warning: String?
         var didWriteSnapshot = false
+        var preservedExternalEdit = false
         var requiresAuthoritativeCheckpoint = false
     }
     struct ReplayResult {
@@ -291,9 +292,13 @@ final class NotebookPersistence: @unchecked Sendable {
         var expected = try decoder.decode(SidebarNotebook.Contents.self, from: original)
         let replay = Self.replay(basis.edits, into: &expected)
         let replacement = try Self.read(file)
-        guard replay.applied, !replay.invalid, !replay.missingRecord,
-              try decoder.decode(SidebarNotebook.Contents.self, from: replacement) == expected,
-              try FileStamp.at(file) == current, try FileStamp.at(journalFile) == nil
+        let actual = try decoder.decode(SidebarNotebook.Contents.self, from: replacement)
+        // A reader can retire an old replay exclusion while checkpointing
+        // the exact subsequent edits. It cannot introduce new exclusions.
+        if actual.excludedJournalDigests.isEmpty { expected.excludedJournalDigests = [] }
+        guard replay.applied, !replay.invalid, !replay.missingRecord, actual == expected,
+              try FileStamp.at(file) == current, try FileStamp.at(journalFile) == nil,
+              try FileStamp.at(legacyJournalFile) == nil
         else { throw CheckpointError.changedPrimary }
         self.primaryStamp = current
         self.primaryDigest = SHA256.hash(data: replacement)
@@ -454,6 +459,7 @@ final class NotebookPersistence: @unchecked Sendable {
             for damaged in damagedJournals { try preserveJournal(damaged) }
             var checkpoint = contents
             checkpoint.excludedJournalDigests = []
+            var preservedExternalEdit = false
             if failure != nil || current != previous || !contents.excludedJournalDigests.isEmpty {
                 // Both log generations can carry unseen bytes. Preserve the
                 // exact current log even when a damaged copy from an earlier
@@ -461,9 +467,15 @@ final class NotebookPersistence: @unchecked Sendable {
                 for (source, stamp) in [(legacyJournalFile, current.legacy), (journalFile, current.delta)] {
                     guard stamp != nil else { continue }
                     let data = try NotebookPersistence.read(source)
-                    let digest = try preserveJournal(data)
                     let foreign = source == legacyJournalFile ? externalLegacy : externalDelta
-                    if foreign || contents.excludedJournalDigests.contains(digest) {
+                    let digest = Data(SHA256.hash(data: data))
+                    let excluded = foreign || contents.excludedJournalDigests.contains(digest)
+                    guard excluded || failure != nil || current != previous else { continue }
+                    try preserveJournal(data, digest: digest)
+                    if excluded {
+                        var candidate = checkpoint
+                        candidate.excludedJournalDigests = []
+                        if Self.replay(data, into: &candidate).applied { preservedExternalEdit = true }
                         checkpoint.excludedJournalDigests.append(digest)
                     }
                 }
@@ -489,10 +501,9 @@ final class NotebookPersistence: @unchecked Sendable {
             do {
                 try write(bytes, to: recoveryFile)
                 try clearJournal(expected: current)
-                recoveryWarning = externalLegacy
-                    ? "检测到旧版增量记录发生变化。已保留原始记录，未将其自动合并到当前正文。"
-                    : nil
-                result.warning = recoveryWarning
+                recoveryWarning = nil
+                result.warning = nil
+                result.preservedExternalEdit = preservedExternalEdit
             } catch {
                 // A changed external log may override the primary on reopen.
                 // Do not report a successful save until that log can be safely
@@ -568,23 +579,22 @@ final class NotebookPersistence: @unchecked Sendable {
         }
     }
 
-    @discardableResult private func preserveJournal(_ bytes: Data) throws -> Data {
+    private func preserveJournal(_ bytes: Data, digest known: Data? = nil) throws {
         // Reuse only a verified copy across failed retries and restarts.
-        let digest = Data(SHA256.hash(data: bytes))
+        let digest = known ?? Data(SHA256.hash(data: bytes))
         let suffix = digest.map { String(format: "%02x", $0) }.joined()
         let folder = file.deletingLastPathComponent()
         var destination = folder.appendingPathComponent("sidebar-notebook.journal-preserved-" + suffix + ".jsonl")
         if FileManager.default.fileExists(atPath: destination.path) {
             if (try? Self.read(destination)) == bytes {
                 try Self.synchronizeFile(destination)
-                return digest
+                return
             }
             destination = folder.appendingPathComponent("sidebar-notebook.journal-preserved-" + UUID().uuidString + ".jsonl")
         }
         try bytes.write(to: destination, options: .withoutOverwriting)
         try Self.synchronizeFile(destination)
         guard try Self.read(destination) == bytes else { throw CocoaError(.fileWriteUnknown) }
-        return digest
     }
 
     private func write(_ bytes: Data, to destination: URL) throws {

@@ -740,6 +740,18 @@ struct NotebookTextEditor: NSViewRepresentable {
             if synchronizePendingEdit() { super.deleteForward(sender) }
         }
 
+        override func deleteWordForward(_ sender: Any?) {
+            if synchronizePendingEdit() { super.deleteWordForward(sender) }
+        }
+
+        override func deleteToEndOfLine(_ sender: Any?) {
+            if synchronizePendingEdit() { super.deleteToEndOfLine(sender) }
+        }
+
+        override func deleteToEndOfParagraph(_ sender: Any?) {
+            if synchronizePendingEdit() { super.deleteToEndOfParagraph(sender) }
+        }
+
         override func insertText(_ insertString: Any, replacementRange: NSRange) {
             let replacesSelection = replacementRange == selectedRange()
             synchronizePendingEdit()
