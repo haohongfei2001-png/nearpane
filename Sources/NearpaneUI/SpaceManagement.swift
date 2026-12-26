@@ -20,8 +20,10 @@ struct SpaceManagementInput: Sendable {
             let span = (horizontal ? area.width : area.height) - DesktopWorkArea.avoidanceClearance
             let movement = (ratio - layout.ratio) * span
             guard abs(delta) > 1, delta * movement > 0 else { return false }
-            // A prompt read can reflect a clamp at an application's minimum.
-            return now - uptime < 2 || abs(movement - delta) <= 2
+            // A prompt read can be shortened by an application's minimum.
+            // A small drag cannot explain a much larger programmatic resize.
+            if now - uptime < 2 { return abs(movement) <= abs(delta) + 2 }
+            return abs(movement - delta) <= 2
         }
     }
     var drag: Drag?
@@ -57,12 +59,15 @@ struct SpaceManagementRatios {
     private let file: URL
     private var values: File?
     private var original: Data?
+    // Only confirmed drag results enter this list. Keep the latest choice
+    // per pair until an explicit retry or a subsequent edit can save it.
+    private var pending: [Entry] = []
 
     init(directory: URL) {
         file = directory.appendingPathComponent("split-ratios.json")
     }
 
-    mutating func ratio(for pair: SpaceManagementPair) throws -> Double {
+    private mutating func load() throws {
         if values == nil {
             let data = try PublicBoundaryAvoidance.readPreference(file, limit: Self.limit)
             let saved = try data.map { try JSONDecoder().decode(File.self, from: $0) } ?? File()
@@ -72,20 +77,37 @@ struct SpaceManagementRatios {
             original = data
             values = saved
         }
+    }
+
+    mutating func ratio(for pair: SpaceManagementPair) throws -> Double {
+        if let live = pending.first(where: { $0.pair == pair }) { return live.ratio }
+        try load()
         return values?.entries.first(where: { $0.pair == pair })?.ratio ?? 0.5
     }
 
-    mutating func reload() {
+    mutating func retry() throws {
+        // A failed write must still compare against its original bytes.
+        // Reloading first could silently replace a concurrent writer's data.
+        if !pending.isEmpty { try flush(); return }
         values = nil
         original = nil
     }
 
     mutating func save(_ ratio: Double, for pair: SpaceManagementPair) throws {
         guard pair.valid, ratio > 0, ratio < 1 else { throw CocoaError(.fileWriteInvalidFileName) }
-        guard try self.ratio(for: pair) != ratio, var updated = values else { return }
-        updated.entries.removeAll { $0.pair == pair }
-        updated.entries.insert(Entry(pair: pair, ratio: ratio), at: 0)
-        updated.entries = Array(updated.entries.prefix(128))
+        if pending.isEmpty, let values,
+           (values.entries.first(where: { $0.pair == pair })?.ratio ?? 0.5) == ratio { return }
+        pending.removeAll { $0.pair == pair }
+        pending.insert(Entry(pair: pair, ratio: ratio), at: 0)
+        if pending.count > 128 { pending.removeLast() }
+        try flush()
+    }
+
+    private mutating func flush() throws {
+        try load()
+        guard var updated = values else { throw CocoaError(.fileReadCorruptFile) }
+        updated.entries.removeAll { entry in pending.contains { $0.pair == entry.pair } }
+        updated.entries = Array((pending + updated.entries).prefix(128))
         let data = try JSONEncoder().encode(updated)
         let folder = file.deletingLastPathComponent()
         guard data.count <= Self.limit, isUnredirectedBoundaryPath(folder),
@@ -96,6 +118,7 @@ struct SpaceManagementRatios {
         try data.write(to: file, options: original == nil ? .withoutOverwriting : .atomic)
         values = updated
         original = data
+        pending.removeAll()
     }
 }
 
@@ -117,6 +140,12 @@ struct SpaceManagementSession {
     private var consumedDrag: TimeInterval?
     private var pending: (area: SurfaceRect, ratio: Double)?
     private var refused: (area: SurfaceRect, members: [SpaceManagementMember])?
+
+    mutating func retryAdjustments() {
+        // A retry is not a new arrival. Keep the original left/right
+        // identities, the last confirmed split, and the consumed gesture.
+        refused = nil
+    }
 
     mutating func propose(_ members: [SpaceManagementMember], area: SurfaceRect,
                           drag: SpaceManagementInput.Drag?, now: TimeInterval,

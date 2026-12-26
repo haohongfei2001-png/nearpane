@@ -87,9 +87,23 @@ struct SpaceManagementSessionTests {
             return plan.learned
         }
         #expect(try learn(-100, after: 0.1) == nil)
+        #expect(try learn(45, after: 0.1) == nil)
         #expect(try learn(45, after: 3.1) == nil)
         #expect(try learn(100, after: 6.1) == nil)
         #expect(try learn(100, after: 3.1) == 0.6)
+    }
+
+    @Test func promptDragCanClampInEitherDirectionButCannotAmplifyMotion() throws {
+        let normal = SpaceManagementLayout.Size.flexible(minimum: .init(width: 200, height: 120))
+        let layout = try #require(SpaceManagementLayout(workArea: area, first: normal, second: normal))
+        for sign in [-1.0, 1.0] {
+            let drag = SpaceManagementInput.Drag(from: .init(x: 0, y: 200), to: .init(x: sign * 400, y: 200), uptime: 1)
+            let clamped = 0.5 + sign * 0.3
+            #expect(drag.matches(layout, ratio: clamped, now: 1.1))
+            #expect(!drag.matches(layout, ratio: clamped, now: 4.1))
+            let small = SpaceManagementInput.Drag(from: drag.from, to: .init(x: sign * 8, y: 200), uptime: 1)
+            #expect(!small.matches(layout, ratio: clamped, now: 1.1))
+        }
     }
 
     @Test func rejectedPairWaitsForGeometryChangeAndImpossiblePairHasNoPlan() {
@@ -103,6 +117,52 @@ struct SpaceManagementSessionTests {
         guard case .refused = decision(area) else { Issue.record("Retried unchanged refusal"); return }
         guard case .noRoom = decision(.init(width: 390, height: 220)) else { Issue.record("Forced overlap"); return }
         guard case .split = decision(area) else { Issue.record("Did not recover"); return }
+    }
+
+    @Test func retryDoesNotReverseAnExistingPairOrForgetItsConfirmedDrag() throws {
+        let a = member("a", 90), b = member("b", 33)
+        var session = SpaceManagementSession()
+        _ = session.propose([a], area: area, drag: nil, now: 0) { _ in 0.5 }
+        func plan(_ first: SpaceManagementMember, _ second: SpaceManagementMember,
+                  drag: SpaceManagementInput.Drag? = nil) throws -> SpaceManagementSession.Plan {
+            let result = session.propose([second, first], area: area, drag: drag, now: 2) { _ in 0.5 }
+            guard case .split(let plan) = result else { throw CocoaError(.featureUnsupported) }
+            return plan
+        }
+        let original = try plan(a, b)
+        _ = session.confirm(original)
+        let edited = member("a", 90, .init(x: area.x, y: area.y, width: 600, height: area.height))
+        let peer = member("b", 33, original.layout.second)
+        let drag = SpaceManagementInput.Drag(from: .init(x: 0, y: 120), to: .init(x: 100, y: 120), uptime: 1.9)
+        let moved = try plan(edited, peer, drag: drag)
+        #expect(session.confirm(moved) == 0.6)
+        session.decline(moved)
+        session.retryAdjustments()
+        let retried = try plan(edited, peer, drag: drag)
+        #expect(retried.first.id == "a" && retried.second.id == "b")
+        #expect(retried.layout.first.width == 600 && retried.learned == nil)
+    }
+
+    @Test func retryWritesTheLastConfirmedSplitWithoutReplacingAnotherWritersFile() throws {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let pair = SpaceManagementPair(first: "a", second: "b")
+        let file = root.appendingPathComponent("split-ratios.json")
+        var store = SpaceManagementRatios(directory: root)
+        try store.save(0.52, for: pair)
+        let original = try Data(contentsOf: file)
+        var peer = SpaceManagementRatios(directory: root)
+        try peer.save(0.44, for: pair)
+        let changed = try Data(contentsOf: file)
+        #expect(throws: (any Error).self) { try store.save(0.62, for: pair) }
+        #expect(throws: (any Error).self) { try store.save(0.63, for: pair) }
+        #expect(throws: (any Error).self) { try store.retry() }
+        #expect(try Data(contentsOf: file) == changed)
+        #expect(try store.ratio(for: pair) == 0.63)
+        try original.write(to: file, options: .atomic)
+        try store.retry()
+        var reopened = SpaceManagementRatios(directory: root)
+        #expect(try reopened.ratio(for: pair) == 0.63)
     }
 
     @Test func orderedRatiosSurviveRelaunchButNeverOverwriteAnUnknownFile() throws {

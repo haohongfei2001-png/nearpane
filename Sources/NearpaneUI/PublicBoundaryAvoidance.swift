@@ -642,10 +642,10 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
 
     func retryAdjustments() {
         refusedAdjustments.removeAll()
-        sessions.removeAll()
+        for id in Array(sessions.keys) { sessions[id]?.retryAdjustments() }
         fixedWindows.removeAll()
-        ratioIssue = nil
-        ratios.reload()
+        do { try ratios.retry(); ratioIssue = nil }
+        catch { ratioIssue = "已调整窗口，但无法保存这组分屏比例。" }
         for key in Array(windowDemands.keys) { windowDemands[key]?.demand.retry() }
     }
 

@@ -172,6 +172,10 @@ import Testing
                 try await Task.sleep(for: .milliseconds(100))
             }
 
+            // Create the companion first but present A to the controller first.
+            // The order of WindowServer numbers must never replace observed arrival.
+            let b = try await launch("b", from: executable, at: .init(x: x + 12, y: y + 8, width: 232, height: 178), fixed: fixed)
+            defer { b.stop() }
             let a = try await launch("a", from: executable, at: .init(x: x + 530, y: y + 70, width: 232, height: 178), fixed: false)
             defer { a.stop() }
             for _ in 0..<12 {
@@ -179,8 +183,6 @@ import Testing
                 if try a.frame().maxX <= x + 720 { break }
             }
             try #require(try a.frame().maxX <= x + 720, "Single window crossed the reserved strip. \(boundary.status)")
-            let b = try await launch("b", from: executable, at: .init(x: x + 12, y: y + 8, width: 232, height: 178), fixed: fixed)
-            defer { b.stop() }
             func check(_ width: CGFloat) async throws {
                 let left = CGRect(x: x, y: y, width: width, height: 330)
                 let right = fixed ? CGRect(x: x + 400, y: y + 76, width: 232, height: 178)
@@ -205,6 +207,8 @@ import Testing
                 // expiry, as when AX is busy until the periodic pass.
                 try await Task.sleep(for: .milliseconds(2150))
             }
+            try await check(304)
+            await boundary.retryAdjustments()
             try await check(304)
             if fixed {
                 boundary.setSpaceManagementEnabled(false)
