@@ -504,6 +504,44 @@ struct NativeWorkbenchTests {
                 selection.selectManually(BuiltinCatalog.tasks, favoriteIDs: Set(ids))
             }
             #expect(selection.activeModuleID == BuiltinCatalog.tasks)
+
+            // Exercise the actual SwiftUI buttons, including a reversal before
+            // the first transition ends. Only the test panel receives events.
+            test.orderFrontRegardless()
+            defer { test.orderOut(nil) }
+            try await Task.sleep(for: .milliseconds(90))
+            let initial = test.frame
+            func anchors(in view: NSView) -> [CGPoint] {
+                if view is BoardKeyTarget.Marker, !view.visibleRect.isEmpty {
+                    return [view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)]
+                }
+                return view.subviews.flatMap { anchors(in: $0) }
+            }
+            func tap(_ point: CGPoint) throws {
+                test.ignoresMouseEvents = false
+                defer { test.ignoresMouseEvents = true }
+                let time = ProcessInfo.processInfo.systemUptime
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    let down = type == .leftMouseDown
+                    let event = try #require(NSEvent.mouseEvent(with: type, location: point,
+                        modifierFlags: [], timestamp: time + (down ? 0 : 0.02), windowNumber: test.windowNumber,
+                        context: nil, eventNumber: down ? 1 : 2, clickCount: 1, pressure: down ? 1 : 0))
+                    test.sendEvent(event)
+                }
+            }
+            let liveContent = try #require(test.contentView)
+            let centers = anchors(in: liveContent).sorted { $0.x < $1.x }
+            try #require(centers.count == 3)
+            for (index, id) in [(0, BuiltinCatalog.memo), (2, BuiltinCatalog.tasks),
+                                (0, BuiltinCatalog.memo), (2, BuiltinCatalog.tasks)] {
+                try tap(centers[index])
+                try await Task.sleep(for: .milliseconds(70))
+                #expect(selection.activeModuleID == id)
+                #expect(test.frame == initial)
+                #expect(anchors(in: liveContent).sorted { $0.x < $1.x } == centers)
+            }
+            try await Task.sleep(for: .milliseconds(220))
+            #expect(selection.activeModuleID == BuiltinCatalog.tasks)
         }
         host.stop()
         await modules.finishStopping(restoreWindows: false)
