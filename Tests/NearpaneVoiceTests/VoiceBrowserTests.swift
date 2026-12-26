@@ -31,12 +31,42 @@ import Testing
             #expect(history.rows.count == 1 && history.rows.first?.matchedHistoricalText == true)
             #expect(VoiceArchiveHit.next(in: history, after: nil, backwards: false) == nil)
         }
-        for query in ["F", " ", "rst Sec"] {
+        for query in ["F", "  Ｆ\t", "rst Sec", "rＳＴ　Ｓｅc"] {
             let joined = try await module.archivePage(.latest, query: query, pinnedOnly: true, includeHistory: false)
             let row = try #require(joined.rows.first)
             #expect(!row.matchedHistoricalText && row.document.text == "First second")
             #expect(VoiceArchiveHit.next(in: joined, after: nil, backwards: false)?.id == row.id)
         }
+    }
+
+    @Test func foldedSearchPreservesOriginalWidthsRangesAndHistoryScope() async throws {
+        let root = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        let id = try await append(store, 100, "ＯｌＤ版本")
+        _ = try await store.saveEdit(recordingID: id, text: "🪴ＭiＸ１　mix1")
+        try await store.saveDraft(recordingID: id, text: "ＤＲＡＦＴ％_")
+        try await store.close()
+        let module = VoiceModule(directory: root)
+        module.archiveLocation.query = " \n Ｍix１\t"
+        let body = try await module.archivePage(.latest, query: module.archiveLocation.query, includeHistory: false)
+        #expect(body.query == module.archiveLocation.searchText && body.query == "Mix1")
+        #expect(body.rows.first?.document.text == "🪴ＭiＸ１　mix1")
+        let first = try #require(VoiceArchiveHit.next(in: body, after: nil, backwards: false))
+        #expect(first.range == NSRange(location: 2, length: 4))
+        let next = try #require(VoiceArchiveHit.next(in: body, after: first, backwards: false))
+        #expect(next.range == NSRange(location: 7, length: 4))
+        #expect(VoiceArchiveHit.next(in: body, after: next, backwards: true) == first)
+        let spaced = try await module.archivePage(.latest, query: "1 mix", includeHistory: false)
+        #expect(VoiceArchiveHit.next(in: spaced, after: nil, backwards: false)?.range.location == 5)
+        for query in [" old版本\n", "draft%_　"] {
+            let history = try await module.archivePage(.latest, query: query, includeHistory: true)
+            #expect(history.rows.first?.matchedHistoricalText == true)
+            let current = try await module.archivePage(.latest, query: query, includeHistory: false)
+            #expect(current.rows.isEmpty)
+        }
+        module.archiveLocation.query = " \t　"
+        #expect(module.archiveLocation.searchText.isEmpty)
     }
 
     @Test func searchWalksUTF16RangesInsideLongParagraphsAndSkipsEarlierHistoryOnlyRows() async throws {

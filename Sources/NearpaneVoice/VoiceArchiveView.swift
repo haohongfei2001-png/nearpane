@@ -97,16 +97,20 @@ struct VoiceArchiveLocation: Equatable {
     }
 
     var includeHistory = false {
-        didSet { if oldValue != includeHistory && !query.isEmpty { move(to: .latest) } }
+        didSet { if oldValue != includeHistory && !searchText.isEmpty { move(to: .latest) } }
     }
     var findStep = 0
+    private(set) var searchText = ""
 
     var query = "" {
         didSet {
-            guard oldValue != query else { return }
-            if oldValue.isEmpty { unfiltered = Bookmark(window: window, anchor: anchor, inset: inset, limit: limit) }
+            let normalized = VoiceArchiveTextSearch.normalized(query)
+            guard normalized != searchText else { return }
+            if searchText.isEmpty { unfiltered = Bookmark(window: window, anchor: anchor, inset: inset, limit: limit) }
+            searchText = normalized
+            findStep = 0
             move(to: .latest)
-            if query.isEmpty, let saved = unfiltered {
+            if searchText.isEmpty, let saved = unfiltered {
                 window = saved.window
                 limit = saved.limit
                 remember(saved.anchor, inset: saved.inset)
@@ -125,7 +129,7 @@ struct VoiceArchiveLocation: Equatable {
     // Sliding, overlapping windows cap native editors in long archives.
     // Reuse the old top row and fractional offset through each shift.
     mutating func extend(_ page: VoiceArchivePage, older: Bool) {
-        guard page.window == window, page.query == query, page.pinnedOnly == pinnedOnly,
+        guard page.window == window, page.query == searchText, page.pinnedOnly == pinnedOnly,
               older ? page.hasOlder : page.hasNewer, !page.rows.isEmpty else { return }
         let offset = min(page.rows.count - 1, max(0, page.rows.count - 48))
         if older {
@@ -139,6 +143,7 @@ struct VoiceArchiveLocation: Equatable {
 
     mutating func reconcile(_ page: VoiceArchivePage) {
         if page.rows.isEmpty && window != .latest { move(to: .latest) }
+        if !page.hasNewer, case .starting = window { window = .latest }
         if let anchor, !page.rows.contains(where: { $0.id == anchor }) { remember(nil, inset: 0) }
     }
 }
@@ -164,7 +169,8 @@ struct VoiceArchiveCopy {
 extension VoiceModule {
     func archivePage(_ window: TimelineWindow, query: String, limit: Int = 24,
                      pinnedOnly: Bool = false, includeHistory: Bool = true) async throws -> VoiceArchivePage {
-        try await withArchiveRead { store in
+        let query = VoiceArchiveTextSearch.normalized(query)
+        return try await withArchiveRead { store in
             let page = try await store.naturalArchivePage(window, query: query, pinnedOnly: pinnedOnly,
                                                           limit: limit, includeHistory: includeHistory)
             var rows: [VoiceArchiveRow] = []
@@ -188,9 +194,10 @@ extension VoiceModule {
                 // Locate the first current match in the displayed paragraph,
                 // including boundaries and the space between two Latin words.
                 let current: Int64?
-                if !query.isEmpty, let found = document.text.range(of: query, options: .caseInsensitive) {
-                    let start = NSRange(found, in: document.text).location
-                    current = document.spans.first { NSMaxRange($0.range) > start }?.entry.position
+                if !query.isEmpty {
+                    let text = VoiceArchiveTextSearch.searchable(document.text) as NSString
+                    let start = text.range(of: query, options: VoiceArchiveTextSearch.options).location
+                    current = start == NSNotFound ? nil : document.spans.first { NSMaxRange($0.range) > start }?.entry.position
                 } else { current = nil }
                 var match = current
                 if !query.isEmpty, current == nil {
@@ -247,7 +254,7 @@ public struct VoiceArchiveSearch: View {
                         Text("当前正文").tag(false)
                         Text("含历史修订与草稿").tag(true)
                     }.pickerStyle(.inline)
-                    if !module.archiveLocation.query.isEmpty {
+                    if !module.archiveLocation.searchText.isEmpty {
                         Divider()
                         Button("上一处正文匹配") { module.archiveLocation.findStep &-= 1 }
                         Button("下一处正文匹配") { module.archiveLocation.findStep &+= 1 }
@@ -361,7 +368,7 @@ struct VoiceArchiveHit: Equatable {
         guard !page.query.isEmpty else { return nil }
         let rows = backwards ? Array(page.rows.reversed()) : page.rows
         for row in rows where !row.matchedHistoricalText {
-            let text = row.document.text as NSString
+            let text = VoiceArchiveTextSearch.searchable(row.document.text) as NSString
             var range = NSRange(location: 0, length: text.length)
             if let previous {
                 if backwards ? row.id < previous.id : row.id > previous.id { continue }
@@ -374,7 +381,8 @@ struct VoiceArchiveHit: Equatable {
                 }
             }
             guard range.length > 0 else { continue }
-            let result = text.range(of: page.query, options: backwards ? [.caseInsensitive, .backwards] : .caseInsensitive, range: range)
+            let options = VoiceArchiveTextSearch.options
+            let result = text.range(of: page.query, options: backwards ? options.union(.backwards) : options, range: range)
             if result.location != NSNotFound { return .init(id: row.id, range: result) }
         }
         return nil
@@ -397,7 +405,7 @@ private struct VoiceArchiveBrowser: View {
     let openSettings: () -> Void
     let pasteboard: NSPasteboard
     let inlineSearch: Bool
-    private var query: String { module.archiveLocation.query }
+    private var query: String { module.archiveLocation.searchText }
     private var window: TimelineWindow { module.archiveLocation.window }
     @ViewState private var editing: VoiceArchiveRow?
     @ViewState private var currentHit: VoiceArchiveHit?
@@ -410,7 +418,7 @@ private struct VoiceArchiveBrowser: View {
 
     private var request: ArchiveRequest {
         let location = module.archiveLocation
-        return .init(window: location.window, revision: refresh.trigger, query: location.query,
+        return .init(window: location.window, revision: refresh.trigger, query: location.searchText,
                      pinnedOnly: location.pinnedOnly, includeHistory: location.includeHistory,
                      limit: location.limit, attempt: attempt)
     }
@@ -783,7 +791,8 @@ private struct VoiceParagraphRow: View {
             guard !Task.isCancelled, let view = buffer.editor, view.window != nil,
                   module.focusedArchiveEditor == nil, !view.hasMarkedText(),
                   NSMaxRange(hit.range) <= view.string.utf16.count,
-                  (view.string as NSString).substring(with: hit.range).caseInsensitiveCompare(query) == .orderedSame else { return }
+                  VoiceArchiveTextSearch.searchable((view.string as NSString).substring(with: hit.range))
+                    .compare(query, options: VoiceArchiveTextSearch.options) == .orderedSame else { return }
             view.scrollRangeToVisible(hit.range)
             view.showFindIndicator(for: hit.range)
         }
@@ -988,7 +997,7 @@ private struct VoiceListPosition: NSViewRepresentable {
         }
 
         private func observePosition() {
-            guard !restoring, let module, module.archiveLocation.query == query,
+            guard !restoring, let module, module.archiveLocation.searchText == query,
                   module.archiveLocation.pinnedOnly == pinnedOnly, module.archiveLocation.window == sourceWindow,
                   let clip,
                   let scroll = enclosingScrollView, scroll.contentView === clip,
