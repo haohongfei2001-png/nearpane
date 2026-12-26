@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import SwiftUI
 import SaytileKit
 import SaytileVoiceUI
@@ -7,11 +8,30 @@ import NearpaneCore
 // Use the public property wrapper on CLT installations without SwiftUIMacros.
 private typealias ViewState<T> = State<T>
 
+/// A disconnected input can still be armed for automatic reconnection.
+/// The existing button must offer a way to stop that intent first.
+enum VoiceCaptureAction: Equatable {
+    case start, pause, stopReconnect, noDevice, restricted, settings
+
+    static func resolve(running: Bool, armed: Bool, route: VoiceInputRoute,
+                        microphone: AVAuthorizationStatus) -> Self {
+        if running { return .pause }
+        if armed { return .stopReconnect }
+        if route.action != nil { return .noDevice }
+        if microphone == .restricted { return .restricted }
+        if microphone == .denied { return .settings }
+        return .start
+    }
+
+    var blocked: Bool { self == .noDevice || self == .restricted }
+}
+
 /// The voice board stays directly usable in its sidebar slot. Space pressure
 /// reduces the scrollable reading area without creating a preview surface.
 public struct VoiceSurface: View {
     let module: VoiceModule
     @ViewState private var surfaceID = UUID()
+    @ViewState private var microphone = AVCaptureDevice.authorizationStatus(for: .audio)
     @ViewState private var route: VoiceInputRoute = .unknown
     @ViewState private var editing: BoardEntry?
     @ViewState private var loadingEdit: Task<Void, Never>?
@@ -45,6 +65,10 @@ public struct VoiceSurface: View {
             content(size: geometry.size)
         }
         .modifier(VoiceRouteObserver(route: $route))
+        .modifier(VoiceGrantObserver(microphone: $microphone))
+        .onChange(of: module.busy) { _, busy in
+            if !busy { microphone = AVCaptureDevice.authorizationStatus(for: .audio) }
+        }
         .onAppear { module.setBoardEditing(editing != nil, surface: surfaceID) }
         .onChange(of: editing?.id) { _, value in module.setBoardEditing(value != nil, surface: surfaceID) }
         .onDisappear {
@@ -167,9 +191,9 @@ public struct VoiceSurface: View {
             HStack(spacing: 8) {
                 copyControl
                 Spacer(minLength: 0)
-                if !module.capture.isRunning, let action = route.action {
-                    Text(action).font(.caption).foregroundStyle(.secondary)
-                        .lineLimit(2).minimumScaleFactor(0.85)
+                if let caption = captureCaption {
+                    Text(caption).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(2).multilineTextAlignment(.trailing)
                 }
                 captureControl
             }
@@ -278,37 +302,70 @@ public struct VoiceSurface: View {
         }
     }
 
+    private var captureAction: VoiceCaptureAction {
+        .resolve(running: module.capture.isRunning, armed: module.canPauseFromButtonBoard,
+                 route: route, microphone: microphone)
+    }
+
+    private var captureCaption: String? {
+        switch captureAction {
+        case .noDevice: route.action
+        case .settings: "麦克风未授权"
+        case .restricted: "麦克风受限"
+        case .stopReconnect: "收音中断"
+        case .start: module.needsLocalSetup ? "需准备识别模型" : nil
+        case .pause: nil
+        }
+    }
+
     private var captureControl: some View {
         let size = Self.captureButtonSize(in: .zero, settings: settings)
-        let permission = !module.capture.isRunning && module.microphoneDenied
-        let blocked = !module.capture.isRunning && route.action != nil
+        let action = captureAction
         let bound = module.draftBinding != nil && !module.bindingDraft
-        let setup = !module.capture.isRunning && module.needsLocalSetup
-        let title = permission ? "打开麦克风权限设置" : (module.capture.isRunning ? "暂停收音" : "开始或恢复收音")
-        let hint = setup ? "请在「设置 → 语音板」准备本机识别" :
-            (bound ? title + "，正在直接输入" : (module.insertionNotice ?? title))
+        let title = switch action {
+        case .noDevice: route.label
+        case .restricted: "系统已限制麦克风访问"
+        case .settings: "打开麦克风权限设置"
+        case .stopReconnect: "停止自动恢复收音"
+        case .pause: "暂停收音"
+        case .start: module.needsLocalSetup ? "请在「设置 → 语音板」准备本机识别" : "开始或恢复收音"
+        }
+        let hint = switch action {
+        case .start where !module.needsLocalSetup, .pause:
+            bound ? title + "，正在直接输入" : (module.insertionNotice ?? title)
+        default: title
+        }
         return Button {
-            if !module.capture.isRunning && module.microphoneDenied {
+            switch action {
+            case .pause, .stopReconnect:
+                Task { await module.pauseFromButtonBoard() }
+            case .settings:
                 if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
                     NSWorkspace.shared.open(url)
                 }
-            } else {
-                Task { await module.toggle() }
+            case .start:
+                Task {
+                    microphone = AVCaptureDevice.authorizationStatus(for: .audio)
+                    guard captureAction == .start else { return }
+                    await module.toggle()
+                }
+            case .noDevice, .restricted: break
             }
         } label: {
             Group {
-                if blocked { Image(systemName: "mic.slash").foregroundStyle(.secondary) }
+                if action.blocked || action == .settings { Image(systemName: "mic.slash") }
+                else if action == .stopReconnect { Image(systemName: "pause.fill") }
                 else { VoiceCaptureGlyph(presentation: module.control) }
             }
             .frame(width: size.width, height: size.height)
             .contentShape(Rectangle())
         }
         .buttonStyle(VoiceGlassControlStyle(copy: false, bound: bound))
-        .help(blocked ? route.label : (permission ? title : hint))
+        .help(hint)
         .focused($captureFocused)
-        .disabled(blocked || module.busy || !module.active)
+        .disabled(action.blocked || module.busy || module.changingRecognition || !module.active)
         .accessibilityIdentifier("voice-capture-toggle")
-        .accessibilityLabel(blocked ? route.label : (setup && !permission ? hint : title))
+        .accessibilityLabel(title)
         .contextMenu {
             if module.offersManualInput && editing == nil {
                 if module.draftBinding != nil {

@@ -1,5 +1,6 @@
 #if canImport(NearpaneVoice)
 import AppKit
+import AVFoundation
 import SwiftUI
 import Testing
 import NearpaneCore
@@ -571,8 +572,11 @@ struct SidebarVisualV2RenderTests {
                 let left = copy.accessibilityFrame(), right = capture.accessibilityFrame()
                 #expect(copy.accessibilityEnabled == false)
                 let input = VoiceInputRoute.current()
-                #expect(capture.accessibilityEnabled == (input.action == nil))
+                let grant = AVCaptureDevice.authorizationStatus(for: .audio)
+                #expect(capture.accessibilityEnabled == (input.action == nil && grant != .restricted))
                 if input.action != nil { #expect(capture.accessibilityLabel() == input.label) }
+                else if grant == .restricted { #expect(capture.accessibilityLabel() == "系统已限制麦克风访问") }
+                else if grant == .denied { #expect(capture.accessibilityLabel() == "打开麦克风权限设置") }
                 #expect(abs(left.width - 30) <= 0.5 && abs(left.height - 26) <= 0.5)
                 #expect(abs(right.width - 54) <= 0.5 && abs(right.height - 26) <= 0.5)
                 #expect(abs(left.midY - right.midY) <= 0.5 && left.maxX < right.minX)
@@ -583,6 +587,47 @@ struct SidebarVisualV2RenderTests {
                 }
             }
         }
+    }
+
+    @Test func interruptedVoiceCanBeStoppedInPlaceWithoutRequestingInputAgain() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        var input: V2RenderVoiceInput?
+        var starts = 0
+        let voice = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            let device = V2RenderVoiceInput { state, level, error in
+                if state == .listening { starts += 1 }
+                changed(state, level, error)
+            }
+            input = device
+            return device
+        })
+        try voice.start()
+        await voice.waitForTransition()
+        defer { voice.stop() }
+        await voice.toggle(requestPermission: false)
+        let device = try #require(input)
+        device.changed(.interrupted("设备断开"), 0, nil)
+        #expect(voice.canPauseFromButtonBoard && !voice.isListening)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let view = VoiceSurface(voice, pasteboard: board).frame(width: 240, height: 144).padding(12)
+        let (window, surface) = try await mounted(view, size: CGSize(width: 264, height: 168),
+                                                 dark: false, publishAccessibility: true)
+        defer { window.close() }
+        let nodes = try await accessibility(in: window, requiring: ["voice-capture-toggle"])
+        let control = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-capture-toggle" })
+        #expect(control.accessibilityLabel() == "停止自动恢复收音")
+        #expect(control.accessibilityEnabled == true)
+        _ = try bitmap(surface, name: "Voice-Interrupted")
+        #expect(control.accessibilityPerformPress())
+        let deadline = ContinuousClock.now.advanced(by: .milliseconds(500))
+        while (voice.canPauseFromButtonBoard || voice.busy) && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(device.pauseCount == 1 && starts == 1)
+        #expect(voice.capture == .paused && !voice.canPauseFromButtonBoard)
     }
 
     @Test func saytileTwoBoardsUseTheNativeSelectorAndCopyOnlyTheCurrentParagraph() async throws {
