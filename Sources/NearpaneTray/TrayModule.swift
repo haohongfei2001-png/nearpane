@@ -21,7 +21,7 @@ struct TrayPress {
 }
 
 enum DragNoticeKind: String {
-    case retry = "拖出失败", deleting = "删除中", refresh = "显示未更新"
+    case retry = "拖出失败", notReady = "请重试", deleting = "删除中", refresh = "显示未更新"
 }
 
 enum TrayFeedbackRecovery: Equatable, Sendable {
@@ -127,7 +127,7 @@ public final class TrayModule: HostModule {
         if captureIssue != nil { return "截图\n异常" }
         if let issue = dragPreparationIssue {
             switch issue.kind {
-            case .retry: return "再拖\n一次"
+            case .retry, .notReady: return "再拖\n一次"
             case .deleting: return "正在\n删除"
             case .refresh: return "显示\n异常"
             }

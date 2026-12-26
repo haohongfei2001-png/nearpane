@@ -1003,7 +1003,7 @@ struct ThumbnailHit: NSViewRepresentable {
                     // be cancelled without a callback, so never promise live
                     // progress or a later handoff after release.
                     module.reportDragPreparationIssue("松开时原图尚未就绪，未拖出。请重新拖动。",
-                        assetID: row.id, session: session, badge: "请重试")
+                        assetID: row.id, session: session, kind: .notReady)
                 }
                 return
             }
