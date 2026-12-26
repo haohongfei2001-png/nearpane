@@ -65,7 +65,7 @@ final class PanelResizePointer: @unchecked Sendable {
     override func mouseEntered(with event: NSEvent) { hovered = true }
     override func mouseExited(with event: NSEvent) { hovered = false }
 
-    func configure(size: CGSize, screen: ScreenGeometry, edge: SurfaceEdge, thickness: Double,
+    func configure(size: CGSize, workspace: SurfaceRect?, edge: SurfaceEdge, thickness: Double,
                    range newRange: ClosedRange<Double>, enabled: Bool) {
         if self.edge != edge { cancelDrag() }
         self.edge = edge
@@ -73,9 +73,17 @@ final class PanelResizePointer: @unchecked Sendable {
         range = newRange
         isHidden = !enabled && drag == nil
         let band = 5.0
-        let next: CGRect = edge.isHorizontal
-            ? CGRect(x: 0, y: edge == .top ? 0 : size.height - band, width: size.width, height: band)
-            : CGRect(x: edge == .right ? 0 : size.width - band, y: 0, width: band, height: size.height)
+        let next: CGRect
+        if edge.isHorizontal, let workspace {
+            // The vertical selector may extend beyond the content. Keep the
+            // hit band on the moving workspace edge and off the selector.
+            let y = size.height - workspace.y - (edge == .top ? workspace.height : band)
+            next = CGRect(x: workspace.x, y: y, width: workspace.width, height: band)
+        } else if edge.isHorizontal {
+            next = CGRect(x: 0, y: edge == .top ? 0 : size.height - band, width: size.width, height: band)
+        } else {
+            next = CGRect(x: edge == .right ? 0 : size.width - band, y: 0, width: band, height: size.height)
+        }
         if frame != next {
             frame = next
             window?.invalidateCursorRects(for: self)

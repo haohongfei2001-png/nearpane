@@ -5,7 +5,8 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct PanelGlassSettingsTests {
-    @Test func returningToOriginalGlassBeforeTheFirstWriteCompletesWins() async {
+    @Test(arguments: [false, true])
+    func returningToOriginalGlassWinsEvenWithAnOldViewSnapshot(finishBeforeRelease: Bool) async {
         let host = HostSession(store: MemoryConfigurationStore())
         await host.start()
         defer { host.stop() }
@@ -17,9 +18,10 @@ import NearpaneCore
         var custom = PanelGlassSettings()
         custom.overallTransparency = 73
         edit.change(custom, preview: preview)
-        let first = edit.commit(saved: .init(), preview: preview, apply: apply)
+        let first = edit.commit(preview: preview, apply: apply)
         edit.change(.init(), preview: preview)
-        let last = edit.commit(saved: .init(), preview: preview, apply: apply)
+        if finishBeforeRelease { await first?.value }
+        let last = edit.commit(preview: preview, apply: apply)
         await first?.value
         await last?.value
         #expect(edit.draft == nil)
@@ -48,8 +50,8 @@ import NearpaneCore
             #expect(host.panelPresentationSettings(on: "left").glass == .init())
             #expect(saves == 0 && store.value.displays["right"] == nil)
         }
-        let commit = edit.commit(saved: .init(), preview: preview, apply: apply)
-        #expect(edit.commit(saved: .init(), preview: preview, apply: apply) == nil)
+        let commit = edit.commit(preview: preview, apply: apply)
+        #expect(edit.commit(preview: preview, apply: apply) == nil)
         await commit?.value
         #expect(saves == 1 && store.value.displays["right"]?.glass.overallTransparency == 45)
         #expect(edit.draft == nil)
@@ -58,7 +60,7 @@ import NearpaneCore
         edit.change(cancelled, preview: preview)
         exposure.withdraw()
         edit.withdraw(preview: preview)
-        #expect(edit.commit(saved: cancelled, preview: preview, apply: apply) == nil)
+        #expect(edit.commit(preview: preview, apply: apply) == nil)
         #expect(host.panelPresentationSettings(on: "right").glass.overallTransparency == 45)
         #expect(store.value.displays["right"]?.glass.overallTransparency == 45 && saves == 1)
     }
@@ -70,7 +72,7 @@ import NearpaneCore
         var release: CheckedContinuation<Void, Never>?
         var first = PanelGlassSettings(); first.overallTransparency = 40
         edit.change(first, preview: preview)
-        let save = edit.commit(saved: .init(), preview: preview) { _ in
+        let save = edit.commit(preview: preview) { _ in
             await withCheckedContinuation { release = $0 }
         }
         for _ in 0..<100 where release == nil { await Task.yield() }

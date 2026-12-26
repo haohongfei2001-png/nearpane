@@ -523,7 +523,7 @@ public final class EdgeWindowController: NSWindowController {
         material.configure(size: size, layout: layout.content, settings: config)
         // Drag in visible workspace points, including temporary narrow views.
         // Only a final visible change may replace the saved preference.
-        resizeGrip.configure(size: size, screen: screen, edge: edge,
+        resizeGrip.configure(size: size, workspace: column ? layout.workspaceViewport : nil, edge: edge,
             thickness: presentation.resizeGeometry.thickness, range: presentation.resizeRange,
             enabled: !floating && (!column || temporarilyExpanded))
         configureNotebookGrip(layout: layout, viewport: presentation.viewport, size: size,

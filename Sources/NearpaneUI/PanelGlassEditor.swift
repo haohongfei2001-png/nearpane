@@ -11,7 +11,6 @@ final class PanelGlassEditSession {
     private(set) var draft: PanelGlassSettings?
     private var editing = false
     private var generation: UInt64 = 0
-    private var pendingSaves = 0
 
     func begin() {
         guard !editing else { return }
@@ -27,21 +26,16 @@ final class PanelGlassEditSession {
     }
 
     @discardableResult
-    func commit(saved: PanelGlassSettings, preview: @escaping (PanelGlassSettings?) -> Void,
+    func commit(preview: @escaping (PanelGlassSettings?) -> Void,
                 apply: @escaping @MainActor (PanelGlassSettings) async -> Void) -> Task<Void, Never>? {
         guard editing else { return nil }
         editing = false
         guard let value = draft else { preview(nil); return nil }
         let current = generation
-        // The snapshot handed to the view can predate a previous release.
-        // In that case the serialized store must compare against the latest value.
-        let needsSave = pendingSaves > 0 || value != saved
-        if needsSave { pendingSaves += 1 }
+        // SwiftUI can still supply a stale saved value after an older write
+        // completes. Only the serialized host knows what is already durable.
         return Task { @MainActor in
-            if needsSave {
-                await apply(value)
-                pendingSaves -= 1
-            }
+            await apply(value)
             guard generation == current else { return }
             draft = nil
             preview(nil)
@@ -76,7 +70,7 @@ struct PanelGlassEditor: View {
                     var next = PanelGlassSettings()
                     next.overallTransparency = custom ? 24 : nil
                     edit.change(next, preview: preview)
-                    edit.commit(saved: saved, preview: preview, apply: apply)
+                    edit.commit(preview: preview, apply: apply)
                 })) {
                     Text("默认").tag(false)
                     Text("自定").tag(true)
@@ -90,11 +84,11 @@ struct PanelGlassEditor: View {
                         var next = saved
                         next.overallTransparency = value.rounded()
                         edit.change(next, preview: preview)
-                        if !tracking { edit.commit(saved: saved, preview: preview, apply: apply) }
+                        if !tracking { edit.commit(preview: preview, apply: apply) }
                     }), range: 0...100) { editing in
                         tracking = editing
                         if editing { edit.begin() }
-                        else { edit.commit(saved: saved, preview: preview, apply: apply) }
+                        else { edit.commit(preview: preview, apply: apply) }
                     }
                 Text("\(Int(((edit.draft ?? saved).overallTransparency ?? 24).rounded()))%")
                     .monospacedDigit().frame(width: 58, height: 26)

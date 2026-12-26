@@ -26,7 +26,48 @@ struct PanelResizeGripTests {
         #expect(await host.finishConfigurationSaving())
         controller.place(on: main, primary: main.id, content: .toolsOnly)
         #expect(window.frame == initial)
-        #expect(store.value.displays[main.id]?.measures[metric]?.value == original)
+        let saved = try await store.load()
+        let size = try #require(saved.displays[main.id]?.measures[metric])
+        #expect(size == Measure(Double(original)))
+        #expect(size.value == Double(original))
+        let reopened = HostSession(store: store, provider: UnavailableDesktopProvider(), includeSampleModules: false)
+        await reopened.start()
+        defer { reopened.stop() }
+        let extent = edge.isHorizontal ? main.visibleFrame.height : main.visibleFrame.width
+        let settings = reopened.panelPresentationSettings(on: main.id)
+        #expect(settings.committedPanelThickness(in: extent, edge: edge) == Double(original))
+    }
+
+    @Test(arguments: [SurfaceEdge.top, .bottom])
+    func compactHeightGripTracksTheActualWorkspaceEdge(_ edge: SurfaceEdge) async throws {
+        let (host, store, controller) = await fixture(edge)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        try #require(await host.updateDisplaySettings(id: main.id) { $0.measures[.panelHeight] = .init(192) })
+        try #require(await host.setSurfaceMinimized(true))
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        controller.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
+        controller.place(on: main, primary: main.id, content: .toolsOnly)
+        let window = try #require(controller.window)
+        let content = try #require(window.contentView)
+        func hit(_ height: CGFloat) -> CGPoint {
+            CGPoint(x: 60, y: edge == .top ? window.frame.height - height + 2 : height - 2)
+        }
+        try #require(window.frame.height > 192)
+        let start = hit(192)
+        let drag = try gesture(window, edge, at: start)
+        #expect(!(content.hitTest(innerPoint(window, edge)) is PanelResizeGrip))
+        try drag(.leftMouseDown, 0)
+        for delta: CGFloat in [8, 16, 32] {
+            try drag(.leftMouseDragged, delta)
+            let live = hit(192 + delta)
+            #expect(content.hitTest(live) is PanelResizeGrip)
+            #expect(!(content.hitTest(CGPoint(x: window.frame.width - 12, y: live.y)) is PanelResizeGrip))
+        }
+        try drag(.leftMouseUp, 32)
+        await Task.yield()
+        #expect(await host.finishConfigurationSaving())
+        #expect(store.value.displays[main.id]?.measures[.panelHeight]?.value == 224)
+        #expect(content.hitTest(hit(224)) is PanelResizeGrip)
     }
 
     @Test func earlierReleaseCannotEndTheNextWorkspaceHeightPreview() async throws {
@@ -126,10 +167,10 @@ struct PanelResizeGripTests {
         }
     }
 
-    private func gesture(_ window: NSWindow, _ edge: SurfaceEdge) throws -> (NSEvent.EventType, CGFloat) throws -> Void {
+    private func gesture(_ window: NSWindow, _ edge: SurfaceEdge, at point: CGPoint? = nil) throws -> (NSEvent.EventType, CGFloat) throws -> Void {
         let content = try #require(window.contentView)
         content.layoutSubtreeIfNeeded()
-        let hit = innerPoint(window, edge)
+        let hit = point ?? innerPoint(window, edge)
         let grip = try #require(content.hitTest(hit) as? PanelResizeGrip)
         let start = window.convertPoint(toScreen: hit)
         return { type, increase in
