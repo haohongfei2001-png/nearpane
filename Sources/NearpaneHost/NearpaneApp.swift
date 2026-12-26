@@ -1188,7 +1188,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             "最新的记事本或待办内容尚未保存，请恢复保存后重试。"
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
         guard await preparation.check(.voiceDraft, reason: {
-            "语音草稿尚未保存，请恢复写入后重试。"
+            modules?.voiceSaveIssue ?? "语音草稿尚未保存，请恢复写入后重试。"
         }, operation: { await modules?.finishVoiceDraftSaving() != false }) else { return false }
         if PublicReleasePreset.isActive {
             modules?.boundary?.stopForExit()
@@ -1220,7 +1220,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             "最新的记事本或待办内容尚未保存，请恢复保存后重试。"
         }, operation: { await modules?.finishNotebookSaving() != false }) else { return false }
         guard await preparation.check(.voiceDraft, reason: {
-            "最后的语音草稿尚未保存，请恢复写入后重试。"
+            modules?.voiceSaveIssue ?? "最后的语音草稿尚未保存，请恢复写入后重试。"
         }, operation: { await modules?.finishVoiceDraftSaving() != false }) else { return false }
         return await preparation.check(.notebook, reason: {
             "最后的编辑尚未保存。可先另存文字副本，恢复写入后重试。"
@@ -2109,7 +2109,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
             guard await modules.finishVoiceDraftSaving() else {
                 profileSwitch = nil
                 throw NSError(domain: "com.holdsnow.nearpane.profile", code: 4,
-                              userInfo: [NSLocalizedDescriptionKey: "语音草稿尚未保存，请恢复写入后再切换资料。"])
+                              userInfo: [NSLocalizedDescriptionKey: modules.voiceSaveIssue ?? "语音草稿尚未保存，请恢复写入后再切换资料。"])
             }
             // Don't release edits accepted while voice storage was draining.
             guard modules.prepareNotebookShutdown() else { throw pendingWriting() }

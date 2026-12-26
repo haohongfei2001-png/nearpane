@@ -1,0 +1,102 @@
+import AppKit
+import Testing
+import SaytileKit
+@testable import NearpaneVoice
+
+@MainActor @Suite(.serialized) struct VoiceArchiveUndoTests {
+    @Test(arguments: [false, true])
+    func undoAndRedoRespectEveryRecordingAfterSearchAndSave(entire: Bool) async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try SaytileStore(directory: directory)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, update in
+            Issue.record("Archive edits must never start capture.")
+            return ScriptedInput(update)
+        })
+        try module.start()
+        await module.waitForTransition()
+        let originals = ["明天", "去天津", "开会。"]
+        for (i, text) in originals.enumerated() {
+            let row = try await store.createRecording(createdAt: Date(timeIntervalSince1970: Double(100 + i)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecording(id: row.id)
+        }
+        func mount(_ row: VoiceArchiveRow, query: String) -> VoiceArchiveTextView {
+            let buffer = module.archiveEditingHistory.buffer(for: row)
+            let editor = VoiceArchiveTextView(frame: NSRect(x: 0, y: 0, width: 510, height: 120))
+            editor.isRichText = false
+            editor.allowsUndo = true
+            editor.delegate = editor
+            editor.onEdit = { buffer.submit($0, module: module, change: $1) }
+            editor.receive(row.document, buffer: buffer, query: query, first: true)
+            return editor
+        }
+        let row = try #require(try await module.archivePage(.latest, query: "天津").rows.first)
+        let ids = row.document.entries.map(\.id)
+        #expect(row.document.entries.map(\.displayText) == originals)
+        do {
+            let field = mount(row, query: "天津")
+            field.setSelectedRange(entire ? NSRange(location: 0, length: field.string.utf16.count)
+                                         : NSRange(location: 2, length: 0))
+            field.deleteBackward(nil)
+            field.breakUndoCoalescing()
+            #expect(await module.finishDraftSaving())
+        }
+        let deleted = try #require(try await module.archivePage(.latest, query: "").rows.first)
+        let remaining = entire ? ["", "", ""] : ["明", "去天津", "开会。"]
+        #expect(deleted.document.entries.map(\.displayText) == remaining)
+        let restored = mount(deleted, query: "")
+        #expect(restored.undoManager?.canUndo == true)
+        restored.undo(nil)
+        #expect(restored.string == row.document.text)
+        #expect(await module.finishDraftSaving())
+        #expect(restored.undoManager?.canRedo == true)
+        restored.redo(nil)
+        #expect(await module.finishDraftSaving())
+        let redone = try #require(try await module.archivePage(.latest, query: "").rows.first)
+        #expect(redone.document.entries.map(\.displayText) == remaining)
+        restored.undoManager?.undo()
+        #expect(await module.finishDraftSaving())
+        module.stop()
+        await module.waitForTransition()
+        let reopened = VoiceModule(directory: directory)
+        let page = try await reopened.archivePage(.latest, query: "")
+        #expect(page.rows.first?.document.entries.map(\.id) == ids)
+        #expect(page.rows.first?.document.entries.map(\.displayText) == originals)
+    }
+
+    @Test func retryingQuitDoesNotDismissReviewOrOverwriteAnotherWriter() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try SaytileStore(directory: directory)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, update in
+            Issue.record("Archive edits must never start capture.")
+            return ScriptedInput(update)
+        })
+        try module.start()
+        await module.waitForTransition()
+        let recording = try await store.createRecording()
+        let ticket = try await store.beginRecognition(recordingID: recording.id)
+        _ = try await store.applyRecognition(ticket: ticket, text: "原句", isFinal: true)
+        try await store.finishRecording(id: recording.id)
+        let row = try #require(try await module.archivePage(.latest, query: "").rows.first)
+        let buffer = VoiceArchiveBuffer(row)
+        buffer.submit("第一处", module: module)
+        #expect(await module.finishDraftSaving())
+        _ = try await store.saveEdit(recordingID: recording.id, text: "另一处")
+        buffer.history.undo()
+        #expect(await module.finishDraftSaving() == false)
+        await buffer.compareVersions(module: module)
+        #expect(buffer.conflicts.map(\.current) == ["另一处"])
+        #expect(await module.finishDraftSaving() == false)
+        #expect(buffer.conflicts.map(\.current) == ["另一处"])
+        #expect(try await store.recording(id: recording.id)?.text == "另一处")
+        await buffer.adoptReviewedVersion(module: module)
+        #expect(buffer.history.canUndo == false && buffer.history.canRedo == false)
+        #expect(await module.finishDraftSaving())
+        module.stop()
+        await module.waitForTransition()
+    }
+}

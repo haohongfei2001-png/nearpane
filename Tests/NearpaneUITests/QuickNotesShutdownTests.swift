@@ -44,6 +44,46 @@ import SaytileKit
         await modules.finishStopping()
     }
 
+    @Test func archiveConflictSurvivesQuitRetryAndExportsTheUnsavedCorrection() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root, testSession: root)
+        let voice = modules.voice
+        try voice.start()
+        await voice.waitForTransition()
+        let id = try await voice.withPanelRead { store in
+            let recording = try await store.createRecording()
+            try await store.finishRecording(id: recording.id)
+            _ = try await store.saveEdit(recordingID: recording.id, text: "原文")
+            return recording.id
+        }
+        let row = try #require(try await voice.archivePage(.latest, query: "").rows.first)
+        let buffer = VoiceArchiveBuffer(row)
+        try await voice.withPanelRead { store in
+            _ = try await store.saveEdit(recordingID: id, text: "另一窗口的修改")
+        }
+        buffer.submit("我的修改", module: voice)
+        #expect(await !modules.finishVoiceDraftSaving())
+        await buffer.compareVersions(module: voice)
+        #expect(buffer.conflicts.first?.current == "另一窗口的修改")
+        #expect(await modules.updateRelaunchBlock() != nil)
+        #expect(buffer.conflicts.first?.local == "我的修改")
+        #expect(modules.hasPendingVoiceDrafts)
+        let copy = root.appendingPathComponent("草稿.txt")
+        try modules.exportVoiceDrafts(to: copy) { _ in Issue.record("未能另存仓库修订") }
+        await modules.notebook.exportWriter.finish()
+        let exported = try String(contentsOf: copy, encoding: .utf8)
+        #expect(exported.contains("我的修改"))
+        #expect(!exported.contains("另一窗口的修改"))
+        #expect(modules.hasPendingVoiceDrafts)
+        await buffer.saveReviewedCorrection(module: voice)
+        #expect(await modules.finishVoiceDraftSaving())
+        #expect(voice.pendingDraftCopy == nil)
+        #expect(try await voice.archivePage(.latest, query: "").rows.first?.document.text == "我的修改")
+        voice.stop()
+        await modules.finishStopping()
+    }
+
     @Test func failedVoiceDraftSurvivesLaterSuccessRetirementAndUpdateRetry() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

@@ -415,6 +415,56 @@ struct TaskPresentationContinuityTests {
         #expect(await notebook.finishSaving())
     }
 
+    @Test func taskSearchNavigatesInsideLongTextWithoutMovingTheCaret() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let notebook = SidebarNotebook(directory: directory)
+        let body = "ＡＢＣ 📝\n" + String(repeating: "长待办正文\n", count: 52) + "abc"
+        let row = SidebarNotebook.Record(body: body, kind: .task)
+        try #require(notebook.edit { $0.records = [row] })
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: notebook, kind: .tasks)
+            .frame(width: 510, height: 460).environment(\.accessibilityEnabled, true))
+        host.sizingOptions = []
+        host.frame = CGRect(x: 0, y: 0, width: 510, height: 460)
+        let window = makeWindow(size: host.frame.size, title: "待办段内检索")
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await until(host, "long task") { self.taskEditor(row.id, in: host) != nil }
+        let paper = try #require(taskEditor(row.id, in: host))
+        let caret = NSRange(location: 1, length: 0)
+        paper.setSelectedRange(caret)
+        let field = try #require(presentedViews(in: host).compactMap { $0 as? NSTextField }
+            .first { $0.accessibilityIdentifier() == "tasks-search" })
+        try #require(window.makeFirstResponder(field))
+        let input = try #require(field.currentEditor() as? NSTextView)
+        input.insertText("  abc ", replacementRange: NSRange(location: 0, length: 0))
+        func highlighted(_ offset: Int) -> Bool {
+            paper.layoutManager?.temporaryAttribute(.backgroundColor, atCharacterIndex: offset, effectiveRange: nil) != nil
+        }
+        try await until(host, "both full-width and ASCII hits") {
+            highlighted(0) && highlighted(body.utf16.count - 1) && self.node("tasks-search-next", in: host) != nil
+        }
+        let scroll = try #require(outerScroll(in: host))
+        let next = try #require(node("tasks-search-next", in: host))
+        try #require(press(next))
+        try await until(host, "last occurrence is visible") {
+            scroll.documentVisibleRect.maxY >= paper.convert(paper.bounds, to: scroll.documentView).maxY - 15
+        }
+        #expect(scroll.contentView.bounds.minY > 300)
+        #expect(paper.selectedRange() == caret)
+        #expect(window.firstResponder === input)
+        let previous = try #require(node("tasks-search-previous", in: host))
+        try #require(press(previous))
+        try await until(host, "first occurrence is visible") { scroll.contentView.bounds.minY < 48 }
+        let clear = try #require(node("tasks-search-clear", in: host))
+        try #require(press(clear))
+        try await until(host, "clear removes temporary highlights") { !highlighted(0) && !highlighted(body.utf16.count - 1) }
+        #expect(paper.string == body)
+        #expect(notebook.record(row.id)?.body == body)
+    }
+
     @Test func taskSearchKeepsSeparateListAndResultsPositionsAcrossNavigation() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

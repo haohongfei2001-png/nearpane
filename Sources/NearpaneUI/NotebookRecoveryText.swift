@@ -140,7 +140,7 @@ extension EmbeddedModules {
         panel.allowedContentTypes = [.plainText]
         panel.nameFieldStringValue = voiceDrafts ? "Nearpane 语音草稿.txt" : "Nearpane 记事本与待办.txt"
         panel.message = voiceDrafts
-            ? "只另存未保存的语音草稿文字，不含录音。请选择新文件。另存后仍需重试保存。"
+            ? "另存未保存的语音草稿和仓库修改，不含原音。请选新文件。另存后仍需核对或重试保存。"
             : "另存当前记事本和待办的文字，包括尚未保存的修改。请选择新文件。另存后仍需重试保存。"
         panel.beginSheetModal(for: window) { [weak self, weak window] response in
             guard response == .OK, let url = panel.url, let self else { return }

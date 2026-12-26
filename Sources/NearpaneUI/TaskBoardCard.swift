@@ -203,6 +203,9 @@ struct TaskBoardRow: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityEnabled) private var accessibilityEnabled
     @TaskBoardState private var hover = false
+    var searchHighlights: [NSRange] = []
+    var activeHighlight: NSRange?
+    var findRequest: NotebookTextEditor.TaskFindRequest?
     @TaskBoardState var editorSession = NotebookTextEditor.Session()
 
     var body: some View {
@@ -231,7 +234,8 @@ struct TaskBoardRow: View {
                     onFocusChanged(false)
                 },
                 revision: notebook.taskRevision, liveTaskRevision: { [notebook] in notebook.taskRevision },
-                session: editorSession,
+                session: editorSession, taskHighlights: searchHighlights,
+                activeTaskHighlight: activeHighlight, taskFindRequest: findRequest,
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
                 .frame(height: layout.height, alignment: .top)
                 .offset(y: isSidebar ? 2 : 0)

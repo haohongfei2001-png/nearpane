@@ -1,11 +1,11 @@
 import Foundation
 
 extension SaytileStore {
-    /// Search the same natural text the archive copies. Keep empty and
-    /// single-scalar searches on the original path, except for generated spaces.
+    /// The reader searches preferred revisions. Explicit history lookup also
+    /// accepts a draft or any past revision on one original recording.
     public func naturalArchivePage(_ window: TimelineWindow, query: String, pinnedOnly: Bool,
-                                   limit: Int) throws -> TimelineParagraphPage {
-        if query.isEmpty || (query.unicodeScalars.count == 1 && query != " ") {
+                                   limit: Int, includeHistory: Bool = true) throws -> TimelineParagraphPage {
+        if query.isEmpty || (includeHistory && query.unicodeScalars.count == 1 && query != " ") {
             return try archiveParagraphPage(window, query: query, filter: pinnedOnly ? .pinned : .all, limit: limit)
         }
         let ascending: Bool, start: Int64
@@ -16,7 +16,9 @@ extension SaytileStore {
         }
 
         let capacity = max(1, min(limit, 128))
-        let (predicate, values) = Self.archivePredicate(query: query, filter: .all)
+        let (predicate, values): (String, [StoreDatabase.Value]) = includeHistory
+            ? Self.archivePredicate(query: query, filter: .all)
+            : ("instr(lower(v.text), lower(?)) > 0", [.text(query)])
         let anchor = query.unicodeScalars.first(where: { $0 != " " }).map { String($0) } ?? ""
         let tail = query.unicodeScalars.last(where: { $0 != " " }).map { String($0) } ?? ""
         let pin = pinnedOnly ? "max(r.pinned)=1 AND" : ""

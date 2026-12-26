@@ -374,6 +374,14 @@ public final class EmbeddedModules {
         return true
     }
 
+    public var voiceSaveIssue: String? {
+        #if canImport(NearpaneVoice)
+        voice.draftSaveIssue
+        #else
+        nil
+        #endif
+    }
+
     public func finishVoiceDraftSaving() async -> Bool {
         #if canImport(NearpaneVoice)
         return await voice.finishDraftSaving()
@@ -388,7 +396,7 @@ public final class EmbeddedModules {
         }
         #if canImport(NearpaneVoice)
         if await tray.updateRequiresTrayToFinish() { return "请等待截图或草稿附加操作结束，再继续安装。" }
-        guard await finishVoiceDraftSaving() else { return "语音草稿尚未保存，请恢复写入后再继续安装。" }
+        guard await finishVoiceDraftSaving() else { return voiceSaveIssue ?? "语音草稿尚未保存，请恢复写入后再继续安装。" }
         if voice.updateRequiresVoiceToFinish {
             return "请先暂停收音，并等待语音处理或播放结束，再继续安装。"
         }
