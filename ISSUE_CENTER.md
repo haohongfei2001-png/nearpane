@@ -159,7 +159,7 @@
 - **退出方**　隔离环境中以 143 为旧版，对私有 144（`28855a00`）的[立即安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/51914615164/attempts/2)、[退出安装](https://github.com/haohongfei2001-png/nearpane/actions/runs/51914627186)、[取消与 503 恢复](https://github.com/haohongfei2001-png/nearpane/actions/runs/51914636398)通过，更新后能读回合成笔记。立即安装首次排队结束时未执行。仅在验收分支还原完整签名包，核对原 ZIP 散列后由 Sparkle 安装。未改生产更新源。
 - **资料与窗口**　[143 → 141 → 143](https://github.com/haohongfei2001-png/nearpane/actions/runs/51913007282/job/160502394478) 读回合成笔记和设置，不能外推到待办、截图索引或 140，NP-020-DOWNGRADE 保持打开。[签名版窗口测试](https://github.com/haohongfei2001-png/nearpane/actions/runs/51913007282/job/160502393862) 未获辅助功能授权，窗口未被移位，授权后退出仍受阻，NP-020-EXIT 保持打开。
 - **收音暂停**　保留 `ef595a87` 的反馈。已修正 143 的[使用说明](docs/release/0.0.21/INSTALL.md)与[隐私说明](docs/release/0.0.21/PRIVACY.md)。取景时若波形键被替换，右键点取景板选择「暂停收音」。`DomainButtonBoard` 两条路径调用同一暂停动作。开发 CI 验证了键位和模拟暂停，未验证两、三、四键各自的实际菜单操作。143 内置中英文引导仍缺该说明，NP-021-RAIL 保持打开。
-- **审查结论**　暂不发行。`gate --prepublish` 停在 `first_launch_no_unrelated_permissions`。首启成功只能证明可以打开，未逐项核对引导中的权限请求。签名安装与升级专项不覆盖完整产品验收，公开版本仍为 0.0.20（141）。
+- **发行范围**　所有者确认按[安装与升级验收](docs/release/0.0.21/UPDATE-RELEASE.json)限定发行 143。完整产品 `gate --prepublish` 停在 `first_launch_no_unrelated_permissions`。首启成功只能证明可以打开，未逐项核对引导中的权限请求。保留全部未测项，不据此关闭问题。
 - **未签收**　NP-021-DOT、NP-021-GRANT、NP-021-VOICE 保留。未测真实登录、跨版会话、在线附件、麦克风和系统权限延续。语音仅测静音与文件，六组合成样本的原音与重开回读相同，不算识别准确率。实机混合屏、真实曲库、长时资源和台前调度开启时的退出仍缺证据。审查清单不等于新增缺陷数。
 - **0.0.22 接续**　NP-020-FOOTPRINT 统计细分、NP-020-SUPPORT 反馈进度、NP-020-DOT-SIZE 进一步减包、NP-020-VISUAL 非阻塞视觉细节及 NP-020-OPERATIONS 的英文与长期指标留给下一版。保留原问题编号，不把未测项标为通过。启动、退出、升级、资料和权限问题不随一般优化顺延。
 
