@@ -93,7 +93,10 @@ struct PersonalArchive: Sendable {
             if errno == ENOENT { return nil }
             throw CocoaError(.fileReadNoPermission)
         }
-        guard [S_IFREG, S_IFDIR].contains(info.st_mode & S_IFMT) else { throw Failure.unsafe }
+        // A regular name in the allow-list can still alias excluded data.
+        // Apply the same ownership rule to files, manifests and SQLite sidecars.
+        guard info.st_mode & S_IFMT == S_IFDIR ||
+              (info.st_mode & S_IFMT == S_IFREG && info.st_nlink == 1) else { throw Failure.unsafe }
         return info
     }
 
@@ -175,7 +178,7 @@ struct PersonalArchive: Sendable {
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         defer { try? handle.close() }
         var s = stat()
-        guard fstat(fd, &s) == 0, s.st_mode & S_IFMT == S_IFREG else { throw Failure.unsafe }
+        guard fstat(fd, &s) == 0, s.st_mode & S_IFMT == S_IFREG, s.st_nlink == 1 else { throw Failure.unsafe }
         var hash = SHA256()
         // FileHandle can retain each bridged NSData until the entire transfer
         // returns. Drain per block, including both source and staged verification.
@@ -404,7 +407,6 @@ struct PersonalArchive: Sendable {
         else { throw Failure.invalid }
         for entry in files {
             let input = copy.appendingPathComponent(entry.path)
-            guard let info = try Self.metadata(input), info.st_nlink == 1 else { throw Failure.unsafe }
             let opened = try Self.digest(input, entry: entry)
             guard opened.item == entry, opened.hash == index.files[entry.path] else { throw Failure.writingChanged }
         }

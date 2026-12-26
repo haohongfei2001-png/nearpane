@@ -283,6 +283,30 @@ struct PersonalArchiveTests {
         }
     }
 
+    @Test(arguments: ["Nearpane/host-configuration.json", "Nearpane/sidebar-notebook.json",
+                      "Riftlet/media/photo.png", "Riftlet/queue.sqlite-wal"])
+    func portableCopiesRejectFilesSharedWithExcludedData(_ path: String) throws {
+        try fixture { base, archive in
+            let fm = FileManager.default
+            let support = base.appendingPathComponent("support")
+            let other = support.appendingPathComponent("Nearpane/Dot/excluded")
+            let linked = support.appendingPathComponent(path)
+            try put("synthetic-session", "Nearpane/Dot/excluded", in: support)
+            try put("owned", "Nearpane/Lyrics/song.lrc", in: support)
+            try fm.createDirectory(at: linked.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.linkItem(at: other, to: linked)
+            #expect(throws: PersonalArchive.Failure.unsafe) { try archive.backup(to: base) }
+            #expect(try fm.contentsOfDirectory(atPath: base.path) == ["support"])
+            try fm.removeItem(at: linked)
+            let backup = try archive.backup(to: base)
+            #expect(try Data(contentsOf: other) == Data("synthetic-session".utf8))
+            #expect(!fm.fileExists(atPath: backup.appendingPathComponent(path).path))
+            let copy = backup.appendingPathComponent("Nearpane/Lyrics/song.lrc")
+            try fm.linkItem(at: copy, to: base.appendingPathComponent("shared"))
+            #expect(throws: PersonalArchive.Failure.unsafe) { try archive.recover(backup, to: base) }
+        }
+    }
+
     @Test func corruptionMissingFileAndRecursiveCopiesFailWithoutPartialPublication() throws {
         try fixture { base, archive in
             let name = "sidebar-notebook.json"
