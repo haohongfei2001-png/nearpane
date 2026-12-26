@@ -88,6 +88,7 @@ public final class LyricAppModel: ObservableObject {
     private var runID = UUID()
     private var stopping = false
     private var lastArtworkData: Data?
+    private var lastArtworkSourceURL: URL?
     private var artworkToken = UUID()
     private var leadCueCache: [LyricDomain.Cue] = []
     private var displayLaneCache: [LyricDomain.Lane] = []
@@ -127,10 +128,22 @@ public final class LyricAppModel: ObservableObject {
         cancelLyricRequest(); cancelCandidateSearch(); cancelAdjustment()
         snapshot = value; self.document = document
         instrumentalNeedsConfirmation = false
+        clearArtwork()
         artwork = value.artwork.flatMap { NSImage(data: $0) }
+        lastArtworkData = value.artwork; lastArtworkSourceURL = value.artworkSourceURL
         retainedPausedPositionMS = value.state == .paused ? projectedPosition() : nil
         isResolving = false; lyricFailure = nil
         refreshFrame()
+    }
+
+    /// Exercise the production artwork decoder and selection guards without
+    /// owning a player, reading lyrics, or opening a native source.
+    func receiveVerificationArtworkSnapshot(_ value: PlaybackSnapshot) async {
+        precondition(!ownsSession && startBarrier == nil && updateTask == nil)
+        let changed = !Self.sameSession(snapshot.selection, value.selection)
+        snapshot = value
+        refreshArtwork(from: value, sessionChanged: changed, verificationOnly: true)
+        await artworkTask?.value
     }
     #endif
 
@@ -685,10 +698,16 @@ public final class LyricAppModel: ObservableObject {
     private func clearArtwork() {
         artworkTask?.cancel(); artworkTask = nil
         artworkToken = UUID()
-        artwork = nil; lastArtworkData = nil
+        artwork = nil; lastArtworkData = nil; lastArtworkSourceURL = nil
     }
-    private func refreshArtwork(from update: PlaybackSnapshot, sessionChanged: Bool) {
+    private func refreshArtwork(from update: PlaybackSnapshot, sessionChanged: Bool, verificationOnly: Bool = false) {
         if sessionChanged { clearArtwork() }
+        if let source = update.artworkSourceURL, source != lastArtworkSourceURL {
+            // A real new URL must not keep the previous source's cover while
+            // waiting for its bytes. Nil alone is a sparse metadata read.
+            if !sessionChanged { clearArtwork() }
+            lastArtworkSourceURL = source
+        }
         guard let selection = update.selection, let data = update.artwork,
               !data.isEmpty, data.count <= LyricArtworkDecoder.maximumInputBytes else {
             // A sparse update in the same verified recording is not proof
@@ -704,7 +723,7 @@ public final class LyricAppModel: ObservableObject {
         lastArtworkData = data
         artworkTask = Task(priority: .utility) { [weak self, artworkDecoder] in
             let thumbnail = await artworkDecoder.thumbnail(from: data)
-            guard !Task.isCancelled, let self, self.ownsSession, !self.stopping,
+            guard !Task.isCancelled, let self, (self.ownsSession || verificationOnly), !self.stopping,
                   self.artworkToken == token, self.isCurrent(selection), self.lastArtworkData == data else { return }
             if let image = thumbnail.flatMap(NSImage.init(data:)) { self.artwork = image }
             self.artworkTask = nil

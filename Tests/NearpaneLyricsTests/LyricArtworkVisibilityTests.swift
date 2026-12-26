@@ -90,6 +90,110 @@ struct LyricArtworkVisibilityTests {
         #expect(!panel.isVisible)
     }
 
+    @Test func nativeDecodedCoverSurvivesSparseOrInvalidSameTrackButNotNewSourceOrSession() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "nearpane-artwork-continuity-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let model = LyricAppModel(storageURL: directory, defaults: defaults)
+        let recording = LyricDomain.RecordingIdentity(fingerprint: "authored-artwork-continuity", platformIDs: [],
+            isrc: nil, title: "Synthetic album artwork", artists: ["Native rendering fixture"], album: "Fixture album",
+            durationMS: 180_000, versionTags: [])
+        let selection = LyricDomain.Selection(playerBundleID: PlayerID.appleMusic.bundleID,
+            sessionID: UUID(), generation: 1, recording: recording)
+        let oldURL = try #require(URL(string: "https://fixture.invalid/old.png"))
+        let newURL = try #require(URL(string: "https://fixture.invalid/new.png"))
+        let red = try syntheticCover(.systemRed)
+        let blue = try syntheticCover(.systemBlue)
+        func update(_ data: Data?, source: URL?, selection: LyricDomain.Selection) async {
+            let snapshot = PlaybackSnapshot(player: .appleMusic, selection: selection, anchor: nil, state: .paused,
+                artwork: data, artworkSourceURL: source)
+            await model.receiveVerificationArtworkSnapshot(snapshot)
+        }
+
+        await update(red, source: oldURL, selection: selection)
+        let firstImage = try #require(model.artwork)
+        #expect(firstImage.size.width > 0 && firstImage.size.height > 0)
+        model.isVisible = true
+        let menu = NSMenu()
+        let menuLifecycle = LyricSongMenu.Coordinator(model: model)
+        menuLifecycle.menuWillOpen(menu)
+        defer { menuLifecycle.menuDidClose(menu) }
+        let size = CGSize(width: 240, height: LyricPanelLayout.compactHeight)
+        let panel = NSPanel(contentRect: CGRect(origin: CGPoint(x: 20_000, y: 20_000), size: size),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.orderOut(nil); panel.close() }
+        let view = NSHostingView(rootView: LyricPanelView(model: model, inheritsHostAppearance: true)
+            .frame(width: size.width, height: size.height)
+            .environment(\.colorScheme, .light)
+            .transaction { $0.disablesAnimations = true })
+        panel.contentView = view
+        try await waitForArtwork(in: view, model: model, visible: true)
+        let initialPixels = try coverPixels(in: view)
+
+        await update(nil, source: nil, selection: selection)
+        #expect(model.artwork === firstImage)
+        try await waitForArtwork(in: view, model: model, visible: true)
+        let sparsePixels = try coverPixels(in: view)
+        #expect(sparsePixels == initialPixels)
+        await update(Data([0x42, 0x00]), source: oldURL, selection: selection)
+        #expect(model.artwork === firstImage)
+        try await waitForArtwork(in: view, model: model, visible: true)
+        let invalidPixels = try coverPixels(in: view)
+        #expect(invalidPixels == initialPixels)
+
+        await update(blue, source: oldURL, selection: selection)
+        let replacementImage = try #require(model.artwork)
+        #expect(replacementImage !== firstImage)
+        try await waitForArtwork(in: view, model: model, visible: true)
+        let replacementPixels = try coverPixels(in: view)
+        #expect(replacementPixels != initialPixels)
+
+        // The player explicitly reports a different artwork source, but its
+        // bytes are not available yet. The old source cannot masquerade as it.
+        await update(nil, source: newURL, selection: selection)
+        #expect(model.artwork == nil)
+        try await waitForArtwork(in: view, model: model, visible: true)
+        let pendingPixels = try coverPixels(in: view)
+        #expect(pendingPixels != replacementPixels)
+        await update(red, source: newURL, selection: selection)
+        #expect(model.artwork != nil)
+
+        // A replacement media instance may reuse recording identity. Its
+        // unverified/absent cover cannot be borrowed from the old session.
+        let next = LyricDomain.Selection(playerBundleID: selection.playerBundleID,
+            sessionID: UUID(), generation: 2, recording: recording)
+        await update(nil, source: nil, selection: next)
+        #expect(model.artwork == nil)
+        #expect(model.snapshot.selection == next)
+        #expect(!model.ownsSession)
+        try await waitForArtwork(in: view, model: model, visible: true)
+        let newSessionPixels = try coverPixels(in: view)
+        #expect(newSessionPixels == pendingPixels)
+    }
+
+    private func coverPixels(in view: NSView) throws -> Data {
+        view.layoutSubtreeIfNeeded(); view.displayIfNeeded()
+        let marker = try #require(artworkMarkers(in: view).first)
+        let rect = view.convert(marker.bounds, from: marker)
+        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: rect))
+        view.cacheDisplay(in: rect, to: bitmap)
+        return try #require(bitmap.representation(using: .png, properties: [:]))
+    }
+
+    private func syntheticCover(_ colour: NSColor) throws -> Data {
+        let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil,
+            pixelsWide: 4, pixelsHigh: 4, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, colorSpaceName: .deviceRGB, bytesPerRow: 16, bitsPerPixel: 32))
+        for y in 0..<4 { for x in 0..<4 { bitmap.setColor(colour, atX: x, y: y) } }
+        return try #require(bitmap.representation(using: .png, properties: [:]))
+    }
+
     private func artworkMarkers(in view: NSView) -> [LyricAuxiliaryLayoutMarkerView] {
         let own = (view as? LyricAuxiliaryLayoutMarkerView).flatMap {
             $0.layoutID == "lyric-artwork" ? $0 : nil

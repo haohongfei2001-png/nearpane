@@ -55,14 +55,23 @@ public struct PlaybackSnapshot: Sendable, Equatable {
     public let state: LyricDomain.PlaybackState
     public let capabilities: TransportCapabilities
     public let artwork: Data?
+    // Package-private source evidence. A missing URL is not evidence that
+    // the valid current cover should be withdrawn.
+    package let artworkSourceURL: URL?
     public let statusMessage: String?
     public let requiresAuthorization: Bool
     public init(player: PlayerID?, selection: LyricDomain.Selection?, anchor: LyricDomain.PlaybackAnchor?,
                 state: LyricDomain.PlaybackState, capabilities: TransportCapabilities = .init(),
                 artwork: Data? = nil, statusMessage: String? = nil, requiresAuthorization: Bool = false) {
+        self.init(player: player, selection: selection, anchor: anchor, state: state, capabilities: capabilities,
+                  artwork: artwork, artworkSourceURL: nil, statusMessage: statusMessage, requiresAuthorization: requiresAuthorization)
+    }
+    package init(player: PlayerID?, selection: LyricDomain.Selection?, anchor: LyricDomain.PlaybackAnchor?,
+                 state: LyricDomain.PlaybackState, capabilities: TransportCapabilities = .init(),
+                 artwork: Data? = nil, artworkSourceURL: URL?, statusMessage: String? = nil, requiresAuthorization: Bool = false) {
         self.player = player; self.selection = selection; self.anchor = anchor; self.state = state
-        self.capabilities = capabilities; self.artwork = artwork; self.statusMessage = statusMessage
-        self.requiresAuthorization = requiresAuthorization
+        self.capabilities = capabilities; self.artwork = artwork; self.artworkSourceURL = artworkSourceURL
+        self.statusMessage = statusMessage; self.requiresAuthorization = requiresAuthorization
     }
     public static let empty = PlaybackSnapshot(player: nil, selection: nil, anchor: nil, state: .stopped)
 }

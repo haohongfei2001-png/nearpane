@@ -629,7 +629,8 @@ public actor PlaybackController {
         else if observation.positionMS == nil && selection != nil { message = LyricLocalization.text("播放器不提供进度", "This player does not report playback position.") }
         else { message = nil }
         publish(PlaybackSnapshot(player: chosen, selection: selection, anchor: anchor, state: observation.state,
-            capabilities: capabilities, artwork: selection == nil ? nil : (observation.artwork ?? cover), statusMessage: message,
+            capabilities: capabilities, artwork: selection == nil ? nil : (observation.artwork ?? cover),
+            artworkSourceURL: selection == nil ? nil : observation.artworkURL, statusMessage: message,
             requiresAuthorization: errors[chosen] == .authorizationDenied))
         guard let selection, let artworkKey else { return }
         if let data = observation.artwork {
