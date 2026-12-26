@@ -107,8 +107,8 @@ struct LyricArtworkVisibilityTests {
             sessionID: UUID(), generation: 1, recording: recording)
         let oldURL = try #require(URL(string: "https://fixture.invalid/old.png"))
         let newURL = try #require(URL(string: "https://fixture.invalid/new.png"))
-        let red = try syntheticCover(.systemRed)
-        let blue = try syntheticCover(.systemBlue)
+        let red = try syntheticCover(NSColor(deviceRed: 1, green: 0, blue: 0, alpha: 1))
+        let blue = try syntheticCover(NSColor(deviceRed: 0, green: 0, blue: 1, alpha: 1))
         func update(_ data: Data?, source: URL?, selection: LyricDomain.Selection) async {
             let snapshot = PlaybackSnapshot(player: .appleMusic, selection: selection, anchor: nil, state: .paused,
                 artwork: data, artworkSourceURL: source)
@@ -118,11 +118,6 @@ struct LyricArtworkVisibilityTests {
         await update(red, source: oldURL, selection: selection)
         let firstImage = try #require(model.artwork)
         #expect(firstImage.size.width > 0 && firstImage.size.height > 0)
-        if let path = ProcessInfo.processInfo.environment["NEARPANE_VISUAL_V24_SAMPLE_DIR"], let data = firstImage.tiffRepresentation {
-            let root = URL(fileURLWithPath: path, isDirectory: true)
-            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-            try NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:])?.write(to: root.appendingPathComponent("decoded.png"))
-        }
         model.isVisible = true
         let menu = NSMenu()
         let menuLifecycle = LyricSongMenu.Coordinator(model: model)
@@ -135,7 +130,6 @@ struct LyricArtworkVisibilityTests {
         defer { panel.orderOut(nil); panel.close() }
         let view = NSHostingView(rootView: LyricPanelView(model: model, inheritsHostAppearance: true)
             .frame(width: size.width, height: size.height)
-            .background(Color.white)
             .environment(\.colorScheme, .light)
             .transaction { $0.disablesAnimations = true })
         panel.contentView = view
@@ -197,9 +191,7 @@ struct LyricArtworkVisibilityTests {
             view.layoutSubtreeIfNeeded(); view.displayIfNeeded()
             let marker = try #require(artworkMarkers(in: view).first)
             let rect = view.convert(marker.bounds, from: marker)
-            // The hosting view's backing store is in window coordinates. Direct
-            // subrect caching can give a transparent tile for an offset marker.
-            // Render the whole host before cropping the cover in backing pixels.
+            // Crop the actual rendered panel around its mounted layout marker.
             let full = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
             view.cacheDisplay(in: view.bounds, to: full)
             let pixels = try #require(full.cgImage)
@@ -228,14 +220,6 @@ struct LyricArtworkVisibilityTests {
                     let root = URL(fileURLWithPath: path, isDirectory: true)
                     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
                     try data.write(to: root.appendingPathComponent("cover-" + name + ".png"))
-                    if expired {
-                        try full.representation(using: .png, properties: [:])?.write(to: root.appendingPathComponent("full.png"))
-                        try "\(view.bounds) \(view.isFlipped) \(rect) \(region)".write(to: root.appendingPathComponent("rect.txt"), atomically: true, encoding: .utf8)
-                        if let layer = view.layer, let context = NSGraphicsContext(bitmapImageRep: full)?.cgContext {
-                            layer.render(in: context)
-                            try full.representation(using: .png, properties: [:])?.write(to: root.appendingPathComponent("layer.png"))
-                        }
-                    }
                 }
                 try #require(matches, "Expected \(tone.rawValue) for \(name), saw \(observed)")
                 return data
@@ -248,7 +232,14 @@ struct LyricArtworkVisibilityTests {
         let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil,
             pixelsWide: 4, pixelsHigh: 4, bitsPerSample: 8, samplesPerPixel: 4,
             hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 16, bitsPerPixel: 32))
-        for y in 0..<4 { for x in 0..<4 { bitmap.setColor(colour, atX: x, y: y) } }
+        // setColor requires the bitmap's exact color space. Named system
+        // colors can silently produce identical, completely transparent PNGs.
+        let pixel = try #require(colour.usingColorSpace(.deviceRGB))
+        for y in 0..<4 { for x in 0..<4 { bitmap.setColor(pixel, atX: x, y: y) } }
+        let painted = try #require(bitmap.colorAt(x: 2, y: 2))
+        try #require(painted.alphaComponent == 1)
+        try #require(abs(painted.redComponent - pixel.redComponent) < 0.01)
+        try #require(abs(painted.blueComponent - pixel.blueComponent) < 0.01)
         return try #require(bitmap.representation(using: .png, properties: [:]))
     }
 
