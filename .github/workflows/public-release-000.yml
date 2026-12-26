@@ -42,9 +42,9 @@ on:
         description: Exact private test appcast hash (upgrade only)
         type: string
       upgrade_baseline_build:
-        description: Published predecessor build used when preparing the private feed
+        description: Predecessor build (143 is the private QA draft and uses pinned transport)
         type: choice
-        options: ['136', '139', '140', '141']
+        options: ['136', '139', '140', '141', '143']
         default: '136'
       upgrade_install_mode:
         description: Real update action; recovery checks cancel/HTTP503/restart before immediate install
@@ -290,7 +290,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Qualify a signed Sparkle upgrade from the selected public build on an isolated runner
+      - name: Qualify a signed Sparkle upgrade from the selected signed build on an isolated runner
         env:
           GH_TOKEN: ${{ github.token }}
           FIXED_RELEASE_ID: ${{ inputs.engineering_release_id }}

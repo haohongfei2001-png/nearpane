@@ -34,9 +34,11 @@ require, digest = install.require, install.digest
 REPO = install.REPOSITORY
 HOSTNAME = "nearpane.com"
 FEED_PATH = "/updates/nearpane/appcast.xml"
-# Public Release asset IDs, never engineering draft assets. The 139 ZIP
+# Build 143 uses the pinned private draft. All earlier builds use public releases. The 139 ZIP
 # matches all three signed 136→139 runs linked from docs/release/0.0.18/VERIFIED.md.
 BASELINES = {
+    # Frozen unpublished 143, only for this isolated successor.
+    "143": ('0.0.21', '5ecb8d326ba75dd38e5a5fded5836beb21ffce99', 944988463, 188659628, 'e203d4567fa60b995e755904d22983aa5cf3ac2d8381384eb2a3c37c89880781', 'ee3bffd0f506dca1d6a667a63546cbb5938f4eaaba93353f6255aff4b3acc9e0'),
     "136": ("0.0.15", "d80275188a53067c27cdc23252908cd3d6a4cab9", 896151061, 26970736,
             "009daa09859ecd0a15dcf77dd9ffecba84decb5e54a4504a2fc38d610ed742a7",
             "f0e88b80ec15010c1f107c860127a3005b22dcd6a51a034297b838b1267ac106"),
@@ -462,15 +464,58 @@ class Upgrade(install.Smoke):
         require(gate.returncode==0 and "assessments enabled" in (gate.stdout+gate.stderr).decode(errors="replace"),
                 "Gatekeeper is not enabled; no setting will be changed")
         self.receipt["checks"]["GatekeeperEnabledOnRunner"]="PASS"
-        old=self.api("/releases/tags/"+BASE_TAG)
-        require(old["tag_name"]==BASE_TAG and old["draft"] is False and old["prerelease"] is False and old["published_at"] and old["target_commitish"]==BASE_SOURCE,
-                "Published predecessor changed")
+        if BASE_BUILD=="143":
+            old=self.api("/releases/498115220")
+            require(TARGET_BUILD=="144" and self.target_source=="28855a00f7be38dede9f44d4b3f524e027b44113" and
+                    old["id"]==498115220 and old["draft"] is True and old["prerelease"] is True and
+                    old["published_at"] is None and old["target_commitish"]==BASE_SOURCE and
+                    old["tag_name"]=="nearpane-engineering-0.0.21-143-5ecb8d3", "Expected the unchanged private 143 candidate")
+            self.receipt.update(candidateRole="exiting",candidateSource=BASE_SOURCE,
+                                candidateExecutableSHA256=BASE_EXE,
+                                scope="Signed 143 exiting for a private 144 update via an isolated loopback feed")
+        else:
+            old=self.api("/releases/tags/"+BASE_TAG)
+            require(old["tag_name"]==BASE_TAG and old["draft"] is False and old["prerelease"] is False and old["published_at"] and old["target_commitish"]==BASE_SOURCE,
+                    "Published predecessor changed")
         baseline=self.asset(old,BASE_ASSET,BASE_NAME,BASE_SHA,BASE_BYTES)
         draft=self.api("/releases/"+str(self.args.release_id))
         require(draft["draft"] is True and draft["prerelease"] is True and draft["published_at"] is None and
                 draft["target_commitish"]==self.target_source and draft["tag_name"]==f"nearpane-engineering-{TARGET_VERSION}-{TARGET_BUILD}-{self.target_source[:7]}",
                 "Target is not the exact unpublished engineering draft")
-        target=self.asset(draft,self.args.zip_asset_id,TARGET_NAME,self.args.zip_sha256)
+        if BASE_BUILD == "143":
+            # This QA-only draft transports a delta. Sparkle still receives the unmodified signed full ZIP.
+            import struct, zlib
+            transport_sha = "ccd39bd22d6c0841169689ebb150679795d7503b6634402a0ab0f9d87d2c26df"
+            require(self.args.release_id == 498117786 and
+                    self.args.zip_sha256 == "08f2a492a6d95827aee019d228d2683581f03a0b6d7d7f91554dd773a486b9a7",
+                    "Unexpected private successor")
+            delta = self.asset(draft, self.args.zip_asset_id, "transport-143-144.z", transport_sha, 7292195)
+            source = baseline.read_bytes()
+            commands = zlib.decompress(delta.read_bytes())
+            require(len(commands) == 8078511, "Invalid private transport length")
+            target = self.work / TARGET_NAME
+            i = 0
+            with target.open("xb") as dest:
+                while i < len(commands):
+                    offset, n = struct.unpack_from(">II", commands, i)
+                    i += 8
+                    if offset == 0xffffffff:
+                        require(i+n <= len(commands), "Truncated literal")
+                        dest.write(commands[i:i+n])
+                        i += n
+                    else:
+                        bits, n = n >> 24, n & 0xffffff
+                        require(bits < 8 and 0 < n <= 2048 and offset+n <= len(source), "Bad source slice")
+                        block = source[offset:offset+n+1]
+                        if bits:
+                            block = (int.from_bytes(block, "little") >> bits).to_bytes(len(block), "little")
+                        dest.write(block[:n])
+            del source, commands
+            require(target.stat().st_size == 188659543 and digest(target) == self.args.zip_sha256,
+                    "Reconstructed bytes differ from the original signed 144 ZIP")
+            self.receipt.update(privateTransportSHA256=transport_sha, verifiedFullArchiveSHA256=digest(target))
+        else:
+            target=self.asset(draft,self.args.zip_asset_id,TARGET_NAME,self.args.zip_sha256)
         feed=self.asset(draft,self.args.feed_asset_id,FEED_NAME,self.args.feed_sha256)
         root=ET.fromstring(feed.read_bytes())
         items=root.findall("./channel/item")
@@ -677,7 +722,7 @@ class Upgrade(install.Smoke):
     def verify_download_recovery(self, server):
         # This intentionally exercises the unmodified public predecessor's
         # update client. It is not a claim about a future candidate-to-next update.
-        self.receipt["recoveryScope"] = f"public {BASE_BUILD} download cancellation, HTTP503 and retry toward {TARGET_BUILD}"
+        self.receipt["recoveryScope"] = f"signed {BASE_BUILD} download cancellation, HTTP503 and retry toward {TARGET_BUILD}"
         self.settings()
         automatic = self.node("np.update.automatic-download")
         require(automatic is not None and automatic.get("value") in (0, 1),
