@@ -230,7 +230,8 @@ struct TaskBoardRow: View {
                     notebook.endTaskEditing(id)
                     onFocusChanged(false)
                 },
-                revision: notebook.taskRevision, session: editorSession,
+                revision: notebook.taskRevision, liveTaskRevision: { [notebook] in notebook.taskRevision },
+                session: editorSession,
                 onTextEdit: { [notebook, id = task.id] in notebook.acceptRecordEdit(id, change: $0, body: $1) })
                 .frame(height: layout.height, alignment: .top)
                 .offset(y: isSidebar ? 2 : 0)

@@ -183,6 +183,10 @@ struct NotebookTextEditor: NSViewRepresentable {
     var onEndTaskEditing: (() -> Void)? = nil
     var contextMenuActions: [ContextMenuAction] = []
     var revision: UInt64? = nil
+    // The rendered revision can lag a peer's edit by one SwiftUI update.
+    // Task rows have their own native history and no documentHistory.
+    var liveTaskRevision: (() -> UInt64)? = nil
+    private var liveRevision: UInt64? { documentHistory?.notebook?.textRevision ?? liveTaskRevision?() }
     var dateMarkers: [DateMarker] = []
     var position: Position? = nil
     var session: Session? = nil
@@ -435,12 +439,14 @@ struct NotebookTextEditor: NSViewRepresentable {
         // Standard nil-target menu commands must stop at the actual client to
         // use the document history rather than the window's unrelated history.
         @objc func undo(_ sender: Any?) {
+            synchronizePendingEdit()
             guard isEditable, allowsUndo || documentHistory != nil, let history = commandUndoManager, history.canUndo else { return }
             documentHistory?.endTyping()
             history.undo()
         }
 
         @objc func redo(_ sender: Any?) {
+            synchronizePendingEdit()
             guard isEditable, allowsUndo || documentHistory != nil, let history = commandUndoManager, history.canRedo else { return }
             documentHistory?.endTyping()
             history.redo()
@@ -660,8 +666,8 @@ struct NotebookTextEditor: NSViewRepresentable {
         // before the next SwiftUI render. Resolve that selection first.
         private func synchronizePendingEdit() {
             guard nativeInputDepth == 0, !hasMarkedText(), let owner = delegate as? Coordinator,
-                  owner.compositionBase == nil, let notebook = documentHistory?.notebook,
-                  owner.displayedRevision != notebook.textRevision else { return }
+                  owner.compositionBase == nil, let revision = owner.parent.liveRevision,
+                  owner.displayedRevision != revision else { return }
             synchronizeBeforeInput()
         }
 
@@ -703,6 +709,11 @@ struct NotebookTextEditor: NSViewRepresentable {
             }
             result += source.substring(with: NSRange(location: start, length: end - start))
             return pboard.setString(result, forType: type)
+        }
+
+        override func paste(_ sender: Any?) {
+            synchronizePendingEdit()
+            super.paste(sender)
         }
 
         override func cut(_ sender: Any?) {
@@ -1155,6 +1166,7 @@ struct NotebookTextEditor: NSViewRepresentable {
                window.canBecomeKey, window.attachedSheet == nil, window.isVisible, window.isOnActiveSpace {
                 window.focusForEditing(self)
             }
+            synchronizePendingEdit()
             super.mouseDown(with: event)
         }
 
@@ -1280,7 +1292,7 @@ struct NotebookTextEditor: NSViewRepresentable {
         @discardableResult func synchronizeModelText(in editor: NSTextView) -> Bool {
             guard !editor.hasMarkedText() else { return false }
             let value = parent.text
-            let revision = parent.documentHistory?.notebook?.textRevision ?? parent.revision
+            let revision = parent.liveRevision ?? parent.revision
             let pending = pendingSelection
             pendingSelection = nil
             let old = editor.string
@@ -1294,7 +1306,11 @@ struct NotebookTextEditor: NSViewRepresentable {
                 // Covers detached editors, untracked replacements, native
                 // composition reconciliation and independent task rows.
                 selection = NotebookTextProjection.selection(original, from: old, to: value)
-            } else { return false }
+            } else {
+                // Another task changed. Leave this row's selection and undo intact.
+                displayedRevision = revision
+                return false
+            }
             reconcilingStorage = true
             defer { reconcilingStorage = false }
             if changed {
