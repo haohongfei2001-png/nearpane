@@ -123,9 +123,9 @@ async function requestSystemAudio() { return true }
     status_load = "  wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(shell)).catch(lostControls)"
     assert text.count(status_load) == 1
     text = text.replace(status_load, """
-  const qaControlID = wc.id
+  const qaControlID = wc.id, qaStarted = Date.now()
   console.log('local status created', qaControlID)
-  wc.on('did-finish-load', () => console.log('local status loaded', qaControlID))
+  wc.on('did-finish-load', () => console.log('local status loaded', qaControlID, 'ms', Date.now()-qaStarted))
   wc.on('did-fail-load', (_, code, description, url, main) => console.log('local status load failure', qaControlID, code, main))
   wc.on('render-process-gone', (_, details) => console.log('local status renderer gone', qaControlID, details.reason))
   wc.on('destroyed', () => console.log('local status destroyed', qaControlID))
@@ -708,9 +708,11 @@ async function requestSystemAudio() { return true }
       const previousEpoch = voiceEpoch, heldControls = controls.webContents
       panel.emit('hide')
       if (!panel.isVisible() || root?.webContents !== wc || wc.isDestroyed() || !micAllowed ||
-          controlsParked || controls?.webContents !== heldControls || voiceEpoch !== previousEpoch ||
-          !await sameDraft() || !await wc.executeJavaScript("qaStream.getAudioTracks()[0].readyState === 'live'"))
-        throw Error('late native hide affected a visible conversation, draft or new grant')
+          controlsParked || controls?.webContents !== heldControls || voiceEpoch !== previousEpoch)
+        throw Error('late native hide affected a visible conversation or new grant')
+      if (!await sameDraft()) throw Error('draft changed across native hide')
+      if (!await wc.executeJavaScript("qaStream.getAudioTracks()[0].readyState === 'live'"))
+        throw Error('synthetic audio track ended across native hide')
       console.log('PASS late native hide leaves visible granted document and unsent draft intact')
       const fitted = () => ui(`(() => {
         const bar = document.querySelector('aside'), note = document.getElementById('note')
