@@ -208,16 +208,27 @@ struct NotebookLibraryView: View {
                             }), displayedComponents: .date)
                             .datePickerStyle(.graphical).labelsHidden().padding(12)
                     }
-                Button("最新") {
-                    editorSession.finishDocumentComposition()
+                NativeActionButton(symbol: "square.and.pencil", label: "到末尾续写",
+                                   identifier: "notebook-jump-today", fillsProposal: true, showsSymbol: false) {
+                    guard editorSession.resumeWriting() else { return false }
                     pendingFindTerm = nil
                     selectedDate = nil
                     targetBlockID = nil
                     searchNavigation = .inactive
-                    focusRevision &+= 1
+                    return true
                 }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("notebook-jump-today")
+                .frame(width: compact ? 32 : 72, height: 32)
+                .background(Color.accentColor.opacity(0.1), in: Capsule())
+                .overlay {
+                    HStack(spacing: 5) {
+                        Image(systemName: "square.and.pencil")
+                        if !compact { Text("续写") }
+                    }
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Color.accentColor)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+                }
+                .help("回到记事本末尾，继续书写")
             }
             .frame(height: compact ? 64 : 80)
 
@@ -233,7 +244,7 @@ struct NotebookLibraryView: View {
                 identifier: "notebook-editor-document",
                 fontSize: 15, lineSpacing: compact ? 6 : 8, foreground: SidebarTextColor.primary,
                 startsAtEnd: true, revision: notebook.textRevision,
-                dateMarkers: notebook.documentDateMarkers, position: notebook.editingPosition,
+                dateMarkers: notebook.documentDateMarkers, showsWritingDate: true, position: notebook.editingPosition,
                 session: editorSession,
                 documentHistory: notebook.documentHistory,
                 scrollRequest: focusRevision, scrollRange: documentNavigationRange,

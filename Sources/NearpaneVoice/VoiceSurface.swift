@@ -111,7 +111,7 @@ public struct VoiceSurface: View {
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView {
-                            VStack(alignment: .leading, spacing: size.height >= 160 ? 10 : 2) {
+                            VStack(alignment: .leading, spacing: 0) {
                                 ForEach(module.boardParagraphs) { paragraph in
                                     if !paragraph.text.isEmpty {
                                         TranscriptLine(text: paragraph.text, fontSize: fontSize,
@@ -139,6 +139,7 @@ public struct VoiceSurface: View {
                                                         .allowsHitTesting(false)
                                                 }
                                             }
+                                            .padding(.bottom, paragraph.id == module.boardParagraphs.last?.id ? 0 : 6)
                                             .id(paragraph.id)
                                     }
                                 }
@@ -185,7 +186,7 @@ public struct VoiceSurface: View {
                     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
-            .padding(.horizontal, size.width >= 200 ? WorkbenchVisualPolicy.readingInset : VoiceControlMetrics.transcriptSide)
+            .padding(.horizontal, VoiceControlMetrics.transcriptSide)
             .frame(maxHeight: .infinity, alignment: .topLeading)
 
             HStack(spacing: 8) {
@@ -197,11 +198,12 @@ public struct VoiceSurface: View {
                 }
                 captureControl
             }
-            .padding(.leading, size.height >= 160 ? 14 : VoiceControlMetrics.leading)
-            .padding(.trailing, size.height >= 160 ? 14 : VoiceControlMetrics.trailing)
+            // Resizing changes the reading viewport, never the button anchors.
+            .padding(.leading, VoiceControlMetrics.leading)
+            .padding(.trailing, VoiceControlMetrics.trailing)
         }
-        .padding(.top, size.height >= 160 ? 15 : VoiceControlMetrics.transcriptTop)
-        .padding(.bottom, size.height >= 160 ? 14 : VoiceControlMetrics.bottom)
+        .padding(.top, VoiceControlMetrics.transcriptTop)
+        .padding(.bottom, VoiceControlMetrics.bottom)
     }
 
     private func loadPreviousPage(_ proxy: ScrollViewProxy) {

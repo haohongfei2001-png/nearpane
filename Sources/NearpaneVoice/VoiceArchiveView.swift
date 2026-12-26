@@ -5,32 +5,54 @@ import NearpaneCore
 
 private typealias ViewState<Value> = State<Value>
 
-struct VoiceArchiveRow: Identifiable {
+struct VoiceArchiveRow: Identifiable, Equatable {
     let paragraph: TimelineParagraph
     let preview: String
     let matchedHistoricalText: Bool
     let matchPosition: Int64?
     var id: Int64 { paragraph.id }
 
-    // A recording keeps its original civil day and timezone when the Mac travels.
-    func timestamp(date: Date.FormatStyle.DateStyle, time: Date.FormatStyle.TimeStyle) -> String {
+    let dayTitle: String?
+    let timeTitle: String?
+
+    // Compute once for the actual visible order, including the first hit
+    // after filtering or paging. A saved civil day survives travel.
+    init(paragraph: TimelineParagraph, preview: String, matchedHistoricalText: Bool,
+         matchPosition: Int64?, after previous: TimelineParagraph? = nil) {
+        self.paragraph = paragraph
+        self.preview = preview
+        self.matchedHistoricalText = matchedHistoricalText
+        self.matchPosition = matchPosition
         let zone = TimeZone(secondsFromGMT: paragraph.groupUTCOffset) ?? .gmt
-        let locale = time == .omitted ? Locale(identifier: "zh_CN") : Locale(identifier: "en_GB")
-        return paragraph.groupStart.formatted(Date.FormatStyle(date: date, time: time, locale: locale, timeZone: zone))
+        let startsDay = previous?.groupDay != paragraph.groupDay
+        dayTitle = startsDay ? Self.dayLabel(paragraph.groupStart, offset: paragraph.groupUTCOffset) : nil
+        let sameMinute = previous.map {
+            $0.groupUTCOffset == paragraph.groupUTCOffset &&
+            floor($0.started.timeIntervalSince1970 / 60) == floor(paragraph.started.timeIntervalSince1970 / 60)
+        } ?? false
+        timeTitle = startsDay || !sameMinute ? paragraph.started.formatted(Date.FormatStyle(
+            date: .omitted, time: .shortened, locale: Locale(identifier: "en_GB"), timeZone: zone)) : nil
     }
 
-    func detailTimestamp(_ instant: Date, seconds: Bool = false) -> String {
-        let zone = TimeZone(secondsFromGMT: paragraph.groupUTCOffset) ?? .gmt
+    static func dayLabel(_ date: Date, offset: Int) -> String {
+        date.formatted(Date.FormatStyle(date: .long, time: .omitted,
+            locale: Locale(identifier: "zh_CN"), timeZone: TimeZone(secondsFromGMT: offset) ?? .gmt))
+    }
+
+    func detailTimestamp(_ instant: Date, seconds: Bool = false, offset: Int? = nil) -> String {
+        let zone = TimeZone(secondsFromGMT: offset ?? paragraph.groupUTCOffset) ?? .gmt
         return instant.formatted(Date.FormatStyle(date: seconds ? .omitted : .numeric,
             time: seconds ? .standard : .shortened, locale: Locale(identifier: "zh_CN"), timeZone: zone))
     }
 }
 
-struct VoiceArchivePage {
+struct VoiceArchivePage: Equatable {
     let rows: [VoiceArchiveRow]
     let hasOlder: Bool
     let hasNewer: Bool
     var query = ""
+    var pinnedOnly = false
+    var window: TimelineWindow = .latest
 }
 
 /// Owned by the profile's module, not by the disposable list or detail view.
@@ -126,9 +148,11 @@ extension VoiceModule {
                 try Task.checkCancellation()
                 let preview = try await Self.archivePreview(paragraph, query: query, store: store)
                 rows.append(.init(paragraph: paragraph, preview: preview.text,
-                                  matchedHistoricalText: preview.historicalOnly, matchPosition: preview.position))
+                                  matchedHistoricalText: preview.historicalOnly, matchPosition: preview.position,
+                                  after: rows.last?.paragraph))
             }
-            return VoiceArchivePage(rows: rows, hasOlder: page.hasOlder, hasNewer: page.hasNewer, query: query)
+            return VoiceArchivePage(rows: rows, hasOlder: page.hasOlder, hasNewer: page.hasNewer,
+                                    query: query, pinnedOnly: pinnedOnly, window: window)
         }
     }
 
@@ -213,34 +237,37 @@ extension VoiceModule {
 /// Uses the same recording store and generation as the edge panel. Opening the archive never starts capture.
 public struct VoiceArchiveSearch: View {
     @Bindable private var module: VoiceModule
+    @Environment(\.workbenchCompact) private var compact
     public init(module: VoiceModule) { self.module = module }
     public var body: some View {
-        HStack(spacing: 7) {
-            Button {
-                module.archiveLocation.pinnedOnly.toggle()
-            } label: {
-                Image(systemName: module.archiveLocation.pinnedOnly ? "star.fill" : "star")
-            }.buttonStyle(.plain)
-                .accessibilityLabel(module.archiveLocation.pinnedOnly ? "查看全部语音" : "只看收藏")
-            LibrarySearchGlyph()
-            LibrarySearchField(text: $module.archiveLocation.query, prompt: "搜索语音",
-                               identifier: "voice-archive-search")
-            if !module.archiveLocation.query.isEmpty {
-                Button { module.archiveLocation.query = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                        .frame(width: 24, height: 24)
-                        .contentShape(Rectangle())
+        HStack(spacing: 10) {
+            HStack(spacing: 7) {
+                LibrarySearchGlyph()
+                LibrarySearchField(text: $module.archiveLocation.query, prompt: "搜索语音",
+                                   identifier: "voice-archive-search")
+                    .frame(minWidth: 0, maxWidth: .infinity)
+                if !module.archiveLocation.query.isEmpty {
+                    Button { module.archiveLocation.query = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("清除搜索")
+                    .accessibilityIdentifier("voice-archive-clear-search")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("清除搜索")
-                .accessibilityIdentifier("voice-archive-clear-search")
             }
+            .padding(.leading, 10).padding(.trailing, 4)
+            .frame(minWidth: 108, maxWidth: compact ? 164 : 205, minHeight: 32, maxHeight: 32)
+            .modifier(LibrarySearchChrome())
+            Picker("语音范围", selection: $module.archiveLocation.pinnedOnly) {
+                Text("全部").tag(false)
+                Text("收藏").tag(true)
+            }
+            .pickerStyle(.segmented).labelsHidden().frame(width: 102)
+            .accessibilityIdentifier("voice-archive-scope")
         }
-        .padding(.leading, 10).padding(.trailing, 4)
-        .frame(height: 34)
-        .modifier(LibrarySearchChrome())
-        .frame(minWidth: 108, maxWidth: 190)
     }
 }
 
@@ -364,7 +391,7 @@ private struct VoiceArchiveBrowser: View {
                 guard refresh.owns(ticket), location.window == window, location.query == query,
                       location.pinnedOnly == module.archiveLocation.pinnedOnly else { return }
                 module.archiveLocation.reconcile(result)
-                page = result
+                if page != result { page = result }
                 failed = false
             } catch is CancellationError {
             } catch {
@@ -382,74 +409,34 @@ private struct VoiceArchiveBrowser: View {
                     Label("无法读取语音仓库", systemImage: "externaldrive.badge.exclamationmark")
                 } actions: {
                     Button("重新读取") { failed = false; attempt += 1 }
-                    Button("语音设置", action: openSettings)
+                    if inlineSearch { Button("语音设置", action: openSettings) }
                 }
             } else if let page {
                 if page.rows.isEmpty {
                     let favorites = module.archiveLocation.pinnedOnly
-                    let title = favorites ? "还没有收藏的语音" : "还没有语音记录"
-                    let hint = favorites ? "点星标切回全部语音，右键点击记录即可收藏整段。" : "完成一次收音后，可以在这里查看文字和修订。"
-                    ContentUnavailableView(query.isEmpty ? title : "没有匹配的语音", systemImage: "waveform",
-                        description: query.isEmpty ? Text(hint) : nil)
+                    let emptyTitle = favorites ? "还没有收藏的语音" : "还没有语音记录"
+                    let emptyHint = favorites ? "将指针移到记录上，点按星标就能收藏整段。" : "收音结束后，转写和原音会按日期显示在这里。"
+                    let noResults = favorites ? "收藏中没有匹配的语音" : "没有匹配的语音"
+                    ContentUnavailableView(query.isEmpty ? emptyTitle : noResults,
+                        systemImage: query.isEmpty ? (favorites ? "star" : "waveform") : "magnifyingglass",
+                        description: Text(query.isEmpty ? emptyHint : "试试更短的关键词，或清除搜索。"))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .accessibilityIdentifier("voice-archive-empty")
                 } else {
                     ScrollView {
                         // A page has at most 24 rows. Resolve all variable-height
                         // targets before restoring the bookmarked paragraph.
                         VStack(alignment: .leading, spacing: 0) {
-                            ForEach(Array(page.rows.enumerated()), id: \.element.id) { index, item in
-                                let previous = index == 0 ? nil : page.rows[index - 1].paragraph
-                                let startsDay = previous?.groupDay != item.paragraph.groupDay
-                                let startsGroup = startsDay || previous?.group != item.paragraph.group
+                            ForEach(page.rows) { item in
                                 VStack(alignment: .leading, spacing: 0) {
-                                    if startsDay {
-                                        Text(item.timestamp(date: .long, time: .omitted))
-                                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
-                                            .padding(.top, index == 0 ? 5 : 16).padding(.bottom, 7)
-                                            .accessibilityAddTraits(.isHeader)
-                                    } else if startsGroup {
-                                        Divider().padding(.vertical, 4)
+                                    if let title = item.dayTitle {
+                                        VoiceDayHeading(title: title, first: page.rows.first?.id == item.id)
+                                            .accessibilityIdentifier("voice-archive-day-" + String(item.id))
                                     }
-                                    Button {
+                                    VoiceParagraphRow(module: module, item: item,
+                                                      selected: module.archiveLocation.selectedID == item.id) {
                                         module.archiveLocation.select(item.id, in: page)
-                                    } label: {
-                                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                            if startsGroup {
-                                                Text(item.timestamp(date: .omitted, time: .shortened))
-                                                    .font(.system(size: 12, weight: .medium)).monospacedDigit()
-                                                    .foregroundStyle(.secondary).fixedSize()
-                                                    .frame(minWidth: 42, alignment: .leading)
-                                            } else {
-                                                Color.clear.frame(width: 42, height: 1).accessibilityHidden(true)
-                                            }
-                                            VStack(alignment: .leading, spacing: 3) {
-                                                Text(item.preview.isEmpty ? "无转写文字" : item.preview)
-                                                    .font(.system(size: 14)).lineSpacing(2)
-                                                    .lineLimit(3).multilineTextAlignment(.leading)
-                                                if item.matchedHistoricalText {
-                                                    Text("匹配历史修订或草稿")
-                                                        .font(.caption).foregroundStyle(.secondary)
-                                                }
-                                            }
-                                            Spacer(minLength: 4)
-                                            if item.paragraph.isPinned {
-                                                Image(systemName: "star.fill").foregroundStyle(.tint).accessibilityLabel("已收藏")
-                                            }
-                                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-                                        }
-                                        .padding(.horizontal, 6).padding(.vertical, 7)
-                                        .background {
-                                            if selected?.id == item.id {
-                                                RoundedRectangle(cornerRadius: 7).fill(.tint.opacity(0.12))
-                                            }
-                                        }.contentShape(Rectangle())
-                                    }.buttonStyle(.plain)
-                                    .contextMenu {
-                                        Button(item.paragraph.isPinned ? "取消收藏" : "收藏整段") {
-                                            Task { do { try await module.togglePin(item.id) } catch { failed = true } }
-                                        }
                                     }
-                                    .accessibilityIdentifier("voice-archive-row-" + String(item.id))
                                 }
                                 .id(item.id)
                                 .anchorPreference(key: VoiceRowBounds.self, value: .bounds) { [item.id: $0] }
@@ -457,7 +444,8 @@ private struct VoiceArchiveBrowser: View {
                         }
                         .backgroundPreferenceValue(VoiceRowBounds.self) { rows in
                             GeometryReader { geometry in
-                                VoiceListPosition(module: module, query: page.query,
+                                VoiceListPosition(module: module, query: page.query, pinnedOnly: page.pinnedOnly,
+                                    sourceWindow: page.window,
                                     frames: rows.count == page.rows.count ? rows.mapValues { geometry[$0] } : [:])
                                     .allowsHitTesting(false).accessibilityHidden(true)
                             }
@@ -487,6 +475,103 @@ private struct VoiceArchiveBrowser: View {
     }
 }
 
+// A date owns the only horizontal rule in the transcript. The time column
+// is reserved even when adjacent paragraphs share a minute.
+private struct VoiceDayHeading: View {
+    let title: String
+    let first: Bool
+    @Environment(\.displayScale) private var scale
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(title).font(.system(size: 13, weight: .semibold)).fixedSize()
+            Rectangle().fill(Color.primary.opacity(contrast == .increased ? 0.54 : 0.18))
+                .frame(height: contrast == .increased ? 1 : 1 / max(1, scale))
+                .accessibilityHidden(true)
+        }
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 8)
+        .padding(.top, first ? 4 : 18).padding(.bottom, 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct VoiceParagraphRow: View {
+    let module: VoiceModule
+    let item: VoiceArchiveRow
+    let selected: Bool
+    let select: () -> Void
+    @ViewState private var hovering = false
+    @ViewState private var pinPending = false
+    @ViewState private var pinFailed = false
+    @FocusState private var starFocused: Bool
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    private var pinned: Bool { item.paragraph.isPinned }
+    private var pinLabel: String { pinned ? "取消收藏" : "收藏整段" }
+
+    private func togglePin() {
+        guard !pinPending else { return }
+        pinPending = true
+        Task {
+            defer { pinPending = false }
+            do { try await module.togglePin(item.id) }
+            catch { pinFailed = true }
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 4) {
+            Button(action: select) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(item.timeTitle ?? "")
+                        .font(.system(size: 12, weight: .medium)).monospacedDigit()
+                        .foregroundStyle(.secondary).frame(width: 42, alignment: .leading)
+                        .accessibilityHidden(item.timeTitle == nil)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.preview.isEmpty ? "无转写文字" : item.preview)
+                            .font(.system(size: 14)).lineSpacing(2)
+                            .lineLimit(3).multilineTextAlignment(.leading)
+                            .foregroundStyle(item.preview.isEmpty ? Color.secondary : Color.primary)
+                        if item.matchedHistoricalText {
+                            Text("匹配历史修订或草稿")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.leading, 8).padding(.vertical, 9)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("voice-archive-row-" + String(item.id))
+            .accessibilityAddTraits(selected ? .isSelected : [])
+
+            Button(action: togglePin) {
+                Image(systemName: pinned ? "star.fill" : "star")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(pinned ? Color.accentColor : Color.secondary)
+                    .opacity(pinned || hovering || selected || starFocused || voiceOver ? 1 : 0)
+                    .frame(width: 30, height: 30)
+                    .contentShape(Rectangle())
+            }
+            .padding(.top, 3).padding(.trailing, 3)
+            .buttonStyle(.plain).focused($starFocused).disabled(pinPending)
+            .help(pinLabel).accessibilityLabel(pinLabel)
+            .accessibilityIdentifier("voice-archive-pin-" + String(item.id))
+        }
+        .background {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(selected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(hovering ? 0.045 : 0))
+        }
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .contextMenu { Button(pinLabel, action: togglePin).disabled(pinPending) }
+        .alert("收藏状态未能更新，请重试。", isPresented: $pinFailed) { Button("好") {} }
+    }
+}
+
 // The clip can emit partial visibility lists before SwiftUI has resolved
 // all the variable-height rows. Read one complete layout in document space
 // instead. The bookmark identifies the paragraph and the distance into it.
@@ -500,13 +585,18 @@ private struct VoiceRowBounds: PreferenceKey {
 private struct VoiceListPosition: NSViewRepresentable {
     let module: VoiceModule
     let query: String
+    let pinnedOnly: Bool
+    let sourceWindow: TimelineWindow
     let frames: [Int64: CGRect]
 
     func makeNSView(context: Context) -> Reader { Reader() }
     func updateNSView(_ reader: Reader, context: Context) {
         reader.module = module
-        if reader.query != query || reader.frames != frames {
+        if reader.query != query || reader.pinnedOnly != pinnedOnly ||
+            reader.sourceWindow != sourceWindow || reader.frames != frames {
             reader.query = query
+            reader.pinnedOnly = pinnedOnly
+            reader.sourceWindow = sourceWindow
             reader.frames = frames
             reader.schedule()
         }
@@ -515,10 +605,16 @@ private struct VoiceListPosition: NSViewRepresentable {
     final class Reader: NSView {
         weak var module: VoiceModule?
         var query = ""
+        var pinnedOnly = false
+        var sourceWindow: TimelineWindow = .latest
+        private var end: CGFloat = 0
         var frames: [Int64: CGRect] = [:] {
             // Reflowing the left column when a wide detail opens may move
             // the target. Retain the same paragraph instead of a raw offset.
-            didSet { restored = false }
+            didSet {
+                restored = false
+                end = frames.values.lazy.map(\.maxY).max() ?? 0
+            }
         }
         private weak var clip: NSClipView?
         private var scheduled = false
@@ -554,10 +650,12 @@ private struct VoiceListPosition: NSViewRepresentable {
         }
 
         private func observePosition() {
-            guard let module, module.archiveLocation.query == query, let clip,
+            guard let module, module.archiveLocation.query == query,
+                  module.archiveLocation.pinnedOnly == pinnedOnly, module.archiveLocation.window == sourceWindow,
+                  let clip,
                   let scroll = enclosingScrollView, scroll.contentView === clip,
                   let document = scroll.documentView, clip.bounds.height > 0,
-                  let end = frames.values.map(\.maxY).max(), end > 0,
+                  end > 0,
                   document.bounds.height >= end - 1 else { return }
             if !restored {
                 restored = true
@@ -574,7 +672,7 @@ private struct VoiceListPosition: NSViewRepresentable {
             let id = y > 0 ? row.key : nil
             let inset = max(0, y - row.value.minY)
             if module.archiveLocation.anchor != id || module.archiveLocation.inset != inset {
-                module.archiveLocation.remember(id, inset: inset)
+                module.rememberArchivePosition(id, inset: inset)
             }
         }
     }
@@ -720,13 +818,18 @@ private struct VoiceArchiveDetail: View {
             } else if let members {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
-                        ForEach(members.entries) { entry in
+                        ForEach(Array(members.entries.enumerated()), id: \.element.id) { index, entry in
+                            if index > 0 && members.entries[index - 1].groupDay != entry.groupDay ||
+                                index == 0 && entry.groupDay != row.paragraph.groupDay {
+                                VoiceDayHeading(title: VoiceArchiveRow.dayLabel(entry.groupStart, offset: entry.groupUTCOffset),
+                                                first: index == 0)
+                            }
                             VoiceArchiveFragment(module: module, recording: entry.recording,
-                                                 timestamp: row.detailTimestamp(entry.recording.createdAt, seconds: true),
+                                                 timestamp: row.detailTimestamp(entry.recording.createdAt, seconds: true,
+                                                                                offset: entry.groupUTCOffset),
                                                  revealVersions: row.matchedHistoricalText && entry.position == row.matchPosition)
                                 .accessibilityElement(children: .contain)
                                 .accessibilityIdentifier("voice-archive-fragment-" + String(entry.position))
-                            Divider()
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }

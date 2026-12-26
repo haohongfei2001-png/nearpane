@@ -9,6 +9,66 @@ import NearpaneCore
         #expect(ModuleManagementSection.order(publicRelease: false) == [.enabled, .disabled, .available])
     }
 
+    @Test func buttonCardsRemainInOrderAfterDisableRemovalReinstallAndReenable() {
+        let ids = [BuiltinCatalog.memo, BuiltinCatalog.lyrics, BuiltinCatalog.screenshots, BuiltinCatalog.tasks, BuiltinCatalog.voice]
+        let manifests = BuiltinCatalog.manifests.filter { ids.contains($0.id) }
+        for flags in 0..<(1 << ids.count) {
+            let preferences = ids.enumerated().map { index, id in
+                ModulePreference(id: id, enabled: flags & (1 << index) != 0)
+            }
+            for missing: Set<String> in [[], [BuiltinCatalog.screenshots], [BuiltinCatalog.lyrics], PublicReleasePreset.moduleIDs] {
+                let page = ModuleManagementInventory(manifests: manifests, preferences: preferences, missing: missing)
+                let available = page.available.map(\.id)
+                let inactive = page.disabled.map(\.id)
+                let active = page.enabled.map(\.id)
+                #expect(available == ids.filter { missing.contains($0) })
+                #expect(inactive == preferences.filter { !$0.enabled && !missing.contains($0.id) }.map(\.id))
+                #expect(page.buttons == preferences.filter {
+                    $0.enabled && !missing.contains($0.id) && $0.id != BuiltinCatalog.lyrics
+                }.map(\.id))
+                #expect(active.prefix(page.buttons.count).elementsEqual(page.buttons))
+                #expect((available + active + inactive).sorted() == ids.sorted())
+            }
+        }
+    }
+
+    @Test func cardGridUsesWholeRowsAtEveryCountAndAllowsLongNotices() {
+        for count in 0...6 {
+            for width: CGFloat in [320, 507, 508, 534, 665, 912] {
+                let frames = ModuleCardLayout.frames(count: count, width: width) { index, _ in
+                    index == 1 ? 180 : 104
+                }
+                #expect(frames.count == count)
+                for (i, frame) in frames.enumerated() {
+                    #expect(frame.minX >= 0 && frame.maxX <= width)
+                    #expect(frame.height >= (i == 1 ? 180 : 104))
+                    #expect(frames.prefix(i).allSatisfy { !$0.intersects(frame) })
+                    if width < 508 { #expect(frame.width == width) }
+                }
+                if count > 0 { #expect(frames.last?.maxX == width) }
+                if count % 2 == 1 { #expect(frames.last?.width == width) }
+                if count >= 2 && width >= 508 {
+                    #expect(frames[0].maxY == frames[1].maxY)
+                    #expect(frames[0].maxX + ModuleCardLayout.gap == frames[1].minX)
+                }
+            }
+        }
+    }
+
+    @Test func droppingOntoANeighbourOrLastCardMovesToThatSlot() {
+        let ids = ["A", "B", "C", "D"]
+        for source in ids.indices {
+            for target in ids.indices {
+                let result = ModuleOrderMove.destination(for: ids[source], onto: ids[target], in: ids)
+                if source == target { #expect(result == nil); continue }
+                let expected = source < target ? target + 1 : target
+                #expect(result == .init(before: expected < ids.count ? ids[expected] : nil))
+            }
+        }
+        #expect(ModuleOrderMove.destination(for: "removed", onto: "C", in: ids) == nil)
+        #expect(ModuleOrderMove.destination(for: "A", onto: "disabled", in: ids) == nil)
+    }
+
     @Test func equivalentMovesPersistTheirRelativeOrderIncludingTheLastPosition() async throws {
         let store = MemoryConfigurationStore()
         let host = HostSession(store: store)

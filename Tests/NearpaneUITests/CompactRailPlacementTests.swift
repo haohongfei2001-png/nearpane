@@ -28,22 +28,23 @@ struct CompactRailPlacementTests {
             let ordinary = try placed()
             selection.setMinimized(true)
             let compact = try placed()
-            #expect(compact.layout.compactButtonExtent == 240)
-            #expect(compact.layout.buttonBoard?.height == 240)
-            #expect(compact.frame.size == CGSize(width: 68, height: 240))
+            #expect(compact.layout.compactButtonExtent == 182)
+            #expect(compact.layout.buttonBoard?.height == 182)
+            #expect(compact.frame.size == CGSize(width: 68, height: 182))
             #expect(compact.resizeGeometry.thickness == ordinary.resizeGeometry.thickness)
             #expect(edge == .top ? compact.frame.maxY == ordinary.frame.maxY : compact.frame.minY == ordinary.frame.minY)
             let limited = try placed(limit: 170)
-            #expect(limited.frame.height == 170)
-            let obstruction = CGRect(x: -1016, y: edge == .top ? 510 : 98, width: 68, height: 24)
+            #expect(limited.frame.height == 124)
+            let obstruction = CGRect(x: -1016, y: edge == .top ? 560 : 80, width: 68, height: 24)
             let shifted = try placed(obstacles: [obstruction])
             #expect(shifted.resizeGeometry.band.minX > obstruction.maxX)
             selection.toggle(BuiltinCatalog.memo, favoriteIDs: Set(ids))
-            #expect(try placed().layout.buttonBoard?.height == 240)
-            #expect(try placed().layout.workspaceViewport?.height == 192)
-            #expect(try placed(limit: 170).layout.workspaceViewport?.height == 170)
+            #expect(try placed().layout.buttonBoard?.height == 182)
+            #expect(try placed().layout.workspaceViewport?.height == 182)
+            #expect(try placed(limit: 170).layout.workspaceViewport?.height == 124)
             #expect(try placed(limit: 100).layout.workspaceViewport == nil)
-            #expect(try placed().layout.workspaceViewport?.height == 192)
+            #expect(try placed().layout.workspaceViewport?.height == 182)
+            #expect(settings.measures[.panelHeight] == Measure(192))
             selection.closeDomain()
             #expect(try placed().frame == compact.frame)
             selection.setMinimized(false)
@@ -93,6 +94,42 @@ struct CompactRailPlacementTests {
         let frame = CGRect(origin: clamped.origin, size: CGSize(width: 68, height: 128))
         #expect(!frame.intersects(obstacle.insetBy(dx: 0, dy: -DesktopWorkArea.avoidanceClearance)))
         #expect(plain.origin(for: blocked) == 372)
+    }
+
+    @Test func ordinaryBoardMovesFromItsRimAndKeepsItsOwnPosition() async throws {
+        _ = NSApplication.shared
+        let store = MemoryConfigurationStore()
+        let host = HostSession(store: store)
+        await host.start()
+        let controller = EdgeWindowController(host: host)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        let screen = try #require(SystemScreens.geometry().first)
+        let panel = try #require(controller.window as? EdgePanel)
+        for edge in [SurfaceEdge.left, .right] {
+            try #require(await host.updateDisplaySettings(id: screen.id) {
+                $0.edge = edge
+                $0.anchor = .top
+                $0.dockedBoardFraction = nil
+                $0.compactRailFraction = 0.37
+            })
+            func place() { controller.place(on: screen, primary: screen.id, content: .toolsOnly) }
+            place()
+            let before = panel.frame
+            let from = CGPoint(x: before.midX, y: before.maxY - 4)
+            let to = CGPoint(x: from.x, y: from.y - 78)
+            panel.sendEvent(try event(.leftMouseDown, panel: panel, point: from))
+            panel.sendEvent(try event(.leftMouseDragged, panel: panel, point: to))
+            #expect(controller.isResizing)
+            #expect(abs(panel.frame.maxY - before.maxY + 78) <= 1)
+            panel.sendEvent(try event(.leftMouseUp, panel: panel, point: to))
+            await Task.yield()
+            #expect(await host.finishConfigurationSaving())
+            let saved = try #require(store.value.displays[screen.id])
+            #expect(saved.dockedBoardFraction != nil && saved.compactRailFraction == 0.37)
+            place()
+            #expect(abs(panel.frame.maxY - before.maxY + 78) <= 1)
+            #expect(panel.frame.size == before.size && controller.domainSelection.activeModuleID == nil)
+        }
     }
 
     @Test func movesFromKeyPaddingOnEachEdgeWithoutChangingTheOtherDisplayOrNormalAnchor() async throws {

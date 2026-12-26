@@ -182,10 +182,11 @@ struct WorkbenchPlacement {
         // thickness separate, including when a workspace is open for resizing.
         let stripHeight = strip.height
         if edge.isHorizontal, source.selection.prefersColumn {
-            let keys = WorkbenchVisualPolicy.width(in: safe.width, settings: settings)
+            let keys = WorkbenchButtonGrid.railLength(available: safe.height,
+                manual: settings.measures[.panelHeight] == nil ? nil : stripHeight)
             let available = (edge == .top ? strip.maxY - visible.minY : visible.maxY - strip.minY)
                 - DesktopWorkArea.avoidanceClearance - PanelSizeMetrics.minimumSide
-            let height = max(stripHeight, min(keys, available, heightBudget ?? available))
+            let height = min(keys, available, heightBudget ?? available)
             if edge == .top { strip.origin.y = strip.maxY - height }
             strip.size.height = height
         }
@@ -366,17 +367,18 @@ struct WorkbenchPlacement {
         }
         let boundedX = min(visible.maxX - layout.width, max(visible.minX, x))
         var positionedY = y
-        if column, layout.buttonBoard != nil {
+        if column || (!floating && !edge.isHorizontal), layout.buttonBoard != nil {
             let limits = CGRect(x: boundedX, y: visible.minY, width: layout.width, height: visible.height)
             let slots = StageManagerPanelPlacement.verticalSlots(for: limits, in: visible,
                 avoiding: obstacles, minimumHeight: layout.height)
-            let keyHeight = min(layout.height, layout.compactButtonExtent)
+            let keyHeight = min(layout.height, layout.buttonBoard?.height ?? layout.compactButtonExtent)
             let slack = layout.height - keyHeight
             let anchor: PanelAnchor = edge.isHorizontal ? (edge == .bottom ? .bottom : .top) : settings.anchor
             let offset = anchor == .bottom ? slack : (anchor == .center ? slack / 2 + layout.centeredCaptureOffset : 0)
             let range = CompactRailTravel(band: limits, slots: slots, compactHeight: keyHeight, height: layout.height, keyOffset: offset)
             railTravel = slots.isEmpty ? nil : range
-            if let saved = settings.compactRailFraction, saved.isFinite, let railTravel {
+            let position = column ? settings.compactRailFraction : settings.dockedBoardFraction
+            if let saved = position, saved.isFinite, let railTravel {
                 positionedY = railTravel.origin(for: saved)
             }
         } else { railTravel = nil }

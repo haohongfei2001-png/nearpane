@@ -52,22 +52,24 @@ struct PanelResizeGripTests {
         func hit(_ height: CGFloat) -> CGPoint {
             CGPoint(x: 60, y: edge == .top ? window.frame.height - height + 2 : height - 2)
         }
-        try #require(window.frame.height > 192)
-        let start = hit(192)
+        try #require(window.frame.height == 182)
+        let start = hit(182)
         let drag = try gesture(window, edge, at: start)
-        #expect(!(content.hitTest(innerPoint(window, edge)) is PanelResizeGrip))
+        #expect(content.hitTest(innerPoint(window, edge)) is PanelResizeGrip)
         try drag(.leftMouseDown, 0)
         for delta: CGFloat in [8, 16, 32] {
             try drag(.leftMouseDragged, delta)
-            let live = hit(192 + delta)
+            let stop: CGFloat = delta < 29 ? 182 : 240
+            #expect(window.frame.height == stop)
+            let live = hit(stop)
             #expect(content.hitTest(live) is PanelResizeGrip)
             #expect(!(content.hitTest(CGPoint(x: window.frame.width - 12, y: live.y)) is PanelResizeGrip))
         }
         try drag(.leftMouseUp, 32)
         await Task.yield()
         #expect(await host.finishConfigurationSaving())
-        #expect(store.value.displays[main.id]?.measures[.panelHeight]?.value == 224)
-        #expect(content.hitTest(hit(224)) is PanelResizeGrip)
+        #expect(store.value.displays[main.id]?.measures[.panelHeight]?.value == 240)
+        #expect(content.hitTest(hit(240)) is PanelResizeGrip)
     }
 
     @Test func earlierReleaseCannotEndTheNextWorkspaceHeightPreview() async throws {
@@ -110,7 +112,7 @@ struct PanelResizeGripTests {
             size: size, enabled: true, anchor: .top)
         let view = try #require(panel.contentView)
         let grip = try #require(view.subviews.compactMap { $0 as? PanelResizeGrip }
-            .first { $0.frame.width == 36 && !$0.isHidden })
+            .first { $0.frame.width == notes.width - 20 && $0.frame.height == 5 && !$0.isHidden })
         let start = view.convert(CGPoint(x: grip.frame.midX, y: grip.frame.midY), to: nil)
         func mouse(_ type: NSEvent.EventType, _ y: CGFloat) throws -> NSEvent {
             try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: start.x, y: start.y + y),
@@ -438,6 +440,26 @@ struct PanelResizeGripTests {
         #expect(!window.isVisible && !window.isKeyWindow)
     }
 
+    @Test func switchingScaleAndOriginPublishesCompleteBackingWithoutAnotherLayoutTick() async throws {
+        let (host, store, controller) = await fixture(.right)
+        defer { controller.removePlacement(); controller.close(); host.stop() }
+        let window = try #require(controller.window)
+        let root = try #require(window.contentView)
+        let saved = store.value
+        for _ in 0..<8 {
+            for screen in [other, main] {
+                controller.place(on: screen, primary: screen.id, content: .toolsOnly)
+                let frame = window.frame
+                #expect(controller.window === window && window.contentView === root)
+                #expect(root.bounds.size == frame.size)
+                #expect(root.subviews.filter { !($0 is PanelDragMargin) }.contains { $0.frame == root.bounds })
+                #expect(abs(frame.maxX - screen.visibleFrame.x - screen.visibleFrame.width) <= 1)
+                #expect(controller.domainSelection.activeModuleID == BuiltinCatalog.memo)
+            }
+        }
+        #expect(saved == store.value)
+    }
+
     @Test func changingDisplaysCancelsAnOldDragAndTheMinimizedRailKeepsTheExpandedWidth() async throws {
         let (host, store, controller) = await fixture(.right)
         defer { controller.removePlacement(); controller.close(); host.stop() }
@@ -476,7 +498,7 @@ struct PanelResizeGripTests {
         try checkBoundary(window, other, host)
         controller.domainSelection.toggle(BuiltinCatalog.memo, favoriteIDs: [BuiltinCatalog.memo])
         controller.place(on: other, primary: other.id, content: .toolsOnly)
-        #expect(window.frame.width == rail.width && window.frame.height == width && store.value.surfaceMinimized)
+        #expect(window.frame.size == rail.size && store.value.surfaceMinimized)
         try checkBoundary(window, other, host)
         #expect(await host.setSurfaceMinimized(false))
         controller.place(on: other, primary: other.id, content: .toolsOnly)

@@ -455,7 +455,25 @@ public final class VoiceModule: HostModule {
         guard let request = prepareBoardCopy(id, editing: editing, draft: draft) else { return nil }
         return await copiedParagraph(request)
     }
-    var archiveLocation = VoiceArchiveLocation()
+    // The scroll clip reports sub-row offsets at display frequency. They are
+    // restoration data, not navigation events. Keep value snapshots for the
+    // asynchronous reads without re-rendering every row on each wheel tick.
+    @ObservationIgnored private var archiveNavigation = VoiceArchiveLocation()
+    var archiveLocation: VoiceArchiveLocation {
+        get {
+            access(keyPath: \.archiveLocation)
+            return archiveNavigation
+        }
+        set {
+            guard archiveNavigation != newValue else { return }
+            withMutation(keyPath: \.archiveLocation) { archiveNavigation = newValue }
+        }
+    }
+
+    func rememberArchivePosition(_ anchor: Int64?, inset: CGFloat) {
+        archiveNavigation.remember(anchor, inset: inset)
+    }
+
     private(set) var archiveRevision = 0
     private(set) var archivePlaybackParagraph: Int64?
     private(set) var archivePlaybackIssue: String?

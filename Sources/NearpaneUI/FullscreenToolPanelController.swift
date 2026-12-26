@@ -290,10 +290,10 @@ struct FullscreenMenuScreenMeasurement: Equatable {
         let layout = source.measure(in: viewport, settings: settings, edge: state.edge).0
         let frame = column.frame(for: layout, at: fraction)
         if window.frame != frame { window.setFrame(frame, display: false) }
-        dragMargin.isHidden = buttons == 0
+        dragMargin.isHidden = buttons == 0 || column.travel <= 0 || layout.overflowBoard != nil
         dragMargin.frame = CGRect(x: column.side == .left ? 0 : frame.width - 6, y: 0,
                                  width: 6, height: frame.height)
-        if let board = layout.buttonBoard, layout.overflowBoard == nil, !concealedForCapture {
+        if let board = layout.buttonBoard, layout.overflowBoard == nil, !concealedForCapture, column.travel > 0 {
             gesture?.configure(board: CGRect(x: board.x, y: frame.height - board.y - board.height,
                                              width: board.width, height: board.height), buttons: source.regularButtonCount,
                                captureIndex: source.activeCameraIndex, liveVoiceIndex: source.reservedVoiceIndex,
@@ -322,10 +322,9 @@ struct FullscreenMenuScreenMeasurement: Equatable {
         dragFraction = fraction
         let revision = UUID()
         moveRevision = revision
-        if !ended, let window, window.frame.width <= WorkbenchViewport.columnWidth {
-            // A closed rail has no editor or workspace to re-measure.
-            // Keep the hosting hierarchy and the SwiftUI viewport untouched
-            // while the mouse is moving, even on high-refresh displays.
+        if !ended, let window {
+            // The two boards now share a fixed height. Translate the native
+            // window only, even with a live editor, until the pointer lifts.
             let y = column.top(fraction) - window.frame.height
             if y != window.frame.minY {
                 window.setFrameOrigin(NSPoint(x: window.frame.minX, y: y))

@@ -298,28 +298,32 @@ public struct DualSurfaceLayout: Equatable, Sendable {
             let rail = column != nil
             let length = horizontal ? WorkbenchVisualPolicy.width(in: w, settings: settings) : w
             let axis = rail ? viewport.selectorLength : nil
+            let manual = viewport.fittedHorizontalHeight == nil ? settings.notebookHeight
+                : settings.measures[.panelHeight].map { _ in viewport.fittedHorizontalHeight ?? h }
+            let railHeight = rail ? WorkbenchButtonGrid.railLength(available: h, manual: manual) : nil
             func strip(_ count: Int, camera: Int? = nil) -> WorkbenchButtonGrid {
                 WorkbenchButtonGrid(count: count, horizontal: false, thickness: length,
-                                    captureIndex: camera, transposedLength: axis)
+                                    captureIndex: camera, transposedLength: axis, railViewportHeight: railHeight)
             }
             let keys = strip(count, camera: modes ? camera : nil)
             let menu = strip(overflowExpanded && showsOverflow ? enabled.count + 1 : 0,
                              camera: modes ? enabled.firstIndex(of: BuiltinCatalog.screenshots) : nil)
             let hasKeys = keys.height > 0
             let keyWidth = rail ? keys.width : (hasKeys ? length : 0)
-            let keyHeight = keys.height
+            let keyHeight = hasKeys ? (railHeight ?? keys.height) : 0
             let sideBySide = rail || horizontal
             let gap = hasKeys && active != nil ? DualSurfacePolicy.boardGap : 0
             let availableHeight = sideBySide ? h : max(0, h - keyHeight - gap)
             // Rotating just the selector into a column does not change the
             // dock's saved height or the current ordinary-window allowance.
             let requestedHeight = viewport.fittedHorizontalHeight ?? settings.preferredNotebookHeight
-            let panelHeight = active == nil ? 0 : min(requestedHeight, availableHeight)
+            let panelHeight = active == nil ? 0 : (hasKeys && rail ? keyHeight : min(requestedHeight, availableHeight))
             let panelWidth = active == nil ? 0 : length
             let bodyHeight = sideBySide ? max(keyHeight, panelHeight) : keyHeight + gap + panelHeight
             let bodyWidth = sideBySide ? keyWidth + gap + panelWidth : max(keyWidth, panelWidth)
             let menuWidth = rail ? menu.width : (menu.height > 0 ? length : 0)
-            let extent = max(bodyHeight, menu.height)
+            let menuHeight = menu.height > 0 ? (railHeight ?? menu.height) : 0
+            let extent = max(bodyHeight, menuHeight)
             let span = max(bodyWidth, menuWidth)
             let anchor = edge == .bottom ? PanelAnchor.bottom : edge == .top ? .top : settings.anchor
             func offset(_ height: Double) -> Double {
@@ -331,7 +335,7 @@ public struct DualSurfaceLayout: Equatable, Sendable {
             let board = hasKeys ? SurfaceRect(x: keyX, y: sideBySide ? offset(keyHeight) : 0,
                 width: keyWidth, height: min(h, keyHeight)) : nil
             let cover = menu.height > 0 ? SurfaceRect(x: column == .right ? span - menuWidth : 0,
-                y: sideBySide ? offset(menu.height) : 0, width: menuWidth, height: min(h, menu.height)) : nil
+                y: sideBySide ? offset(menuHeight) : 0, width: menuWidth, height: min(h, menuHeight)) : nil
             let panel = SurfaceRect(x: panelX, y: sideBySide ? offset(panelHeight) : keyHeight + gap,
                                     width: panelWidth, height: panelHeight)
             self.buttonBoard = board

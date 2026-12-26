@@ -124,6 +124,8 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
     /// A vertical position within the current usable band, independent of
     /// fullscreen app controls and the ordinary expanded sidebar anchor.
     public var compactRailFraction: Double?
+    /// Ordinary side-docked rows move independently of the minimized rail.
+    public var dockedBoardFraction: Double?
     public var glass = PanelGlassSettings()
     public var fullscreenTools = FullscreenToolSettings()
     public var toolAnchor: FloatingToolSurface?
@@ -156,6 +158,9 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
             retiredGlassOverrides = try values.decodeIfPresent(PanelGlassSettings.self, forKey: .retiredGlassOverrides)
         }
         floatingPosition = try values.decodeIfPresent(PanelPosition.self, forKey: .floatingPosition)
+        if let saved = try values.decodeIfPresent(Double.self, forKey: .dockedBoardFraction), saved.isFinite {
+            dockedBoardFraction = min(1, max(0, saved))
+        }
         if let saved = try values.decodeIfPresent(Double.self, forKey: .compactRailFraction), saved.isFinite {
             compactRailFraction = min(1, max(0, saved))
         }

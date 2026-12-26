@@ -35,9 +35,9 @@ struct DisplayPlacementSettings: View {
                             avoids: boundary?.enabled == true && screen.id == primaryID,
                             select: { value in update(screen) { $0.edge = value } })
                             .id(screen.id + edge.rawValue)
-                        if settings.compactRailFraction != nil {
-                            Button("还原最小化按钮板的位置") {
-                                update(screen) { $0.compactRailFraction = nil }
+                        if settings.compactRailFraction != nil || settings.dockedBoardFraction != nil {
+                            Button("还原按钮板的位置") {
+                                update(screen) { $0.compactRailFraction = nil; $0.dockedBoardFraction = nil }
                             }
                             .accessibilityIdentifier("sidebar-restore-compact-position")
                         }

@@ -5,6 +5,24 @@ struct AdaptiveWorkbenchTests {
     private let ids = [BuiltinCatalog.memo, BuiltinCatalog.tasks, BuiltinCatalog.calendar,
                        BuiltinCatalog.screenshots, BuiltinCatalog.clock]
 
+    @Test func pressureOnlyChangesWholeKeyCapacityAndLeavesBothBoardsAligned() throws {
+        for available in 68...460 {
+            let h = Double(available)
+            let expected = h < 124 ? 68.0 : h < 182 ? 124.0 : h < 240 ? 182.0 : 240.0
+            let layout = DualSurfaceLayout(width: 240, height: h, enabledModuleIDs: Array(ids.prefix(4)),
+                favoriteButtonCount: 4, activeModuleID: BuiltinCatalog.memo,
+                viewport: .init(width: 240, height: h, column: .right))
+            let board = try #require(layout.buttonBoard)
+            #expect(board.height == expected && layout.workspaceViewport?.height == expected)
+            #expect(layout.workspaceViewport?.y == board.y && layout.height == expected)
+            let grid = WorkbenchButtonGrid(count: 4, horizontal: false, thickness: 68,
+                transposedLength: 240, railViewportHeight: board.height)
+            let complete = grid.frames.filter { $0.y >= 0 && $0.y + $0.height <= board.height }
+            #expect(complete.count == (h < 124 ? 1 : h < 182 ? 2 : h < 240 ? 3 : 4))
+            #expect(grid.frames.allSatisfy { $0.width == 56 && $0.height == 56 })
+        }
+    }
+
     @Test func switchContentWithoutMovingTheOuterFrame() throws {
         let modules = [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.tasks,
             BuiltinCatalog.voice, BuiltinCatalog.clock, BuiltinCatalog.lyrics, DualSurfacePolicy.dot, "future"]
@@ -27,7 +45,9 @@ struct AdaptiveWorkbenchTests {
                                 trayFeedbackHeight: count > 4 ? 40 : 0, lyricsHeight: 500,
                                 notesHeight: 800, edge: edge, viewport: viewport)
                             let frame = try #require(layout.content.frame(for: id))
-                            #expect(frame.width == 240 && frame.height == (manual ?? 144))
+                            let expected = column == nil ? (manual ?? 144) : (manual == 148 ? 124.0 : 240)
+                            #expect(frame.width == 240 && frame.height == expected)
+                            if column != nil { #expect(layout.buttonBoard?.height == frame.height) }
                             #expect(frame == layout.workspaceViewport)
                             if let reference { #expect(frame == reference) }
                             reference = frame
@@ -112,7 +132,7 @@ struct AdaptiveWorkbenchTests {
     @Test func pairedKeysBalanceOuterInsetsAndTheSpaceBetweenIcons() {
         let pair = WorkbenchButtonGrid(count: 2, horizontal: false, thickness: 240)
         let centred = (240 - pair.width) / 2
-        #expect(pair.frames.map { centred + $0.x + $0.width / 2 } == [60, 180])
+        #expect(pair.frames.map { centred + $0.x + $0.width / 2 } == [91, 149])
     }
 
     @Test func coverKeepsTheCameraCentreAndHasThreeFullControls() throws {
@@ -170,7 +190,7 @@ struct AdaptiveWorkbenchTests {
             let keys = WorkbenchButtonGrid(count: 2, horizontal: false, thickness: 68,
                                             captureIndex: camera, centeredVertically: true)
             let slot = try #require(keys.captureSlot)
-            let before = idle.height / 2 - 60 - Double(camera * 120)
+            let before = idle.height / 2 - 91 - Double(camera * 58)
             let after = active.height / 2 - keys.frames[slot].y - 28 + active.centeredCaptureOffset
             #expect(before == after)
         }
@@ -231,8 +251,9 @@ struct AdaptiveWorkbenchTests {
             let idle = layout(active: false, images: 0)
             let active = layout(active: true, images: 4)
             let selector = try #require(active.buttonBoard)
-            #expect(idle.content.screenshots.height == 144)
-            #expect(active.content.screenshots.height == 144)
+            let expectedHeight = column == nil ? 144.0 : 240
+            #expect(idle.content.screenshots.height == expectedHeight)
+            #expect(active.content.screenshots.height == expectedHeight)
             #expect(active.width == idle.width && active.height <= 460)
             #expect(selector.height == (column == nil ? 128 : 240))
             #expect(active.content.screenshots.y == (column == nil ? 136 : 0))
@@ -253,10 +274,11 @@ struct AdaptiveWorkbenchTests {
                 let editor = try #require(open.content.frame(for: BuiltinCatalog.memo))
                 #expect(rail.width == 128 && closed.width == 128)
                 #expect(open.width == 392 && editor.width == 256)
-                #expect(rail.height == min(256, available) && editor.height == min(144, available))
+                let stop = available == 86 ? 68.0 : (available == 220 ? 182.0 : 240)
+                #expect(rail.height == stop && editor.height == stop)
                 #expect(edge == .left ? rail.x == 0 && editor.x == 136 : rail.x == 264 && editor.x == 0)
-                #expect(closed.height == min(available, 256))
-                #expect(open.height == min(available, 256))
+                #expect(closed.height == stop)
+                #expect(open.height == stop)
             }
         }
         let normal = DualSurfaceLayout(width: 240, height: 290,
@@ -293,7 +315,8 @@ struct AdaptiveWorkbenchTests {
                         #expect(composition.height <= budget && region.width == width)
                         #expect(region.y == (column == nil ? button.height + DualSurfacePolicy.boardGap : 0))
                         #expect(region.x == (column == .left ? WorkbenchViewport.columnInset : 0))
-                        let expected = min(total, budget - region.y)
+                        let expected = column == nil ? min(total, budget - region.y)
+                            : WorkbenchButtonGrid.railLength(available: budget)
                         #expect(abs(region.height - expected) < 0.0001)
                         #expect(region == composition.workspaceViewport)
                     }

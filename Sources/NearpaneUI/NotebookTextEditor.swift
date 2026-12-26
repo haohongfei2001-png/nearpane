@@ -141,6 +141,29 @@ struct NotebookTextEditor: NSViewRepresentable {
             NotebookTextEditor.finishNativeEditing(editor, coordinator: coordinator)
         }
 
+        /// A writing action must accept the very next key. A queued scroll
+        /// alone leaves the search field (or the old selection) in charge.
+        func resumeWriting() -> Bool {
+            guard let scroll, let editor = scroll.documentView as? TextView,
+                  let owner = editorCoordinator, editor.delegate === owner,
+                  let window = editor.window, window.attachedSheet == nil, editor.isEditable,
+                  !editor.isDismantling, !editor.isHiddenOrHasHiddenAncestor else { return false }
+            finishDocumentComposition()
+            guard !editor.hasMarkedText(), window.focusForEditing(editor),
+                  !editor.hasMarkedText(), editor.delegate === owner else { return false }
+            if owner.displayedRevision != owner.parent.liveRevision { editor.synchronizeBeforeInput() }
+            owner.lastScrollRequest = owner.parent.scrollRequest
+            owner.searchSelection = nil
+            scroll.restoredOrigin = nil
+            scroll.writingPage?.refresh()
+            scroll.layoutSubtreeIfNeeded()
+            let end = NSRange(location: editor.textStorage?.length ?? 0, length: 0)
+            editor.setSelectedRange(end)
+            editor.scrollRangeToVisible(end)
+            owner.parent.position?.selection = end
+            return true
+        }
+
         func clearSearchSelection() {
             guard let coordinator = editorCoordinator else { return }
             // Closing Find may precede the queued native selection, including
@@ -198,6 +221,7 @@ struct NotebookTextEditor: NSViewRepresentable {
     var liveTaskRevision: (() -> UInt64)? = nil
     private var liveRevision: UInt64? { documentHistory?.notebook?.textRevision ?? liveTaskRevision?() }
     var dateMarkers: [DateMarker] = []
+    var showsWritingDate = false
     var position: Position? = nil
     var session: Session? = nil
     var documentHistory: NotebookDocumentHistory? = nil
@@ -256,7 +280,9 @@ struct NotebookTextEditor: NSViewRepresentable {
             editor.attachCoordinator(context.coordinator)
             editor.contextMenuOwner = context.coordinator
             scroll.restoredOrigin = session.scrollOrigin
-            if isSidebarEditor, let notebook = documentHistory?.notebook { scroll.attachWritingPage(notebook) }
+            if isSidebarEditor || showsWritingDate, let notebook = documentHistory?.notebook {
+                scroll.attachWritingPage(notebook, document: showsWritingDate)
+            }
             scroll.needsLayout = true
             return scroll
         }
@@ -300,10 +326,14 @@ struct NotebookTextEditor: NSViewRepresentable {
             let start = min(max(0, saved.location), count)
             let selected = NSRange(location: start, length: min(max(0, saved.length), count - start))
             editor.setSelectedRange(selected)
-            if isSidebarEditor, let notebook = documentHistory?.notebook {
-                scroll.attachWritingPage(notebook)
-            } else {
-                DispatchQueue.main.async { [weak editor] in editor?.scrollRangeToVisible(selected) }
+            if isSidebarEditor || showsWritingDate, let notebook = documentHistory?.notebook {
+                scroll.attachWritingPage(notebook, document: showsWritingDate)
+            }
+            if !isSidebarEditor {
+                DispatchQueue.main.async { [weak editor] in
+                    guard let editor, editor.selectedRange() == selected else { return }
+                    editor.scrollRangeToVisible(selected)
+                }
             }
         }
         return scroll
@@ -360,8 +390,8 @@ struct NotebookTextEditor: NSViewRepresentable {
         var restoredOrigin: CGPoint?
         private(set) var writingPage: NotebookDayViewport?
 
-        func attachWritingPage(_ notebook: SidebarNotebook) {
-            let page = writingPage ?? NotebookDayViewport()
+        func attachWritingPage(_ notebook: SidebarNotebook, document: Bool) {
+            let page = writingPage ?? NotebookDayViewport(document: document)
             writingPage = page
             page.attach(to: self, notebook: notebook)
         }
@@ -645,7 +675,9 @@ struct NotebookTextEditor: NSViewRepresentable {
                     // SwiftUI update: pull the accepted text before more input.
                     let replaced = coordinator.synchronizeModelText(in: self)
                     coordinator.applyTypographyIfNeeded(to: self, force: replaced)
-                    dateMarkers = coordinator.parent.dateMarkers
+                    dateMarkers = coordinator.parent.showsWritingDate ?
+                        coordinator.parent.documentHistory?.notebook?.documentDateMarkers ?? coordinator.parent.dateMarkers :
+                        coordinator.parent.dateMarkers
                 }
                 coordinator.scheduleDocumentNavigation(in: self)
             }
@@ -799,14 +831,38 @@ struct NotebookTextEditor: NSViewRepresentable {
         static let dateMarkerHeight: CGFloat = 27
         private var layoutDateMarkers: [DateMarker] = []
         var dateMarkers: [DateMarker] = [] {
+            didSet { applyDocumentBreaks() }
+        }
+
+        // Prospective writing days are display-only. A Return on a new day
+        // also has no following glyph yet, so it uses the same heading.
+        var writingMarker: DateMarker? {
             didSet {
-                let text = string as NSString
-                let resolved = dateMarkers.map { DateMarker(offset: $0.layoutOffset(in: text), title: $0.title) }
-                guard resolved != layoutDateMarkers else { return }
-                layoutDateMarkers = resolved
-                applyLineBreaks(resolved.map(\.offset))
+                guard oldValue != writingMarker else { return }
+                applyDocumentBreaks()
                 needsDisplay = true
             }
+        }
+
+        var trailingMarker: DateMarker? {
+            guard let last = dateMarkers.last, let length = textStorage?.length,
+                  last.layoutOffset(in: string as NSString) == length else { return nil }
+            return .init(offset: length, title: last.title)
+        }
+
+        private func applyDocumentBreaks() {
+            let text = string as NSString
+            var resolved = dateMarkers.map { DateMarker(offset: $0.layoutOffset(in: text), title: $0.title) }
+            // Reserve the same line before, during and after the first IME
+            // composition. A provisional syllable must not cover the heading.
+            if let writingMarker, writingMarker.offset == text.length,
+               (resolved.last?.offset ?? -1) < writingMarker.offset {
+                resolved.append(writingMarker)
+            }
+            guard resolved != layoutDateMarkers else { return }
+            layoutDateMarkers = resolved
+            applyLineBreaks(resolved.map(\.offset))
+            needsDisplay = true
         }
 
         // Reuse the repository's native typesetter for line starts only. The
@@ -866,6 +922,16 @@ struct NotebookTextEditor: NSViewRepresentable {
             cursor.frame = rect
             cursor.color = insertionPointColor
             cursor.displayMode = .automatic
+        }
+
+        override func characterIndexForInsertion(at point: NSPoint) -> Int {
+            // TextKit only knows the previous day's final glyph here. Clicking
+            // the new line must not land before a trailing historical Return.
+            if let blankInsertion, blankRect != nil,
+               point.y >= blankInsertion.top - (writingMarker == nil ? 0 : Self.dateMarkerHeight) {
+                return blankInsertion.offset
+            }
+            return super.characterIndexForInsertion(at: point)
         }
 
         override func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
@@ -984,6 +1050,10 @@ struct NotebookTextEditor: NSViewRepresentable {
             let characters = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
             var lineCounts: [Int: Int] = [:]
             let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+            if let writingMarker, let blankInsertion, writingMarker.offset == storage.length,
+               !hasMarkedText(), blankInsertion.offset == storage.length {
+                drawHeading(writingMarker, year: year, x: origin.x, top: blankInsertion.top - Self.dateMarkerHeight)
+            }
             for marker in markers(in: characters) where marker.offset < storage.length {
                 let glyph = layoutManager.glyphIndexForCharacter(at: marker.offset)
                 var range = NSRange()
@@ -991,21 +1061,26 @@ struct NotebookTextEditor: NSViewRepresentable {
                 let index = lineCounts[range.location, default: 0]
                 lineCounts[range.location] = index + 1
                 let point = layoutManager.location(forGlyphAt: glyph)
-                let title = marker.displayTitle(year: year) as NSString
-                let attributes: [NSAttributedString.Key: Any] = [
-                    .font: NSFont.systemFont(ofSize: 12, weight: .medium),
-                    .foregroundColor: NSColor.secondaryLabelColor]
-                let labelWidth = title.size(withAttributes: attributes).width
-                let x = min(origin.x + line.minX + point.x, max(origin.x, bounds.width - labelWidth - 8))
-                let y = origin.y + line.minY + CGFloat(index) * Self.dateMarkerHeight + 5
-                title.draw(at: NSPoint(x: x, y: y), withAttributes: attributes)
-                NSColor.separatorColor.withAlphaComponent(0.35).setStroke()
-                let rule = NSBezierPath()
-                rule.lineWidth = 0.5
-                rule.move(to: NSPoint(x: x + labelWidth + 10, y: y + 8))
-                rule.line(to: NSPoint(x: max(x + labelWidth + 10, bounds.width - 4), y: y + 8))
-                rule.stroke()
+                drawHeading(marker, year: year, x: origin.x + line.minX + point.x,
+                            top: origin.y + line.minY + CGFloat(index) * Self.dateMarkerHeight)
             }
+        }
+
+        private func drawHeading(_ marker: DateMarker, year: Int, x: CGFloat, top: CGFloat) {
+            let title = marker.displayTitle(year: year) as NSString
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 12, weight: .medium),
+                .foregroundColor: NSColor.secondaryLabelColor]
+            let labelWidth = title.size(withAttributes: attributes).width
+            let start = min(x, max(textContainerOrigin.x, bounds.width - labelWidth - 8))
+            let y = top + 5
+            title.draw(at: NSPoint(x: start, y: y), withAttributes: attributes)
+            NSColor.separatorColor.setStroke()
+            let rule = NSBezierPath()
+            rule.lineWidth = 1 / (window?.backingScaleFactor ?? 2)
+            rule.move(to: NSPoint(x: start + labelWidth + 10, y: y + 8))
+            rule.line(to: NSPoint(x: max(start + labelWidth + 10, bounds.width - 4), y: y + 8))
+            rule.stroke()
         }
         weak var contextMenuOwner: Coordinator?
         private weak var observedUndoManager: UndoManager?
@@ -1096,7 +1171,7 @@ struct NotebookTextEditor: NSViewRepresentable {
             synchronizeBeforeInput()
         }
 
-        private func synchronizeBeforeInput() {
+        fileprivate func synchronizeBeforeInput() {
             // Focus can move before SwiftUI renders the other surface's edit.
             // Refresh at the native boundary, before the next input uses an old
             // range. Synchronization preserves the document's shared history.

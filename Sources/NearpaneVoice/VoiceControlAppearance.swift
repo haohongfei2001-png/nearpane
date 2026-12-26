@@ -68,7 +68,10 @@ struct VoiceGlassControlStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let dark = scheme == .dark
         let increased = contrast == .increased
-        let shape = RoundedRectangle(cornerRadius: min(VoiceControlMetrics.captureCornerRadius, 10), style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: copy ? 13 * VoiceControlMetrics.glyphScale
+                                                       : VoiceControlMetrics.captureCornerRadius, style: .continuous)
+        let top = dark ? 0.115 : (copy ? 0.65 : 0.58)
+        let bottom = dark ? 0.08 : (copy ? 0.36 : 0.29)
         let pressed = configuration.isPressed && enabled
         configuration.label
             .foregroundStyle(Color(nsColor: copy ? SidebarTextColor.secondary : SidebarTextColor.primary))
@@ -77,14 +80,23 @@ struct VoiceGlassControlStyle: ButtonStyle {
                     if opaque {
                         shape.fill(Color(nsColor: .controlBackgroundColor))
                     } else {
-                        shape.fill(Color.primary.opacity(dark ? 0.08 : 0.035))
+                        shape.fill(LinearGradient(colors: [.white.opacity(top), .white.opacity(bottom)],
+                                                  startPoint: .top, endPoint: .bottom))
                     }
                 }
                 .overlay {
                     shape.fill(pressed ? .black.opacity(dark ? 0.14 : 0.055)
                                        : .white.opacity(hovered && enabled ? (dark ? 0.045 : 0.12) : 0))
                 }
-                // Keep the same lightweight surface on both actions.
+                .overlay {
+                    shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.16 : 0.65),
+                                                               .white.opacity(dark ? 0.04 : 0.22)],
+                                                      startPoint: .top, endPoint: .bottom), lineWidth: 0.7)
+                }
+                // Depth belongs to the bezel, not the copy outline or waveform.
+                // Pressing settles this small surface without dimming its mark.
+                .shadow(color: .black.opacity(dark ? 0.10 : 0.05),
+                        radius: pressed ? 0.5 : 1.4, x: 0, y: pressed ? 0.25 : 0.8)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }

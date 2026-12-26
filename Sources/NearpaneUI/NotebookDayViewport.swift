@@ -1,9 +1,15 @@
 import AppKit
 
-/// Only the sidebar has a writing viewport. The scroll document is still the
-/// entire NSTextView in chronological order. A downward trackpad gesture thus
-/// reveals earlier text using AppKit's native scrolling, including momentum.
+/// The same session deadline drives both surfaces. The sidebar gets a blank
+/// viewport and the library gets just a heading and one writable line below
+/// history. Neither ever inserts a placeholder into the shared document.
 @MainActor final class NotebookDayViewport: NSObject {
+    private let document: Bool
+    init(document: Bool) {
+        self.document = document
+        super.init()
+    }
+
     private weak var scroll: NotebookTextEditor.PaperScrollView?
     private weak var notebook: SidebarNotebook?
     private var page: NotebookWritingPage?
@@ -58,6 +64,14 @@ import AppKit
 
     func documentUpdated() {
         guard revision != notebook?.textRevision || pendingComposition else { return }
+        // AppKit can deliver the first Return before the SwiftUI echo of
+        // the new date. Resolve its real heading before retiring the preview.
+        if document, let notebook, let editor = scroll?.documentView as? NotebookTextEditor.TextView,
+           editor.writingMarker != nil, !editor.hasMarkedText(), !editor.isProcessingNativeInput,
+           let owner = editor.delegate as? NotebookTextEditor.Coordinator,
+           owner.displayedRevision == notebook.textRevision, owner.parent.revision != notebook.textRevision {
+            editor.dateMarkers = notebook.documentDateMarkers
+        }
         refresh()
     }
 
@@ -97,8 +111,19 @@ import AppKit
             revision = nil
             return
         }
-        let blankDay = next.isBlank ? SidebarNotebook.localDayKey(for: now, timeZone: timeZone) : nil
-        guard opening || page != next || blankPresentedOn != blankDay else { return }
+        let blankDay = next.isBlank ? notebook.writingSessionForEdit(at: now, timeZone: timeZone).localDayKey : nil
+        let previousMarker = editor.writingMarker
+        if document {
+            let end = editor.textStorage?.length ?? 0
+            if let blankDay, end > 0 {
+                editor.writingMarker = .init(offset: end, title: blankDay)
+            } else {
+                editor.writingMarker = editor.trailingMarker
+            }
+        }
+        guard opening || page != next || blankPresentedOn != blankDay || previousMarker != editor.writingMarker else {
+            return
+        }
         defer { opening = false }
         let selection = editor.selectedRange()
         let atEnd = selection == NSRange(location: editor.textStorage?.length ?? 0, length: 0)
@@ -107,17 +132,18 @@ import AppKit
         blankPresentedOn = blankDay
         // A remount on the same day can be a round trip to a different board.
         // Keep the user's history caret and native scroll origin in that case.
-        if opening && newBlank && selection.length == 0 {
+        if opening && newBlank && selection.length == 0 && (!document || atEnd) {
             editor.setSelectedRange(NSRange(location: next.start, length: 0))
             scroll.restoredOrigin = nil
             followEnd = true
-        } else if atEnd && ((newBlank && wasAtBottom) || (opening && scroll.restoredOrigin == nil)) {
+        } else if atEnd && ((newBlank && wasAtBottom) || (opening && scroll.restoredOrigin == nil) ||
+                            (document && previousMarker != nil && editor.writingMarker == nil)) {
             followEnd = true
         }
         // Browsing, historical edits and selection keep the viewport still.
         // The new writable space is already reachable below them.
         page = next
-        editor.applyLineBreaks(next.lineBreaks)
+        if !document { editor.applyLineBreaks(next.lineBreaks) }
         scroll.needsLayout = true
     }
 
@@ -159,16 +185,26 @@ import AppKit
               let storage = editor.textStorage, !editor.hasMarkedText(),
               page.start <= storage.length, scroll.contentSize.width > 0 else { return }
         let size = scroll.contentSize
-        if page.start > 0 {
+        let start = document ? editor.writingMarker?.offset ?? 0 : page.start
+        guard start <= storage.length else { return }
+        if start > 0 {
             // The last glyph of history exists even when today's first glyph
             // does not. It also handles a trailing newline and an empty day.
-            let previous = page.start - 1
+            let previous = start - 1
             manager.ensureLayout(forCharacterRange: NSRange(location: previous, length: 1))
             let glyph = manager.glyphIndexForCharacter(at: previous)
             paperTop = ceil(editor.textContainerOrigin.y + manager.lineFragmentRect(forGlyphAt: glyph,
                 effectiveRange: nil).maxY)
         } else { paperTop = 0 }
-        let minimum = paperTop + size.height
+        let blank = document ? editor.writingMarker != nil : page.isBlank
+        let minimum: CGFloat
+        if document {
+            if blank {
+                paperTop += NotebookTextEditor.TextView.dateMarkerHeight
+                let line = ceil(manager.defaultLineHeight(for: editor.font ?? .systemFont(ofSize: 15)))
+                minimum = max(size.height, paperTop + line + editor.textContainerOrigin.y)
+            } else { minimum = size.height }
+        } else { minimum = paperTop + size.height }
         if editor.minSize.height != minimum {
             editor.minSize = NSSize(width: 0, height: minimum)
             editor.sizeToFit()
@@ -178,7 +214,7 @@ import AppKit
         // offset. Applying both translations hides the first lines of history
         // and puts today's caret above the visible paper.
         if editor.frame.origin != .zero { editor.setFrameOrigin(.zero) }
-        editor.blankInsertion = page.isBlank && page.start > 0 ? (page.start, paperTop) : nil
+        editor.blankInsertion = blank && start > 0 ? (start, paperTop) : nil
         let latest = editor.selectedRange() == NSRange(location: storage.length, length: 0)
         guard scroll.window != nil else { return }
         if let anchor = remountAnchor {
@@ -202,7 +238,7 @@ import AppKit
         let top: CGFloat
         if followEnd, latest {
             manager.ensureLayout(for: container)
-            top = max(paperTop, editor.bounds.height - size.height)
+            top = max(document ? 0 : paperTop, editor.bounds.height - size.height)
         } else if let anchor = resizeAnchor, anchor.revision == revision,
                   let character = anchor.character, character < storage.length {
             let glyph = manager.glyphIndexForCharacter(at: character)
@@ -218,7 +254,7 @@ import AppKit
     func revealPreviousLineIfNeeded(in editor: NotebookTextEditor.TextView, repeating: Bool,
                                     proposedDeletion: NSRange? = nil) -> Bool {
         let caret = editor.selectedRange()
-        guard let page, page.start > 0, !editor.hasMarkedText(), editor.selectedRanges.count == 1,
+        guard !document, let page, page.start > 0, !editor.hasMarkedText(), editor.selectedRanges.count == 1,
               caret.length == 0,
               let scroll, let count = editor.textStorage?.length, page.start <= count,
               let manager = editor.layoutManager else { return false }
@@ -249,7 +285,7 @@ import AppKit
     }
 
     func returnedToEnd(in scroll: NSScrollView) {
-        guard let page, page.isBlank, let editor = scroll.documentView as? NotebookTextEditor.TextView,
+        guard !document, let page, page.isBlank, let editor = scroll.documentView as? NotebookTextEditor.TextView,
               !editor.hasMarkedText(), editor.selectedRange().length == 0,
               editor.textStorage?.length == page.start, scroll.contentView.bounds.minY >= paperTop - 1 else { return }
         editor.setSelectedRange(NSRange(location: page.start, length: 0))

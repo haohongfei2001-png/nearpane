@@ -205,14 +205,31 @@ private extension View {
 /// The loaded records and their derived day rows are published together.
 struct ScreenshotArchiveGridSnapshot {
     let entries: [ScreenshotArchiveEntry]
+    let orderedIDs: [UUID]
+    private let offsets: [UUID: Int]
     private let calendar: Calendar
     private let groupedDays: [ScreenshotArchiveDay]
 
     init(_ entries: [ScreenshotArchiveEntry] = [], calendar: Calendar = .current) {
         self.entries = entries
+        orderedIDs = entries.map(\.id)
+        offsets = Dictionary(orderedIDs.enumerated().lazy.map { ($0.element, $0.offset) },
+                             uniquingKeysWith: { first, _ in first })
         self.calendar = calendar
         self.groupedDays = ScreenshotArchiveDay.sections(entries, calendar: calendar)
     }
+
+    // SwiftUI does not promise ordered visibility notifications. Consult
+    // only the visible IDs, even near the end of a long browsing session.
+    func firstVisible(in visible: [UUID]) -> UUID? {
+        var first = entries.count
+        for id in visible {
+            if let offset = offsets[id], offset < first { first = offset }
+        }
+        return first < entries.count ? orderedIDs[first] : nil
+    }
+
+    func index(of id: UUID) -> Int? { offsets[id] }
 
     func sections(calendar: Calendar = .current) -> [ScreenshotArchiveDay] {
         // Match the uncached behavior if the system calendar or time zone
@@ -488,7 +505,7 @@ struct ScreenshotArchiveGridSnapshot {
             }
             Button("全选已载入") {
                 guard currentSnapshot else { return }
-                navigation.selection.ids = Set(entries.map(\.id))
+                navigation.selection.ids = Set(gridSnapshot.orderedIDs)
             }
             .disabled(!currentSnapshot || entries.isEmpty)
             .accessibilityIdentifier("screenshot-archive-select-all")
@@ -606,13 +623,13 @@ struct ScreenshotArchiveGridSnapshot {
             }
             if !currentSnapshot { selectedEntry = nil }
             if let anchor = navigation.scrollID, !refreshed.contains(where: { $0.id == anchor }),
-               let index = entries.firstIndex(where: { $0.id == anchor }), !refreshed.isEmpty {
+               let index = gridSnapshot.index(of: anchor), !refreshed.isEmpty {
                 navigation.scrollID = refreshed[min(index, refreshed.count - 1)].id
             }
             gridSnapshot = ScreenshotArchiveGridSnapshot(refreshed)
             navigation.loadedCount = max(navigation.loadedCount, refreshed.count)
             navigation.throughSequence = ceiling
-            navigation.reconcile(Set(refreshed.map(\.id)), hasOlder: last?.hasOlder ?? false)
+            navigation.reconcile(Set(gridSnapshot.orderedIDs), hasOlder: last?.hasOlder ?? false)
             hasOlder = last?.hasOlder ?? false
             hasNewCaptures = last?.hasNewCaptures ?? false
             if explicit || (last?.hasNewCaptures == false && sourceRevision == module.archiveRevision) {
@@ -657,11 +674,10 @@ struct ScreenshotArchiveGridSnapshot {
             let next = try await module.archiveBatch(query: HistoryQuery(text: query), offset: entries.count,
                 throughSequence: navigation.throughSequence, session: session)
             guard !Task.isCancelled, token == readToken, generation == navigation.queryGeneration else { return }
-            let existing = Set(entries.map(\.id))
-            let appended = next.entries.filter { !existing.contains($0.id) }
+            let appended = next.entries.filter { gridSnapshot.index(of: $0.id) == nil }
             if !appended.isEmpty { gridSnapshot = ScreenshotArchiveGridSnapshot(entries + appended) }
             navigation.loadedCount = entries.count
-            navigation.reconcile(Set(entries.map(\.id)), hasOlder: next.hasOlder)
+            navigation.reconcile(Set(gridSnapshot.orderedIDs), hasOlder: next.hasOlder)
             hasOlder = next.hasOlder
             hasNewCaptures = next.hasNewCaptures
         } catch {
@@ -707,7 +723,7 @@ struct ScreenshotArchiveGridSnapshot {
                     let selected = ArchiveSelection.dragItems(ids, in: entries)
                     return ArchiveImageExport.group(selected.map(\.record.image), module: module, session: session)
                 }
-                .dragContainerSelection(currentSnapshot ? navigation.selection.dragIDs(in: entries.map(\.id)) : [])
+                .dragContainerSelection(currentSnapshot ? navigation.selection.dragIDs(in: gridSnapshot.orderedIDs) : [])
                 .onDragSessionUpdated { drag in
                     switch drag.phase {
                     case .initial, .active:
@@ -736,9 +752,8 @@ struct ScreenshotArchiveGridSnapshot {
         // to a whole-row boundary when the notification or snapshots change.
         .onScrollTargetVisibilityChange(idType: UUID.self, threshold: 0.01) { visible in
             guard layout.showsLibrary, !visible.isEmpty else { return }
-            let ids = Set(visible)
-            if let first = entries.first(where: { ids.contains($0.id) }), navigation.scrollID != first.id {
-                navigation.scrollID = first.id
+            if let first = gridSnapshot.firstVisible(in: visible), navigation.scrollID != first {
+                navigation.scrollID = first
             }
         }
         .onScrollGeometryChange(for: Bool.self) { geometry in
@@ -763,7 +778,7 @@ struct ScreenshotArchiveGridSnapshot {
                   let target = detail ?? (navigation.atNewest ? nil : navigation.scrollID) else { return }
             // Let the native scroll position relinquish this request on
             // the first user gesture. No delayed proxy command survives it.
-            guard entries.contains(where: { $0.id == target }) else { return }
+            guard gridSnapshot.index(of: target) != nil else { return }
             gridPosition.scrollTo(id: target, anchor: detail == nil ? .top : nil)
         }
     }
@@ -833,10 +848,10 @@ struct ScreenshotArchiveGridSnapshot {
     }
 
     private func select(_ entry: ScreenshotArchiveEntry, flags: NSEvent.ModifierFlags) {
-        guard currentSnapshot, entries.contains(where: { $0.id == entry.id }) else { return }
+        guard currentSnapshot, gridSnapshot.index(of: entry.id) != nil else { return }
         let extending = flags.contains(.shift)
         let toggling = navigation.selecting || flags.contains(.command)
-        navigation.selection.select(entry.id, in: entries.map(\.id), extending: extending, toggling: toggling)
+        navigation.selection.select(entry.id, in: gridSnapshot.orderedIDs, extending: extending, toggling: toggling)
         navigation.selectedID = extending || toggling ? nil : entry.id
     }
 
@@ -867,14 +882,14 @@ struct ScreenshotArchiveGridSnapshot {
                 guard module.archiveSession == session else { return }
                 // A load that began before this commit may still hold the row.
                 readToken = UUID()
-                let oldIndex = entries.firstIndex(where: { $0.id == id }) ?? 0
-                if entries.contains(where: { $0.id == id }) {
+                let previousIndex = gridSnapshot.index(of: id)
+                if previousIndex != nil {
                     gridSnapshot = ScreenshotArchiveGridSnapshot(entries.filter { $0.id != id })
                 }
                 navigation.forget(id)
                 if navigation.selectedID == id { navigation.selectedID = nil }
                 if selectedEntry?.id == id { selectedEntry = nil }
-                if navigation.scrollID == id { navigation.scrollID = entries.isEmpty ? nil : entries[min(oldIndex, entries.count - 1)].id }
+                if navigation.scrollID == id { navigation.scrollID = entries.isEmpty ? nil : entries[min(previousIndex ?? 0, entries.count - 1)].id }
             }
             guard module.archiveSession == session, generation == navigation.queryGeneration else { return }
             let unsuccessful = requested.subtracting(removed)
@@ -1002,7 +1017,7 @@ struct ScreenshotArchiveGridSnapshot {
     }
 
     private func detailFooter(_ entry: ScreenshotArchiveEntry) -> some View {
-        let index = entries.firstIndex(where: { $0.id == entry.id })
+        let index = gridSnapshot.index(of: entry.id)
         let image = entry.record.image
         return HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
@@ -1036,10 +1051,10 @@ struct ScreenshotArchiveGridSnapshot {
         let token = detailPresentation
         Task {
             guard isCurrentDetail(entry.id, presentation: token), !confirmingDelete, !deleting,
-                  let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
+                  let index = gridSnapshot.index(of: entry.id) else { return }
             if index + distance == entries.count && hasOlder { await loadMore() }
             guard isCurrentDetail(entry.id, presentation: token), !confirmingDelete, !deleting,
-                  let current = entries.firstIndex(where: { $0.id == entry.id }),
+                  let current = gridSnapshot.index(of: entry.id),
                   entries.indices.contains(current + distance) else { return }
             select(entries[current + distance], flags: [])
         }

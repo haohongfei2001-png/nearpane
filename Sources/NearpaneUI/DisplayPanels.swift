@@ -483,7 +483,7 @@ import NearpaneCore
             nativeStageThumbnailRead = nil
             guard !stopped, !suspended, let frames, StageManagerPreference.read() == true,
                   NSScreen.screens.map(\.frame) == displays else { return }
-            let stable = nativeStageObservation.coalesced(frames, on: displays)
+            let stable = nativeStageObservation.placementFrames(frames, on: displays)
             setNativeStageThumbnailFrames(stable)
         }
     }

@@ -132,6 +132,42 @@ struct SidebarVisualV2RenderTests {
             green: Double(channels[start + 1]) / maximum, blue: Double(channels[start + 2]) / maximum, alpha: alpha)
     }
 
+    @Test(arguments: [false, true], ["all", "mixed", "none"])
+    func moduleManagementLayout(compact: Bool, profile: String) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let modules = EmbeddedModules(support: root.appendingPathComponent("Nearpane"), testSession: root)
+        let host = HostSession(store: MemoryConfigurationStore(), provider: UnavailableDesktopProvider(),
+            includeSampleModules: false, coreFactories: modules.factories, publicRelease: true)
+        let ids = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.tasks, BuiltinCatalog.memo, BuiltinCatalog.lyrics]
+        let active = Set(ids.prefix(profile == "all" ? 5 : (profile == "mixed" ? 3 : 0)))
+        // Render the actual view without starting a recorder, player or tray.
+        host.registry.restore(ids.map { ModulePreference(id: $0, enabled: active.contains($0)) })
+        let nav = SettingsNavigation()
+        nav.showModules()
+        let settings = SettingsView(host: host, inventory: SettingsScreenInventory(),
+            previewExposure: SettingsPreviewExposure(), navigation: nav, domains: modules, placementChanged: {})
+        let size = compact ? CGSize(width: 740, height: 520) : CGSize(width: 920, height: 660)
+        let (panel, view) = try await mounted(settings, size: size, dark: !compact, publishAccessibility: true)
+        defer { panel.close() }
+        let present = host.registry.manifests.map(\.id)
+        let identifiers = Set(present.map { "module-enabled-" + $0 })
+        let nodes = try await accessibility(in: panel, requiring: identifiers)
+        var frames: [CGRect] = []
+        for id in present {
+            let toggle = try #require(nodes.first { $0.accessibilityIdentifier() == "module-enabled-" + id })
+            let rect = toggle.accessibilityFrame()
+            #expect(panel.frame.contains(rect) && !rect.isEmpty)
+            #expect(frames.allSatisfy { !$0.intersects(rect) })
+            frames.append(rect)
+            let open = nodes.first { $0.accessibilityIdentifier() == "module-open-" + id }
+            if !active.contains(id) { #expect(open == nil) }
+            if let open { #expect(!rect.intersects(open.accessibilityFrame())) }
+        }
+        #expect(!modules.voice.isListening && !host.isRunning)
+        _ = try bitmap(view, name: "modules-" + (compact ? "compact-" : "regular-") + profile)
+    }
+
     @Test(arguments: [false, true])
     func moduleVoicePreparationUsesTheDescriptionColumnAndIndependentNativeAction(dark: Bool) async throws {
         let ids = [BuiltinCatalog.voice, BuiltinCatalog.memo, BuiltinCatalog.screenshots]
@@ -168,6 +204,90 @@ struct SidebarVisualV2RenderTests {
         try #require(archive.accessibilityPerformPress())
         #expect(prepares == 1 && opened == [BuiltinCatalog.voice])
         _ = try bitmap(view, name: "voice-module-setup-" + (dark ? "dark" : "light"))
+    }
+
+    @Test(arguments: [false, true])
+    func voiceArchiveCalendarAndTools(dark: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try SaytileStore(directory: root)
+        let module = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            Issue.record("Reading the voice archive must not activate input")
+            return V2RenderVoiceInput(changed)
+        })
+        try module.start()
+        await module.waitForTransition()
+        defer { module.stop() }
+        let compact = !dark
+        let name = dark ? "dark" : "light"
+        var settingsOpened = false
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let content = VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text("语音").font(.system(size: 23, weight: .semibold)).fixedSize()
+                Spacer(minLength: 12)
+                SettingsView.VoiceArchiveTools(module: module) { settingsOpened = true }
+            }
+            .frame(height: compact ? 64 : 80)
+            VoiceArchiveView(module: module, pasteboard: board, inlineSearch: false, openSettings: {})
+                .padding(.bottom, 12)
+        }
+        .padding(.horizontal, 28)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .environment(\.workbenchCompact, compact)
+        let (panel, host) = try await mounted(content, size: .init(width: compact ? 472 : 590, height: 510),
+                                             dark: dark, publishAccessibility: true)
+        defer { panel.close() }
+        let tools = try await accessibility(in: panel, requiring: ["voice-archive-search", "archive-voice-settings",
+                                                                   "voice-archive-empty"])
+        let field = try #require(tools.first { $0.accessibilityIdentifier() == "voice-archive-search" })
+        let gear = try #require(tools.first { $0.accessibilityIdentifier() == "archive-voice-settings" })
+        #expect(field.accessibilityFrame().maxX + 100 < gear.accessibilityFrame().minX)
+        #expect(panel.frame.contains(gear.accessibilityFrame()))
+        _ = try bitmap(host, name: "voice-archive-empty-" + name)
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        for (day, hour, minute, text) in [
+            (24, 9, 25, "去图书馆取预约的两本书。"),
+            (24, 19, 10, "下周和老师讨论计算结果。"),
+            (25, 10, 35, "确认一下周五的会议时间。"),
+            (25, 16, 12, "讨论结束后，整理图表和参考文献，把要补充的材料标在文档里。"),
+            (26, 8, 2, "给相机充电，带上备用电池。"),
+            (26, 8, 7, "傍晚去海边拍照。")
+        ] {
+            let date = try #require(calendar.date(from: .init(year: 2026, month: 12, day: day, hour: hour, minute: minute)))
+            let row = try await store.createRecording(createdAt: date)
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecording(id: row.id)
+            if hour == 16 { try await store.setPinned(recordingID: row.id, pinned: true) }
+        }
+        await module.refresh()
+        let page = try await module.archivePage(.latest, query: "")
+        try #require(page.rows.count == 6)
+        let dayIDs = Set([0, 2, 4].map { "voice-archive-day-" + String(page.rows[$0].id) })
+        let pinID = "voice-archive-pin-" + String(page.rows[2].id)
+        let rowID = "voice-archive-row-" + String(page.rows[2].id)
+        let nodes = try await accessibility(in: panel, requiring: dayIDs.union([pinID, rowID]))
+        let days = Set(nodes.compactMap { $0.accessibilityIdentifier() }.filter { $0.hasPrefix("voice-archive-day-") })
+        #expect(days == dayIDs)
+        let star = try #require(nodes.first { $0.accessibilityIdentifier() == pinID })
+        let open = try #require(nodes.first { $0.accessibilityIdentifier() == rowID })
+        #expect(!open.accessibilityFrame().intersects(star.accessibilityFrame()))
+        _ = try bitmap(host, name: "voice-archive-days-" + name)
+        try #require(star.accessibilityPerformPress())
+        for _ in 0..<60 {
+            if try await module.archivePage(.latest, query: "", pinnedOnly: true).rows.isEmpty { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let stars = try await module.archivePage(.latest, query: "", pinnedOnly: true)
+        #expect(stars.rows.isEmpty && module.archiveLocation.selectedID == nil)
+        #expect(!settingsOpened && !module.isListening)
+        let current = try await accessibility(in: panel, requiring: ["archive-voice-settings"])
+        try #require(current.first { $0.accessibilityIdentifier() == "archive-voice-settings" }?.accessibilityPerformPress() == true)
+        #expect(settingsOpened)
     }
 
     @Test func voiceArchiveSearchSettlesDuringSustainedRecognitionNotifications() async throws {
@@ -886,6 +1006,7 @@ struct SidebarVisualV2RenderTests {
             ("full", CGSize(width: 240, height: 144)),
             ("compressed", CGSize(width: 240, height: 80)),
             ("horizontal", CGSize(width: 192, height: 192)),
+            ("below-old-cutoff", CGSize(width: 192, height: 159)),
             ("horizontal-thin", CGSize(width: 192, height: 160))
         ]
         for dark in [false, true] {
@@ -909,6 +1030,10 @@ struct SidebarVisualV2RenderTests {
                 #expect(abs(left.midY - right.midY) <= 0.5 && left.maxX < right.minX)
                 #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(left))
                 #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(right))
+                let panelContent = panel.frame.insetBy(dx: 12, dy: 12)
+                #expect(abs(left.minX - panelContent.minX - VoiceControlMetrics.leading) <= 1)
+                #expect(abs(panelContent.maxX - right.maxX - VoiceControlMetrics.trailing) <= 1)
+                #expect(abs(right.minY - panelContent.minY - VoiceControlMetrics.bottom) <= 1)
                 do {
                     let transcript = try #require(nativeViews(in: hosting).compactMap { $0 as? TranscriptLine.TextView }.first)
                     let container = try #require(transcript.textContainer)

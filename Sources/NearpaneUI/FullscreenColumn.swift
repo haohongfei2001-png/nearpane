@@ -54,9 +54,9 @@ struct FullscreenColumn {
         }
         guard let best = ranges.max(by: { $0.height < $1.height }) else { return nil }
         bounds = best
-        let selector = buttons == 0 ? 0 : workspaceWidth
-        railHeight = min(best.height, selector)
-        travel = max(0, best.height - max(selector, settings.preferredNotebookHeight))
+        railHeight = buttons == 0 ? 0 : WorkbenchButtonGrid.railLength(available: best.height,
+            manual: settings.notebookHeight)
+        travel = max(0, best.height - (buttons == 0 ? settings.preferredNotebookHeight : railHeight))
     }
 
     /// Automatic placement only. Unlike screen cutouts, application controls

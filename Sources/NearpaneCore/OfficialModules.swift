@@ -106,6 +106,9 @@ public final class OfficialModuleStore {
     public let root: URL
     public let catalog: OfficialModuleCatalog?
     @ObservationIgnored private let bundledDirectory: URL?
+    // UI labels describe the bundle opened at launch. Never stat it on a
+    // view update. The installer still resolves and verifies the live file.
+    private var bundledIDs = Set<String>()
     @ObservationIgnored private let verifySignature: @Sendable (URL, OfficialModuleArtifact) throws -> Void
     @ObservationIgnored private let fetch: @Sendable (URL) async throws -> URL
     @ObservationIgnored private let extract: @Sendable (URL, URL, OfficialModuleArtifact) throws -> Void
@@ -148,6 +151,7 @@ public final class OfficialModuleStore {
             if let validated = self.catalog {
                 for entry in validated.modules {
                     developmentArchives[entry.id] = Self.developmentArchive(entry)
+                    bundledIDs.insert(entry.id)
                 }
             }
             return
@@ -169,7 +173,10 @@ public final class OfficialModuleStore {
         self.verifySignature = verifySignature; self.fetch = fetch; self.extract = extract
         self.catalog = try? catalog?.validated(for: hostBuild)
         if self.catalog == nil { catalogIssue = OfficialModuleError.catalog.localizedDescription }
-        for id in PublicReleasePreset.moduleIDs { states[id] = .notInstalled }
+        for id in PublicReleasePreset.moduleIDs {
+            states[id] = .notInstalled
+            if artifact(id).flatMap(bundledArchive) != nil { bundledIDs.insert(id) }
+        }
     }
 
     public func artifact(_ id: String) -> OfficialModuleArtifact? {
@@ -193,11 +200,8 @@ public final class OfficialModuleStore {
         }
         states[id] = .failed(error.localizedDescription)
     }
-    /// This chooses the installation source, not its trust status. A bundled
-    /// archive must still pass the same hash, manifest and signature checks.
-    public func hasBundledArchive(_ id: String) -> Bool {
-        artifact(id).flatMap(bundledArchive) != nil
-    }
+    /// Presentation only. An archive is never admitted on the strength of this hint.
+    public func hasBundledArchive(_ id: String) -> Bool { bundledIDs.contains(id) }
     public func resources(for id: String) -> URL? {
         artifact(id).map { installedURL($0).appendingPathComponent("Contents/Resources", isDirectory: true) }
     }
@@ -245,6 +249,7 @@ public final class OfficialModuleStore {
         mutations[id, default: 0] &+= 1
         defer { busy.remove(id) }
         let bundled = bundledArchive(item)
+        if bundled == nil { bundledIDs.remove(id) } else { bundledIDs.insert(id) }
         states[id] = bundled == nil ? .downloading : .verifying
         do {
             try Task.checkCancellation()

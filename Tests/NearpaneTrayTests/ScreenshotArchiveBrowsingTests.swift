@@ -187,6 +187,14 @@ import RiftletCore
         let initial = ScreenshotArchiveGridSnapshot(firstAgain.entries, calendar: utc)
         #expect(initial.sections(calendar: utc).flatMap(\.entries) == firstAgain.entries)
         let paged = ScreenshotArchiveGridSnapshot(all, calendar: utc)
+        // A reflow can report the next page in arbitrary order, mixed with
+        // stale targets. Preserve the leading visible row in display order.
+        let tail = Array(all.suffix(4).map(\.id))
+        #expect(initial.firstVisible(in: tail) == nil)
+        #expect(paged.firstVisible(in: Array(tail.reversed()) + [UUID()]) == tail.first)
+        #expect(paged.firstVisible(in: []) == nil)
+        #expect(paged.orderedIDs == all.map(\.id))
+        #expect(paged.index(of: selected.id) == 199)
         let expectedPacific = ScreenshotArchiveDay.sections(all, calendar: pacific)
         #expect(paged.sections(calendar: pacific).map(\.date) == expectedPacific.map(\.date))
         #expect(paged.sections(calendar: pacific).map(\.entries) == expectedPacific.map(\.entries))
@@ -194,6 +202,9 @@ import RiftletCore
         let remaining = all.filter { $0.id != selected.id }
         let afterRemoval = ScreenshotArchiveGridSnapshot(remaining, calendar: utc)
         #expect(afterRemoval.sections(calendar: utc).flatMap(\.entries) == remaining)
+        #expect(afterRemoval.index(of: selected.id) == nil)
+        #expect(afterRemoval.index(of: all[200].id) == 199)
+        #expect(afterRemoval.firstVisible(in: [all[200].id, selected.id]) == all[200].id)
         let latest = try await module.archiveBatch(query: .init(), offset: 0, throughSequence: nil, session: session)
         #expect(latest.entries.first?.id == fresh.id)
         module.stop(); await module.finishStopping()

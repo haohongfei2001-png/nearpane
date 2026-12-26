@@ -29,8 +29,23 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
         count <= 0 ? 0 : WorkbenchVisualPolicy.panelWidth
     }
 
+    /// A full target is 56 pt. The narrowest four-key row has 5 pt at
+    /// either end and 2 pt between targets. Use that same rhythm for paging.
+    public static let railPitch = 58.0
+    public static func railLength(available: Double, manual: Double? = nil) -> Double {
+        let normal = WorkbenchVisualPolicy.panelWidth
+        let desired = manual.flatMap { $0.isFinite ? $0 : nil } ?? normal
+        // Manual edits snap to the nearest stop. An external constraint can
+        // only round down. Never store an automatic reduction in the profile.
+        let stops = [124.0, 182, normal, DisplaySettings.notebookHeightRange.upperBound]
+        let requested = WorkbenchVisualPolicy.nearest(desired, in: stops)
+        return stops.last(where: { $0 <= min(available, requested) })
+            ?? min(max(0, available), WorkbenchViewport.columnWidth)
+    }
+
     public init(count: Int, horizontal: Bool, thickness: Double, captureIndex: Int? = nil,
-                anchoredAtBottom: Bool = false, centeredVertically: Bool = false, transposedLength: Double? = nil) {
+                anchoredAtBottom: Bool = false, centeredVertically: Bool = false, transposedLength: Double? = nil,
+                railViewportHeight: Double? = nil) {
         let idle = max(0, count)
         let camera = captureIndex.flatMap { (0..<idle).contains($0) ? $0 : nil }
         // Recording never changes the grid. A fourth live key is possible
@@ -39,12 +54,26 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
         if let length = transposedLength ?? (Self.isRail(horizontal: horizontal, thickness: thickness)
             ? WorkbenchVisualPolicy.panelWidth : nil), length.isFinite, length > WorkbenchViewport.columnWidth {
             let original = Self(count: idle, horizontal: false, thickness: length, captureIndex: camera)
-            let offset = (length - original.width) / 2
             width = original.height
-            height = total > 0 ? length : 0
             captureSlot = original.captureSlot
-            frames = original.frames.map {
-                SurfaceRect(x: $0.y, y: $0.x + offset, width: $0.height, height: $0.width)
+            let visible = railViewportHeight ?? length
+            if let railViewportHeight, total > 0, original.width > railViewportHeight {
+                // In a short opening, align every lane to the same rows. A
+                // staggered 3+2 group otherwise leaves half a key on screen.
+                let rows = DualSurfacePolicy.buttonBoardColumns(count: total, horizontal: false, thickness: length)
+                let step = Self.railPitch
+                let content = Double(rows - 1) * step + 66
+                height = max(visible, content)
+                let inset = (max(visible, content) - content) / 2 + 5
+                frames = original.frames.enumerated().map { index, key in
+                    SurfaceRect(x: key.y, y: inset + Double(index % rows) * step, width: key.height, height: key.width)
+                }
+            } else {
+                let offset = (visible - original.width) / 2
+                height = total > 0 ? visible : 0
+                frames = original.frames.map {
+                    SurfaceRect(x: $0.y, y: $0.x + offset, width: $0.height, height: $0.width)
+                }
             }
             return
         }
@@ -54,7 +83,8 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
         // Prefer quarter points for a pair. Leave exactly enough room for
         // a third key to appear in the middle without moving the camera.
         let pairLayout = !horizontal && idle == 2 && thickness.isFinite && thickness >= 188
-        let widePair = pairLayout && camera == nil
+        let tightPair = pairLayout && thickness >= 240
+        let widePair = pairLayout && !tightPair && camera == nil
         let tracks = widePair ? 3 : columns
         let pitch: Double
         if horizontal || tracks < 2 || !thickness.isFinite {
@@ -62,11 +92,12 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
         } else {
             let withInset = floor((thickness - 68) / Double(tracks - 1))
             let target = floor(thickness / (pairLayout ? 4 : Double(tracks)))
-            pitch = max(pairLayout ? 60 : 58, min(72, withInset, target))
+            pitch = tightPair ? Self.railPitch : max(pairLayout ? 60 : 58, min(62, withInset, target))
         }
         let xStep = widePair ? pitch * 2 : pitch
         let inset = pitch == 58 ? 5.0 : 6.0
-        let gridWidth = total == 0 ? 0 : 2 * inset + 56 + Double(columns - 1) * xStep
+        let extra = tightPair && camera != nil ? xStep : 0
+        let gridWidth = total == 0 ? 0 : 2 * inset + 56 + Double(columns - 1) * xStep + extra
         width = gridWidth
         height = total == 0 ? 0 : Double(rows - 1) * 60 + WorkbenchVisualPolicy.keyStripThickness
         let expanded = camera != nil && idle < 3
@@ -84,6 +115,13 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
             // On a horizontal edge a two-high selector grows to the right.
             // The original keys stay in their column. For a narrow standing
             // selector with one key keep its top centre and add a pair below.
+            if tightPair && expanded {
+                // Add a mode to the free outer side. The selected camera
+                // stays under the pointer, even with only two enabled tools.
+                let shift = camera == 0 ? xStep : 0
+                return SurfaceRect(x: inset + Double(index) * xStep + shift,
+                                   y: 6, width: 56, height: 56)
+            }
             if expanded && horizontal && columns == 2 {
                 return SurfaceRect(x: index == 2 ? 66 : 6, y: index == 1 ? 66 : 6,
                                    width: 56, height: 56)
@@ -94,10 +132,10 @@ public struct WorkbenchButtonGrid: Equatable, Sendable {
             }
             let row = index / columns
             let inRow = min(columns, total - row * columns)
-            // Under three keys, use the same quarter-point rhythm as a pair.
+            // Keep the shorter row centred on the same pitch.
             // Limit the spread to the row's bounds, including narrow widths.
             if !horizontal, total == 5, columns == 3, inRow == 2 {
-                let span = min(gridWidth - 56 - 2 * inset, floor(thickness / 4) * 2)
+                let span = xStep
                 return SurfaceRect(x: (gridWidth - 56 - span) / 2 + Double(index % columns) * span,
                                    y: 6 + Double(row) * 60, width: 56, height: 56)
             }

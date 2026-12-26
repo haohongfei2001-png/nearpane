@@ -1,4 +1,6 @@
 import AppKit
+import Observation
+import os
 import SwiftUI
 import Testing
 import Foundation
@@ -6,6 +8,58 @@ import Foundation
 @testable import NearpaneVoice
 
 @MainActor @Suite struct VoiceArchiveTests {
+    @Test func scrollingKeepsTheBookmarkWithoutRecomputingSearchOrRows() {
+        let module = VoiceModule(directory: VoiceTests().directory())
+        let changed = OSAllocatedUnfairLock(initialState: false)
+        withObservationTracking {
+            _ = module.archiveLocation.query
+            _ = module.archiveLocation.selectedID
+        } onChange: { changed.withLock { $0 = true } }
+        for tick in 1...600 { module.rememberArchivePosition(84, inset: CGFloat(tick) / 32) }
+        #expect(!changed.withLock { $0 })
+        #expect(module.archiveLocation.anchor == 84 && module.archiveLocation.inset == 18.75)
+        module.archiveLocation.query = "片段"
+        #expect(changed.withLock { $0 } && module.archiveLocation.anchor == nil)
+        module.rememberArchivePosition(16, inset: 3)
+        module.archiveLocation.query = ""
+        #expect(module.archiveLocation.anchor == 84 && module.archiveLocation.inset == 18.75)
+    }
+
+    @Test func voiceCalendarUsesVisibleCivilDaysAndActualMinutesWithinAGroup() async throws {
+        let dir = VoiceTests().directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try SaytileStore(directory: dir)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let midnight = try #require(calendar.date(from: .init(year: 2026, month: 12, day: 24)))
+        for seconds in [-180, 3600, 3635, 3670, 3900] {
+            let row = try await store.createRecording(createdAt: midnight.addingTimeInterval(Double(seconds)))
+            let ticket = try await store.beginRecognition(recordingID: row.id)
+            let text = seconds == 3635 || seconds == -180 ? "检索内容" : "平常记录"
+            _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: true)
+            try await store.finishRecording(id: row.id)
+            if seconds == 3600 || seconds == -180 { try await store.setPinned(recordingID: row.id, pinned: true) }
+        }
+        try await store.close()
+        let module = VoiceModule(directory: dir)
+        let page = try await module.archivePage(.latest, query: "")
+        try #require(page.rows.count == 5)
+        #expect(page.rows.map { $0.dayTitle != nil } == [true, false, false, false, true])
+        #expect(page.rows[1].paragraph.group == page.rows[3].paragraph.group)
+        #expect(page.rows.map(\.timeTitle) == ["01:05", "01:01", "01:00", nil, "23:57"])
+        let end = TimelineWindow.ending(at: page.rows[3].id)
+        let earlier = try await module.archivePage(end, query: "", limit: 1)
+        #expect(earlier.rows.first?.dayTitle == page.rows.first?.dayTitle)
+        #expect(earlier.rows.first?.timeTitle == "01:00")
+        let search = try await module.archivePage(.latest, query: "检索")
+        let stars = try await module.archivePage(.latest, query: "", pinnedOnly: true)
+        for filtered in [search, stars] {
+            #expect(filtered.rows.count == 2)
+            #expect(filtered.rows.compactMap(\.dayTitle) == page.rows.compactMap(\.dayTitle))
+            #expect(filtered.rows.map(\.timeTitle) == ["01:00", "23:57"])
+        }
+    }
+
     @Test func sustainedArchiveRevisionsCoalesceWithoutStarvingUserNavigation() {
         var refresh = VoiceArchiveRefresh()
         let search = refresh.begin()

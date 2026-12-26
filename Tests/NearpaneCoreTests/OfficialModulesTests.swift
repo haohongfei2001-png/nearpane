@@ -769,6 +769,25 @@ struct OfficialModulesTests {
         #expect(try fixture.stagingDirectories().isEmpty)
     }
 
+    @Test func presentationSnapshotNeverChoosesOrTrustsTheInstallationSource() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let probe = ModuleInstallProbe()
+        let store = fixture.store(fetch: { url in
+            probe.fetched()
+            return try fixture.download(for: url)
+        })
+        let music = BuiltinCatalog.lyrics
+        try #require(store.hasBundledArchive(music))
+        try FileManager.default.removeItem(at: fixture.seed(fixture.music))
+        // Reading the label never probes disk. The actual install checks again.
+        #expect(store.hasBundledArchive(music))
+        try await store.install(music)
+        #expect(probe.fetches == 1)
+        #expect(!store.hasBundledArchive(music))
+        #expect((await store.permitsStart(music)))
+    }
+
     @Test func missingBundledMusicFallsBackToItsPinnedDownload() async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }

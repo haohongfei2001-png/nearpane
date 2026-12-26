@@ -357,6 +357,101 @@ struct NotebookSearchFocusTests {
         #expect(notebook.continuousText == "红 红 红 蓝 蓝")
     }
 
+    @Test(arguments: ["旧段🧪\n", "旧段🧪", String(repeating: "较长的历史\n", count: 40)])
+    func libraryResumesAfterTrailingLegacyDraftWithoutRedatingHistory(history: String) async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let book = SidebarNotebook(directory: directory)
+        let utc = TimeZone(secondsFromGMT: 0)!
+        let first = try #require(ISO8601DateFormatter().date(from: "2020-12-06T08:00:00Z"))
+        let draft = first.addingTimeInterval(86_400)
+        let lastEdit = first.addingTimeInterval(7 * 86_400)
+        let today = SidebarNotebook.localDayKey(for: Date())
+        // Legacy profiles can have empty blocks on both sides of the last
+        // visible paragraph. Its most recent correction was not a new entry.
+        try #require(book.edit { data in
+            for (body, date) in [("", first), ("", first), (history, first), ("", draft)] {
+                let block = SidebarNotebook.Record(body: body, createdAt: date,
+                    updatedAt: body.isEmpty ? date : lastEdit, timeZoneIdentifier: utc.identifier, joinsPrevious: true)
+                data.appendForSidebar(block, at: date)
+            }
+            data.writingSession = .init(startedAt: lastEdit, lastEditedAt: lastEdit,
+                localDayKey: "2020-12-13", timeZoneIdentifier: utc.identifier)
+        })
+        let saved = book.contents
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: book, kind: .notes)
+            .environment(\.accessibilityEnabled, true))
+        let window = makeWindow()
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close(); _ = book.finishSavingSynchronously() }
+        try await settle(host) { nativeEditor(in: host)?.blankInsertion != nil }
+        let paper = try #require(nativeEditor(in: host))
+        let entry = try #require(button("notebook-jump-today", in: host))
+        let end = NSRange(location: history.utf16.count, length: 0)
+        #expect(paper.writingMarker == NotebookTextEditor.DateMarker(offset: end.location, title: today))
+        #expect(paper.dateMarkers.map(\.title) == ["2020-12-06"])
+        paper.setSelectedRange(NSRange(location: 0, length: 1))
+        paper.scrollRangeToVisible(paper.selectedRange())
+        try #require(entry.accessibilityPerformPress())
+        #expect(window.firstResponder === paper && paper.selectedRange() == end)
+        #expect(book.contents == saved && paper.string == history)
+        let top = try #require(paper.blankInsertion?.top)
+        #expect(paper.visibleRect.minY <= top - NotebookTextEditor.TextView.dateMarkerHeight + 1)
+        #expect(paper.visibleRect.maxY > top)
+        #expect(paper.characterIndexForInsertion(at: NSPoint(x: 2, y: top + 4)) == end.location)
+        // No extra focus click. The first actual commit owns the new day.
+        paper.insertText("续写", replacementRange: NSRange(location: NSNotFound, length: 0))
+        try await settle(host) { paper.writingMarker == nil && paper.dateMarkers.count == 2 }
+        #expect(book.continuousText == history + "续写")
+        #expect(book.days.dropLast().elementsEqual(saved.days))
+        #expect(book.documentDateMarkers.map(\.title) == ["2020-12-06", today])
+        paper.undo(nil)
+        try await settle(host) { paper.writingMarker?.title == today && paper.string == history }
+        paper.redo(nil)
+        try await settle(host) { paper.writingMarker == nil && paper.string == history + "续写" }
+        try #require(entry.accessibilityPerformPress())
+        paper.insertText("。", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(await book.finishSaving())
+        let reopened = SidebarNotebook(directory: directory)
+        #expect(reopened.continuousText == history + "续写。")
+        #expect(reopened.documentDateMarkers.map(\.title) == ["2020-12-06", today])
+    }
+
+    @Test func dateStaysVisibleAcrossFirstReturnAndComposedInput() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let book = SidebarNotebook(directory: directory)
+        let old = Date().addingTimeInterval(-172_800)
+        try #require(book.updateContinuousText("昨日", at: old))
+        let host = NSHostingView(rootView: NotebookLibraryView(notebook: book, kind: .notes)
+            .environment(\.accessibilityEnabled, true))
+        let window = makeWindow()
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close(); _ = book.finishSavingSynchronously() }
+        try await settle(host) { nativeEditor(in: host)?.blankInsertion != nil }
+        let paper = try #require(nativeEditor(in: host))
+        try #require(window.makeFirstResponder(paper))
+        let today = SidebarNotebook.localDayKey(for: Date())
+        let start = try #require(paper.blankInsertion?.top)
+        paper.insertText("\n", replacementRange: NSRange(location: NSNotFound, length: 0))
+        try await settle(host) { paper.writingMarker?.offset == 3 && paper.blankInsertion?.offset == 3 }
+        #expect(paper.writingMarker?.title == today && book.continuousText == "昨日\n")
+        let position = try #require(paper.blankInsertion?.top)
+        #expect(abs(position - start) < 1.5)
+        paper.setMarkedText("jin", selectedRange: NSRange(location: 3, length: 0),
+                            replacementRange: NSRange(location: 3, length: 0))
+        try #require(paper.hasMarkedText())
+        #expect(book.continuousText == "昨日\n" && book.documentDateMarkers.count == 2)
+        paper.insertText("今天", replacementRange: paper.markedRange())
+        try await settle(host) { paper.writingMarker == nil && paper.blankInsertion == nil }
+        #expect(paper.dateMarkers.map(\.title) == [SidebarNotebook.localDayKey(for: old), today])
+        #expect(book.continuousText == "昨日\n今天")
+    }
+
     @Test func anExplicitEndJumpSurvivesPendingResultsAndTheNextQueryCanNavigateAgain() async throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -382,7 +477,9 @@ struct NotebookSearchFocusTests {
         receiver.insertText("清晨", replacementRange: NSRange(location: NSNotFound, length: 0))
         // Issue the command in the same turn, before the asynchronous search
         // can deliver its first result. Wait for both independent effects.
-        _ = performPress(latest)
+        try #require(performPress(latest))
+        #expect(window.firstResponder === paper)
+        #expect(paper.selectedRange() == NSRange(location: original.utf16.count, length: 0))
         try await settle(host) { accessibilityNode(host, identifier: "notebook-search-count") != nil }
         await nextMainTurn()
         host.layoutSubtreeIfNeeded()

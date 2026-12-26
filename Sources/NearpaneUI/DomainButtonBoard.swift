@@ -8,6 +8,18 @@ import NearpaneVoice
 
 private typealias BoardState<Value> = SwiftUI.State<Value>
 
+/// On short rails a trackpad may rest between targets. Settle on a whole
+/// row, while still allowing continuous movement under the fingers.
+private struct KeyRowSnap: ScrollTargetBehavior {
+    let enabled: Bool
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        guard enabled, context.contentSize.height > context.containerSize.height else { return }
+        let step = WorkbenchButtonGrid.railPitch
+        let last = context.contentSize.height - context.containerSize.height
+        target.rect.origin.y = min(last, max(0, (target.rect.minY / step).rounded() * step))
+    }
+}
+
 private struct SelectorLayout: Layout {
     let grid: WorkbenchButtonGrid
 
@@ -118,29 +130,31 @@ private struct DomainButtons: View {
 
     var body: some View {
         let regular = manifests.count + (showsDotShortcut ? 1 : 0) + (overflow || hasOverflow ? 1 : 0)
-        let grid = WorkbenchButtonGrid(
-            count: regular,
-            horizontal: edge.isHorizontal, thickness: thickness,
-            captureIndex: showsModes ? manifests.firstIndex { $0.id == BuiltinCatalog.screenshots } : nil,
-            anchoredAtBottom: keyAlignment == .bottom, centeredVertically: keyAlignment == .center,
-            transposedLength: transposedLength)
         GeometryReader { bounds in
+            let grid = WorkbenchButtonGrid(
+                count: regular,
+                horizontal: edge.isHorizontal, thickness: thickness,
+                captureIndex: showsModes ? manifests.firstIndex { $0.id == BuiltinCatalog.screenshots } : nil,
+                anchoredAtBottom: keyAlignment == .bottom, centeredVertically: keyAlignment == .center,
+                transposedLength: transposedLength,
+                railViewportHeight: transposedLength == nil ? nil : bounds.size.height)
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
                     board(grid)
                         .frame(maxWidth: .infinity, minHeight: bounds.size.height, alignment: keyAlignment)
                 }
+                .scrollTargetBehavior(KeyRowSnap(enabled: transposedLength != nil))
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.never)
                 #if canImport(NearpaneTray)
                 .onChange(of: modules?.tray.captureSelection, initial: true) { _, mode in
                     if let mode, showsModes, grid.height > bounds.size.height {
-                        proxy.scrollTo(mode, anchor: .center)
+                        proxy.scrollTo(mode, anchor: .top)
                     }
                 }
                 .onChange(of: bounds.size) { _, size in
                     if let mode = modules?.tray.captureSelection, showsModes, grid.height > size.height {
-                        proxy.scrollTo(mode, anchor: .center)
+                        proxy.scrollTo(mode, anchor: .top)
                     }
                 }
                 #endif

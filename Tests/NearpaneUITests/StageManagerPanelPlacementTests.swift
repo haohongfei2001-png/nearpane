@@ -17,6 +17,24 @@ struct StageManagerPanelPlacementTests {
         CGRect(x: 1411, y: 71, width: 66, height: 82), CGRect(x: 1343, y: 108, width: 112, height: 172)
     ]
 
+    @Test func hoverDoesNotRepublishTheRailOrConsumeAnotherSlot() throws {
+        var observer = StageManagerThumbnailObservation()
+        let thumb = CGRect(x: 1350, y: 565, width: 100, height: 92)
+        let first = observer.placementFrames([thumb], on: [visible])
+        let slot = try #require(first.first)
+        #expect(slot.contains(thumb.insetBy(dx: -12, dy: -12)))
+        for amount in [1.0, 7, 13, 15, 3, 0, 15, 0] {
+            let larger = thumb.insetBy(dx: -amount, dy: -amount)
+            #expect(observer.placementFrames([larger], on: [visible]) == first)
+        }
+        let added = thumb.offsetBy(dx: 0, dy: -160)
+        let crowded = observer.placementFrames([thumb, added], on: [visible])
+        #expect(crowded.count == 2)
+        #expect(observer.placementFrames([thumb], on: [visible]) == crowded)
+        #expect(observer.placementFrames([thumb], on: [visible]) == first)
+        #expect(observer.placementFrames([], on: [visible.offsetBy(dx: -1600, dy: 0)]).isEmpty)
+    }
+
     @Test func rightRailLimitsHeightWithoutMovingTheWorkbenchInward() {
         let result = StageManagerPanelPlacement.verticalBand(for: desired, in: visible, avoiding: rightRail)
         #expect(result == CGRect(x: 1222, y: 823, width: 240, height: 92))

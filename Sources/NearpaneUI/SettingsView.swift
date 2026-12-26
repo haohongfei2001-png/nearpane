@@ -244,9 +244,10 @@ public struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             sectionLabel("设置")
                             owner.navigationGroup(pages: [.general, .displays, .dimensions, .permissions, .data, .app])
-                            if !owner.settingsModules.isEmpty {
+                            let configurableModules = owner.settingsModules
+                            if !configurableModules.isEmpty {
                                 sectionLabel("模块偏好").padding(.top, 14)
-                                ForEach(owner.settingsModules) { manifest in
+                                ForEach(configurableModules) { manifest in
                                     owner.navigationButton(ModulePresentation.title(manifest), symbol: manifest.symbol,
                                         selected: navigation.moduleID == manifest.id,
                                         identifier: "main-module-nav-" + manifest.id, glyph: .module(manifest.id)) {
@@ -298,9 +299,9 @@ public struct SettingsView: View {
             return host.registry.manifests.first { $0.id == preference.id && configurable.contains($0.id) }
         }.filter { manifest in
             switch manifest.id {
-            case BuiltinCatalog.voice: return availablePages.contains(.voice)
-            case BuiltinCatalog.screenshots: return availablePages.contains(.tray)
-            case BuiltinCatalog.lyrics: return availablePages.contains(.lyrics)
+            case BuiltinCatalog.voice: return isAvailable(.voice)
+            case BuiltinCatalog.screenshots: return isAvailable(.tray)
+            case BuiltinCatalog.lyrics: return isAvailable(.lyrics)
             default: return true
             }
         }
@@ -375,7 +376,7 @@ public struct SettingsView: View {
                     .buttonStyle(.plain).modifier(PreferenceCapsule())
                     .accessibilityLabel("侧栏使用说明").help("侧栏使用说明")
                     .popover(isPresented: $showsPlacementHelp) {
-                        Text("拖动滑块预览尺寸，松开后应用。全屏时，从图标周围或按键之间的留白上下拖动按钮板。")
+                        Text("拖动滑块预览尺寸，松开后应用。侧边有空位时，拖住按钮板边缘或按键间的留白，上下调整位置。")
                             .frame(width: 225, alignment: .leading).lineSpacing(3).padding(16)
                     }
                 } else if !emptyLibrary { headerAction }
@@ -409,16 +410,38 @@ public struct SettingsView: View {
                 .controlSize(.small).accessibilityIdentifier("settings-manage-module")
         } else if navigation.page == .voiceArchive {
             #if canImport(NearpaneVoice)
-            if let domains { VoiceArchiveSearch(module: domains.voice) }
+            if let domains {
+                VoiceArchiveTools(module: domains.voice) { navigation.showModule(BuiltinCatalog.voice) }
+            }
             #endif
-            Button { navigation.showModule(BuiltinCatalog.voice) } label: { Image(systemName: "gearshape").warehouseToolTarget() }
-                .buttonStyle(.borderless).help("语音设置").accessibilityLabel("语音设置")
-                .accessibilityIdentifier("archive-voice-settings")
         }
     }
 
+    #if canImport(NearpaneVoice)
+    struct VoiceArchiveTools: View {
+        let module: VoiceModule
+        let openSettings: () -> Void
+
+        var body: some View {
+            HStack(spacing: 10) {
+                VoiceArchiveSearch(module: module)
+                Button(action: openSettings) {
+                    Image(systemName: "gearshape").font(.system(size: 14, weight: .medium))
+                        .warehouseToolTarget()
+                        .frame(width: 32, height: 32)
+                        .background(Color(nsColor: .textBackgroundColor).opacity(0.78), in: Circle())
+                        .overlay(Circle().strokeBorder(.primary.opacity(0.09), lineWidth: 0.7).allowsHitTesting(false))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain).help("语音设置").accessibilityLabel("语音设置")
+                .accessibilityIdentifier("archive-voice-settings")
+            }
+        }
+    }
+    #endif
+
     @ViewBuilder private func navigationGroup(pages: [SettingsPage]) -> some View {
-        ForEach(pages.filter { availablePages.contains($0) }) { page in
+        ForEach(pages.filter { isAvailable($0) }) { page in
             let warning = page == .displays ? domains?.boundary?.actionableAdjustmentIssue : nil
             navigationButton(page == .data && dataStorage != nil ? "数据与存储" : page.navigationLabel, symbol: page.symbol, selected: navigation.page == page,
                              identifier: "settings-nav-" + page.rawValue, glyph: page.artwork, warning: warning) {
@@ -455,40 +478,42 @@ public struct SettingsView: View {
     }
 
     private var availableSpacesPages: [SettingsPage] {
-        [.windowManagement, .desktop, .windowRules].filter { availablePages.contains($0) }
+        [.windowManagement, .desktop, .windowRules].filter { isAvailable($0) }
     }
 
-    var availablePages: [SettingsPage] {
-        SettingsPage.allCases.filter { page in
-            if host.isPublicRelease {
-                switch page {
-                case .wordArchive, .windowManagement, .windowRules, .desktop, .diagnostics:
-                    return false
-                default: break
-                }
-            }
+    var availablePages: [SettingsPage] { SettingsPage.allCases.filter { isAvailable($0) } }
+
+    /// A single card or sidebar destination needs one eligibility check,
+    /// not a complete rescan of every module and page for each item.
+    private func isAvailable(_ page: SettingsPage) -> Bool {
+        if host.isPublicRelease {
             switch page {
-            // Preference documents belong to the Host profile. Reading or
-            // editing them does not require a running or installed capability.
-            case .voice: return hasDomains
-            case .tray: return hasDomains
-            case .voiceArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.voice)
-            case .screenshotArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.screenshots)
-            case .memoArchive, .wordArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.memo)
-            case .tasksArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.tasks)
-            case .module: return navigation.moduleID.map { id in host.registry.manifests.contains { $0.id == id } } ?? false
-            case .windowManagement, .windowRules, .desktop: return moduleEnabled(BuiltinCatalog.desktop)
-            case .lyrics, .lyricReader:
-                #if canImport(NearpaneLyricsModule)
-                return domains?.lyrics != nil && (page == .lyrics || moduleArchiveAvailable(BuiltinCatalog.lyrics))
-                #else
+            case .wordArchive, .windowManagement, .windowRules, .desktop, .diagnostics:
                 return false
-                #endif
-            case .diagnostics: return false
-            case .data: return dataStorage != nil || (!host.isPublicRelease && profileImport != nil)
-            case .app: return applicationServices != nil
-            default: return true
+            default: break
             }
+        }
+        switch page {
+        // Preference documents belong to the Host profile. Reading or
+        // editing them does not require a running or installed capability.
+        case .voice: return hasDomains
+        case .tray: return hasDomains
+        case .voiceArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.voice)
+        case .screenshotArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.screenshots)
+        case .memoArchive, .wordArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.memo)
+        case .tasksArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.tasks)
+        case .module: return navigation.moduleID.map { id in host.registry.manifests.contains { $0.id == id } } ?? false
+        case .windowManagement, .windowRules, .desktop: return moduleEnabled(BuiltinCatalog.desktop)
+        case .lyrics, .lyricReader:
+            #if canImport(NearpaneLyricsModule)
+            return domains?.lyrics != nil && (page == .lyrics || moduleArchiveAvailable(BuiltinCatalog.lyrics))
+            #else
+            return false
+            #endif
+        case .diagnostics: return false
+        case .data: return dataStorage != nil || (!host.isPublicRelease && profileImport != nil)
+        case .app: return applicationServices != nil
+        default: return true
         }
     }
 
@@ -553,7 +578,7 @@ public struct SettingsView: View {
         case .modules: ModuleManagementView(host: host, modules: domains, switches: moduleSwitches,
             open: { navigation.showModuleContent($0) }, canOpen: { id in
                 let page = SettingsNavigation.contentPage(for: id)
-                return page == .module ? host.registry.manifests.contains { $0.id == id } : availablePages.contains(page)
+                return page == .module ? host.registry.manifests.contains { $0.id == id } : isAvailable(page)
             }, initialModuleID: navigation.workspaceModuleID, prepareVoice: { navigation.showModule(BuiltinCatalog.voice) })
         case .module: genericModule
         case .lyrics, .lyricReader:

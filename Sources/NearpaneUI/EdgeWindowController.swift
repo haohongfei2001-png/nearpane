@@ -339,8 +339,12 @@ public final class EdgeWindowController: NSWindowController {
         railOriginalFrame = nil
         placementDidSettle?()
         let id = placement.screen.id
+        let isColumn = display.viewport?.column != nil
         Task { [weak self, host] in
-            _ = await host.updateDisplaySettings(id: id) { $0.compactRailFraction = fraction }
+            _ = await host.updateDisplaySettings(id: id) {
+                if isColumn { $0.compactRailFraction = fraction }
+                else { $0.dockedBoardFraction = fraction }
+            }
             guard let self, railRevision == revision, let current = self.placement, current.screen.id == id else { return }
             railPreview = nil
             place(on: current.screen, primary: current.primary, content: current.content)
@@ -443,7 +447,10 @@ public final class EdgeWindowController: NSWindowController {
             clearRailGesture()
             railBinding = nextRailBinding
         }
-        if let railPreview { config.compactRailFraction = railPreview }
+        if let railPreview {
+            if display.viewport?.column != nil { config.compactRailFraction = railPreview }
+            else { config.dockedBoardFraction = railPreview }
+        }
         let resizing = resizeGeometry.map {
             WorkbenchResizeGeometry(band: $0.band, viewport: $0.viewport, thickness: previewThickness ?? $0.thickness)
         }
@@ -487,7 +494,10 @@ public final class EdgeWindowController: NSWindowController {
                 panel.boardDrag.configure(board: CGRect(x: board.x, y: frame.height - board.y - board.height,
                                                        width: board.width, height: board.height),
                                           buttons: source.regularButtonCount, captureIndex: source.activeCameraIndex,
-                                          liveVoiceIndex: source.reservedVoiceIndex, alignment: alignment, transposedLength: presentation.viewport.selectorLength, in: panel)
+                                          liveVoiceIndex: source.reservedVoiceIndex, alignment: alignment,
+                                          column: column, thickness: board.width,
+                                          transposedLength: column ? presentation.viewport.selectorLength : nil,
+                                          in: panel)
             } else { panel.boardDrag.configure(board: nil, buttons: 0) }
         }
         temporarilyExpanded = column && layout.activeModuleID != nil
@@ -508,6 +518,9 @@ public final class EdgeWindowController: NSWindowController {
         // AppKit can round a fractional point when placing an NSPanel. Remember both values:
         // repeating the same request every observation tick would keep resizing that panel.
         let previousFrame = window?.frame
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
         if (window as? EdgePanel)?.draggingFloating != true && (requestedFrame != frame || window?.frame != placedFrame) {
             window?.setFrame(frame,display:false)
             requestedFrame = frame
@@ -524,11 +537,17 @@ public final class EdgeWindowController: NSWindowController {
         // Drag in visible workspace points, including temporary narrow views.
         // Only a final visible change may replace the saved preference.
         resizeGrip.configure(size: size, workspace: column ? layout.workspaceViewport : nil, edge: edge,
-            thickness: presentation.resizeGeometry.thickness, range: presentation.resizeRange,
+            thickness: column && edge.isHorizontal ? size.height : presentation.resizeGeometry.thickness,
+            range: presentation.resizeRange,
             enabled: !floating && (!column || temporarilyExpanded))
         configureNotebookGrip(layout: layout, viewport: presentation.viewport, size: size,
                               enabled: !edge.isHorizontal && !floating && layout.overflowBoard == nil,
                               anchor: config.anchor)
+        // Commit the hosting constraints and glass against the same native
+        // frame before a Space switch can expose the next layer transaction.
+        if previousFrame?.size != size || !samePlacement {
+            surface.layoutSubtreeIfNeeded()
+        }
         hasPlacement = true
         if let window, window.isVisible, window.frame != previousFrame {
             placementDidChange?(screen.id, window.frame)
@@ -549,10 +568,10 @@ public final class EdgeWindowController: NSWindowController {
             return
         }
         let fromBottom = anchor != .bottom
-        let y = fromBottom ? size.height - rect.y - rect.height : size.height - rect.y - 8
+        let y = fromBottom ? size.height - rect.y - rect.height : size.height - rect.y - 5
         if notebookGrip.superview == nil { surface.addSubview(notebookGrip) }
-        notebookGrip.configureNotebook(frame: .init(x: rect.x + (rect.width - 36) / 2, y: y,
-                                                      width: 36, height: 8),
+        notebookGrip.configureNotebook(frame: .init(x: rect.x + 10, y: y,
+                                                      width: max(0, rect.width - 20), height: 5),
                                        height: rect.height, range: limits.lowerBound...ceiling,
                                        fromBottom: fromBottom)
     }
@@ -566,8 +585,11 @@ public final class EdgeWindowController: NSWindowController {
         notebookGrip.removeFromSuperview()
     }
 
-    func resizeNotebook(to value: CGFloat, from start: CGFloat, ended: Bool) {
+    func resizeNotebook(to requested: CGFloat, from start: CGFloat, ended: Bool) {
         guard hasPlacement, let placement else { return }
+        let value = display.viewport?.column == nil ? requested
+            : WorkbenchButtonGrid.railLength(available: DisplaySettings.notebookHeightRange.upperBound,
+                                              manual: requested)
         let id = placement.screen.id
         if ended && value == start {
             clearNotebookPreview(refit: true)
@@ -602,8 +624,11 @@ public final class EdgeWindowController: NSWindowController {
         if refit { scheduleContentRefit() }
     }
 
-    private func resize(to value: CGFloat, from start: CGFloat, ended: Bool) {
+    private func resize(to requested: CGFloat, from start: CGFloat, ended: Bool) {
         guard hasPlacement, let placement, let edge = display.presentationEdge else { return }
+        let value = edge.isHorizontal && display.viewport?.column != nil
+            ? WorkbenchButtonGrid.railLength(available: DisplaySettings.notebookHeightRange.upperBound,
+                                              manual: requested) : requested
         let id = placement.screen.id
         let generation = UUID()
         dragGeneration = generation

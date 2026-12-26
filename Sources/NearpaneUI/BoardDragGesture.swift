@@ -40,7 +40,7 @@ import NearpaneCore
         }
         let grid = WorkbenchButtonGrid(count: buttons, horizontal: false,
             thickness: column ? WorkbenchViewport.columnWidth : (thickness ?? rect.width), captureIndex: captureIndex,
-            transposedLength: transposedLength)
+            transposedLength: transposedLength, railViewportHeight: column ? rect.height : nil)
         let spare = max(0, rect.height - grid.height)
         let inset = alignment == .top ? 0 : (alignment == .center ? spare / 2 : spare)
         let top = rect.maxY - inset
