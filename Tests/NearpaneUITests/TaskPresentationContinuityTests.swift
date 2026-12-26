@@ -202,6 +202,7 @@ struct TaskPresentationContinuityTests {
         manager.ensureLayout(for: container)
         let viewport = scroll.documentVisibleRect
         let expected = SidebarNotebook.taskRowLayout(body, width: scroll.contentSize.width, isSidebar: true)
+        #expect(editor.font?.pointSize == 13.5, "A narrow board wraps text without changing its size")
         #expect(abs(viewport.height - expected.height) <= 1)
         #expect(viewport.height <= 80)
         #expect(viewport.minY < 1, "A newly mounted editor starts at the beginning")

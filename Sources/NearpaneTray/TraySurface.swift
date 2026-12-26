@@ -270,7 +270,7 @@ public struct TrayCaptureModeBoard: View {
     private let accent: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.displayScale) private var displayScale
+    @Environment(\.paneAppearance) private var appearance
 
     private let reservedSlot: Int?
     public init(module: TrayModule, grid: WorkbenchButtonGrid, accent: Color = .accentColor, reservedSlot: Int? = nil) {
@@ -309,7 +309,7 @@ public struct TrayCaptureModeBoard: View {
                 .allowsHitTesting(false).accessibilityHidden(true)
             if let current = keys.first(where: { $0.id == selected }) {
                 // Only the paint moves. Hit regions and menu order are stable.
-                SidebarKeyFace(selected: true, strong: contrast == .increased)
+                SidebarKeyFace(selected: true, strong: contrast == .increased || appearance.highContrast)
                     .frame(width: current.frame.width, height: current.frame.height)
                     .offset(x: current.frame.x, y: current.frame.y)
                     .animation(reduceMotion ? nil : .smooth(duration: 0.19, extraBounce: 0), value: selected)
@@ -350,23 +350,19 @@ public struct TrayCaptureModeBoard: View {
 }
 
 private struct CaptureModeStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.paneAppearance) private var appearance
     @ViewState private var hovered = false
     let selected: Bool
     let accent: Color
 
     func makeBody(configuration: Configuration) -> some View {
         let ink = Color(nsColor: SidebarTextColor.primary)
-        return configuration.label
+        let strong = contrast == .increased || appearance.highContrast
+        return SidebarKeyStyle(selected: selected, hovered: hovered).makeBody(configuration: configuration)
             .foregroundStyle(BoardSymbolStyle(accent: selected ? accent : nil,
-                fallback: ink.opacity(hovered || contrast == .increased ? 1 : 0.82)))
-            .background {
-                SidebarKeyFace(selected: false, strong: contrast == .increased, pressed: configuration.isPressed)
-                    .opacity(configuration.isPressed || (hovered && !selected) ? 1 : 0)
-            }
+                fallback: ink.opacity(hovered || strong ? 1 : 0.82)))
             .onHover { hovered = $0 }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)
     }
 }
 

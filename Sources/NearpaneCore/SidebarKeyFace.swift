@@ -1,6 +1,55 @@
 #if canImport(AppKit)
 import SwiftUI
 
+private struct PaneAppearanceKey: EnvironmentKey {
+    static let defaultValue = PaneAppearance()
+}
+
+extension EnvironmentValues {
+    package var paneAppearance: PaneAppearance {
+        get { self[PaneAppearanceKey.self] }
+        set { self[PaneAppearanceKey.self] = newValue }
+    }
+}
+
+/// Only the paint animates. A parent layout change must never interpolate
+/// the button's event target away from the anchored point on the desktop.
+package struct SidebarKeyStyle: ButtonStyle {
+    private let selected: Bool
+    private let hovered: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.paneAppearance) private var appearance
+
+    package init(selected: Bool, hovered: Bool) {
+        self.selected = selected
+        self.hovered = hovered
+    }
+
+    package func makeBody(configuration: Configuration) -> some View {
+        let edge = contrast == .increased || appearance.highContrast
+        let down = configuration.isPressed
+        let inkScale: CGFloat = reduceMotion ? 1 : (down ? 0.93 : (hovered && !selected ? 1.035 : 1))
+        return configuration.label
+            // Animate only the ink. Layout, hit testing and the drag strips stay fixed.
+            .visualEffect { content, _ in
+                content.scaleEffect(inkScale)
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: down ? 0.075 : 0.14), value: down)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.13), value: hovered)
+            .background {
+                SidebarKeyFace(selected: false, strong: edge, pressed: down)
+                    .opacity(down || (hovered && !selected) ? 1 : 0)
+                    .scaleEffect(down && !reduceMotion ? 0.94 : 1)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.09), value: down)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+    }
+}
+
 /// Shared by the launcher and the screenshot controls. A key has a fixed
 /// hit region, a smaller moving face, and independent, optically centred ink.
 @MainActor public struct SidebarKeyFace: View {
@@ -9,7 +58,8 @@ import SwiftUI
     public let pressed: Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.displayScale) private var scale
-    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.accessibilityReduceTransparency) private var reducedTransparency
+    @Environment(\.paneAppearance) private var appearance
 
     public init(selected: Bool, strong: Bool, pressed: Bool = false) {
         self.selected = selected
@@ -21,6 +71,7 @@ import SwiftUI
         GeometryReader { box in
             let side = min(box.size.width, box.size.height) < 48 ? 36.0 : 44.0
             let dark = scheme == .dark
+            let solid = reducedTransparency || appearance.opaque
             let face = RoundedRectangle(cornerRadius: side * 0.38, style: .continuous)
             let tint = Color.white.opacity(solid ? (dark ? 0.21 : 1) : (dark ? 0.115 : 0.68))
             ZStack {
@@ -31,7 +82,7 @@ import SwiftUI
                     face.fill(Color.primary.opacity(pressed ? 0.11 : (solid ? 0.09 : 0.052)))
                 }
                 if strong {
-                    face.strokeBorder(.primary.opacity(0.75), lineWidth: 1.5)
+                    face.strokeBorder(.primary.opacity(selected ? 0.75 : 0.45), lineWidth: selected ? 1.5 : 1)
                 } else if selected {
                     face.strokeBorder(.primary.opacity(0.045), lineWidth: 1 / max(1, scale))
                 }
@@ -55,6 +106,8 @@ import SwiftUI
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
 
+    @Environment(\.paneAppearance) private var appearance
+
     public init(_ kind: WorkbenchGlyph.Kind?, fallback: String = "square",
                 selected: Bool, accent: Color, hovered: Bool = false) {
         self.kind = kind
@@ -68,7 +121,7 @@ import SwiftUI
         let dark = scheme == .dark
         let idle = dark ? Color(red: 0.86, green: 0.88, blue: 0.91)
                         : Color(red: 0.21, green: 0.235, blue: 0.275)
-        let ink = hovered || contrast == .increased ? Color.primary : idle
+        let ink = hovered || contrast == .increased || appearance.highContrast ? Color.primary : idle
         artwork.frame(width: 24, height: 24)
             .foregroundStyle(BoardSymbolStyle(accent: selected ? accent : nil, fallback: ink))
             .accessibilityHidden(true)

@@ -221,7 +221,7 @@ struct TaskBoardRow: View {
                 identifier: "task-board-editor-" + task.id.uuidString,
                 accessibilityHelp: isSidebar ? nil : (task.localDayKey ?? "日期不详"),
                 isSidebarEditor: isSidebar,
-                fontSize: SidebarNotebook.taskFontSize(width: editorWidth, isSidebar: isSidebar, compact: compact), lineSpacing: NotebookTextEditor.taskLineSpacing,
+                fontSize: SidebarNotebook.taskFontSize(isSidebar: isSidebar, compact: compact), lineSpacing: NotebookTextEditor.taskLineSpacing,
                 foreground: task.isCompleted && !completedOnly ? SidebarTextColor.secondary : SidebarTextColor.primary,
                 focusRequest: focusRequest,
                 onFocusRequestFinished: onFocusRequestFinished,
