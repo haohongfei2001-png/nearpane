@@ -18,7 +18,7 @@ import CryptoKit
 /// Never activate the app or use a real notebook or music session.
 @MainActor @Suite(.serialized)
 struct NativeWorkbenchTests {
-    private func mounted<V: View>(_ content: V, size: CGSize, dark: Bool = false) async throws -> (NSPanel, NSHostingView<AnyView>) {
+    private func mounted<V: View>(_ content: V, size: CGSize, dark: Bool = false, animate: Bool = false) async throws -> (NSPanel, NSHostingView<AnyView>) {
         _ = NSApplication.shared
         let screens = NSScreen.screens.map(\.frame)
         let desktop = screens.reduce(CGRect.null) { $0.union($1) }
@@ -33,7 +33,7 @@ struct NativeWorkbenchTests {
         let view = NSHostingView(rootView: AnyView(content
             .frame(width: size.width, height: size.height)
             .environment(\.colorScheme, dark ? .dark : .light)
-            .transaction { $0.disablesAnimations = true }
+            .transaction { if !animate { $0.disablesAnimations = true } }
             .environment(\.accessibilityEnabled, false)))
         view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         panel.contentView = view
@@ -189,7 +189,7 @@ struct NativeWorkbenchTests {
     }
     #endif
 
-    private func composite(_ window: NSPanel, to file: URL) async throws {
+    private func composite(_ window: NSPanel, to file: URL, change: (() -> Void)? = nil) async throws {
         let screen = try #require(NSScreen.screens.first)
         let rect = NSRect(origin: CGPoint(x: screen.visibleFrame.maxX - window.frame.width - 16,
                                           y: screen.visibleFrame.minY + 16), size: window.frame.size)
@@ -197,12 +197,18 @@ struct NativeWorkbenchTests {
                               backing: .buffered, defer: false)
         backing.isReleasedWhenClosed = false
         defer { window.orderOut(nil); backing.close() }
-        backing.contentView = NSHostingView(rootView: LinearGradient(stops: [
+        let wall = LinearGradient(stops: [
             .init(color: Color(red: 0.46, green: 0.61, blue: 0.81), location: 0.29),
             .init(color: Color(red: 0.97, green: 0.89, blue: 0.9), location: 0.30),
             .init(color: Color(red: 0.97, green: 0.89, blue: 0.9), location: 0.74),
             .init(color: Color(red: 0.32, green: 0.35, blue: 0.58), location: 0.75)
-        ], startPoint: UnitPoint(x: 0.36, y: 0), endPoint: UnitPoint(x: 0.55, y: 1)))
+        ], startPoint: UnitPoint(x: 0.36, y: 0), endPoint: UnitPoint(x: 0.55, y: 1))
+        let name = file.deletingPathExtension().lastPathComponent
+        if name.hasSuffix("-paper") || name.hasSuffix("-editor") {
+            backing.backgroundColor = name.hasSuffix("-paper") ? .white : NSColor(white: 0.12, alpha: 1)
+        } else {
+            backing.contentView = NSHostingView(rootView: wall)
+        }
         for panel in [backing, window] {
             panel.setFrame(rect, display: true)
             panel.hasShadow = false
@@ -221,9 +227,21 @@ struct NativeWorkbenchTests {
         config.width = Int(rect.width * 2)
         config.height = Int(rect.height * 2)
         config.sourceRect = owned[0].frame.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
-        let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
-        let data = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
-        try data.write(to: file, options: .withoutOverwriting)
+        var frames: [(URL, CGImage)] = []
+        let start = ProcessInfo.processInfo.systemUptime
+        for index in 0..<(change == nil ? 1 : 11) {
+            if index == 1 { change?() }
+            let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+            let ms = Int((ProcessInfo.processInfo.systemUptime - start) * 1_000)
+            let target = index == 0 ? file : file.deletingLastPathComponent()
+                .appendingPathComponent("switch-\(index)-\(ms).png")
+            frames.append((target, image))
+            if index == 9 { try await Task.sleep(for: .milliseconds(130)) }
+        }
+        for (target, image) in frames {
+            let data = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+            try data.write(to: target, options: .withoutOverwriting)
+        }
     }
 
     @Test func retainedWorkspace() async throws {
@@ -433,7 +451,70 @@ struct NativeWorkbenchTests {
         let (smallPanel, small) = try await mounted(settings, size: CGSize(width: 740, height: 520), dark: true)
         defer { smallPanel.close() }
         _ = try bitmap(small, name: "work-compact")
+
+        if let directory = ProcessInfo.processInfo.environment["NEARPANE_LIVE_WORKBENCH_DIR"] {
+            // All content is disposable. The failed anchor never starts Chromium.
+            try await sample("dot-error", DualSurfacePolicy.dot, AnyView(FailedDotAnchor()), fourth: true)
+            _ = notebook.updateContinuousText("")
+            try await sample("blank", BuiltinCatalog.memo, AnyView(QuickNotesCard(notebook: notebook)), fourth: true)
+            for suffix in ["-paper", "-editor"] {
+                try await sample("blank" + suffix, BuiltinCatalog.memo, AnyView(QuickNotesCard(notebook: notebook)), fourth: true)
+                #if canImport(NearpaneTray)
+                try await sample("tray" + suffix, BuiltinCatalog.screenshots,
+                    AnyView(TraySurface(modules.tray, left: false, settings: .init(), imagesOnly: true)), fourth: true)
+                #endif
+            }
+            for dark in [false, true] {
+                var appearance = PaneAppearance()
+                appearance.highContrast = true
+                appearance.opaque = true
+                appearance.mode = dark ? .dark : .light
+                let grid = WorkbenchButtonGrid(count: 4, horizontal: false, thickness: 240, captureIndex: 1)
+                #if canImport(NearpaneTray)
+                let modes = TrayCaptureModeBoard(module: modules.tray, grid: grid)
+                    .controls(selected: .region)
+                    .frame(width: grid.width, height: grid.height)
+                    .background { SurfaceGlass(role: .controls) }
+                    .paneAppearance(appearance)
+                    .padding(14)
+                let (test, _) = try await mounted(modes, size: CGSize(width: 268, height: 96), dark: dark)
+                defer { test.close() }
+                let file = URL(fileURLWithPath: directory).appendingPathComponent(dark ? "strong-dark.png" : "strong-light.png")
+                try await composite(test, to: file)
+                #endif
+            }
+            _ = notebook.updateContinuousText("整理笔记\n\n核对图表和参考文献。")
+            #if canImport(NearpaneTray)
+            let image = try #require(modules.tray.visibleIDs.first)
+            let session = modules.tray.archiveSession
+            modules.tray.reportDragPreparationIssue("无法读取原图，请重试。", assetID: image, session: session)
+            try #require(modules.tray.boardFeedback != nil)
+            try await sample("tray-error", BuiltinCatalog.screenshots,
+                AnyView(TraySurface(modules.tray, left: false, settings: .init(), imagesOnly: true)))
+            modules.tray.reportDragPreparationIssue(nil, assetID: image, session: session)
+            #endif
+            let selection = modules.domainSelection
+            selection.selectManually(BuiltinCatalog.memo, favoriteIDs: Set(ids))
+            let surface = EdgeSurfaceView(host: host, modules: modules)
+                .frame(width: 240, height: 220).padding(14)
+            let (test, _) = try await mounted(surface, size: CGSize(width: 268, height: 248), animate: true)
+            defer { test.close() }
+            let folder = URL(fileURLWithPath: directory)
+            try await composite(test, to: folder.appendingPathComponent("switch.png")) {
+                selection.selectManually(BuiltinCatalog.tasks, favoriteIDs: Set(ids))
+            }
+            #expect(selection.activeModuleID == BuiltinCatalog.tasks)
+        }
         host.stop()
         await modules.finishStopping(restoreWindows: false)
+    }
+
+    private struct FailedDotAnchor: NSViewRepresentable {
+        func makeNSView(context: Context) -> DotBoardAnchorView {
+            let view = DotBoardAnchorView(frame: .zero)
+            view.failed()
+            return view
+        }
+        func updateNSView(_ view: DotBoardAnchorView, context: Context) {}
     }
 }
