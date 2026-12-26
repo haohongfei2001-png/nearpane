@@ -20,8 +20,17 @@ import ApplicationServices
     private var preparing: [pid_t: UUID] = [:]
     private var desired = Set<pid_t>()
     private var notices: [NSObjectProtocol] = []
-    private var mouseUp: Any?
+    private var mouseMonitor: Any?
     var changed: (() -> Void)?
+    var dividerDrag: ((CGPoint, CGPoint) -> Void)?
+    private var press: CGPoint?
+    var tracksDividers = false {
+        didSet {
+            guard oldValue != tracksDividers else { return }
+            press = nil
+            if mouseMonitor != nil { installMouseMonitor() }
+        }
+    }
 
     isolated deinit { stop() }
 
@@ -34,21 +43,40 @@ import ApplicationServices
         guard notices.isEmpty else { return }
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
                      NSWorkspace.didActivateApplicationNotification, NSWorkspace.didUnhideApplicationNotification,
+                     NSWorkspace.didHideApplicationNotification,
                      NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didWakeNotification] {
             notices.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) {
                 [weak self] _ in MainActor.assumeIsolated { self?.changed?() }
             })
         }
-        mouseUp = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
-            MainActor.assumeIsolated { self?.changed?() }
+        installMouseMonitor()
+    }
+
+    private func installMouseMonitor() {
+        if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
+        let mask: NSEvent.EventTypeMask = tracksDividers ? [.leftMouseDown, .leftMouseUp] : .leftMouseUp
+        mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] event in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if event.type == .leftMouseDown {
+                    self.press = self.tracksDividers ? event.cgEvent?.location : nil
+                    return
+                }
+                if self.tracksDividers, let press = self.press, let end = event.cgEvent?.location, press != end {
+                    self.dividerDrag?(press, end)
+                }
+                self.press = nil
+                self.changed?()
+            }
         }
     }
 
     func stop() {
         for notice in notices { NSWorkspace.shared.notificationCenter.removeObserver(notice) }
         notices.removeAll()
-        if let mouseUp { NSEvent.removeMonitor(mouseUp) }
-        mouseUp = nil; desired.removeAll(); preparing.removeAll()
+        if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
+        press = nil
+        mouseMonitor = nil; desired.removeAll(); preparing.removeAll()
         for pid in Array(registrations.keys) { detach(pid) }
     }
 

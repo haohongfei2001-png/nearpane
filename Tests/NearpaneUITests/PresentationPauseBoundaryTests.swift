@@ -40,7 +40,7 @@ private actor PauseWorker: PublicBoundaryWorking {
     private(set) var history = [Bool]()
     func tick(processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation],
               visibleAreas: [SurfaceRect], enabled: Bool, preferenceRevision: UInt64,
-              trusted: Bool) -> PublicBoundaryReport {
+              trusted: Bool, management: SpaceManagementInput?) -> PublicBoundaryReport {
         history.append(enabled)
         return .init(managed: 0, message: "")
     }

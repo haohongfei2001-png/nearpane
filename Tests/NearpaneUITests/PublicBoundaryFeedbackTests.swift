@@ -135,7 +135,7 @@ private actor FeedbackWorker: PublicBoundaryWorking {
     func beforeNextReply(_ operation: @escaping @Sendable () async -> Void) { beforeReply = operation }
 
     func tick(processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation], visibleAreas: [SurfaceRect],
-              enabled: Bool, preferenceRevision: UInt64, trusted: Bool) async -> PublicBoundaryReport {
+              enabled: Bool, preferenceRevision: UInt64, trusted: Bool, management: SpaceManagementInput?) async -> PublicBoundaryReport {
         let report = PublicBoundaryReport(managed: managed,
               message: unavailable == nil ? "正在移动窗口。" : unavailable == 0 ? "窗口已避让。" : "此窗口的最小尺寸无法容纳在当前工作区域。",
               unavailable: unavailable, thicknessConstraints: thicknessConstraints)

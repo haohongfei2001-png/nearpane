@@ -33,6 +33,7 @@ import Testing
             BuiltinCatalog.screenshots: { tray },
             BuiltinCatalog.memo: { notebook },
             BuiltinCatalog.voice: { unreleasedFactories += 1; return unreleased },
+            BuiltinCatalog.spaceManagement: { unreleasedFactories += 1; return unreleased },
             BuiltinCatalog.desktop: { unreleasedFactories += 1; return unreleased }
         ], publicRelease: true, moduleMayStart: { id in
             installationChecks.append(id)
@@ -42,7 +43,8 @@ import Testing
         #expect(Set(host.registry.manifests.map(\.id)) == PublicReleasePreset.hostModuleIDs)
         #expect(PublicReleasePreset.moduleIDs == Set([BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]))
         #expect(music.starts == 1 && tray.starts == 0 && notebook.starts == 1 && unreleasedFactories == 0)
-        #expect(store.value.modules.map(\.id) == [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.lyrics, BuiltinCatalog.tasks, BuiltinCatalog.voice])
+        #expect(store.value.modules.map(\.id) == [BuiltinCatalog.screenshots, BuiltinCatalog.memo, BuiltinCatalog.lyrics,
+                                                    BuiltinCatalog.tasks, BuiltinCatalog.voice, BuiltinCatalog.spaceManagement])
         #expect(DualSurfacePolicy.enabled(host.registry.preferences).map(\.id) == [BuiltinCatalog.memo, BuiltinCatalog.lyrics])
         #expect(installationChecks == [BuiltinCatalog.lyrics])
         #expect(await host.setFavorite(BuiltinCatalog.lyrics, true) == false)

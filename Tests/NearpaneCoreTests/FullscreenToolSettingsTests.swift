@@ -98,6 +98,17 @@ struct FullscreenToolSettingsTests {
         #expect(frames.allSatisfy { $0.width == layout.width })
     }
 
+    @Test func automaticWindowLayoutNeverOccupiesAFullscreenSlot() throws {
+        for dual in [false, true] {
+            let id = BuiltinCatalog.spaceManagement
+            #expect(FullscreenWorkspaceLayout(on: screen(0, 0), settings: .init(),
+                enabledModuleIDs: [id], usesDualSurface: dual) == nil)
+            let layout = try #require(FullscreenWorkspaceLayout(on: screen(0, 0), settings: .init(),
+                enabledModuleIDs: [id, BuiltinCatalog.memo], usesDualSurface: dual))
+            #expect(layout.visibleModuleIDs == [BuiltinCatalog.memo])
+        }
+    }
+
     @Test func inactiveLyricsAndSpacesAloneDoNotCreateAnEmptyFullscreenEntry() throws {
         #expect(FullscreenWorkspaceLayout(on: screen(0, 0), settings: .init(),
             enabledModuleIDs: [BuiltinCatalog.desktop, BuiltinCatalog.lyrics], lyricsHeight: 0) == nil)

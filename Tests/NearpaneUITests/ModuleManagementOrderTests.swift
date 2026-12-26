@@ -10,7 +10,8 @@ import NearpaneCore
     }
 
     @Test func buttonCardsRemainInOrderAfterDisableRemovalReinstallAndReenable() {
-        let ids = [BuiltinCatalog.memo, BuiltinCatalog.lyrics, BuiltinCatalog.screenshots, BuiltinCatalog.tasks, BuiltinCatalog.voice]
+        let ids = [BuiltinCatalog.memo, BuiltinCatalog.lyrics, BuiltinCatalog.screenshots,
+                   BuiltinCatalog.tasks, BuiltinCatalog.voice, BuiltinCatalog.spaceManagement]
         let manifests = BuiltinCatalog.manifests.filter { ids.contains($0.id) }
         for flags in 0..<(1 << ids.count) {
             let preferences = ids.enumerated().map { index, id in
@@ -24,7 +25,7 @@ import NearpaneCore
                 #expect(available == ids.filter { missing.contains($0) })
                 #expect(inactive == preferences.filter { !$0.enabled && !missing.contains($0.id) }.map(\.id))
                 #expect(page.buttons == preferences.filter {
-                    $0.enabled && !missing.contains($0.id) && $0.id != BuiltinCatalog.lyrics
+                    $0.enabled && !missing.contains($0.id) && $0.id != BuiltinCatalog.lyrics && $0.id != BuiltinCatalog.spaceManagement
                 }.map(\.id))
                 #expect(active.prefix(page.buttons.count).elementsEqual(page.buttons))
                 #expect((available + active + inactive).sorted() == ids.sorted())

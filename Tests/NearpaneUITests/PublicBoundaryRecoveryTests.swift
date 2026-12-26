@@ -685,7 +685,7 @@ private actor CountingBoundaryWorker: PublicBoundaryWorking {
     func suspendNext() { suspend = true }
     func release() { wait?.resume(); wait = nil }
     func tick(processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation], visibleAreas: [SurfaceRect],
-              enabled: Bool, preferenceRevision: UInt64, trusted: Bool) async -> PublicBoundaryReport {
+              enabled: Bool, preferenceRevision: UInt64, trusted: Bool, management: SpaceManagementInput?) async -> PublicBoundaryReport {
         count += 1
         if suspend { suspend = false; await withCheckedContinuation { wait = $0 } }
         return .init(managed: 2, message: "late", unavailable: 1)
@@ -707,7 +707,7 @@ private actor PermissionFenceBoundaryWorker: PublicBoundaryWorking {
     func suspendNext() { suspend = true }
     func release() { wait?.resume(); wait = nil }
     func tick(processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation], visibleAreas: [SurfaceRect],
-              enabled: Bool, preferenceRevision: UInt64, trusted: Bool) async -> PublicBoundaryReport {
+              enabled: Bool, preferenceRevision: UInt64, trusted: Bool, management: SpaceManagementInput?) async -> PublicBoundaryReport {
         count += 1; latestRevision = preferenceRevision
         let report = next
         if suspend { suspend = false; await withCheckedContinuation { wait = $0 } }

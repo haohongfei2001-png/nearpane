@@ -7,6 +7,19 @@ import NearpaneTray
 import AppKit
 #endif
 
+/// The registry owns the saved choice. The boundary worker remains the sole
+/// window writer, including when the user returns to basic avoidance.
+@MainActor private final class SpaceManagementModule: HostModule {
+    let boundary: PublicBoundaryAvoidance
+    init(_ boundary: PublicBoundaryAvoidance) { self.boundary = boundary }
+    func start() { boundary.setSpaceManagementEnabled(true) }
+    func stop() { boundary.setSpaceManagementEnabled(false) }
+    func suspend() { stop() }
+    func resume() { start() }
+    func perform(_ action: ModuleAction) throws { throw RegistryError.unsupportedAction }
+    func snapshot() -> ModuleProjection { .init(message: "") }
+}
+
 /// One object per domain, shared by the registry and the surface. Content never enters the Host bus.
 @MainActor
 public final class EmbeddedModules {
@@ -294,7 +307,11 @@ public final class EmbeddedModules {
         let fullscreenEnabled = !management && SystemScreens.geometry().contains {
             host.panelPresentationSettings(on: $0.id).fullscreenTools.enabled
         }
-        if management || boundary?.enabled == true || fullscreenEnabled {
+        if boundary?.spaceManagementEnabled == true {
+            requirements.append(.init(.accessibility, title: "辅助功能",
+                purpose: "让窗口避开侧栏、自动分屏，并识别全屏时的工具栏位置。",
+                modules: [BuiltinCatalog.spaceManagement], guidanceTitle: "允许 Nearpane 排列窗口"))
+        } else if management || boundary?.enabled == true || fullscreenEnabled {
             requirements.append(.init(.accessibility, title: "辅助功能",
                 purpose: "让普通窗口避开侧栏，并识别全屏时的工具栏位置。",
                 guidanceTitle: boundary?.enabled == true ? "让其他窗口为侧栏留出空间" : "全屏时在屏幕边缘显示工具"))
@@ -445,6 +462,9 @@ public final class EmbeddedModules {
             BuiltinCatalog.memo: { NotebookModule() },
             BuiltinCatalog.tasks: { NotebookModule() }
         ]
+        if let boundary {
+            result[BuiltinCatalog.spaceManagement] = { SpaceManagementModule(boundary) }
+        }
         #if canImport(NearpaneVoice)
         result[BuiltinCatalog.screenshots] = { [tray] in tray }
         result[BuiltinCatalog.voice] = { [voice] in voice }

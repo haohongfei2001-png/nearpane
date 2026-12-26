@@ -502,7 +502,10 @@ public struct SettingsView: View {
         case .screenshotArchive: return hasDomains && moduleArchiveAvailable(BuiltinCatalog.screenshots)
         case .memoArchive, .wordArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.memo)
         case .tasksArchive: return domains != nil && moduleArchiveAvailable(BuiltinCatalog.tasks)
-        case .module: return navigation.moduleID.map { id in host.registry.manifests.contains { $0.id == id } } ?? false
+        case .module:
+            return navigation.moduleID.map { id in
+                host.registry.manifests.contains { $0.id == id && $0.capabilities.settings }
+            } ?? false
         case .windowManagement, .windowRules, .desktop: return moduleEnabled(BuiltinCatalog.desktop)
         case .lyrics, .lyricReader:
             #if canImport(NearpaneLyricsModule)
@@ -578,7 +581,7 @@ public struct SettingsView: View {
         case .modules: ModuleManagementView(host: host, modules: domains, switches: moduleSwitches,
             open: { navigation.showModuleContent($0) }, canOpen: { id in
                 let page = SettingsNavigation.contentPage(for: id)
-                return page == .module ? host.registry.manifests.contains { $0.id == id } : isAvailable(page)
+                return page == .module ? host.registry.manifests.contains { $0.id == id && $0.capabilities.settings } : isAvailable(page)
             }, initialModuleID: navigation.workspaceModuleID, prepareVoice: { navigation.showModule(BuiltinCatalog.voice) })
         case .module: genericModule
         case .lyrics, .lyricReader:

@@ -120,8 +120,8 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
         if usesDualSurface {
             var seen = Set<String>()
             let enabled = enabledModuleIDs.filter {
-                $0 != BuiltinCatalog.desktop && $0 != BuiltinCatalog.lyrics && $0 != BuiltinCatalog.files &&
-                    seen.insert($0).inserted
+                DualSurfacePolicy.allows($0, content: .toolsOnly, fullscreen: true) &&
+                    DualSurfacePolicy.hasButton($0) && seen.insert($0).inserted
             }
             let selected = activeModuleID.flatMap { enabled.contains($0) ? $0 : nil }
             let playing = selected == nil && !buttonBoardExpanded && lyricsHeight.isFinite && lyricsHeight > 0
@@ -145,7 +145,7 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
             self.baseHeight = layout.baseHeight + Self.headerHeight
             self.content = layout.content
         } else {
-            let order = enabledModuleIDs.filter { $0 != BuiltinCatalog.desktop && $0 != BuiltinCatalog.files }
+            let order = enabledModuleIDs.filter { DualSurfacePolicy.allows($0, content: .toolsOnly, fullscreen: true) }
             func compose(_ length: Double) -> SurfaceLayout {
                 LayoutComposer.compose(width: horizontal ? length : thickness, height: horizontal ? thickness : length,
                     pinnedCount: pinnedCount, expanded: expandedSample, settings: settings, content: .toolsOnly,

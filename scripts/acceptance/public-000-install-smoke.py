@@ -34,6 +34,7 @@ NOTEBOOK = "com.holdsnow.nearpane.memo"
 FILES = "com.holdsnow.nearpane.files"
 TASKS = "com.holdsnow.nearpane.tasks"
 VOICE = "com.holdsnow.nearpane.saytile"
+SPACE_MANAGEMENT = "com.holdsnow.nearpane.space-management"
 SCRIPTS = Path(__file__).resolve().parent
 RELEASE_IDENTITY = plistlib.loads((SCRIPTS.parents[1] / "Resources/Info.plist").read_bytes())
 VERSION = RELEASE_IDENTITY["CFBundleShortVersionString"]
@@ -85,13 +86,15 @@ def validate_app_identity(info, source):
             "App source/preset differs from the expected candidate")
 
 
-def validate_fresh_module_choices(modules, build=BUILD):
+def validate_fresh_module_choices(modules, build=BUILD, version=VERSION):
     # Use the running app's preset, including when the smoke starts on a predecessor.
     expected = {LYRICS, RIFTLET, NOTEBOOK, TASKS}
     if int(build) < 140:
         expected.add(FILES)
     if int(build) >= 141:
         expected.add(VOICE)
+    if tuple(map(int, version.split("."))) >= (0, 0, 22):
+        expected.add(SPACE_MANAGEMENT)
     require(all(type(entry.get("enabled")) is bool for entry in modules), "Invalid module enablement")
     require(len(modules) == len(expected) and {entry["id"] for entry in modules} == expected,
             "Unexpected first-run module choices")
@@ -300,7 +303,7 @@ class Smoke:
         require((generation / "profile.version").read_bytes() == b"Nearpane P5.3\n", "Unexpected profile marker")
         config = self.read_json(generation / "Nearpane/host-configuration.json")
         modules = sorted(config["modules"], key=lambda value: value["id"])
-        validate_fresh_module_choices(modules, self.build)
+        validate_fresh_module_choices(modules, self.build, self.version)
         installed = generation / "Nearpane/Modules/Installed"
         require({path.name for path in installed.iterdir()} == {LYRICS}, "Unexpected first-run installed modules")
         receipt = self.read_json(installed / LYRICS / "install-receipt.json")

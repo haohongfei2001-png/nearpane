@@ -111,6 +111,10 @@ public final class HostSession {
             catalog.first { $0.id == id }
         } : catalog
         for manifest in manifests {
+            // Automatic layout belongs to the Stable host's boundary worker.
+            // Never install a sample or a second window writer in a Spaces session.
+            guard manifest.id != BuiltinCatalog.spaceManagement ||
+                (publicRelease && coreFactories[manifest.id] != nil) else { continue }
             // The optional lyrics module is never represented by synthetic content.
             guard manifest.id != BuiltinCatalog.lyrics || coreFactories[manifest.id] != nil else { continue }
             if publicRelease && manifest.id == BuiltinCatalog.voice && coreFactories[manifest.id] == nil { continue }

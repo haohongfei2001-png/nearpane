@@ -9,7 +9,7 @@ import Observation
 /// Foundation can change a missing child's directory hint while resolving it.
 /// Compare filesystem paths, not that URL presentation detail; an actual
 /// symbolic-link redirection still changes the resolved path and is refused.
-private func isUnredirectedBoundaryPath(_ url: URL) -> Bool {
+func isUnredirectedBoundaryPath(_ url: URL) -> Bool {
     let path = url.standardizedFileURL.path
     return url.isFileURL && !path.isEmpty && path == url.resolvingSymlinksInPath().standardizedFileURL.path
 }
@@ -63,6 +63,25 @@ struct PublicBoundaryPresentation {
 @Observable @MainActor
 public final class PublicBoundaryAvoidance {
     public private(set) var enabled = true
+    public private(set) var spaceManagementEnabled = false
+    public var effectiveAvoidanceEnabled: Bool { enabled || spaceManagementEnabled }
+    @ObservationIgnored private var dividerDrag: SpaceManagementInput.Drag?
+
+    // The module registry owns the opt-in. Do not overwrite the pre-existing
+    // edge preference when a module is suspended, disabled or removed.
+    func setSpaceManagementEnabled(_ value: Bool) {
+        guard value != spaceManagementEnabled else { return }
+        spaceManagementEnabled = value
+        if !finishing { refreshMode() }
+    }
+
+    func recordDividerDrag(from: CGPoint, to: CGPoint) {
+        guard spaceManagementEnabled, shouldAdjust, observedTrust == true else { return }
+        dividerDrag = .init(from: from, to: to, uptime: ProcessInfo.processInfo.systemUptime)
+        if refreshInProgress { worker.setPreference(enabled: false, revision: preferenceRevision) }
+        scheduleRefresh()
+    }
+
     public private(set) var needsPermission = false
     public private(set) var status = "为侧栏留出桌面边缘；可在这里关闭。"
     public private(set) var managedCount = 0
@@ -110,7 +129,7 @@ public final class PublicBoundaryAvoidance {
 
     init(support: URL, worker: (any PublicBoundaryWorking)?) {
         directory = support.appendingPathComponent("PublicBoundary", isDirectory: true)
-        self.worker = worker ?? PublicBoundaryWorker()
+        self.worker = worker ?? PublicBoundaryWorker(directory: directory)
         let file = directory.appendingPathComponent("preferences.json")
         do {
             if let data = try Self.readPreference(file, limit: 4096) {
@@ -153,7 +172,7 @@ public final class PublicBoundaryAvoidance {
 
     @ObservationIgnored private var damagedPreference: Data?
 
-    private static func readPreference(_ file: URL, limit: Int) throws -> Data? {
+    nonisolated static func readPreference(_ file: URL, limit: Int) throws -> Data? {
         var expected = stat()
         guard lstat(file.path, &expected) == 0 else {
             guard errno == ENOENT else { throw CocoaError(.fileReadNoPermission) }
@@ -213,6 +232,7 @@ public final class PublicBoundaryAvoidance {
         self.host = host
         guard timer == nil, shouldAdjust else { return }
         observation.changed = { [weak self] in self?.scheduleRefresh() }
+        observation.dividerDrag = { [weak self] from, to in self?.recordDividerDrag(from: from, to: to) }
         timer = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self, !self.finishing else { return }
@@ -237,6 +257,8 @@ public final class PublicBoundaryAvoidance {
         // A changed mode must obtain a fresh live permission read before
         // another external AX adjustment can start.
         observedTrust = nil
+        dividerDrag = nil
+        observation.tracksDividers = spaceManagementEnabled && shouldAdjust
         worker.setPreference(enabled: false, revision: preferenceRevision)
         if shouldAdjust {
             if let host { start(host: host) }
@@ -250,14 +272,14 @@ public final class PublicBoundaryAvoidance {
             managedCount = 0
             needsPermission = false
             adjustmentIssue = nil
-            status = userPaused && enabled ? "窗口避让已暂停。" : "窗口避让已停止。"
+            status = userPaused && effectiveAvoidanceEnabled ? "窗口避让已暂停。" : "窗口避让已停止。"
         }
     }
 
     /// Explicit, session-only "暂停侧栏与避让". Ordinary concealment (including
     /// presentations) must never release a reserved strip or rewrite preferences.
     private(set) var userPaused = false
-    private var shouldAdjust: Bool { enabled && !finishing && !userPaused }
+    private var shouldAdjust: Bool { effectiveAvoidanceEnabled && !finishing && !userPaused }
     func setUserPaused(_ paused: Bool) {
         guard userPaused != paused else { return }
         userPaused = paused
@@ -305,6 +327,7 @@ public final class PublicBoundaryAvoidance {
         }
         needsPermission = !trusted
         if !trusted {
+            dividerDrag = nil
             observation.update(processes: [], trusted: false)
             managedCount = 0
             adjustmentIssue = nil
@@ -390,7 +413,7 @@ public final class PublicBoundaryAvoidance {
 
     private func refresh() async {
         guard shouldAdjust, let host else { return }
-        if let preferenceIssue { status = preferenceIssue; return }
+        if let preferenceIssue, !spaceManagementEnabled { status = preferenceIssue; return }
         if refreshInProgress { refreshRequested = true; return }
         refreshInProgress = true
         defer { refreshInProgress = false }
@@ -422,8 +445,14 @@ public final class PublicBoundaryAvoidance {
         guard trusted else { return }
         let revision = preferenceRevision
         worker.setPreference(enabled: shouldAdjust, revision: revision)
+        // A compositor transition may make the first post-drag scan unusable.
+        // Keep the event briefly. Each display session can consume it only once.
+        if let drag = dividerDrag, ProcessInfo.processInfo.systemUptime - drag.uptime >= SpaceManagementInput.Drag.lifetime {
+            dividerDrag = nil
+        }
+        let input = spaceManagementEnabled ? SpaceManagementInput(drag: dividerDrag) : nil
         let report = await worker.tick(processes: processes, reservations: reservations, visibleAreas: visibleAreas,
-            enabled: shouldAdjust, preferenceRevision: revision, trusted: trusted)
+            enabled: shouldAdjust, preferenceRevision: revision, trusted: trusted, management: input)
         guard shouldAdjust, observedTrust == true, preferenceRevision == revision,
               observedReservations == reservations, observedVisibleAreas == visibleAreas else { return }
         apply(report)
@@ -482,7 +511,7 @@ protocol PublicBoundaryWorking: Sendable {
     nonisolated func setPreference(enabled: Bool, revision: UInt64)
     func retryAdjustments() async
     func tick(processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation], visibleAreas: [SurfaceRect],
-              enabled: Bool, preferenceRevision: UInt64, trusted: Bool) async -> PublicBoundaryReport
+              enabled: Bool, preferenceRevision: UInt64, trusted: Bool, management: SpaceManagementInput?) async -> PublicBoundaryReport
 }
 
 extension PublicBoundaryWorking {
@@ -582,6 +611,15 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         let presented: Bool
         var id: String { "\(pid):\(launch):\(number)" }
     }
+    private var sessions = [String: SpaceManagementSession]()
+    private var fixedWindows = Set<String>()
+    private var ratios: SpaceManagementRatios
+    private var ratioIssue: String?
+
+    init(directory: URL) {
+        ratios = SpaceManagementRatios(directory: directory)
+    }
+
     private var lastReservations: [PublicBoundaryReservation] = []
     private var issue: String?
     private var unmatchedVisibleFrames: [SurfaceRect] = []
@@ -604,11 +642,15 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
 
     func retryAdjustments() {
         refusedAdjustments.removeAll()
+        sessions.removeAll()
+        fixedWindows.removeAll()
+        ratioIssue = nil
+        ratios.reload()
         for key in Array(windowDemands.keys) { windowDemands[key]?.demand.retry() }
     }
 
     func tick(processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation], visibleAreas: [SurfaceRect],
-              enabled: Bool, preferenceRevision: UInt64, trusted: Bool) -> PublicBoundaryReport {
+              enabled: Bool, preferenceRevision: UInt64, trusted: Bool, management: SpaceManagementInput?) -> PublicBoundaryReport {
         needsFollowup = false
         guard enabled, preference.permits(preferenceRevision), !Task.isCancelled else {
             return report("窗口避让已停止。")
@@ -617,9 +659,13 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             refusedAdjustments.removeAll()
             windowDemands.removeAll()
             lastReservations.removeAll()
+            sessions.removeAll()
+            fixedWindows.removeAll()
             currentPreferenceRevision = preferenceRevision
         }
         guard !reservations.isEmpty else {
+            sessions.removeAll()
+            fixedWindows.removeAll()
             windowDemands.removeAll()
             return report("当前没有需要避让的桌面边缘。", unavailable: 0, thicknessConstraints: [])
         }
@@ -634,7 +680,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         desktopReading = nil
         guard ordinaryDesktop() else { return report(desktopPauseMessage()) }
         let previousDemands = windowDemands
-        let windows = snapshot(processes, reservations: reservations)
+        let windows = snapshot(processes, reservations: reservations, includePairs: management != nil)
         guard ordinaryDesktop() else {
             windowDemands = previousDemands
             return report(desktopPauseMessage())
@@ -649,7 +695,12 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             (try? PublicBoundaryPolicy.correction($0, reservations: reservations)) != nil
         }.count
         if unavailable > 0 { issue = "部分窗口的系统信息不足，暂时无法确认其普通窗口身份。" }
+        let split = management.map {
+            splitWindows(windows, reservations: reservations, visibleAreas: visibleAreas, input: $0)
+        }
+        adjusted += split?.adjusted ?? 0
         for window in windows {
+            guard split?.handled.contains(window.id) != true else { continue }
             guard !Task.isCancelled, preference.permits(preferenceRevision) else { break }
             guard window.presented, ordinary(window.element) else { continue }
             let declaredMinimum = minimum(window.element)
@@ -687,6 +738,9 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             && !PanelResizePointer.otherDrag && preference.permits(currentPreferenceRevision)
             ? thicknessConstraints(for: reservations, visibleAreas: visibleAreas) : nil
         if constraints == nil { windowDemands = previousDemands }
+        if unavailable == 0, let split, let problem = split.issue ?? ratioIssue {
+            return report(problem, managed: adjusted, unavailable: 1, thicknessConstraints: constraints)
+        }
         return report(unavailable > 0 ? "有 \(unavailable) 扇窗口未完成避让：\(issue ?? "应用未接受尺寸调整")" :
             "窗口避让已开启，本次调整 \(adjusted) 扇普通窗口。原生全屏不预留边缘。", managed: adjusted, unavailable: unavailable,
             thicknessConstraints: constraints)
@@ -734,14 +788,14 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             : "暂时无法确认系统窗口状态，已暂缓避让。"
     }
 
-    private func adjust(_ window: Window, to target: SurfaceRect) throws -> Bool {
+    private func adjust(_ window: Window, to target: SurfaceRect, heldLease: OrdinaryFileLease? = nil) throws -> Bool {
         guard preference.permits(currentPreferenceRevision), !Task.isCancelled else { return false }
         try verifyProcess(window.pid, launch: window.launch, bundle: window.bundle)
         guard ordinaryDesktop(), !PanelResizePointer.otherDrag,
               let current = frame(window.element), PublicBoundaryPolicy.close(current, window.frame),
               ordinary(window.element), liveSurfaceMatches(window) else { throw CocoaError(.featureUnsupported) }
         // Scope ownership to this live correction, not the window's lifetime.
-        let lease = try OrdinaryFileLease.forWindow(NativeSpaceWindow(pid: window.pid, birth: window.launch, number: window.number))
+        let lease = try heldLease ?? OrdinaryFileLease.forWindow(NativeSpaceWindow(pid: window.pid, birth: window.launch, number: window.number))
         defer { withExtendedLifetime(lease) {} }
         let phases = PublicBoundaryRecord(pid: window.pid, launch: window.launch, window: window.number,
             bundle: window.bundle, original: current, applied: target,
@@ -790,7 +844,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         return surface.presentsWindow(at: window.frame)
     }
 
-    private func snapshot(_ processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation]) -> [Window] {
+    private func snapshot(_ processes: [PublicBoundaryProcess], reservations: [PublicBoundaryReservation], includePairs: Bool) -> [Window] {
         spaceSnapshotComplete = false
         unmatchedVisibleFrames = []
         guard let raw = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] else { return [] }
@@ -820,7 +874,10 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             let owned = byOwner[process.pid] ?? []
             guard PublicBoundarySurface.needsInventory(owned, adjusting: !reservations.isEmpty,
                 recovering: false) else { continue }
-            guard let birth = try? OrdinaryProcessImage.read(process.pid).launch else { continue }
+            guard let birth = try? OrdinaryProcessImage.read(process.pid).launch else {
+                if includePairs { unmatchedVisibleFrames += owned.filter(\.onScreen).map(\.frame) }
+                continue
+            }
             windowDemands = windowDemands.filter { $0.value.pid != process.pid || $0.value.launch == birth }
             let app = AXUIElementCreateApplication(process.pid)
             AXUIElementSetMessagingTimeout(app, 0.15)
@@ -845,14 +902,17 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 guard candidates.count == 1, let candidate = candidates.first else { continue }
                 let matchedID = "\(process.pid):\(birth):\(candidate.number)"
                 if index >= 128, windowDemands[matchedID] == nil { continue }
-                guard candidate.needsDetails(axFrame: rectangle, reservations: reservations,
+                guard (includePairs && candidate.onScreen && reservations.contains(where: { $0.ownsCenter(of: rectangle) }))
+                        || candidate.needsDetails(axFrame: rectangle, reservations: reservations,
                     recovering: windowDemands[matchedID] != nil) else {
                     used.insert(candidate.number)
                     continue
                 }
                 let fullscreen = (attribute(element, "AXFullScreen") as? Bool) == true
                 if fullscreen { windowDemands[matchedID] = nil }
-                if attribute(element, kAXSubroleAttribute) as? String != kAXStandardWindowSubrole || fullscreen {
+                let subrole = attribute(element, kAXSubroleAttribute) as? String
+                if includePairs && subrole == nil && !fullscreen { continue }
+                if subrole != kAXStandardWindowSubrole || fullscreen {
                     used.insert(candidate.number); continue
                 }
                 guard ordinary(element), used.insert(candidate.number).inserted else { continue }
@@ -950,5 +1010,162 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         guard ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
         guard let afterSize = frame(element) else { throw WindowWriteError.inaccessible }
         if afterSize.x != rect.x || afterSize.y != rect.y { try position(rect) }
+    }
+}
+
+private extension PublicBoundaryReservation {
+    func ownsCenter(of frame: SurfaceRect) -> Bool {
+        let x = frame.x + frame.width / 2, y = frame.y + frame.height / 2
+        return x >= screen.x && x < screen.geometry.maxX && y >= screen.y && y < screen.geometry.maxY
+    }
+}
+
+// Space management is a mode of the existing single AX writer. It has no
+// focus, ordering, hiding, desktop-switching or window-creation operations.
+private extension PublicBoundaryWorker {
+    struct SplitResult {
+        var handled = Set<String>()
+        var adjusted = 0
+        var issue: String?
+    }
+
+    private func splitWindows(_ windows: [Window], reservations: [PublicBoundaryReservation],
+                      visibleAreas: [SurfaceRect], input: SpaceManagementInput) -> SplitResult {
+        var result = SplitResult()
+        guard spaceSnapshotComplete else { return result }
+        sessions = sessions.filter { id, _ in reservations.contains { $0.displayID == id } }
+        fixedWindows.formIntersection(windows.map(\.id))
+        for reservation in reservations {
+            guard preference.permits(currentPreferenceRevision), !Task.isCancelled else { break }
+            let id = reservation.displayID
+            let group = windows.filter { reservation.ownsCenter(of: $0.frame) }
+            // Do not tile a guessed pair through an unreadable third window,
+            // a stale compositor frame or a window spanning two displays.
+            guard !unmatchedVisibleFrames.contains(where: { reservation.ownsCenter(of: $0) }),
+                  group.allSatisfy({ window in
+                      window.presented && !visibleAreas.contains { area in
+                          area != reservation.usable && area.geometry.intersection(window.frame.geometry) != nil
+                      }
+                  }) else {
+                if input.drag != nil { needsFollowup = true }
+                continue
+            }
+
+            let members = group.map { window -> SpaceManagementMember in
+                let size: SpaceManagementLayout.Size
+                if group.count == 2 {
+                    var writable = DarwinBoolean(false)
+                    let resizable = AXUIElementIsAttributeSettable(window.element, kAXSizeAttribute as CFString,
+                        &writable) == .success && writable.boolValue && !fixedWindows.contains(window.id)
+                    var demand = windowDemands[window.id]?.demand ?? .init(frame: window.frame)
+                    demand.observe(frame: window.frame, declared: resizable ? minimum(window.element) : window.frame)
+                    rememberDemand(demand, window: window)
+                    size = resizable ? .flexible(minimum: demand.minimum) : .fixed(window.frame)
+                } else {
+                    // Keep arrival order without querying sizing capabilities.
+                    size = .fixed(window.frame)
+                }
+                return .init(id: window.id, bundle: window.bundle, number: window.number, frame: window.frame, size: size)
+            }
+            var session = sessions[id] ?? SpaceManagementSession()
+            defer { sessions[id] = session }
+            let decision = session.propose(members, area: reservation.ordinary, drag: input.drag,
+                now: ProcessInfo.processInfo.systemUptime) { pair in
+                    do { return try ratios.ratio(for: pair) }
+                    catch { ratioIssue = "无法读取分屏比例。已保留原文件，暂用均分。"; return 0.5 }
+                }
+            switch decision {
+            case .edgesOnly: continue
+            case .noRoom:
+                result.issue = "两扇窗口的最小尺寸超出可用区域，已保留窗口并仅做侧栏避让。"
+            case .refused:
+                result.issue = "应用未接受分屏，已暂停该组合的调整。"
+            case .split(let plan):
+                guard let a = group.first(where: { $0.id == plan.first.id }),
+                      let b = group.first(where: { $0.id == plan.second.id }) else { continue }
+                do {
+                    let settled = try applySplit(plan, a, b, result: &result)
+                    result.handled.formUnion([a.id, b.id])
+                    guard settled, preference.permits(currentPreferenceRevision), !Task.isCancelled,
+                          let ratio = session.confirm(plan) else { continue }
+                    do { try ratios.save(ratio, for: plan.pair); ratioIssue = nil }
+                    catch { ratioIssue = "已调整窗口，但无法保存这组分屏比例。" }
+                } catch WindowWriteError.refused {
+                    // A fresh observation re-plans around the measured size.
+                    // Suppress this exact rejected request if nothing changed.
+                    session.decline(plan)
+                    needsFollowup = true
+                    result.issue = "应用限制了窗口尺寸，将按实际大小分屏。"
+                } catch {
+                    result.issue = "暂时无法确认两扇窗口的分屏位置，已保留侧栏避让。"
+                }
+            }
+        }
+        return result
+    }
+
+    private func applySplit(_ plan: SpaceManagementSession.Plan, _ a: Window, _ b: Window,
+                    result: inout SplitResult) throws -> Bool {
+        let targets = [(a, plan.layout.first), (b, plan.layout.second)]
+        let work = targets.filter { window, target in
+            !PublicBoundaryPolicy.close(window.frame, target) ||
+                plan.layout.workArea.geometry.intersection(window.frame.geometry) != window.frame.geometry
+        }
+        guard !work.isEmpty else { return true }
+        // Preflight both members before shrinking either. Hold both non-blocking
+        // leases until the last readback. Shrink before moving the shared edge.
+        guard work.allSatisfy({ settable($0.0.element, from: $0.0.frame, to: $0.1) }) else {
+            throw WindowWriteError.inaccessible
+        }
+        let leases = try targets.map { window, _ in
+            try OrdinaryFileLease.forWindow(NativeSpaceWindow(pid: window.pid, birth: window.launch, number: window.number))
+        }
+        defer { withExtendedLifetime(leases) {} }
+        let ordered = work.sorted { lhs, rhs in
+            func delta(_ entry: (Window, SurfaceRect)) -> Double {
+                entry.1.width * entry.1.height - entry.0.frame.width * entry.0.frame.height
+            }
+            return delta(lhs) < delta(rhs)
+        }
+        var expected = [a.id: a.frame, b.id: b.frame]
+        for (window, target) in ordered {
+            let peer = window.id == a.id ? b : a
+            guard let peerFrame = expected[peer.id], stillPresented(peer, at: peerFrame) else {
+                throw WindowWriteError.inaccessible
+            }
+            do {
+                guard try adjust(window, to: target, heldLease: leases[window.id == a.id ? 0 : 1]) else {
+                    return false
+                }
+                guard let actual = frame(window.element) else { throw WindowWriteError.inaccessible }
+                guard plan.layout.workArea.geometry.intersection(actual.geometry) == actual.geometry else {
+                    throw WindowWriteError.refused(actual)
+                }
+                result.adjusted += 1
+                expected[window.id] = target
+            } catch WindowWriteError.refused(let actual) {
+                var demand = windowDemands[window.id]?.demand ?? .init(frame: window.frame)
+                demand.observeRefusal(target: target, actual: actual)
+                rememberDemand(demand, window: window)
+                // Some apps expose AXSize as writable yet keep a natural size.
+                // A ceiling or a completely ignored resize needs position only.
+                if actual.width < target.width - 1 || actual.height < target.height - 1 ||
+                    (actual.width == window.frame.width && actual.height == window.frame.height &&
+                     (target.width != actual.width || target.height != actual.height)) {
+                    fixedWindows.insert(window.id)
+                }
+                throw WindowWriteError.refused(actual)
+            }
+        }
+        return stillPresented(a, at: plan.layout.first) && stillPresented(b, at: plan.layout.second)
+    }
+
+    private func stillPresented(_ window: Window, at expected: SurfaceRect) -> Bool {
+        guard preference.permits(currentPreferenceRevision), !Task.isCancelled,
+              !PanelResizePointer.otherDrag, ordinaryDesktop(), ordinary(window.element),
+              let actual = frame(window.element), PublicBoundaryPolicy.close(actual, expected),
+              let surface = liveGeometry(window.number), surface.pid == window.pid,
+              surface.presentsWindow(at: actual) else { return false }
+        return (try? OrdinaryProcessImage.read(window.pid).launch) == window.launch
     }
 }
