@@ -115,6 +115,17 @@ def acceptance_fixture(root):
         if key in release.product_review.MODES:
             cases[key].update(candidateRole="exiting", installMode=release.product_review.MODES[key])
     cases["version_delta"].update(baseline="prior release", conditions="test setup")
+    cases["design_integration"].update(baseline="prior release", designReference="accepted design", conditions="same size")
+    for key in ("NP-022-ARCHIVE-SCROLL", "NP-022-RAIL", "NP-022-SCREEN"):
+        samples = [dict(ms=i * 10, phase=phase) for i, phase in enumerate(("before", "during", "after"))]
+        for i, sample in enumerate(samples):
+            if key == "NP-022-ARCHIVE-SCROLL":
+                sample.update(scrollPt=i * 12, frameMs=8.3)
+            elif key == "NP-022-RAIL":
+                sample.update(heightPt=240, overlapPt2=0)
+            else:
+                sample.update(display="A" if i == 0 else "B", frameMs=8.3, complete=True)
+        cases[key].update(conditions="two screens, 120 Hz, test data", timeline=samples)
     evidence.write_text(json.dumps(dict(sourceRevision="a"*40, executableSHA256="b"*64, productCases=cases,
                                         checks=dict.fromkeys(release.REQUIRED_CHECKS, "PASS"))))
     entry = {"path": evidence.name, "sha256": release.sha(evidence)}
@@ -231,6 +242,36 @@ class PublicReleaseGates(unittest.TestCase):
                 self.rewrite_cases(root, receipt, change)
                 for pre in (True, False):
                     with self.assertRaises(ValueError):
+                        release.validate_acceptance(receipt, package, root, prepublish=pre)
+
+    def test_design_evidence_is_required_before_and_after_publication(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for key, change in (
+                ("design_integration", lambda item: item.pop("designReference")),
+                ("design_integration", lambda item: item.update(baseline="a"*40)),
+                ("NP-022-MODULES", lambda item: item.update(check="combined_modules")),
+                ("NP-022-VOICE-DAYS", lambda item: item.update(status="NOT_RUN")),
+                ("NP-022-WRITE-TODAY", lambda item: item.update(status="FAIL")),
+                ("NP-022-RAIL-PROOF", lambda item: item.update(observed="PASS")),
+                ("NP-022-BOARD-DRAG", lambda item: item.update(status="PARTIAL")),
+                ("NP-022-ARCHIVE-SCROLL", lambda item: item.update(conditions="")),
+                ("NP-022-ARCHIVE-SCROLL", lambda item: [s.update(scrollPt=0) for s in item["timeline"]]),
+                ("NP-022-ARCHIVE-SCROLL", lambda item: item["timeline"][1].update(frameMs=0)),
+                ("NP-022-RAIL", lambda item: item["timeline"][1].update(heightPt=182)),
+                ("NP-022-RAIL", lambda item: item["timeline"][1].update(overlapPt2=1)),
+                ("NP-022-RAIL", lambda item: item["timeline"][1].update(ms=0)),
+                ("NP-022-SCREEN", lambda item: item.pop("timeline")),
+                ("NP-022-SCREEN", lambda item: item["timeline"].pop(1)),
+                ("NP-022-SCREEN", lambda item: item["timeline"][1].update(phase="after")),
+                ("NP-022-SCREEN", lambda item: item["timeline"][1].update(complete=False)),
+                ("NP-022-SCREEN", lambda item: item["timeline"][0].update(display="B")),
+            ):
+                receipt, package = acceptance_fixture(root)
+                receipt["productReview"]["requiredCases"] = []
+                self.rewrite_cases(root, receipt, lambda cases: change(cases[key]))
+                for pre in (True, False):
+                    with self.subTest(key=key, change=change, pre=pre), self.assertRaisesRegex(ValueError, key):
                         release.validate_acceptance(receipt, package, root, prepublish=pre)
 
     def test_same_developer_reviews_once_and_legacy_failures_still_block(self):

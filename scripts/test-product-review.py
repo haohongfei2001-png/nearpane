@@ -81,9 +81,12 @@ class ProductReviewTests(unittest.TestCase):
             issues = {key: "P0"}
             receipt = review.template(issues)
             receipt.update(counterexample="counterexample", expectedChecks={key: review.UPDATE})
+            # Keep all permanent cases valid so an unrelated omission cannot mask this error.
+            evidence = {check: {"valid.json"} for check in review.SCENARIO_CHECKS.values()}
+            evidence[review.UPDATE].add("update.json")
+            cases = {case: ("valid.json", "PASS") for case in review.SCENARIO_CHECKS}
             with self.assertRaisesRegex(ValueError, key):
-                review.validate(receipt, issues, {review.UPDATE: {"update.json"}},
-                                {key: ("update.json", "PASS")})
+                review.validate(receipt, issues, evidence, {**cases, key: ("update.json", "PASS")})
 
     def test_frozen_and_new_risks_survive_deletion_and_downgrade(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -168,6 +171,28 @@ class ProductReviewTests(unittest.TestCase):
                     self.assertNotIn("退出与安装被无关任务否决", risks)
             finally:
                 os.chdir(here)
+
+    def test_design_is_permanent_and_never_deferred_even_with_an_active_p1(self):
+        design = {"design_integration", "NP-022-MODULES", "NP-022-VOICE-DAYS", "NP-022-WRITE-TODAY",
+                  "NP-022-ARCHIVE-SCROLL", "NP-022-RAIL", "NP-022-RAIL-PROOF", "NP-022-BOARD-DRAG",
+                  "NP-022-SCREEN"}
+        self.assertLessEqual(design, set(review.template({})["requiredCases"]))
+        issues = {key: "P1" for key in design if key.startswith("NP-")}
+        receipt = review.template(issues)
+        for key in design:
+            self.assertEqual(receipt["requiredCases"].count(key), 1)
+        receipt["counterexample"] = "hover a thumbnail"
+        for row in receipt["rows"]:
+            row.update(status="PASS", observation=row["scope"], evidence=["checked.json"])
+        evidence = {k: {"checked.json"} for k in review.SCENARIO_CHECKS.values()}
+        cases = {k: ("checked.json", "PASS") for k in review.SCENARIO_CHECKS}
+        self.assertEqual(review.validate(receipt, issues, evidence, cases), [])
+        for key in issues:
+            receipt["rows"].append(dict(covers=[key], status="DEFERRED", evidence=["checked.json"],
+                observation="not measured", decidedBy="owner", rationale="fixture", decisionRef="fixture"))
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, key):
+                review.validate(receipt, issues, evidence, {**cases, key: ("checked.json", "DEFERRED")})
+            receipt["rows"].pop()
 
     def test_release_requires_every_scenario_even_after_issue_archived(self):
         receipt = review.template({})
