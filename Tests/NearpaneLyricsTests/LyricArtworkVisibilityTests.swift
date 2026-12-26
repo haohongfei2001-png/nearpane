@@ -118,6 +118,11 @@ struct LyricArtworkVisibilityTests {
         await update(red, source: oldURL, selection: selection)
         let firstImage = try #require(model.artwork)
         #expect(firstImage.size.width > 0 && firstImage.size.height > 0)
+        if let path = ProcessInfo.processInfo.environment["NEARPANE_VISUAL_V24_SAMPLE_DIR"], let data = firstImage.tiffRepresentation {
+            let root = URL(fileURLWithPath: path, isDirectory: true)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            try NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:])?.write(to: root.appendingPathComponent("decoded.png"))
+        }
         model.isVisible = true
         let menu = NSMenu()
         let menuLifecycle = LyricSongMenu.Coordinator(model: model)
@@ -130,6 +135,7 @@ struct LyricArtworkVisibilityTests {
         defer { panel.orderOut(nil); panel.close() }
         let view = NSHostingView(rootView: LyricPanelView(model: model, inheritsHostAppearance: true)
             .frame(width: size.width, height: size.height)
+            .background(Color.white)
             .environment(\.colorScheme, .light)
             .transaction { $0.disablesAnimations = true })
         panel.contentView = view
@@ -222,6 +228,14 @@ struct LyricArtworkVisibilityTests {
                     let root = URL(fileURLWithPath: path, isDirectory: true)
                     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
                     try data.write(to: root.appendingPathComponent("cover-" + name + ".png"))
+                    if expired {
+                        try full.representation(using: .png, properties: [:])?.write(to: root.appendingPathComponent("full.png"))
+                        try "\(view.bounds) \(view.isFlipped) \(rect) \(region)".write(to: root.appendingPathComponent("rect.txt"), atomically: true, encoding: .utf8)
+                        if let layer = view.layer, let context = NSGraphicsContext(bitmapImageRep: full)?.cgContext {
+                            layer.render(in: context)
+                            try full.representation(using: .png, properties: [:])?.write(to: root.appendingPathComponent("layer.png"))
+                        }
+                    }
                 }
                 try #require(matches, "Expected \(tone.rawValue) for \(name), saw \(observed)")
                 return data
