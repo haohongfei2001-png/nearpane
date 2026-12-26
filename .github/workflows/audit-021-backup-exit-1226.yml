@@ -7,8 +7,8 @@ permissions:
   contents: read
 jobs:
   storage-exit:
-    runs-on: macos-26
-    timeout-minutes: 35
+    runs-on: xcode-27
+    timeout-minutes: 52
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -38,22 +38,48 @@ jobs:
             stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-
             public000-v1-${{ runner.os }}-${{ runner.arch }}-
-      - name: Check the original production paths using isolated stores
+      - name: Check the isolated debug build and package
         run: |
           set -eo pipefail
           mkdir -p build/storage-exit
-          scope='PersonalArchiveTests|ArchiveTransferIntegrityTests|QuickNotesPersistenceTests|NotebookIncrementalPersistenceTests|RecoveredWritingTests|ProfileFootprintTests|UsageMeterTests|QuickNotesShutdownTests|NotebookWritingSessionTests|ApplicationUpdatePolicyTests|ApplicationTerminationPreparationTests|UpdateRelaunchTests|EmbeddedUpdateUserDriverTests|IntegratedHostTests|ProfileLeaseTests|AsyncConfigurationSavingTests'
+          scripts/dev report || test "$?" = 1
+          scripts/dev build
+          python3 -B scripts/acceptance/development-modules.py
+          python3 -B scripts/public-release.py prepare build/stable-development/isolated/Nearpane.app build/stable-development/package --identity - > build/storage-exit/prepare.log
+          codesign --verify --deep --strict build/stable-development/package/Nearpane.app
+          cp build/stable-development/development-modules.json build/storage-exit/
+      - name: Verify immutable historical module fixtures offline using isolated profiles
+        run: |
+          set -eo pipefail
+          export NEARPANE_DEVELOPMENT_APP="$PWD/build/stable-development/package/Nearpane.app"
+          export NEARPANE_SIGNED_RIFTLET_132="$NEARPANE_DEVELOPMENT_APP/Contents/Resources/DevelopmentModules/Nearpane-0.0.12-132-riftlet.zip"
+          test -s "$NEARPANE_SIGNED_RIFTLET_132"
+          for input in 13-133-riftlet 14-134-riftlet 15-136-riftlet 18-139-riftlet 19-140-riftlet 20-141-riftlet 18-139-lyrics 19-140-lyrics; do
+            IFS=- read -r v build slug <<< "$input"
+            file="Nearpane-0.0.$input.zip"
+            curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --max-time 60 -o "$RUNNER_TEMP/$file" "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.$v-$build/$file"
+            if [ "$slug" = riftlet ]; then
+              export "NEARPANE_SIGNED_RIFTLET_$build=$RUNNER_TEMP/$file"
+            else
+              export "NEARPANE_SIGNED_LYRICS_$build=$RUNNER_TEMP/$file"
+            fi
+          done
+          scope='DevelopmentModuleTests|SignedRiftletUpgradeTests'
           scripts/dev report --filter "$scope" || test "$?" = 1
           scripts/dev test --filter "$scope"
-      - name: Check completion and retain the exact receipt
+      - name: Require all twelve previously skipped tests and retain only receipts
         if: always()
         run: |
           set -eo pipefail
-          cp .build/dev/*/report.json .build/dev/*/test.log build/storage-exit/
-          for case_name in storageDisclosureLoadsOnDemandAndKeepsTheWindowPassive longTextWritesOnlyReplacementBytesAndDrainsBeforeRelease truncatedDeltaCannotApplyItsDependentSuccessorAndOriginalBytesArePreserved portableCopiesRejectFilesSharedWithExcludedData reopeningTheSameUnmigratedBackupDoesNotImportGeneratedIDsTwice schemaTwoMigrationSortsByCreationNotEditTimeAndUsesBackupToMarkUnknownDates retainedHostCannotUndoWithdrawalOrSendAfterStop; do
+          for report in .build/dev/*/report.json; do
+            cp "$report" "build/storage-exit/$(basename "$(dirname "$report")").json"
+          done
+          cp .build/dev/*/test.log build/storage-exit/
+          for case_name in signed141CanStartOfflineOnASynthetic142CatalogueAndAChangedResourceCannot signed140MusicRemovalRemainsEffectiveAfterRestart isolatedDevelopmentModulesKeepTheirPublishedSeals interruptedRemovalOfPublishedMusicDoesNotTriggerAutomaticReinstallation; do
             grep -E "$case_name.* passed" build/storage-exit/test.log
           done
-          grep -E 'Test run with [1-9][0-9]* tests?.* passed' build/storage-exit/test.log
+          grep -E 'Test run with 12 tests in 2 suites passed' build/storage-exit/test.log
+          test "$(grep -c '^✔ Test .* passed after' build/storage-exit/test.log)" = 12
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
