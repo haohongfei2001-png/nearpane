@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: e734c640be97cc26786ae643ca3a99bf6d841cec
+          ref: 64f5c1df96f946928a8636c086126b20dd324290
           persist-credentials: false
       - name: Verify immutable source and hosted executor
         env:
@@ -20,13 +20,13 @@ jobs:
         run: |
           set -eo pipefail
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
-          test "$(git rev-parse HEAD)" = "e734c640be97cc26786ae643ca3a99bf6d841cec"
+          test "$(git rev-parse HEAD)" = "64f5c1df96f946928a8636c086126b20dd324290"
           test "$(git hash-object 'Products/LyricTile/Sources/LyricPlayback/ArtworkLoader.swift')" = "0f74fce57a6dcfa3af9b2e68012bbaa947bc00c8"
           test "$(git hash-object 'Products/LyricTile/Sources/LyricPlayback/PlaybackController.swift')" = "003d4a79f511e939d5fc36b070794b880d1d1ec3"
           test "$(git hash-object 'Products/LyricTile/Sources/LyricPlayback/PlaybackObservationContinuity.swift')" = "a0ba8748c8521255cf27619bd0fe023601ae1618"
           test "$(git hash-object 'Products/LyricTile/Sources/LyricPlayback/PlaybackTypes.swift')" = "901a8e30f93f2c7d873100ea571834ce19943e49"
           test "$(git hash-object 'Products/LyricTile/Sources/LyricUI/LyricAppModel.swift')" = "89e24fd81dde5b146dd403e90acdaf33e1574031"
-          test "$(git hash-object 'Tests/NearpaneLyricsTests/LyricArtworkVisibilityTests.swift')" = "c020ea17cc2040f12c8b11cae03a61c3e8b869f4"
+          test "$(git hash-object 'Tests/NearpaneLyricsTests/LyricArtworkVisibilityTests.swift')" = "43c32cea7568fe9ce7f71610265777cf12f434dd"
           test "$(git hash-object 'Tests/NearpaneLyricsTests/PlaybackPublicationTests.swift')" = "f6124fbc82554d13a04b42d2c78652c32b386302"
           sw_vers
           xcodebuild -version
@@ -40,7 +40,7 @@ jobs:
             .build/update-runtime
             .build/window-engine
             .build/helper-runtime
-          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-e734c640be97cc26786ae643ca3a99bf6d841cec
+          key: stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-64f5c1df96f946928a8636c086126b20dd324290
           restore-keys: |
             stable006-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-
