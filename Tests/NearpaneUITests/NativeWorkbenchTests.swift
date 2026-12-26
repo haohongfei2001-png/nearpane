@@ -442,6 +442,11 @@ struct NativeWorkbenchTests {
         let music = try #require(modules.lyrics)
         try await sample("musicboard", BuiltinCatalog.lyrics,
             AnyView(HostLyricsCard(lyrics: music)))
+        if ProcessInfo.processInfo.environment["NEARPANE_LIVE_WORKBENCH_DIR"] != nil {
+            try #require(music.showVerificationControls())
+            try await sample("music-controls", BuiltinCatalog.lyrics,
+                AnyView(HostLyricsCard(lyrics: music)))
+        }
         #endif
         nav.page = .modules
         let (darkPanel, darkView) = try await mounted(settings, size: CGSize(width: 940, height: 660), dark: true)

@@ -49,22 +49,19 @@ public enum LyricPanelLayout {
             requiredRows = max(1, CFArrayGetCount(CTFrameGetLines(frame)))
         } else { requiredRows = 1 }
         let innerHeight = max(0, height - 2 * verticalInset)
+        // Share the current line's centre across hover and rest. The 16pt
+        // secondary line is part of the resting stack only.
+        let preferred: CGFloat = hasSupplement ? -8 : 0
+        let bottom = transportHeight + progressGap + progressHeight
+        let room = max(0, innerHeight - headerHeight - bottom)
+        let controlRows = min(2, requiredRows, max(1, Int(room / row)))
+        let controlViewport = row * CGFloat(controlRows)
+        let gutter = min(controlReadingGutter, max(0, (room - controlViewport) / 2))
+        let topLimit = headerHeight + controlViewport / 2 - innerHeight / 2 + gutter
+        let bottomLimit = innerHeight / 2 - bottom - controlViewport / 2 - gutter
+        let center = max(topLimit, min(preferred, bottomLimit))
         if controlsVisible {
-            // Reserve the actual top and bottom controls, not an offscreen
-            // 192pt canvas. Only whole text rows may occupy the space between.
-            let bottom = transportHeight + progressGap + progressHeight
-            let room = max(0, innerHeight - headerHeight - bottom)
-            let count = min(2, requiredRows, max(1, Int(room / row)))
-            let viewport = row * CGFloat(count)
-            // Retain the reading centre whenever it clears both control rows.
-            // Give the one complete cue room to breathe. Retain the wider
-            // board's reading center whenever both control rows clear it.
-            let gutter = min(controlReadingGutter, max(0, (room - viewport) / 2))
-            let topLimit = headerHeight + viewport / 2 - innerHeight / 2 + gutter
-            let bottomLimit = innerHeight / 2 - bottom - viewport / 2 - gutter
-            let preferred: CGFloat = hasSupplement ? -8 : 0
-            return ReadingLayout(contextRadius: 0, viewportHeight: viewport, spacing: 0,
-                                 centerOffset: max(topLimit, min(preferred, bottomLimit)))
+            return ReadingLayout(contextRadius: 0, viewportHeight: controlViewport, spacing: 0, centerOffset: center)
         }
         let longCue = requiredRows > 2
         let spacing: CGFloat = longCue ? 6 : requiredRows > 1 ? 5 : hasSupplement ? 9 : 11
@@ -73,8 +70,13 @@ public enum LyricPanelLayout {
         let readingRows = max(1, min(4, requiredRows, Int((available - nearby) / row)))
         let viewport = row * CGFloat(readingRows)
         let roomForDistantCues = available >= viewport + nearby + 32 + 2 * spacing
-        return ReadingLayout(contextRadius: !longCue && roomForDistantCues ? 2 : 1,
-                             viewportHeight: viewport, spacing: spacing, centerOffset: 0)
+        let distant = !longCue && roomForDistantCues
+        let spaceUsed = viewport + nearby + (distant ? 32 + 2 * spacing : 0)
+        let slack = max(0, (available - spaceUsed) / 2)
+        // Preserve whole context rows if a long cue changes its viewport.
+        let shift = readingRows == controlRows ? center - preferred : 0
+        return ReadingLayout(contextRadius: distant ? 2 : 1, viewportHeight: viewport,
+                             spacing: spacing, centerOffset: min(slack, max(-slack, shift)))
     }
 }
 

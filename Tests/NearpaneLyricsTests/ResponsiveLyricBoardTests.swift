@@ -28,6 +28,22 @@ struct ResponsiveLyricBoardTests {
         }
     }
 
+    @Test func revealingControlsDoesNotMoveASingleLine() {
+        for height in [CGFloat(136), 140, 144, 145.5, 160, 192] {
+            for font in [CGFloat(18), 20, 22] {
+                for supplement in [false, true] {
+                    let rest = LyricPanelLayout.readingLayout(for: "风", fontSize: font,
+                        availableWidth: 212, hasSupplement: supplement, controlsVisible: false, height: height)
+                    let hover = LyricPanelLayout.readingLayout(for: "风", fontSize: font,
+                        availableWidth: 212, hasSupplement: supplement, controlsVisible: true, height: height)
+                    let cueOffset = rest.centerOffset - (supplement ? 8 : 0)
+                    #expect(cueOffset == hover.centerOffset)
+                    #expect(rest.viewportHeight == hover.viewportHeight)
+                }
+            }
+        }
+    }
+
     @Test func restingBoardRetainsOnlyContextThatFits() {
         for height in [CGFloat(136), 144, 160, 180, 192] {
             for text in ["一句", "一句\n二句", String(repeating: "歌词 ", count: 40)] {
@@ -38,7 +54,7 @@ struct ResponsiveLyricBoardTests {
                     let spacing = layout.spacing * CGFloat(layout.contextRadius * 2)
                     let consumed = 24 + context + spacing + layout.viewportHeight + (supplement ? 16 : 0)
                     #expect(layout.contextRadius >= 1)
-                    #expect(consumed <= height)
+                    #expect(consumed + 2 * abs(layout.centerOffset) <= height)
                 }
             }
         }
