@@ -19,17 +19,23 @@ enum SidebarLyricsViewportAcceptance {
               [160, 192].contains(viewportHeight), let content = panel.contentView else {
             throw Failure("Lyric viewport requires the scoped 192pt content and an explicit full or constrained viewport.")
         }
-        let requiresScroll = viewportHeight < 192
+        // The playing model is always 192 pt. HostLyricsCard fits its view
+        // down to LyricPanelLayout.minimumReadingHeight (160 pt). Neither
+        // supported sidebar size should crop the transport or need scrolling.
+        let minimumPanel = viewportHeight == 160
         let beforePanel = panel.frame
         content.layoutSubtreeIfNeeded()
-        // The vertical pressure layout retains mature lyrics at 192pt. The
-        // independent horizontal minimum-height scene supplies the real 160pt
-        // constraint; this check never shrinks a production board itself.
         let scrolls = nativeViews(content).compactMap { $0 as? NSScrollView }
         let matches = scrolls.filter { scroll in
             guard scroll.window === panel, !scroll.isHiddenOrHasHiddenAncestor,
                   let document = scroll.documentView else { return false }
-            return abs(scroll.contentView.bounds.height - viewportHeight) <= 1 && abs(document.bounds.height - 192) <= 1
+            guard abs(scroll.contentView.bounds.height - viewportHeight) <= 1,
+                  abs(document.bounds.height - viewportHeight) <= 1 else { return false }
+            // Other workspaces can have the same height. The minimum lyric
+            // workspace is 224 pt wide. Also verify the actual AX controls
+            // inside this exact viewport after real wheel events below.
+            return !minimumPanel || (abs(scroll.contentView.bounds.width - 224) <= 1 &&
+                abs(document.bounds.width - 224) <= 1 && scroll.accessibilityIdentifier() == "nearpane-lyrics-card")
         }
         guard matches.count == 1, let scroll = matches.first, let document = scroll.documentView else {
             try save(["passed": false, "expectedViewportHeight": viewportHeight, "matchingScrollers": matches.count,
@@ -38,7 +44,7 @@ enum SidebarLyricsViewportAcceptance {
                            "documentBounds": $0.documentView.map { NSStringFromRect($0.bounds) } ?? "missing",
                            "hidden": $0.isHiddenOrHasHiddenAncestor] as [String: Any]
                       }], to: output.appendingPathComponent(name + ".json"))
-            throw Failure("The native lyric viewport did not retain its explicit \(viewportHeight)pt clip and 192pt content.")
+            throw Failure("Expected one fitted lyric viewport and document at \(viewportHeight)pt.")
         }
         let clip = scroll.contentView
         let originalOrigin = clip.bounds.origin
@@ -74,9 +80,9 @@ enum SidebarLyricsViewportAcceptance {
         recordBounds("controls-presented")
         let before = accessibility(in: panel, around: clip)
         var dispatches: [[String: Any]] = []
-        if requiresScroll { try await wheel(toBottom: true, scroll: scroll, panel: panel, records: &dispatches) }
+        if minimumPanel { try await wheel(toBottom: true, scroll: scroll, panel: panel, records: &dispatches) }
         content.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
-        recordBounds(requiresScroll ? "after-native-wheel-bottom" : "full-viewport-readback")
+        recordBounds(minimumPanel ? "after-native-wheel-bottom" : "full-viewport-readback")
         let viewport = panel.convertToScreen(clip.convert(clip.bounds, to: nil))
         let after = accessibility(in: panel, around: clip)
         let identifiedProgress = after.filter { $0.role == "AXSlider" && $0.identifier == "lyric-track-position" }
@@ -106,8 +112,10 @@ enum SidebarLyricsViewportAcceptance {
               viewport.insetBy(dx: -1, dy: -1).contains(progress.frame),
               playback.frame.width >= 29 && playback.frame.height >= 29,
               progress.frame.width > 20 && progress.frame.height > 1,
-              requiresScroll ? clip.bounds.minY > originalOrigin.y + 1 : clip.bounds.origin == originalOrigin,
+              clip.bounds.origin == originalOrigin, abs(clip.bounds.height - viewportHeight) <= 1,
+              abs(clip.bounds.minY - document.bounds.minY) <= 1,
               abs(clip.bounds.maxY - document.bounds.maxY) <= 1,
+              !minimumPanel || dispatches.count == 2,
               document.bounds.size == contentSize, panel.frame == beforePanel,
               !modules.lyricsVerificationOwnsSession else {
             let observed = after.filter { $0.identifier == "lyric-playback-toggle" || $0.role == "AXSlider" }.map(\.json)
@@ -133,11 +141,12 @@ enum SidebarLyricsViewportAcceptance {
             throw Failure("Lyric viewport screenshot is not a native bitmap.")
         }
         _ = modules.clearLyricsVerificationControls()
-        if requiresScroll { try await wheel(toBottom: false, scroll: scroll, panel: panel, records: &dispatches) }
+        if minimumPanel { try await wheel(toBottom: false, scroll: scroll, panel: panel, records: &dispatches) }
         else { try await Task.sleep(for: .milliseconds(250)) }
         content.layoutSubtreeIfNeeded()
-        recordBounds(requiresScroll ? "after-native-wheel-top" : "controls-cleared")
-        guard abs(clip.bounds.minY - document.bounds.minY) <= 1,
+        recordBounds(minimumPanel ? "after-native-wheel-top" : "controls-cleared")
+        guard abs(clip.bounds.minY - document.bounds.minY) <= 1, clip.bounds.origin == originalOrigin,
+              abs(clip.bounds.height - viewportHeight) <= 1, !minimumPanel || dispatches.count == 4,
               panel.frame == beforePanel, document.bounds.size == contentSize else {
             try save(["passed": false, "expectedViewportHeight": viewportHeight,
                       "controlsBefore": originalControls, "controlsAtBottom": [playback.json, progress.json],
@@ -154,7 +163,8 @@ enum SidebarLyricsViewportAcceptance {
             "controlsBefore": originalControls, "playbackObservation": observation,
             "controlsAtBottom": [playback.json, progress.json],
             "nativeWheelDispatches": dispatches, "directScrollOffsetWrite": false,
-            "nativeWheelRequired": requiresScroll, "expectedViewportHeight": viewportHeight,
+            "nativeWheelRequired": minimumPanel, "expectedViewportHeight": viewportHeight,
+            "expectedContentHeight": viewportHeight, "naturalModelHeight": modules.lyricsVerificationHeight,
             "boundsTimeline": boundsTimeline,
             "panelFrameUnchanged": true, "matureContentSizeUnchanged": true,
             "playbackCommandInvoked": false, "realPlayerSessionOwned": false,

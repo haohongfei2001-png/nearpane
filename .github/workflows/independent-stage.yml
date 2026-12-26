@@ -207,7 +207,9 @@ jobs:
   sidebar-differences:
     name: Packaged sidebar controls and group pressure
     if: ${{ (github.event_name == 'workflow_dispatch' && (inputs.native_lane == 'sidebar-differences' || inputs.native_lane == 'sidebar-scroll-remainder')) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[sidebar-integration]')) }}
-    runs-on: ${{ github.event_name == 'push' && 'macos-26' || 'xcode-27' }}
+    # The pressure helper validates Darwin 26's display inventory. macOS 26
+    # runs Darwin 25 and cannot enter this test, even with Accessibility.
+    runs-on: xcode-27
     timeout-minutes: 45
     env:
       SIDEBAR_INTEGRATION: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[sidebar-integration]') }}
