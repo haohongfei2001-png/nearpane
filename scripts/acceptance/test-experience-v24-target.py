@@ -149,6 +149,16 @@ class OwnedAdditionalModeReceiptTests(unittest.TestCase):
         receipt["cases"][1] = {"mode": "fullScreen", "status": "PARTIAL", "reason": "Exposure permission changed"}
         self.assertEqual(runner.validate_owned_modes(receipt, SOURCE), {"window": "PASS", "fullScreen": "PARTIAL", "fullScreenDisplay": "NOT_RUN"})
 
+    def test_cursor_level_never_excuses_a_foreign_surface(self):
+        receipt = self.receipt()
+        case = receipt["cases"][1]
+        case.update(cursorHideAccepted=True, coverageDenial={
+            "reason": "foreign-surface-before-owned-cover", "identityEvidence": {"atCursorLevel": True}})
+        with self.assertRaisesRegex(RuntimeError, "coverage denial"):
+            runner.validate_owned_modes(receipt, SOURCE)
+        case.update(status="PARTIAL", reason="Lost coverage at exposure")
+        self.assertEqual(runner.validate_owned_modes(receipt, SOURCE)["fullScreen"], "PARTIAL")
+
     def test_display_cover_pass_is_separate_and_requires_exact_owned_identity(self):
         receipt = self.receipt()
         cover = dict(receipt["cases"][1], mode="fullScreenDisplay",

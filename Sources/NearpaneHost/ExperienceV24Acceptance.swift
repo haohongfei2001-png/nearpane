@@ -112,7 +112,8 @@ import RiftletCapture
     /// system owner becomes an exception to the coverage proof.
     private static func coverageRole(pid: Int32, level: Int) -> [String: Any] {
         var facts: [String: Any] = ["level": level,
-            "systemDockLevel": Int(CGWindowLevelForKey(.dockWindow))]
+            "systemDockLevel": Int(CGWindowLevelForKey(.dockWindow)),
+            "atCursorLevel": level == Int(CGWindowLevelForKey(.cursorWindow))]
         if hostedCaptureFixture, let app = NSRunningApplication(processIdentifier: pid),
            let identifier = app.bundleIdentifier, identifier.hasPrefix("com.apple."),
            [app.bundleURL, app.executableURL].compactMap({ $0?.path }).contains(where: {
@@ -1603,6 +1604,18 @@ import RiftletCapture
               !full || actualTarget == actualDisplay else {
             return unavailable("Target geometry is not an entirely owned display or safe window centre.")
         }
+        // Only the hosted, single-display fixture reaches this point. Remove
+        // the pointer from the scene, never a row from the coverage proof.
+        // Balance only our own successful hide, including on early exits.
+        let display = CGMainDisplayID()
+        let hidCursor = full && CGDisplayHideCursor(display) == .success
+        defer {
+            if hidCursor { CGDisplayShowCursor(display) }
+        }
+        if full {
+            result["cursorHideAccepted"] = hidCursor
+            if hidCursor { try await Task.sleep(for: .milliseconds(40)) }
+        }
         // Window capture uses a single -l window ID; full display capture
         // excludes this Host only. Unknown rows cannot be treated as harmless.
         func safeStack() -> Bool {
@@ -1804,6 +1817,10 @@ import RiftletCapture
             added = try await store.assets(includeUsed: true).filter { !originalIDs.contains($0.id) }
             if added.count > 1 || (added.count == 1 && tray.visibleIDs.last == added.first?.id) { break }
             try await Task.sleep(for: .milliseconds(30))
+        }
+        // The final asynchronous store read can span the actual exposure.
+        guard safeStack(), CGPreflightScreenCaptureAccess() else {
+            return unavailable("Capture coverage was lost at original readback.", status: "PARTIAL")
         }
         guard added.count == 1, let row = added.first, tray.visibleIDs.last == row.id else {
             return unavailable("Both owned mouse events delivered but one original did not arrive.", status: "FAIL")

@@ -149,6 +149,8 @@ def validate_owned_modes(receipt, revision):
             continue
         if status != "PASS":
             raise RuntimeError(mode + ": actual capture failed or did not finish: " + str(status))
+        if "coverageDenial" in case:
+            raise RuntimeError(mode + ": unresolved coverage denial on a passing capture")
         if (case.get("postedEvents") != 2 or case.get("receivedEvents") != [1, 2]
                 or not isinstance(case.get("targetWindowID"), int) or case["targetWindowID"] <= 0
                 or not isinstance(case.get("overlayWindowID"), int) or case["overlayWindowID"] <= 0
