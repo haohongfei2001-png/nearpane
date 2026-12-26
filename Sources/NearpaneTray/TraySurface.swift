@@ -272,6 +272,7 @@ public struct TrayCaptureModeBoard: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.paneAppearance) private var appearance
 
+    @ViewState private var hoveredMode: TrayCapture?
     private let reservedSlot: Int?
     public init(module: TrayModule, grid: WorkbenchButtonGrid, accent: Color = .accentColor, reservedSlot: Int? = nil) {
         self.reservedSlot = reservedSlot
@@ -318,6 +319,8 @@ public struct TrayCaptureModeBoard: View {
             }
             ForEach(keys) { key in
                 let cancel = key.id == selected
+                let hovered = hoveredMode == key.id
+                let strong = contrast == .increased || appearance.highContrast
                 BoardKeyButton(id: "capture-\(key.id)-\(cancel)") {
                     module.pressBoardMode(key.id)
                 } label: {
@@ -333,7 +336,13 @@ public struct TrayCaptureModeBoard: View {
                         .frame(width: key.frame.width, height: key.frame.height)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(CaptureModeStyle(selected: cancel, accent: accent))
+                .foregroundStyle(BoardSymbolStyle(accent: cancel ? accent : nil,
+                    fallback: Color(nsColor: SidebarTextColor.primary).opacity(hovered || strong ? 1 : 0.82)))
+                .buttonStyle(SidebarKeyStyle(selected: cancel, hovered: hovered))
+                .onHover { inside in
+                    if inside { hoveredMode = key.id }
+                    else if hoveredMode == key.id { hoveredMode = nil }
+                }
                 .allowsWindowActivationEvents()
                 .accessibilityLabel(module.captureLabel(for: key.id))
                 .accessibilityAddTraits(cancel ? .isSelected : [])
@@ -346,23 +355,6 @@ public struct TrayCaptureModeBoard: View {
         .frame(width: grid.width, height: grid.height, alignment: .topLeading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("截图方式")
-    }
-}
-
-private struct CaptureModeStyle: ButtonStyle {
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.paneAppearance) private var appearance
-    @ViewState private var hovered = false
-    let selected: Bool
-    let accent: Color
-
-    func makeBody(configuration: Configuration) -> some View {
-        let ink = Color(nsColor: SidebarTextColor.primary)
-        let strong = contrast == .increased || appearance.highContrast
-        return SidebarKeyStyle(selected: selected, hovered: hovered).makeBody(configuration: configuration)
-            .foregroundStyle(BoardSymbolStyle(accent: selected ? accent : nil,
-                fallback: ink.opacity(hovered || strong ? 1 : 0.82)))
-            .onHover { hovered = $0 }
     }
 }
 
