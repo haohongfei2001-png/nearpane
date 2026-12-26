@@ -4,6 +4,7 @@
 
 | 要回答的问题 | 维护位置 |
 | --- | --- |
+| 没有具体图稿时如何自主设计、选择方案、继承审美和复用代码 | [设计基础](../../design/NEARPANE-DESIGN-FOUNDATION.md)（共同设计方法与样本入口） |
 | 如何切板、取景、附加、收音、保留草稿和返回原任务 | [交互与会话](../../design/INTERACTION-SPEC.md) |
 | 控件形状、材质、默认板幅、横竖几何与无障碍 | [统一视觉](../../design/NEARPANE-VISUAL-AUTHORITY.md#全产品统一设计) |
 | 调宽、四边、多屏、留白、紧凑、最小化与全屏 | [自适应工作台](../../design/ADAPTIVE-WORKBENCH-013.md) |

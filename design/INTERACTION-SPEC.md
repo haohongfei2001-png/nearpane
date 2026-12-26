@@ -1,6 +1,6 @@
 # Nearpane 交互规范
 
-本页说明用户操作如何影响当前工作、后台会话与操作结果。[产品宪章](../PRODUCT_CONSTITUTION.md)规定长期边界。[工作台](ADAPTIVE-WORKBENCH-013.md)负责布局，[视觉规范](NEARPANE-VISUAL-AUTHORITY.md)负责绘制、命中与辅助功能，[设置](SETTINGS.md)负责管理、权限与恢复入口。
+本页说明用户操作如何影响当前工作、后台会话与操作结果。未定的交互方案按[设计基础](NEARPANE-DESIGN-FOUNDATION.md)自主完成和精修，不增加不必要的层级或等待；既定会话语义以下列规则为准。[产品宪章](../PRODUCT_CONSTITUTION.md)规定长期边界。[工作台](ADAPTIVE-WORKBENCH-013.md)负责布局，[视觉规范](NEARPANE-VISUAL-AUTHORITY.md)负责绘制、命中与辅助功能，[设置](SETTINGS.md)负责管理、权限与恢复入口。
 
 ## 切换与并行操作
 
