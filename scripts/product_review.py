@@ -1,6 +1,7 @@
 """Development triage and release evidence. No app code, downloads or writes."""
 from collections import Counter, defaultdict
 import json
+import math
 from pathlib import Path
 import re
 import subprocess
@@ -23,6 +24,15 @@ SCENARIOS = {
     "重启升级不复活设置，损坏的停用模块不影响宿主": "disabled_restart inactive_store",
     "活动模块单点故障、旧功能残留、主配置丢失": "fault_isolation retired_path missing_settings",
     "同条件对照已发行版的响应、资源与操作变化": "version_delta",
+    "核对最终成品保留已验收设计，简化不损失层次、对齐和反馈": "design_integration",
+    "模块卡片层次、启停与移除、相邻换序和恢复后的排布": "NP-022-MODULES",
+    "语音只按日分隔，查找箭头归搜索，收藏和设置独立": "NP-022-VOICE-DAYS",
+    "跨日回到末尾按今天续写，不改旧日期、不留空段": "NP-022-WRITE-TODAY",
+    "连续滚动无掉帧卡顿，清空搜索回到原段原行": "NP-022-ARCHIVE-SCROLL",
+    "缩略图反复悬停不遮挡、不伸缩，真实空间跨档后可恢复": "NP-022-RAIL",
+    "双板上下齐，按整键换档，少键收紧且命中准确": "NP-022-RAIL-PROOF",
+    "普通和全屏可拖，边缘可调，无多余短条和误点": "NP-022-BOARD-DRAG",
+    "真实跨屏和桌面往返，转场不突缩、闪烁、卡顿或切片": "NP-022-SCREEN",
 }
 ISSUE = re.compile(r"(?<![A-Z0-9-])NP-[A-Z0-9]+(?:-[A-Z0-9]+)*")
 # A download or music log alone cannot attest to a working quit or update.
@@ -43,6 +53,7 @@ SCENARIO_CHECKS = {
     "missing_settings": "first_launch_no_unrelated_permissions",
     "retired_path": "first_launch_no_unrelated_permissions",
     "version_delta": "no_unreleased_services_and_resource_health",
+    "design_integration": "four_edges_light_dark",
 }
 RULES = {
     "停用模块仍参与启动或资料校验": r"inspectStores|\.startEnabled\(|\.activeGeneration\(|\.load\b.*(?:preferences|configuration)",
@@ -107,7 +118,7 @@ def priorities(root, revision=None, *, include_unrated=False):
 
 def template(issues):
     # This list helps collect evidence. Never trust the template to define release scope.
-    return {"counterexample": "", "requiredCases": [*SCENARIO_CHECKS, *issues], "rows": [
+    return {"counterexample": "", "requiredCases": list(dict.fromkeys([*SCENARIO_CHECKS, *issues])), "rows": [
         dict(scope=label, covers=keys.split(), status="NOT_RUN", observation="", evidence=[])
         for label, keys in GROUPS.items()]}
 
@@ -118,6 +129,11 @@ EXIT = "host_avoidance_disable_and_nonblocking_exit"
 UPDATE = "application_automatic_update"
 NOTE = "continuous_notebook_input_and_recovery"
 CHECK_BY_ISSUE = {
+    "NP-022-MODULES": "module_disable_delete_reinstall",
+    "NP-022-WRITE-TODAY": NOTE, "NP-022-ARCHIVE-SCROLL": "combined_modules",
+    "NP-022-RAIL": "four_edges_light_dark", "NP-022-RAIL-PROOF": "four_edges_light_dark",
+    "NP-022-BOARD-DRAG": "four_edges_light_dark", "NP-022-SCREEN": "four_edges_light_dark",
+    "NP-022-VOICE-DAYS": "four_edges_light_dark",
     "NP-020-EXIT": EXIT, "NP-010-QUIT-UPDATE-BLOCK-001": EXIT,
     "NP-020-QUIT-UNCHANGED": EXIT, "NP-020-FEEDBACK-LIMIT": EXIT,
     "NP-NOTE-SEARCH-FOCUS-001": NOTE,
@@ -125,11 +141,48 @@ CHECK_BY_ISSUE = {
     "NP-020-CLOCK-ORPHAN": "restart_and_data_preservation",
     "NP-020-UPDATE-ROLLOUT": UPDATE,
 }
+# Permanent regressions keep their original evidence category even after archival.
+SCENARIO_CHECKS.update({key: CHECK_BY_ISSUE[key] for group in SCENARIOS.values()
+                        for key in group.split() if key.startswith("NP-")})
 MODES = {"update_now": "immediate", "update_on_quit": "on-quit", "cancel_retry": "recovery"}
 
 
 def nonempty(value):
     return isinstance(value, str) and value.strip().lower() not in ("", "pass", "ok", "todo", "n/a")
+
+
+def validate_motion(key, item):
+    """Reject snapshots and contradictions. Frame pacing still needs a like-for-like review."""
+    samples = item.get("timeline")
+    if not nonempty(item.get("conditions")) or not isinstance(samples, list) or len(samples) < 3:
+        raise ValueError("Missing motion evidence: " + key)
+
+    def number(value):
+        return type(value) is int or (type(value) is float and math.isfinite(value))
+
+    previous = -1
+    for i, sample in enumerate(samples):
+        phase = "before" if i == 0 else "after" if i == len(samples) - 1 else "during"
+        if (not isinstance(sample, dict) or sample.get("phase") != phase or
+                not number(sample.get("ms")) or sample["ms"] < 0 or sample["ms"] <= previous):
+            raise ValueError("Invalid motion timeline: " + key)
+        previous = sample["ms"]
+        if key == "NP-022-RAIL":
+            if (not number(sample.get("heightPt")) or sample["heightPt"] <= 0 or
+                    sample["heightPt"] != samples[0]["heightPt"] or
+                    not number(sample.get("overlapPt2")) or sample["overlapPt2"] != 0):
+                raise ValueError("Unstable thumbnail hover: " + key)
+        elif not number(sample.get("frameMs")) or sample["frameMs"] <= 0:
+            raise ValueError("Missing frame interval: " + key)
+        elif key == "NP-022-SCREEN":
+            if not nonempty(sample.get("display")) or sample.get("complete") is not True:
+                raise ValueError("Incomplete transition: " + key)
+        elif not number(sample.get("scrollPt")):
+            raise ValueError("Missing scroll position: " + key)
+    if key != "NP-022-RAIL":
+        field = "display" if key == "NP-022-SCREEN" else "scrollPt"
+        if len({sample[field] for sample in samples}) < 2:
+            raise ValueError("No movement recorded: " + key)
 
 
 def observations(root, paths, package, digests):
@@ -167,9 +220,14 @@ def observations(root, paths, package, digests):
             if (path not in paths.get(check, ()) or not nonempty(item.get("observed"))
                     or check != SCENARIO_CHECKS.get(key, CHECK_BY_ISSUE.get(key, check))):
                 raise ValueError("Wrong evidence check: " + key)
-            if key == "version_delta" and (not nonempty(item.get("baseline")) or
-                    item.get("baseline") == data["sourceRevision"] or not nonempty(item.get("conditions"))):
-                raise ValueError("Missing distinct version comparison")
+            if key == "design_integration" and not nonempty(item.get("designReference")):
+                raise ValueError("Missing design reference: " + key)
+            if key in ("NP-022-ARCHIVE-SCROLL", "NP-022-RAIL", "NP-022-SCREEN"):
+                validate_motion(key, item)
+            if key in ("version_delta", "design_integration") and (
+                    not nonempty(item.get("baseline")) or item["baseline"].strip() == data["sourceRevision"]
+                    or not nonempty(item.get("conditions"))):
+                raise ValueError("Missing distinct version comparison: " + key)
             if key in MODES and (item.get("installMode") != MODES[key] or
                                  item.get("candidateRole") != "exiting"):
                 raise ValueError("Wrong update mode or direction: " + key)
@@ -192,7 +250,8 @@ def validate(review, issues, evidence, cases):
         check = SCENARIO_CHECKS.get(key, CHECK_BY_ISSUE.get(key))
         if path not in (evidence.get(check, ()) if check else verified):
             raise ValueError(f"Missing {check or 'verified'} evidence for {key}")
-        if status != "PASS" and not (issues.get(key) == "P1" and status == "DEFERRED"):
+        deferred = key not in SCENARIO_CHECKS and issues.get(key) == "P1" and status == "DEFERRED"
+        if status != "PASS" and not deferred:
             raise ValueError("Unresolved product review: " + key)
     covered = Counter()
     limits = []
