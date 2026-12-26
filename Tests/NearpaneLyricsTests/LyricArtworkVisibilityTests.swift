@@ -189,7 +189,7 @@ struct LyricArtworkVisibilityTests {
     private func syntheticCover(_ colour: NSColor) throws -> Data {
         let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil,
             pixelsWide: 4, pixelsHigh: 4, bitsPerSample: 8, samplesPerPixel: 4,
-            hasAlpha: true, colorSpaceName: .deviceRGB, bytesPerRow: 16, bitsPerPixel: 32))
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 16, bitsPerPixel: 32))
         for y in 0..<4 { for x in 0..<4 { bitmap.setColor(colour, atX: x, y: y) } }
         return try #require(bitmap.representation(using: .png, properties: [:]))
     }
