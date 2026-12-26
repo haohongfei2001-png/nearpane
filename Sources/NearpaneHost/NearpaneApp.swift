@@ -1046,7 +1046,15 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NS
         #else
         failedBeforeHostInitialization = host == nil && modules == nil
         #endif
-        NSApp.terminate(nil)
+        // AppKit may run a nested loop until our terminateLater reply.
+        // Let the startup job leave the main actor first so the asynchronous
+        // store drains can run, just as they do for a Quit menu event.
+        RunLoop.main.perform(inModes: [.default]) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, terminationTask == nil, !terminationCommitted else { return }
+                NSApp.terminate(nil)
+            }
+        }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
