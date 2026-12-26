@@ -482,7 +482,7 @@ final class NotebookPersistence: @unchecked Sendable {
                     let excluded = foreign || Self.isExcluded(data, from: contents, digest: digest)
                     guard excluded || failure != nil || current != previous else { continue }
                     try preserveJournal(data, digest: digest)
-                    if excluded {
+                    if excluded && !data.isEmpty {
                         var candidate = checkpoint
                         candidate.clearJournalExclusions()
                         if Self.replay(data, into: &candidate).applied { preservedExternalEdit = true }
@@ -551,9 +551,12 @@ final class NotebookPersistence: @unchecked Sendable {
             // Leave both snapshots and all log bytes intact until the live
             // model supplies a complete checkpoint. The writer's normal failed
             // write recovery preserves the log before replacing the snapshot.
-            if replay.invalid || replay.missingRecord { throw CheckpointError.incompleteJournal }
+            if replay.invalid || replay.missingRecord || replay.excluded { throw CheckpointError.incompleteJournal }
         }
         guard try currentJournals() == expected else { throw CheckpointError.incompleteJournal }
+        // Only a subsequent, clean checkpoint returns to v6. Do not rewrite
+        // the primary a second time after unlinking the quarantined logs.
+        contents.clearJournalExclusions()
         try contents.validate()
         let snapshot = try JSONEncoder().encode(contents)
         try writePrimary(snapshot)

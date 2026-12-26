@@ -152,8 +152,8 @@ extension SidebarNotebook {
     }
 
     /// Schema 6 adds the writing session to the existing notebook/task payload and v2
-    /// delta journal. Older readers already reject a newer snapshot version, so
-    /// they cannot overwrite a checkpoint while ignoring un-replayed deltas.
+    /// delta journal. Schema 7 is reserved for a checkpoint that must not be
+    /// opened by readers that would replay a quarantined journal (140/141).
     /// The flattened records API below exists only as a source-compatibility adapter
     /// for older internal callers and acceptance fixtures; it is not persisted.
     struct Contents: Codable, Equatable, Sendable {
@@ -227,16 +227,37 @@ extension SidebarNotebook {
             case excludedJournalLengths, preservedExternalEdit
         }
 
+        // Only the writer's one or two nonempty, length-bound exclusions need
+        // v7. Preserve older v6 snapshots that carried only a digest.
+        private var requiresProtectedReplay: Bool {
+            (1...2).contains(excludedJournalDigests.count) &&
+            excludedJournalDigests.allSatisfy { $0.count == 32 } &&
+            excludedJournalLengths.count == excludedJournalDigests.count &&
+            excludedJournalLengths.allSatisfy { $0 > 0 }
+        }
+
+        mutating func decodeJournalExclusions(from decoder: Decoder, version: Int) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            do {
+                excludedJournalDigests = try c.decodeIfPresent([Data].self, forKey: .excludedJournalDigests) ?? []
+                excludedJournalLengths = try c.decodeIfPresent([Int].self, forKey: .excludedJournalLengths) ?? []
+            } catch {
+                if version == 7 { throw NotebookStorageError.unsupportedVersion(version) }
+                throw error
+            }
+            // Do not offer an older recovery copy for an unrecognized v7.
+            if version == 7 && !requiresProtectedReplay { throw NotebookStorageError.unsupportedVersion(version) }
+        }
+
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             let version = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
-            guard (1...6).contains(version) else { throw NotebookStorageError.unsupportedVersion(version) }
+            guard (1...7).contains(version) else { throw NotebookStorageError.unsupportedVersion(version) }
+            try decodeJournalExclusions(from: decoder, version: version)
             calculation = try c.decode(String.self, forKey: .calculation)
             words = try c.decode([Word].self, forKey: .words)
             writingSession = try c.decodeIfPresent(WritingSession.self, forKey: .writingSession)
             partialJournalRecovery = try c.decodeIfPresent(Bool.self, forKey: .partialJournalRecovery) ?? false
-            excludedJournalDigests = try c.decodeIfPresent([Data].self, forKey: .excludedJournalDigests) ?? []
-            excludedJournalLengths = try c.decodeIfPresent([Int].self, forKey: .excludedJournalLengths) ?? []
             preservedExternalEdit = try c.decodeIfPresent(Bool.self, forKey: .preservedExternalEdit) ?? false
 
             if version >= 3 {
@@ -336,7 +357,7 @@ extension SidebarNotebook {
 
         func encode(to encoder: Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
-            try c.encode(6, forKey: .schemaVersion)
+            try c.encode(requiresProtectedReplay ? 7 : 6, forKey: .schemaVersion)
             try c.encode(notebookID, forKey: .notebookID)
             try c.encode(days, forKey: .days)
             try c.encode(undatedBlocks, forKey: .undatedBlocks)

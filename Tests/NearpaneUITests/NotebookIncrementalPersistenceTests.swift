@@ -8,6 +8,11 @@ import Testing
         FileManager.default.temporaryDirectory.appendingPathComponent("notebook-incremental-" + UUID().uuidString)
     }
 
+    private func readSnapshot(at url: URL) throws -> [String: Any] {
+        let value = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
+        return try #require(value as? [String: Any])
+    }
+
     @Test(arguments: [false, true])
     func linkedNotebookDoesNotBecomeAnEditableCopy(hard: Bool) throws {
         let root = directory()
@@ -179,12 +184,29 @@ import Testing
         #expect(book.hasUnsavedChanges)
         #expect(try Data(contentsOf: journal) == bytes)
         let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let guarded = try readSnapshot(at: primary)
+        // The 140/141 readers accept schemas 1...6 and silently ignore extra keys.
+        #expect(guarded["schemaVersion"] as? Int == 7)
         var checkpoint = try JSONDecoder().decode(SidebarNotebook.Contents.self, from: Data(contentsOf: primary))
         #expect(NotebookPersistence.replay(bytes, into: &checkpoint).excluded)
         checkpoint.excludedJournalDigests = []
         #expect(NotebookPersistence.replay(bytes, into: &checkpoint).applied)
         let cold = try SidebarNotebook.retainedContents(in: root)
         #expect(cold.records == book.contents.records)
+        // Rescue just the intact collection from a damaged checkpoint. Its
+        // matching foreign journal must not replace the unchanged text.
+        var damaged = guarded
+        damaged[editTask ? "taskRecords" : "days"] = "damaged"
+        let copy = root.appendingPathComponent("damaged.json")
+        let source = try JSONSerialization.data(withJSONObject: damaged)
+        try source.write(to: copy)
+        let isolated = try #require(try NotebookExport.isolated(from: copy, journals: [journal]))
+        #expect(isolated.notesVerified == editTask)
+        #expect(isolated.tasksVerified == !editTask)
+        if editTask { #expect(isolated.notes?.body == "正文") }
+        else { #expect(isolated.taskRecords.first?.body == "待办") }
+        #expect(try Data(contentsOf: copy) == source)
+        #expect(try Data(contentsOf: journal) == bytes)
         let resumed = SidebarNotebook(directory: root)
         #expect(resumed.contents.records == book.contents.records)
         #expect(resumed.hasUnsavedChanges && !resumed.finishSavingSynchronously())
@@ -192,10 +214,19 @@ import Testing
         try fm.removeItem(at: mirror)
         try #require(await resumed.finishSaving())
         #expect(!resumed.hasUnsavedChanges && !fm.fileExists(atPath: journal.path))
+        let repaired = try readSnapshot(at: mirror)
+        let mirroredBytes = try Data(contentsOf: mirror)
+        #expect(repaired["schemaVersion"] as? Int == 7)
+        #expect(try Data(contentsOf: primary) == mirroredBytes)
         #expect(resumed.hasPreservedExternalEdit && resumed.issue?.contains("未自动合并") == true)
         #expect(resumed.acknowledgePartialJournalRecovery())
         #expect(await resumed.finishSaving())
         #expect(resumed.issue == nil)
+        for url in [primary, mirror] {
+            let clean = try readSnapshot(at: url)
+            #expect(clean["schemaVersion"] as? Int == 6)
+            #expect(clean["excludedJournalDigests"] == nil && clean["excludedJournalLengths"] == nil)
+        }
         let originals = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("sidebar-notebook.journal-preserved-") }
         #expect(originals.count == 1)
@@ -204,6 +235,41 @@ import Testing
         #expect(reopened.continuousText == (editTask ? "正文" : "正文续"))
         #expect(reopened.record(taskID)?.body == "待办")
         #expect(reopened.record(taskID)?.isCompleted == editTask)
+    }
+
+    @Test(arguments: ["missing", "digestOnly", "malformed", "short", "empty", "mismatch", "excess", "future"])
+    func unsupportedProtectedSnapshotCannotFallBackToAnOlderMirror(_ mode: String) throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let book = SidebarNotebook(directory: root)
+        try #require(book.updateContinuousText("已有正文") && book.retrySave())
+        let primary = root.appendingPathComponent("sidebar-notebook.json")
+        let mirror = root.appendingPathComponent("sidebar-notebook.recovery.json")
+        let original = try Data(contentsOf: mirror)
+        var document = try readSnapshot(at: primary)
+        try #require(document["schemaVersion"] as? Int == 6)
+        let digest = Data(repeating: 1, count: 32).base64EncodedString()
+        document["schemaVersion"] = mode == "future" ? 8 : 7
+        if mode != "missing" { document["excludedJournalDigests"] = [digest] }
+        if !["missing", "digestOnly"].contains(mode) { document["excludedJournalLengths"] = [10] }
+        switch mode {
+        case "malformed": document["excludedJournalLengths"] = "ten"
+        case "short": document["excludedJournalDigests"] = ["AQ=="]
+        case "empty": document["excludedJournalLengths"] = [0]
+        case "mismatch": document["excludedJournalLengths"] = [10, 20]
+        case "excess":
+            document["excludedJournalDigests"] = [digest, digest, digest]
+            document["excludedJournalLengths"] = [10, 10, 10]
+        default: break
+        }
+        let data = try JSONSerialization.data(withJSONObject: document)
+        try data.write(to: primary, options: .atomic)
+        let reopened = SidebarNotebook(directory: root)
+        #expect(!reopened.readable && !reopened.recoveryAvailable)
+        #expect(!reopened.recoverLastSavedCopy() && !reopened.retrySave())
+        #expect(throws: (any Error).self) { try NotebookExport.isolated(from: primary, journals: []) }
+        #expect(try Data(contentsOf: primary) == data)
+        #expect(try Data(contentsOf: mirror) == original)
     }
 
     @Test(arguments: [false, true])
@@ -424,12 +490,15 @@ import Testing
         #expect(cold.records == book.contents.records)
         var earlier = try JSONDecoder().decode(SidebarNotebook.Contents.self, from: snapshot)
         #expect(earlier.excludedJournalLengths == [initial.count])
-        if mode != "半行" {
-            // Pre-length development snapshots only identified complete JSON lines.
-            earlier.excludedJournalLengths.removeAll()
-            let legacyReplay = NotebookPersistence.replay(extended, into: &earlier)
-            #expect(legacyReplay.excluded && !legacyReplay.applied)
-        }
+        // Load both forms written during 022 development, including the
+        // digest-only v6 checkpoints that preceded partial-line protection.
+        var legacy = try readSnapshot(at: primary)
+        legacy["schemaVersion"] = 6
+        if mode != "半行" { legacy.removeValue(forKey: "excludedJournalLengths") }
+        earlier = try JSONDecoder().decode(SidebarNotebook.Contents.self,
+            from: JSONSerialization.data(withJSONObject: legacy))
+        let legacyReplay = NotebookPersistence.replay(extended, into: &earlier)
+        #expect(legacyReplay.excluded && !legacyReplay.applied)
         // A new, independent edit to the very same record must still replay.
         let fresh = NotebookJournalEntry(blockID: record.id,
             change: .init(range: NSRange(location: 0, length: 2), replacement: "正常续写"),

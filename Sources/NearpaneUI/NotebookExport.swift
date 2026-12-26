@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum NotebookExport {
-    // Read only on a failed v6 integrity check. Never loosen Contents'
+    // Read only on a failed v6/v7 integrity check. Never loosen Contents'
     // decoder or admit a partial document to the normal editing/saving path.
     struct Isolated: Sendable {
         let notes: Snapshot?
@@ -17,19 +17,19 @@ enum NotebookExport {
 
     private struct FailedCheckpoint: Decodable {
         private enum Keys: CodingKey {
-            case schemaVersion, notebookID, partialJournalRecovery, days, undatedBlocks, writingSession, taskRecords, excludedJournalDigests, excludedJournalLengths
+            case schemaVersion, notebookID, partialJournalRecovery, days, undatedBlocks, writingSession, taskRecords
         }
         var checked = SidebarNotebook.Contents()
         var notesVerified = false
         var tasksVerified = false
         init(from decoder: Decoder) throws {
             let fields = try decoder.container(keyedBy: Keys.self)
-            guard try fields.decode(Int.self, forKey: .schemaVersion) == 6,
+            let version = try fields.decode(Int.self, forKey: .schemaVersion)
+            guard (6...7).contains(version),
                   try fields.decodeIfPresent(Bool.self, forKey: .partialJournalRecovery) != true
             else { throw NotebookStorageError.invalidContents }
             checked.notebookID = try fields.decode(UUID.self, forKey: .notebookID)
-            checked.excludedJournalDigests = try fields.decodeIfPresent([Data].self, forKey: .excludedJournalDigests) ?? []
-            checked.excludedJournalLengths = try fields.decodeIfPresent([Int].self, forKey: .excludedJournalLengths) ?? []
+            try checked.decodeJournalExclusions(from: decoder, version: version)
             // Validate each entire collection. Never drop individual bad rows
             // to create a plausible-looking but incomplete export.
             do {
