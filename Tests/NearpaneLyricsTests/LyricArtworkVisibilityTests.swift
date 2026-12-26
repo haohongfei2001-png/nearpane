@@ -191,8 +191,19 @@ struct LyricArtworkVisibilityTests {
             view.layoutSubtreeIfNeeded(); view.displayIfNeeded()
             let marker = try #require(artworkMarkers(in: view).first)
             let rect = view.convert(marker.bounds, from: marker)
-            let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: rect))
-            view.cacheDisplay(in: rect, to: bitmap)
+            // The hosting view's backing store is in window coordinates. Direct
+            // subrect caching can give a transparent tile for an offset marker.
+            // Render the whole host before cropping the cover in backing pixels.
+            let full = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: full)
+            let pixels = try #require(full.cgImage)
+            let sx = CGFloat(pixels.width) / view.bounds.width
+            let sy = CGFloat(pixels.height) / view.bounds.height
+            let top = view.isFlipped ? rect.minY - view.bounds.minY : view.bounds.maxY - rect.maxY
+            let region = CGRect(x: (rect.minX - view.bounds.minX) * sx, y: top * sy,
+                                width: rect.width * sx, height: rect.height * sy).integral
+            let cover = try #require(pixels.cropping(to: region))
+            let bitmap = NSBitmapImageRep(cgImage: cover)
             var matches = true
             observed.removeAll()
             for x in [bitmap.pixelsWide / 4, 3 * bitmap.pixelsWide / 4] {
