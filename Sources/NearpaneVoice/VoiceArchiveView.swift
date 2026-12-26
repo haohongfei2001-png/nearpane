@@ -272,13 +272,15 @@ public struct VoiceArchiveSearch: View {
                                    identifier: "voice-archive-search", onSubmit: { module.archiveLocation.findStep &+= 1 })
                     .frame(minWidth: 0, maxWidth: .infinity)
                 if !module.archiveLocation.query.isEmpty {
-                    if !compact {
+                    if !compact && !module.archiveLocation.searchText.isEmpty {
                         Button { module.archiveLocation.findStep &-= 1 } label: {
                             Image(systemName: "chevron.up").frame(width: 16, height: 22).contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityLabel("上一处正文匹配")
+                            .accessibilityIdentifier("voice-archive-search-previous")
                         Button { module.archiveLocation.findStep &+= 1 } label: {
                             Image(systemName: "chevron.down").frame(width: 16, height: 22).contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityLabel("下一处正文匹配")
+                            .accessibilityIdentifier("voice-archive-search-next")
                     }
                     Button { module.archiveLocation.query = "" } label: {
                         Image(systemName: "xmark.circle.fill")
@@ -431,6 +433,11 @@ private struct VoiceArchiveBrowser: View {
         .onChange(of: module.archiveLocation.includeHistory) { if !query.isEmpty { resetPage() } }
         .onChange(of: module.archiveLocation.findStep) { from, to in
             guard let page, !query.isEmpty, query == page.query else { return }
+            // A toolbar button need not resign the native editor. Only an
+            // explicit find action may finish editing to reveal another hit.
+            if let view = module.focusedArchiveEditor, let window = view.window, window.firstResponder === view {
+                guard !view.hasMarkedText(), window.makeFirstResponder(nil) else { return }
+            }
             locate(in: page, backwards: to < from)
         }
         .onChange(of: module.archiveRevision) { refresh.changed(module.archiveRevision) }

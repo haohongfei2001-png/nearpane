@@ -3,6 +3,14 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct NotebookLineEndingTests {
+    @Test func fullWidthSpacesMatchWithoutShiftingEmojiOrEditingTheDocument() {
+        let text = "📝Ａ　Ｂ\nA B"
+        let ranges = [NSRange(location: 2, length: 3), NSRange(location: 6, length: 3)]
+        for query in [" a b ", "　Ａ　Ｂ　", "A　b"] {
+            #expect(NotebookTextSearch.ranges(in: text, query: query) == ranges)
+        }
+    }
+
     @Test func mixedLineEndingsKeepNativeSelectionOffsets() throws {
         let text = "🧪\r\n前缀\r\nＡ\r\n行\nA\r行\na\n行"
         let expected = ["Ａ\r\n行", "A\r行", "a\n行"]

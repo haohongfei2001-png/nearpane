@@ -14,7 +14,8 @@ enum NotebookTextSearch {
 
     static func ranges(in text: String, query: String, dayBreaks: [Int] = [], locale: Locale = .current,
                        isCancelled: () -> Bool = { false }) -> [NSRange]? {
-        let term = normalizedQuery(query).replacingOccurrences(of: "\r\n", with: "\n")
+        let term = normalizedQuery(query).replacingOccurrences(of: "\u{3000}", with: " ")
+            .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
         guard !term.isEmpty else { return [] }
         // Keep ordinary searches on the stored document. For a pasted
@@ -48,6 +49,11 @@ enum NotebookTextSearch {
                 afterCR = unit == 13
             }
             source = String(decoding: units, as: UTF16.self) as NSString
+        }
+        // Foundation's width-insensitive match leaves ideographic spaces
+        // distinct. A one-unit substitution preserves every native offset.
+        if term.contains(" "), source.range(of: "\u{3000}").location != NSNotFound {
+            source = source.replacingOccurrences(of: "\u{3000}", with: " ") as NSString
         }
         var shift = 0, next = 0
         func nativeOffset(_ index: Int) -> Int {

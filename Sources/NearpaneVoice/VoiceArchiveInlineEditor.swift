@@ -420,13 +420,13 @@ final class VoiceArchiveTextView: NSTextView, NSTextViewDelegate {
 
     private func highlight(locate: Bool) {
         guard let manager = layoutManager else { return }
-        let source = string as NSString
+        let source = VoiceArchiveTextSearch.searchable(string) as NSString
         var remaining = NSRange(location: 0, length: source.length)
         manager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: remaining)
         guard !search.isEmpty else { return }
         var firstHit: NSRange?
         while remaining.length > 0 {
-            let hit = source.range(of: search, options: [.caseInsensitive, .widthInsensitive], range: remaining)
+            let hit = source.range(of: search, options: VoiceArchiveTextSearch.options, range: remaining)
             guard hit.location != NSNotFound, hit.length > 0 else { break }
             if firstHit == nil { firstHit = hit }
             manager.addTemporaryAttribute(.backgroundColor, value: NSColor.findHighlightColor.withAlphaComponent(0.45),
